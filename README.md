@@ -13,7 +13,7 @@ System-wide mouse gestures for macOS. Draw a gesture with your mouse and trigger
 - Shortcut help bar when Gesto is activated
 - Low resource usage as a top priority
 
-See [`intent.md`](gesto_gestures.md) for the full scope and the planned order of work.
+See [`intent.md`](gesto_features.md) for the full scope and the planned order of work.
 
 ## Requirements
 
