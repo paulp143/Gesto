@@ -1,2 +1,68 @@
 # Gesto
-System-wide mouse gestures for macOS. Draw gestures to trigger actions in any app, such as switching tabs or going back. Actions are defined in app profiles that are easy to extend and share.
+
+System-wide mouse gestures for macOS. Draw a gesture with your mouse and trigger an action in any app, without the keyboard.
+
+> **Status:** Early development. Not yet usable. The first milestone is the gesture recognition core.
+
+## Features (planned)
+
+- Four-direction gestures (8 directions in menus)
+- Global actions such as back, undo, redo, close window, and open settings
+- App-specific profiles defined as JSON files, so new apps can be added without changing the code
+- App menu with 8 customizable slots
+- Shortcut help bar when Gesto is activated
+- Low resource usage as a top priority
+
+See [`intent.md`](intent.md) for the full scope and the planned order of work.
+
+## Requirements
+
+- macOS 14 or later
+- Xcode 16 or later (for building the macOS app)
+- Swift 6 toolchain
+
+## Project structure
+
+```
+Gesto/
+├── GestoCore/        # Platform-independent core: gesture recognition, action mapping, profiles
+├── GestoMac/         # macOS app: event tap, keyboard shortcuts, permissions, UI
+├── Profiles/         # App profiles as JSON files
+└── Tests/            # Test fixtures (recorded mouse paths) and unit tests
+```
+
+`GestoCore` has no dependency on AppKit or other Apple UI frameworks. This keeps it testable from the command line and reusable for a future Windows version.
+
+## Development
+
+Test the core without Xcode:
+
+```bash
+cd GestoCore
+swift build
+swift test
+```
+
+Build the macOS app:
+
+```bash
+open GestoMac/Gesto.xcodeproj
+```
+
+Then build and run from Xcode.
+
+## Permissions
+
+Gesto needs **Accessibility** access to read global mouse events and send keyboard shortcuts to other apps. Grant it in:
+
+System Settings → Privacy & Security → Accessibility
+
+Gesto does not collect or transmit any data. Gesture data stays on your machine.
+
+## Contributing
+
+Contributions are welcome once the core is stable. Until then, please open an issue before starting larger changes.
+
+## License
+
+Licensed under the Apache License, Version 2.0. See [LICENSE](LICENSE) for details.
