@@ -1,0 +1,14 @@
+// swift-tools-version: 6.0
+import PackageDescription
+
+let package = Package(
+    name: "GestoCore",
+    platforms: [.macOS(.v14)],
+    products: [
+        .library(name: "GestoCore", targets: ["GestoCore"]),
+    ],
+    targets: [
+        .target(name: "GestoCore"),
+        .testTarget(name: "GestoCoreTests", dependencies: ["GestoCore"]),
+    ]
+)
