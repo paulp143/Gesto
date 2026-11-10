@@ -1,0 +1,126 @@
+# Gesto – Intent
+
+Projektname: **Gesto**
+
+Systemweite Mausgesten-App für macOS. Zeichne eine Geste mit der Maus und führe in jeder App eine Aktion aus, ohne Tastatur.
+
+## Priorität
+
+- **Performance vor Features.** Die App muss sehr wenig RAM und CPU verbrauchen. Das gilt für alle Entscheidungen und hat Vorrang vor jedem Feature.
+- Der Hintergrundprozess muss so schlank sein, dass man keine Verzögerung bei Mausbewegungen oder Klicks bemerkt.
+
+## Technik
+
+- **Sprache:** Swift (SwiftUI für die Oberfläche, AppKit wo nötig).
+- **Plattform:** zunächst nur macOS. Windows ist später optional.
+- **Lizenz:** Apache-2.0
+- **Verteilung:** Download als .dmg über GitHub Releases, kein Mac App Store. Quellcode liegt im selben Repo.
+- **Repo-Sichtbarkeit:** Zunächst privat, nur für den Eigengebrauch. Öffentlich erst, wenn die App fortgeschritten oder fertig ist.
+- **Aufbau:** Plattformunabhängiger Kern (Gestenerkennung, Profile, Aktionsmodell) als eigenes Swift-Package ohne Apple-spezifische Imports. macOS-Schicht (Event-Tap, Tastenkürzel, Berechtigungen, Oberfläche) darüber.
+- **Plattformschnittstellen hinter Protokollen**, damit eine spätere Windows-Version nur eine Schicht austauscht.
+- **Profile als reine Daten (JSON):** Eine Datei pro App mit Bundle-ID und Zuordnung Geste → Aktion. Neue Apps sollen ohne Code-Änderung hinzukommen.
+- **Aktionen bevorzugt über Tastenkürzel**, die an die aktive App gesendet werden. Code nur dort, wo Kürzel nicht reichen.
+- **Gestenerkennung testbar** mit aufgezeichneten Mausbahnen als Eingabe.
+- **Entwicklungsumgebung:** Xcode für Projekt, Signierung und Debugging. VS Code mit Claude-Code-Erweiterung als Haupt-Editor. Build und Tests über `swift build` und `swift test`.
+
+## Gesten
+
+### Globale Gesten
+- App schließen
+- App-Menü öffnen
+- App neu laden
+- Einstellungen öffnen (⌘,)
+- Rückgängig (⌘Z)
+- Wiederholen (⌘⇧Z)
+- Fenster schließen (⌘W), getrennt von „App beenden“ (⌘Q)
+- Neues Fenster (⌘N)
+- Speichern (⌘S)
+- Alles auswählen (⌘A)
+- Kopieren, Einfügen, Ausschneiden (⌘C, ⌘V, ⌘X)
+- Suchen (⌘F)
+- Vollbild umschalten (⌃⌘F)
+- Bildschirm sperren (⌃⌘Q)
+- Medien: Play/Pause und nächster Titel
+
+### Erkennung
+- 4 Richtungen im normalen Modus.
+- 8 Richtungen im Menü.
+- Feste Winkelsektoren und eine Mindestlänge der Bewegung, damit Fehlerkennungen selten sind.
+
+## App-spezifische Gesten
+
+### VS Code
+- Fenster neu laden
+- Workspace duplizieren
+- Tab schließen
+- Neue Datei (Dateityp in den Einstellungen wählbar)
+- Im Terminal ausführen
+
+### KI-Apps
+- Neue Unterhaltung
+- Neue Code-Sitzung (Claude)
+- Gesprächsmodus
+- Neues Projekt
+- Skills-Ordner öffnen
+
+### Finder
+- Vorheriger Ordner
+- Info zur fokussierten Datei
+- Fokussierte Datei ausschneiden
+
+### Xcode
+- Bauen (⌘B), Ausführen (⌘R), Stoppen (⌘.)
+
+### Terminal
+- Neuer Tab (⌘T)
+- Bildschirm leeren (⌘K)
+
+### Browser (Safari, Chrome, Brave)
+- Neuer Tab, Tab schließen, Tab wechseln
+- Adressleiste fokussieren (⌘L)
+
+### Notizen / Obsidian
+- Neue Notiz
+- Suche
+- Seitenleiste ein- und ausblenden
+
+### Vorschau
+- Zoom, Drehen, Seite wechseln
+
+### Slack, Mail, Kalender
+- Nur, wenn sie täglich genutzt werden (später ergänzen)
+
+## Mac-Gesten
+- Gesten, die auf macOS-Standardfunktionen aufbauen und in jeder App funktionieren sollen.
+
+## Design
+
+- Hilfeleiste am unteren Bildschirmrand, sobald die App aktiviert wird, mit häufigen Kürzeln.
+- Liquid Glass optional, abschaltbar in den Einstellungen.
+- Einfache, schnelle Darstellung. Keine aufwendigen Animationen, die Ressourcen kosten.
+
+### App-Menü
+- 8 frei belegbare Slots.
+- Aktionen in Gruppen als Untermenüs: Dateien, Bearbeiten, Ansicht. Einzelaktionen müssen nicht als eigene Geste gelernt werden.
+- Systemfunktionen (Helligkeit, Lautstärke, Mission Control) als Einträge im Menü, nicht als globale Gesten.
+
+## Bewusst nicht in der ersten Version
+
+- Komplexe Befehlsketten. Sie sind schwer zu erkennen und zu testen.
+- Aktionen, die Dateien löschen oder Daten verändern, ohne Bestätigung.
+
+## Umfang der ersten Version (Reihenfolge)
+
+1. Gestenerkennung (4 Richtungen) und globale Kernaktionen
+2. Ein App-Profil (VS Code)
+3. Finder
+4. App-Menü mit 8 Slots
+5. Hilfeleiste
+6. KI-Apps (werden täglich genutzt, daher vor der Optik)
+7. Optik: Liquid Glass (nachrangig)
+
+## Offene Entscheidungen
+
+- **Trackpad:** Auslöser für den Gestenmodus (Zwei-Finger-Klick oder Modifier-Taste). Mehrfingergesten nur als optionales späteres Feature.
+- **Klärung:** Welche globalen Aktionen wie „App schließen“ und „App neu laden“ genau umgesetzt werden, da sie nicht in allen Apps gleich funktionieren
+- **Zusatzfunktionen:** Ob und wann KI-App-Profile und Liquid Glass kommen
