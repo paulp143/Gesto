@@ -103,6 +103,52 @@ struct GestureRecognizerTests {
         #expect(recognizer.finish() == .empty)
     }
 
+    /// Zigzag of `legs` horizontal legs of 50 pt: → ← → ← …
+    private func zigzag(legs: Int) -> [GesturePoint] {
+        path((0...legs).map { leg in (leg.isMultiple(of: 2) ? 0 : 50, 0) })
+    }
+
+    @Test func strokeAtDirectionLimitIsRecognized() {
+        let gesture = GestureRecognizer.recognize(zigzag(legs: 8))
+        #expect(gesture.directions.count == 8)
+        #expect(gesture.directions.first == .right)
+    }
+
+    @Test func strokeAboveDirectionLimitIsDiscarded() {
+        #expect(GestureRecognizer.recognize(zigzag(legs: 9)) == .empty)
+    }
+
+    @Test func customDirectionLimit() {
+        let configuration = RecognizerConfiguration(maximumDirections: 2)
+        #expect(GestureRecognizer.recognize(path([(0, 0), (100, 0), (100, 100)]), configuration: configuration) == Gesture(.right, .down))
+        #expect(GestureRecognizer.recognize(zigzag(legs: 3), configuration: configuration) == .empty)
+    }
+
+    @Test func overflowStaysDiscardedUntilFinish() {
+        var recognizer = GestureRecognizer(configuration: RecognizerConfiguration(maximumDirections: 2))
+        for point in zigzag(legs: 3) + path([(0, 0), (0, 100)]) {
+            recognizer.append(point)
+        }
+        #expect(recognizer.finish() == .empty)
+
+        for point in path([(0, 100), (0, 0)]) {
+            recognizer.append(point)
+        }
+        #expect(recognizer.finish() == Gesture(.up))
+    }
+
+    @Test func resetClearsOverflow() {
+        var recognizer = GestureRecognizer(configuration: RecognizerConfiguration(maximumDirections: 2))
+        for point in zigzag(legs: 3) {
+            recognizer.append(point)
+        }
+        recognizer.reset()
+        for point in path([(0, 0), (100, 0)]) {
+            recognizer.append(point)
+        }
+        #expect(recognizer.finish() == Gesture(.right))
+    }
+
     @Test func isTrackingAfterFirstPoint() {
         var recognizer = GestureRecognizer()
         #expect(recognizer.isTracking == false)
