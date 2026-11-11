@@ -9,6 +9,10 @@ let package = Package(
     ],
     targets: [
         .target(name: "GestoCore"),
-        .testTarget(name: "GestoCoreTests", dependencies: ["GestoCore"]),
+        .testTarget(
+            name: "GestoCoreTests",
+            dependencies: ["GestoCore"],
+            resources: [.copy("Fixtures")]
+        ),
     ]
 )
