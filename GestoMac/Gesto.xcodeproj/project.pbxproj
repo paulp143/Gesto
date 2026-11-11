@@ -7,15 +7,19 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		1184472334C0ED9981509A13 /* CGEventBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B5A6E6C9306417B916845DB /* CGEventBridge.swift */; };
 		4874859F549CE44F7E03BFA2 /* GestoCore in Frameworks */ = {isa = PBXBuildFile; productRef = 44FBD9F4C43522DEE4C127AC /* GestoCore */; };
 		E4956E8AD3F35E3F52287C89 /* GestoApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = ACDF24A6932D0A938381676B /* GestoApp.swift */; };
+		EDB8BDD3CD9035EDE875D4B7 /* MacGestureEventTap.swift in Sources */ = {isa = PBXBuildFile; fileRef = C25BCA735B725FBD0B9BD89A /* MacGestureEventTap.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		0CB4645B9DA4703E59DEEACF /* Gesto.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Gesto.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		1B5A6E6C9306417B916845DB /* CGEventBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CGEventBridge.swift; sourceTree = "<group>"; };
 		1E75540C3E04B45D37CE39A5 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		41B56EBE5B89ADFE999A9D06 /* GestoCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = GestoCore; path = ../GestoCore; sourceTree = SOURCE_ROOT; };
 		ACDF24A6932D0A938381676B /* GestoApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GestoApp.swift; sourceTree = "<group>"; };
+		C25BCA735B725FBD0B9BD89A /* MacGestureEventTap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacGestureEventTap.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -41,8 +45,10 @@
 		31BAB4C5F78E142F89086825 /* GestoMac */ = {
 			isa = PBXGroup;
 			children = (
+				1B5A6E6C9306417B916845DB /* CGEventBridge.swift */,
 				ACDF24A6932D0A938381676B /* GestoApp.swift */,
 				1E75540C3E04B45D37CE39A5 /* Info.plist */,
+				C25BCA735B725FBD0B9BD89A /* MacGestureEventTap.swift */,
 			);
 			name = GestoMac;
 			path = Sources/GestoMac;
@@ -128,7 +134,9 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				1184472334C0ED9981509A13 /* CGEventBridge.swift in Sources */,
 				E4956E8AD3F35E3F52287C89 /* GestoApp.swift in Sources */,
+				EDB8BDD3CD9035EDE875D4B7 /* MacGestureEventTap.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
