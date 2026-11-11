@@ -28,7 +28,7 @@ Systemweite Mausgesten-App für macOS. Zeichne eine Geste mit der Maus und führ
 ### Globale Gesten
 - App schließen
 - App-Menü öffnen
-- App neu laden
+- App neu laden: nicht global, kommt über App-Profile (z. B. VS Code)
 - Einstellungen öffnen (⌘,)
 - Rückgängig (⌘Z)
 - Wiederholen (⌘⇧Z)
@@ -123,5 +123,5 @@ Systemweite Mausgesten-App für macOS. Zeichne eine Geste mit der Maus und führ
 
 - **Auslöser:** Vorerst Rechtsklick ziehen (Trackpad: Zwei-Finger-Klick und ziehen). Ein reiner Klick ohne Geste wird nachgespielt, damit das Kontextmenü funktioniert. Später in den Einstellungen wählbar, z. B. Modifier-Taste. Mehrfingergesten nur als optionales späteres Feature.
   - **Bekannte Eigenschaften:** Das Kontextmenü erscheint erst beim Loslassen, nicht beim Drücken. Ein reiner Klick wird am Druckpunkt nachgespielt, dabei kann der Cursor bis zu 19,9 pt springen. Apps, die Rechts-Ziehen selbst nutzen, verlieren diese Funktion.
-- **Klärung:** Welche globalen Aktionen wie „App schließen“ und „App neu laden“ genau umgesetzt werden, da sie nicht in allen Apps gleich funktionieren
+- **Globale Kernaktionen (entschieden, Issue #7):** Zurück ⌘[, Rückgängig ⌘Z, Wiederholen ⌘⇧Z, Fenster schließen ⌘W, Einstellungen ⌘,. Neuladen ist app-spezifisch und kommt über Profile. Offen bleibt „App schließen“ (⌘Q). ⌘[ auf deutscher Tastatur wird manuell geprüft.
 - **Zusatzfunktionen:** Ob und wann KI-App-Profile und Liquid Glass kommen

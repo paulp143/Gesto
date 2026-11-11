@@ -49,7 +49,13 @@ Build the macOS app:
 open GestoMac/Gesto.xcodeproj
 ```
 
-Then build and run from Xcode.
+Then build and run from Xcode. Run the app unit tests from the command line (no signing needed):
+
+```bash
+cd GestoMac
+xcodebuild -project Gesto.xcodeproj -scheme Gesto -configuration Debug \
+  -destination 'platform=macOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO test
+```
 
 ## Gesture recognition
 
@@ -67,7 +73,9 @@ Parameters (`RecognizerConfiguration`):
 
 Non-finite parameter values fall back to the defaults.
 
-Default bindings (`ActionMap.globalDefaults`): ← back, ↑← undo, ↑→ redo, ↓→ close window, ↑↓ open settings.
+Default bindings (`ActionMap.globalDefaults`) and the shortcuts GestoMac sends to the frontmost app: ← back (⌘[), ↑← undo (⌘Z), ↑→ redo (⌘⇧Z), ↓→ close window (⌘W), ↑↓ open settings (⌘,). Unbound gestures do nothing.
+
+Shortcuts are resolved for the current keyboard layout, so ⌘Z hits the Z key on German (QWERTZ) keyboards too. Characters that the layout cannot type (e.g. "[" on German) fall back to the US key position.
 
 Test paths live in `GestoCore/Tests/GestoCoreTests/Fixtures/`. They are currently synthetic and generated with:
 
