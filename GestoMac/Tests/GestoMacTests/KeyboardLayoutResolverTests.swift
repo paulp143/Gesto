@@ -88,16 +88,36 @@ struct KeyboardLayoutResolverTests {
         #expect(code == 16)
     }
 
-    @Test func germanBackFallsBackToUSKeyCode() throws {
+    @Test func germanBackResolvesToLocalizedOeKey() throws {
+        // Finder and Safari show ⌘Ö for Back on German keyboards.
         let code = KeyboardLayoutResolver.keyCode(
             for: try shortcut(.back), in: [try layout("com.apple.keylayout.German")], keyboardType: Self.keyboardType)
+        #expect(code == 41)
+    }
+
+    @Test func usBackResolvesToBracketKey() throws {
+        let code = KeyboardLayoutResolver.keyCode(
+            for: try shortcut(.back), in: [try layout("com.apple.keylayout.US")], keyboardType: Self.keyboardType)
         #expect(code == 33)
     }
 
-    @Test func secondLayoutIsUsedWhenFirstHasNoMatch() throws {
+    @Test func firstLayoutWinsBeforeLaterLayouts() throws {
         let layouts = [try layout("com.apple.keylayout.German"), try layout("com.apple.keylayout.US")]
         let code = KeyboardLayoutResolver.keyCode(
             for: try shortcut(.back), in: layouts, keyboardType: Self.keyboardType)
+        #expect(code == 41)
+    }
+
+    @Test func secondLayoutIsUsedWhenFirstHasNoMatch() throws {
+        let layouts = [try layout("com.apple.keylayout.French"), try layout("com.apple.keylayout.US")]
+        let code = KeyboardLayoutResolver.keyCode(
+            for: try shortcut(.back), in: layouts, keyboardType: Self.keyboardType)
+        #expect(code == 33)
+    }
+
+    @Test func noLayoutsUseFallbackForBack() throws {
+        let code = KeyboardLayoutResolver.keyCode(
+            for: try shortcut(.back), in: [], keyboardType: Self.keyboardType)
         #expect(code == 33)
     }
 
