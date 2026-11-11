@@ -77,6 +77,8 @@ Default bindings (`ActionMap.globalDefaults`) and the shortcuts GestoMac sends t
 
 Shortcuts are resolved for the current keyboard layout, so ⌘Z hits the Z key on German (QWERTZ) keyboards too. Back tries "[" first and then "ö", because Finder and Safari use ⌘Ö on German keyboards. If a layout can type none of the candidates, the US key position is used.
 
+Gesto sends ⌘W without its own confirmation and relies on the target app to ask before discarding unsaved work (e.g. the save sheet). Apps without such a prompt, like most browsers, close the tab or window immediately.
+
 Test paths live in `GestoCore/Tests/GestoCoreTests/Fixtures/`. They are currently synthetic and generated with:
 
 ```bash
