@@ -34,12 +34,14 @@ enum KeyboardLayoutResolver {
         return nil
     }
 
-    /// Key code for `shortcut`: the first match in `layouts` (in order), otherwise
+    /// Key code for `shortcut`: the first match in `layouts` (in order, trying `shortcut.characters` in order per layout), otherwise
     /// `shortcut.fallbackKeyCode`. Never fails.
     static func keyCode(for shortcut: ActionShortcut, in layouts: [CFData], keyboardType: UInt32) -> CGKeyCode {
         for layout in layouts {
-            if let code = keyCode(for: shortcut.character, in: layout, keyboardType: keyboardType) {
-                return code
+            for character in shortcut.characters {
+                if let code = keyCode(for: character, in: layout, keyboardType: keyboardType) {
+                    return code
+                }
             }
         }
         return shortcut.fallbackKeyCode

@@ -25,9 +25,15 @@ struct ActionShortcutTests {
     @Test("maps each core action to its shortcut", arguments: rows)
     private func mapsAction(_ row: Row) throws {
         let shortcut = try #require(ActionShortcut.shortcut(for: row.action))
-        #expect(shortcut.character == UniChar(row.character.value))
+        #expect(shortcut.characters.first == UniChar(row.character.value))
         #expect(shortcut.fallbackKeyCode == CGKeyCode(row.keyCode))
         #expect(shortcut.modifiers == row.modifiers)
+    }
+
+    @Test func backFallsBackToLocalizedCharacterOfGermanApps() throws {
+        // Finder and Safari use ⌘Ö for Back on German keyboards, where "[" is not typable.
+        let back = try #require(ActionShortcut.shortcut(for: .back))
+        #expect(back.characters == Array("[ö".utf16))
     }
 
     @Test func everyActionHasAShortcut() {
@@ -45,7 +51,7 @@ struct ActionShortcutTests {
     @Test func undoAndRedoDifferOnlyInShift() throws {
         let undo = try #require(ActionShortcut.shortcut(for: .undo))
         let redo = try #require(ActionShortcut.shortcut(for: .redo))
-        #expect(undo.character == redo.character)
+        #expect(undo.characters == redo.characters)
         #expect(undo.fallbackKeyCode == redo.fallbackKeyCode)
         #expect(!undo.modifiers.contains(.maskShift))
         #expect(redo.modifiers.contains(.maskShift))
