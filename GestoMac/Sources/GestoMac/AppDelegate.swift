@@ -7,7 +7,10 @@ import os
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private static let logger = Logger(subsystem: "com.paulp143.gesto", category: "gesture")
 
-    private var gestureSource: (any GestureInputSource)?
+    /// Observed by the menu. Created with the delegate so it exists before the scene renders.
+    let statusModel = GestureStatusModel()
+    private var inputController: GestureInputController?
+    private var menuTrackingObserver: (any NSObjectProtocol)?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let source = MacGestureEventTap { gesture in
@@ -16,16 +19,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let action = ActionMap.globalDefaults.action(for: gesture)
             Self.logger.info("Gesture \(gesture.description, privacy: .private) -> \(action?.rawValue ?? "none", privacy: .private)")
         }
-        // Kept even if start fails, so the permission flow (issue #6) can retry.
-        gestureSource = source
-        do {
-            try source.start()
-        } catch {
-            Self.logger.error("Gesture input unavailable (\(String(describing: error), privacy: .public)). Grant Accessibility permission and relaunch.")
+        let controller = GestureInputController(source: source, permission: MacAccessibilityPermission())
+        controller.onStatusChange = { [weak self] status in
+            self?.statusModel.status = status
+            Self.logger.info("Gesture input status: \(String(describing: status), privacy: .public)")
         }
+        inputController = controller
+        // Fallback for a missed or lagging permission notification: re-check when the user opens
+        // the menu. Costs nothing until the user acts. Gesto has no other menus (LSUIElement).
+        menuTrackingObserver = NotificationCenter.default.addObserver(
+            forName: NSMenu.didBeginTrackingNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.inputController?.refresh()
+            }
+        }
+        controller.activate()
+    }
+
+    /// Opens the Accessibility pane in System Settings.
+    func openAccessibilitySettings() {
+        inputController?.openPermissionSettings()
     }
 
     func applicationWillTerminate(_ notification: Notification) {
-        gestureSource?.stop()
+        if let menuTrackingObserver {
+            NotificationCenter.default.removeObserver(menuTrackingObserver)
+        }
+        inputController?.deactivate()
     }
 }
