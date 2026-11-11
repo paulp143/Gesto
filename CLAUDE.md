@@ -38,7 +38,8 @@ Geplant, aber noch nicht angelegt: `Profiles/` (App-Profile als JSON) und `Tests
 - Swift 6, `SWIFT_STRICT_CONCURRENCY: complete`. Keine Warnungen stehen lassen; Concurrency-Fehler werden sauber gelöst, nicht mit `@unchecked Sendable` oder `nonisolated(unsafe)` umgangen, ohne dass ein Grund dokumentiert ist.
 - Tests mit dem Swift-Testing-Framework (`import Testing`, `@Suite`, `@Test`, `#expect`), wie in `GestoCoreTests.swift`.
 - Einrückung: 4 Leerzeichen (siehe `.vscode/settings.json`).
-- Code, Bezeichner und Kommentare auf **Englisch**, wie im bestehenden Code. Doku-Dateien wie diese auf Deutsch.
+- **Alle Quelldateien, Tests, Skripte, Konfigurationsdateien (z. B. Workflows, JSON-Profile und -Fixtures) sowie alle Kommentare, Docstrings und Bezeichner sind auf Englisch.**
+- Doku-Dateien wie diese `CLAUDE.md`, `README.md` und `gesto_features.md` bleiben auf Deutsch.
 - Keine Abkürzungen durch Unterdrücken: keine Tests überspringen, keine Warnungen oder Fehler per Compiler-Direktive ausblenden. Ursachen beheben.
 - Bestehende Kommentare, Docstrings und Tests nicht ohne Grund löschen oder kürzen.
 
