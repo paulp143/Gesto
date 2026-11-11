@@ -55,11 +55,14 @@ enum KeyboardLayoutResolver {
             TISCopyCurrentASCIICapableKeyboardLayoutInputSource(),
         ]
         return sources.compactMap { unmanaged -> CFData? in
-            guard let source = unmanaged?.takeRetainedValue(),
-                  let pointer = TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData)
-            else { return nil }
-            // Strong reference keeps the data alive after `source` is released.
-            return Unmanaged<CFData>.fromOpaque(pointer).takeUnretainedValue()
+            guard let source = unmanaged?.takeRetainedValue() else { return nil }
+            // The layout data belongs to `source`. Keep `source` alive until the data is retained
+            // by a strong reference, otherwise ARC may release it right after the property read.
+            return withExtendedLifetime(source) {
+                guard let pointer = TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData)
+                else { return nil }
+                return Unmanaged<CFData>.fromOpaque(pointer).takeUnretainedValue()
+            }
         }
     }
 
