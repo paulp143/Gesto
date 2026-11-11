@@ -3,7 +3,7 @@
 Vorab: `git fetch origin && git checkout -b feat/7-send-shortcuts origin/feat/4-macos-layer`
 Vor dem ersten Commit: `git config user.email` = noreply-Adresse (siehe CLAUDE.md).
 
-- [ ] Task 1: Plattformschnittstelle `GestureActionPerformer`
+- [x] Task 1: Plattformschnittstelle `GestureActionPerformer`
 - [ ] Task 2: Kürzeltabelle `ActionShortcut` und Test-Target `GestoMacTests`
 - [ ] Task 3: `KeyboardLayoutResolver`
 - [ ] Task 4: Kürzel posten und im `AppDelegate` verdrahten
