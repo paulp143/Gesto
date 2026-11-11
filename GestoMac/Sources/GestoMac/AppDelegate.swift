@@ -13,11 +13,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var menuTrackingObserver: (any NSObjectProtocol)?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        let performer: any GestureActionPerformer = MacShortcutActionPerformer()
         let source = MacGestureEventTap { gesture in
-            // Executing the action is issue #7. Only symbols and action names are logged,
+            // Unknown gestures produce no output. Only symbols and action names are logged,
             // never coordinates.
             let action = ActionMap.globalDefaults.action(for: gesture)
             Self.logger.info("Gesture \(gesture.description, privacy: .private) -> \(action?.rawValue ?? "none", privacy: .private)")
+            guard let action else { return }
+            performer.perform(action)
         }
         let controller = GestureInputController(source: source, permission: MacAccessibilityPermission())
         controller.onStatusChange = { [weak self] status in
