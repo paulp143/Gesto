@@ -82,6 +82,8 @@ Gesto needs **Accessibility** access to read global mouse events and send keyboa
 
 System Settings → Privacy & Security → Accessibility
 
+Gesto asks once on first launch, shows the path in its menu, and starts gestures automatically once access is granted. No restart is needed.
+
 Gesto does not collect or transmit any data. Gesture data stays on your machine.
 
 ## Contributing

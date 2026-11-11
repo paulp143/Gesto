@@ -28,8 +28,13 @@ targets:
         CFBundleVersion: "1"
         LSMinimumSystemVersion: "14.0"
         LSUIElement: true
+    # Signing defaults live in Signing.xcconfig, which optionally includes the git-ignored
+    # Signing.local.xcconfig. They are not set in `settings` because explicit target settings
+    # would override the local file.
+    configFiles:
+      Debug: Signing.xcconfig
+      Release: Signing.xcconfig
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.paulp143.gesto
         GENERATE_INFOPLIST_FILE: NO
-        CODE_SIGN_STYLE: Automatic
