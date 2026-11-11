@@ -99,7 +99,7 @@ Entwicklungsaufgaben laufen über die Skills `/plan` → `/build auto` → `/rev
 
 Diese Punkte sind noch nicht entschieden. Vor der Umsetzung nachfragen, nicht selbst festlegen:
 
-- **Trackpad-Auslöser** für den Gestenmodus: Zwei-Finger-Klick oder Modifier-Taste.
+- **Weitere Auslöser** für den Gestenmodus (z. B. Modifier-Taste) und deren Auswahl in den Einstellungen. Entschieden ist vorerst Rechtsklick ziehen (Trackpad: Zwei-Finger-Klick und ziehen), siehe Issue #5.
 - **Globale Aktionen** wie „App schließen“ und „App neu laden“: genaue Umsetzung, da sie nicht in allen Apps gleich funktionieren.
 - **KI-App-Profile** und **Liquid Glass**: ob und wann sie kommen.
 
