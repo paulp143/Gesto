@@ -49,6 +49,7 @@ targets:
     sources:
       - path: Tests/GestoMacTests
       - path: Sources/GestoMac/ActionShortcut.swift
+      - path: Sources/GestoMac/KeyboardLayoutResolver.swift
     dependencies:
       - package: GestoCore
     settings:
