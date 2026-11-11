@@ -1,0 +1,36 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "GestoCore: test",
+      "type": "shell",
+      "command": "swift test",
+      "options": { "cwd": "${workspaceFolder}/GestoCore" },
+      "group": { "kind": "test", "isDefault": true },
+      "problemMatcher": "$swiftc"
+    },
+    {
+      "label": "GestoCore: build",
+      "type": "shell",
+      "command": "swift build",
+      "options": { "cwd": "${workspaceFolder}/GestoCore" },
+      "group": "build",
+      "problemMatcher": "$swiftc"
+    },
+    {
+      "label": "GestoMac: regenerate Xcode project",
+      "type": "shell",
+      "command": "xcodegen generate",
+      "options": { "cwd": "${workspaceFolder}/GestoMac" },
+      "problemMatcher": []
+    },
+    {
+      "label": "GestoMac: build (no signing)",
+      "type": "shell",
+      "command": "xcodebuild -project Gesto.xcodeproj -scheme Gesto -configuration Debug -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO build",
+      "options": { "cwd": "${workspaceFolder}/GestoMac" },
+      "group": "build",
+      "problemMatcher": "$gcc"
+    }
+  ]
+}
