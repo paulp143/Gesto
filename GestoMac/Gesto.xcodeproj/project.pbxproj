@@ -19,6 +19,7 @@
 
 /* Begin PBXFileReference section */
 		0CB4645B9DA4703E59DEEACF /* Gesto.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Gesto.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		17BC06F0520622B0FEB130A7 /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
 		1B5A6E6C9306417B916845DB /* CGEventBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CGEventBridge.swift; sourceTree = "<group>"; };
 		1E75540C3E04B45D37CE39A5 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		2E4E545939811D15C57FC5D5 /* MacAccessibilityPermission.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacAccessibilityPermission.swift; sourceTree = "<group>"; };
@@ -53,6 +54,15 @@
 		31BAB4C5F78E142F89086825 /* GestoMac */ = {
 			isa = PBXGroup;
 			children = (
+				17BC06F0520622B0FEB130A7 /* Signing.xcconfig */,
+			);
+			name = GestoMac;
+			path = .;
+			sourceTree = "<group>";
+		};
+		C681E55247FDB89E7A36F9E8 /* GestoMac */ = {
+			isa = PBXGroup;
+			children = (
 				EF034DB2CC402C9C894DDB85 /* AppDelegate.swift */,
 				1B5A6E6C9306417B916845DB /* CGEventBridge.swift */,
 				ACDF24A6932D0A938381676B /* GestoApp.swift */,
@@ -70,6 +80,7 @@
 			isa = PBXGroup;
 			children = (
 				31BAB4C5F78E142F89086825 /* GestoMac */,
+				C681E55247FDB89E7A36F9E8 /* GestoMac */,
 				D5D1E052CD147D96642AFDB2 /* Packages */,
 				218F1FCC9ADF9054AE1CFE3F /* Products */,
 			);
@@ -226,9 +237,9 @@
 		};
 		2500305FF6F1EC5EFEE2CAE0 /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 17BC06F0520622B0FEB130A7 /* Signing.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Sources/GestoMac/Info.plist;
@@ -301,9 +312,9 @@
 		};
 		C9C83EEA58EE1B9575696AD6 /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 17BC06F0520622B0FEB130A7 /* Signing.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Sources/GestoMac/Info.plist;

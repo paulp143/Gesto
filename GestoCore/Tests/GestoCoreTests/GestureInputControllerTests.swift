@@ -8,9 +8,13 @@ private final class FakeInputSource: GestureInputSource {
     private(set) var startCount = 0
     private(set) var stopCount = 0
     var failsToStart = false
+    /// Called at the start of every `start()`, before it can fail. Lets a test observe the
+    /// permission state at the exact moment the hook is requested.
+    var onStart: (@MainActor () -> Void)?
 
     func start() throws(GestureInputError) {
         startCount += 1
+        onStart?()
         if failsToStart { throw .eventHookUnavailable }
         isRunning = true
     }
@@ -24,13 +28,21 @@ private final class FakeInputSource: GestureInputSource {
 /// Permission whose state the test controls. `calls` records the order of interactions.
 @MainActor
 private final class FakePermission: GestureInputPermission {
-    private var granted: Bool
+    private(set) var granted: Bool
     var hasRequestedGrant: Bool
     private(set) var calls: [String] = []
     private(set) var requestGrantCount = 0
     private(set) var openSettingsCount = 0
     private(set) var startObservingCount = 0
     private var onChange: (@MainActor () -> Void)?
+    /// When `true`, `stopObserving()` keeps the callback, modelling a notification that is
+    /// already in flight when the controller deactivates.
+    var retainsCallbackAfterStop = false
+    /// When `true`, the change callback fires synchronously inside `startObserving`.
+    var firesOnStartObserving = false
+    /// When `true`, `requestGrant()` grants the permission and fires the change callback
+    /// synchronously, like a user who accepts the system prompt immediately.
+    var grantsDuringRequest = false
 
     init(granted: Bool, requested: Bool = false) {
         self.granted = granted
@@ -48,6 +60,10 @@ private final class FakePermission: GestureInputPermission {
         requestGrantCount += 1
         hasRequestedGrant = true
         calls.append("requestGrant")
+        if grantsDuringRequest {
+            granted = true
+            onChange?()
+        }
     }
 
     func openSettings() {
@@ -58,10 +74,11 @@ private final class FakePermission: GestureInputPermission {
         startObservingCount += 1
         calls.append("startObserving")
         self.onChange = onChange
+        if firesOnStartObserving { onChange() }
     }
 
     func stopObserving() {
-        onChange = nil
+        if !retainsCallbackAfterStop { onChange = nil }
     }
 
     /// Simulates the platform change event (e.g. the Accessibility notification).
@@ -76,6 +93,12 @@ private final class FakePermission: GestureInputPermission {
 @MainActor
 private final class StatusRecorder {
     var statuses: [GestureInputStatus] = []
+}
+
+/// Records whether the permission was granted at each `start()` call.
+@MainActor
+private final class GrantLog {
+    var grantedAtStart: [Bool] = []
 }
 
 @MainActor
@@ -232,5 +255,170 @@ struct GestureInputControllerTests {
         let (controller, _, permission) = makeController(granted: false)
         controller.openPermissionSettings()
         #expect(permission.openSettingsCount == 1)
+    }
+
+    // MARK: - Lifecycle
+
+    @Test func refreshAfterDeactivateDoesNothing() {
+        let (controller, source, _) = makeController(granted: true)
+        let recorder = StatusRecorder()
+        controller.activate()
+        controller.deactivate()
+        controller.onStatusChange = { recorder.statuses.append($0) }
+        controller.refresh()
+        #expect(source.startCount == 1)
+        #expect(controller.status == .inactive)
+        #expect(recorder.statuses.isEmpty)
+    }
+
+    @Test func lateChangeCallbackAfterDeactivateDoesNothing() {
+        // The platform may still deliver a notification that was in flight during deactivate.
+        let (controller, source, permission) = makeController(granted: true)
+        permission.retainsCallbackAfterStop = true
+        controller.activate()
+        controller.deactivate()
+        permission.simulateChange(granted: true)
+        #expect(source.startCount == 1)
+        #expect(!source.isRunning)
+        #expect(controller.status == .inactive)
+    }
+
+    @Test func reactivationRegistersObserverAgain() {
+        let (controller, source, permission) = makeController(granted: true)
+        controller.activate()
+        controller.deactivate()
+        controller.activate()
+        #expect(permission.startObservingCount == 2)
+        #expect(permission.isObserving)
+        #expect(source.startCount == 2)
+        #expect(controller.status == .running)
+        permission.simulateChange(granted: false)
+        #expect(!source.isRunning)
+        #expect(controller.status == .permissionMissing)
+    }
+
+    @Test func reactivationWithMissingPermissionDoesNotPromptTwice() {
+        let (controller, _, permission) = makeController(granted: false)
+        controller.activate()
+        controller.deactivate()
+        controller.activate()
+        #expect(permission.requestGrantCount == 1)
+    }
+
+    @Test func deactivateWhilePermissionMissingDoesNotCallStop() {
+        let (controller, source, _) = makeController(granted: false)
+        controller.activate()
+        controller.deactivate()
+        #expect(source.stopCount == 0)
+        #expect(controller.status == .inactive)
+    }
+
+    @Test func deactivateWhileUnavailableDoesNotCallStop() {
+        let (controller, source, _) = makeController(granted: true)
+        source.failsToStart = true
+        controller.activate()
+        controller.deactivate()
+        #expect(source.stopCount == 0)
+        #expect(controller.status == .inactive)
+    }
+
+    // MARK: - Unavailable hook
+
+    @Test func unavailableThenRevokedBecomesPermissionMissingWithoutStop() {
+        let (controller, source, permission) = makeController(granted: true)
+        source.failsToStart = true
+        controller.activate()
+        #expect(controller.status == .unavailable)
+        permission.simulateChange(granted: false)
+        #expect(controller.status == .permissionMissing)
+        #expect(source.stopCount == 0)
+        #expect(source.startCount == 1)
+    }
+
+    @Test func unavailableActivationDoesNotPrompt() {
+        let (controller, source, permission) = makeController(granted: true)
+        source.failsToStart = true
+        controller.activate()
+        #expect(controller.status == .unavailable)
+        #expect(permission.requestGrantCount == 0)
+    }
+
+    // MARK: - Status callbacks
+
+    @Test func statusCallbackSequenceAcrossLifecycle() {
+        let (controller, _, permission) = makeController(granted: true)
+        let recorder = StatusRecorder()
+        controller.onStatusChange = { recorder.statuses.append($0) }
+        controller.activate()
+        permission.simulateChange(granted: false)
+        permission.simulateChange(granted: true)
+        controller.deactivate()
+        #expect(recorder.statuses == [.running, .permissionMissing, .running, .inactive])
+    }
+
+    @Test func statusCallbackSequenceAcrossReactivation() {
+        let (controller, _, _) = makeController(granted: true)
+        let recorder = StatusRecorder()
+        controller.onStatusChange = { recorder.statuses.append($0) }
+        controller.activate()
+        controller.deactivate()
+        controller.activate()
+        #expect(recorder.statuses == [.running, .inactive, .running])
+    }
+
+    @Test func onStatusChangeSetAfterActivateMissesFirstStatus() {
+        // Documented contract: the callback must be set before `activate()` to see the first status.
+        let (controller, _, permission) = makeController(granted: true)
+        let recorder = StatusRecorder()
+        controller.activate()
+        controller.onStatusChange = { recorder.statuses.append($0) }
+        controller.refresh()
+        #expect(recorder.statuses.isEmpty)
+        permission.simulateChange(granted: false)
+        #expect(recorder.statuses == [.permissionMissing])
+    }
+
+    // MARK: - Ordering and re-entrancy
+
+    @Test func untrustedActivationChecksPermissionBeforePrompting() {
+        let (controller, _, permission) = makeController(granted: false)
+        controller.activate()
+        #expect(Array(permission.calls.prefix(3)) == ["startObserving", "isGranted", "requestGrant"])
+    }
+
+    @Test func changeCallbackFiringDuringStartObservingStartsOnce() {
+        let (controller, source, permission) = makeController(granted: true)
+        permission.firesOnStartObserving = true
+        controller.activate()
+        #expect(source.startCount == 1)
+        #expect(controller.status == .running)
+        #expect(permission.requestGrantCount == 0)
+    }
+
+    @Test func grantDuringPromptStartsHookAndPromptsOnce() {
+        let (controller, source, permission) = makeController(granted: false)
+        permission.grantsDuringRequest = true
+        controller.activate()
+        #expect(permission.requestGrantCount == 1)
+        #expect(source.startCount == 1)
+        #expect(controller.status == .running)
+    }
+
+    // MARK: - Invariant
+
+    @Test func startIsNeverCalledWhileNotGranted() {
+        let (controller, source, permission) = makeController(granted: false)
+        let log = GrantLog()
+        source.onStart = { log.grantedAtStart.append(permission.granted) }
+        controller.activate()
+        permission.simulateChange(granted: true)
+        permission.simulateChange(granted: false)
+        permission.simulateChange(granted: true)
+        source.failsToStart = true
+        permission.simulateChange(granted: false)
+        permission.simulateChange(granted: true)
+        controller.refresh()
+        #expect(!log.grantedAtStart.isEmpty)
+        #expect(log.grantedAtStart.allSatisfy { $0 })
     }
 }

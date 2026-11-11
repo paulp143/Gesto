@@ -1,0 +1,20 @@
+// Default signing for all builds.
+CODE_SIGN_STYLE = Automatic
+
+// Optional, machine-specific overrides. Create Signing.local.xcconfig next to this file (it is
+// git-ignored) to sign local builds with a stable identity. Without a stable identity the
+// Accessibility permission is lost on every rebuild, because macOS ties it to the signature.
+// Example for a local self-signed code-signing certificate:
+//
+//     CODE_SIGN_STYLE = Manual
+//     CODE_SIGN_IDENTITY = <certificate name from Keychain Access>
+//     ENABLE_DEBUG_DYLIB = NO
+//
+// A self-signed certificate has no Team ID, so the hardened runtime rejects the Debug build's
+// Gesto.debug.dylib at launch ("different Team IDs"). ENABLE_DEBUG_DYLIB = NO avoids that
+// dylib; it is only needed for SwiftUI previews.
+//
+// For an Apple Development team instead:
+//
+//     DEVELOPMENT_TEAM = <team id>
+#include? "Signing.local.xcconfig"

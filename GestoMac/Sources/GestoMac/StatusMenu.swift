@@ -2,12 +2,14 @@ import GestoCore
 import SwiftUI
 
 /// Menu-bar icon: `hand.draw` while gestures run, `hand.raised.slash` otherwise.
+/// The VoiceOver label carries the status because the icon is the only status indicator
+/// while the menu is closed.
 struct StatusMenuIcon: View {
     let model: GestureStatusModel
 
     var body: some View {
         Image(systemName: model.status == .running ? "hand.draw" : "hand.raised.slash")
-            .accessibilityLabel("Gesto")
+            .accessibilityLabel("Gesto, " + StatusMenuContent.statusText(for: model.status))
     }
 }
 
