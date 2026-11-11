@@ -1,5 +1,4 @@
 import SwiftUI
-import GestoCore
 
 @main
 struct GestoApp: App {
