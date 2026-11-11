@@ -67,3 +67,6 @@ buildServer.json
 # Build output from command-line builds
 build/
 -Xcc/
+
+# Local signing identity (machine-specific)
+GestoMac/Signing.local.xcconfig
