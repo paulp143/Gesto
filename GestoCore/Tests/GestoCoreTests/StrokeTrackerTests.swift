@@ -154,6 +154,23 @@ struct StrokeTrackerTests {
         #expect(!tracker.isStrokeActive)
     }
 
+    @Test func downAfterDownReplaysAtSecondDown() {
+        // A second down during an active stroke restarts it. A plain click that follows must
+        // replay at the second down point, so the radius flag must not carry over.
+        var tracker = StrokeTracker()
+        _ = tracker.handle(event(.down, 0, 0))
+        _ = tracker.handle(event(.dragged, 100, 0))
+        _ = tracker.handle(event(.down, 500, 500))
+        #expect(tracker.handle(event(.up, 500, 500)) == .replayClick(at: GesturePoint(x: 500, y: 500, timestamp: 0)))
+    }
+
+    @Test func upOutsideRadiusWithoutDragDelivers() {
+        // The up sample alone moves past the click radius, so the stroke is a gesture, not a click.
+        var tracker = StrokeTracker()
+        _ = tracker.handle(event(.down, 0, 0))
+        #expect(tracker.handle(event(.up, 100, 0)) == .deliver(Gesture(.right)))
+    }
+
     @Test func customMinimumLengthReplays() {
         var tracker = StrokeTracker(configuration: RecognizerConfiguration(minimumSegmentLength: 50))
         _ = tracker.handle(event(.down, 0, 0))
