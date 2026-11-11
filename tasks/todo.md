@@ -9,4 +9,4 @@ Vor dem ersten Commit: `git config user.email` = noreply-Adresse (siehe CLAUDE.m
 - [x] Task 4: Kürzel posten und im `AppDelegate` verdrahten
 - [x] Task 5: App-Tests in CI und VS Code
 - [x] Task 6: Doku (README, gesto_features.md, CLAUDE.md)
-- [ ] Manuelle Prüfung auf echtem Mac (plan.md, Abschnitt 3)
+- [x] Manuelle Prüfung auf echtem Mac (plan.md, Abschnitt 3)
