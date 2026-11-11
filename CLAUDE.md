@@ -94,6 +94,7 @@ Entwicklungsaufgaben laufen über die Skills `/plan` → `/build auto` → `/rev
 - Hauptbranch: `main`. Arbeit in Feature-Branches (`feat/…`, `fix/…`), nicht direkt auf `main`.
 - Commit-Nachrichten kurz und im Imperativ, Englisch: `Add GestoCore version check`.
 - Nur committen oder pushen, wenn darum gebeten wird.
+- Commit-Autor ist immer die GitHub-noreply-Adresse des Nutzers (`<ID>+<Login>@users.noreply.github.com`), nie die private E-Mail-Adresse. GitHub blockiert sonst Pushes (Option „Block command line pushes that expose my email“). Vor dem ersten Commit in einer Sitzung prüfen, dass `git config user.email` diese Adresse enthält.
 
 ## Offene Entscheidungen
 
