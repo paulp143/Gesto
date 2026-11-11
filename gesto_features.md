@@ -121,6 +121,6 @@ Systemweite Mausgesten-App für macOS. Zeichne eine Geste mit der Maus und führ
 
 ## Offene Entscheidungen
 
-- **Trackpad:** Auslöser für den Gestenmodus (Zwei-Finger-Klick oder Modifier-Taste). Mehrfingergesten nur als optionales späteres Feature.
+- **Auslöser:** Vorerst Rechtsklick ziehen (Trackpad: Zwei-Finger-Klick und ziehen). Ein reiner Klick ohne Geste wird nachgespielt, damit das Kontextmenü funktioniert. Später in den Einstellungen wählbar, z. B. Modifier-Taste. Mehrfingergesten nur als optionales späteres Feature.
 - **Klärung:** Welche globalen Aktionen wie „App schließen“ und „App neu laden“ genau umgesetzt werden, da sie nicht in allen Apps gleich funktionieren
 - **Zusatzfunktionen:** Ob und wann KI-App-Profile und Liquid Glass kommen
