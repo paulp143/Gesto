@@ -103,6 +103,36 @@ struct GestureRecognizerTests {
         #expect(recognizer.finish() == .empty)
     }
 
+    /// Pins the hysteresis: a second leg inside the ambiguity band (~48°) keeps the previous
+    /// direction instead of switching to the dominant vertical component.
+    @Test func diagonalAfterHorizontalKeepsHorizontal() {
+        #expect(GestureRecognizer.recognize(path([(0, 0), (100, 0), (190, 100)])) == Gesture(.right))
+    }
+
+    @Test func diagonalOutsideBandSwitchesDirection() {
+        // Second leg at ~63° is outside the 35°–55° band, so it is unambiguously down.
+        #expect(GestureRecognizer.recognize(path([(0, 0), (100, 0), (150, 100)])) == Gesture(.right, .down))
+    }
+
+    @Test func minimumLengthBoundaryIsInclusive() {
+        #expect(GestureRecognizer.recognize(path([(0, 0), (20, 0)])) == Gesture(.right))
+        #expect(GestureRecognizer.recognize(path([(0, 0), (19.99, 0)])) == .empty)
+    }
+
+    @Test(arguments: [10.0, 15.0])
+    func shortHookMidStrokeIsIgnored(height: Double) {
+        #expect(GestureRecognizer.recognize(path([(0, 0), (100, 0), (100, height), (200, height)])) == Gesture(.right))
+    }
+
+    @Test func timestampsDoNotAffectRecognition() {
+        let points = path([(0, 0), (100, 0), (100, 100)])
+        let scrambled = points.map { GesturePoint(x: $0.x, y: $0.y, timestamp: -.infinity) }
+        let reversed = zip(points, points.reversed()).map { GesturePoint(x: $0.x, y: $0.y, timestamp: $1.timestamp) }
+        #expect(GestureRecognizer.recognize(points) == Gesture(.right, .down))
+        #expect(GestureRecognizer.recognize(scrambled) == Gesture(.right, .down))
+        #expect(GestureRecognizer.recognize(reversed) == Gesture(.right, .down))
+    }
+
     /// Zigzag of `legs` horizontal legs of 50 pt: → ← → ← …
     private func zigzag(legs: Int) -> [GesturePoint] {
         path((0...legs).map { leg in (leg.isMultiple(of: 2) ? 0 : 50, 0) })
