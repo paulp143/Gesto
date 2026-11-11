@@ -83,6 +83,7 @@ let specs: [FixtureSpec] = [
     FixtureSpec(name: "right_wobbly", waypoints: [(100, 100), (120, 106), (140, 100), (160, 94), (180, 100), (200, 106), (220, 100), (240, 94), (260, 100), (280, 106), (300, 100)], stepsPerLeg: 4, noise: 1.0, seed: 9, expected: ["right"], expectedAction: nil),
     FixtureSpec(name: "diagonal_dominant", waypoints: [(100, 100), (220, 160)], stepsPerLeg: 30, noise: 1.0, seed: 10, expected: ["right"], expectedAction: nil),
     FixtureSpec(name: "diagonal_ambiguous", waypoints: [(100, 100), (200, 190)], stepsPerLeg: 30, noise: 0.0, seed: 11, expected: ["right"], expectedAction: nil),
+    FixtureSpec(name: "diagonal_ambiguous_vertical", waypoints: [(100, 100), (190, 200)], stepsPerLeg: 30, noise: 0.0, seed: 15, expected: ["down"], expectedAction: nil),
     FixtureSpec(name: "jitter", waypoints: [(200, 200), (206, 203), (198, 205), (203, 197), (200, 200)], stepsPerLeg: 6, noise: 1.0, seed: 12, expected: [], expectedAction: nil),
     FixtureSpec(name: "right_pause_right", waypoints: [(100, 100), (200, 100), (200, 100), (320, 100)], stepsPerLeg: 20, noise: 1.0, seed: 13, expected: ["right"], expectedAction: nil),
     FixtureSpec(name: "right_hook", waypoints: [(100, 100), (250, 100), (250, 108)], stepsPerLeg: 30, noise: 1.0, seed: 14, expected: ["right"], expectedAction: nil),
