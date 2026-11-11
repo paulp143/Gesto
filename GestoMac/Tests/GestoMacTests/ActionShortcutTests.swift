@@ -40,6 +40,12 @@ struct ActionShortcutTests {
         #expect(GestureAction.allCases.allSatisfy { ActionShortcut.shortcut(for: $0) != nil })
     }
 
+    @Test func everyGlobalDefaultBindingHasAShortcut() {
+        let actions = ActionMap.globalDefaults.bindings.values
+        #expect(!actions.isEmpty)
+        #expect(actions.allSatisfy { ActionShortcut.shortcut(for: $0) != nil })
+    }
+
     @Test func noShortcutUsesOptionControlOrFn() {
         let forbidden: CGEventFlags = [.maskAlternate, .maskControl, .maskSecondaryFn]
         for action in GestureAction.allCases {

@@ -127,6 +127,38 @@ struct KeyboardLayoutResolverTests {
         #expect(code == 13)
     }
 
+    @Test func redoResolvesToSameKeyAsUndoOnGermanLayout() throws {
+        let layouts = [try layout("com.apple.keylayout.German")]
+        let undo = KeyboardLayoutResolver.keyCode(
+            for: try shortcut(.undo), in: layouts, keyboardType: Self.keyboardType)
+        let redo = KeyboardLayoutResolver.keyCode(
+            for: try shortcut(.redo), in: layouts, keyboardType: Self.keyboardType)
+        #expect(undo == 16)
+        #expect(redo == undo)
+    }
+
+    @Test func firstCharacterWinsOverLaterCharacterOnSameLayout() throws {
+        let candidates = ActionShortcut(
+            characters: Array("xz".utf16), fallbackKeyCode: 99, modifiers: [.maskCommand])
+        let code = KeyboardLayoutResolver.keyCode(
+            for: candidates, in: [try layout("com.apple.keylayout.US")], keyboardType: Self.keyboardType)
+        #expect(code == 7)
+    }
+
+    @Test func emptyCharacterListUsesFallback() throws {
+        let none = ActionShortcut(characters: [], fallbackKeyCode: 99, modifiers: [.maskCommand])
+        let code = KeyboardLayoutResolver.keyCode(
+            for: none, in: [try layout("com.apple.keylayout.US")], keyboardType: Self.keyboardType)
+        #expect(code == 99)
+    }
+
+    @Test func layoutWithoutAnyCandidateUsesFallback() throws {
+        let untypable = ActionShortcut(characters: [0x2603], fallbackKeyCode: 99, modifiers: [.maskCommand])
+        let code = KeyboardLayoutResolver.keyCode(
+            for: untypable, in: [try layout("com.apple.keylayout.US")], keyboardType: Self.keyboardType)
+        #expect(code == 99)
+    }
+
     @Test func currentLayoutsIsNotEmpty() {
         #expect(!KeyboardLayoutResolver.currentLayouts().isEmpty)
     }
