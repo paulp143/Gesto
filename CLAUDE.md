@@ -1,0 +1,107 @@
+# CLAUDE.md – Gesto
+
+Systemweite Mausgesten-App für macOS. Eine Geste mit der Maus zeichnen, in jeder App eine Aktion auslösen, ohne Tastatur.
+
+**Status:** Frühe Entwicklung. Die App ist noch nicht nutzbar. Der erste Meilenstein ist die Gestenerkennung im Kern.
+
+Vollständiger Umfang und Reihenfolge stehen in [gesto_features.md](gesto_features.md). Diese Datei ist die Quelle für Gesten, Profile und offene Entscheidungen.
+
+## Priorität
+
+1. **Performance vor Features.** Die App muss mit sehr wenig RAM und CPU auskommen. Der Hintergrundprozess darf bei Mausbewegungen und Klicks keine spürbare Verzögerung verursachen.
+2. Bei jeder Entscheidung zuerst prüfen, ob sie Performance kostet. Keine aufwendigen Animationen, keine unnötigen Timer, keine Polling-Schleifen, wenn Events reichen.
+
+## Repo-Struktur
+
+```
+GestoCore/     Swift-Package: Gestenerkennung, Profile, Aktionsmodell (plattformunabhängig)
+GestoMac/      macOS-App: Event-Tap, Tastenkürzel, Berechtigungen, Oberfläche
+  project.yml  XcodeGen-Spezifikation (Quelle der Wahrheit für das Xcode-Projekt)
+  Gesto.xcodeproj/  generiert aus project.yml
+.vscode/       Tasks für Build und Tests
+gesto_features.md  Produktumfang, Gesten-Liste, Reihenfolge
+```
+
+Geplant, aber noch nicht angelegt: `Profiles/` (App-Profile als JSON) und `Tests/` (aufgezeichnete Mausbahnen als Testfixtures).
+
+## Architekturregeln
+
+- **`GestoCore` darf keine Apple-UI-Frameworks importieren** (kein AppKit, kein SwiftUI, kein UIKit). Der Kern muss mit `swift test` auf der Kommandozeile laufen.
+- **Plattformschnittstellen hinter Protokollen** (Event-Quelle, Aktionsausführung, Berechtigungen). Die macOS-Schicht implementiert sie. Eine spätere Windows-Version tauscht nur diese Schicht aus.
+- **Profile sind reine Daten.** Eine JSON-Datei pro App mit Bundle-ID und Zuordnung Geste → Aktion. Neue Apps brauchen keine Code-Änderung.
+- **Aktionen bevorzugt über Tastenkürzel** an die aktive App senden. Eigener Code nur, wenn ein Kürzel nicht reicht.
+- **Gestenerkennung ist mit aufgezeichneten Mausbahnen testbar.** Neue Erkennungslogik bekommt Tests mit solchen Fixtures.
+- **Keine komplexen Befehlsketten** in der ersten Version. Keine Aktionen, die Dateien löschen oder Daten ändern, ohne Bestätigung.
+
+## Swift und Code-Stil
+
+- Swift 6, `SWIFT_STRICT_CONCURRENCY: complete`. Keine Warnungen stehen lassen; Concurrency-Fehler werden sauber gelöst, nicht mit `@unchecked Sendable` oder `nonisolated(unsafe)` umgangen, ohne dass ein Grund dokumentiert ist.
+- Tests mit dem Swift-Testing-Framework (`import Testing`, `@Suite`, `@Test`, `#expect`), wie in `GestoCoreTests.swift`.
+- Einrückung: 4 Leerzeichen (siehe `.vscode/settings.json`).
+- Code, Bezeichner und Kommentare auf **Englisch**, wie im bestehenden Code. Doku-Dateien wie diese auf Deutsch.
+- Keine Abkürzungen durch Unterdrücken: keine Tests überspringen, keine Warnungen oder Fehler per Compiler-Direktive ausblenden. Ursachen beheben.
+- Bestehende Kommentare, Docstrings und Tests nicht ohne Grund löschen oder kürzen.
+
+## Befehle
+
+Core (ohne Xcode):
+
+```bash
+cd GestoCore
+swift build
+swift test
+```
+
+Xcode-Projekt neu erzeugen (nach Änderungen an `GestoMac/project.yml` oder bei neuen Dateien im Target):
+
+```bash
+cd GestoMac
+xcodegen generate
+```
+
+macOS-App bauen ohne Signierung:
+
+```bash
+cd GestoMac
+xcodebuild -project Gesto.xcodeproj -scheme Gesto -configuration Debug -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO build
+```
+
+Signierung und Debugging laufen über Xcode. Die Build- und Test-Befehle oben sind auch als VS-Code-Tasks hinterlegt.
+
+## Verifikation
+
+- Ergebnisse erst melden, wenn `swift build` und `swift test` (bzw. der `xcodebuild`-Lauf) im Terminal grün durchgelaufen sind. Fehlschläge mit Ausgabe nennen.
+- Wenn etwas nicht gebaut oder ausgeführt werden kann, das klar sagen und nur die Teile als geprüft melden, die gelesen oder getestet wurden.
+- Die App braucht **Accessibility-Berechtigung** (Event-Tap, Tastatureingaben an andere Apps). Änderungen an Event-Tap oder Berechtigungslogik immer auf einem echten Mac testen, nicht nur per Unit-Test.
+
+## Datenschutz
+
+- Gesto erhebt und überträgt **keine Daten**. Gestendaten bleiben auf dem Gerät. Keine Netzwerkzugriffe, keine Telemetrie, keine Analytics-Bibliotheken ohne ausdrückliche Freigabe.
+- Keine Dritt-Abhängigkeiten hinzufügen, ohne Nutzen und Performance-Kosten zu nennen und Freigabe einzuholen.
+
+## Workflow
+
+Entwicklungsaufgaben laufen über die Skills `/plan` → `/build auto` → `/review` → `/ship`.
+
+- **Plan:** Vor dem ersten Codezeichen einen Plan mit Dateipfaden, Signaturen, Tests und Verifikationsbefehlen erstellen. Auf Freigabe warten.
+- **Build:** Inkrementell im Red-Green-Refactor-Loop. Nach jedem Schritt Build und Tests laufen lassen. Saubere, atomare Commits.
+- **Review:** Vor jedem Merge. Befunde nach Critical, Required, Optional und Nit einordnen.
+- **Ship:** GO/NO-GO mit Rollback-Plan. **Bei Änderungen an UI, UX, Styling oder Abläufen zuerst eine Zusammenfassung vorlegen und auf Freigabe warten.**
+
+## Git
+
+- Hauptbranch: `main`. Arbeit in Feature-Branches (`feat/…`, `fix/…`), nicht direkt auf `main`.
+- Commit-Nachrichten kurz und im Imperativ, Englisch: `Add GestoCore version check`.
+- Nur committen oder pushen, wenn darum gebeten wird.
+
+## Offene Entscheidungen
+
+Diese Punkte sind noch nicht entschieden. Vor der Umsetzung nachfragen, nicht selbst festlegen:
+
+- **Trackpad-Auslöser** für den Gestenmodus: Zwei-Finger-Klick oder Modifier-Taste.
+- **Globale Aktionen** wie „App schließen“ und „App neu laden“: genaue Umsetzung, da sie nicht in allen Apps gleich funktionieren.
+- **KI-App-Profile** und **Liquid Glass**: ob und wann sie kommen.
+
+## Repo-Sichtbarkeit
+
+Das Repo ist **privat** und nur für den Eigengebrauch. Vor einem Wechsel auf öffentlich: Lizenzprüfung (Apache-2.0), Bereinigung der Historie und Prüfung auf persönliche Daten.
