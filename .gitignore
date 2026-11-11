@@ -63,3 +63,7 @@ fastlane/test_output
 
 # xcode-build-server (machine-specific)
 buildServer.json
+
+# Build output from command-line builds
+build/
+-Xcc/
