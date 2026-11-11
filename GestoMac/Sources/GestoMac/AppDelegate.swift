@@ -14,7 +14,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // Executing the action is issue #7. Only symbols and action names are logged,
             // never coordinates.
             let action = ActionMap.globalDefaults.action(for: gesture)
-            Self.logger.info("Gesture \(gesture.description, privacy: .public) -> \(action?.rawValue ?? "none", privacy: .public)")
+            Self.logger.info("Gesture \(gesture.description, privacy: .private) -> \(action?.rawValue ?? "none", privacy: .private)")
         }
         // Kept even if start fails, so the permission flow (issue #6) can retry.
         gestureSource = source
