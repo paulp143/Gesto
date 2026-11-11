@@ -7,14 +7,20 @@ public struct GestureRecognizer: Sendable {
     public let configuration: RecognizerConfiguration
     /// Start point of the current segment. `nil` before the first valid point of a stroke.
     private var anchor: GesturePoint?
-    /// Merged directions of the current stroke. Capacity is kept across strokes.
+    /// Merged directions of the current stroke. Never longer than `maximumDirections`.
+    /// `finish()` hands this buffer to the returned `Gesture`, so the next stroke allocates
+    /// once; appending within a stroke does not allocate.
     private var directions: [Direction]
+    /// `true` once the current stroke exceeded `maximumDirections`. The stroke is then
+    /// discarded and `finish()` returns `Gesture.empty`.
+    private var isOverflowed: Bool
 
     public init(configuration: RecognizerConfiguration = .default) {
         self.configuration = configuration
         self.anchor = nil
         self.directions = []
-        self.directions.reserveCapacity(8)
+        self.isOverflowed = false
+        self.directions.reserveCapacity(configuration.maximumDirections)
     }
 
     /// `true` once the current stroke has received at least one valid point.
@@ -23,7 +29,7 @@ public struct GestureRecognizer: Sendable {
     /// Feeds one mouse point of the current stroke. O(1), no allocation in the common case.
     /// Points with non-finite coordinates are ignored.
     public mutating func append(_ point: GesturePoint) {
-        guard point.x.isFinite, point.y.isFinite else { return }
+        guard !isOverflowed, point.x.isFinite, point.y.isFinite else { return }
         guard let anchor else {
             self.anchor = point
             return
@@ -39,15 +45,21 @@ public struct GestureRecognizer: Sendable {
             unambiguousRatio: configuration.unambiguousRatio
         )
         if directions.last != direction {
+            guard directions.count < configuration.maximumDirections else {
+                isOverflowed = true
+                directions.removeAll(keepingCapacity: true)
+                return
+            }
             directions.append(direction)
         }
         self.anchor = point
     }
 
     /// Ends the stroke, returns the recognized gesture and resets for the next stroke.
-    /// A trailing movement shorter than `minimumSegmentLength` is discarded.
+    /// A trailing movement shorter than `minimumSegmentLength` is discarded. A stroke with
+    /// more than `maximumDirections` directions yields `Gesture.empty`.
     public mutating func finish() -> Gesture {
-        let gesture = Gesture(uncheckedMerged: directions)
+        let gesture = isOverflowed ? Gesture.empty : Gesture(uncheckedMerged: directions)
         reset()
         return gesture
     }
@@ -55,6 +67,7 @@ public struct GestureRecognizer: Sendable {
     /// Discards the current stroke without producing a gesture.
     public mutating func reset() {
         anchor = nil
+        isOverflowed = false
         directions.removeAll(keepingCapacity: true)
     }
 

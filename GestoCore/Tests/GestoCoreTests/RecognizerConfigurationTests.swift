@@ -42,6 +42,16 @@ struct RecognizerConfigurationTests {
         #expect(abs(RecognizerConfiguration(boundaryTolerance: 0).unambiguousRatio - 1) < 1e-12)
     }
 
+    @Test func maximumDirectionsDefaultAndCustom() {
+        #expect(RecognizerConfiguration.default.maximumDirections == 8)
+        #expect(RecognizerConfiguration(maximumDirections: 3).maximumDirections == 3)
+    }
+
+    @Test func maximumDirectionsIsClampedToOne() {
+        #expect(RecognizerConfiguration(maximumDirections: 0).maximumDirections == 1)
+        #expect(RecognizerConfiguration(maximumDirections: -3).maximumDirections == 1)
+    }
+
     @Test func defaultEqualsDefaultInit() {
         #expect(RecognizerConfiguration.default == RecognizerConfiguration())
     }

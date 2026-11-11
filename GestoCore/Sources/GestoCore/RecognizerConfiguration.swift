@@ -12,6 +12,8 @@ public struct RecognizerConfiguration: Sendable, Equatable {
     public static let defaultBoundaryTolerance: Double = 10
     /// Largest accepted tolerance. 45° would make every movement ambiguous.
     public static let maximumBoundaryTolerance: Double = 44
+    /// Default upper limit of directions per stroke.
+    public static let defaultMaximumDirections: Int = 8
 
     public static let `default` = RecognizerConfiguration()
 
@@ -20,6 +22,10 @@ public struct RecognizerConfiguration: Sendable, Equatable {
     public let minimumSegmentLength: Double
     /// Half-width (degrees) of the ambiguity band around each 45° boundary. Clamped to `0...44`.
     public let boundaryTolerance: Double
+    /// Upper limit of directions per stroke. A stroke with more directions is discarded and
+    /// `finish()` returns `Gesture.empty`. This keeps memory bounded (e.g. after a missed
+    /// mouse-up) and prevents scribbles from triggering actions. Clamped to `>= 1`.
+    public let maximumDirections: Int
 
     /// `minimumSegmentLength²`, so the hot path avoids `sqrt`.
     let minimumSegmentLengthSquared: Double
@@ -29,7 +35,8 @@ public struct RecognizerConfiguration: Sendable, Equatable {
 
     public init(
         minimumSegmentLength: Double = RecognizerConfiguration.defaultMinimumSegmentLength,
-        boundaryTolerance: Double = RecognizerConfiguration.defaultBoundaryTolerance
+        boundaryTolerance: Double = RecognizerConfiguration.defaultBoundaryTolerance,
+        maximumDirections: Int = RecognizerConfiguration.defaultMaximumDirections
     ) {
         let length = minimumSegmentLength.isFinite
             ? Swift.max(1, minimumSegmentLength)
@@ -39,6 +46,7 @@ public struct RecognizerConfiguration: Sendable, Equatable {
             : RecognizerConfiguration.defaultBoundaryTolerance
         self.minimumSegmentLength = length
         self.boundaryTolerance = tolerance
+        self.maximumDirections = Swift.max(1, maximumDirections)
         self.minimumSegmentLengthSquared = length * length
         self.unambiguousRatio = tan((45 - tolerance) * Double.pi / 180)
     }

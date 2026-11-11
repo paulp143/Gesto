@@ -63,6 +63,9 @@ Parameters (`RecognizerConfiguration`):
 |---|---|---|
 | `minimumSegmentLength` | 20 pt | Minimum movement before a segment produces a direction. Shorter jitter is ignored. Clamped to ≥ 1. |
 | `boundaryTolerance` | 10° | Half-width of the ambiguity band around each 45° sector boundary. Inside the band the previous direction is kept if possible, otherwise the dominant axis wins. Clamped to 0–44°. |
+| `maximumDirections` | 8 | Upper limit of directions per stroke. Longer strokes (scribbles, a missed mouse-up) are discarded and trigger no action. Clamped to ≥ 1. |
+
+Non-finite parameter values fall back to the defaults.
 
 Default bindings (`ActionMap.globalDefaults`): ← back, ↑← undo, ↑→ redo, ↓→ close window, ↑↓ open settings.
 
