@@ -1,0 +1,112 @@
+import Testing
+@testable import GestoCore
+
+/// Straight polyline through `waypoints`, `steps` interpolated points per leg, 8 ms apart.
+private func path(_ waypoints: [(Double, Double)], steps: Int = 10) -> [GesturePoint] {
+    var points: [GesturePoint] = []
+    for leg in 0..<(waypoints.count - 1) {
+        let (ax, ay) = waypoints[leg]
+        let (bx, by) = waypoints[leg + 1]
+        for step in 0..<steps {
+            let t = Double(step) / Double(steps)
+            points.append(GesturePoint(x: ax + (bx - ax) * t, y: ay + (by - ay) * t, timestamp: Double(points.count) * 0.008))
+        }
+    }
+    let (lx, ly) = waypoints[waypoints.count - 1]
+    points.append(GesturePoint(x: lx, y: ly, timestamp: Double(points.count) * 0.008))
+    return points
+}
+
+@Suite("GestureRecognizer")
+struct GestureRecognizerTests {
+    @Test func emptyInputGivesEmptyGesture() {
+        #expect(GestureRecognizer.recognize([GesturePoint]()) == .empty)
+    }
+
+    @Test func singlePointGivesEmptyGesture() {
+        #expect(GestureRecognizer.recognize([GesturePoint(x: 10, y: 10, timestamp: 0)]) == .empty)
+    }
+
+    @Test func straightRight() {
+        #expect(GestureRecognizer.recognize(path([(0, 0), (100, 0)])) == Gesture(.right))
+    }
+
+    @Test func straightUp() {
+        #expect(GestureRecognizer.recognize(path([(0, 100), (0, 0)])) == Gesture(.up))
+    }
+
+    @Test func jitterBelowMinimumLength() {
+        #expect(GestureRecognizer.recognize(path([(0, 0), (15, 0)])) == .empty)
+    }
+
+    @Test func twoDirections() {
+        #expect(GestureRecognizer.recognize(path([(0, 0), (100, 0), (100, 100)])) == Gesture(.right, .down))
+    }
+
+    @Test func reversal() {
+        #expect(GestureRecognizer.recognize(path([(0, 0), (100, 0), (0, 0)])) == Gesture(.right, .left))
+    }
+
+    @Test func repeatedDirectionIsMerged() {
+        let gesture = GestureRecognizer.recognize(path([(0, 0), (60, 0), (60, 0), (120, 0)]))
+        #expect(gesture == Gesture(.right))
+        #expect(gesture.directions.count == 1)
+    }
+
+    @Test func nonFinitePointsAreIgnored() {
+        let points = [
+            GesturePoint(x: 0, y: 0, timestamp: 0),
+            GesturePoint(x: .nan, y: 5, timestamp: 0.008),
+            GesturePoint(x: 5, y: .infinity, timestamp: 0.016),
+            GesturePoint(x: 100, y: 0, timestamp: 0.024),
+        ]
+        #expect(GestureRecognizer.recognize(points) == Gesture(.right))
+    }
+
+    @Test func customMinimumLength() {
+        let points = path([(0, 0), (40, 0)])
+        let strict = RecognizerConfiguration(minimumSegmentLength: 50)
+        #expect(GestureRecognizer.recognize(points, configuration: strict) == .empty)
+        #expect(GestureRecognizer.recognize(points) == Gesture(.right))
+    }
+
+    @Test func streamingMatchesBatch() {
+        let points = path([(0, 0), (100, 0), (100, 100)])
+        var recognizer = GestureRecognizer()
+        for point in points {
+            recognizer.append(point)
+        }
+        #expect(recognizer.finish() == GestureRecognizer.recognize(points))
+    }
+
+    @Test func finishResetsState() {
+        var recognizer = GestureRecognizer()
+        for point in path([(0, 0), (100, 0)]) {
+            recognizer.append(point)
+        }
+        #expect(recognizer.finish() == Gesture(.right))
+        #expect(recognizer.isTracking == false)
+
+        for point in path([(0, 100), (0, 0)]) {
+            recognizer.append(point)
+        }
+        #expect(recognizer.finish() == Gesture(.up))
+    }
+
+    @Test func resetDiscardsStroke() {
+        var recognizer = GestureRecognizer()
+        for point in path([(0, 0), (100, 0)]) {
+            recognizer.append(point)
+        }
+        recognizer.reset()
+        #expect(recognizer.isTracking == false)
+        #expect(recognizer.finish() == .empty)
+    }
+
+    @Test func isTrackingAfterFirstPoint() {
+        var recognizer = GestureRecognizer()
+        #expect(recognizer.isTracking == false)
+        recognizer.append(GesturePoint(x: 0, y: 0, timestamp: 0))
+        #expect(recognizer.isTracking == true)
+    }
+}

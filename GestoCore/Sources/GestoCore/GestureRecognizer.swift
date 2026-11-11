@@ -5,9 +5,69 @@
 /// no clock and calls no system API, so recorded paths give reproducible results.
 public struct GestureRecognizer: Sendable {
     public let configuration: RecognizerConfiguration
+    /// Start point of the current segment. `nil` before the first valid point of a stroke.
+    private var anchor: GesturePoint?
+    /// Merged directions of the current stroke. Capacity is kept across strokes.
+    private var directions: [Direction]
 
     public init(configuration: RecognizerConfiguration = .default) {
         self.configuration = configuration
+        self.anchor = nil
+        self.directions = []
+        self.directions.reserveCapacity(8)
+    }
+
+    /// `true` once the current stroke has received at least one valid point.
+    public var isTracking: Bool { anchor != nil }
+
+    /// Feeds one mouse point of the current stroke. O(1), no allocation in the common case.
+    /// Points with non-finite coordinates are ignored.
+    public mutating func append(_ point: GesturePoint) {
+        guard point.x.isFinite, point.y.isFinite else { return }
+        guard let anchor else {
+            self.anchor = point
+            return
+        }
+        let dx = point.x - anchor.x
+        let dy = point.y - anchor.y
+        guard dx * dx + dy * dy >= configuration.minimumSegmentLengthSquared else { return }
+
+        let direction = Self.classify(
+            dx: dx,
+            dy: dy,
+            previous: directions.last,
+            unambiguousRatio: configuration.unambiguousRatio
+        )
+        if directions.last != direction {
+            directions.append(direction)
+        }
+        self.anchor = point
+    }
+
+    /// Ends the stroke, returns the recognized gesture and resets for the next stroke.
+    /// A trailing movement shorter than `minimumSegmentLength` is discarded.
+    public mutating func finish() -> Gesture {
+        let gesture = Gesture(uncheckedMerged: directions)
+        reset()
+        return gesture
+    }
+
+    /// Discards the current stroke without producing a gesture.
+    public mutating func reset() {
+        anchor = nil
+        directions.removeAll(keepingCapacity: true)
+    }
+
+    /// Recognizes a complete, recorded stroke.
+    public static func recognize<Points: Sequence>(
+        _ points: Points,
+        configuration: RecognizerConfiguration = .default
+    ) -> Gesture where Points.Element == GesturePoint {
+        var recognizer = GestureRecognizer(configuration: configuration)
+        for point in points {
+            recognizer.append(point)
+        }
+        return recognizer.finish()
     }
 
     /// Classifies a segment vector (screen coordinates, `y` down).
