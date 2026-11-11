@@ -38,3 +38,22 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.paulp143.gesto
         GENERATE_INFOPLIST_FILE: NO
+    scheme:
+      testTargets:
+        - GestoMacTests
+  GestoMacTests:
+    type: bundle.unit-test
+    platform: macOS
+    # No host app: launching Gesto would start the event tap and the permission prompt.
+    # The tested sources are compiled directly into the bundle.
+    sources:
+      - path: Tests/GestoMacTests
+      - path: Sources/GestoMac/ActionShortcut.swift
+    dependencies:
+      - package: GestoCore
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.paulp143.gesto.tests
+        ENABLE_HARDENED_RUNTIME: NO
+        CODE_SIGN_IDENTITY: "-"

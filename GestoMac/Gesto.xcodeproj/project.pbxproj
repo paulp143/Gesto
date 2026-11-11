@@ -9,12 +9,16 @@
 /* Begin PBXBuildFile section */
 		1184472334C0ED9981509A13 /* CGEventBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B5A6E6C9306417B916845DB /* CGEventBridge.swift */; };
 		4874859F549CE44F7E03BFA2 /* GestoCore in Frameworks */ = {isa = PBXBuildFile; productRef = 44FBD9F4C43522DEE4C127AC /* GestoCore */; };
+		54E6583653B7EE61A5DCC5D6 /* ActionShortcut.swift in Sources */ = {isa = PBXBuildFile; fileRef = 421B820708C4FBC089D1541B /* ActionShortcut.swift */; };
 		665D3D7DDEAF01AC8C680230 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF034DB2CC402C9C894DDB85 /* AppDelegate.swift */; };
 		BC2C2B7EB080BF2EE2237AE0 /* MacAccessibilityPermission.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E4E545939811D15C57FC5D5 /* MacAccessibilityPermission.swift */; };
+		C149C2808EE0885E65B2649A /* ActionShortcutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D792665E3DB94F15FDEBDD07 /* ActionShortcutTests.swift */; };
+		DA72F20E0074E9DBD589013B /* GestoCore in Frameworks */ = {isa = PBXBuildFile; productRef = EBCBAD864DBA33E06066F180 /* GestoCore */; };
 		E25A3AB2AD45C05AB1925901 /* GestureStatusModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EA030BF90E8F1F42B220D8A /* GestureStatusModel.swift */; };
 		E4956E8AD3F35E3F52287C89 /* GestoApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = ACDF24A6932D0A938381676B /* GestoApp.swift */; };
 		EDB8BDD3CD9035EDE875D4B7 /* MacGestureEventTap.swift in Sources */ = {isa = PBXBuildFile; fileRef = C25BCA735B725FBD0B9BD89A /* MacGestureEventTap.swift */; };
 		F234858D299DC0611E053ECD /* StatusMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA42A1EAB54E551B0FE31213 /* StatusMenu.swift */; };
+		F9996DA0C81446953D73E3FC /* ActionShortcut.swift in Sources */ = {isa = PBXBuildFile; fileRef = 421B820708C4FBC089D1541B /* ActionShortcut.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -24,14 +28,25 @@
 		1E75540C3E04B45D37CE39A5 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		2E4E545939811D15C57FC5D5 /* MacAccessibilityPermission.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacAccessibilityPermission.swift; sourceTree = "<group>"; };
 		41B56EBE5B89ADFE999A9D06 /* GestoCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = GestoCore; path = ../GestoCore; sourceTree = SOURCE_ROOT; };
+		421B820708C4FBC089D1541B /* ActionShortcut.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActionShortcut.swift; sourceTree = "<group>"; };
+		743D82869A5EC4F8AAEE594B /* GestoMacTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = GestoMacTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		7EA030BF90E8F1F42B220D8A /* GestureStatusModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GestureStatusModel.swift; sourceTree = "<group>"; };
 		ACDF24A6932D0A938381676B /* GestoApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GestoApp.swift; sourceTree = "<group>"; };
 		C25BCA735B725FBD0B9BD89A /* MacGestureEventTap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacGestureEventTap.swift; sourceTree = "<group>"; };
+		D792665E3DB94F15FDEBDD07 /* ActionShortcutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActionShortcutTests.swift; sourceTree = "<group>"; };
 		EF034DB2CC402C9C894DDB85 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		FA42A1EAB54E551B0FE31213 /* StatusMenu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusMenu.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		1EBC6C3A60743E51D617D6A4 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				DA72F20E0074E9DBD589013B /* GestoCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		99065D46E51586E9B50CF24D /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -47,6 +62,7 @@
 			isa = PBXGroup;
 			children = (
 				0CB4645B9DA4703E59DEEACF /* Gesto.app */,
+				743D82869A5EC4F8AAEE594B /* GestoMacTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -60,9 +76,19 @@
 			path = .;
 			sourceTree = "<group>";
 		};
+		3FDE80EE3798062E528855AC /* GestoMacTests */ = {
+			isa = PBXGroup;
+			children = (
+				D792665E3DB94F15FDEBDD07 /* ActionShortcutTests.swift */,
+			);
+			name = GestoMacTests;
+			path = Tests/GestoMacTests;
+			sourceTree = "<group>";
+		};
 		C681E55247FDB89E7A36F9E8 /* GestoMac */ = {
 			isa = PBXGroup;
 			children = (
+				421B820708C4FBC089D1541B /* ActionShortcut.swift */,
 				EF034DB2CC402C9C894DDB85 /* AppDelegate.swift */,
 				1B5A6E6C9306417B916845DB /* CGEventBridge.swift */,
 				ACDF24A6932D0A938381676B /* GestoApp.swift */,
@@ -81,6 +107,7 @@
 			children = (
 				31BAB4C5F78E142F89086825 /* GestoMac */,
 				C681E55247FDB89E7A36F9E8 /* GestoMac */,
+				3FDE80EE3798062E528855AC /* GestoMacTests */,
 				D5D1E052CD147D96642AFDB2 /* Packages */,
 				218F1FCC9ADF9054AE1CFE3F /* Products */,
 			);
@@ -97,6 +124,25 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		09ABCED2EE44DB1D8133E8D6 /* GestoMacTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 2D8AB769D8512575DD623B2B /* Build configuration list for PBXNativeTarget "GestoMacTests" */;
+			buildPhases = (
+				3548FB505C1643BB6929E375 /* Sources */,
+				1EBC6C3A60743E51D617D6A4 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = GestoMacTests;
+			packageProductDependencies = (
+				EBCBAD864DBA33E06066F180 /* GestoCore */,
+			);
+			productName = GestoMacTests;
+			productReference = 743D82869A5EC4F8AAEE594B /* GestoMacTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 		661F20BBAF90DA061A06BB9D /* Gesto */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 7D2F6B00D7E34AC52DE0CA34 /* Build configuration list for PBXNativeTarget "Gesto" */;
@@ -148,15 +194,26 @@
 			projectRoot = "";
 			targets = (
 				661F20BBAF90DA061A06BB9D /* Gesto */,
+				09ABCED2EE44DB1D8133E8D6 /* GestoMacTests */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXSourcesBuildPhase section */
+		3548FB505C1643BB6929E375 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				54E6583653B7EE61A5DCC5D6 /* ActionShortcut.swift in Sources */,
+				C149C2808EE0885E65B2649A /* ActionShortcutTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		E8D4C522A8D8B4771F903265 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				F9996DA0C81446953D73E3FC /* ActionShortcut.swift in Sources */,
 				665D3D7DDEAF01AC8C680230 /* AppDelegate.swift in Sources */,
 				1184472334C0ED9981509A13 /* CGEventBridge.swift in Sources */,
 				E4956E8AD3F35E3F52287C89 /* GestoApp.swift in Sources */,
@@ -327,9 +384,54 @@
 			};
 			name = Release;
 		};
+		DBABD6E8D7E73CF57CA31D8B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_IDENTITY = "-";
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_HARDENED_RUNTIME = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.paulp143.gesto.tests;
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+		E55E06AE8571767ECEA2C3C2 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_IDENTITY = "-";
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_HARDENED_RUNTIME = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.paulp143.gesto.tests;
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		2D8AB769D8512575DD623B2B /* Build configuration list for PBXNativeTarget "GestoMacTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E55E06AE8571767ECEA2C3C2 /* Debug */,
+				DBABD6E8D7E73CF57CA31D8B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
 		7D2F6B00D7E34AC52DE0CA34 /* Build configuration list for PBXNativeTarget "Gesto" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
@@ -359,6 +461,10 @@
 
 /* Begin XCSwiftPackageProductDependency section */
 		44FBD9F4C43522DEE4C127AC /* GestoCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = GestoCore;
+		};
+		EBCBAD864DBA33E06066F180 /* GestoCore */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = GestoCore;
 		};

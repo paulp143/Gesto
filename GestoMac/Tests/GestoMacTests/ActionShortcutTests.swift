@@ -1,0 +1,53 @@
+import Carbon.HIToolbox
+import CoreGraphics
+import GestoCore
+import Testing
+
+@Suite("ActionShortcut")
+struct ActionShortcutTests {
+    private struct Row: Sendable, CustomTestStringConvertible {
+        let action: GestureAction
+        let character: Unicode.Scalar
+        let keyCode: Int
+        let modifiers: CGEventFlags
+
+        var testDescription: String { action.rawValue }
+    }
+
+    private static let rows: [Row] = [
+        Row(action: .back, character: "[", keyCode: kVK_ANSI_LeftBracket, modifiers: [.maskCommand]),
+        Row(action: .undo, character: "z", keyCode: kVK_ANSI_Z, modifiers: [.maskCommand]),
+        Row(action: .redo, character: "z", keyCode: kVK_ANSI_Z, modifiers: [.maskCommand, .maskShift]),
+        Row(action: .closeWindow, character: "w", keyCode: kVK_ANSI_W, modifiers: [.maskCommand]),
+        Row(action: .openSettings, character: ",", keyCode: kVK_ANSI_Comma, modifiers: [.maskCommand]),
+    ]
+
+    @Test("maps each core action to its shortcut", arguments: rows)
+    private func mapsAction(_ row: Row) throws {
+        let shortcut = try #require(ActionShortcut.shortcut(for: row.action))
+        #expect(shortcut.character == UniChar(row.character.value))
+        #expect(shortcut.fallbackKeyCode == CGKeyCode(row.keyCode))
+        #expect(shortcut.modifiers == row.modifiers)
+    }
+
+    @Test func everyActionHasAShortcut() {
+        #expect(GestureAction.allCases.allSatisfy { ActionShortcut.shortcut(for: $0) != nil })
+    }
+
+    @Test func noShortcutUsesOptionControlOrFn() {
+        let forbidden: CGEventFlags = [.maskAlternate, .maskControl, .maskSecondaryFn]
+        for action in GestureAction.allCases {
+            let shortcut = ActionShortcut.shortcut(for: action)
+            #expect(shortcut?.modifiers.isDisjoint(with: forbidden) == true, "\(action)")
+        }
+    }
+
+    @Test func undoAndRedoDifferOnlyInShift() throws {
+        let undo = try #require(ActionShortcut.shortcut(for: .undo))
+        let redo = try #require(ActionShortcut.shortcut(for: .redo))
+        #expect(undo.character == redo.character)
+        #expect(undo.fallbackKeyCode == redo.fallbackKeyCode)
+        #expect(!undo.modifiers.contains(.maskShift))
+        #expect(redo.modifiers.contains(.maskShift))
+    }
+}
