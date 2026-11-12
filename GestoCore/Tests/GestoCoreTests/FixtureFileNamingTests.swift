@@ -23,6 +23,11 @@ struct FixtureFileNamingTests {
             == ["recording_1000", "recording_1001"])
     }
 
+    @Test func hugeNumbersDoNotOverflow() {
+        #expect(FixtureFileNaming.nextRecordingNames(count: 1, existing: ["recording_9223372036854775807"])
+            == ["recording_001"])
+    }
+
     @Test func zeroCountGivesNoNames() {
         #expect(FixtureFileNaming.nextRecordingNames(count: 0, existing: []).isEmpty)
         #expect(FixtureFileNaming.nextRecordingNames(count: -1, existing: []).isEmpty)

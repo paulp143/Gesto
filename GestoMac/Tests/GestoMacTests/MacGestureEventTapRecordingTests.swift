@@ -75,6 +75,20 @@ struct MacGestureEventTapRecordingTests {
         #expect(log.gestures == [Gesture(.right)])
     }
 
+    @Test func stopRecordingDuringActiveStrokeDoesNotFireAnAction() {
+        let log = TapLog()
+        let tap = makeTap(log)
+        tap.startRecording { _, _ in }
+        feed([event(.down, 100, 100), event(.dragged, 200, 100)], into: tap)
+        #expect(tap.stopRecording().isEmpty)
+        feed([event(.dragged, 250, 100), event(.up, 300, 100)], into: tap)
+        #expect(log.gestures.isEmpty)
+    }
+
+    @Test func isNotRecordingByDefault() {
+        #expect(!makeTap(TapLog()).isRecording)
+    }
+
     @Test func disabledTapDiscardsRecordedStroke() {
         let log = TapLog()
         let tap = makeTap(log)

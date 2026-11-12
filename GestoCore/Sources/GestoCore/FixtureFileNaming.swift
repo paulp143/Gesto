@@ -10,7 +10,8 @@ public enum FixtureFileNaming {
         var highest = 0
         for name in existing where name.hasPrefix(recordingPrefix) {
             let suffix = name.dropFirst(recordingPrefix.count)
-            guard !suffix.isEmpty, suffix.allSatisfy({ $0.isASCII && $0.isNumber }),
+            // At most 15 digits, so `highest + 1` cannot overflow.
+            guard !suffix.isEmpty, suffix.count <= 15, suffix.allSatisfy({ $0.isASCII && $0.isNumber }),
                   let number = Int(suffix)
             else { continue }
             highest = max(highest, number)

@@ -42,6 +42,28 @@ struct FixtureDirectoryWriterTests {
         }
     }
 
+    @Test func writtenFileContainsNoRawCoordinatesOrTimestamps() throws {
+        try Self.withTemporaryDirectory { directory in
+            let urls = try FixtureDirectoryWriter.write([Self.stroke()], to: directory)
+            let fixture = try GestureFixture.decoded(from: Data(contentsOf: urls[0]))
+            #expect(fixture.points.map(\.x).max() == 210)
+            #expect(fixture.points.map(\.y).max() == 0)
+            #expect(fixture.points.map(\.timestamp).max() == 0.24)
+            let text = try String(contentsOf: urls[0], encoding: .utf8)
+            for raw in ["2000", "1500", "5000"] {
+                #expect(!text.contains(raw))
+            }
+        }
+    }
+
+    @Test func ignoresUppercaseJsonExtensionCollision() throws {
+        try Self.withTemporaryDirectory { directory in
+            try Data("keep".utf8).write(to: directory.appendingPathComponent("recording_005.JSON"))
+            let urls = try FixtureDirectoryWriter.write([Self.stroke()], to: directory)
+            #expect(urls.map(\.lastPathComponent) == ["recording_006.json"])
+        }
+    }
+
     @Test func neverOverwritesExistingFiles() throws {
         try Self.withTemporaryDirectory { directory in
             let existing = directory.appendingPathComponent("recording_001.json")
