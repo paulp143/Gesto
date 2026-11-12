@@ -1222,8 +1222,8 @@ struct LaunchAtLoginModelTests {
 - **Verifikation:** Kern, Mac-Test.
 - **Commit:** `Add launch at login model (#50)`
 - **Akzeptanzkriterien:**
-  - [ ] 10 Testfunktionen (13 Fälle) grün
-  - [ ] Keine Warnungen (insbesondere keine Concurrency-Diagnose für `status(for:)`)
+  - [x] 10 Testfunktionen (13 Fälle) grün
+  - [x] Keine Warnungen (insbesondere keine Concurrency-Diagnose für `status(for:)`)
 
 ---
 
