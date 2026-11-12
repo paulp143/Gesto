@@ -50,6 +50,7 @@ targets:
       - path: Tests/GestoMacTests
       - path: Sources/GestoMac/ActionShortcut.swift
       - path: Sources/GestoMac/KeyboardLayoutResolver.swift
+      - path: Sources/GestoMac/FixtureDirectoryWriter.swift
     dependencies:
       - package: GestoCore
     settings:
