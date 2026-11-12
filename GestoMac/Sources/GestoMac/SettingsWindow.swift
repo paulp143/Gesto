@@ -2,8 +2,8 @@ import AppKit
 import SwiftUI
 import os
 
-/// Settings window. Handles ⌘W itself because an LSUIElement app shows no menu bar, so ⌘W
-/// from the keyboard or the "close window" gesture would otherwise do nothing.
+/// Settings window. Handles ⌘W itself because Gesto has no main menu with a "Close" item (it is
+/// a menu-bar app), so ⌘W from the keyboard or the "close window" gesture would otherwise do nothing.
 final class SettingsWindow: NSWindow {
     /// True for ⌘W without Shift, Option or Control. Caps Lock and other state flags are ignored.
     static func isCloseShortcut(_ event: NSEvent) -> Bool {

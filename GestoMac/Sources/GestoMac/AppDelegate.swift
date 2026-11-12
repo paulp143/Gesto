@@ -54,6 +54,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controller.onPermissionChange = { [weak self] granted in
             self?.statusModel.isPermissionGranted = granted
         }
+        // A menu-bar-only app gets no Dock icon, app switcher entry or focus for its windows.
+        // While the settings window is open Gesto therefore behaves like a normal app.
+        settingsWindow.onWindowPresenceChange = { [weak self] isOpen in
+            self?.setRegularAppPresence(isOpen)
+        }
         // Restore pause before the first refresh, so a paused launch never installs the tap.
         controller.isEnabled = settingsModel.gesturesEnabled
         settingsModel.onChange = { [weak self] settings in
@@ -106,6 +111,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func presentSettingsWindow(tab: SettingsTab?) {
         refreshSettingsState()
         settingsWindow.show(tab: tab)
+    }
+
+    /// `true`: normal app (Dock icon, ⌘Tab, menu bar). `false`: menu-bar-only app (`LSUIElement`).
+    private func setRegularAppPresence(_ isRegular: Bool) {
+        let policy: NSApplication.ActivationPolicy = isRegular ? .regular : .accessory
+        if !NSApp.setActivationPolicy(policy) {
+            Self.logger.error("Could not switch the activation policy")
+        }
     }
 
     /// Event-driven re-check (window open, app activation). Each call is one cheap system query.
