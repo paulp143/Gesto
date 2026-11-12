@@ -1,309 +1,803 @@
-# Plan: Issue #9 – Mouse-up verloren: Stroke sauber zurücksetzen
+# Plan: Issue #54 – Einstellungsfenster aus dem Menüleisten-Menü öffnen
+
+Teil von #48 (Phase 1b: App-Oberfläche mit Einstellungen).
 
 ## 1. Kontext & Ergebnis der Analyse
 
-**Ziel (Issue #9):** Deaktiviert macOS den Event-Tap oder fehlt ein Mouse-up, darf der nächste Strich nicht am alten hängen bleiben.
+**Ziel (Issue #54):** Ein Einstellungsfenster, das aus dem Menüleisten-Menü geöffnet wird. Gesto bleibt eine Menüleisten-App ohne Dock-Symbol (`LSUIElement = true`).
 
-**Akzeptanzkriterien:**
-- [ ] Bei deaktiviertem oder neu aktiviertem Tap wird der Strich zurückgesetzt (`reset()` im Issue = `StrokeTracker.cancel()` + `StrokeRecorder.cancelStroke()`)
-- [ ] Ein Mouse-down bei laufendem Strich startet einen neuen Strich
-- [ ] Test für beide Fälle in der macOS-Schicht
+**Akzeptanzkriterien aus dem Issue:**
+- [ ] Menüeintrag „Einstellungen …“ mit ⌘, öffnet das Fenster und holt es in den Vordergrund, auch wenn eine andere App aktiv ist
+- [ ] Erneutes Öffnen zeigt dasselbe Fenster, es entsteht kein zweites
+- [ ] Bereiche als Tabs (Allgemein, Gesten, Berechtigungen), erst einmal mit Platzhaltern
+- [ ] Geschlossenes Fenster verbraucht keine CPU; Speicher im Leerlauf vor und nach dem Öffnen gemessen und im PR genannt
+- [ ] VoiceOver kann alle Bedienelemente erreichen
 
-**Befund: Das Verhalten existiert bereits, es fehlen Tests in der macOS-Schicht.**
-- `StrokeTracker.handle` `.down` setzt den Recognizer zurück und startet neu (`GestoCore/Sources/GestoCore/StrokeTracker.swift`, `case .down`, Kommentar verweist auf #9). Core-Tests: `secondDownRestartsStroke`, `downAfterDownReplaysAtSecondDown`, `cancelDiscardsStroke`, `strayDragAndUpPassThrough` in `StrokeTrackerTests.swift`.
-- `StrokeRecorder.observe` startet bei unterdrücktem Down neu (`StrokeRecorder.swift:51-62`), Test `downDuringActiveStrokeRestartsStroke`.
-- `MacGestureEventTap.recoverFromDisabledTap(timedOut:)` (`GestoMac/Sources/GestoMac/MacGestureEventTap.swift:142`) ruft `tracker.cancel()` und (DEBUG) `recorder?.cancelStroke()` **vor** `guard let port = machPort` auf. Damit ist die Methode ohne echten Tap testbar. Doc-Kommentar (:140-141) endet mit „Further lost-up handling is issue #9.“ → veraltet.
-- `process(_:)` ist `internal`, nicht DEBUG-only → direkt testbar.
-- Einziger bestehender Recovery-Test: `disabledTapDiscardsRecordedStroke` (nur Aufnahmemodus).
+**Basis:** Branch `origin/feat/4-macos-layer` (Integrationsbranch der macOS-Schicht, enthält #5–#9). Neuer Branch: `feat/54-settings-window`.
 
-## 2. Architekturentscheidungen
+**Nur GestoMac.** `GestoCore` bleibt unverändert: Tab-Titel sind deutsche UI-Texte, Symbole sind SF Symbols, Fenster-Lebenszyklus ist Plattformarbeit.
 
-1. **Keine Verhaltensänderung im Code.** Nur Tests, Doc-Kommentar und Doku.
-2. **Nachlaufende Drag-/Up-Events eines verworfenen Strichs laufen weiter durch** (kein Verschlucken). Grund: Während der Tap aus ist (sichere Eingabe), kann ein Down die App ungefiltert erreichen. Würde Gesto danach das Up verschlucken, bliebe die Taste in der App „gedrückt“. Ein verwaistes `rightMouseUp` ist in AppKit harmlos (Kontextmenüs öffnen beim Down). Entspricht der bestehenden Doku von `StrokeTracker.cancel()`.
-3. **Kein Reset in `start()`:** unerreichbar mit aktivem Strich (`init` ist idle, `stop()` ruft `cancel()`).
-4. **`tapDisabledByUserInput` und `tapDisabledByTimeout` gleich behandeln:** sofort wieder aktivieren (Apple-Empfehlung), `timedOut` ändert nur den Logtext.
-5. **Kein `reset()`-Rename, kein Timer, keine Fake-Quelle-Protokoll:** `process` und `recoverFromDisabledTap` sind am echten Typ ohne Port testbar.
-6. **Neue Testdatei statt geteilter Helfer:** Die Recording-Testdatei ist komplett `#if DEBUG`; die ca. 15 Zeilen privater Helfer werden dupliziert (alle `private`, daher kein Namenskonflikt).
+### Bestehender Code (Belege auf `origin/feat/4-macos-layer`)
 
-## 3. Vorbereitung (vor Task 1)
+- [GestoApp.swift](GestoMac/Sources/GestoMac/GestoApp.swift): nur eine `MenuBarExtra`-Scene, DEBUG- und Release-Zweig übergeben unterschiedliche Argumente an `StatusMenuContent` (Zeilen 9–17), jeweils mit Trailing Closure für die Bedienungshilfen.
+- [StatusMenu.swift](GestoMac/Sources/GestoMac/StatusMenu.swift): `StatusMenuContent` hat die Closure `openSettings` (Zeile 22), die **die Bedienungshilfen in den Systemeinstellungen** öffnet. „Beenden“ nutzt `.keyboardShortcut("q")` (Zeilen 38–39). Deutsche UI-Texte mit „ …“.
+- [AppDelegate.swift](GestoMac/Sources/GestoMac/AppDelegate.swift): `@MainActor final class`, Modelle als Stored-Property-Initializer (Zeilen 11, 14), `openAccessibilitySettings()` (Zeilen 53–55), `NSMenu.didBeginTrackingNotification`-Beobachter (Zeilen 38–48).
+- [StrokeRecordingController.swift](GestoMac/Sources/GestoMac/StrokeRecordingController.swift): `Task { @MainActor [weak self] in … }`, damit Arbeit nach dem Menü-Tracking läuft (Zeilen 61–63); `NSApp.activate()` (macOS-14-API, nicht deprecated) in Zeile 68.
+- [project.yml](GestoMac/project.yml): Testtarget `GestoMacTests` hat **keine Host-App** und kompiliert ausgewählte App-Quellen direkt (Liste unter `sources:`, letzte Zeile `- path: Sources/GestoMac/CGEventBridge.swift`). `Gesto.xcodeproj` wird generiert und eingecheckt.
+- Tests: Swift Testing, `@MainActor @Suite("…") struct`, parametrisierte `arguments:`, `#require` (z. B. `ActionShortcutTests.swift`, `MacGestureEventTapLostUpTests.swift`). Tests importieren nur `Testing` und Frameworks, App-Typen liegen im selben Modul (kein `@testable import`).
+- Die Geste `openSettings` sendet ⌘, an die vorderste App (`ActionShortcut.swift:46-49`). Sie bleibt unverändert.
+
+## 2. Architekturentscheidung
+
+**Gewählt: eigenes AppKit-`NSWindow` mit `NSHostingController` und SwiftUI-`TabView`**, verwaltet von einem kleinen `@MainActor`-Controller mit injizierbarer Fabrik.
+
+- Fenster wird erst beim ersten Öffnen erzeugt, beim Schließen werden alle Referenzen fallen gelassen → geschlossenes Fenster hält keinen View-Graphen, keine Observer, keine Layer (Performance-Priorität aus CLAUDE.md).
+- Reihenfolge `NSApp.activate()` → `makeKeyAndOrderFront(nil)` → `orderFrontRegardless()` liegt in unserer Hand.
+- Einzelfenster, Wiederverwendung und Freigabe sind mit Fakes ohne echtes Fenster testbar.
+- Erweiterungspunkte für #49–#53: `SettingsView.pane(for:)` (Platzhalter je Tab ersetzen), `SettingsWindowController.show(tab:)` (#51 öffnet direkt „Berechtigungen“), `AppKitSettingsWindowFactory` (spätere Modelle injizieren).
+
+**Verworfen:**
+- SwiftUI-`Settings`-Scene mit `SettingsLink`: aktiviert in Menüleisten-Apps auf macOS 14 nicht zuverlässig, Lebensdauer nicht steuerbar; übliche Workarounds brauchen ein Dritt-Paket oder ein Dock-Symbol.
+- Temporäre Activation-Policy `.regular`: zeigt ein Dock-Symbol, verletzt das Issue.
+- `NSTabViewController` mit Toolbar-Tabs: mehr AppKit-Code ohne Nutzen für Platzhalter; später innerhalb von `SettingsWindow.swift`/`SettingsView.swift` austauschbar.
+- Fensterebene `.floating`: bliebe nach App-Wechsel über anderen Apps. Es bleibt `.normal`.
+
+### Risiken (für Task 5 und den PR)
+
+1. **Aktivierung ist auf macOS 14+ kooperativ.** Öffnen aus dem eigenen Statusmenü gilt als Nutzerabsicht; `orderFrontRegardless()` stellt das Fenster auch ohne Aktivierung nach vorn, ggf. ohne Tastaturfokus. Nur auf einem echten Mac prüfbar. Falls es scheitert: **nicht** eigenmächtig auf `.regular` umstellen, sondern nachfragen (Dock-Symbol verletzt das Issue).
+2. **Freigabe aus `windowWillClose` heraus.** Mit `isReleasedWhenClosed = false` übliches Muster. `windowWillClose` leert `onClose` *vor* dem Aufruf und fasst danach `self` nicht mehr an. Einmal mit Address Sanitizer prüfen (Task 5).
+3. **Speicher nach dem Schließen** sinkt nicht ganz auf den Ausgangswert (Frameworks, Font-Caches bleiben gemappt). Werte berichten, keine vollständige Rückkehr versprechen.
+
+## 3. Dateien im Überblick
+
+| Datei | Änderung | Task |
+|---|---|---|
+| `GestoMac/Sources/GestoMac/SettingsTab.swift` | neu: `SettingsTab`, `SettingsTabSelection` | 1 |
+| `GestoMac/Tests/GestoMacTests/SettingsTabTests.swift` | neu | 1 |
+| `GestoMac/Sources/GestoMac/SettingsWindowController.swift` | neu: `SettingsWindowHandle`, `SettingsWindowFactory`, `SettingsWindowController` | 2 |
+| `GestoMac/Tests/GestoMacTests/SettingsWindowControllerTests.swift` | neu | 2 |
+| `GestoMac/Sources/GestoMac/SettingsView.swift` | neu: `SettingsView`, `SettingsPlaceholderPane` | 3 |
+| `GestoMac/Sources/GestoMac/SettingsWindow.swift` | neu: `SettingsWindow`, `AppKitSettingsWindow`, `AppKitSettingsWindowFactory` | 3 |
+| `GestoMac/Tests/GestoMacTests/SettingsWindowTests.swift` | neu | 3 |
+| `GestoMac/Sources/GestoMac/StatusMenu.swift` | Closure umbenannt, neuer Menüeintrag | 4 |
+| `GestoMac/Sources/GestoMac/GestoApp.swift` | beide Closures beschriftet übergeben | 4 |
+| `GestoMac/Sources/GestoMac/AppDelegate.swift` | `settingsWindow`, `showSettingsWindow()` | 4 |
+| `GestoMac/project.yml` | 4 neue Testquellen | 1–3 |
+| `GestoMac/Gesto.xcodeproj/project.pbxproj` | per `xcodegen generate` neu erzeugt | 1–3 |
+
+**Keine Änderungen** an GestoCore, `ActionMap`, `ActionShortcut`, `MacShortcutActionPerformer`, `Info.plist`. `setActivationPolicy` wird nie aufgerufen.
+
+### Verifikationsbefehle (gelten für jeden Task)
+
+```bash
+cd /Users/paul/projects/Gesto/GestoMac && xcodegen generate
+cd /Users/paul/projects/Gesto/GestoMac && xcodebuild -project Gesto.xcodeproj -scheme Gesto -configuration Debug -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO test
+cd /Users/paul/projects/Gesto/GestoMac && xcodebuild -project Gesto.xcodeproj -scheme Gesto -configuration Debug -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO build 2>&1 | grep -E "warning:|error:" | grep -v "appintentsmetadataprocessor" ; echo "exit $?"
+```
+
+Der dritte Befehl darf für die geänderten Dateien nichts ausgeben (`grep` endet dann mit `exit 1`). Warnungen werden behoben, nicht unterdrückt.
+
+## 4. Vorab (vor Task 1)
 
 ```bash
 cd /Users/paul/projects/Gesto
 git fetch origin
-git checkout -b fix/9-lost-mouse-up origin/feat/4-macos-layer
-git config user.email   # muss 283554802+paulp143@users.noreply.github.com sein
+git checkout -b feat/54-settings-window origin/feat/4-macos-layer
+git config user.email   # muss die GitHub-noreply-Adresse <ID>+<Login>@users.noreply.github.com sein
 ```
 
-PR #46 (Issue #8) ist in den Stack-Branch `feat/4-macos-layer` gemergt (nicht `main`); dieser enthält `MacGestureEventTapRecordingTests.swift`. PR-Basis ist `feat/4-macos-layer`.
-
-Commit-Nachrichten enden mit:
-```
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-```
+Die ungestagten Änderungen an `tasks/plan.md` und `tasks/todo.md` wandern beim Checkout mit (der Stand von `tasks/` ist auf beiden Branches identisch).
 
 ---
 
-### Task 1: Tap-Tests für verlorenes Mouse-up (außerhalb des Aufnahmemodus)
+## 5. Tasks
 
-- **Zweck & Ziel:** Beweisen, dass der Tap nach Deaktivierung und bei Down während eines laufenden Strichs keinen alten Strich mitschleppt.
+### Task 1: Tab-Modell `SettingsTab` und `SettingsTabSelection`
+
+- **Zweck & Ziel:** Feste, testbare Liste der Einstellungsbereiche mit deutschen Titeln und SF Symbols, plus beobachtbare Auswahl, die das Schließen des Fensters überlebt.
 - **Betroffene Dateien:**
-  - Erstellen: `GestoMac/Tests/GestoMacTests/MacGestureEventTapLostUpTests.swift`
-  - Regeneriert: `GestoMac/Gesto.xcodeproj/project.pbxproj` (via `xcodegen generate`, nicht von Hand ändern)
-- **Imports & Abhängigkeiten:** `import GestoCore`, `import Testing`. **Kein** `#if DEBUG` um die Datei. Kein `@testable` (der Tap-Quelltext wird direkt ins Test-Bundle kompiliert, siehe `project.yml`).
-- **Exakter Dateiinhalt (vollständig übernehmen):**
+  - Erstellen: `GestoMac/Sources/GestoMac/SettingsTab.swift`
+  - Testdatei: `GestoMac/Tests/GestoMacTests/SettingsTabTests.swift`
+  - Ändern: `GestoMac/project.yml` (Testquelle ergänzen), danach `xcodegen generate`
+- **Imports & Abhängigkeiten:**
+  - `SettingsTab.swift`: `import Observation` (kein AppKit, kein SwiftUI)
+  - `SettingsTabTests.swift`: `import AppKit`, `import Testing`
+- **Exakte Schnittstellen & Typdefinitionen** (`SettingsTab.swift`, vollständiger Dateiinhalt):
 
 ```swift
-import GestoCore
+import Observation
+
+/// Sections of the settings window, in display order. Titles are German UI strings.
+enum SettingsTab: String, CaseIterable, Identifiable, Sendable {
+    case general
+    case gestures
+    case permissions
+
+    var id: Self { self }
+
+    /// Tab title shown in the window and read by VoiceOver.
+    var title: String {
+        switch self {
+        case .general: "Allgemein"
+        case .gestures: "Gesten"
+        case .permissions: "Berechtigungen"
+        }
+    }
+
+    /// SF Symbol name for the tab.
+    var systemImage: String {
+        switch self {
+        case .general: "gearshape"
+        case .gestures: "hand.draw"
+        case .permissions: "lock.shield"
+        }
+    }
+}
+
+/// Selected settings tab. Owned by `SettingsWindowController`, so the last tab is kept while
+/// the app runs even though the window is released on close. Not persisted; issue #49 decides
+/// about persistence.
+@MainActor
+@Observable
+final class SettingsTabSelection {
+    var tab: SettingsTab = .general
+}
+```
+
+- **Schritt-für-Schritt-Implementierungslogik:**
+  1. Testdatei `SettingsTabTests.swift` mit den Tests unten anlegen.
+  2. In `GestoMac/project.yml` unter `targets.GestoMacTests.sources` direkt nach `- path: Sources/GestoMac/CGEventBridge.swift` einfügen (gleiche Einrückung):
+     `      - path: Sources/GestoMac/SettingsTab.swift`
+  3. `xcodegen generate` ausführen, Test laufen lassen → schlägt fehl (Typ fehlt) = Red.
+  4. `SettingsTab.swift` mit dem Inhalt oben anlegen. `xcodegen generate` erneut (neue Datei im App-Target), Tests → grün.
+- **Zu behandelnde Randfälle & Fehler:** Switch ohne `default`, damit jeder neue Tab eine explizite Entscheidung braucht. Keine Laufzeitfehler möglich.
+- **Konkrete Test-Spezifikation** (`SettingsTabTests.swift`):
+
+```swift
+import AppKit
 import Testing
 
-/// Collects the gestures the tap delivers, on the main actor.
-@MainActor
-private final class GestureLog {
-    var gestures: [Gesture] = []
-}
-
-private func event(_ phase: PointerEvent.Phase, _ x: Double, _ y: Double, t: Double = 0) -> PointerEvent {
-    PointerEvent(phase, button: .secondary, at: GesturePoint(x: x, y: y, timestamp: t))
-}
-
-/// Right-going secondary-button stroke from (100, 100) to (300, 100): down, drags, up.
-private func rightStroke() -> [PointerEvent] {
-    var events = [event(.down, 100, 100)]
-    for index in 1..<10 {
-        events.append(event(.dragged, 100 + Double(index) * 20, 100, t: Double(index) * 0.008))
-    }
-    events.append(event(.up, 300, 100, t: 0.08))
-    return events
-}
-
-/// Upward secondary-button stroke from (500, 500) to (500, 300): down, drags, up.
-/// Screen convention: decreasing `y` is `.up`.
-private func upStroke() -> [PointerEvent] {
-    var events = [event(.down, 500, 500)]
-    for index in 1..<10 {
-        events.append(event(.dragged, 500, 500 - Double(index) * 20, t: Double(index) * 0.008))
-    }
-    events.append(event(.up, 500, 300, t: 0.08))
-    return events
-}
-
-/// Lost mouse-up handling at the tap level (issue #9). The tap has no mach port in unit tests,
-/// so `recoverFromDisabledTap(timedOut:)` only resets the stroke state and does not touch Core
-/// Graphics.
-@MainActor
-@Suite("Event tap lost mouse-up")
-struct MacGestureEventTapLostUpTests {
-    private func makeTap(_ log: GestureLog) -> MacGestureEventTap {
-        MacGestureEventTap { gesture in log.gestures.append(gesture) }
+@Suite("SettingsTab")
+struct SettingsTabTests {
+    @Test("tabs are in display order")
+    func tabsAreInDisplayOrder() {
+        #expect(SettingsTab.allCases == [.general, .gestures, .permissions])
     }
 
-    @discardableResult
-    private func feed(_ events: [PointerEvent], into tap: MacGestureEventTap) -> StrokeDecision {
-        var last: StrokeDecision = .passThrough
-        for event in events { last = tap.process(event) }
-        return last
+    @Test("German titles", arguments: [
+        (SettingsTab.general, "Allgemein"),
+        (SettingsTab.gestures, "Gesten"),
+        (SettingsTab.permissions, "Berechtigungen"),
+    ])
+    func germanTitles(_ tab: SettingsTab, _ title: String) {
+        #expect(tab.title == title)
     }
 
-    /// Down and two drags to the right, no up.
-    private func startedRightStroke() -> [PointerEvent] {
-        [event(.down, 100, 100), event(.dragged, 150, 100), event(.dragged, 200, 100)]
+    @Test("every symbol exists in SF Symbols", arguments: SettingsTab.allCases)
+    func symbolExists(_ tab: SettingsTab) {
+        #expect(NSImage(systemSymbolName: tab.systemImage, accessibilityDescription: nil) != nil)
     }
 
-    @Test(arguments: [true, false])
-    func disabledTapDiscardsActiveStroke(timedOut: Bool) {
-        let log = GestureLog()
-        let tap = makeTap(log)
-        feed(startedRightStroke(), into: tap)
-        tap.recoverFromDisabledTap(timedOut: timedOut)
-        #expect(tap.process(event(.dragged, 250, 100)) == .passThrough)
-        #expect(tap.process(event(.up, 300, 100)) == .passThrough)
-        #expect(log.gestures.isEmpty)
+    @Test("symbols are distinct")
+    func symbolsAreDistinct() {
+        #expect(Set(SettingsTab.allCases.map(\.systemImage)).count == SettingsTab.allCases.count)
     }
 
-    @Test func strokeAfterRecoveryIsNotJoinedToOldStroke() {
-        let log = GestureLog()
-        let tap = makeTap(log)
-        feed(startedRightStroke(), into: tap)
-        tap.recoverFromDisabledTap(timedOut: true)
-        #expect(feed(upStroke(), into: tap) == .deliver(Gesture(.up)))
-        #expect(log.gestures == [Gesture(.up)])
-    }
-
-    @Test func downDuringActiveStrokeStartsNewStroke() {
-        let log = GestureLog()
-        let tap = makeTap(log)
-        feed(startedRightStroke(), into: tap)
-        #expect(tap.process(event(.down, 500, 500)) == .suppress)
-        #expect(feed(Array(upStroke().dropFirst()), into: tap) == .deliver(Gesture(.up)))
-        #expect(log.gestures == [Gesture(.up)])
-    }
-
-    @Test func downDuringActiveStrokeThenClickReplaysAtNewDown() {
-        let log = GestureLog()
-        let tap = makeTap(log)
-        feed([event(.down, 100, 100), event(.dragged, 200, 100), event(.down, 500, 500)], into: tap)
-        #expect(tap.process(event(.up, 500, 500)) == .replayClick(at: GesturePoint(x: 500, y: 500, timestamp: 0)))
-        #expect(log.gestures.isEmpty)
-    }
-
-    @Test func recoveryWhileIdleKeepsDeliveryWorking() {
-        let log = GestureLog()
-        let tap = makeTap(log)
-        tap.recoverFromDisabledTap(timedOut: false)
-        tap.recoverFromDisabledTap(timedOut: true)
-        feed(rightStroke(), into: tap)
-        #expect(log.gestures == [Gesture(.right)])
-    }
-
-    @Test func orphanUpAfterRecoveryLeavesNoState() {
-        let log = GestureLog()
-        let tap = makeTap(log)
-        feed([event(.down, 100, 100), event(.dragged, 200, 100)], into: tap)
-        tap.recoverFromDisabledTap(timedOut: true)
-        #expect(tap.process(event(.up, 300, 100)) == .passThrough)
-        #expect(feed([event(.down, 10, 10), event(.up, 10, 10)], into: tap)
-            == .replayClick(at: GesturePoint(x: 10, y: 10, timestamp: 0)))
-        #expect(log.gestures.isEmpty)
+    @Test("selection defaults to general")
+    @MainActor
+    func selectionDefaultsToGeneral() {
+        #expect(SettingsTabSelection().tab == .general)
     }
 }
 ```
 
-- **Schritt-für-Schritt-Implementierungslogik:**
-  1. Datei mit obigem Inhalt anlegen.
-  2. `cd GestoMac && xcodegen generate` ausführen (nimmt die neue Datei ins pbxproj auf).
-  3. Testlauf (siehe Verifikationsbefehl). Erwartung: alle grün, da das Verhalten existiert (Charakterisierungstests).
-  4. **Gegenprobe (nicht committen):** In `MacGestureEventTap.swift` die Zeile `tracker.cancel()` in `recoverFromDisabledTap` temporär auskommentieren, Tests laufen lassen. `disabledTapDiscardsActiveStroke` (beide Argumente) und `orphanUpAfterRecoveryLeavesNoState` müssen rot werden. (`strokeAfterRecoveryIsNotJoinedToOldStroke` bleibt grün, weil der neue Down ohnehin neu startet – das ist korrekt.) Danach Zeile wiederherstellen, `git diff GestoMac/Sources` muss leer sein.
-  5. Commit: `Test lost mouse-up handling in event tap (#9)` mit `MacGestureEventTapLostUpTests.swift` und `project.pbxproj`.
-- **Zu behandelnde Randfälle & Fehler:** Recovery im Leerlauf (Test 5), mehrfache Recovery (Test 5), verwaistes Up (Test 6), Klick nach Neustart (Test 4). Helfer bleiben `private`, sonst Namenskonflikt mit `MacGestureEventTapRecordingTests.swift` (`event`, `rightStroke`).
-- **Konkrete Test-Spezifikation:** 6 Testfunktionen wie oben (7 Testfälle durch `arguments: [true, false]`).
-- **Verifikationsbefehl:**
-  ```bash
-  cd /Users/paul/projects/Gesto/GestoMac && xcodegen generate && xcodebuild -project Gesto.xcodeproj -scheme Gesto -configuration Debug -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO test
-  ```
+- **Verifikationsbefehl:** die drei Befehle aus Abschnitt 3 (generate, test, build ohne Warnungen).
+- **Commit:** `Add settings tab model (#54)` (Dateien: `SettingsTab.swift`, `SettingsTabTests.swift`, `project.yml`, `Gesto.xcodeproj/project.pbxproj`).
 - **Akzeptanzkriterien:**
-  - [x] Datei entspricht exakt dem obigen Inhalt
-  - [x] Alle 6 Tests grün, Gegenprobe wie in Schritt 4 rot
-  - [x] Keine Warnungen im xcodebuild-Lauf
+  - [ ] Schnittstelle entspricht exakt der definierten Signatur
+  - [ ] Alle 5 Testfunktionen existieren und sind grün
+  - [ ] Build ohne Warnungen
 
 ---
 
-### Task 2: Aufnahme-Tests nach Recovery und Neustart
+### Task 2: Lebenszyklus-Controller `SettingsWindowController`
 
-- **Zweck & Ziel:** Beweisen, dass im Aufnahmemodus nach Deaktivierung bzw. Down-Neustart nur der neue Strich aufgezeichnet wird.
+- **Zweck & Ziel:** Hält höchstens ein Einstellungsfenster, erzeugt es bei Bedarf über eine Fabrik, verwendet es wieder, solange es offen ist, und gibt es beim Schließen frei.
 - **Betroffene Dateien:**
-  - Ändern: `GestoMac/Tests/GestoMacTests/MacGestureEventTapRecordingTests.swift`
-- **Imports & Abhängigkeiten:** keine neuen. Bestehende Helfer der Datei nutzen (`TapLog`, `event`, `rightStroke`, `makeTap`, `feed`).
-- **Exakte Änderung:** Die folgenden zwei Tests **innerhalb** von `struct MacGestureEventTapRecordingTests`, direkt nach `disabledTapDiscardsRecordedStroke()` (vor der schließenden `}` der Struct) einfügen. Bestehende Tests nicht ändern.
+  - Erstellen: `GestoMac/Sources/GestoMac/SettingsWindowController.swift`
+  - Testdatei: `GestoMac/Tests/GestoMacTests/SettingsWindowControllerTests.swift`
+  - Ändern: `GestoMac/project.yml`, danach `xcodegen generate`
+- **Imports & Abhängigkeiten:**
+  - `SettingsWindowController.swift`: keine Imports (nur Swift-Standardbibliothek und `SettingsTab.swift` aus demselben Modul). Kein AppKit.
+  - Testdatei: `import Testing`
+- **Exakte Schnittstellen & Typdefinitionen** (`SettingsWindowController.swift`, vollständiger Dateiinhalt):
 
 ```swift
-    @Test func strokeAfterDisabledTapIsRecorded() {
-        let log = TapLog()
-        let tap = makeTap(log)
-        tap.startRecording { count, full in log.progress.append([count, full ? 1 : 0]) }
-        feed([event(.down, 0, 0), event(.dragged, 50, 0)], into: tap)
-        tap.recoverFromDisabledTap(timedOut: true)
-        feed(rightStroke(), into: tap)
-        let strokes = tap.stopRecording()
-        #expect(strokes.count == 1)
-        #expect(strokes.first?.first == GesturePoint(x: 100, y: 100, timestamp: 0))
-        #expect(strokes.first?.count == 11)
-        #expect(log.progress == [[1, 0]])
-        #expect(log.gestures.isEmpty)
+/// One settings window as the controller sees it. The AppKit implementation is
+/// `AppKitSettingsWindow`; tests use a fake.
+@MainActor
+protocol SettingsWindowHandle: AnyObject {
+    /// Called once when the window is about to close. The controller then drops the handle.
+    var onClose: (@MainActor () -> Void)? { get set }
+    /// Activates the app and brings the window to the front, making it key.
+    func show()
+}
+
+/// Creates settings windows. Called only when no window is open.
+@MainActor
+protocol SettingsWindowFactory {
+    func makeWindow(selection: SettingsTabSelection) -> any SettingsWindowHandle
+}
+
+/// Owns at most one settings window. Creates it on demand, reuses it while it is open and
+/// drops it on close, so a closed window costs no memory or CPU.
+@MainActor
+final class SettingsWindowController {
+    /// Selected tab. Outlives the window, so reopening shows the last tab.
+    let selection = SettingsTabSelection()
+    private let factory: any SettingsWindowFactory
+    private var window: (any SettingsWindowHandle)?
+
+    init(factory: any SettingsWindowFactory) {
+        self.factory = factory
     }
 
-    @Test func downDuringRecordedStrokeRecordsOnlyNewStroke() {
-        let log = TapLog()
-        let tap = makeTap(log)
-        tap.startRecording { _, _ in }
-        feed([event(.down, 0, 0), event(.dragged, 50, 0)], into: tap)
-        feed(rightStroke(), into: tap)
-        let strokes = tap.stopRecording()
-        #expect(strokes.count == 1)
-        #expect(strokes.first?.first == GesturePoint(x: 100, y: 100, timestamp: 0))
-        #expect(strokes.first?.count == 11)
+    /// True while a window exists, i.e. between `show` and its close.
+    var isWindowOpen: Bool { window != nil }
+
+    /// Shows the open window or creates one. A non-nil `tab` selects that tab first (issue #51).
+    func show(tab: SettingsTab? = nil) {
+        if let tab {
+            selection.tab = tab
+        }
+        if let window {
+            window.show()
+            return
+        }
+        let handle = factory.makeWindow(selection: selection)
+        // The identity check ignores a late close of an older window, so it cannot drop a newer one.
+        handle.onClose = { [weak self, weak handle] in
+            guard let self, let handle, self.window === handle else { return }
+            self.window = nil
+        }
+        window = handle
+        handle.show()
     }
+}
 ```
 
 - **Schritt-für-Schritt-Implementierungslogik:**
-  1. Tests einfügen (Einrückung 4 Leerzeichen, Methoden auf Ebene 1 in der Struct).
-  2. Testlauf. `xcodegen generate` ist nicht nötig (keine neue Datei), schadet aber nicht.
-  3. Commit: `Test recording after tap recovery and restarted stroke (#9)`.
-- **Zu behandelnde Randfälle & Fehler:** `strokes.first?` statt `strokes[0]`, damit ein Fehlschlag nicht crasht. 11 Punkte = 1 Down + 9 Drags + 1 Up von `rightStroke()`.
-- **Konkrete Test-Spezifikation:** 2 neue Tests wie oben; alle bestehenden Tests der Datei bleiben grün.
-- **Verifikationsbefehl:**
-  ```bash
-  cd /Users/paul/projects/Gesto/GestoMac && xcodebuild -project Gesto.xcodeproj -scheme Gesto -configuration Debug -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO test
-  ```
+  1. Testdatei mit Fakes und Tests unten anlegen.
+  2. In `project.yml` nach `- path: Sources/GestoMac/SettingsTab.swift` einfügen:
+     `      - path: Sources/GestoMac/SettingsWindowController.swift`
+  3. `xcodegen generate`, Test → Red.
+  4. `SettingsWindowController.swift` mit Inhalt oben anlegen, `xcodegen generate`, Tests → grün.
+- **Zu behandelnde Randfälle & Fehler:**
+  - Zweites `show()` bei offenem Fenster → kein neues Fenster, nur erneut `show()`.
+  - Verspäteter `onClose` eines alten Fensters → ignoriert (Identitätsprüfung `===`).
+  - Controller schon freigegeben → `weak self` → nichts passiert.
+  - `onClose` hält weder Controller noch Handle stark (kein Zyklus).
+- **Konkrete Test-Spezifikation** (`SettingsWindowControllerTests.swift`, vollständig):
+
+```swift
+import Testing
+
+@MainActor
+private final class FakeWindow: SettingsWindowHandle {
+    var onClose: (@MainActor () -> Void)?
+    private(set) var showCount = 0
+
+    func show() {
+        showCount += 1
+    }
+
+    /// Mirrors `AppKitSettingsWindow.windowWillClose`: clear first, then call.
+    func simulateClose() {
+        let callback = onClose
+        onClose = nil
+        callback?()
+    }
+}
+
+@MainActor
+private final class FakeFactory: SettingsWindowFactory {
+    var made: [FakeWindow] = []
+    var receivedSelections: [SettingsTabSelection] = []
+
+    func makeWindow(selection: SettingsTabSelection) -> any SettingsWindowHandle {
+        receivedSelections.append(selection)
+        let window = FakeWindow()
+        made.append(window)
+        return window
+    }
+}
+
+@MainActor
+@Suite("SettingsWindowController")
+struct SettingsWindowControllerTests {
+    @Test("creates no window before the first show")
+    func startsWithoutWindow() {
+        let factory = FakeFactory()
+        let controller = SettingsWindowController(factory: factory)
+        #expect(!controller.isWindowOpen)
+        #expect(factory.made.isEmpty)
+    }
+
+    @Test("first show creates and shows exactly one window")
+    func firstShowCreatesAndShowsOneWindow() {
+        let factory = FakeFactory()
+        let controller = SettingsWindowController(factory: factory)
+        controller.show()
+        #expect(factory.made.count == 1)
+        #expect(factory.made[0].showCount == 1)
+        #expect(controller.isWindowOpen)
+    }
+
+    @Test("second show reuses the open window")
+    func secondShowReusesSameWindow() {
+        let factory = FakeFactory()
+        let controller = SettingsWindowController(factory: factory)
+        controller.show()
+        controller.show()
+        #expect(factory.made.count == 1)
+        #expect(factory.made[0].showCount == 2)
+    }
+
+    @Test("close releases the window")
+    func closeReleasesWindow() {
+        let factory = FakeFactory()
+        let controller = SettingsWindowController(factory: factory)
+        controller.show()
+        weak var weakWindow = factory.made.first
+        factory.made[0].simulateClose()
+        factory.made.removeAll()
+        #expect(!controller.isWindowOpen)
+        #expect(weakWindow == nil)
+    }
+
+    @Test("show after close creates a new window")
+    func showAfterCloseCreatesNewWindow() {
+        let factory = FakeFactory()
+        let controller = SettingsWindowController(factory: factory)
+        controller.show()
+        factory.made[0].simulateClose()
+        controller.show()
+        #expect(factory.made.count == 2)
+        #expect(controller.isWindowOpen)
+    }
+
+    @Test("a late close of an old window keeps the new one")
+    func staleCloseDoesNotDropNewWindow() throws {
+        let factory = FakeFactory()
+        let controller = SettingsWindowController(factory: factory)
+        controller.show()
+        let staleCallback = try #require(factory.made[0].onClose)
+        factory.made[0].simulateClose()
+        controller.show()
+        staleCallback()
+        #expect(controller.isWindowOpen)
+    }
+
+    @Test("show with a tab selects it and passes the shared selection")
+    func showWithTabSelectsTab() {
+        let factory = FakeFactory()
+        let controller = SettingsWindowController(factory: factory)
+        controller.show(tab: .permissions)
+        #expect(controller.selection.tab == .permissions)
+        #expect(factory.receivedSelections.first === controller.selection)
+    }
+
+    @Test("show without a tab keeps the last selection across close")
+    func showWithoutTabKeepsSelection() {
+        let factory = FakeFactory()
+        let controller = SettingsWindowController(factory: factory)
+        controller.show(tab: .gestures)
+        factory.made[0].simulateClose()
+        controller.show()
+        #expect(controller.selection.tab == .gestures)
+    }
+}
+```
+
+- **Verifikationsbefehl:** die drei Befehle aus Abschnitt 3.
+- **Commit:** `Add settings window controller (#54)`
 - **Akzeptanzkriterien:**
-  - [x] Beide Tests existieren innerhalb der bestehenden Suite und sind grün
-  - [x] Bestehende Tests unverändert
-  - [x] Keine Warnungen
+  - [ ] Schnittstelle entspricht exakt der definierten Signatur
+  - [ ] Alle 8 Testfunktionen existieren und sind grün
+  - [ ] Build ohne Warnungen, keine Concurrency-Diagnosen
 
 ---
 
-### Task 3: Doc-Kommentar und Doku zur Lost-up-Policy
+### Task 3: AppKit-Fenster und SwiftUI-Ansicht mit Platzhalter-Tabs
 
-- **Zweck & Ziel:** Veralteten Hinweis auf #9 ersetzen und das Verhalten dokumentieren.
+- **Zweck & Ziel:** Echtes Einstellungsfenster (`NSWindow` + `NSHostingController`) mit drei Platzhalter-Tabs, ⌘W-Unterstützung und Freigabe beim Schließen.
 - **Betroffene Dateien:**
-  - Ändern: `GestoMac/Sources/GestoMac/MacGestureEventTap.swift` (nur Kommentar)
-  - Ändern: `README.md` (Englisch)
-  - Ändern: `gesto_features.md` (Deutsch)
-- **Imports & Abhängigkeiten:** keine.
-- **Exakte Änderungen:**
-  1. `MacGestureEventTap.swift`, Doc-Kommentar über `func recoverFromDisabledTap(timedOut: Bool)` ersetzen.
-     Alt:
-     ```swift
-         /// macOS disables a tap whose callback was too slow or during secure input. Discard the
-         /// active stroke and re-enable the tap. Further lost-up handling is issue #9.
-     ```
-     Neu:
-     ```swift
-         /// macOS disables a tap whose callback was too slow (`timedOut`) or during secure input.
-         /// Discards the active stroke (tracker and, in Debug builds, the recorder) and re-enables
-         /// the tap. Drag and up events of the discarded stroke then pass through to the app: its
-         /// down may have reached the app while the tap was off, so swallowing the up could leave
-         /// the button stuck there. A lost up without a disabled tap is handled by `StrokeTracker`:
-         /// the next trigger down starts a new stroke (issue #9).
-     ```
-     Funktionsrumpf unverändert.
-  2. `README.md`: direkt nach der Zeile `Non-finite parameter values fall back to the defaults.` eine Leerzeile und dann diesen Absatz einfügen:
-     ```
-     If macOS disables the event tap during a stroke (timeout or secure input), or a mouse-up gets lost, the stroke is discarded and triggers no action. The next right-button press starts a new stroke.
-     ```
-  3. `gesto_features.md`: an das Ende der Zeile `  - **Bekannte Eigenschaften:** … Apps, die Rechts-Ziehen selbst nutzen, verlieren diese Funktion.` (gleiche Zeile, mit Leerzeichen getrennt) anhängen:
-     ```
-     Deaktiviert macOS den Event-Tap mitten in einem Strich (Zeitüberschreitung, sichere Eingabe) oder geht ein Loslassen verloren, wird der Strich verworfen und löst keine Aktion aus; das nächste Drücken beginnt einen neuen Strich (Issue #9).
-     ```
+  - Erstellen: `GestoMac/Sources/GestoMac/SettingsView.swift`
+  - Erstellen: `GestoMac/Sources/GestoMac/SettingsWindow.swift`
+  - Testdatei: `GestoMac/Tests/GestoMacTests/SettingsWindowTests.swift`
+  - Ändern: `GestoMac/project.yml` (beide Quellen), danach `xcodegen generate`
+- **Imports & Abhängigkeiten:**
+  - `SettingsView.swift`: `import SwiftUI`
+  - `SettingsWindow.swift`: `import AppKit`, `import SwiftUI`, `import os`
+  - Testdatei: `import AppKit`, `import SwiftUI`, `import Testing`
+- **Exakte Schnittstellen & Typdefinitionen**
+
+`SettingsView.swift` (vollständig):
+
+```swift
+import SwiftUI
+
+/// Root of the settings window: one tab per `SettingsTab`.
+struct SettingsView: View {
+    @Bindable var selection: SettingsTabSelection
+
+    var body: some View {
+        TabView(selection: $selection.tab) {
+            ForEach(SettingsTab.allCases) { tab in
+                pane(for: tab)
+                    .tabItem { Label(tab.title, systemImage: tab.systemImage) }
+                    .tag(tab)
+            }
+        }
+        .padding()
+        .frame(width: 480, height: 300)
+    }
+
+    /// Plug-in point for issues #50–#53: each issue replaces one case with its real pane.
+    @ViewBuilder
+    private func pane(for tab: SettingsTab) -> some View {
+        switch tab {
+        case .general: SettingsPlaceholderPane(tab: tab)
+        case .gestures: SettingsPlaceholderPane(tab: tab)
+        case .permissions: SettingsPlaceholderPane(tab: tab)
+        }
+    }
+}
+
+/// Static placeholder until the section's issue lands. No animation, no timers.
+struct SettingsPlaceholderPane: View {
+    let tab: SettingsTab
+
+    static let placeholderText = "Dieser Bereich folgt in einer späteren Version."
+
+    var body: some View {
+        VStack(spacing: 8) {
+            Text(tab.title)
+                .font(.title2)
+                .accessibilityAddTraits(.isHeader)
+            Text(Self.placeholderText)
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+```
+
+`SettingsWindow.swift` (vollständig):
+
+```swift
+import AppKit
+import SwiftUI
+import os
+
+/// Settings window. Handles ⌘W itself because an LSUIElement app shows no menu bar, so ⌘W
+/// from the keyboard or the "close window" gesture would otherwise do nothing.
+final class SettingsWindow: NSWindow {
+    /// True for ⌘W without Shift, Option or Control. Caps Lock and other state flags are ignored.
+    static func isCloseShortcut(_ event: NSEvent) -> Bool {
+        guard event.type == .keyDown else { return false }
+        let modifiers = event.modifierFlags.intersection([.command, .shift, .option, .control])
+        return modifiers == .command && event.charactersIgnoringModifiers?.lowercased() == "w"
+    }
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        if Self.isCloseShortcut(event) {
+            performClose(nil)
+            return true
+        }
+        return super.performKeyEquivalent(with: event)
+    }
+}
+
+/// AppKit implementation of `SettingsWindowHandle`. Owns the window; the window and its hosting
+/// controller are freed when `SettingsWindowController` drops this handle on close.
+@MainActor
+final class AppKitSettingsWindow: NSObject, SettingsWindowHandle, NSWindowDelegate {
+    static let title = "Gesto-Einstellungen"
+    static let frameAutosaveName = "GestoSettingsWindow"
+    private static let logger = Logger(subsystem: "com.paulp143.gesto", category: "settings")
+
+    let window: SettingsWindow
+    var onClose: (@MainActor () -> Void)?
+
+    init(selection: SettingsTabSelection) {
+        let hosting = NSHostingController(rootView: SettingsView(selection: selection))
+        hosting.sizingOptions = [.preferredContentSize]
+        let window = SettingsWindow(contentViewController: hosting)
+        window.styleMask = [.titled, .closable]
+        window.title = Self.title
+        // ARC owns the window; `true` would release it a second time on close.
+        window.isReleasedWhenClosed = false
+        window.tabbingMode = .disallowed
+        window.collectionBehavior.insert(.moveToActiveSpace)
+        window.level = .normal
+        self.window = window
+        super.init()
+        window.delegate = self
+        // Centered on first open; afterwards the saved frame is restored.
+        window.center()
+        if !window.setFrameAutosaveName(Self.frameAutosaveName) {
+            Self.logger.debug("Frame autosave name already in use")
+        }
+    }
+
+    func show() {
+        NSApp.activate()
+        window.makeKeyAndOrderFront(nil)
+        // Keeps the window visible on top even if macOS declines the cooperative activation.
+        window.orderFrontRegardless()
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        // Clear before calling: the callback drops the controller's reference, which may free
+        // `self`. Nothing touches `self` after the call.
+        let callback = onClose
+        onClose = nil
+        callback?()
+    }
+}
+
+/// Production factory. Later issues (#49–#53) add their models as stored properties here.
+@MainActor
+struct AppKitSettingsWindowFactory: SettingsWindowFactory {
+    func makeWindow(selection: SettingsTabSelection) -> any SettingsWindowHandle {
+        AppKitSettingsWindow(selection: selection)
+    }
+}
+```
+
 - **Schritt-für-Schritt-Implementierungslogik:**
-  1. Drei Änderungen wie oben.
-  2. Core- und App-Build/Test laufen lassen.
-  3. Commit: `Document lost mouse-up policy (#9)`.
-- **Zu behandelnde Randfälle & Fehler:** Keine Codeänderung außer Kommentar; `git diff` in `MacGestureEventTap.swift` darf nur `///`-Zeilen betreffen.
-- **Konkrete Test-Spezifikation:** keine neuen Tests; alle bestehenden grün.
-- **Verifikationsbefehl:**
+  1. Testdatei unten anlegen.
+  2. In `project.yml` nach `- path: Sources/GestoMac/SettingsWindowController.swift` einfügen:
+     ```
+           - path: Sources/GestoMac/SettingsView.swift
+           - path: Sources/GestoMac/SettingsWindow.swift
+     ```
+  3. `xcodegen generate`, Test → Red.
+  4. `SettingsView.swift` und `SettingsWindow.swift` mit Inhalt oben anlegen, `xcodegen generate`, Tests → grün.
+  5. Falls der Compiler bei `setFrameAutosaveName` oder `SettingsWindow(contentViewController:)` meldet, dass die Signatur abweicht: SDK-Header prüfen und die Abweichung im Commit-Text nennen. Keine Warnung stehen lassen.
+- **Zu behandelnde Randfälle & Fehler:**
+  - `isReleasedWhenClosed` muss `false` sein (sonst Doppel-Release).
+  - `window.delegate` ist weak → kein Zyklus Handle ↔ Fenster.
+  - `windowWillClose` mehrfach aufgerufen → `onClose` läuft nur einmal.
+  - `setFrameAutosaveName` liefert `false`, wenn ein anderes lebendes Fenster den Namen nutzt → nur Debug-Log, kein Fehler.
+  - ⌘W mit Caps Lock zählt als ⌘W; ⌘⇧W, ⌥⌘W, ⌃⌘W, „w“ ohne ⌘ und ⌘Q zählen nicht.
+  - ⌘, im Fenster tut nichts (kein Hauptmenü, Fenster ist schon offen). Gewollt.
+- **Konkrete Test-Spezifikation** (`SettingsWindowTests.swift`, vollständig). Die Suite ist `.serialized`, weil alle Tests denselben Autosave-Namen nutzen. Fenster werden erzeugt, aber nie angezeigt (CI braucht keine sichtbare UI).
+
+```swift
+import AppKit
+import SwiftUI
+import Testing
+
+private struct KeyRow: Sendable, CustomTestStringConvertible {
+    let name: String
+    let characters: String
+    let modifiers: NSEvent.ModifierFlags
+    let keyCode: UInt16
+    let isClose: Bool
+
+    var testDescription: String { name }
+}
+
+@MainActor
+@Suite("Settings window", .serialized)
+struct SettingsWindowTests {
+    init() {
+        // The test bundle has no host app; make sure an application object exists before
+        // AppKit windows are created.
+        _ = NSApplication.shared
+    }
+
+    @Test("window is configured as specified")
+    func windowConfiguration() {
+        let handle = AppKitSettingsWindow(selection: SettingsTabSelection())
+        let window = handle.window
+        #expect(window.title == "Gesto-Einstellungen")
+        #expect(window.styleMask.contains(.titled))
+        #expect(window.styleMask.contains(.closable))
+        #expect(!window.styleMask.contains(.resizable))
+        #expect(!window.styleMask.contains(.miniaturizable))
+        #expect(window.isReleasedWhenClosed == false)
+        #expect(window.level == .normal)
+        #expect(window.tabbingMode == .disallowed)
+        #expect(window.frameAutosaveName == "GestoSettingsWindow")
+        #expect(window.delegate === handle)
+        #expect(window.contentViewController is NSHostingController<SettingsView>)
+    }
+
+    @Test("windowWillClose calls onClose exactly once")
+    func willCloseCallsOnCloseOnce() {
+        let handle = AppKitSettingsWindow(selection: SettingsTabSelection())
+        var calls = 0
+        handle.onClose = { calls += 1 }
+        let notification = Notification(name: NSWindow.willCloseNotification, object: handle.window)
+        handle.windowWillClose(notification)
+        handle.windowWillClose(notification)
+        #expect(calls == 1)
+        #expect(handle.onClose == nil)
+    }
+
+    private static let keyRows: [KeyRow] = [
+        KeyRow(name: "⌘W", characters: "w", modifiers: [.command], keyCode: 13, isClose: true),
+        KeyRow(name: "⌘W with Caps Lock", characters: "w", modifiers: [.command, .capsLock], keyCode: 13, isClose: true),
+        KeyRow(name: "⌘⇧W", characters: "W", modifiers: [.command, .shift], keyCode: 13, isClose: false),
+        KeyRow(name: "⌥⌘W", characters: "w", modifiers: [.command, .option], keyCode: 13, isClose: false),
+        KeyRow(name: "⌃⌘W", characters: "w", modifiers: [.command, .control], keyCode: 13, isClose: false),
+        KeyRow(name: "w", characters: "w", modifiers: [], keyCode: 13, isClose: false),
+        KeyRow(name: "⌘Q", characters: "q", modifiers: [.command], keyCode: 12, isClose: false),
+    ]
+
+    @Test("detects only ⌘W as the close shortcut", arguments: keyRows)
+    func closeShortcut(_ row: KeyRow) throws {
+        let event = try #require(NSEvent.keyEvent(
+            with: .keyDown,
+            location: .zero,
+            modifierFlags: row.modifiers,
+            timestamp: 0,
+            windowNumber: 0,
+            context: nil,
+            characters: row.characters,
+            charactersIgnoringModifiers: row.characters,
+            isARepeat: false,
+            keyCode: row.keyCode
+        ))
+        #expect(SettingsWindow.isCloseShortcut(event) == row.isClose)
+    }
+
+    @Test("production factory makes an AppKit window")
+    func factoryMakesAppKitWindow() {
+        let handle = AppKitSettingsWindowFactory().makeWindow(selection: SettingsTabSelection())
+        #expect(handle is AppKitSettingsWindow)
+    }
+}
+```
+
+  Hinweis: `keyCode` 13 = `kVK_ANSI_W`, 12 = `kVK_ANSI_Q` (Carbon.HIToolbox); Literale vermeiden den Carbon-Import im Test.
+
+- **Verifikationsbefehl:** die drei Befehle aus Abschnitt 3.
+- **Commit:** `Add AppKit settings window with placeholder tabs (#54)`
+- **Akzeptanzkriterien:**
+  - [ ] Schnittstellen entsprechen exakt den definierten Signaturen
+  - [ ] Alle 4 Testfunktionen (davon 7 Fälle für ⌘W) existieren und sind grün, auch in CI ohne sichtbare UI
+  - [ ] Build ohne Warnungen, insbesondere keine Deprecation-Warnung (`NSApp.activate()` statt `activate(ignoringOtherApps:)`)
+
+---
+
+### Task 4: Menüeintrag „Einstellungen …“ verdrahten
+
+- **Zweck & Ziel:** Das Statusmenü bekommt „Einstellungen …“ mit ⌘,, das über den `AppDelegate` das Fenster nach dem Schließen des Menüs öffnet.
+- **Betroffene Dateien:**
+  - Ändern: `GestoMac/Sources/GestoMac/StatusMenu.swift`
+  - Ändern: `GestoMac/Sources/GestoMac/GestoApp.swift`
+  - Ändern: `GestoMac/Sources/GestoMac/AppDelegate.swift`
+  - Keine neue Testdatei (die drei Dateien hängen an App-only- und DEBUG-Typen und stehen nicht im Testbundle; bestehende Tests müssen grün bleiben).
+- **Imports & Abhängigkeiten:** keine neuen Imports.
+- **Exakte Änderungen:**
+
+  **`StatusMenu.swift`**, in `struct StatusMenuContent`:
+  1. Doc-Kommentar `/// Menu content: version, status, permission hint and quit.` ersetzen durch
+     `/// Menu content: version, status, permission hint, settings and quit.`
+  2. Property `let openSettings: () -> Void` ersetzen durch:
+     ```swift
+         /// Opens the Accessibility pane in System Settings.
+         let openAccessibilitySettings: () -> Void
+         /// Opens Gesto's own settings window.
+         let showSettingsWindow: () -> Void
+     ```
+  3. `Button("Bedienungshilfen öffnen …", action: openSettings)` ersetzen durch
+     `Button("Bedienungshilfen öffnen …", action: openAccessibilitySettings)`
+  4. Den Block am Ende von `body`
+     ```swift
+             Divider()
+             Button("Beenden") { NSApplication.shared.terminate(nil) }
+                 .keyboardShortcut("q")
+     ```
+     ersetzen durch
+     ```swift
+             Divider()
+             Button("Einstellungen …", action: showSettingsWindow)
+                 .keyboardShortcut(",")
+             Button("Beenden") { NSApplication.shared.terminate(nil) }
+                 .keyboardShortcut("q")
+     ```
+
+  **`GestoApp.swift`**, den `MenuBarExtra`-Inhalt ersetzen durch:
+  ```swift
+          MenuBarExtra {
+              #if DEBUG
+              StatusMenuContent(
+                  model: appDelegate.statusModel,
+                  recording: appDelegate.strokeRecording,
+                  openAccessibilitySettings: { appDelegate.openAccessibilitySettings() },
+                  showSettingsWindow: { appDelegate.showSettingsWindow() }
+              )
+              #else
+              StatusMenuContent(
+                  model: appDelegate.statusModel,
+                  openAccessibilitySettings: { appDelegate.openAccessibilitySettings() },
+                  showSettingsWindow: { appDelegate.showSettingsWindow() }
+              )
+              #endif
+          } label: {
+              StatusMenuIcon(model: appDelegate.statusModel)
+          }
+  ```
+
+  **`AppDelegate.swift`**:
+  1. Nach dem `#endif` hinter `strokeRecording` (vor `private var inputController`) einfügen:
+     ```swift
+         /// Gesto's settings window. The window itself is created only when the user opens it
+         /// and released when it closes.
+         let settingsWindow = SettingsWindowController(factory: AppKitSettingsWindowFactory())
+     ```
+  2. Nach `openAccessibilitySettings()` einfügen:
+     ```swift
+         /// Shows the settings window on the next main-actor turn, after the status menu closed,
+         /// so activation does not race the menu's tracking loop (same pattern as the fixture export).
+         func showSettingsWindow() {
+             Task { @MainActor [weak self] in
+                 self?.settingsWindow.show()
+             }
+         }
+     ```
+  3. `applicationWillTerminate` bleibt unverändert (kein Aufräumen nötig).
+- **Schritt-für-Schritt-Implementierungslogik:** Änderungen in der Reihenfolge StatusMenu → GestoApp → AppDelegate, dann generate/test/build. Zusätzlich Release-Build prüfen, weil der `#else`-Zweig sonst nicht kompiliert wird:
+  ```bash
+  cd /Users/paul/projects/Gesto/GestoMac && xcodebuild -project Gesto.xcodeproj -scheme Gesto -configuration Release -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO build
+  ```
+- **Zu behandelnde Randfälle & Fehler:**
+  - ⌘, wirkt nur bei geöffnetem Menü (wie ⌘Q heute), kein globaler Hotkey.
+  - Der `NSMenu.didBeginTrackingNotification`-Beobachter bleibt korrekt: das Fenster bringt kein eigenes `NSMenu` mit.
+  - Keine Änderung an `Info.plist`/`LSUIElement`, kein `setActivationPolicy`.
+- **Konkrete Test-Spezifikation:** keine neuen Tests; alle bestehenden GestoMac-Tests und die Tests aus Task 1–3 bleiben grün.
+- **Verifikationsbefehl:** die drei Befehle aus Abschnitt 3 plus der Release-Build oben.
+- **Commit:** `Open settings window from status menu (#54)`
+- **Akzeptanzkriterien:**
+  - [ ] Debug- und Release-Build ohne Fehler und Warnungen
+  - [ ] Alle Tests grün
+  - [ ] `grep -n "openSettings" GestoMac/Sources/GestoMac/StatusMenu.swift GestoMac/Sources/GestoMac/GestoApp.swift` findet nichts mehr (nur noch `openAccessibilitySettings`)
+
+---
+
+### Task 5: Abschlussprüfung und manueller Test auf einem echten Mac
+
+- **Zweck & Ziel:** Kern unverändert grün, Verhalten auf echtem Mac bestätigt, Speicher- und CPU-Werte für den PR gemessen.
+- **Betroffene Dateien:** keine Codeänderung. Ergebnisse gehen in die PR-Beschreibung.
+- **Automatisch:**
   ```bash
   cd /Users/paul/projects/Gesto/GestoCore && swift build && swift test
-  cd /Users/paul/projects/Gesto/GestoMac && xcodebuild -project Gesto.xcodeproj -scheme Gesto -configuration Debug -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO build && xcodebuild -project Gesto.xcodeproj -scheme Gesto -configuration Debug -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO test
   ```
+- **Manuell (vom Nutzer, signierter Build über Xcode, „Gesten aktiv“):**
+  1. **Kein Dock-Symbol:** nach Start, bei offenem und nach geschlossenem Fenster nie ein Gesto-Symbol im Dock oder im ⌘Tab-Umschalter.
+  2. **Menüeintrag:** „Einstellungen …“ zeigt ⌘, und steht direkt über „Beenden“. Klick öffnet das Fenster; ⌘, bei offenem Menü ebenso.
+  3. **Vordergrund (Hauptrisiko):** Safari aktiv, Fokus in einem Textfeld, dann Einstellungen über das Gesto-Menü. Fenster liegt vorn, ist Key (Titelleiste nicht gedimmt), Tab bewegt den Fokus im Fenster. Wiederholen über einer Vollbild-App und auf einem zweiten Space. **Scheitert das: nicht selbst auf `.regular` umstellen, sondern melden.**
+  4. **Ein Fenster:** öffnen, andere App anklicken, erneut öffnen → dasselbe Fenster, gleiche Position, gleicher Tab; Mission Control zeigt ein Gesto-Fenster.
+  5. **Schließen:** roter Knopf, ⌘W, Geste „Fenster schließen“ über dem Fenster, VoiceOver auf dem Schließknopf. App läuft weiter, Menü funktioniert. Wieder öffnen: Position wiederhergestellt, letzter Tab erhalten.
+  6. **Freigabe:** Debug-Lauf in Xcode, öffnen, schließen, Debug Memory Graph → keine `SettingsWindow`-, `AppKitSettingsWindow`- oder `NSHostingController<SettingsView>`-Instanzen. Einmal mit Address Sanitizer (Scheme → Diagnostics) 10× öffnen und schließen ohne Absturz.
+  7. **CPU bei geschlossenem Fenster:** Maus ruhig, vor dem ersten Öffnen und nach dem Schließen:
+     `top -l 7 -s 5 -pid $(pgrep -x Gesto) -stats pid,cpu,idlew,mem` → CPU 0.0, Idle Wakeups ≈ 0.
+  8. **Speicher:** jeweils 30 s Leerlauf, dann dreimal `footprint $(pgrep -x Gesto)` (alternativ `vmmap --summary $(pgrep -x Gesto) | grep "Physical footprint"`), Median nehmen:
+     (a) nach Start, vor dem Öffnen; (b) Fenster offen, alle drei Tabs angeklickt; (c) 30 s nach dem Schließen. Werte a/b/c in MB in den PR. c darf etwas über a liegen.
+  9. **VoiceOver (⌘F5):** liest „Gesto-Einstellungen“; VO+Pfeiltasten erreichen Schließknopf, Tab-Steuerung mit „Allgemein“, „Gesten“, „Berechtigungen“, Überschrift und Platzhaltertext je Tab; VO-Leertaste wechselt Tabs. Im Menü wird „Einstellungen …, Befehl-Komma“ vorgelesen.
+  10. **Regression Geste „Einstellungen“:** in Safari öffnet die Geste weiterhin Safaris Einstellungen.
 - **Akzeptanzkriterien:**
-  - [x] Kommentar, README und gesto_features.md exakt wie angegeben
-  - [x] `swift test` und xcodebuild `build`/`test` grün, keine Warnungen
+  - [ ] `swift build` und `swift test` in GestoCore grün
+  - [ ] Schritte 1–10 vom Nutzer bestätigt
+  - [ ] Messwerte a/b/c und CPU-Ergebnis im PR notiert
 
----
+## 6. PR-Hinweise
 
-### Task 4: Manuelle Prüfung auf echtem Mac (Nutzer)
-
-- **Zweck & Ziel:** Echten Tap-Pfad (C-Callback, `CGEvent.tapEnable`) prüfen, den Unit-Tests nicht abdecken (CLAUDE.md verlangt das für Event-Tap-Änderungen).
-- **Ablauf (Debug-Build aus Xcode, Accessibility-Berechtigung erteilt):**
-  1. Rechts-Ziehen beginnen, währenddessen per ⌘-Tab oder Klick in ein Passwortfeld (z. B. Safari-Login oder Terminal mit „Secure Keyboard Entry“) sichere Eingabe auslösen, dann loslassen. Erwartung: keine Aktion, kein hängendes Kontextmenü. In Console.app (Subsystem `com.paulp143.gesto`, Kategorie `eventTap`) erscheint ggf. „Event tap was disabled … and re-enabled“.
-  2. Danach einen neuen Strich ↓→ ziehen: nur dessen Aktion (⌘W) wird ausgelöst, nicht eine Kombination mit dem alten Strich.
-  3. Normaler Rechtsklick öffnet weiterhin das Kontextmenü.
-- **Akzeptanzkriterien:**
-  - [ ] Schritte 1–3 vom Nutzer bestätigt
-  - [ ] Ergebnis in `tasks/todo.md` abgehakt
-
-## 4. PR-Hinweise
-
-- Titel: `Reset stroke state on lost mouse-up (#9)`
-- Im Body erwähnen: Das `reset()` aus dem Issue erledigen `StrokeTracker.cancel()` und `StrokeRecorder.cancelStroke()`; das Verhalten existierte bereits, der PR fügt Tests in der macOS-Schicht hinzu. Verwaiste Drag/Up-Events werden bewusst durchgereicht (Begründung siehe Abschnitt 2.2).
-- Body endet mit `🤖 Generated with [Claude Code](https://claude.com/claude-code)`.
+- Ziel-Branch: `feat/4-macos-layer` (wie #5–#9), Titel: `Add settings window opened from the status menu (#54)`.
+- Beschreibung: Entscheidung AppKit-Fenster statt `Settings`-Scene (Abschnitt 2), Messwerte aus Task 5, Ergebnis von Schritt 3 (Vordergrund).
+- Rollback: PR revertieren; keine Datenmigration, einziger persistierter Wert ist der Fensterrahmen unter `NSWindow Frame GestoSettingsWindow` in den App-Defaults (harmlos, kann bleiben).
