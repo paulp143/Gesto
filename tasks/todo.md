@@ -7,7 +7,7 @@ Vor dem ersten Commit: `git config user.email` = noreply-Adresse (siehe CLAUDE.m
 - [x] Task 2: Kern-Speicher `SettingsStorage` und `SettingsStore` (#49)
 - [x] Task 3: Mac-Speicher `UserDefaultsSettingsStorage` und `SettingsModel` (#49)
 - [x] Task 4: Pausieren im Kern (`.paused`, `isEnabled`) (#50)
-- [ ] Task 5: Status-Darstellung und Pause-Schalter im Menü (#50)
+- [x] Task 5: Status-Darstellung und Pause-Schalter im Menü (#50)
 - [ ] Task 6: Anmeldestart-Modell `LoginItemService` und `LaunchAtLoginModel` (#50)
 - [ ] Task 7: Allgemein-Tab und Abhängigkeiten des Fensters (#50)
 - [ ] Task 8: Pause und Anmeldestart verdrahten (#50)

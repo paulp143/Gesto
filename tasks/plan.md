@@ -937,8 +937,8 @@ struct GestureStatusPresentationTests {
 - **Verifikation:** Kern, Mac-Test, Release-Build; `grep -n "statusText" GestoMac/Sources/GestoMac/*.swift` findet nichts.
 - **Commit:** `Show paused status and add pause toggle to menu (#50)`
 - **Akzeptanzkriterien:**
-  - [ ] 3 Testfunktionen (11 Fälle) grün
-  - [ ] Debug- und Release-Build ohne Warnungen
+  - [x] 3 Testfunktionen (11 Fälle) grün
+  - [x] Debug- und Release-Build ohne Warnungen
 
 ---
 
