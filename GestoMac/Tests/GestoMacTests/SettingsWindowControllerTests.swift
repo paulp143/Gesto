@@ -1,12 +1,24 @@
 import Testing
 
+/// Ordered record of what the controller and its windows did, to assert sequences.
+@MainActor
+private final class EventLog {
+    var events: [String] = []
+}
+
 @MainActor
 private final class FakeWindow: SettingsWindowHandle {
     var onClose: (@MainActor () -> Void)?
     private(set) var showCount = 0
+    private let log: EventLog?
+
+    init(log: EventLog? = nil) {
+        self.log = log
+    }
 
     func show() {
         showCount += 1
+        log?.events.append("show")
     }
 
     /// Mirrors `AppKitSettingsWindow.windowWillClose`: clear first, then call.
@@ -21,10 +33,15 @@ private final class FakeWindow: SettingsWindowHandle {
 private final class FakeFactory: SettingsWindowFactory {
     var made: [FakeWindow] = []
     var receivedSelections: [SettingsTabSelection] = []
+    let log: EventLog?
+
+    init(log: EventLog? = nil) {
+        self.log = log
+    }
 
     func makeWindow(selection: SettingsTabSelection) -> any SettingsWindowHandle {
         receivedSelections.append(selection)
-        let window = FakeWindow()
+        let window = FakeWindow(log: log)
         made.append(window)
         return window
     }
@@ -124,5 +141,60 @@ struct SettingsWindowControllerTests {
         factory.made[0].simulateClose()
         controller.show()
         #expect(controller.selection.tab == .gestures)
+    }
+
+    // MARK: - Presence (Dock icon while the window is open)
+
+    /// Controller whose presence callback writes into the same log as its windows.
+    private func makeLoggingController() -> (SettingsWindowController, FakeFactory, EventLog) {
+        let log = EventLog()
+        let factory = FakeFactory(log: log)
+        let controller = SettingsWindowController(factory: factory)
+        controller.onWindowPresenceChange = { log.events.append("presence(\($0))") }
+        return (controller, factory, log)
+    }
+
+    @Test("presence turns on before the new window is shown")
+    func presenceTurnsOnBeforeShow() {
+        let (controller, _, log) = makeLoggingController()
+        controller.show()
+        #expect(log.events == ["presence(true)", "show"])
+    }
+
+    @Test("showing an open window does not change presence")
+    func showingOpenWindowKeepsPresence() {
+        let (controller, _, log) = makeLoggingController()
+        controller.show()
+        controller.show()
+        #expect(log.events == ["presence(true)", "show", "show"])
+    }
+
+    @Test("presence turns off when the window closes")
+    func presenceTurnsOffOnClose() {
+        let (controller, factory, log) = makeLoggingController()
+        controller.show()
+        factory.made[0].simulateClose()
+        #expect(log.events == ["presence(true)", "show", "presence(false)"])
+    }
+
+    @Test("presence turns on again for a reopened window")
+    func presenceTurnsOnAgainAfterReopen() {
+        let (controller, factory, log) = makeLoggingController()
+        controller.show()
+        factory.made[0].simulateClose()
+        controller.show()
+        #expect(log.events == ["presence(true)", "show", "presence(false)", "presence(true)", "show"])
+    }
+
+    @Test("a late close of an old window does not turn presence off")
+    func staleCloseKeepsPresence() throws {
+        let (controller, factory, log) = makeLoggingController()
+        controller.show()
+        let staleCallback = try #require(factory.made[0].onClose)
+        factory.made[0].simulateClose()
+        controller.show()
+        staleCallback()
+        #expect(log.events == ["presence(true)", "show", "presence(false)", "presence(true)", "show"])
+        #expect(controller.isWindowOpen)
     }
 }

@@ -57,6 +57,15 @@ targets:
       - path: Sources/GestoMac/SettingsWindowController.swift
       - path: Sources/GestoMac/SettingsView.swift
       - path: Sources/GestoMac/SettingsWindow.swift
+      - path: Sources/GestoMac/UserDefaultsSettingsStorage.swift
+      - path: Sources/GestoMac/SettingsModel.swift
+      - path: Sources/GestoMac/GestureStatusPresentation.swift
+      - path: Sources/GestoMac/LoginItemService.swift
+      - path: Sources/GestoMac/LaunchAtLoginModel.swift
+      - path: Sources/GestoMac/GestureStatusModel.swift
+      - path: Sources/GestoMac/GeneralSettingsPane.swift
+      - path: Sources/GestoMac/PermissionsSettingsPane.swift
+      - path: Sources/GestoMac/PermissionOnboarding.swift
     dependencies:
       - package: GestoCore
     settings:

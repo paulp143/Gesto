@@ -2,8 +2,8 @@ import AppKit
 import SwiftUI
 import os
 
-/// Settings window. Handles ⌘W itself because an LSUIElement app shows no menu bar, so ⌘W
-/// from the keyboard or the "close window" gesture would otherwise do nothing.
+/// Settings window. Handles ⌘W itself because Gesto has no main menu with a "Close" item (it is
+/// a menu-bar app), so ⌘W from the keyboard or the "close window" gesture would otherwise do nothing.
 final class SettingsWindow: NSWindow {
     /// True for ⌘W without Shift, Option or Control. Caps Lock and other state flags are ignored.
     static func isCloseShortcut(_ event: NSEvent) -> Bool {
@@ -32,8 +32,8 @@ final class AppKitSettingsWindow: NSObject, SettingsWindowHandle, NSWindowDelega
     let window: SettingsWindow
     var onClose: (@MainActor () -> Void)?
 
-    init(selection: SettingsTabSelection) {
-        let hosting = NSHostingController(rootView: SettingsView(selection: selection))
+    init(selection: SettingsTabSelection, dependencies: SettingsDependencies) {
+        let hosting = NSHostingController(rootView: SettingsView(selection: selection, dependencies: dependencies))
         hosting.sizingOptions = [.preferredContentSize]
         let window = SettingsWindow(contentViewController: hosting)
         window.styleMask = [.titled, .closable]
@@ -71,10 +71,13 @@ final class AppKitSettingsWindow: NSObject, SettingsWindowHandle, NSWindowDelega
     }
 }
 
-/// Production factory. Later issues (#49–#53) add their models as stored properties here.
+/// Production factory. Holds the pane models (#49–#51); later issues add theirs to
+/// `SettingsDependencies`.
 @MainActor
 struct AppKitSettingsWindowFactory: SettingsWindowFactory {
+    let dependencies: SettingsDependencies
+
     func makeWindow(selection: SettingsTabSelection) -> any SettingsWindowHandle {
-        AppKitSettingsWindow(selection: selection)
+        AppKitSettingsWindow(selection: selection, dependencies: dependencies)
     }
 }

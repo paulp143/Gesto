@@ -2,6 +2,8 @@
 public enum GestureInputStatus: Sendable, Equatable, CaseIterable {
     /// Not activated yet, or deactivated (app terminating).
     case inactive
+    /// The user paused gestures. No hook is installed; the permission is still observed.
+    case paused
     /// The platform permission is missing. No hook is installed.
     case permissionMissing
     /// The hook is installed and gestures are recognized.
