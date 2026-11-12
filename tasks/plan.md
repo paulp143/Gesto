@@ -194,9 +194,9 @@ struct SettingsTabTests {
 - **Verifikationsbefehl:** die drei Befehle aus Abschnitt 3 (generate, test, build ohne Warnungen).
 - **Commit:** `Add settings tab model (#54)` (Dateien: `SettingsTab.swift`, `SettingsTabTests.swift`, `project.yml`, `Gesto.xcodeproj/project.pbxproj`).
 - **Akzeptanzkriterien:**
-  - [ ] Schnittstelle entspricht exakt der definierten Signatur
-  - [ ] Alle 5 Testfunktionen existieren und sind grün
-  - [ ] Build ohne Warnungen
+  - [x] Schnittstelle entspricht exakt der definierten Signatur
+  - [x] Alle 5 Testfunktionen existieren und sind grün
+  - [x] Build ohne Warnungen
 
 ---
 

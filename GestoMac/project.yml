@@ -53,6 +53,7 @@ targets:
       - path: Sources/GestoMac/FixtureDirectoryWriter.swift
       - path: Sources/GestoMac/MacGestureEventTap.swift
       - path: Sources/GestoMac/CGEventBridge.swift
+      - path: Sources/GestoMac/SettingsTab.swift
     dependencies:
       - package: GestoCore
     settings:
