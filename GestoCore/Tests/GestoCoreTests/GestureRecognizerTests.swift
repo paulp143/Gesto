@@ -185,4 +185,41 @@ struct GestureRecognizerTests {
         recognizer.append(GesturePoint(x: 0, y: 0, timestamp: 0))
         #expect(recognizer.isTracking == true)
     }
+
+    @Test func liveAccessorsReportMergedDirections() {
+        var recognizer = GestureRecognizer()
+        for point in path([(0, 0), (100, 0), (100, 100)]) {
+            recognizer.append(point)
+        }
+        #expect(recognizer.directionCount == 2)
+        #expect(recognizer.lastDirection == .down)
+    }
+
+    @Test func liveAccessorsAreEmptyAfterResetAndFinish() {
+        var recognizer = GestureRecognizer()
+        for point in path([(0, 0), (100, 0)]) {
+            recognizer.append(point)
+        }
+        recognizer.reset()
+        #expect(recognizer.directionCount == 0)
+        #expect(recognizer.lastDirection == nil)
+
+        for point in path([(0, 0), (100, 0)]) {
+            recognizer.append(point)
+        }
+        _ = recognizer.finish()
+        #expect(recognizer.directionCount == 0)
+        #expect(recognizer.lastDirection == nil)
+    }
+
+    @Test func overflowIsExposedAndClearsDirections() {
+        var recognizer = GestureRecognizer(configuration: RecognizerConfiguration(maximumDirections: 2))
+        for point in zigzag(legs: 3) {
+            recognizer.append(point)
+        }
+        #expect(recognizer.isOverflowed == true)
+        #expect(recognizer.directionCount == 0)
+        recognizer.reset()
+        #expect(recognizer.isOverflowed == false)
+    }
 }
