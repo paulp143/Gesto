@@ -35,9 +35,14 @@ final class AppKitSettingsWindow: NSObject, SettingsWindowHandle, NSWindowDelega
     init(selection: SettingsTabSelection, dependencies: SettingsDependencies) {
         let hosting = NSHostingController(rootView: SettingsView(selection: selection, dependencies: dependencies))
         hosting.sizingOptions = [.preferredContentSize]
+        // Lets the SwiftUI `.toolbar` of `SettingsView` (the tab switcher) reach this window.
+        hosting.sceneBridgingOptions = [.toolbars]
         let window = SettingsWindow(contentViewController: hosting)
         window.styleMask = [.titled, .closable]
         window.title = Self.title
+        // The tab switcher in the toolbar needs the full title bar width; the title stays set
+        // for VoiceOver and Mission Control.
+        window.titleVisibility = .hidden
         // ARC owns the window; `true` would release it a second time on close.
         window.isReleasedWhenClosed = false
         window.tabbingMode = .disallowed

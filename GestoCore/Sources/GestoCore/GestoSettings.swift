@@ -6,8 +6,8 @@ import Foundation // JSONEncoder/JSONDecoder and Data; available on Linux via sw
 /// Decoding is field-wise tolerant: a missing, `null` or mistyped field takes its documented
 /// default, other fields keep their stored values and unknown keys are ignored. This keeps
 /// stored values readable across versions that add or remove fields.
-/// Fields are limited to types that always encode (Bool, Int, String, enums), so encoding
-/// cannot fail; floating-point fields would need a finite check.
+/// Fields are limited to types that always encode (Bool, Int, String, enums and arrays of
+/// them), so encoding cannot fail; floating-point fields would need a finite check.
 public struct GestoSettings: Codable, Sendable, Equatable {
     /// Documented defaults, used for every missing or invalid field.
     public static let `default` = GestoSettings()
@@ -16,12 +16,34 @@ public struct GestoSettings: Codable, Sendable, Equatable {
     /// `false`: paused; the hook is removed. Default: `true`.
     public var gesturesEnabled: Bool
 
-    public init(gesturesEnabled: Bool = true) {
+    /// Actions the user switched off (issue #53). A disabled action triggers nothing, not even
+    /// its shortcut. The disabled set is stored (not the enabled one) so that every action,
+    /// including actions added by later versions, is on by default. Default: empty.
+    /// Stored as a sorted array of raw values; unknown or invalid entries are dropped on decode.
+    public var disabledActions: Set<GestureAction>
+
+    public init(gesturesEnabled: Bool = true, disabledActions: Set<GestureAction> = []) {
         self.gesturesEnabled = gesturesEnabled
+        self.disabledActions = disabledActions
+    }
+
+    /// `true` unless the user switched `action` off.
+    public func isActionEnabled(_ action: GestureAction) -> Bool {
+        !disabledActions.contains(action)
+    }
+
+    /// Switches `action` on or off. Idempotent.
+    public mutating func setAction(_ action: GestureAction, enabled: Bool) {
+        if enabled {
+            disabledActions.remove(action)
+        } else {
+            disabledActions.insert(action)
+        }
     }
 
     private enum CodingKeys: String, CodingKey {
         case gesturesEnabled
+        case disabledActions
     }
 
     public init(from decoder: any Decoder) throws {
@@ -29,6 +51,19 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         let defaults = GestoSettings.default
         gesturesEnabled = (try? container.decodeIfPresent(Bool.self, forKey: .gesturesEnabled))
             ?? defaults.gesturesEnabled
+        // A non-array or `null` takes the default; inside the array only invalid entries drop.
+        if let entries = try? container.decodeIfPresent([LossyAction].self, forKey: .disabledActions) {
+            disabledActions = Set(entries.compactMap(\.action))
+        } else {
+            disabledActions = defaults.disabledActions
+        }
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(gesturesEnabled, forKey: .gesturesEnabled)
+        // Sorted, because `Set` order is not deterministic.
+        try container.encode(disabledActions.map(\.rawValue).sorted(), forKey: .disabledActions)
     }
 
     /// Decodes stored data. `nil`, invalid JSON or a non-object top level give `.default`. Never throws.
@@ -46,5 +81,16 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         return try encoder.encode(self)
+    }
+}
+
+/// One array element that never fails to decode: non-strings and unknown action names (e.g.
+/// actions removed in a later version) give `nil` and are dropped by the caller.
+private struct LossyAction: Decodable {
+    let action: GestureAction?
+
+    init(from decoder: any Decoder) throws {
+        let rawValue = try? decoder.singleValueContainer().decode(String.self)
+        action = rawValue.flatMap(GestureAction.init(rawValue:))
     }
 }

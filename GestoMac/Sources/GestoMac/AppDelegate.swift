@@ -14,6 +14,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Launch at login (issue #50). Reads the system state only when the settings window opens
     /// or the app becomes active.
     let launchAtLogin = LaunchAtLoginModel(service: SMAppServiceLoginItem())
+    /// Global bindings (issue #52): drive the gesture hot path and the gestures tab.
+    private let actionMap = ActionMap.globalDefaults
     #if DEBUG
     /// Debug-only fixture recording (issue #8). Created with the delegate so the menu can bind before launch.
     let strokeRecording = StrokeRecordingController()
@@ -25,22 +27,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             status: statusModel,
             settings: settingsModel,
             launchAtLogin: launchAtLogin,
+            actionMap: actionMap,
             openAccessibilitySettings: { [weak self] in self?.openAccessibilitySettings() }
         )
     ))
     private var inputController: GestureInputController?
+    private var actionDispatcher: GestureActionDispatcher?
     private var menuTrackingObserver: (any NSObjectProtocol)?
     private var appActivationObserver: (any NSObjectProtocol)?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        let performer: any GestureActionPerformer = MacShortcutActionPerformer()
+        let dispatcher = GestureActionDispatcher(
+            resolver: ActionResolver(map: actionMap),
+            performer: MacShortcutActionPerformer()
+        )
+        dispatcher.apply(settingsModel.settings)
+        actionDispatcher = dispatcher
         let source = MacGestureEventTap { gesture in
-            // Unknown gestures produce no output. Only symbols and action names are logged,
-            // never coordinates.
-            let action = ActionMap.globalDefaults.action(for: gesture)
-            Self.logger.info("Gesture \(gesture.description, privacy: .private) -> \(action?.rawValue ?? "none", privacy: .private)")
-            guard let action else { return }
-            performer.perform(action)
+            // Unknown and disabled gestures produce no output (issue #53). Only symbols and
+            // action names are logged, never coordinates.
+            let resolution = dispatcher.dispatch(gesture)
+            Self.logger.info("Gesture \(gesture.description, privacy: .private) -> \(resolution.description, privacy: .private)")
         }
         #if DEBUG
         strokeRecording.attach(source)
@@ -63,6 +70,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controller.isEnabled = settingsModel.gesturesEnabled
         settingsModel.onChange = { [weak self] settings in
             self?.inputController?.isEnabled = settings.gesturesEnabled
+            self?.actionDispatcher?.apply(settings)
         }
         inputController = controller
         // Fallback for a missed or lagging permission notification: re-check when the user opens

@@ -11,6 +11,7 @@ struct GestoSettingsTests {
     @Test("defaults are documented")
     func defaultsAreDocumented() {
         #expect(GestoSettings.default.gesturesEnabled == true)
+        #expect(GestoSettings.default.disabledActions.isEmpty)
         #expect(GestoSettings() == .default)
     }
 
@@ -21,14 +22,14 @@ struct GestoSettingsTests {
 
     @Test("encoded value round-trips")
     func roundTrip() throws {
-        let settings = GestoSettings(gesturesEnabled: false)
+        let settings = GestoSettings(gesturesEnabled: false, disabledActions: [.closeWindow, .undo])
         #expect(GestoSettings.decoded(from: try settings.encodedData()) == settings)
     }
 
     @Test("encoded JSON is stable")
     func encodedJSONIsStable() throws {
         let json = String(decoding: try GestoSettings.default.encodedData(), as: UTF8.self)
-        #expect(json == #"{"gesturesEnabled":true}"#)
+        #expect(json == #"{"disabledActions":[],"gesturesEnabled":true}"#)
     }
 
     @Test("invalid data gives defaults", arguments: ["", "not json", "[]", "null", "42", "{"])
@@ -77,5 +78,76 @@ struct GestoSettingsTests {
     @Test("stored value survives a nested unknown sibling")
     func storedValueSurvivesUnknownSibling() {
         #expect(decode(#"{"gesturesEnabled":false,"futureOption":{"nested":[1,2]}}"#).gesturesEnabled == false)
+    }
+
+    // MARK: - Disabled actions (issue #53)
+
+    @Test("disabled actions encode sorted")
+    func disabledActionsEncodeSorted() throws {
+        let settings = GestoSettings(disabledActions: [.undo, .closeWindow, .back])
+        let json = String(decoding: try settings.encodedData(), as: UTF8.self)
+        #expect(json == #"{"disabledActions":["back","closeWindow","undo"],"gesturesEnabled":true}"#)
+    }
+
+    @Test("stored data without disabledActions keeps every action on")
+    func missingDisabledActionsKeepsEveryActionOn() {
+        let settings = decode(#"{"gesturesEnabled":false}"#)
+        #expect(settings.disabledActions.isEmpty)
+        #expect(settings.gesturesEnabled == false)
+    }
+
+    @Test("unknown action names are dropped, known names kept")
+    func unknownActionNamesAreDropped() {
+        #expect(decode(#"{"disabledActions":["undo","teleport","closeWindow"]}"#).disabledActions == [.undo, .closeWindow])
+    }
+
+    @Test("non-string entries are dropped")
+    func nonStringEntriesAreDropped() {
+        #expect(decode(#"{"disabledActions":["undo",3,null,{},["redo"],true]}"#).disabledActions == [.undo])
+    }
+
+    @Test("action names are case-sensitive")
+    func actionNamesAreCaseSensitive() {
+        #expect(decode(#"{"disabledActions":["Undo"]}"#).disabledActions.isEmpty)
+    }
+
+    @Test("duplicates collapse")
+    func duplicatesCollapse() throws {
+        let settings = decode(#"{"disabledActions":["undo","undo"]}"#)
+        #expect(settings.disabledActions == [.undo])
+        let json = String(decoding: try settings.encodedData(), as: UTF8.self)
+        #expect(json == #"{"disabledActions":["undo"],"gesturesEnabled":true}"#)
+    }
+
+    @Test("mistyped disabledActions takes the default and keeps siblings", arguments: [#""undo""#, "3", "{}", "null", "true"])
+    func mistypedDisabledActionsTakesDefault(_ value: String) {
+        let settings = decode(#"{"gesturesEnabled":false,"disabledActions":"# + value + "}")
+        #expect(settings.disabledActions.isEmpty)
+        #expect(settings.gesturesEnabled == false)
+    }
+
+    @Test("unknown names disappear on the next save")
+    func unknownNamesDisappearOnNextSave() throws {
+        var settings = decode(#"{"disabledActions":["teleport"]}"#)
+        settings.setAction(.redo, enabled: false)
+        let json = String(decoding: try settings.encodedData(), as: UTF8.self)
+        #expect(json == #"{"disabledActions":["redo"],"gesturesEnabled":true}"#)
+    }
+
+    @Test("every action is enabled by default", arguments: GestureAction.allCases)
+    func everyActionIsEnabledByDefault(_ action: GestureAction) {
+        #expect(GestoSettings.default.isActionEnabled(action))
+    }
+
+    @Test("setAction switches and is idempotent")
+    func setActionSwitchesAndIsIdempotent() {
+        var settings = GestoSettings()
+        settings.setAction(.undo, enabled: false)
+        settings.setAction(.undo, enabled: false)
+        #expect(!settings.isActionEnabled(.undo))
+        #expect(settings.disabledActions.count == 1)
+        settings.setAction(.undo, enabled: true)
+        #expect(settings.isActionEnabled(.undo))
+        #expect(settings.disabledActions.isEmpty)
     }
 }
