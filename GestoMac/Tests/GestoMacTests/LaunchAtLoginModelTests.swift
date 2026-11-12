@@ -90,6 +90,87 @@ struct LaunchAtLoginModelTests {
         #expect(model.isEnabled)
     }
 
+    @Test("failed unregister shows an error and stays on")
+    func failedUnregisterShowsErrorAndStaysOn() {
+        let service = FakeLoginItemService()
+        service.status = .enabled
+        service.statusAfterUnregister = .enabled
+        service.unregisterError = TestError()
+        let model = LaunchAtLoginModel(service: service)
+        model.refresh()
+        model.isEnabled = false
+        #expect(service.unregisterCount == 1)
+        #expect(model.isEnabled)
+        #expect(model.errorMessage == LaunchAtLoginModel.failureMessage)
+    }
+
+    @Test("the setter reads the system state instead of trusting the cache")
+    func setterUsesFreshSystemState() {
+        let enabledExternally = FakeLoginItemService()
+        let first = LaunchAtLoginModel(service: enabledExternally)
+        first.refresh()
+        enabledExternally.status = .enabled
+        first.isEnabled = true
+        #expect(enabledExternally.registerCount == 0)
+        #expect(first.isEnabled)
+
+        let disabledExternally = FakeLoginItemService()
+        disabledExternally.status = .enabled
+        let second = LaunchAtLoginModel(service: disabledExternally)
+        second.refresh()
+        disabledExternally.status = .disabled
+        second.isEnabled = false
+        #expect(disabledExternally.unregisterCount == 0)
+        #expect(!second.isEnabled)
+    }
+
+    @Test("disabling while approval is pending unregisters")
+    func disablingWhileRequiresApprovalUnregisters() {
+        let service = FakeLoginItemService()
+        service.status = .requiresApproval
+        let model = LaunchAtLoginModel(service: service)
+        model.refresh()
+        model.isEnabled = false
+        #expect(service.unregisterCount == 1)
+        #expect(!model.isEnabled)
+    }
+
+    @Test("a benign error that still reaches the requested state shows no message")
+    func benignErrorWithRequestedStateShowsNoMessage() {
+        let service = FakeLoginItemService()
+        service.statusAfterRegister = .enabled
+        service.registerError = TestError()
+        let model = LaunchAtLoginModel(service: service)
+        model.isEnabled = true
+        #expect(model.isEnabled)
+        #expect(model.errorMessage == nil)
+    }
+
+    @Test("refresh clears the error when the system state changed")
+    func refreshClearsErrorWhenStateChanged() {
+        let service = FakeLoginItemService()
+        service.statusAfterRegister = .disabled
+        service.registerError = TestError()
+        let model = LaunchAtLoginModel(service: service)
+        model.isEnabled = true
+        #expect(model.errorMessage != nil)
+        service.status = .enabled
+        model.refresh()
+        #expect(model.errorMessage == nil)
+        #expect(model.isEnabled)
+    }
+
+    @Test("refresh keeps the error while the system state is unchanged")
+    func refreshKeepsErrorWhileStateIsUnchanged() {
+        let service = FakeLoginItemService()
+        service.statusAfterRegister = .disabled
+        service.registerError = TestError()
+        let model = LaunchAtLoginModel(service: service)
+        model.isEnabled = true
+        model.refresh()
+        #expect(model.errorMessage == LaunchAtLoginModel.failureMessage)
+    }
+
     @Test("opening system settings forwards")
     func openSystemSettingsForwards() {
         let service = FakeLoginItemService()

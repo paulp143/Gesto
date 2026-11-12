@@ -1,8 +1,10 @@
+import Foundation
 import Observation
 import os
 
 /// "Bei Anmeldung starten" toggle. Reads the system state only on `refresh()` (window open,
-/// app activation, after each change). No launch-time cost, no polling.
+/// app activation, after each change). No query on a normal launch (only the first-launch
+/// onboarding opens the window), no polling.
 @MainActor
 @Observable
 final class LaunchAtLoginModel {
@@ -10,7 +12,8 @@ final class LaunchAtLoginModel {
     private static let logger = Logger(subsystem: "com.paulp143.gesto", category: "loginItem")
 
     private(set) var status: LoginItemStatus = .disabled
-    /// Set when the last change did not reach the requested state; cleared by the next change.
+    /// Set when the last change did not reach the requested state; cleared by the next change or
+    /// when `refresh()` sees a different system state.
     private(set) var errorMessage: String?
     @ObservationIgnored private let service: any LoginItemService
 
@@ -26,8 +29,14 @@ final class LaunchAtLoginModel {
 
     var needsApproval: Bool { status == .requiresApproval }
 
+    /// Re-reads the system state. A changed state clears the error message: it described a
+    /// failed change that the system state has since overtaken (e.g. fixed in System Settings).
     func refresh() {
-        status = service.status
+        let current = service.status
+        if current != status {
+            errorMessage = nil
+        }
+        status = current
     }
 
     func openSystemSettings() {
@@ -45,7 +54,9 @@ final class LaunchAtLoginModel {
                 try service.unregister()
             }
         } catch {
-            Self.logger.error("Login item change failed: \(error.localizedDescription, privacy: .public)")
+            // Only domain and code: the localized text can contain the app's file path.
+            let nsError = error as NSError
+            Self.logger.error("Login item change failed: \(nsError.domain, privacy: .public) \(nsError.code, privacy: .public)")
         }
         refresh()
         if isEnabled != enabled {
