@@ -107,6 +107,12 @@ private final class EnabledLog {
     var enabledAtStart: [Bool] = []
 }
 
+/// Collects permission callbacks.
+@MainActor
+private final class PermissionRecorder {
+    var values: [Bool] = []
+}
+
 @MainActor
 private func makeController(
     granted: Bool, requested: Bool = false
@@ -538,5 +544,41 @@ struct GestureInputControllerTests {
         permission.simulateChange(granted: true)
         #expect(!log.enabledAtStart.isEmpty)
         #expect(log.enabledAtStart.allSatisfy { $0 })
+    }
+
+    // MARK: - Permission state (issue #51)
+
+    @Test func permissionStateStartsFalse() {
+        let (controller, _, _) = makeController(granted: true)
+        #expect(controller.isPermissionGranted == false)
+    }
+
+    @Test func permissionStateFollowsRefresh() {
+        let (controller, _, permission) = makeController(granted: true)
+        controller.activate()
+        #expect(controller.isPermissionGranted)
+        permission.simulateChange(granted: false)
+        #expect(!controller.isPermissionGranted)
+    }
+
+    @Test func permissionCallbackFiresOnlyOnChange() {
+        let (controller, _, permission) = makeController(granted: false, requested: true)
+        let recorder = PermissionRecorder()
+        controller.onPermissionChange = { recorder.values.append($0) }
+        controller.activate()
+        controller.refresh()
+        permission.simulateChange(granted: true)
+        permission.simulateChange(granted: true)
+        permission.simulateChange(granted: false)
+        #expect(recorder.values == [true, false])
+    }
+
+    @Test func permissionStateUpdatesWhilePaused() {
+        let (controller, _, permission) = makeController(granted: false, requested: true)
+        controller.isEnabled = false
+        controller.activate()
+        permission.simulateChange(granted: true)
+        #expect(controller.isPermissionGranted)
+        #expect(controller.status == .paused)
     }
 }
