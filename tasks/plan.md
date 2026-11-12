@@ -682,7 +682,7 @@ struct GesturePresentationTests {
 - **Verifikation:** GEN, MAC.
 - **Commit:** `Add German action and gesture presentation (#52)`
 - **Akzeptanzkriterien:**
-  - [ ] 4 Testfunktionen (11 Fälle) grün, keine Warnungen
+  - [x] 4 Testfunktionen (11 Fälle) grün, keine Warnungen
 
 ---
 
