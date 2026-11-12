@@ -65,13 +65,26 @@ struct MacGestureEventTapLostUpTests {
         #expect(log.gestures.isEmpty)
     }
 
-    @Test func strokeAfterRecoveryIsNotJoinedToOldStroke() {
+    /// The new stroke starts with its own down, so this passes without the reset in
+    /// `recoverFromDisabledTap`. It only shows that delivery works normally after recovery.
+    @Test func strokeAfterRecoveryIsDeliveredNormally() {
         let log = GestureLog()
         let tap = makeTap(log)
         feed(startedRightStroke(), into: tap)
         tap.recoverFromDisabledTap(timedOut: true)
         #expect(feed(upStroke(), into: tap) == .deliver(Gesture(.up)))
         #expect(log.gestures == [Gesture(.up)])
+    }
+
+    /// A click held through a disabled tap: the up passes through and the click is lost,
+    /// not replayed. Pins the documented trade-off; a lost context menu is confirmed on a Mac.
+    @Test func recoveryDuringClickPassesUpThroughWithoutReplay() {
+        let log = GestureLog()
+        let tap = makeTap(log)
+        feed([event(.down, 100, 100)], into: tap)
+        tap.recoverFromDisabledTap(timedOut: true)
+        #expect(tap.process(event(.up, 100, 100)) == .passThrough)
+        #expect(log.gestures.isEmpty)
     }
 
     @Test func downDuringActiveStrokeStartsNewStroke() {
