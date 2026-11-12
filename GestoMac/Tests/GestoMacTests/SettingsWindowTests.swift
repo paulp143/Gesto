@@ -114,6 +114,14 @@ struct SettingsWindowTests {
         }
     }
 
+    @Test("the SwiftUI toolbar with the tab switcher reaches the window")
+    func toolbarBridgingIsEnabled() throws {
+        try withSettingsWindow { handle in
+            let hosting = try #require(handle.window.contentViewController as? NSHostingController<SettingsView>)
+            #expect(hosting.sceneBridgingOptions.contains(.toolbars))
+        }
+    }
+
     @Test("a new window reclaims the autosave name after the old one is released")
     func reopenedWindowReclaimsAutosaveName() {
         withSettingsWindow { first in
