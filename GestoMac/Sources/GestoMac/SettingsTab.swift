@@ -28,8 +28,8 @@ enum SettingsTab: String, CaseIterable, Identifiable, Sendable {
 }
 
 /// Selected settings tab. Owned by `SettingsWindowController`, so the last tab is kept while
-/// the app runs even though the window is released on close. Not persisted; issue #49 decides
-/// about persistence.
+/// the app runs even though the window is released on close. Not persisted (decided in #49):
+/// the window opens on the session's last tab or the tab a caller requests.
 @MainActor
 @Observable
 final class SettingsTabSelection {

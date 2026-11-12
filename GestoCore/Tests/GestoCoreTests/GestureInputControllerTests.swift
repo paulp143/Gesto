@@ -101,6 +101,24 @@ private final class GrantLog {
     var grantedAtStart: [Bool] = []
 }
 
+/// Records `isEnabled` at each `start()` call.
+@MainActor
+private final class EnabledLog {
+    var enabledAtStart: [Bool] = []
+}
+
+/// Collects permission callbacks.
+@MainActor
+private final class PermissionRecorder {
+    var values: [Bool] = []
+}
+
+/// Ordered record of both callbacks, to assert their sequence.
+@MainActor
+private final class CallbackLog {
+    var entries: [String] = []
+}
+
 @MainActor
 private func makeController(
     granted: Bool, requested: Bool = false
@@ -114,7 +132,7 @@ private func makeController(
 @MainActor
 struct GestureInputControllerTests {
     @Test func statusCases() {
-        #expect(GestureInputStatus.allCases == [.inactive, .permissionMissing, .running, .unavailable])
+        #expect(GestureInputStatus.allCases == [.inactive, .paused, .permissionMissing, .running, .unavailable])
     }
 
     @Test func activateWithoutPermissionCreatesNoHook() {
@@ -420,5 +438,223 @@ struct GestureInputControllerTests {
         controller.refresh()
         #expect(!log.grantedAtStart.isEmpty)
         #expect(log.grantedAtStart.allSatisfy { $0 })
+    }
+
+    // MARK: - Pause (issue #50)
+
+    @Test func pausedBeforeActivateNeverStartsHook() {
+        let (controller, source, permission) = makeController(granted: true)
+        controller.isEnabled = false
+        controller.activate()
+        #expect(source.startCount == 0)
+        #expect(controller.status == .paused)
+        #expect(permission.isObserving)
+    }
+
+    @Test func pauseWhileRunningRemovesHook() {
+        let (controller, source, _) = makeController(granted: true)
+        controller.activate()
+        controller.isEnabled = false
+        #expect(source.stopCount == 1)
+        #expect(!source.isRunning)
+        #expect(controller.status == .paused)
+    }
+
+    @Test func resumeReinstallsHook() {
+        let (controller, source, _) = makeController(granted: true)
+        controller.activate()
+        controller.isEnabled = false
+        controller.isEnabled = true
+        #expect(source.startCount == 2)
+        #expect(source.isRunning)
+        #expect(controller.status == .running)
+    }
+
+    @Test func resumeWithoutPermissionReportsMissing() {
+        let (controller, source, _) = makeController(granted: false, requested: true)
+        controller.activate()
+        controller.isEnabled = false
+        controller.isEnabled = true
+        #expect(controller.status == .permissionMissing)
+        #expect(source.startCount == 0)
+    }
+
+    @Test func permissionGrantWhilePausedKeepsHookRemoved() {
+        let (controller, source, permission) = makeController(granted: false, requested: true)
+        controller.isEnabled = false
+        controller.activate()
+        permission.simulateChange(granted: true)
+        #expect(source.startCount == 0)
+        #expect(controller.status == .paused)
+    }
+
+    @Test func pausedFirstLaunchDoesNotPrompt() {
+        let (controller, _, permission) = makeController(granted: false, requested: false)
+        controller.isEnabled = false
+        controller.activate()
+        #expect(permission.requestGrantCount == 0)
+    }
+
+    @Test func settingSameEnabledValueDoesNothing() {
+        let (controller, source, _) = makeController(granted: true)
+        let recorder = StatusRecorder()
+        controller.onStatusChange = { recorder.statuses.append($0) }
+        controller.activate()
+        controller.isEnabled = true
+        controller.isEnabled = true
+        #expect(source.startCount == 1)
+        #expect(source.stopCount == 0)
+        #expect(recorder.statuses == [.running])
+    }
+
+    @Test func enabledChangeBeforeActivateTouchesNothing() {
+        let (controller, source, _) = makeController(granted: true)
+        controller.isEnabled = false
+        controller.isEnabled = true
+        #expect(source.startCount == 0)
+        #expect(source.stopCount == 0)
+        #expect(controller.status == .inactive)
+    }
+
+    @Test func deactivateWhilePausedDoesNotStopAgain() {
+        let (controller, source, _) = makeController(granted: true)
+        controller.activate()
+        controller.isEnabled = false
+        controller.deactivate()
+        #expect(source.stopCount == 1)
+        #expect(controller.status == .inactive)
+    }
+
+    @Test func pauseStatusSequence() {
+        let (controller, _, _) = makeController(granted: true)
+        let recorder = StatusRecorder()
+        controller.onStatusChange = { recorder.statuses.append($0) }
+        controller.activate()
+        controller.isEnabled = false
+        controller.isEnabled = true
+        controller.deactivate()
+        #expect(recorder.statuses == [.running, .paused, .running, .inactive])
+    }
+
+    @Test func startIsNeverCalledWhilePaused() {
+        let (controller, source, permission) = makeController(granted: false, requested: true)
+        let log = EnabledLog()
+        source.onStart = { log.enabledAtStart.append(controller.isEnabled) }
+        controller.activate()
+        permission.simulateChange(granted: true)
+        controller.isEnabled = false
+        permission.simulateChange(granted: true)
+        controller.refresh()
+        controller.isEnabled = true
+        permission.simulateChange(granted: false)
+        permission.simulateChange(granted: true)
+        #expect(!log.enabledAtStart.isEmpty)
+        #expect(log.enabledAtStart.allSatisfy { $0 })
+    }
+
+    // MARK: - Permission state (issue #51)
+
+    @Test func permissionStateStartsFalse() {
+        let (controller, _, _) = makeController(granted: true)
+        #expect(controller.isPermissionGranted == false)
+    }
+
+    @Test func permissionStateFollowsRefresh() {
+        let (controller, _, permission) = makeController(granted: true)
+        controller.activate()
+        #expect(controller.isPermissionGranted)
+        permission.simulateChange(granted: false)
+        #expect(!controller.isPermissionGranted)
+    }
+
+    @Test func permissionCallbackFiresOnlyOnChange() {
+        let (controller, _, permission) = makeController(granted: false, requested: true)
+        let recorder = PermissionRecorder()
+        controller.onPermissionChange = { recorder.values.append($0) }
+        controller.activate()
+        controller.refresh()
+        permission.simulateChange(granted: true)
+        permission.simulateChange(granted: true)
+        permission.simulateChange(granted: false)
+        #expect(recorder.values == [true, false])
+    }
+
+    @Test func permissionStateUpdatesWhilePaused() {
+        let (controller, _, permission) = makeController(granted: false, requested: true)
+        controller.isEnabled = false
+        controller.activate()
+        permission.simulateChange(granted: true)
+        #expect(controller.isPermissionGranted)
+        #expect(controller.status == .paused)
+    }
+
+    // MARK: - Re-entrancy and ordering (ship review)
+
+    @Test func enabledChangeAfterDeactivateDoesNotRestartHook() {
+        let (controller, source, _) = makeController(granted: true)
+        let recorder = StatusRecorder()
+        controller.activate()
+        controller.deactivate()
+        controller.onStatusChange = { recorder.statuses.append($0) }
+        controller.isEnabled = false
+        controller.isEnabled = true
+        #expect(source.startCount == 1)
+        #expect(!source.isRunning)
+        #expect(controller.status == .inactive)
+        #expect(recorder.statuses.isEmpty)
+    }
+
+    @Test func permissionCallbackPrecedesStatusCallbackInSameRefresh() {
+        let (controller, _, permission) = makeController(granted: false, requested: true)
+        let log = CallbackLog()
+        controller.onPermissionChange = { log.entries.append("permission(\($0))") }
+        controller.onStatusChange = { log.entries.append("status(\($0))") }
+        controller.activate()
+        log.entries.removeAll()
+        permission.simulateChange(granted: true)
+        permission.simulateChange(granted: false)
+        #expect(log.entries == [
+            "permission(true)", "status(running)",
+            "permission(false)", "status(permissionMissing)",
+        ])
+    }
+
+    @Test func pausingInsidePermissionCallbackLeavesHookStoppedAndStatusPaused() {
+        let (controller, source, permission) = makeController(granted: false, requested: true)
+        let recorder = StatusRecorder()
+        controller.onStatusChange = { recorder.statuses.append($0) }
+        controller.onPermissionChange = { [unowned controller] granted in
+            if granted { controller.isEnabled = false }
+        }
+        controller.activate()
+        permission.simulateChange(granted: true)
+        #expect(!source.isRunning)
+        #expect(source.startCount == 0)
+        #expect(controller.status == .paused)
+        #expect(recorder.statuses.last == .paused)
+    }
+
+    @Test func resumingInsideStatusCallbackConvergesToRunning() {
+        let (controller, source, _) = makeController(granted: true)
+        let recorder = StatusRecorder()
+        controller.isEnabled = false
+        controller.onStatusChange = { [unowned controller] status in
+            recorder.statuses.append(status)
+            if status == .paused { controller.isEnabled = true }
+        }
+        controller.activate()
+        #expect(controller.status == .running)
+        #expect(source.isRunning)
+        #expect(source.startCount == 1)
+        #expect(recorder.statuses == [.paused, .running])
+    }
+
+    @Test func deactivatingInsidePermissionCallbackNeverStartsHook() {
+        let (controller, source, _) = makeController(granted: true)
+        controller.onPermissionChange = { [unowned controller] _ in controller.deactivate() }
+        controller.activate()
+        #expect(source.startCount == 0)
+        #expect(!source.isRunning)
+        #expect(controller.status == .inactive)
     }
 }

@@ -20,6 +20,11 @@ protocol SettingsWindowFactory {
 final class SettingsWindowController {
     /// Selected tab. Outlives the window, so reopening shows the last tab.
     let selection = SettingsTabSelection()
+    /// Fires with `true` just before a newly created window is shown and with `false` after it
+    /// closed, never for a reused window. The platform layer uses it to behave like a normal app
+    /// (Dock icon, app switcher) only while the window is open. `true` comes before `show()`,
+    /// because a window of a menu-bar-only app does not get focus otherwise.
+    var onWindowPresenceChange: (@MainActor (Bool) -> Void)?
     private let factory: any SettingsWindowFactory
     private var window: (any SettingsWindowHandle)?
 
@@ -44,8 +49,10 @@ final class SettingsWindowController {
         handle.onClose = { [weak self, weak handle] in
             guard let self, let handle, self.window === handle else { return }
             self.window = nil
+            self.onWindowPresenceChange?(false)
         }
         window = handle
+        onWindowPresenceChange?(true)
         handle.show()
     }
 }

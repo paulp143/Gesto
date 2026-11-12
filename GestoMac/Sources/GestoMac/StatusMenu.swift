@@ -1,21 +1,23 @@
 import GestoCore
 import SwiftUI
 
-/// Menu-bar icon: `hand.draw` while gestures run, `hand.raised.slash` otherwise.
-/// The VoiceOver label carries the status because the icon is the only status indicator
-/// while the menu is closed.
+/// Menu-bar icon: `hand.draw` while running, `pause.circle` while paused, `hand.raised.slash`
+/// otherwise. The VoiceOver label carries the status because the icon is the only status
+/// indicator while the menu is closed.
 struct StatusMenuIcon: View {
     let model: GestureStatusModel
 
     var body: some View {
-        Image(systemName: model.status == .running ? "hand.draw" : "hand.raised.slash")
-            .accessibilityLabel("Gesto, " + StatusMenuContent.statusText(for: model.status))
+        Image(systemName: GestureStatusPresentation.symbolName(for: model.status))
+            .accessibilityLabel("Gesto, " + GestureStatusPresentation.text(for: model.status))
     }
 }
 
-/// Menu content: version, status, permission hint, settings and quit.
+/// Menu content: version, status, pause toggle, permission hint, settings and quit.
 struct StatusMenuContent: View {
     let model: GestureStatusModel
+    /// Persisted settings; the pause toggle binds to it.
+    @Bindable var settings: SettingsModel
     #if DEBUG
     let recording: StrokeRecordingController
     #endif
@@ -26,7 +28,8 @@ struct StatusMenuContent: View {
 
     var body: some View {
         Text("Gesto \(GestoCore.version)")
-        Text(Self.statusText(for: model.status))
+        Text(GestureStatusPresentation.text(for: model.status))
+        Toggle("Gesten erkennen", isOn: $settings.gesturesEnabled)
         if model.status == .permissionMissing {
             Divider()
             Text("Gesto braucht Zugriff auf die Bedienungshilfen:")
@@ -42,16 +45,6 @@ struct StatusMenuContent: View {
             .keyboardShortcut(",")
         Button("Beenden") { NSApplication.shared.terminate(nil) }
             .keyboardShortcut("q")
-    }
-
-    /// German status line for the menu.
-    static func statusText(for status: GestureInputStatus) -> String {
-        switch status {
-        case .inactive: "Gesten inaktiv"
-        case .permissionMissing: "Berechtigung fehlt"
-        case .running: "Gesten aktiv"
-        case .unavailable: "Gesten nicht verfügbar"
-        }
     }
 }
 

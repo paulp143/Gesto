@@ -9,15 +9,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Observed by the menu. Created with the delegate so it exists before the scene renders.
     let statusModel = GestureStatusModel()
+    /// Persisted user settings (issue #49). Loaded once; changes apply immediately.
+    let settingsModel = SettingsModel(store: SettingsStore(storage: UserDefaultsSettingsStorage()))
+    /// Launch at login (issue #50). Reads the system state only when the settings window opens
+    /// or the app becomes active.
+    let launchAtLogin = LaunchAtLoginModel(service: SMAppServiceLoginItem())
     #if DEBUG
     /// Debug-only fixture recording (issue #8). Created with the delegate so the menu can bind before launch.
     let strokeRecording = StrokeRecordingController()
     #endif
-    /// Gesto's settings window. The window itself is created only when the user opens it
-    /// and released when it closes.
-    let settingsWindow = SettingsWindowController(factory: AppKitSettingsWindowFactory())
+    /// Gesto's settings window. Lazy so the factory can reference the models and `self`. The
+    /// window itself is created only when the user opens it and released when it closes.
+    private lazy var settingsWindow = SettingsWindowController(factory: AppKitSettingsWindowFactory(
+        dependencies: SettingsDependencies(
+            status: statusModel,
+            settings: settingsModel,
+            launchAtLogin: launchAtLogin,
+            openAccessibilitySettings: { [weak self] in self?.openAccessibilitySettings() }
+        )
+    ))
     private var inputController: GestureInputController?
     private var menuTrackingObserver: (any NSObjectProtocol)?
+    private var appActivationObserver: (any NSObjectProtocol)?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let performer: any GestureActionPerformer = MacShortcutActionPerformer()
@@ -32,10 +45,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         #if DEBUG
         strokeRecording.attach(source)
         #endif
-        let controller = GestureInputController(source: source, permission: MacAccessibilityPermission())
+        let permission = MacAccessibilityPermission()
+        let controller = GestureInputController(source: source, permission: permission)
         controller.onStatusChange = { [weak self] status in
             self?.statusModel.status = status
             Self.logger.info("Gesture input status: \(String(describing: status), privacy: .public)")
+        }
+        controller.onPermissionChange = { [weak self] granted in
+            self?.statusModel.isPermissionGranted = granted
+        }
+        // A menu-bar-only app gets no Dock icon, app switcher entry or focus for its windows.
+        // While the settings window is open Gesto therefore behaves like a normal app.
+        settingsWindow.onWindowPresenceChange = { [weak self] isOpen in
+            self?.setRegularAppPresence(isOpen)
+        }
+        // Restore pause before the first refresh, so a paused launch never installs the tap.
+        controller.isEnabled = settingsModel.gesturesEnabled
+        settingsModel.onChange = { [weak self] settings in
+            self?.inputController?.isEnabled = settings.gesturesEnabled
         }
         inputController = controller
         // Fallback for a missed or lagging permission notification: re-check when the user opens
@@ -49,6 +76,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self?.inputController?.refresh()
             }
         }
+        // Re-check settings state when the user returns, e.g. from System Settings.
+        appActivationObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didBecomeActiveNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.refreshSettingsState()
+            }
+        }
+        // First launch without permission: window first, so the system prompt shown by
+        // `activate()` ends up in front of it and keeps the focus.
+        if PermissionOnboarding().shouldOpenPermissionsTab(isPermissionGranted: permission.isGranted) {
+            presentSettingsWindow(tab: .permissions)
+        }
         controller.activate()
     }
 
@@ -59,15 +101,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Shows the settings window on the next main-actor turn, after the status menu closed,
     /// so activation does not race the menu's tracking loop (same pattern as the fixture export).
-    func showSettingsWindow() {
+    func showSettingsWindow(tab: SettingsTab? = nil) {
         Task { @MainActor [weak self] in
-            self?.settingsWindow.show()
+            self?.presentSettingsWindow(tab: tab)
         }
+    }
+
+    /// Re-checks permission and login-item state, then shows the window.
+    private func presentSettingsWindow(tab: SettingsTab?) {
+        refreshSettingsState()
+        settingsWindow.show(tab: tab)
+    }
+
+    /// `true`: normal app (Dock icon, ⌘Tab, menu bar). `false`: menu-bar-only app (`LSUIElement`).
+    private func setRegularAppPresence(_ isRegular: Bool) {
+        let policy: NSApplication.ActivationPolicy = isRegular ? .regular : .accessory
+        if !NSApp.setActivationPolicy(policy) {
+            Self.logger.error("Could not switch the activation policy")
+        }
+    }
+
+    /// Event-driven re-check (window open, app activation). Each call is one cheap system query.
+    private func refreshSettingsState() {
+        inputController?.refresh()
+        launchAtLogin.refresh()
     }
 
     func applicationWillTerminate(_ notification: Notification) {
         if let menuTrackingObserver {
             NotificationCenter.default.removeObserver(menuTrackingObserver)
+        }
+        if let appActivationObserver {
+            NotificationCenter.default.removeObserver(appActivationObserver)
         }
         inputController?.deactivate()
     }
