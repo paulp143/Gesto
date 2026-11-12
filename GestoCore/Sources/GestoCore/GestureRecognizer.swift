@@ -13,7 +13,7 @@ public struct GestureRecognizer: Sendable {
     private var directions: [Direction]
     /// `true` once the current stroke exceeded `maximumDirections`. The stroke is then
     /// discarded and `finish()` returns `Gesture.empty`.
-    private var isOverflowed: Bool
+    public private(set) var isOverflowed: Bool
 
     public init(configuration: RecognizerConfiguration = .default) {
         self.configuration = configuration
@@ -25,6 +25,12 @@ public struct GestureRecognizer: Sendable {
 
     /// `true` once the current stroke has received at least one valid point.
     public var isTracking: Bool { anchor != nil }
+
+    /// Number of merged directions of the current stroke. 0 after overflow, `reset()` and `finish()`.
+    public var directionCount: Int { directions.count }
+
+    /// Last merged direction of the current stroke, `nil` if there is none.
+    public var lastDirection: Direction? { directions.last }
 
     /// Feeds one mouse point of the current stroke. O(1), no allocation in the common case.
     /// Points with non-finite coordinates are ignored.

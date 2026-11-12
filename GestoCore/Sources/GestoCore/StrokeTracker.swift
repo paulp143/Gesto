@@ -1,9 +1,9 @@
 /// Platform-independent stroke state machine: trigger handling, swallow/replay decision and
 /// recognizer feeding.
 ///
-/// The platform layer passes every pointer event to `handle(_:)` and acts on the returned
-/// `StrokeDecision`. `handle(_:)` is O(1) and does not allocate, except once per recognized
-/// gesture in `GestureRecognizer.finish()`.
+/// The platform layer passes every pointer event to `handle(_:)` (or `handleWithFeedback(_:)`
+/// for live feedback) and acts on the returned `StrokeDecision`. `handle(_:)` is O(1) and does
+/// not allocate, except once per recognized gesture in `GestureRecognizer.finish()`.
 public struct StrokeTracker: Sendable {
     public let trigger: GestureTrigger
     private var recognizer: GestureRecognizer
@@ -31,36 +31,65 @@ public struct StrokeTracker: Sendable {
 
     /// Processes one pointer event and returns what the platform layer must do with it.
     public mutating func handle(_ event: PointerEvent) -> StrokeDecision {
-        guard trigger.matches(event) else { return .passThrough }
+        handleWithFeedback(event).decision
+    }
+
+    /// Like `handle(_:)`, and also returns the visible feedback for the same event. Costs O(1)
+    /// and does not allocate.
+    public mutating func handleWithFeedback(_ event: PointerEvent) -> StrokeOutcome {
+        guard trigger.matches(event) else { return StrokeOutcome(decision: .passThrough, feedback: .none) }
         let point = event.point
         switch event.phase {
         case .down:
-            guard point.x.isFinite, point.y.isFinite else { return .passThrough }
+            guard point.x.isFinite, point.y.isFinite else {
+                return StrokeOutcome(decision: .passThrough, feedback: .none)
+            }
             // A down during an active stroke means the previous up was lost (see issue #9):
             // the old stroke is discarded and a new one starts.
+            let endsVisible = downPoint != nil && hasLeftClickRadius
             recognizer.reset()
             downPoint = point
             hasLeftClickRadius = false
             recognizer.append(point)
-            return .suppress
+            return StrokeOutcome(
+                decision: .suppress,
+                feedback: endsVisible ? .end(.discarded) : .none
+            )
         case .dragged:
-            guard downPoint != nil else { return .passThrough }
+            guard let down = downPoint else { return StrokeOutcome(decision: .passThrough, feedback: .none) }
+            let wasVisible = hasLeftClickRadius
+            let directionsBefore = recognizer.directionCount
             updateClickRadius(with: point)
             recognizer.append(point)
-            return .suppress
+            guard hasLeftClickRadius, point.x.isFinite, point.y.isFinite else {
+                return StrokeOutcome(decision: .suppress, feedback: .none)
+            }
+            let added = recognizer.directionCount > directionsBefore ? recognizer.lastDirection : nil
+            let update = StrokeFeedbackUpdate(
+                isFirst: !wasVisible,
+                origin: down,
+                point: point,
+                addedDirection: recognizer.isOverflowed ? nil : added,
+                isOverflowed: recognizer.isOverflowed
+            )
+            return StrokeOutcome(decision: .suppress, feedback: .update(update))
         case .up:
-            guard let down = downPoint else { return .passThrough }
+            guard let down = downPoint else { return StrokeOutcome(decision: .passThrough, feedback: .none) }
             updateClickRadius(with: point)
             recognizer.append(point)
             let gesture = recognizer.finish()
             let wasClick = !hasLeftClickRadius
             downPoint = nil
             hasLeftClickRadius = false
-            if wasClick { return .replayClick(at: down) }
+            if wasClick {
+                return StrokeOutcome(decision: .replayClick(at: down), feedback: .none)
+            }
             // Left the click radius but no gesture: the stroke overflowed `maximumDirections`.
             // Swallow it silently instead of opening a context menu at the start point.
-            if gesture.isEmpty { return .suppress }
-            return .deliver(gesture)
+            if gesture.isEmpty {
+                return StrokeOutcome(decision: .suppress, feedback: .end(.discarded))
+            }
+            return StrokeOutcome(decision: .deliver(gesture), feedback: .end(.recognized(gesture)))
         }
     }
 

@@ -52,6 +52,12 @@ targets:
       - path: Sources/GestoMac/KeyboardLayoutResolver.swift
       - path: Sources/GestoMac/FixtureDirectoryWriter.swift
       - path: Sources/GestoMac/MacGestureEventTap.swift
+      - path: Sources/GestoMac/GestureFeedbackPresenter.swift
+      - path: Sources/GestoMac/OneShotTimer.swift
+      - path: Sources/GestoMac/GestureFeedbackController.swift
+      - path: Sources/GestoMac/OverlayGeometry.swift
+      - path: Sources/GestoMac/OverlayPanel.swift
+      - path: Sources/GestoMac/AppKitGestureFeedbackSurface.swift
       - path: Sources/GestoMac/CGEventBridge.swift
       - path: Sources/GestoMac/SettingsTab.swift
       - path: Sources/GestoMac/SettingsWindowController.swift
