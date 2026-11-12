@@ -32,18 +32,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
     ))
     private var inputController: GestureInputController?
+    private var actionDispatcher: GestureActionDispatcher?
     private var menuTrackingObserver: (any NSObjectProtocol)?
     private var appActivationObserver: (any NSObjectProtocol)?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        let performer: any GestureActionPerformer = MacShortcutActionPerformer()
+        let dispatcher = GestureActionDispatcher(
+            resolver: ActionResolver(map: actionMap, disabledActions: settingsModel.settings.disabledActions),
+            performer: MacShortcutActionPerformer()
+        )
+        actionDispatcher = dispatcher
         let source = MacGestureEventTap { gesture in
-            // Unknown gestures produce no output. Only symbols and action names are logged,
-            // never coordinates.
-            let action = ActionMap.globalDefaults.action(for: gesture)
-            Self.logger.info("Gesture \(gesture.description, privacy: .private) -> \(action?.rawValue ?? "none", privacy: .private)")
-            guard let action else { return }
-            performer.perform(action)
+            // Unknown and disabled gestures produce no output (issue #53). Only symbols and
+            // action names are logged, never coordinates.
+            let resolution = dispatcher.dispatch(gesture)
+            Self.logger.info("Gesture \(gesture.description, privacy: .private) -> \(resolution.description, privacy: .private)")
         }
         #if DEBUG
         strokeRecording.attach(source)
@@ -66,6 +69,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controller.isEnabled = settingsModel.gesturesEnabled
         settingsModel.onChange = { [weak self] settings in
             self?.inputController?.isEnabled = settings.gesturesEnabled
+            self?.actionDispatcher?.resolver.disabledActions = settings.disabledActions
         }
         inputController = controller
         // Fallback for a missed or lagging permission notification: re-check when the user opens
