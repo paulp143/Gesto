@@ -62,6 +62,8 @@ targets:
       - path: Sources/GestoMac/GestureStatusPresentation.swift
       - path: Sources/GestoMac/LoginItemService.swift
       - path: Sources/GestoMac/LaunchAtLoginModel.swift
+      - path: Sources/GestoMac/GestureStatusModel.swift
+      - path: Sources/GestoMac/GeneralSettingsPane.swift
     dependencies:
       - package: GestoCore
     settings:

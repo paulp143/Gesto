@@ -53,7 +53,7 @@ private final class OffscreenSettingsWindow: SettingsWindowHandle {
     let inner: AppKitSettingsWindow
 
     init(selection: SettingsTabSelection) {
-        inner = AppKitSettingsWindow(selection: selection)
+        inner = AppKitSettingsWindow(selection: selection, dependencies: makeTestSettingsDependencies())
     }
 
     var onClose: (@MainActor () -> Void)? {
@@ -87,9 +87,12 @@ struct SettingsWindowTests {
 
     /// Creates a production window, passes it to `body` and releases it before returning, so
     /// the next test can claim the frame autosave name regardless of test order.
-    private func withSettingsWindow(_ body: (AppKitSettingsWindow) throws -> Void) rethrows {
+    private func withSettingsWindow(
+        selection: SettingsTabSelection = SettingsTabSelection(),
+        _ body: (AppKitSettingsWindow) throws -> Void
+    ) rethrows {
         try autoreleasepool {
-            try body(AppKitSettingsWindow(selection: SettingsTabSelection()))
+            try body(AppKitSettingsWindow(selection: selection, dependencies: makeTestSettingsDependencies()))
         }
     }
 
@@ -189,10 +192,21 @@ struct SettingsWindowTests {
         #expect(factory.lastWindow == nil)
     }
 
+    @Test("every pane lays out without the window on screen", arguments: SettingsTab.allCases)
+    func everyPaneLaysOut(_ tab: SettingsTab) {
+        let selection = SettingsTabSelection()
+        selection.tab = tab
+        withSettingsWindow(selection: selection) { handle in
+            handle.window.contentView?.layoutSubtreeIfNeeded()
+            #expect(handle.window.contentViewController is NSHostingController<SettingsView>)
+        }
+    }
+
     @Test("production factory makes an AppKit window")
     func factoryMakesAppKitWindow() {
         autoreleasepool {
-            let handle = AppKitSettingsWindowFactory().makeWindow(selection: SettingsTabSelection())
+            let handle = AppKitSettingsWindowFactory(dependencies: makeTestSettingsDependencies())
+                .makeWindow(selection: SettingsTabSelection())
             #expect(handle is AppKitSettingsWindow)
         }
     }

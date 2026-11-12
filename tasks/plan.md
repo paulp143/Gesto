@@ -1391,8 +1391,8 @@ struct GeneralSettingsPane: View {
 - **Verifikation:** Kern, Mac-Test.
 - **Commit:** `Add general settings pane (#50)`
 - **Akzeptanzkriterien:**
-  - [ ] Alle Fenster-Tests grün, 3 neue Fälle für `everyPaneLaysOut`
-  - [ ] Keine Warnungen
+  - [x] Alle Fenster-Tests grün, 3 neue Fälle für `everyPaneLaysOut`
+  - [x] Keine Warnungen
 
 ---
 
