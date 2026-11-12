@@ -19,7 +19,7 @@ final class SettingsModel {
         }
     }
 
-    /// Binding target for "Gesten aktiv". Writing persists and applies immediately.
+    /// Binding target for "Gesten erkennen". Writing persists and applies immediately.
     var gesturesEnabled: Bool {
         get { settings.gesturesEnabled }
         set { store.update { $0.gesturesEnabled = newValue } }
