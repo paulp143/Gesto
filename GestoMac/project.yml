@@ -70,6 +70,7 @@ targets:
       - path: Sources/GestoMac/GesturePresentation.swift
       - path: Sources/GestoMac/PlannedAction.swift
       - path: Sources/GestoMac/GestureOverview.swift
+      - path: Sources/GestoMac/GesturesSettingsPane.swift
     dependencies:
       - package: GestoCore
     settings:
