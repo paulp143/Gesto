@@ -764,9 +764,9 @@ struct SettingsWindowTests {
 - **Verifikationsbefehl:** die drei Befehle aus Abschnitt 3 plus der Release-Build oben.
 - **Commit:** `Open settings window from status menu (#54)`
 - **Akzeptanzkriterien:**
-  - [ ] Debug- und Release-Build ohne Fehler und Warnungen
-  - [ ] Alle Tests grün
-  - [ ] `grep -n "openSettings" GestoMac/Sources/GestoMac/StatusMenu.swift GestoMac/Sources/GestoMac/GestoApp.swift` findet nichts mehr (nur noch `openAccessibilitySettings`)
+  - [x] Debug- und Release-Build ohne Fehler und Warnungen
+  - [x] Alle Tests grün
+  - [x] `grep -n "openSettings" GestoMac/Sources/GestoMac/StatusMenu.swift GestoMac/Sources/GestoMac/GestoApp.swift` findet nichts mehr (nur noch `openAccessibilitySettings`)
 
 ---
 

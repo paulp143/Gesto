@@ -13,6 +13,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Debug-only fixture recording (issue #8). Created with the delegate so the menu can bind before launch.
     let strokeRecording = StrokeRecordingController()
     #endif
+    /// Gesto's settings window. The window itself is created only when the user opens it
+    /// and released when it closes.
+    let settingsWindow = SettingsWindowController(factory: AppKitSettingsWindowFactory())
     private var inputController: GestureInputController?
     private var menuTrackingObserver: (any NSObjectProtocol)?
 
@@ -52,6 +55,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Opens the Accessibility pane in System Settings.
     func openAccessibilitySettings() {
         inputController?.openPermissionSettings()
+    }
+
+    /// Shows the settings window on the next main-actor turn, after the status menu closed,
+    /// so activation does not race the menu's tracking loop (same pattern as the fixture export).
+    func showSettingsWindow() {
+        Task { @MainActor [weak self] in
+            self?.settingsWindow.show()
+        }
     }
 
     func applicationWillTerminate(_ notification: Notification) {
