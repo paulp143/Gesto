@@ -590,6 +590,16 @@ private struct KeyRow: Sendable, CustomTestStringConvertible {
     var testDescription: String { name }
 }
 
+private let keyRows: [KeyRow] = [
+    KeyRow(name: "⌘W", characters: "w", modifiers: [.command], keyCode: 13, isClose: true),
+    KeyRow(name: "⌘W with Caps Lock", characters: "w", modifiers: [.command, .capsLock], keyCode: 13, isClose: true),
+    KeyRow(name: "⌘⇧W", characters: "W", modifiers: [.command, .shift], keyCode: 13, isClose: false),
+    KeyRow(name: "⌥⌘W", characters: "w", modifiers: [.command, .option], keyCode: 13, isClose: false),
+    KeyRow(name: "⌃⌘W", characters: "w", modifiers: [.command, .control], keyCode: 13, isClose: false),
+    KeyRow(name: "w", characters: "w", modifiers: [], keyCode: 13, isClose: false),
+    KeyRow(name: "⌘Q", characters: "q", modifiers: [.command], keyCode: 12, isClose: false),
+]
+
 @MainActor
 @Suite("Settings window", .serialized)
 struct SettingsWindowTests {
@@ -628,18 +638,8 @@ struct SettingsWindowTests {
         #expect(handle.onClose == nil)
     }
 
-    private static let keyRows: [KeyRow] = [
-        KeyRow(name: "⌘W", characters: "w", modifiers: [.command], keyCode: 13, isClose: true),
-        KeyRow(name: "⌘W with Caps Lock", characters: "w", modifiers: [.command, .capsLock], keyCode: 13, isClose: true),
-        KeyRow(name: "⌘⇧W", characters: "W", modifiers: [.command, .shift], keyCode: 13, isClose: false),
-        KeyRow(name: "⌥⌘W", characters: "w", modifiers: [.command, .option], keyCode: 13, isClose: false),
-        KeyRow(name: "⌃⌘W", characters: "w", modifiers: [.command, .control], keyCode: 13, isClose: false),
-        KeyRow(name: "w", characters: "w", modifiers: [], keyCode: 13, isClose: false),
-        KeyRow(name: "⌘Q", characters: "q", modifiers: [.command], keyCode: 12, isClose: false),
-    ]
-
     @Test("detects only ⌘W as the close shortcut", arguments: keyRows)
-    func closeShortcut(_ row: KeyRow) throws {
+    private func closeShortcut(_ row: KeyRow) throws {
         let event = try #require(NSEvent.keyEvent(
             with: .keyDown,
             location: .zero,
@@ -668,9 +668,9 @@ struct SettingsWindowTests {
 - **Verifikationsbefehl:** die drei Befehle aus Abschnitt 3.
 - **Commit:** `Add AppKit settings window with placeholder tabs (#54)`
 - **Akzeptanzkriterien:**
-  - [ ] Schnittstellen entsprechen exakt den definierten Signaturen
-  - [ ] Alle 4 Testfunktionen (davon 7 Fälle für ⌘W) existieren und sind grün, auch in CI ohne sichtbare UI
-  - [ ] Build ohne Warnungen, insbesondere keine Deprecation-Warnung (`NSApp.activate()` statt `activate(ignoringOtherApps:)`)
+  - [x] Schnittstellen entsprechen exakt den definierten Signaturen
+  - [x] Alle 4 Testfunktionen (davon 7 Fälle für ⌘W) existieren und sind grün, auch in CI ohne sichtbare UI
+  - [x] Build ohne Warnungen, insbesondere keine Deprecation-Warnung (`NSApp.activate()` statt `activate(ignoringOtherApps:)`)
 
 ---
 
