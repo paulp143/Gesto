@@ -13,13 +13,16 @@ struct StatusMenuIcon: View {
     }
 }
 
-/// Menu content: version, status, permission hint and quit.
+/// Menu content: version, status, permission hint, settings and quit.
 struct StatusMenuContent: View {
     let model: GestureStatusModel
     #if DEBUG
     let recording: StrokeRecordingController
     #endif
-    let openSettings: () -> Void
+    /// Opens the Accessibility pane in System Settings.
+    let openAccessibilitySettings: () -> Void
+    /// Opens Gesto's own settings window.
+    let showSettingsWindow: () -> Void
 
     var body: some View {
         Text("Gesto \(GestoCore.version)")
@@ -28,13 +31,15 @@ struct StatusMenuContent: View {
             Divider()
             Text("Gesto braucht Zugriff auf die Bedienungshilfen:")
             Text("Systemeinstellungen → Datenschutz & Sicherheit → Bedienungshilfen")
-            Button("Bedienungshilfen öffnen …", action: openSettings)
+            Button("Bedienungshilfen öffnen …", action: openAccessibilitySettings)
         }
         #if DEBUG
         Divider()
         StrokeRecordingMenuSection(controller: recording, canStart: model.status == .running)
         #endif
         Divider()
+        Button("Einstellungen …", action: showSettingsWindow)
+            .keyboardShortcut(",")
         Button("Beenden") { NSApplication.shared.terminate(nil) }
             .keyboardShortcut("q")
     }
