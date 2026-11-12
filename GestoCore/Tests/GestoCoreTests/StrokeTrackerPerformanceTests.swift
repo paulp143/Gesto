@@ -68,4 +68,13 @@ final class StrokeTrackerPerformanceTests: XCTestCase {
         XCTAssertEqual(last, .deliver(Gesture(.right, .down)))
         XCTAssertFalse(tracker.isStrokeActive)
     }
+
+    func testTrailAppendPerformance() {
+        measure {
+            var trail = StrokeTrail()
+            for index in 0..<100_000 {
+                trail.append(GesturePoint(x: Double(index % 1000) * 5, y: Double(index / 1000) * 5, timestamp: 0))
+            }
+        }
+    }
 }
