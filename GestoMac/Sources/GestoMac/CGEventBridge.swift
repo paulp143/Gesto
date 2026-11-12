@@ -1,5 +1,4 @@
 import CoreGraphics
-import Darwin
 import GestoCore
 import os
 
@@ -9,13 +8,11 @@ enum CGEventBridge {
     /// The tap passes such events through so replays are never captured again.
     static let syntheticEventMarker: Int64 = 0x47_45_53_54_4F
 
-    /// Seconds per `CGEventTimestamp` tick. Event timestamps are mach absolute time units,
-    /// which are not nanoseconds on Apple silicon. Computed once.
-    static let secondsPerTick: Double = {
-        var info = mach_timebase_info_data_t()
-        guard mach_timebase_info(&info) == KERN_SUCCESS, info.denom != 0 else { return 1e-9 }
-        return Double(info.numer) / Double(info.denom) / 1_000_000_000
-    }()
+    /// Seconds per `CGEventTimestamp` tick. `CGEvent.timestamp` is nanoseconds since system
+    /// startup. It is not mach absolute time: on Apple silicon (timebase 125/3) converting it
+    /// with `mach_timebase_info` inflated every interval by 41.7x, so a 125 Hz mouse showed
+    /// 333 ms between points instead of 8 ms.
+    static let secondsPerTick: Double = 1e-9
 
     static let logger = Logger(subsystem: "com.paulp143.gesto", category: "eventTap")
 
