@@ -663,8 +663,8 @@ struct SettingsModelTests {
 - **Verifikation:** Kern- und Mac-Befehle aus Abschnitt 3.
 - **Commit:** `Add UserDefaults settings storage and model (#49)`
 - **Akzeptanzkriterien:**
-  - [ ] 9 neue Mac-Tests grün, alle bestehenden grün
-  - [ ] Keine Warnungen
+  - [x] 9 neue Mac-Tests grün, alle bestehenden grün
+  - [x] Keine Warnungen
 
 ---
 
