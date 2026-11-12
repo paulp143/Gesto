@@ -835,8 +835,8 @@ struct SettingsModelTests {
 - **Verifikation:** Kernbefehl, danach Mac-Test (wegen `StatusMenu.swift`).
 - **Commit:** `Pause gesture input without deactivating (#50)`
 - **Akzeptanzkriterien:**
-  - [ ] Alle bestehenden Controller-Tests grün, 11 neue grün
-  - [ ] Mac-Build und -Tests grün, keine Warnungen
+  - [x] Alle bestehenden Controller-Tests grün, 11 neue grün
+  - [x] Mac-Build und -Tests grün, keine Warnungen
 
 ---
 
