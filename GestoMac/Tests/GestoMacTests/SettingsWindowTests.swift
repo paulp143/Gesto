@@ -22,6 +22,57 @@ private let keyRows: [KeyRow] = [
     KeyRow(name: "⌘Q", characters: "q", modifiers: [.command], keyCode: 12, isClose: false),
 ]
 
+/// Builds a key event as AppKit delivers it to `performKeyEquivalent`.
+private func keyEvent(
+    _ type: NSEvent.EventType = .keyDown,
+    characters: String,
+    modifiers: NSEvent.ModifierFlags,
+    keyCode: UInt16
+) throws -> NSEvent {
+    try #require(NSEvent.keyEvent(
+        with: type,
+        location: .zero,
+        modifierFlags: modifiers,
+        timestamp: 0,
+        windowNumber: 0,
+        context: nil,
+        characters: characters,
+        charactersIgnoringModifiers: characters,
+        isARepeat: false,
+        keyCode: keyCode
+    ))
+}
+
+/// Production window whose `show()` does nothing, so tests never activate the app or put a
+/// window on screen. Forwards `onClose` to the real AppKit delegate.
+@MainActor
+private final class OffscreenSettingsWindow: SettingsWindowHandle {
+    let inner: AppKitSettingsWindow
+
+    init(selection: SettingsTabSelection) {
+        inner = AppKitSettingsWindow(selection: selection)
+    }
+
+    var onClose: (@MainActor () -> Void)? {
+        get { inner.onClose }
+        set { inner.onClose = newValue }
+    }
+
+    func show() {}
+}
+
+/// Factory for `OffscreenSettingsWindow` that remembers the last window without owning it.
+@MainActor
+private final class OffscreenSettingsWindowFactory: SettingsWindowFactory {
+    weak var lastWindow: SettingsWindow?
+
+    func makeWindow(selection: SettingsTabSelection) -> any SettingsWindowHandle {
+        let handle = OffscreenSettingsWindow(selection: selection)
+        lastWindow = handle.inner.window
+        return handle
+    }
+}
+
 @MainActor
 @Suite("Settings window", .serialized)
 struct SettingsWindowTests {
@@ -62,19 +113,55 @@ struct SettingsWindowTests {
 
     @Test("detects only ⌘W as the close shortcut", arguments: keyRows)
     private func closeShortcut(_ row: KeyRow) throws {
-        let event = try #require(NSEvent.keyEvent(
-            with: .keyDown,
-            location: .zero,
-            modifierFlags: row.modifiers,
-            timestamp: 0,
-            windowNumber: 0,
-            context: nil,
-            characters: row.characters,
-            charactersIgnoringModifiers: row.characters,
-            isARepeat: false,
-            keyCode: row.keyCode
-        ))
+        let event = try keyEvent(characters: row.characters, modifiers: row.modifiers, keyCode: row.keyCode)
         #expect(SettingsWindow.isCloseShortcut(event) == row.isClose)
+    }
+
+    @Test("⌘W closes the window through performKeyEquivalent")
+    func commandWClosesWindow() throws {
+        let handle = AppKitSettingsWindow(selection: SettingsTabSelection())
+        var calls = 0
+        handle.onClose = { calls += 1 }
+        let event = try keyEvent(characters: "w", modifiers: [.command], keyCode: 13)
+        #expect(handle.window.performKeyEquivalent(with: event))
+        #expect(calls == 1)
+    }
+
+    @Test("other key equivalents go to super and keep the window open")
+    func otherKeyEquivalentsFallThrough() throws {
+        let handle = AppKitSettingsWindow(selection: SettingsTabSelection())
+        var calls = 0
+        handle.onClose = { calls += 1 }
+        let event = try keyEvent(characters: "q", modifiers: [.command], keyCode: 12)
+        #expect(!handle.window.performKeyEquivalent(with: event))
+        #expect(calls == 0)
+    }
+
+    @Test("closing the real window releases it in the controller")
+    func realCloseReleasesThroughController() throws {
+        let factory = OffscreenSettingsWindowFactory()
+        let controller = SettingsWindowController(factory: factory)
+        try autoreleasepool {
+            controller.show()
+            let window = try #require(factory.lastWindow)
+            window.close()
+        }
+        #expect(!controller.isWindowOpen)
+        #expect(factory.lastWindow == nil)
+    }
+
+    @Test("⌘W on the real window releases it in the controller")
+    func commandWReleasesThroughController() throws {
+        let factory = OffscreenSettingsWindowFactory()
+        let controller = SettingsWindowController(factory: factory)
+        try autoreleasepool {
+            controller.show()
+            let window = try #require(factory.lastWindow)
+            let event = try keyEvent(characters: "w", modifiers: [.command], keyCode: 13)
+            #expect(window.performKeyEquivalent(with: event))
+        }
+        #expect(!controller.isWindowOpen)
+        #expect(factory.lastWindow == nil)
     }
 
     @Test("production factory makes an AppKit window")

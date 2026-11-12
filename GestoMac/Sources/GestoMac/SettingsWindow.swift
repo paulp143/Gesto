@@ -61,8 +61,10 @@ final class AppKitSettingsWindow: NSObject, SettingsWindowHandle, NSWindowDelega
     }
 
     func windowWillClose(_ notification: Notification) {
-        // Clear before calling: the callback drops the controller's reference, which may free
-        // `self`. Nothing touches `self` after the call.
+        // Clear before calling: the callback drops the controller's reference, which frees
+        // `self` and the window. AppKit keeps the window alive until `close` returns; the tests
+        // `realCloseReleasesThroughController` and `commandWReleasesThroughController` cover this
+        // path and pass under Address Sanitizer. Nothing touches `self` after the call.
         let callback = onClose
         onClose = nil
         callback?()
