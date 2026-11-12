@@ -54,6 +54,7 @@ targets:
       - path: Sources/GestoMac/MacGestureEventTap.swift
       - path: Sources/GestoMac/CGEventBridge.swift
       - path: Sources/GestoMac/SettingsTab.swift
+      - path: Sources/GestoMac/SettingsWindowController.swift
     dependencies:
       - package: GestoCore
     settings:
