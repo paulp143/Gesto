@@ -31,6 +31,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             openAccessibilitySettings: { [weak self] in self?.openAccessibilitySettings() }
         )
     ))
+    /// Live stroke feedback: trail and direction HUD. Its windows are created on the first
+    /// visible stroke only.
+    private let gestureFeedback = GestureFeedbackController(
+        surface: AppKitGestureFeedbackSurface(),
+        timer: TaskOneShotTimer()
+    )
     private var inputController: GestureInputController?
     private var actionDispatcher: GestureActionDispatcher?
     private var menuTrackingObserver: (any NSObjectProtocol)?
@@ -43,7 +49,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
         dispatcher.apply(settingsModel.settings)
         actionDispatcher = dispatcher
-        let source = MacGestureEventTap { gesture in
+        let source = MacGestureEventTap(feedback: gestureFeedback) { gesture in
             // Unknown and disabled gestures produce no output (issue #53). Only symbols and
             // action names are logged, never coordinates.
             let resolution = dispatcher.dispatch(gesture)
