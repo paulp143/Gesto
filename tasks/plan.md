@@ -792,7 +792,7 @@ struct SettingsWindowTests {
   9. **VoiceOver (⌘F5):** liest „Gesto-Einstellungen“; VO+Pfeiltasten erreichen Schließknopf, Tab-Steuerung mit „Allgemein“, „Gesten“, „Berechtigungen“, Überschrift und Platzhaltertext je Tab; VO-Leertaste wechselt Tabs. Im Menü wird „Einstellungen …, Befehl-Komma“ vorgelesen.
   10. **Regression Geste „Einstellungen“:** in Safari öffnet die Geste weiterhin Safaris Einstellungen.
 - **Akzeptanzkriterien:**
-  - [ ] `swift build` und `swift test` in GestoCore grün
+  - [x] `swift build` und `swift test` in GestoCore grün
   - [ ] Schritte 1–10 vom Nutzer bestätigt
   - [ ] Messwerte a/b/c und CPU-Ergebnis im PR notiert
 
