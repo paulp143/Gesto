@@ -11,13 +11,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let statusModel = GestureStatusModel()
     /// Persisted user settings (issue #49). Loaded once; changes apply immediately.
     let settingsModel = SettingsModel(store: SettingsStore(storage: UserDefaultsSettingsStorage()))
+    /// Launch at login (issue #50). Reads the system state only when the settings window opens
+    /// or the app becomes active.
+    let launchAtLogin = LaunchAtLoginModel(service: SMAppServiceLoginItem())
     #if DEBUG
     /// Debug-only fixture recording (issue #8). Created with the delegate so the menu can bind before launch.
     let strokeRecording = StrokeRecordingController()
     #endif
-    /// Gesto's settings window. The window itself is created only when the user opens it
-    /// and released when it closes.
-    let settingsWindow = SettingsWindowController(factory: AppKitSettingsWindowFactory())
+    /// Gesto's settings window. Lazy so the factory can reference the models and `self`. The
+    /// window itself is created only when the user opens it and released when it closes.
+    private lazy var settingsWindow = SettingsWindowController(factory: AppKitSettingsWindowFactory(
+        dependencies: SettingsDependencies(
+            status: statusModel,
+            settings: settingsModel,
+            launchAtLogin: launchAtLogin,
+            openAccessibilitySettings: { [weak self] in self?.openAccessibilitySettings() }
+        )
+    ))
     private var inputController: GestureInputController?
     private var menuTrackingObserver: (any NSObjectProtocol)?
 

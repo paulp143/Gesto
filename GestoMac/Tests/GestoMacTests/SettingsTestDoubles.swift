@@ -63,3 +63,14 @@ final class FakeLoginItemService: LoginItemService {
         openCount += 1
     }
 }
+
+/// Dependencies for settings window tests: in-memory settings, fake login item, no-op action.
+@MainActor
+func makeTestSettingsDependencies() -> SettingsDependencies {
+    SettingsDependencies(
+        status: GestureStatusModel(),
+        settings: SettingsModel(store: SettingsStore(storage: InMemorySettingsStorage())),
+        launchAtLogin: LaunchAtLoginModel(service: FakeLoginItemService()),
+        openAccessibilitySettings: {}
+    )
+}
