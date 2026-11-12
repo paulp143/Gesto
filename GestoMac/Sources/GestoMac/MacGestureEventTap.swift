@@ -18,6 +18,40 @@ final class MacGestureEventTap: GestureInputSource {
     /// Keeps `self` alive while the tap holds a raw pointer to it. Released in `stop()`.
     private var retainedSelf: Unmanaged<MacGestureEventTap>?
 
+    #if DEBUG
+    /// Active fixture recording (issue #8). `nil` when not recording, which is the only cost on
+    /// the hot path in Debug builds.
+    private var recorder: StrokeRecorder?
+    /// Called once per committed stroke while recording.
+    private var onRecordingProgress: (@MainActor (_ strokeCount: Int, _ isFull: Bool) -> Void)?
+
+    /// `true` while a fixture recording runs.
+    var isRecording: Bool { recorder != nil }
+
+    /// Starts recording trigger strokes. While recording, recognized gestures do not call
+    /// `onGesture`; click replay is unaffected. `onProgress` fires once per committed stroke.
+    /// No-op while already recording.
+    func startRecording(
+        limits: StrokeRecorder.Limits = .default,
+        onProgress: @escaping @MainActor (_ strokeCount: Int, _ isFull: Bool) -> Void
+    ) {
+        guard recorder == nil else { return }
+        recorder = StrokeRecorder(limits: limits)
+        onRecordingProgress = onProgress
+    }
+
+    /// Ends the recording and returns the committed strokes (raw screen points, never logged).
+    /// Returns `[]` when not recording. A stroke still in progress is discarded, so it cannot
+    /// trigger an action when its button is released after recording ended.
+    func stopRecording() -> [[GesturePoint]] {
+        let strokes = recorder?.strokes ?? []
+        if recorder != nil { tracker.cancel() }
+        recorder = nil
+        onRecordingProgress = nil
+        return strokes
+    }
+    #endif
+
     /// - Parameter onGesture: Called synchronously on the main actor for every recognized
     ///   gesture. Must return quickly; it runs inside the event-tap callback.
     init(
@@ -70,24 +104,46 @@ final class MacGestureEventTap: GestureInputSource {
         machPort = nil
         runLoopSource = nil
         tracker.cancel()
+        #if DEBUG
+        recorder?.cancelStroke()
+        #endif
         retainedSelf?.release()
         retainedSelf = nil
     }
 
     /// Called from the event-tap callback on the main thread. Feeds the tracker and calls
-    /// `onGesture` for a recognized gesture.
+    /// `onGesture` for a recognized gesture. In Debug builds, delivery is skipped while a
+    /// fixture recording runs.
     func process(_ event: PointerEvent) -> StrokeDecision {
         let decision = tracker.handle(event)
+        #if DEBUG
+        if recorder != nil {
+            record(event, decision: decision)
+            // While recording, gestures are captured but never trigger actions (issue #8).
+            return decision
+        }
+        #endif
         if case .deliver(let gesture) = decision {
             onGesture(gesture)
         }
         return decision
     }
 
+    #if DEBUG
+    /// Feeds the recorder and reports progress once per committed stroke.
+    private func record(_ event: PointerEvent, decision: StrokeDecision) {
+        guard recorder?.observe(event, decision: decision) == true, let recorder else { return }
+        onRecordingProgress?(recorder.strokeCount, recorder.isFull)
+    }
+    #endif
+
     /// macOS disables a tap whose callback was too slow or during secure input. Discard the
     /// active stroke and re-enable the tap. Further lost-up handling is issue #9.
     func recoverFromDisabledTap(timedOut: Bool) {
         tracker.cancel()
+        #if DEBUG
+        recorder?.cancelStroke()
+        #endif
         guard let port = machPort else { return }
         CGEvent.tapEnable(tap: port, enable: true)
         Self.logger.warning("Event tap was disabled (\(timedOut ? "timeout" : "user input", privacy: .public)) and re-enabled")

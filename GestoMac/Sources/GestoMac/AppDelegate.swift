@@ -9,6 +9,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Observed by the menu. Created with the delegate so it exists before the scene renders.
     let statusModel = GestureStatusModel()
+    #if DEBUG
+    /// Debug-only fixture recording (issue #8). Created with the delegate so the menu can bind before launch.
+    let strokeRecording = StrokeRecordingController()
+    #endif
     private var inputController: GestureInputController?
     private var menuTrackingObserver: (any NSObjectProtocol)?
 
@@ -22,6 +26,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let action else { return }
             performer.perform(action)
         }
+        #if DEBUG
+        strokeRecording.attach(source)
+        #endif
         let controller = GestureInputController(source: source, permission: MacAccessibilityPermission())
         controller.onStatusChange = { [weak self] status in
             self?.statusModel.status = status
