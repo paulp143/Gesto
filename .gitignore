@@ -70,3 +70,9 @@ build/
 
 # Local signing identity (machine-specific)
 GestoMac/Signing.local.xcconfig
+
+# Local stroke recordings exported by the Debug-only recorder (issue #8)
+Mouse_recordings/
+
+# macOS folder metadata
+.DS_Store
