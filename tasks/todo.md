@@ -3,7 +3,7 @@
 Vorab: `git fetch origin && git checkout -b feat/8-record-strokes origin/feat/4-macos-layer`
 Vor dem ersten Commit: `git config user.email` = noreply-Adresse (siehe CLAUDE.md).
 
-- [ ] Task 1: `GestureFixture` und Umstellung der Fixture-Tests
+- [x] Task 1: `GestureFixture` und Umstellung der Fixture-Tests
 - [ ] Task 2: `FixtureFileNaming`
 - [ ] Task 3: `StrokeRecorder`
 - [ ] Task 4: `FixtureDirectoryWriter` (macOS)
