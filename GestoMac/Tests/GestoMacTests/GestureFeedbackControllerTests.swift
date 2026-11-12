@@ -162,4 +162,40 @@ struct TaskOneShotTimerTests {
             try? await Task.sleep(for: .milliseconds(200))
         }
     }
+
+    @Test func boundGestureShowsActionNameAfterArrows() {
+        let surface = RecordingFeedbackSurface()
+        let controller = GestureFeedbackController(
+            surface: surface,
+            timer: ManualOneShotTimer(),
+            label: { $0 == Gesture(.right) ? "Vorwärts" : nil }
+        )
+        controller.present(update(isFirst: true, point: point(20), direction: .right))
+        #expect(surface.calls.last == .setHUDText("→ · Vorwärts"))
+    }
+
+    @Test func unboundGestureShowsArrowsOnly() {
+        let surface = RecordingFeedbackSurface()
+        let controller = GestureFeedbackController(
+            surface: surface,
+            timer: ManualOneShotTimer(),
+            label: { $0 == Gesture(.right) ? "Vorwärts" : nil }
+        )
+        controller.present(update(isFirst: true, point: point(20), direction: .right))
+        controller.present(update(point: point(20, 20), direction: .down))
+        #expect(surface.calls.last == .setHUDText("→↓"))
+    }
+
+    @Test func recognizedEndShowsNameOfFinalGesture() {
+        let surface = RecordingFeedbackSurface()
+        let controller = GestureFeedbackController(
+            surface: surface,
+            timer: ManualOneShotTimer(),
+            label: { $0 == Gesture(.right) ? "Vorwärts" : nil }
+        )
+        controller.present(update(isFirst: true, point: point(20), direction: .right))
+        surface.calls.removeAll()
+        controller.present(.end(.recognized(Gesture(.right))))
+        #expect(surface.calls.contains(.setHUDText("→ · Vorwärts")))
+    }
 }

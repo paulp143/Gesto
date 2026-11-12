@@ -22,19 +22,34 @@ final class GestureFeedbackController: GestureFeedbackPresenter {
 
     private let surface: any GestureFeedbackSurface
     private let timer: any OneShotTimer
+    /// Name shown after the arrows, `nil` for an unbound gesture. Called only when a direction is
+    /// added and once at the end of a stroke, never per pointer event.
+    private let label: @MainActor (Gesture) -> String?
     private var trail: StrokeTrail
-    /// Arrows of the current stroke. Capacity is reserved once; cleared per stroke.
-    private var hudText: String
+    /// Merged directions of the current stroke. Capacity is reserved once; cleared per stroke.
+    private var directions: [Direction]
     private var isOverflowShown = false
     /// `true` while a stroke is visible (trail and HUD may be on screen).
     private(set) var isStrokeVisible = false
 
-    init(surface: any GestureFeedbackSurface, timer: any OneShotTimer, trail: StrokeTrail = StrokeTrail()) {
+    init(
+        surface: any GestureFeedbackSurface,
+        timer: any OneShotTimer,
+        trail: StrokeTrail = StrokeTrail(),
+        label: @escaping @MainActor (Gesture) -> String? = { _ in nil }
+    ) {
         self.surface = surface
         self.timer = timer
+        self.label = label
         self.trail = trail
-        self.hudText = ""
-        self.hudText.reserveCapacity(32)
+        self.directions = []
+        self.directions.reserveCapacity(8)
+    }
+
+    /// HUD text for `gesture`: its arrows, then the bound action's name if there is one.
+    private func hudText(for gesture: Gesture) -> String {
+        guard let name = label(gesture) else { return gesture.description }
+        return "\(gesture.description) · \(name)"
     }
 
     func present(_ feedback: StrokeFeedback) {
@@ -53,7 +68,7 @@ final class GestureFeedbackController: GestureFeedbackPresenter {
             timer.cancel()
             trail.reset()
             trail.append(update.origin)
-            hudText.removeAll(keepingCapacity: true)
+            directions.removeAll(keepingCapacity: true)
             isOverflowShown = false
             isStrokeVisible = true
             surface.beginStroke(at: update.origin)
@@ -67,8 +82,8 @@ final class GestureFeedbackController: GestureFeedbackPresenter {
                 surface.setHUDText(Self.overflowText)
             }
         } else if let direction = update.addedDirection {
-            hudText.append(direction.symbol)
-            surface.setHUDText(hudText)
+            directions.append(direction)
+            surface.setHUDText(hudText(for: Gesture(directions)))
         }
     }
 
@@ -79,7 +94,7 @@ final class GestureFeedbackController: GestureFeedbackPresenter {
         surface.hideTrail()
         switch end {
         case .recognized(let gesture):
-            surface.setHUDText(gesture.description)
+            surface.setHUDText(hudText(for: gesture))
             timer.schedule(after: Self.lingerDuration) { [surface] in
                 surface.hideHUD()
             }
