@@ -509,7 +509,7 @@ struct GestureActionDispatcherTests {
 - **Verifikation:** CORE.
 - **Commit:** `Add GestureActionDispatcher (#53)`
 - **Akzeptanzkriterien:**
-  - [ ] Signaturen exakt wie oben; 4 Tests grün
+  - [x] Signaturen exakt wie oben; 4 Tests grün
 
 ---
 
