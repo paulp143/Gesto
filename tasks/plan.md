@@ -1780,8 +1780,8 @@ struct PermissionOnboardingTests {
 - **Verifikation:** Kern, Mac-Test, Release-Build.
 - **Commit:** `Open permissions tab on first launch (#51)`
 - **Akzeptanzkriterien:**
-  - [ ] 4 Testfunktionen (5 Fälle) grün
-  - [ ] Debug- und Release-Build ohne Warnungen
+  - [x] 4 Testfunktionen (5 Fälle) grün
+  - [x] Debug- und Release-Build ohne Warnungen
 
 ---
 

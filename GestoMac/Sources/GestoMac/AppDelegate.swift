@@ -45,10 +45,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         #if DEBUG
         strokeRecording.attach(source)
         #endif
-        let controller = GestureInputController(source: source, permission: MacAccessibilityPermission())
+        let permission = MacAccessibilityPermission()
+        let controller = GestureInputController(source: source, permission: permission)
         controller.onStatusChange = { [weak self] status in
             self?.statusModel.status = status
             Self.logger.info("Gesture input status: \(String(describing: status), privacy: .public)")
+        }
+        controller.onPermissionChange = { [weak self] granted in
+            self?.statusModel.isPermissionGranted = granted
         }
         // Restore pause before the first refresh, so a paused launch never installs the tap.
         controller.isEnabled = settingsModel.gesturesEnabled
@@ -76,6 +80,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             MainActor.assumeIsolated {
                 self?.refreshSettingsState()
             }
+        }
+        // First launch without permission: window first, so the system prompt shown by
+        // `activate()` ends up in front of it and keeps the focus.
+        if PermissionOnboarding().shouldOpenPermissionsTab(isPermissionGranted: permission.isGranted) {
+            presentSettingsWindow(tab: .permissions)
         }
         controller.activate()
     }
