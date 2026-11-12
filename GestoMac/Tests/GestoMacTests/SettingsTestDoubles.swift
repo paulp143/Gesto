@@ -71,6 +71,7 @@ func makeTestSettingsDependencies() -> SettingsDependencies {
         status: GestureStatusModel(),
         settings: SettingsModel(store: SettingsStore(storage: InMemorySettingsStorage())),
         launchAtLogin: LaunchAtLoginModel(service: FakeLoginItemService()),
+        actionMap: .globalDefaults,
         openAccessibilitySettings: {}
     )
 }

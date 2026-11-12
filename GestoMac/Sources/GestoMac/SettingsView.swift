@@ -1,3 +1,4 @@
+import GestoCore
 import SwiftUI
 
 /// Models and actions the settings panes need. Built once by `AppDelegate`.
@@ -6,6 +7,8 @@ struct SettingsDependencies {
     let status: GestureStatusModel
     let settings: SettingsModel
     let launchAtLogin: LaunchAtLoginModel
+    /// Bindings shown in the gestures tab; the same map drives the hot path.
+    let actionMap: ActionMap
     let openAccessibilitySettings: @MainActor () -> Void
 }
 
@@ -23,41 +26,22 @@ struct SettingsView: View {
             }
         }
         .padding()
-        .frame(width: 480, height: 300)
+        .frame(width: 560, height: 460)
     }
 
-    /// Plug-in point for the panes: #50 (general) and #51 (permissions) are done;
-    /// #52/#53 replace the gestures placeholder.
+    /// Plug-in point for the panes: #50 (general), #51 (permissions) and #52/#53/#56 (gestures).
     @ViewBuilder
     private func pane(for tab: SettingsTab) -> some View {
         switch tab {
         case .general:
             GeneralSettingsPane(settings: dependencies.settings, launchAtLogin: dependencies.launchAtLogin)
         case .gestures:
-            SettingsPlaceholderPane(tab: tab)
+            GesturesSettingsPane(settings: dependencies.settings, actionMap: dependencies.actionMap)
         case .permissions:
             PermissionsSettingsPane(
                 status: dependencies.status,
                 openAccessibilitySettings: dependencies.openAccessibilitySettings
             )
         }
-    }
-}
-
-/// Static placeholder until the section's issue lands. No animation, no timers.
-struct SettingsPlaceholderPane: View {
-    let tab: SettingsTab
-
-    static let placeholderText = "Dieser Bereich folgt in einer späteren Version."
-
-    var body: some View {
-        VStack(spacing: 8) {
-            Text(tab.title)
-                .font(.title2)
-                .accessibilityAddTraits(.isHeader)
-            Text(Self.placeholderText)
-                .foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }

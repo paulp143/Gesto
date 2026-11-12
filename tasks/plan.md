@@ -1302,8 +1302,8 @@ struct GesturesSettingsPaneTests {
 - **Verifikation:** GEN, MAC (`SettingsWindowTests.everyPaneLaysOut` rendert jetzt den echten Gesten-Tab), RELEASE.
 - **Commit:** `Show gesture overview in settings window (#52, #56)`
 - **Akzeptanzkriterien:**
-  - [ ] `grep -rn "SettingsPlaceholderPane" GestoMac` findet nichts
-  - [ ] Alle Tests grün, Debug- und Release-Build ohne Warnungen
+  - [x] `grep -rn "SettingsPlaceholderPane" GestoMac` findet nichts
+  - [x] Alle Tests grün, Debug- und Release-Build ohne Warnungen
 
 ---
 
