@@ -16,6 +16,9 @@ struct StatusMenuIcon: View {
 /// Menu content: version, status, permission hint and quit.
 struct StatusMenuContent: View {
     let model: GestureStatusModel
+    #if DEBUG
+    let recording: StrokeRecordingController
+    #endif
     let openSettings: () -> Void
 
     var body: some View {
@@ -27,6 +30,10 @@ struct StatusMenuContent: View {
             Text("Systemeinstellungen → Datenschutz & Sicherheit → Bedienungshilfen")
             Button("Bedienungshilfen öffnen …", action: openSettings)
         }
+        #if DEBUG
+        Divider()
+        StrokeRecordingMenuSection(controller: recording, canStart: model.status == .running)
+        #endif
         Divider()
         Button("Beenden") { NSApplication.shared.terminate(nil) }
             .keyboardShortcut("q")
@@ -42,3 +49,26 @@ struct StatusMenuContent: View {
         }
     }
 }
+
+#if DEBUG
+/// Debug-only menu section for recording test fixtures (issue #8).
+struct StrokeRecordingMenuSection: View {
+    @Bindable var controller: StrokeRecordingController
+    /// Starting needs a running event tap; stopping is always possible.
+    let canStart: Bool
+
+    var body: some View {
+        Toggle("Mausbahnen aufzeichnen", isOn: $controller.isRecordingRequested)
+            .disabled(!canStart && !controller.isRecording)
+        if controller.isRecording {
+            Text(Self.countText(controller.recordedStrokeCount, isFull: controller.isFull))
+        }
+    }
+
+    /// "1 Mausbahn aufgezeichnet", "3 Mausbahnen aufgezeichnet", plus " (Maximum erreicht)".
+    static func countText(_ count: Int, isFull: Bool) -> String {
+        let base = count == 1 ? "1 Mausbahn aufgezeichnet" : "\(count) Mausbahnen aufgezeichnet"
+        return isFull ? base + " (Maximum erreicht)" : base
+    }
+}
+#endif

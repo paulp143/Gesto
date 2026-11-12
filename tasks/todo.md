@@ -1,12 +1,13 @@
-# Todo: Gesto – Issue #7 Tastenkürzel an die aktive App senden
+# Todo: Gesto – Issue #8 Mausbahnen aufzeichnen für Testfixtures
 
-Vorab: `git fetch origin && git checkout -b feat/7-send-shortcuts origin/feat/4-macos-layer`
+Vorab: `git fetch origin && git checkout -b feat/8-record-strokes origin/feat/4-macos-layer`
 Vor dem ersten Commit: `git config user.email` = noreply-Adresse (siehe CLAUDE.md).
 
-- [x] Task 1: Plattformschnittstelle `GestureActionPerformer`
-- [x] Task 2: Kürzeltabelle `ActionShortcut` und Test-Target `GestoMacTests`
-- [x] Task 3: `KeyboardLayoutResolver`
-- [x] Task 4: Kürzel posten und im `AppDelegate` verdrahten
-- [x] Task 5: App-Tests in CI und VS Code
-- [x] Task 6: Doku (README, gesto_features.md, CLAUDE.md)
-- [x] Manuelle Prüfung auf echtem Mac (plan.md, Abschnitt 3)
+- [x] Task 1: `GestureFixture` und Umstellung der Fixture-Tests
+- [x] Task 2: `FixtureFileNaming`
+- [x] Task 3: `StrokeRecorder`
+- [x] Task 4: `FixtureDirectoryWriter` (macOS)
+- [x] Task 5: Aufnahme-Hook in `MacGestureEventTap`
+- [x] Task 6: Controller, Menü und Verdrahtung (inkl. Release-Beweis)
+- [x] Task 7: Doku (README, gesto_features.md, Generator-Kommentar)
+- [x] Task 8: Manuelle Prüfung auf echtem Mac und echte Fixtures einchecken (plan.md, Abschnitt 3)

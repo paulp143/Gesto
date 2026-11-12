@@ -1,466 +1,627 @@
-# Plan: Issue #7 – Tastenkürzel an die aktive App senden
+# Plan: Issue #8 – Mausbahnen aufzeichnen für Testfixtures
 
 ## 1. Kontext und Entscheidungen
 
-**Ziel:** Abstrakte Aktionen aus `GestureAction` werden in der macOS-Schicht in Tastenkürzel übersetzt und an die aktive App gesendet.
+**Ziel:** Echte Mausbahnen lassen sich lokal aufzeichnen und als JSON im Format der bestehenden Fixtures exportieren.
 
-**Akzeptanzkriterien (Issue #7):**
-- Mapping Aktion → Tastenkürzel liegt in GestoMac, nicht in GestoCore.
-- Alle fünf Kernaktionen sind belegt.
-- Unbekannte oder nicht gemappte Gesten/Aktionen erzeugen keine Ausgabe und keinen Absturz.
+**Akzeptanzkriterien (Issue #8):**
+1. Aufnahme ist nur nach ausdrücklichem Start durch den Nutzer aktiv.
+2. Export als JSON im Format der bestehenden Fixtures, lokal, ohne Netzwerkzugriff.
+3. Absolute Bildschirmkoordinaten werden vor dem Export entfernt.
 
-**Vom Nutzer entschieden (2026-11-11):**
+**Vom Nutzer entschieden (2026-11-12):**
+- Aufnahme **nur in Debug-Builds**. Alles in GestoMac steht hinter `#if DEBUG`. Das Release-Binary hat weder Menüeintrag noch Aufnahmepfad.
+- Start/Stopp über einen **Umschalter im Statusmenü** („Mausbahnen aufzeichnen“ mit Häkchen) plus Zeile mit der Anzahl.
+- `expected`/`expectedAction` werden aus dem **Erkennerergebnis vorbelegt**. Bei Fehlerkennung korrigiert der Entwickler die JSON-Datei von Hand.
+- Beim Stopp wählt ein **Ordner-Dialog** (`NSOpenPanel`) das Ziel. Jeder Strich wird eine eigene Datei `recording_001.json`, `recording_002.json`, …
 
-| Aktion | Kürzel |
-|---|---|
-| `back` | ⌘[ |
-| `undo` | ⌘Z |
-| `redo` | ⌘⇧Z |
-| `closeWindow` | ⌘W (nicht ⌘H; ⌘H blendet die App aus) |
-| `openSettings` | ⌘, |
-
-- **Neuladen ist keine globale Aktion.** Es kommt später über App-Profile (z. B. VS Code). Nicht anlegen.
-- „App schließen“ (⌘Q) wird in diesem Issue nicht angelegt und bleibt offen.
+**Vom Planer entschieden:**
+- Während der Aufnahme lösen erkannte Gesten **keine Aktion** aus (sonst feuert z. B. ⌘W beim Üben). Einfache Rechtsklicks werden weiter nachgespielt, Kontextmenüs funktionieren.
+- **Abbrechen im Ordner-Dialog verwirft die Aufnahme.** Mausbahnen sind Verhaltensdaten; Verwerfen ist der datensparsame Standard, Neuaufnahme ist billig.
+- Anonymisierung: Bounding-Box-Minimum wird auf (0, 0) verschoben (alle Werte ≥ 0 wie in den bestehenden Fixtures, kein `-0`). Zeitstempel relativ zum ersten Punkt (entfernt die Zeit seit Systemstart aus `CGEventBridge.swift:61`). Runden auf 2 (x/y) bzw. 3 (Zeit) Nachkommastellen wie `generate_fixtures.swift:42-45`.
+- `expected`/`expectedAction` werden aus den **exportierten, gerundeten** Punkten berechnet. Jede exportierte Datei besteht `FixtureTests` damit per Konstruktion.
+- Grenzen: `maximumStrokes = 50`, `maximumPointsPerStroke = 4096`. Ein zu langer Strich wird ganz verworfen; bei 50 Strichen werden weitere ignoriert und das Menü zeigt „(Maximum erreicht)“.
+- Dateien werden mit `.withoutOverwriting` geschrieben. Nummerierung setzt nach der höchsten vorhandenen `recording_NNN` fort. Bestehende Dateien werden nie überschrieben.
+- Der Test-Typ `PathFixture` wird durch den öffentlichen Core-Typ `GestureFixture` ersetzt. Tests und Recorder teilen damit ein Format. Ein Byte-Identitätstest sichert das Format gegen alle eingecheckten Fixtures ab.
 
 **Architektur (Blueprint `code-architect`):**
-- GestoCore bekommt nur die Plattformschnittstelle `GestureActionPerformer` (Protokoll, keine Logik). CLAUDE.md nennt „Aktionsausführung“ ausdrücklich als Protokoll-Schnittstelle.
-- GestoMac:
-  - `ActionShortcut`: Tabelle Aktion → Zeichen + Fallback-Keycode + Modifier.
-  - `KeyboardLayoutResolver`: findet per `UCKeyTranslate` die Taste, die das Zeichen mit gedrücktem ⌘ im aktuellen Layout tippt.
-  - `CGEventBridge.postKeystroke`: postet Key-Down/Key-Up mit Flags und Synthetic-Marker.
-  - `MacShortcutActionPerformer`: verbindet beides und postet verzögert per `Task`, damit der Tap-Callback zuerst zurückkehrt.
-- **Warum Layout-Auflösung:** Feste US-Keycodes senden auf deutscher Tastatur ⌘Y statt ⌘Z (Z/Y vertauscht). Geprüft per Probe: US z=6, Deutsch z=16; „[“ gibt es im deutschen Layout nicht → Fallback US-Keycode 33.
-- Auflösung bei jeder Geste, kein Cache, kein Observer: maximal 2×128 `UCKeyTranslate`-Aufrufe pro Geste, nie bei Mausbewegungen. Layoutwechsel wirkt ohne Neustart.
-- **Test-Target:** Neues Unit-Test-Target `GestoMacTests` ohne Host-App (sonst startet die App samt Event-Tap und Berechtigungsdialog). Es kompiliert `ActionShortcut.swift` und `KeyboardLayoutResolver.swift` direkt mit. macOS liefert alle Layouts mit, daher laufen die Layout-Tests auch auf dem CI-Runner.
+- **GestoCore** (immer kompiliert, reine Datentransformation, läuft auf Linux):
+  - `GestureFixture`: öffentlicher Codable-Fixture-Typ mit Anonymisierung und JSON-Kodierung.
+  - `FixtureFileNaming`: reine Funktion für Dateinamen.
+  - `StrokeRecorder`: Wertetyp-Puffer, gefüttert mit `(PointerEvent, StrokeDecision)`.
+- **GestoMac** (alles `#if DEBUG`):
+  - `MacGestureEventTap` hält ein optionales `StrokeRecorder` und füttert es in `process(_:)` nach `tracker.handle`. Kosten ohne Aufnahme: Release null, Debug ein Nil-Check.
+  - `FixtureDirectoryWriter`: Datei-I/O.
+  - `StrokeRecordingController`: `@Observable`, Zustand, Ordner-Dialog, Fehler-Alert.
+  - `StrokeRecordingMenuSection`: Menü-UI in `StatusMenu.swift`.
+- Die App ist nicht sandboxed (kein Entitlements-File in `project.yml`). `NSOpenPanel`-URLs brauchen keine Security-Scoped Bookmarks.
 
-**Verworfen:** feste US-Keycodes; `keyboardSetUnicodeString` (Apps dürfen den String ignorieren); Cache mit Layout-Observer; Mapping-Typ in GestoCore (verletzt Kriterium 1); Test-Target mit Host-App; synchrones Posten im Tap-Callback.
+**Verworfen:** Recorder in `StrokeTracker` (Kosten im Kern-Hot-Path für alle); Beobachter-Objekt pro Event (Weak-Load + dynamischer Dispatch); Aufnahmezustand in `GestureStatusModel` (ändert Release-Modell); erster Punkt als Ursprung (negative Werte, `-0`); Zeitstempel-Dateinamen (verraten Aufnahmezeit); Lücken in der Nummerierung füllen; Writer im Kern (Dateisystem-Seiteneffekte); Puffer bei Abbrechen behalten.
 
-**Bekanntes Risiko:** ⌘[ auf deutscher Tastatur. Seit macOS 12 lokalisiert AppKit Menükürzel, die ein Layout nicht erreicht. Welche Taste Safari/Finder auf Deutsch erwarten, ist nur manuell prüfbar (Abschnitt 3). Eine Korrektur ist eine Zeile in `ActionShortcut.swift`.
+**Bekannte Risiken:**
+- Byte-Identität des JSON auf Linux (CI-Job `core-linux`, `swift:6.0`). Erwartet grün. Falls der Byte-Vergleich **nur auf Linux** fehlschlägt: Decode-Gleichheit bleibt unbedingt, nur der Byte-Vergleich bekommt `#if canImport(Darwin)` mit erklärendem Kommentar. Export läuft nur auf macOS.
+- `NSOpenPanel` in einer `LSUIElement`-App: braucht `NSApp.activate()` und muss nach Ende des Menü-Trackings laufen (`Task { @MainActor }`).
 
-**Branch:** PR #42 ist in `feat/4-macos-layer` gemergt. `feat/7-send-shortcuts` wird von `origin/feat/4-macos-layer` erstellt, der PR geht dorthin.
+**Branch:** PR #45 (#7) ist in `feat/4-macos-layer` gemergt. `feat/8-record-strokes` wird von `origin/feat/4-macos-layer` erstellt, der PR geht dorthin.
 
 ```bash
 cd /Users/paul/projects/Gesto
 git fetch origin
-git checkout -b feat/7-send-shortcuts origin/feat/4-macos-layer
+git checkout -b feat/8-record-strokes origin/feat/4-macos-layer
 git config user.email   # muss 283554802+paulp143@users.noreply.github.com sein
 ```
 
-**Konventionen:** Swift 6, strikte Concurrency, keine Warnungen, kein `@unchecked Sendable`/`nonisolated(unsafe)`. Code und Kommentare Englisch, Doku Deutsch (README ist Englisch). 4 Leerzeichen. Commits im Imperativ mit Suffix `(#7)`, ein Commit pro Task, Trailer `Co-Authored-By` laut Harness.
+**Konventionen:** Swift 6, strikte Concurrency, keine Warnungen, kein `@unchecked Sendable`/`nonisolated(unsafe)`. Code, Kommentare, Bezeichner Englisch; Menütexte Deutsch (wie `StatusMenu.swift`); Doku Deutsch (README Englisch). 4 Leerzeichen. Swift Testing (`import Testing`, `@Suite`, `@Test`, `#expect`). **Nie Koordinaten loggen**, nur Anzahlen. Commits im Imperativ mit Suffix `(#8)`, ein Commit pro Task, Trailer `Co-Authored-By` laut Harness.
 
 **Befehle:**
 
 ```bash
 # Core
 cd /Users/paul/projects/Gesto/GestoCore && swift build && swift test
-# App: Projekt erzeugen, bauen, testen (eigener DerivedData-Pfad, überschreibt nicht das Xcode-Produkt)
+# App (XB-Kürzel unten)
 cd /Users/paul/projects/Gesto/GestoMac && xcodegen generate
 xcodebuild -project Gesto.xcodeproj -scheme Gesto -configuration Debug -destination 'platform=macOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
 xcodebuild -project Gesto.xcodeproj -scheme Gesto -configuration Debug -destination 'platform=macOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO test
 ```
 
-`build/` ist in `.gitignore`. Nach `xcodegen generate` immer `project.pbxproj` und ggf. `xcshareddata/xcschemes/Gesto.xcscheme` mit committen (CI baut aus dem eingecheckten Projekt).
+Im Folgenden: `XB` = `xcodebuild -project Gesto.xcodeproj -scheme Gesto -configuration Debug -destination 'platform=macOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO`.
+
+`build/` ist in `.gitignore`. Nach `xcodegen generate` immer `project.pbxproj` und ggf. `xcshareddata/xcschemes/Gesto.xcscheme` mit committen.
+
+**Hinweis zur Shell (zsh):** `echo ===` schlägt fehl (`=`-Expansion). Trenner als `echo '---'` schreiben.
 
 ## 2. Tasks
 
-### Task 1: Plattformschnittstelle `GestureActionPerformer`
+### Task 1: `GestureFixture` und Umstellung der Fixture-Tests
 
-- **Zweck & Ziel:** GestoCore definiert, wie eine Aktion ausgeführt wird, ohne Plattformwissen.
+- **Zweck & Ziel:** Ein öffentlicher Core-Typ beschreibt das Fixture-Format, anonymisiert Rohpunkte und kodiert byte-identisch zu den eingecheckten Dateien.
 - **Betroffene Dateien:**
-  - Erstellen: `GestoCore/Sources/GestoCore/GestureActionPerformer.swift`
-  - Testdatei: keine (Protokoll ohne Verhalten). `PlatformPurityTests` prüft die neue Datei automatisch.
-- **Imports & Abhängigkeiten:** keine Imports.
+  - Erstellen: `GestoCore/Sources/GestoCore/GestureFixture.swift`
+  - Ändern: `GestoCore/Tests/GestoCoreTests/FixtureTests.swift`
+  - Testdatei: `GestoCore/Tests/GestoCoreTests/GestureFixtureTests.swift`
+- **Imports & Abhängigkeiten:**
+  - `GestureFixture.swift`: `import Foundation // JSONEncoder/JSONDecoder and Data; available on Linux via swift-corelibs-foundation.` (Foundation ist im Purity-Test erlaubt, Vorbild `RecognizerConfiguration.swift:1`.)
+  - Tests: `import Foundation`, `import Testing`, `@testable import GestoCore`.
+- **Exakte Schnittstellen:**
+
+```swift
+import Foundation // JSONEncoder/JSONDecoder and Data; available on Linux via swift-corelibs-foundation.
+
+/// A recorded or synthetic stroke with its expected recognition result. One JSON file per
+/// fixture under Tests/GestoCoreTests/Fixtures. Exported recordings use relative coordinates
+/// (bounding-box minimum at 0, 0) and timestamps starting at 0.
+public struct GestureFixture: Codable, Sendable, Equatable {
+    public var name: String
+    public var expected: [Direction]
+    /// Omitted from JSON when `nil` (synthesized `encodeIfPresent`).
+    public var expectedAction: GestureAction?
+    public var points: [GesturePoint]
+
+    /// Multiplier for rounding x/y to 2 decimal places.
+    public static let coordinateScale: Double = 100
+    /// Multiplier for rounding timestamps to 3 decimal places.
+    public static let timestampScale: Double = 1000
+
+    public init(name: String, expected: [Direction], expectedAction: GestureAction?, points: [GesturePoint])
+
+    /// Builds an anonymized fixture from raw screen points. `expected` and `expectedAction` are
+    /// computed from the anonymized, rounded points, so the fixture is self-consistent.
+    public init(
+        name: String,
+        recordedPoints: [GesturePoint],
+        configuration: RecognizerConfiguration = .default,
+        actionMap: ActionMap = .globalDefaults
+    )
+
+    /// Drops non-finite points, translates the bounding-box minimum to (0, 0), makes timestamps
+    /// relative to the first remaining point (clamped to >= 0), rounds x/y to 2 and timestamps
+    /// to 3 decimal places and normalizes -0 to 0. Empty input gives empty output.
+    public static func anonymized(_ points: [GesturePoint]) -> [GesturePoint]
+
+    /// Pretty-printed, key-sorted JSON identical to the committed fixtures (no trailing newline).
+    public func encodedJSON() throws -> Data
+
+    /// Decodes a fixture file.
+    public static func decoded(from data: Data) throws -> GestureFixture
+}
+```
+
+- **Schritt-für-Schritt-Implementierungslogik:**
+  1. Memberwise-`init` setzt die vier Felder.
+  2. `private static func rounded(_ value: Double, scale: Double) -> Double`: `let r = (value * scale).rounded() / scale; return r == 0 ? 0 : r` (entfernt `-0`).
+  3. `anonymized`:
+     1. `let finite = points.filter { $0.x.isFinite && $0.y.isFinite && $0.timestamp.isFinite }`.
+     2. `guard let first = finite.first else { return [] }`.
+     3. `minX = finite.map(\.x).min()!`, `minY` analog (sicher, da nicht leer; alternativ in einer Schleife ohne Force-Unwrap: Startwert `first.x`/`first.y`, dann `min`). **Schleife verwenden**, kein `!`.
+     4. `t0 = first.timestamp`.
+     5. Für jeden Punkt: `GesturePoint(x: rounded(p.x - minX, scale: coordinateScale), y: rounded(p.y - minY, scale: coordinateScale), timestamp: rounded(max(0, p.timestamp - t0), scale: timestampScale))`.
+  4. `init(name:recordedPoints:configuration:actionMap:)`:
+     1. `let points = Self.anonymized(recordedPoints)`.
+     2. `let gesture = GestureRecognizer.recognize(points, configuration: configuration)`.
+     3. `self.init(name: name, expected: gesture.directions, expectedAction: actionMap.action(for: gesture), points: points)`.
+  5. `encodedJSON()`: `let encoder = JSONEncoder(); encoder.outputFormatting = [.prettyPrinted, .sortedKeys]; return try encoder.encode(self)`. Keine Zeilenumbrüche anhängen (Dateien enden mit `}` ohne `\n`).
+  6. `decoded(from:)`: `try JSONDecoder().decode(GestureFixture.self, from: data)`.
+  7. Kein eigenes `encode(to:)` schreiben; die synthetisierte Implementierung lässt `nil` weg.
+- **Änderungen in `FixtureTests.swift`:**
+  1. `PathFixture` (Zeilen 5-11) löschen.
+  2. `Fixtures.load` gibt `GestureFixture` zurück und nutzt `GestureFixture.decoded(from: data)`.
+  3. Neue Hilfsfunktion `static func data(_ name: String) throws -> Data` (liest die Datei); `load` nutzt sie.
+  4. Neuer Test in `FixtureTests`:
+
+```swift
+/// Guards the shared format: re-encoding a committed fixture reproduces its bytes exactly.
+@Test(arguments: Fixtures.names)
+func reencodingMatchesCommittedBytes(name: String) throws {
+    let data = try Fixtures.data(name)
+    let fixture = try GestureFixture.decoded(from: data)
+    #expect(try fixture.encodedJSON() == data)
+}
+```
+
+  5. Doc-Kommentar über `Fixtures` bzw. dem ehemaligen `PathFixture` sinngemäß erhalten: „JSON fixtures (synthetic or recorded) are decoded as `GestureFixture`.“
+- **Randfälle:** leere Eingabe → `[]`; NaN/∞ → Punkt verworfen (JSONEncoder würde sonst werfen); leicht fallende Zeitstempel → 0; Koordinaten nahe 0 → nie `-0`.
+- **Konkrete Test-Spezifikation** (`GestureFixtureTests.swift`, `@Suite("Gesture fixture") struct GestureFixtureTests`):
+  1. `anonymizedMovesBoundingBoxMinimumToOrigin`: `[(500, 800, 0), (700, 600, 0.008)]` → `[(0, 200, 0), (200, 0, 0.008)]`.
+  2. `anonymizedMakesTimestampsRelativeToFirstPoint`: Zeitstempel `12345.678, 12345.686, 12345.694` → `0, 0.008, 0.016`.
+  3. `anonymizedRoundsCoordinatesToTwoAndTimestampsToThreePlaces`: `(10.123456, 20.987654, 1.0)`, `(0, 0, 1.0123456)` → `(10.12, 20.99, 0)`, `(0, 0, 0.012)`.
+  4. `anonymizedDropsNonFinitePoints`: Eingabe mit `.nan` in x und `.infinity` in y → nur die endlichen Punkte bleiben.
+  5. `anonymizedNeverProducesNegativeZero`: zweiter Zeitstempel kleiner als der erste → `0`; `#expect(p.timestamp.sign == .plus)`; kodiertes JSON enthält nicht `"-0"`.
+  6. `anonymizedEmptyInputGivesEmptyOutput`.
+  7. `recordedInitPrefillsExpectedAndAction`: Strich hoch-dann-links (z. B. Wegpunkte `(3300, 2300) → (3300, 2150) → (3150, 2150)`, 30 Punkte je Bein, 8 ms) → `expected == [.up, .left]`, `expectedAction == .undo`.
+  8. `recordedInitOmitsNilExpectedAction`: Strich nach rechts → `expectedAction == nil`; `String(decoding: try f.encodedJSON(), as: UTF8.self)` enthält nicht `expectedAction`.
+  9. `recordedFixtureIsSelfConsistent`: `GestureRecognizer.recognize(f.points).directions == f.expected`.
+  10. `encodeDecodeRoundTrip`: `GestureFixture.decoded(from: f.encodedJSON()) == f`.
+  - Plus `reencodingMatchesCommittedBytes` (15 Fälle) in `FixtureTests.swift`.
+- **Verifikationsbefehl:** `cd /Users/paul/projects/Gesto/GestoCore && swift build && swift test`
+- **Commit:** `Add GestureFixture as shared fixture format (#8)`
+- **Akzeptanzkriterien:**
+  - [ ] Schnittstelle entspricht exakt der Signatur
+  - [ ] Alle Testfälle existieren und sind grün, inklusive Byte-Identität für alle 15 Fixtures
+  - [ ] Keine Warnungen; `PlatformPurityTests` grün
+
+### Task 2: `FixtureFileNaming`
+
+- **Zweck & Ziel:** Liefert fortlaufende, kollisionsfreie Dateinamen für exportierte Aufnahmen.
+- **Betroffene Dateien:**
+  - Erstellen: `GestoCore/Sources/GestoCore/FixtureFileNaming.swift`
+  - Testdatei: `GestoCore/Tests/GestoCoreTests/FixtureFileNamingTests.swift`
+- **Imports:** keine im Quelltext (kein Foundation nötig). Tests: `import Testing`, `@testable import GestoCore`.
 - **Exakte Schnittstelle:**
 
 ```swift
-/// Platform seam: executes a `GestureAction` in the frontmost app (macOS: a keyboard shortcut).
-@MainActor
-public protocol GestureActionPerformer: AnyObject {
-    /// Executes `action`. Called synchronously from the input hook, so it must return quickly;
-    /// implementations may defer the platform work. Actions the platform cannot perform are
-    /// ignored silently. Never throws.
-    func perform(_ action: GestureAction)
+/// File names (without extension) for exported recordings: recording_001, recording_002, ...
+public enum FixtureFileNaming {
+    public static let recordingPrefix = "recording_"
+
+    /// `count` new names continuing after the highest `recording_<digits>` in `existing`
+    /// (file names without extension). Never returns a name contained in `existing`.
+    /// Numbers are zero-padded to 3 digits and grow beyond 999.
+    public static func nextRecordingNames(count: Int, existing: Set<String>) -> [String]
 }
 ```
 
-- **Logik:** nur die Deklaration oben.
-- **Randfälle:** keine.
+- **Schritt-für-Schritt-Implementierungslogik:**
+  1. `guard count > 0 else { return [] }`.
+  2. `var highest = 0`. Für jeden Namen in `existing` mit `hasPrefix(recordingPrefix)`: `let suffix = name.dropFirst(recordingPrefix.count)`; nur wenn `!suffix.isEmpty && suffix.allSatisfy(\.isASCII) && suffix.allSatisfy(\.isNumber)`, dann `if let n = Int(suffix) { highest = max(highest, n) }`.
+  3. `var names: [String] = []; names.reserveCapacity(count); var next = highest + 1`.
+  4. Solange `names.count < count`: `let name = recordingPrefix + padded(next)`; `if !existing.contains(name) { names.append(name) }`; `next += 1`.
+  5. `private static func padded(_ n: Int) -> String { let digits = String(n); return String(repeating: "0", count: max(0, 3 - digits.count)) + digits }`.
+- **Randfälle:** `count <= 0` → `[]`; `recording_abc` und `recording_` ignoriert; Überlauf nicht relevant (max. 50 pro Export).
+- **Konkrete Test-Spezifikation** (`@Suite("Fixture file naming")`):
+  1. `emptyDirectoryStartsAtOne`: `count: 3, existing: []` → `["recording_001", "recording_002", "recording_003"]`.
+  2. `continuesAfterHighestRecording`: `{"recording_001", "recording_007"}`, `count: 1` → `["recording_008"]`.
+  3. `ignoresUnrelatedNames`: `{"right", "recording_abc", "recording_"}`, `count: 1` → `["recording_001"]`.
+  4. `growsBeyondThreeDigits`: `{"recording_999"}`, `count: 2` → `["recording_1000", "recording_1001"]`.
+  5. `zeroCountGivesNoNames`: `count: 0` und `count: -1` → `[]`.
 - **Verifikationsbefehl:** `cd /Users/paul/projects/Gesto/GestoCore && swift build && swift test`
-- **Commit:** `Add GestureActionPerformer seam (#7)`
+- **Commit:** `Add file naming for exported recordings (#8)`
 - **Akzeptanzkriterien:**
-  - [ ] Datei enthält exakt die Signatur oben
-  - [ ] `swift build` ohne Warnungen, alle Tests grün (inkl. `PlatformPurityTests`)
-
-### Task 2: Kürzeltabelle `ActionShortcut` und Test-Target `GestoMacTests`
-
-- **Zweck & Ziel:** Jede `GestureAction` hat ein macOS-Kürzel, getestet in einem neuen Test-Target.
-- **Betroffene Dateien:**
-  - Ändern: `GestoMac/project.yml`
-  - Erstellen: `GestoMac/Sources/GestoMac/ActionShortcut.swift`
-  - Testdatei: `GestoMac/Tests/GestoMacTests/ActionShortcutTests.swift`
-  - Regeneriert: `GestoMac/Gesto.xcodeproj/project.pbxproj`, `GestoMac/Gesto.xcodeproj/xcshareddata/xcschemes/Gesto.xcscheme`
-- **`project.yml`:**
-  1. Im Target `Gesto` (nach `settings:` des Targets, gleiche Einrückung wie `settings:`) hinzufügen:
-
-```yaml
-    scheme:
-      testTargets:
-        - GestoMacTests
-```
-
-  2. Unter `targets:` nach dem Target `Gesto` ein neues Target anlegen. In diesem Task nur `ActionShortcut.swift` als Quelle eintragen (der Resolver kommt in Task 3):
-
-```yaml
-  GestoMacTests:
-    type: bundle.unit-test
-    platform: macOS
-    # No host app: launching Gesto would start the event tap and the permission prompt.
-    # The tested sources are compiled directly into the bundle.
-    sources:
-      - path: Tests/GestoMacTests
-      - path: Sources/GestoMac/ActionShortcut.swift
-    dependencies:
-      - package: GestoCore
-    settings:
-      base:
-        GENERATE_INFOPLIST_FILE: YES
-        PRODUCT_BUNDLE_IDENTIFIER: com.paulp143.gesto.tests
-        ENABLE_HARDENED_RUNTIME: NO
-        CODE_SIGN_IDENTITY: "-"
-```
-
-- **Imports (`ActionShortcut.swift`):** `import Carbon.HIToolbox`, `import CoreGraphics`, `import GestoCore`.
-- **Imports (Test):** `import Carbon.HIToolbox`, `import CoreGraphics`, `import GestoCore`, `import Testing`. Kein `@testable import` (Quellen liegen im Bundle).
-- **Exakte Schnittstelle:** Name nicht `KeyboardShortcut` (kollidiert mit SwiftUI).
-
-```swift
-/// macOS keyboard shortcut of a `GestureAction`, identified by the character its key types
-/// while ⌘ is held, so it can be resolved on any keyboard layout before posting.
-struct ActionShortcut: Equatable {
-    /// UTF-16 code unit the key types with ⌘ held, e.g. "z" for both ⌘Z and ⌘⇧Z.
-    let character: UniChar
-    /// Virtual key code on the US ANSI layout. Used when no key of the current layout types
-    /// `character` (e.g. "[" on German).
-    let fallbackKeyCode: CGKeyCode
-    /// Shortcut modifiers. Only `.maskCommand` and `.maskShift` are used.
-    let modifiers: CGEventFlags
-
-    /// Shortcut for `action`, or `nil` if the action has no keyboard shortcut on macOS.
-    /// Exhaustive switch without `default`, so every new `GestureAction` needs an explicit decision.
-    static func shortcut(for action: GestureAction) -> ActionShortcut?
-}
-```
-
-- **Logik:** `switch action` ohne `default`, je Fall ein `ActionShortcut(...)`:
-
-| Fall | `character` | `fallbackKeyCode` | `modifiers` |
-|---|---|---|---|
-| `.back` | `UniChar(UInt8(ascii: "["))` | `CGKeyCode(kVK_ANSI_LeftBracket)` | `[.maskCommand]` |
-| `.undo` | `UniChar(UInt8(ascii: "z"))` | `CGKeyCode(kVK_ANSI_Z)` | `[.maskCommand]` |
-| `.redo` | `UniChar(UInt8(ascii: "z"))` | `CGKeyCode(kVK_ANSI_Z)` | `[.maskCommand, .maskShift]` |
-| `.closeWindow` | `UniChar(UInt8(ascii: "w"))` | `CGKeyCode(kVK_ANSI_W)` | `[.maskCommand]` |
-| `.openSettings` | `UniChar(UInt8(ascii: ","))` | `CGKeyCode(kVK_ANSI_Comma)` | `[.maskCommand]` |
-
-  Kein Neuladen, kein ⌘Q. Rückgabetyp bleibt optional für künftige Aktionen ohne Kürzel.
-- **Randfälle:** keine Laufzeitfehler möglich; neue Enum-Fälle erzwingen per Compiler eine Entscheidung.
-- **Test-Spezifikation** (`@Suite("ActionShortcut") struct ActionShortcutTests`), zuerst schreiben (RED):
-  1. `@Test(arguments:)` über die fünf Tabellenzeilen `(GestureAction, Character, Int, CGEventFlags)`: `shortcut(for:)` liefert genau diese Werte (Keycodes 33, 6, 6, 13, 43).
-  2. `everyActionHasAShortcut`: `GestureAction.allCases.allSatisfy { ActionShortcut.shortcut(for: $0) != nil }`.
-  3. `noShortcutUsesOptionControlOrFn`: kein Kürzel enthält `.maskAlternate`, `.maskControl`, `.maskSecondaryFn`.
-  4. `undoAndRedoDifferOnlyInShift`: gleiches Zeichen und gleicher Keycode; nur `redo` enthält `.maskShift`.
-- **Verifikationsbefehl:**
-
-```bash
-cd /Users/paul/projects/Gesto/GestoMac && xcodegen generate && xcodebuild -project Gesto.xcodeproj -scheme Gesto -configuration Debug -destination 'platform=macOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO test
-```
-
-  Falls das unsignierte Test-Bundle nicht lädt: Ursache im Log suchen und im Chat melden, nicht `CODE_SIGNING_ALLOWED=NO` stillschweigend entfernen.
-- **Commit:** `Map global actions to keyboard shortcuts (#7)`
-- **Akzeptanzkriterien:**
-  - [ ] Signatur und Tabelle exakt wie oben
-  - [ ] 4 Testfälle existieren und sind grün
-  - [ ] App-Build und Test-Lauf ohne Warnungen
-
-### Task 3: `KeyboardLayoutResolver`
-
-- **Zweck & Ziel:** Für ein Zeichen die Taste finden, die es mit gedrücktem ⌘ im aktuellen Layout tippt; sonst Fallback.
-- **Betroffene Dateien:**
-  - Erstellen: `GestoMac/Sources/GestoMac/KeyboardLayoutResolver.swift`
-  - Ändern: `GestoMac/project.yml` (Quelle `- path: Sources/GestoMac/KeyboardLayoutResolver.swift` im Target `GestoMacTests` ergänzen)
-  - Testdatei: `GestoMac/Tests/GestoMacTests/KeyboardLayoutResolverTests.swift`
-- **Imports:** `import Carbon.HIToolbox`, `import CoreGraphics`. Test zusätzlich `import GestoCore`, `import Testing`.
-- **Exakte Schnittstelle und Implementierung:**
-
-```swift
-/// Resolves the virtual key code that types a character on a keyboard layout. Runs only when a
-/// gesture fires, never on mouse events.
-enum KeyboardLayoutResolver {
-    /// Lowest key code in 0..<128 whose key types exactly `character` while ⌘ is held on the
-    /// layout in `layoutData` ('uchr' data). `nil` if no key does or the data is empty.
-    static func keyCode(for character: UniChar, in layoutData: CFData, keyboardType: UInt32) -> CGKeyCode? {
-        guard CFDataGetLength(layoutData) > 0, let bytes = CFDataGetBytePtr(layoutData) else { return nil }
-        let layout = UnsafeRawPointer(bytes).assumingMemoryBound(to: UCKeyboardLayout.self)
-        // ⌘ held: some layouts (e.g. Russian) switch to Latin letters only with Command.
-        let modifierState = UInt32((cmdKey >> 8) & 0xFF)
-        var buffer = [UniChar](repeating: 0, count: 4)
-        var length = 0
-        for code in 0..<128 {
-            var deadKeyState: UInt32 = 0
-            let status = UCKeyTranslate(
-                layout,
-                UInt16(code),
-                UInt16(kUCKeyActionDown),
-                modifierState,
-                keyboardType,
-                OptionBits(kUCKeyTranslateNoDeadKeysMask),
-                &deadKeyState,
-                buffer.count,
-                &length,
-                &buffer
-            )
-            if status == noErr, length == 1, buffer[0] == character {
-                return CGKeyCode(code)
-            }
-        }
-        return nil
-    }
-
-    /// Key code for `shortcut`: the first match in `layouts` (in order), otherwise
-    /// `shortcut.fallbackKeyCode`. Never fails.
-    static func keyCode(for shortcut: ActionShortcut, in layouts: [CFData], keyboardType: UInt32) -> CGKeyCode {
-        for layout in layouts {
-            if let code = keyCode(for: shortcut.character, in: layout, keyboardType: keyboardType) {
-                return code
-            }
-        }
-        return shortcut.fallbackKeyCode
-    }
-
-    /// 'uchr' data of the current keyboard layout, then of the current ASCII-capable layout.
-    /// Entries without layout data are skipped; may be empty. Main actor only (Text Input Sources).
-    @MainActor static func currentLayouts() -> [CFData] {
-        let sources = [
-            TISCopyCurrentKeyboardLayoutInputSource(),
-            TISCopyCurrentASCIICapableKeyboardLayoutInputSource(),
-        ]
-        return sources.compactMap { unmanaged -> CFData? in
-            guard let source = unmanaged?.takeRetainedValue(),
-                  let pointer = TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData)
-            else { return nil }
-            // Strong reference keeps the data alive after `source` is released.
-            return Unmanaged<CFData>.fromOpaque(pointer).takeUnretainedValue()
-        }
-    }
-
-    /// Hardware keyboard type for `UCKeyTranslate`.
-    static var currentKeyboardType: UInt32 { UInt32(LMGetKbdType()) }
-}
-```
-
-  Wichtig: `kUCKeyTranslateNoDeadKeysMask` (Maske), nicht `...Bit`. Falls der Compiler bei einer Zeile einen Typfehler meldet, den Typ an der Stelle konvertieren, nicht die Logik ändern.
-- **Randfälle:** leere Layoutdaten → `nil`; Zeichen auf keiner Taste → `nil` → Fallback; keine Layouts → Fallback.
-- **Test-Spezifikation** (`@MainActor @Suite("KeyboardLayoutResolver") struct KeyboardLayoutResolverTests`), zuerst schreiben (RED). Hilfsfunktion:
-
-```swift
-private func layout(_ id: String) throws -> CFData {
-    let filter = [kTISPropertyInputSourceID as String: id] as CFDictionary
-    let list = try #require(TISCreateInputSourceList(filter, true)?.takeRetainedValue())
-    try #require(CFArrayGetCount(list) > 0)
-    let source = unsafeBitCast(CFArrayGetValueAtIndex(list, 0), to: TISInputSource.self)
-    let pointer = try #require(TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData))
-    return Unmanaged<CFData>.fromOpaque(pointer).takeUnretainedValue()
-}
-private func char(_ c: Unicode.Scalar) -> UniChar { UniChar(c.value) }
-private let keyboardType = KeyboardLayoutResolver.currentKeyboardType
-```
-
-  Testfälle:
-  1. `@Test(arguments:)` US-Layout `com.apple.keylayout.US`: z→6, w→13, ,→43, [→33.
-  2. `@Test(arguments:)` Deutsch `com.apple.keylayout.German`: z→16, w→13, ,→43, [→`nil`.
-  3. `russianLayoutUsesCommandState`: `com.apple.keylayout.Russian`, z→6.
-  4. `untypableCharacterReturnsNil`: U+2603 im US-Layout → `nil`.
-  5. `emptyLayoutDataReturnsNil`: `Data() as CFData` → `nil`.
-  6. `germanUndoResolvesToPhysicalZ`: `keyCode(for: ActionShortcut.shortcut(for: .undo)!, in: [German], ...)` → 16. (Statt `!` `try #require(...)` verwenden.)
-  7. `germanBackFallsBackToUSKeyCode`: back, `[German]` → 33.
-  8. `secondLayoutIsUsedWhenFirstHasNoMatch`: back, `[German, US]` → 33.
-  9. `noLayoutsUseFallback`: closeWindow, `[]` → 13.
-  10. `currentLayoutsIsNotEmpty`: `KeyboardLayoutResolver.currentLayouts()` liefert mindestens einen Eintrag.
-- **Verifikationsbefehl:** wie Task 2 (`xcodegen generate && xcodebuild ... test`).
-- **Commit:** `Resolve shortcut key codes for the current keyboard layout (#7)`
-- **Akzeptanzkriterien:**
-  - [ ] Signaturen exakt wie oben
-  - [ ] 10 Testfälle existieren und sind grün
+  - [ ] Signatur exakt
+  - [ ] 5 Tests grün
   - [ ] Keine Warnungen
 
-### Task 4: Kürzel posten und im `AppDelegate` verdrahten
+### Task 3: `StrokeRecorder`
 
-- **Zweck & Ziel:** Eine erkannte Geste sendet ihr Kürzel an die aktive App.
+- **Zweck & Ziel:** Sammelt die rohen Punkte von Trigger-Strichen, die als Geste oder Überlauf enden, mit festen Speichergrenzen.
 - **Betroffene Dateien:**
-  - Ändern: `GestoMac/Sources/GestoMac/CGEventBridge.swift`
-  - Erstellen: `GestoMac/Sources/GestoMac/MacShortcutActionPerformer.swift`
-  - Ändern: `GestoMac/Sources/GestoMac/AppDelegate.swift`
-  - Testdatei: keine (Seiteneffekt; manuelle Prüfung in Abschnitt 3)
-- **`CGEventBridge.swift`:**
-  1. Doc-Kommentar von `syntheticEventMarker` (Zeile 8–9) ändern zu: `/// Value written to `.eventSourceUserData` of every synthetic mouse and key event Gesto posts`, zweite Zeile unverändert lassen.
-  2. Neue Funktion im Enum ergänzen:
+  - Erstellen: `GestoCore/Sources/GestoCore/StrokeRecorder.swift`
+  - Testdatei: `GestoCore/Tests/GestoCoreTests/StrokeRecorderTests.swift`
+- **Imports:** keine im Quelltext. Tests: `import Testing`, `@testable import GestoCore`.
+- **Exakte Schnittstelle:**
 
 ```swift
-    /// Posts a marked key-down and key-up for `keyCode` carrying exactly `flags`. Creates both
-    /// events before posting either, so a key is never left pressed. Posts no separate modifier
-    /// events, so the system modifier state is never changed.
-    static func postKeystroke(keyCode: CGKeyCode, flags: CGEventFlags) {
-        guard let down = CGEvent(keyboardEventSource: nil, virtualKey: keyCode, keyDown: true),
-              let up = CGEvent(keyboardEventSource: nil, virtualKey: keyCode, keyDown: false)
-        else {
-            logger.error("Could not create synthetic key event")
-            return
-        }
-        for event in [down, up] {
-            event.flags = flags
-            event.setIntegerValueField(.eventSourceUserData, value: syntheticEventMarker)
-        }
-        down.post(tap: .cghidEventTap)
-        up.post(tap: .cghidEventTap)
-    }
-```
+/// Collects the raw points of trigger strokes for fixture export (issue #8).
+///
+/// Fed with every pointer event and the `StrokeDecision` that `StrokeTracker` returned for it.
+/// Records only strokes whose up decision is `.deliver` or `.suppress` (overflow); clicks and
+/// pass-through events are ignored. Appending does not allocate (buffer reserved once);
+/// committing allocates once per stroke.
+public struct StrokeRecorder: Sendable {
+    /// Memory bounds of a recording.
+    public struct Limits: Sendable, Equatable {
+        /// Clamped to >= 1.
+        public let maximumStrokes: Int
+        /// Clamped to >= 2.
+        public let maximumPointsPerStroke: Int
 
-- **`MacShortcutActionPerformer.swift`:**
+        public init(maximumStrokes: Int = 50, maximumPointsPerStroke: Int = 4096)
 
-```swift
-import GestoCore
-import os
-
-/// macOS `GestureActionPerformer`: sends the action's keyboard shortcut to the frontmost app.
-@MainActor
-final class MacShortcutActionPerformer: GestureActionPerformer {
-    private static let logger = Logger(subsystem: "com.paulp143.gesto", category: "action")
-
-    func perform(_ action: GestureAction) {
-        guard let shortcut = ActionShortcut.shortcut(for: action) else {
-            Self.logger.debug("No shortcut for \(action.rawValue, privacy: .private)")
-            return
-        }
-        // Deferred so the event-tap callback returns first and the mouse-up is handled
-        // before the shortcut arrives. The task inherits the main actor.
-        Task { Self.post(shortcut) }
+        public static let `default` = Limits()
     }
 
-    private static func post(_ shortcut: ActionShortcut) {
-        let keyCode = KeyboardLayoutResolver.keyCode(
-            for: shortcut,
-            in: KeyboardLayoutResolver.currentLayouts(),
-            keyboardType: KeyboardLayoutResolver.currentKeyboardType
-        )
-        CGEventBridge.postKeystroke(keyCode: keyCode, flags: shortcut.modifiers)
-    }
+    public let limits: Limits
+    /// Committed strokes with raw screen points. Never longer than `limits.maximumStrokes`.
+    public private(set) var strokes: [[GesturePoint]]
+    /// `true` between an accepted trigger down and the matching up or `cancelStroke()`.
+    public private(set) var isStrokeActive: Bool
+
+    /// Points of the active stroke. Capacity reserved once in `init`.
+    private var current: [GesturePoint]
+    /// `true` once the active stroke hit `maximumPointsPerStroke`; it is then discarded on up.
+    private var currentExceededLimit: Bool
+
+    public init(limits: Limits = .default)
+
+    public var strokeCount: Int { strokes.count }
+    public var isFull: Bool { strokes.count >= limits.maximumStrokes }
+
+    /// Feeds one event and its decision. Returns `true` only when this event committed a stroke.
+    @discardableResult
+    public mutating func observe(_ event: PointerEvent, decision: StrokeDecision) -> Bool
+
+    /// Discards the active stroke. Call wherever `StrokeTracker.cancel()` is called.
+    public mutating func cancelStroke()
 }
 ```
 
-- **`AppDelegate.swift`, `applicationDidFinishLaunching`:** Vor `let source = ...` einfügen:
+- **Schritt-für-Schritt-Implementierungslogik:**
+  1. `Limits.init`: `self.maximumStrokes = max(1, maximumStrokes)`, `self.maximumPointsPerStroke = max(2, maximumPointsPerStroke)`.
+  2. `init(limits:)`: `strokes = []`, `strokes.reserveCapacity(limits.maximumStrokes)`, `current = []`, `current.reserveCapacity(limits.maximumPointsPerStroke)`, `isStrokeActive = false`, `currentExceededLimit = false`.
+  3. `observe` – `switch event.phase`:
+     - `.down`: `guard case .suppress = decision else { return false }` (andere Tasten dürfen einen aktiven Strich nicht stören). `if isFull { isStrokeActive = false; return false }`. Sonst `current.removeAll(keepingCapacity: true)`, `currentExceededLimit = false`, `isStrokeActive = true`, `append(event.point)`, `return false`.
+     - `.dragged`: `if isStrokeActive, case .suppress = decision { append(event.point) }`; `return false`.
+     - `.up`: `guard isStrokeActive else { return false }`; `isStrokeActive = false`. `switch decision`: bei `.deliver` und `.suppress`: `append(event.point)`; `defer { current.removeAll(keepingCapacity: true) }`; `guard !currentExceededLimit, current.count >= 2 else { return false }`; `strokes.append(Array(current))`; `return true`. `default`: `current.removeAll(keepingCapacity: true)`; `return false`.
+  4. `private mutating func append(_ point: GesturePoint)`: `guard point.x.isFinite, point.y.isFinite, point.timestamp.isFinite else { return }`; `guard current.count < limits.maximumPointsPerStroke else { currentExceededLimit = true; return }`; `current.append(point)`.
+  5. `cancelStroke()`: `current.removeAll(keepingCapacity: true)`, `currentExceededLimit = false`, `isStrokeActive = false`.
+  6. Entscheidungen immer per `switch`/`if case` prüfen, nie mit `==` (vergleicht sonst `Gesture`-Arrays).
+  7. `strokes.append(Array(current))` kopiert explizit, damit `current` eindeutig besessen bleibt und seine Kapazität behält.
+- **Randfälle:** Down nach verlorenem Up startet neu (Puffer geleert); NaN-Punkte übersprungen; Up ohne aktiven Strich ignoriert; voller Recorder ignoriert neue Downs.
+- **Konkrete Test-Spezifikation** (`@Suite("Stroke recorder")`). Private Helfer `event(...)` und `stroke(_:steps:)` aus `StrokeTrackerTests.swift:4-30` kopieren. Zusätzlich:
 
 ```swift
-        let performer: any GestureActionPerformer = MacShortcutActionPerformer()
+/// Feeds `events` through a real tracker and the recorder; returns how many commits happened.
+@discardableResult
+private func feed(_ events: [PointerEvent], tracker: inout StrokeTracker, recorder: inout StrokeRecorder) -> Int
 ```
 
-  Closure ersetzen durch:
+  1. `recordsDeliveredStrokeWithAllRawPoints`: `stroke([(100, 100), (300, 100)])` (11 Events) → 1 Strich mit 11 Punkten, Punkte gleich den Eingabepunkten.
+  2. `recordsOverflowedStroke`: Zickzack mit > `maximumDirections` Richtungswechseln (z. B. 10 Wegpunkte rechts/links im Abstand 60 px) → Up-Entscheidung `.suppress`, 1 Strich.
+  3. `ignoresClick`: Down und Up am selben Punkt → `.replayClick`, 0 Striche, `isStrokeActive == false`.
+  4. `ignoresPassThroughEvents`: Primärtasten-Strich (`button: .primary`) und sekundäre Drags ohne Down → 0 Striche.
+  5. `downDuringActiveStrokeRestartsStroke`: Down, Drags, erneutes Down an anderer Stelle, dann vollständiger Strich nach rechts → 1 Strich, dessen erster Punkt das zweite Down ist.
+  6. `cancelStrokeDiscardsActiveStroke`: Down, Drags, `cancelStroke()` + `tracker.cancel()`, dann Up → 0 Striche.
+  7. `stopsAtMaximumStrokes`: `Limits(maximumStrokes: 2)`, drei Striche → 2 Striche, `isFull == true`.
+  8. `discardsStrokeExceedingPointLimit`: `Limits(maximumPointsPerStroke: 5)`, Strich mit 11 Punkten → 0 Striche; danach Strich mit 5 Punkten (`steps: 4`, ein Bein von 200 px) → 1 Strich.
+  9. `observeReturnsTrueOnlyOnCommit`: `feed` liefert 1 für einen Gesten-Strich, 0 für einen Klick.
+  10. `limitsAreClamped`: `Limits(maximumStrokes: 0, maximumPointsPerStroke: 1)` → `1` und `2`.
+  11. `defaultLimits`: `Limits.default` → `50` und `4096`.
+- **Verifikationsbefehl:** `cd /Users/paul/projects/Gesto/GestoCore && swift build && swift test`
+- **Commit:** `Add StrokeRecorder for fixture recording (#8)`
+- **Akzeptanzkriterien:**
+  - [ ] Signatur exakt
+  - [ ] 11 Tests grün
+  - [ ] Keine Warnungen
+
+### Task 4: `FixtureDirectoryWriter` (macOS)
+
+- **Zweck & Ziel:** Schreibt aufgenommene Striche als anonymisierte Fixture-Dateien in einen Ordner, ohne bestehende Dateien zu überschreiben.
+- **Betroffene Dateien:**
+  - Erstellen: `GestoMac/Sources/GestoMac/FixtureDirectoryWriter.swift` (ganze Datei in `#if DEBUG … #endif`)
+  - Ändern: `GestoMac/project.yml` (Test-Target-Quellen)
+  - Testdatei: `GestoMac/Tests/GestoMacTests/FixtureDirectoryWriterTests.swift` (ganze Datei in `#if DEBUG … #endif`)
+- **Imports:** `import Foundation`, `import GestoCore`. Tests: `import Foundation`, `import GestoCore`, `import Testing`, `@testable import Gesto` **nicht** verwenden (kein Host); die Quelldatei wird direkt in das Test-Bundle kompiliert, Vorbild `ActionShortcutTests.swift`.
+- **Exakte Schnittstelle:**
 
 ```swift
-        let source = MacGestureEventTap { gesture in
-            // Unknown gestures produce no output. Only symbols and action names are logged,
-            // never coordinates.
-            let action = ActionMap.globalDefaults.action(for: gesture)
-            Self.logger.info("Gesture \(gesture.description, privacy: .private) -> \(action?.rawValue ?? "none", privacy: .private)")
-            guard let action else { return }
-            performer.perform(action)
+#if DEBUG
+import Foundation
+import GestoCore
+
+/// Failure while exporting recordings. `writtenFiles` lists files written before the failure;
+/// they are kept, nothing is deleted.
+struct FixtureExportError: Error {
+    let writtenFiles: [URL]
+    let underlying: any Error
+}
+
+/// Writes recorded strokes as anonymized fixture JSON files, one file per stroke (issue #8).
+enum FixtureDirectoryWriter {
+    /// Lists `*.json` in `directory`, picks names via `FixtureFileNaming`, encodes each stroke
+    /// with `GestureFixture(name:recordedPoints:)` and writes it with `.withoutOverwriting`.
+    /// Stops at the first failure. Returns the written URLs in stroke order.
+    static func write(
+        _ strokes: [[GesturePoint]],
+        to directory: URL,
+        configuration: RecognizerConfiguration = .default,
+        actionMap: ActionMap = .globalDefaults
+    ) throws(FixtureExportError) -> [URL]
+}
+#endif
+```
+
+- **Schritt-für-Schritt-Implementierungslogik:**
+  1. `let existing: Set<String>`: `do { try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil).filter { $0.pathExtension == "json" }.map { $0.deletingPathExtension().lastPathComponent } } catch { throw FixtureExportError(writtenFiles: [], underlying: error) }` → in `Set`.
+  2. `let names = FixtureFileNaming.nextRecordingNames(count: strokes.count, existing: existing)`.
+  3. `var written: [URL] = []; written.reserveCapacity(strokes.count)`.
+  4. Für `(stroke, name)` in `zip(strokes, names)`: `let url = directory.appendingPathComponent(name).appendingPathExtension("json")`; `do { let fixture = GestureFixture(name: name, recordedPoints: stroke, configuration: configuration, actionMap: actionMap); try fixture.encodedJSON().write(to: url, options: .withoutOverwriting); written.append(url) } catch { throw FixtureExportError(writtenFiles: written, underlying: error) }`.
+  5. `return written`.
+- **`project.yml`:** unter `GestoMacTests.sources` ergänzen: `- path: Sources/GestoMac/FixtureDirectoryWriter.swift`. Danach `xcodegen generate`.
+- **Randfälle:** fehlender Ordner → Fehler mit `writtenFiles == []`; vorhandene Datei gleichen Namens (Race) → Fehler statt Überschreiben; leere `strokes` → `[]`, keine Datei.
+- **Konkrete Test-Spezifikation** (`@Suite("Fixture directory writer")`). Temp-Ordner je Test: `FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)`, anlegen, im `defer` löschen. Strich-Helfer: Rechts-Strich mit Offset (2000, 1500), 30 Punkte, 8 ms, Zeitstempel ab 5000.
+  1. `writesOneFilePerStroke`: 2 Striche → `recording_001.json`, `recording_002.json` existieren, Rückgabe in dieser Reihenfolge.
+  2. `writtenFileIsAnonymizedFixture`: Datei dekodiert per `GestureFixture.decoded`; `name == "recording_001"`; `min x == 0`, `min y == 0`; erster Zeitstempel `0`; `expected == [.right]`.
+  3. `neverOverwritesExistingFiles`: vorher `recording_001.json` mit Bytes `"keep"` anlegen → nach Export unverändert, neue Datei ist `recording_002.json`.
+  4. `missingDirectoryThrowsWithNoWrittenFiles`: nicht existierender Pfad → `#expect(throws: FixtureExportError.self)`; per `do/catch` prüfen, dass `writtenFiles.isEmpty`.
+  5. `emptyStrokesWriteNothing`: `[]` → Rückgabe leer, Ordner leer.
+- **Verifikationsbefehl:** `cd /Users/paul/projects/Gesto/GestoMac && xcodegen generate && XB build && XB test`
+- **Commit:** `Add fixture directory writer for recordings (#8)` (inkl. regeneriertem `Gesto.xcodeproj`)
+- **Akzeptanzkriterien:**
+  - [ ] Signatur exakt, Datei komplett in `#if DEBUG`
+  - [ ] 5 Tests grün, bestehende App-Tests grün
+  - [ ] Keine Warnungen
+
+### Task 5: Aufnahme-Hook in `MacGestureEventTap`
+
+- **Zweck & Ziel:** Der Event-Tap füttert während einer Aufnahme den `StrokeRecorder` und unterdrückt Aktionen; ohne Aufnahme bleibt der Hot Path unverändert.
+- **Betroffene Dateien:**
+  - Ändern: `GestoMac/Sources/GestoMac/MacGestureEventTap.swift`
+  - Ändern: `GestoMac/project.yml` (Test-Target-Quellen: `Sources/GestoMac/MacGestureEventTap.swift`, `Sources/GestoMac/CGEventBridge.swift`)
+  - Testdatei: `GestoMac/Tests/GestoMacTests/MacGestureEventTapRecordingTests.swift` (ganze Datei in `#if DEBUG`)
+- **Imports:** unverändert (`CoreGraphics`, `GestoCore`, `os`). Tests: `import GestoCore`, `import Testing`.
+- **Exakte Schnittstellen (neu, im Klassenkörper):**
+
+```swift
+#if DEBUG
+/// Active fixture recording (issue #8). `nil` when not recording, which is the only cost on
+/// the hot path in Debug builds.
+private var recorder: StrokeRecorder?
+/// Called once per committed stroke while recording.
+private var onRecordingProgress: (@MainActor (_ strokeCount: Int, _ isFull: Bool) -> Void)?
+
+/// `true` while a fixture recording runs.
+var isRecording: Bool { recorder != nil }
+
+/// Starts recording trigger strokes. While recording, recognized gestures do not call
+/// `onGesture`; click replay is unaffected. `onProgress` fires once per committed stroke.
+/// No-op while already recording.
+func startRecording(
+    limits: StrokeRecorder.Limits = .default,
+    onProgress: @escaping @MainActor (_ strokeCount: Int, _ isFull: Bool) -> Void
+)
+
+/// Ends the recording and returns the committed strokes (raw screen points, never logged).
+/// Returns `[]` when not recording.
+func stopRecording() -> [[GesturePoint]]
+#endif
+```
+
+- **Schritt-für-Schritt-Implementierungslogik:**
+  1. Properties und Methoden oben in einem `#if DEBUG`-Block nach `retainedSelf` (Zeile 20) einfügen.
+  2. `startRecording`: `guard recorder == nil else { return }`; `recorder = StrokeRecorder(limits: limits)`; `onRecordingProgress = onProgress`.
+  3. `stopRecording`: `let strokes = recorder?.strokes ?? []`; `recorder = nil`; `onRecordingProgress = nil`; `return strokes`.
+  4. `process(_:)` ersetzen durch:
+
+```swift
+func process(_ event: PointerEvent) -> StrokeDecision {
+    let decision = tracker.handle(event)
+    #if DEBUG
+    if recorder != nil {
+        record(event, decision: decision)
+        // While recording, gestures are captured but never trigger actions (issue #8).
+        return decision
+    }
+    #endif
+    if case .deliver(let gesture) = decision {
+        onGesture(gesture)
+    }
+    return decision
+}
+
+#if DEBUG
+/// Feeds the recorder and reports progress once per committed stroke.
+private func record(_ event: PointerEvent, decision: StrokeDecision) {
+    guard recorder?.observe(event, decision: decision) == true, let recorder else { return }
+    onRecordingProgress?(recorder.strokeCount, recorder.isFull)
+}
+#endif
+```
+
+  5. Doc-Kommentar von `process` (Zeilen 77-78) ergänzen: „In Debug builds, delivery is skipped while a fixture recording runs.“ Bestehenden Text nicht kürzen.
+  6. In `stop()` direkt nach `tracker.cancel()` und in `recoverFromDisabledTap` direkt nach `tracker.cancel()`: `#if DEBUG` / `recorder?.cancelStroke()` / `#endif`.
+  7. `project.yml`: unter `GestoMacTests.sources` `Sources/GestoMac/MacGestureEventTap.swift` und `Sources/GestoMac/CGEventBridge.swift` ergänzen; `xcodegen generate`.
+- **Randfälle:** `stop()` ohne laufenden Tap kehrt früh zurück (Zeile 64) – der Recorder bleibt dann unberührt, das ist korrekt. `start()` wird in Tests nie aufgerufen (kein Event-Tap, keine Berechtigung).
+- **Konkrete Test-Spezifikation** (`@MainActor @Suite("Event tap recording")`). Tap: `MacGestureEventTap { gesture in delivered.append(gesture) }` mit einer lokalen `final class GestureLog { var gestures: [Gesture] = [] }` (`@MainActor`). Events über eigenen `stroke(_:)`-Helfer (wie in Task 3) erzeugen und mit `tap.process(_:)` füttern.
+  1. `deliversGestureWhenNotRecording`: Rechts-Strich → 1 Geste geliefert.
+  2. `doesNotDeliverGestureWhileRecording`: `startRecording` mit Fortschritts-Log; Rechts-Strich → 0 Gesten, Fortschritt `[(1, false)]`, Up-Entscheidung ist `.deliver`.
+  3. `returnsReplayClickWhileRecording`: Klick (Down/Up am selben Punkt) → Up liefert `.replayClick`, Fortschritt leer.
+  4. `stopRecordingReturnsStrokesAndRestoresDelivery`: aufnehmen, Strich, `stopRecording()` → 1 Strich, `isRecording == false`; weiterer Strich → 1 Geste geliefert.
+  5. `disabledTapDiscardsRecordedStroke`: Down und Drags, `recoverFromDisabledTap(timedOut: true)`, Up → `stopRecording()` gibt `[]`.
+- **Verifikationsbefehl:** `cd /Users/paul/projects/Gesto/GestoMac && xcodegen generate && XB build && XB test`
+- **Commit:** `Record strokes in the event tap without triggering actions (#8)`
+- **Akzeptanzkriterien:**
+  - [ ] Signaturen exakt, Aufnahmecode nur in `#if DEBUG`
+  - [ ] 5 Tests grün, bestehende Tests grün
+  - [ ] Keine Warnungen, keine Logs im Hot Path
+
+### Task 6: Controller, Menü und Verdrahtung
+
+- **Zweck & Ziel:** Der Nutzer startet und stoppt die Aufnahme im Statusmenü; beim Stopp wählt er einen Ordner und bekommt die Dateien im Finder gezeigt.
+- **Betroffene Dateien:**
+  - Erstellen: `GestoMac/Sources/GestoMac/StrokeRecordingController.swift` (ganze Datei `#if DEBUG`)
+  - Ändern: `GestoMac/Sources/GestoMac/StatusMenu.swift`, `GestoMac/Sources/GestoMac/AppDelegate.swift`, `GestoMac/Sources/GestoMac/GestoApp.swift`
+  - Testdatei: keine (AppKit-Panel und Menü; manuelle Prüfung in Task 8)
+- **Imports:** Controller: `import AppKit`, `import GestoCore`, `import Observation`, `import os`.
+- **Exakte Schnittstelle Controller:**
+
+```swift
+#if DEBUG
+import AppKit
+import GestoCore
+import Observation
+import os
+
+/// Debug-only owner of the fixture recording (issue #8): start, stop, folder choice, export.
+@MainActor
+@Observable
+final class StrokeRecordingController {
+    private(set) var isRecording = false
+    private(set) var recordedStrokeCount = 0
+    private(set) var isFull = false
+
+    @ObservationIgnored private var tap: MacGestureEventTap?
+    private static let logger = Logger(subsystem: "com.paulp143.gesto", category: "recording")
+
+    /// Menu binding target: setting `true` starts, setting `false` stops and exports.
+    var isRecordingRequested: Bool {
+        get { isRecording }
+        set { newValue ? startRecording() : stopRecording() }
+    }
+
+    /// Connects the event tap once it exists (after launch). Toggling before that is a no-op.
+    func attach(_ tap: MacGestureEventTap)
+
+    private func startRecording()
+    /// Stops the tap recording, resets the counters and, if strokes exist, schedules
+    /// `export(_:)` on the next main-actor turn so it runs after menu tracking ended.
+    private func stopRecording()
+    /// Activates the app, asks for a folder, writes on OK, discards on Cancel.
+    private func export(_ strokes: [[GesturePoint]])
+    private func presentFailure(_ error: FixtureExportError, total: Int)
+}
+#endif
+```
+
+- **Schritt-für-Schritt-Implementierungslogik Controller:**
+  1. `attach`: `self.tap = tap`.
+  2. `startRecording`: `guard !isRecording else { return }`; `guard let tap else { Self.logger.error("Recording requested before the event tap exists"); return }`; `recordedStrokeCount = 0`; `isFull = false`; `tap.startRecording { [weak self] count, full in self?.recordedStrokeCount = count; self?.isFull = full }`; `isRecording = true`; `Self.logger.info("Recording started")`.
+  3. `stopRecording`: `guard isRecording, let tap else { return }`; `let strokes = tap.stopRecording()`; `isRecording = false`; `recordedStrokeCount = 0`; `isFull = false`; `Self.logger.info("Recording stopped with \(strokes.count, privacy: .public) strokes")`; `guard !strokes.isEmpty else { return }`; `Task { @MainActor [weak self] in self?.export(strokes) }`.
+  4. `export`: `NSApp.activate()`; `let panel = NSOpenPanel()`; `canChooseFiles = false`, `canChooseDirectories = true`, `canCreateDirectories = true`, `allowsMultipleSelection = false`, `prompt = "Speichern"`, `message = "Ordner für \(strokes.count) aufgezeichnete Mausbahnen wählen"`; `guard panel.runModal() == .OK, let directory = panel.url else { Self.logger.info("Recording discarded"); return }`; `do { let urls = try FixtureDirectoryWriter.write(strokes, to: directory); Self.logger.info("Exported \(urls.count, privacy: .public) fixtures"); NSWorkspace.shared.activateFileViewerSelecting(urls) } catch { presentFailure(error, total: strokes.count) }` (typed throws: `error` ist `FixtureExportError`).
+  5. `presentFailure`: `Self.logger.error("Export failed after \(error.writtenFiles.count, privacy: .public) of \(total, privacy: .public) files")`; `let alert = NSAlert()`; `alert.alertStyle = .warning`; `alert.messageText = "Mausbahnen konnten nicht gespeichert werden"`; `alert.informativeText = "\(error.underlying.localizedDescription)\n\(error.writtenFiles.count) von \(total) Dateien wurden geschrieben."`; `alert.runModal()`.
+- **`StatusMenu.swift`:**
+  1. In `StatusMenuContent` zwischen `model` und `openSettings`: `#if DEBUG` / `let recording: StrokeRecordingController` / `#endif` (Trailing Closure in `GestoApp` bleibt gültig).
+  2. In `body` direkt vor dem letzten `Divider()` (vor „Beenden“):
+
+```swift
+#if DEBUG
+Divider()
+StrokeRecordingMenuSection(controller: recording, canStart: model.status == .running)
+#endif
+```
+
+  3. Neue View am Dateiende:
+
+```swift
+#if DEBUG
+/// Debug-only menu section for recording test fixtures (issue #8).
+struct StrokeRecordingMenuSection: View {
+    @Bindable var controller: StrokeRecordingController
+    /// Starting needs a running event tap; stopping is always possible.
+    let canStart: Bool
+
+    var body: some View {
+        Toggle("Mausbahnen aufzeichnen", isOn: $controller.isRecordingRequested)
+            .disabled(!canStart && !controller.isRecording)
+        if controller.isRecording {
+            Text(Self.countText(controller.recordedStrokeCount, isFull: controller.isFull))
         }
+    }
+
+    /// "1 Mausbahn aufgezeichnet", "3 Mausbahnen aufgezeichnet", plus " (Maximum erreicht)".
+    static func countText(_ count: Int, isFull: Bool) -> String {
+        let base = count == 1 ? "1 Mausbahn aufgezeichnet" : "\(count) Mausbahnen aufgezeichnet"
+        return isFull ? base + " (Maximum erreicht)" : base
+    }
+}
+#endif
 ```
 
-  Den lokalen `performer` capturen, nicht `self`.
-- **Randfälle:** `nil`-Aktion → kein Event; `nil`-Kürzel → Debug-Log; Event-Erzeugung schlägt fehl → Error-Log, nichts gepostet; ohne Berechtigung läuft der Tap nicht (#6). Der Tap hört nur Maus-Events, die geposteten Key-Events erreichen ihn nicht.
-- **Verifikationsbefehl:**
+- **`AppDelegate.swift`:**
+  1. Nach `let statusModel = GestureStatusModel()` (Zeile 11): `#if DEBUG` / `/// Debug-only fixture recording (issue #8). Created with the delegate so the menu can bind before launch.` / `let strokeRecording = StrokeRecordingController()` / `#endif`.
+  2. Direkt nach der Erzeugung von `source` (Zeilen 17-24): `#if DEBUG` / `strokeRecording.attach(source)` / `#endif`.
+- **`GestoApp.swift`:** `StatusMenuContent(...)`-Aufruf (Zeilen 9-11) einrahmen:
+
+```swift
+#if DEBUG
+StatusMenuContent(model: appDelegate.statusModel, recording: appDelegate.strokeRecording) {
+    appDelegate.openAccessibilitySettings()
+}
+#else
+StatusMenuContent(model: appDelegate.statusModel) {
+    appDelegate.openAccessibilitySettings()
+}
+#endif
+```
+
+- **Randfälle:** Toggle vor Launch-Ende → No-op mit Log; Status nicht `.running` → Start deaktiviert, Stopp weiter möglich; 0 Striche → kein Dialog; Abbrechen → verworfen; Schreibfehler → Alert, geschriebene Dateien bleiben.
+- **Verifikationsbefehle:**
 
 ```bash
-cd /Users/paul/projects/Gesto/GestoMac && xcodegen generate \
-  && xcodebuild -project Gesto.xcodeproj -scheme Gesto -configuration Debug -destination 'platform=macOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build \
-  && xcodebuild -project Gesto.xcodeproj -scheme Gesto -configuration Debug -destination 'platform=macOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO test \
-  && cd ../GestoCore && swift test
+cd /Users/paul/projects/Gesto/GestoMac
+xcodegen generate
+XB build && XB test
+xcodebuild -project Gesto.xcodeproj -scheme Gesto -configuration Release -destination 'platform=macOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+# Release-Beweis: beide Befehle müssen Exit 0 liefern
+! strings build/Build/Products/Release/Gesto.app/Contents/MacOS/Gesto | grep -q "Mausbahnen aufzeichnen"
+! nm build/Build/Products/Release/Gesto.app/Contents/MacOS/Gesto | grep -q StrokeRecordingController
 ```
 
-- **Commit:** `Send action shortcuts to the frontmost app (#7)`
+  Übrig gebliebene Core-Symbole (`StrokeRecorder`, `GestureFixture`) im Release sind zulässig.
+- **Commit:** `Add debug menu to record and export strokes (#8)`
 - **Akzeptanzkriterien:**
-  - [ ] Signaturen exakt wie oben
-  - [ ] Build, App-Tests und Core-Tests grün, keine Warnungen
+  - [ ] Debug- und Release-Build ohne Warnungen
+  - [ ] Release-Binary enthält weder Menütext noch Controller-Symbol
+  - [ ] Alle App- und Core-Tests grün
 
-### Task 5: App-Tests in CI und VS Code
+### Task 7: Doku
 
-- **Zweck & Ziel:** `GestoMacTests` laufen automatisch.
+- **Zweck & Ziel:** README, Produktdoku und Generator-Kommentar beschreiben die Aufnahme.
 - **Betroffene Dateien:**
-  - Ändern: `.github/workflows/ci.yml` (Job `app-macos`)
-  - Ändern: `.vscode/tasks.json`
-- **`ci.yml`:** Nach dem Schritt „Build app without signing“ ergänzen:
-
-```yaml
-      - name: Run app unit tests without signing
-        working-directory: GestoMac
-        run: |
-          xcodebuild -project Gesto.xcodeproj -scheme Gesto -configuration Debug \
-            -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO test
-```
-
-- **`tasks.json`:** Nach „GestoMac: build (no signing)“ ergänzen:
-
-```json
-    {
-      "label": "GestoMac: test (no signing)",
-      "type": "shell",
-      "command": "xcodebuild -project Gesto.xcodeproj -scheme Gesto -configuration Debug -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO test",
-      "options": { "cwd": "${workspaceFolder}/GestoMac" },
-      "group": "test",
-      "problemMatcher": "$gcc"
-    }
-```
-
-- **Verifikationsbefehl:** lokal `xcodebuild ... test` (wie Task 2), `python3 -m json.tool .vscode/tasks.json > /dev/null`. CI läuft nach dem Push.
-- **Commit:** `Run GestoMac unit tests in CI (#7)`
+  - Ändern: `README.md` (Englisch), `gesto_features.md` (Deutsch), `GestoCore/Scripts/generate_fixtures.swift` (nur Kopfkommentar Zeile 3)
+- **Schritt-für-Schritt:**
+  1. `README.md`: Absatz „Test paths live in … currently synthetic …“ samt Codeblock ersetzen durch einen Abschnitt „Test paths“: Fixtures liegen in `GestoCore/Tests/GestoCoreTests/Fixtures/`, synthetische werden mit dem bestehenden Befehl erzeugt (Codeblock behalten). Darunter Unterabschnitt „Recording real strokes (Debug builds only)“:
+     - Menüeintrag „Mausbahnen aufzeichnen“ im Statusmenü, nur in Debug-Builds, nur nach ausdrücklichem Start.
+     - Während der Aufnahme lösen Gesten keine Aktionen aus; Rechtsklicks funktionieren.
+     - Beim Ausschalten Ordner wählen; je Strich eine Datei `recording_NNN.json`; nichts wird überschrieben; Abbrechen verwirft die Aufnahme.
+     - Export ist lokal, ohne Netzwerk. Koordinaten relativ (Minimum 0, 0), Zeitstempel ab 0.
+     - Grenzen: 50 Striche, 4096 Punkte pro Strich.
+     - `expected`/`expectedAction` kommen aus dem Erkenner; bei Fehlerkennung von Hand korrigieren.
+     - Übernehmen: Dateien nach `Fixtures/` kopieren, Namen in `Fixtures.names` (`FixtureTests.swift`) ergänzen, `swift test`.
+  2. `gesto_features.md` unter Zeile 23 („Gestenerkennung testbar …“) Unterpunkt: „  - Aufzeichnung echter Mausbahnen nur in Debug-Builds: per Menü gestartet, lokal als JSON exportiert, ohne absolute Bildschirmkoordinaten (Issue #8).“
+  3. `generate_fixtures.swift` Zeile 3 ersetzen durch: `// Real recordings come from the Debug-only recorder in GestoMac (menu item "Mausbahnen aufzeichnen"); see README.`
+  4. `CLAUDE.md` **nicht** ändern (Zeile 25 „Geplant … `Tests/`“ ist nur ein Vorschlag an den Nutzer, siehe Abschnitt 4).
+- **Verifikationsbefehl:** `cd /Users/paul/projects/Gesto/GestoCore && swift build && swift test`
+- **Commit:** `Document stroke recording (#8)`
 - **Akzeptanzkriterien:**
-  - [ ] YAML und JSON gültig
-  - [ ] Lokaler Test-Lauf grün
+  - [ ] README Englisch, `gesto_features.md` Deutsch
+  - [ ] Tests weiter grün
 
-### Task 6: Doku
+### Task 8: Manuelle Prüfung auf echtem Mac
 
-- **Zweck & Ziel:** Entscheidungen und Kürzel sind dokumentiert.
-- **Betroffene Dateien:** `README.md` (Englisch), `gesto_features.md` (Deutsch), `CLAUDE.md` (Deutsch).
-- **`README.md`:**
-  1. Zeile „Default bindings“ ersetzen durch: `Default bindings (`ActionMap.globalDefaults`) and the shortcuts GestoMac sends to the frontmost app: ← back (⌘[), ↑← undo (⌘Z), ↑→ redo (⌘⇧Z), ↓→ close window (⌘W), ↑↓ open settings (⌘,). Unbound gestures do nothing.`
-  2. Darunter: `Shortcuts are resolved for the current keyboard layout, so ⌘Z hits the Z key on German (QWERTZ) keyboards too. Characters that the layout cannot type (e.g. "[" on German) fall back to the US key position.`
-  3. Im Entwicklungsabschnitt (bei den Build-Befehlen) den Test-Befehl aus Task 5 ergänzen.
-- **`gesto_features.md`:**
-  1. Zeile „App neu laden“ (Globale Gesten) ändern zu: `App neu laden: nicht global, kommt über App-Profile (z. B. VS Code)`.
-  2. Unter „Globale Gesten“ nach „Fenster schließen“ nichts ändern; ⌘W steht dort schon.
-  3. „**Klärung:**“ in „Offene Entscheidungen“ ersetzen durch:
-     `- **Globale Kernaktionen (entschieden, Issue #7):** Zurück ⌘[, Rückgängig ⌘Z, Wiederholen ⌘⇧Z, Fenster schließen ⌘W, Einstellungen ⌘,. Neuladen ist app-spezifisch und kommt über Profile. Offen bleibt „App schließen“ (⌘Q). ⌘[ auf deutscher Tastatur wird manuell geprüft.`
-- **`CLAUDE.md`, „Offene Entscheidungen“:** Punkt „Globale Aktionen …“ ersetzen durch:
-  `- **„App schließen“ (⌘Q)** als globale Aktion: ob und wie. Entschieden sind die Kernaktionen (⌘[, ⌘Z, ⌘⇧Z, ⌘W, ⌘,); Neuladen ist nicht global, sondern kommt über App-Profile.`
-- **Verifikationsbefehl:** geänderte Stellen lesen: `git diff README.md gesto_features.md CLAUDE.md`
-- **Commit:** `Document global action shortcuts (#7)`
-- **Akzeptanzkriterien:**
-  - [ ] Alle drei Dateien angepasst, Sprache je Datei eingehalten
+Siehe Abschnitt 3. Ergebnisse in `tasks/todo.md` abhaken. Echte Aufnahmen als Fixtures einchecken ist Teil dieses Tasks (Schritt 10), Commit: `Add recorded stroke fixtures (#8)`.
 
-## 3. Manuelle Prüfung auf echtem Mac (Nutzer, deutsche Tastatur)
+## 3. Manuelle Prüfung (signierter Debug-Build mit Bedienungshilfen-Berechtigung)
 
-In Xcode mit stabiler Signatur (`Signing.local.xcconfig`) bauen und starten. Logs: `log stream --predicate 'subsystem == "com.paulp143.gesto"' --level debug`.
+1. Release-Build starten: Menü hat keinen Aufnahme-Eintrag.
+2. Debug-Build: Eintrag ist beim Start aus. ↓→ schließt ein Fenster (⌘W wirkt).
+3. Eintrag einschalten. In TextEdit ↓→ zeichnen: Fenster bleibt offen, Menü zeigt „1 Mausbahn aufgezeichnet“. Rechtsklick öffnet weiter das Kontextmenü, Zähler steigt nicht.
+4. Kritzelei mit mehr als 8 Richtungswechseln: Zähler steigt.
+5. Ausschalten: Ordner-Dialog erscheint im Vordergrund. Abbrechen: keine Dateien, ⌘W per Geste wirkt wieder.
+6. Erneut aufnehmen, ausschalten, neuen Ordner wählen: `recording_001…N.json` erscheinen, Finder markiert sie. JSON prüfen: Koordinaten ≥ 0 mit Minimum 0, erster Zeitstempel 0, `expectedAction` fehlt bei ungebundenen Gesten.
+7. Nochmals in denselben Ordner exportieren: Nummerierung läuft weiter, nichts überschrieben.
+8. Schreibgeschützten Ordner wählen: Alert erscheint.
+9. `log stream --predicate 'subsystem == "com.paulp143.gesto"'` während der Aufnahme: keine Koordinaten, nur Anzahlen.
+10. Mindestens 5 echte Striche (left, up_left, up_right, down_right, up_down) als Fixtures übernehmen, sinnvoll umbenennen (z. B. `recorded_up_left.json`, `name`-Feld anpassen), in `Fixtures.names` eintragen, `swift test`. Die synthetischen Fixtures bleiben, weil sie deterministische Schwellen abdecken (`diagonal_ambiguous*`, `jitter`).
 
-1. **Vorher:** Finder → Menü „Gehe zu“ und Safari → Menü „Verlauf“: angezeigtes Kürzel für „Zurück“ notieren. Weicht es von ⌘[ ab (z. B. ⌘ö), melden.
-2. **Undo ↑←** in TextEdit nach Tippen: Text wird rückgängig gemacht. In Safari darf ↑← nicht den Verlauf öffnen (das wäre ⌘Y).
-3. **Redo ↑→:** Text kommt zurück.
-4. **Back ←** in Safari (nach zwei Seitenaufrufen), Finder (nach Ordnerwechsel), Chrome: jeweils zurück.
-5. **Fenster schließen ↓→:** zweites TextEdit-Fenster schließt, App läuft weiter.
-6. **Einstellungen ↑↓:** Einstellungen der aktiven App öffnen sich.
-7. **Kein hängender Modifier:** nach jeder Geste normale Buchstaben tippen; nichts verhält sich wie mit gedrücktem ⌘.
-8. **Layoutwechsel:** US-Eingabequelle hinzufügen, umschalten, Undo wiederholen: funktioniert ohne Neustart.
-9. **Unbekannte Geste:** einzelnes ↓ tut nichts, Log zeigt „none“.
-10. **Keine Regression:** reiner Rechtsklick öffnet weiter das Kontextmenü.
+## 4. Offen für den Nutzer (nicht Teil des Plans)
 
-## 4. Abschluss
-
-Nach Task 6: Gesamtlauf (Core-Tests, App-Build, App-Tests). Push und PR nach `feat/4-macos-layer` nur auf Anweisung.
+- `CLAUDE.md` Zeile 25 sagt, `Tests/` für aufgezeichnete Mausbahnen sei noch nicht angelegt. Die Fixtures liegen in `GestoCore/Tests/GestoCoreTests/Fixtures/`. Anpassung nur nach ausdrücklicher Freigabe.
