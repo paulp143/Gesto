@@ -3,7 +3,7 @@
 Vorab: `git fetch origin && git checkout -b feat/49-51-settings origin/feat/4-macos-layer && git branch --unset-upstream`
 Vor dem ersten Commit: `git config user.email` = noreply-Adresse (siehe CLAUDE.md). `GestoMac/Signing.xcconfig` nicht committen.
 
-- [ ] Task 1: Kern-Datentyp `GestoSettings` (#49)
+- [x] Task 1: Kern-Datentyp `GestoSettings` (#49)
 - [ ] Task 2: Kern-Speicher `SettingsStorage` und `SettingsStore` (#49)
 - [ ] Task 3: Mac-Speicher `UserDefaultsSettingsStorage` und `SettingsModel` (#49)
 - [ ] Task 4: Pausieren im Kern (`.paused`, `isEnabled`) (#50)

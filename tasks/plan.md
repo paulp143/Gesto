@@ -225,8 +225,8 @@ struct GestoSettingsTests {
 - **Verifikation:** Kernbefehl aus Abschnitt 3.
 - **Commit:** `Add tolerant settings model (#49)`
 - **Akzeptanzkriterien:**
-  - [ ] Signaturen exakt wie oben
-  - [ ] 10 Testfunktionen (15 Fälle) grün; Kern baut ohne Warnungen
+  - [x] Signaturen exakt wie oben
+  - [x] 10 Testfunktionen (15 Fälle) grün; Kern baut ohne Warnungen
 
 ---
 
