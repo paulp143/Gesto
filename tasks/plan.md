@@ -1361,7 +1361,7 @@ struct GesturesSettingsPaneTests {
 - **Änderung:** In Zeile 127 den Satz „Ob Aktionen mit Datenverlust-Risiko abschaltbar werden, wird mit den Einstellungen entschieden.“ ersetzen durch „Jede Aktion ist im Tab „Gesten“ der Einstellungen einzeln abschaltbar, Standard an (Issue #53).“
 - **Commit:** `Document per-action switches (#53)`
 - **Akzeptanzkriterien:**
-  - [ ] Satz ersetzt, sonst keine Änderung an der Datei
+  - [x] Satz ersetzt, sonst keine Änderung an der Datei
 
 ---
 
