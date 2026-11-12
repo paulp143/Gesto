@@ -414,7 +414,7 @@ struct ActionResolverTests {
 - **Verifikation:** CORE.
 - **Commit:** `Add ActionResolver with enabled check (#53)`
 - **Akzeptanzkriterien:**
-  - [ ] Signaturen exakt wie oben; 10 Tests grün
+  - [x] Signaturen exakt wie oben; 10 Tests grün
 
 ---
 

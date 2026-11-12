@@ -4,7 +4,7 @@ Vorab: `git fetch origin && git checkout -b feat/52-53-56-gesture-overview origi
 Vor dem ersten Commit: `git config user.email` = noreply-Adresse (siehe CLAUDE.md). `GestoMac/Signing.xcconfig` nicht committen.
 
 - [x] Task 1: Abgeschaltete Aktionen in `GestoSettings` speichern (#53)
-- [ ] Task 2: `ActionResolver` und `ActionResolution` (#53)
+- [x] Task 2: `ActionResolver` und `ActionResolution` (#53)
 - [ ] Task 3: `GestureActionDispatcher` (#53)
 - [ ] Task 4: Kürzeltext aus `ActionShortcut` ableiten (#52)
 - [ ] Task 5: Deutsche Namen und VoiceOver-Texte (#52)
