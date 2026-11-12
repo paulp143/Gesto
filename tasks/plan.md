@@ -1640,6 +1640,7 @@ private final class ActionCounter {
     var count = 0
 }
 
+@MainActor
 @Suite("Permissions pane")
 struct PermissionsSettingsPaneTests {
     @Test("status texts")
@@ -1660,7 +1661,6 @@ struct PermissionsSettingsPaneTests {
     }
 
     @Test("button action forwards")
-    @MainActor
     func buttonActionForwards() {
         let counter = ActionCounter()
         let pane = PermissionsSettingsPane(status: GestureStatusModel()) { counter.count += 1 }
@@ -1673,8 +1673,8 @@ struct PermissionsSettingsPaneTests {
 - **Verifikation:** Kern, Mac-Test.
 - **Commit:** `Add permissions settings pane (#51)`
 - **Akzeptanzkriterien:**
-  - [ ] 4 Testfunktionen (5 Fälle) grün; `everyPaneLaysOut` weiter grün
-  - [ ] Keine Warnungen
+  - [x] 4 Testfunktionen (5 Fälle) grün; `everyPaneLaysOut` weiter grün
+  - [x] Keine Warnungen
 
 ---
 

@@ -9,8 +9,10 @@
 /* Begin PBXBuildFile section */
 		0AF569F183EACF0989769A39 /* GeneralSettingsPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6D95761F44655751B7D751F /* GeneralSettingsPane.swift */; };
 		0B9D3D9D2FC5BD609714B8A9 /* SettingsModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0DC5E5D0A0C5CBAD6E723A35 /* SettingsModelTests.swift */; };
+		0EA52E0F353E1D2EEBC1212C /* PermissionsSettingsPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = C953D1D9CF7A2F8D4C41A33D /* PermissionsSettingsPane.swift */; };
 		1184472334C0ED9981509A13 /* CGEventBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B5A6E6C9306417B916845DB /* CGEventBridge.swift */; };
 		1DC8E9B936A794C078C90C30 /* SettingsModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13370813D3CC197F69A371A9 /* SettingsModel.swift */; };
+		2234FEA5A83EBEDEDA3FC82F /* PermissionsSettingsPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = C953D1D9CF7A2F8D4C41A33D /* PermissionsSettingsPane.swift */; };
 		223F029DC43E9E83F3D02F44 /* MacGestureEventTapLostUpTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31892C14357B586CFB22EAD9 /* MacGestureEventTapLostUpTests.swift */; };
 		263385A0685CF039D38346D9 /* SettingsTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = 882373D2CDF21F3CD915C53E /* SettingsTab.swift */; };
 		281B68FABB9B277DDAB8899D /* MacGestureEventTapRecordingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEC54A3281C192EAE0C1A944 /* MacGestureEventTapRecordingTests.swift */; };
@@ -20,6 +22,7 @@
 		30AE12680B23499565C89D32 /* GestureStatusPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9AD1F38A408D73977D232C5 /* GestureStatusPresentation.swift */; };
 		3A2805F6FE5F6BCFDB0A0693 /* FixtureDirectoryWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5CD6EC33A1AE305B62E332F /* FixtureDirectoryWriter.swift */; };
 		3F4F7CDA84F3EC71CC1A344A /* KeyboardLayoutResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DFAC8DE96B5820B083EF695 /* KeyboardLayoutResolver.swift */; };
+		43492B090CBBCC4BDF76C4A3 /* PermissionsSettingsPaneTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CCB6841D76C838EF9245D1C /* PermissionsSettingsPaneTests.swift */; };
 		4616688E35A20E4A15A5786A /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 286E423D05953C44AC580E91 /* SettingsView.swift */; };
 		4874859F549CE44F7E03BFA2 /* GestoCore in Frameworks */ = {isa = PBXBuildFile; productRef = 44FBD9F4C43522DEE4C127AC /* GestoCore */; };
 		48D6F68B0EF112076D357FC5 /* FixtureDirectoryWriterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4DC6BD404C066526D6DF23C /* FixtureDirectoryWriterTests.swift */; };
@@ -86,6 +89,7 @@
 		7D86B116917F4249F4C7841B /* SettingsWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsWindow.swift; sourceTree = "<group>"; };
 		7EA030BF90E8F1F42B220D8A /* GestureStatusModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GestureStatusModel.swift; sourceTree = "<group>"; };
 		882373D2CDF21F3CD915C53E /* SettingsTab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsTab.swift; sourceTree = "<group>"; };
+		8CCB6841D76C838EF9245D1C /* PermissionsSettingsPaneTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PermissionsSettingsPaneTests.swift; sourceTree = "<group>"; };
 		95E49EFC3C4A5AB52E9B90EF /* MacShortcutActionPerformer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacShortcutActionPerformer.swift; sourceTree = "<group>"; };
 		A5CD6EC33A1AE305B62E332F /* FixtureDirectoryWriter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FixtureDirectoryWriter.swift; sourceTree = "<group>"; };
 		A70913356558CF6188E4AF54 /* LoginItemService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginItemService.swift; sourceTree = "<group>"; };
@@ -98,6 +102,7 @@
 		C572E9237AF77669FA865F82 /* UserDefaultsSettingsStorage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserDefaultsSettingsStorage.swift; sourceTree = "<group>"; };
 		C69A6D0C758D59B5E17EA02F /* UserDefaultsSettingsStorageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserDefaultsSettingsStorageTests.swift; sourceTree = "<group>"; };
 		C6A4A9B1358DB3F2F88EA7A9 /* LaunchAtLoginModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaunchAtLoginModelTests.swift; sourceTree = "<group>"; };
+		C953D1D9CF7A2F8D4C41A33D /* PermissionsSettingsPane.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PermissionsSettingsPane.swift; sourceTree = "<group>"; };
 		D792665E3DB94F15FDEBDD07 /* ActionShortcutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActionShortcutTests.swift; sourceTree = "<group>"; };
 		EDB1114D137577F17FC644B8 /* SettingsTabTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsTabTests.swift; sourceTree = "<group>"; };
 		EF034DB2CC402C9C894DDB85 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
@@ -156,6 +161,7 @@
 				C6A4A9B1358DB3F2F88EA7A9 /* LaunchAtLoginModelTests.swift */,
 				31892C14357B586CFB22EAD9 /* MacGestureEventTapLostUpTests.swift */,
 				BEC54A3281C192EAE0C1A944 /* MacGestureEventTapRecordingTests.swift */,
+				8CCB6841D76C838EF9245D1C /* PermissionsSettingsPaneTests.swift */,
 				0DC5E5D0A0C5CBAD6E723A35 /* SettingsModelTests.swift */,
 				EDB1114D137577F17FC644B8 /* SettingsTabTests.swift */,
 				2523D0EE6E0A9A3C52BA1A96 /* SettingsTestDoubles.swift */,
@@ -185,6 +191,7 @@
 				2E4E545939811D15C57FC5D5 /* MacAccessibilityPermission.swift */,
 				C25BCA735B725FBD0B9BD89A /* MacGestureEventTap.swift */,
 				95E49EFC3C4A5AB52E9B90EF /* MacShortcutActionPerformer.swift */,
+				C953D1D9CF7A2F8D4C41A33D /* PermissionsSettingsPane.swift */,
 				13370813D3CC197F69A371A9 /* SettingsModel.swift */,
 				882373D2CDF21F3CD915C53E /* SettingsTab.swift */,
 				286E423D05953C44AC580E91 /* SettingsView.swift */,
@@ -318,6 +325,8 @@
 				F21A3A38149DA513A955A33D /* MacGestureEventTap.swift in Sources */,
 				223F029DC43E9E83F3D02F44 /* MacGestureEventTapLostUpTests.swift in Sources */,
 				281B68FABB9B277DDAB8899D /* MacGestureEventTapRecordingTests.swift in Sources */,
+				0EA52E0F353E1D2EEBC1212C /* PermissionsSettingsPane.swift in Sources */,
+				43492B090CBBCC4BDF76C4A3 /* PermissionsSettingsPaneTests.swift in Sources */,
 				1DC8E9B936A794C078C90C30 /* SettingsModel.swift in Sources */,
 				0B9D3D9D2FC5BD609714B8A9 /* SettingsModelTests.swift in Sources */,
 				BEB34556B3B4F9D57604D214 /* SettingsTab.swift in Sources */,
@@ -351,6 +360,7 @@
 				BC2C2B7EB080BF2EE2237AE0 /* MacAccessibilityPermission.swift in Sources */,
 				EDB8BDD3CD9035EDE875D4B7 /* MacGestureEventTap.swift in Sources */,
 				4CC38D67657AFA52B7A86A4A /* MacShortcutActionPerformer.swift in Sources */,
+				2234FEA5A83EBEDEDA3FC82F /* PermissionsSettingsPane.swift in Sources */,
 				CA9A59663076510B8A507B18 /* SettingsModel.swift in Sources */,
 				263385A0685CF039D38346D9 /* SettingsTab.swift in Sources */,
 				4616688E35A20E4A15A5786A /* SettingsView.swift in Sources */,

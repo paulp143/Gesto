@@ -26,8 +26,8 @@ struct SettingsView: View {
         .frame(width: 480, height: 300)
     }
 
-    /// Plug-in point for the panes: #50 (general) is done; #51 replaces the permissions
-    /// placeholder, #52/#53 the gestures placeholder.
+    /// Plug-in point for the panes: #50 (general) and #51 (permissions) are done;
+    /// #52/#53 replace the gestures placeholder.
     @ViewBuilder
     private func pane(for tab: SettingsTab) -> some View {
         switch tab {
@@ -36,7 +36,10 @@ struct SettingsView: View {
         case .gestures:
             SettingsPlaceholderPane(tab: tab)
         case .permissions:
-            SettingsPlaceholderPane(tab: tab)
+            PermissionsSettingsPane(
+                status: dependencies.status,
+                openAccessibilitySettings: dependencies.openAccessibilitySettings
+            )
         }
     }
 }

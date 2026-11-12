@@ -12,6 +12,6 @@ Vor dem ersten Commit: `git config user.email` = noreply-Adresse (siehe CLAUDE.m
 - [x] Task 7: Allgemein-Tab und Abhängigkeiten des Fensters (#50)
 - [x] Task 8: Pause und Anmeldestart verdrahten (#50)
 - [x] Task 9: Berechtigungszustand im Kern veröffentlichen (#51)
-- [ ] Task 10: Tab „Berechtigungen“ (#51)
+- [x] Task 10: Tab „Berechtigungen“ (#51)
 - [ ] Task 11: Erststart-Onboarding und Verdrahtung (#51)
 - [ ] Task 12: Abschlussprüfung und manueller Test auf echtem Mac (plan.md, Task 12)
