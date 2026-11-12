@@ -105,6 +105,17 @@ struct SettingsWindowControllerTests {
         #expect(factory.receivedSelections.first === controller.selection)
     }
 
+    @Test("show with a tab on an open window switches the tab and reuses the window")
+    func showWithTabOnOpenWindowSwitchesTab() {
+        let factory = FakeFactory()
+        let controller = SettingsWindowController(factory: factory)
+        controller.show()
+        controller.show(tab: .permissions)
+        #expect(factory.made.count == 1)
+        #expect(factory.made[0].showCount == 2)
+        #expect(controller.selection.tab == .permissions)
+    }
+
     @Test("show without a tab keeps the last selection across close")
     func showWithoutTabKeepsSelection() {
         let factory = FakeFactory()
