@@ -14,6 +14,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Launch at login (issue #50). Reads the system state only when the settings window opens
     /// or the app becomes active.
     let launchAtLogin = LaunchAtLoginModel(service: SMAppServiceLoginItem())
+    /// Global bindings (issue #52): drive the gesture hot path and the gestures tab.
+    private let actionMap = ActionMap.globalDefaults
     #if DEBUG
     /// Debug-only fixture recording (issue #8). Created with the delegate so the menu can bind before launch.
     let strokeRecording = StrokeRecordingController()
@@ -25,6 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             status: statusModel,
             settings: settingsModel,
             launchAtLogin: launchAtLogin,
+            actionMap: actionMap,
             openAccessibilitySettings: { [weak self] in self?.openAccessibilitySettings() }
         )
     ))
