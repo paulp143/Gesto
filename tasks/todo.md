@@ -11,7 +11,7 @@ Vor dem ersten Commit: `git config user.email` = noreply-Adresse (siehe CLAUDE.m
 - [x] Task 6: Katalog geplanter Aktionen (#56)
 - [x] Task 7: Übersichtsmodell `GestureOverview` (#52, #56)
 - [x] Task 8: Schalter-API in `SettingsModel` (#53)
-- [ ] Task 9: Gesten-Tab `GesturesSettingsPane` (#52, #53, #56)
+- [x] Task 9: Gesten-Tab `GesturesSettingsPane` (#52, #53, #56)
 - [ ] Task 10: Gesten-Tab einhängen, Fenster vergrößern (#52, #56)
 - [ ] Task 11: Abgeschaltete Aktionen im Hot Path überspringen (#53)
 - [ ] Task 12: Doku nachziehen (#53)

@@ -1268,7 +1268,7 @@ struct GesturesSettingsPaneTests {
 - **Verifikation:** GEN, MAC.
 - **Commit:** `Add gestures settings pane (#52, #53, #56)`
 - **Akzeptanzkriterien:**
-  - [ ] 4 Tests grün, keine Warnungen
+  - [x] 4 Tests grün, keine Warnungen
 
 ---
 
