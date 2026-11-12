@@ -29,7 +29,7 @@ struct StatusMenuContent: View {
     var body: some View {
         Text("Gesto \(GestoCore.version)")
         Text(GestureStatusPresentation.text(for: model.status))
-        Toggle("Gesten aktiv", isOn: $settings.gesturesEnabled)
+        Toggle("Gesten erkennen", isOn: $settings.gesturesEnabled)
         if model.status == .permissionMissing {
             Divider()
             Text("Gesto braucht Zugriff auf die Bedienungshilfen:")

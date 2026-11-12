@@ -888,7 +888,7 @@ enum GestureStatusPresentation {
   3. `Text(Self.statusText(for: model.status))` ersetzen durch
      ```swift
              Text(GestureStatusPresentation.text(for: model.status))
-             Toggle("Gesten aktiv", isOn: $settings.gesturesEnabled)
+             Toggle("Gesten erkennen", isOn: $settings.gesturesEnabled)
      ```
   4. Die Funktion `statusText(for:)` samt Doc-Kommentar löschen (umgezogen nach `GestureStatusPresentation`).
 - **`GestoApp.swift`:** in beiden Zweigen nach `model: appDelegate.statusModel,` einfügen: `settings: appDelegate.settingsModel,`
@@ -1250,7 +1250,7 @@ struct GeneralSettingsPane: View {
     var body: some View {
         Form {
             Section {
-                Toggle("Gesten aktiv", isOn: $settings.gesturesEnabled)
+                Toggle("Gesten erkennen", isOn: $settings.gesturesEnabled)
                 Text(Self.gesturesHint)
                     .font(.callout)
                     .foregroundStyle(.secondary)
@@ -1789,8 +1789,8 @@ struct PermissionOnboardingTests {
 
 - **Automatisch:** Kern-Befehl; Mac-Test zusätzlich einmal mit `-enableAddressSanitizer YES`; Release-Build.
 - **Manuell (Nutzer, signierter Build über Xcode; für den Anmeldestart die Kopie in `/Applications`):**
-  - **M1 Pause entfernt den Tap:** „Gesten aktiv“ im Fenster aus → Rechtsklick öffnet sofort das Kontextmenü, Rechts-Ziehen verhält sich wie ohne Gesto. Wieder an → Gesten funktionieren.
-  - **M2 Menü:** Der Haken „Gesten aktiv“ im Menü spiegelt das Fenster; Umschalten im Menü aktualisiert das offene Fenster.
+  - **M1 Pause entfernt den Tap:** „Gesten erkennen“ im Fenster aus → Rechtsklick öffnet sofort das Kontextmenü, Rechts-Ziehen verhält sich wie ohne Gesto. Wieder an → Gesten funktionieren.
+  - **M2 Menü:** Der Haken „Gesten erkennen“ im Menü spiegelt das Fenster; Umschalten im Menü aktualisiert das offene Fenster.
   - **M3 Symbol:** pausiert `pause.circle`, aktiv `hand.draw`, Berechtigung entzogen `hand.raised.slash`. VoiceOver liest „Gesto, Gesten pausiert“.
   - **M4 Neustart:** pausieren, beenden, starten → weiter pausiert, kein Tap, kein Prompt. Fortsetzen, beenden, starten → aktiv.
   - **M5 Anmeldestart an:** einschalten, ab- und anmelden → Gesto startet; Systemeinstellungen → Allgemein → Anmeldeobjekte listet Gesto.
@@ -1811,3 +1811,12 @@ struct PermissionOnboardingTests {
 - Text: Entscheidungen D1–D6, Hinweis auf einmaliges Onboarding bei bestehenden Installationen, nutzersichtbare Änderungen (Menü-Schalter, Pause-Symbol, zwei Tabs, Erststart-Fenster).
 - `Closes` wirkt nicht bei Merges außerhalb von `main`: Issues #49–#51 nach dem Merge von Hand schließen.
 - Rollback: PR revertieren. Gespeichert werden `settings` (Data) und `firstLaunchCompleted` in den App-Defaults; beide sind harmlos und können bleiben. Ein registrierter Anmeldestart bleibt bis zum Ausschalten in den Systemeinstellungen bestehen.
+
+## 7. Nachträge aus `/ship`
+
+- **Controller:** Ein Berechtigungs-Rückruf, der `deactivate()` aufrief, ließ den äußeren `refresh()` den Hook nach der Deaktivierung noch starten. Behoben mit `guard isActive` nach dem Veröffentlichen der Berechtigung; neue Tests für Verschachtelung (Pause im Berechtigungs-Rückruf, Fortsetzen im Status-Rückruf, Deaktivieren im Rückruf), Rückruf-Reihenfolge (erst Berechtigung, dann Status) und `isEnabled` nach `deactivate()`.
+- **GestoSettings:** Zahlen, Text, Array und Objekt statt Bool ergeben den Standardwert (Absicherung gegen Darwin/Linux-Unterschiede); Binärdaten ergeben den Standardwert. Ein UTF-8-BOM wird von `JSONDecoder` toleriert und bewusst nicht festgeschrieben.
+- **Anmeldestart:** Fehlermeldung verschwindet, wenn `refresh()` einen anderen Systemzustand sieht. Das Log enthält nur Domain und Code des Fehlers (der lokalisierte Text kann den App-Pfad enthalten). Neue Tests: `unregister()` schlägt fehl, Setter liest den Systemzustand frisch, Abbestätigung bei `requiresApproval`, harmloser Fehler mit erreichtem Zielzustand.
+- **Beschriftung:** Der Schalter heißt „Gesten erkennen“ (Menü und Fenster), damit er nicht dieselbe Beschriftung wie die Statuszeile „Gesten aktiv“ trägt.
+- **Dock-Symbol:** Während das Einstellungsfenster offen ist, wird Gesto zur normalen App (`SettingsWindowController.onWindowPresenceChange`, `AppDelegate.setRegularAppPresence`), danach wieder zur Menüleisten-App. Das weicht vom Kriterium aus #54 („ohne Dock-Symbol“) ab und wurde vom Nutzer so gewünscht.
+- **Bekannte Grenze:** Wer erstmals pausiert startet und später ohne Berechtigung fortsetzt, bekommt keine Systemabfrage (nur Hinweis im Menü und Tab).

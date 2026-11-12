@@ -11,7 +11,7 @@ struct GeneralSettingsPane: View {
     var body: some View {
         Form {
             Section {
-                Toggle("Gesten aktiv", isOn: $settings.gesturesEnabled)
+                Toggle("Gesten erkennen", isOn: $settings.gesturesEnabled)
                 Text(Self.gesturesHint)
                     .font(.callout)
                     .foregroundStyle(.secondary)
