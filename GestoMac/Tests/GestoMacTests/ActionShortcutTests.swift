@@ -79,4 +79,10 @@ struct ActionShortcutTests {
         #expect(ActionShortcut.modifierGlyphs([.maskCommand, .maskShift, .maskAlternate, .maskControl]) == "⌃⌥⇧⌘")
         #expect(ActionShortcut.modifierGlyphs([]) == "")
     }
+
+    @Test("displayText handles no characters and no modifiers")
+    func displayTextEdgeCases() {
+        #expect(ActionShortcut(characters: [], fallbackKeyCode: 0, modifiers: .maskCommand).displayText == "")
+        #expect(ActionShortcut(characters: [0x7A], fallbackKeyCode: 6, modifiers: []).displayText == "Z")
+    }
 }

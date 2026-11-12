@@ -15,9 +15,14 @@ struct GesturesSettingsPane: View {
         self.sections = GestureOverview.sections(global: actionMap, planned: planned)
     }
 
+    /// The hint shows while gesture recognition is paused in the general tab.
+    var showsPausedHint: Bool {
+        !settings.gesturesEnabled
+    }
+
     var body: some View {
         Form {
-            if !settings.gesturesEnabled {
+            if showsPausedHint {
                 Section {
                     Text(Self.pausedHint)
                         .font(.callout)

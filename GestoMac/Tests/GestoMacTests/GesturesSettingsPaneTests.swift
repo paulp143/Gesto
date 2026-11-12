@@ -39,8 +39,11 @@ struct GesturesSettingsPaneTests {
     func laysOutWhilePaused() {
         let settings = makeSettings()
         settings.gesturesEnabled = false
-        layOut(GesturesSettingsPane(settings: settings, actionMap: .globalDefaults))
-        #expect(!settings.gesturesEnabled)
+        let pane = GesturesSettingsPane(settings: settings, actionMap: .globalDefaults)
+        layOut(pane)
+        #expect(pane.showsPausedHint)
+        settings.gesturesEnabled = true
+        #expect(!pane.showsPausedHint)
     }
 
     @Test("sections come from the given map")

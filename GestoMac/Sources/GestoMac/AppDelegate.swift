@@ -38,9 +38,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let dispatcher = GestureActionDispatcher(
-            resolver: ActionResolver(map: actionMap, disabledActions: settingsModel.settings.disabledActions),
+            resolver: ActionResolver(map: actionMap),
             performer: MacShortcutActionPerformer()
         )
+        dispatcher.apply(settingsModel.settings)
         actionDispatcher = dispatcher
         let source = MacGestureEventTap { gesture in
             // Unknown and disabled gestures produce no output (issue #53). Only symbols and
@@ -69,7 +70,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controller.isEnabled = settingsModel.gesturesEnabled
         settingsModel.onChange = { [weak self] settings in
             self?.inputController?.isEnabled = settings.gesturesEnabled
-            self?.actionDispatcher?.resolver.disabledActions = settings.disabledActions
+            self?.actionDispatcher?.apply(settings)
         }
         inputController = controller
         // Fallback for a missed or lagging permission notification: re-check when the user opens
