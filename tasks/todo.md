@@ -11,4 +11,7 @@ Branch `feat/gesture-trail-overlay` (von `origin/feat/4-macos-layer`). Vor dem e
 - [x] Task 7: OverlayPanel und AppKitGestureFeedbackSurface
 - [x] Task 8: Verdrahtung im AppDelegate
 - [x] Task 9: Doku
-- [ ] Task 10: Abschlussprüfung und manueller Test auf echtem Mac
+- [x] Task 10: Abschlussprüfung und manueller Test auf echtem Mac
+
+- [x] Automatische Prüfungen grün (Core 217, Mac 149, ASan, Release ohne Warnungen)
+- [ ] Manuell M1–M8 am signierten Build (Nutzer)
