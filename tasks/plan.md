@@ -1350,8 +1350,8 @@ struct GesturesSettingsPaneTests {
 - **Verifikation:** CORE, MAC, RELEASE.
 - **Commit:** `Skip disabled actions on the gesture hot path (#53)`
 - **Akzeptanzkriterien:**
-  - [ ] `grep -n "ActionMap.globalDefaults.action" GestoMac/Sources/GestoMac/AppDelegate.swift` findet nichts
-  - [ ] Alle Tests grün, Debug- und Release-Build ohne Warnungen
+  - [x] `grep -n "ActionMap.globalDefaults.action" GestoMac/Sources/GestoMac/AppDelegate.swift` findet nichts
+  - [x] Alle Tests grün, Debug- und Release-Build ohne Warnungen
 
 ---
 
