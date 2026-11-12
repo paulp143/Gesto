@@ -41,9 +41,11 @@ final class MacGestureEventTap: GestureInputSource {
     }
 
     /// Ends the recording and returns the committed strokes (raw screen points, never logged).
-    /// Returns `[]` when not recording.
+    /// Returns `[]` when not recording. A stroke still in progress is discarded, so it cannot
+    /// trigger an action when its button is released after recording ended.
     func stopRecording() -> [[GesturePoint]] {
         let strokes = recorder?.strokes ?? []
+        if recorder != nil { tracker.cancel() }
         recorder = nil
         onRecordingProgress = nil
         return strokes

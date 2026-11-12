@@ -67,14 +67,18 @@ public struct StrokeRecorder: Sendable {
             return false
         case .up:
             guard isStrokeActive else { return false }
+            // The tracker returns `.passThrough` only for events of other buttons; they must not
+            // end the active stroke, just like in `.down`.
+            if case .passThrough = decision { return false }
             isStrokeActive = false
             defer { current.removeAll(keepingCapacity: true) }
             switch decision {
             case .deliver, .suppress:
                 append(event.point)
                 guard !currentExceededLimit, current.count >= 2 else { return false }
-                // Explicit copy keeps `current` uniquely owned so its capacity survives.
-                strokes.append(Array(current))
+                // `map` allocates exactly `current.count` elements. `Array(current)` would share
+                // the reserved buffer, so every stored stroke would keep its full capacity.
+                strokes.append(current.map { $0 })
                 return true
             case .passThrough, .replayClick:
                 return false

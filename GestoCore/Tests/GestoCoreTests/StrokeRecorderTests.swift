@@ -97,6 +97,26 @@ struct StrokeRecorderTests {
         #expect(recorder.strokes[0].count == second.count)
     }
 
+    @Test func otherButtonEventsDuringActiveStrokeDoNotDisturbIt() {
+        var tracker = StrokeTracker()
+        var recorder = StrokeRecorder()
+        let secondary = stroke([(100, 100), (300, 100)])
+        // Secondary stroke starts, then a primary button click happens in the middle of it.
+        feed(Array(secondary[0..<4]), tracker: &tracker, recorder: &recorder)
+        feed([event(.down, 50, 50, button: .primary), event(.dragged, 60, 50, button: .primary), event(.up, 60, 50, button: .primary)],
+             tracker: &tracker, recorder: &recorder)
+        feed(Array(secondary[4...]), tracker: &tracker, recorder: &recorder)
+        #expect(recorder.strokeCount == 1)
+        #expect(recorder.strokes[0] == secondary.map(\.point))
+    }
+
+    @Test func committedStrokeDoesNotRetainBufferCapacity() {
+        var tracker = StrokeTracker()
+        var recorder = StrokeRecorder()
+        feed(stroke([(100, 100), (300, 100)]), tracker: &tracker, recorder: &recorder)
+        #expect(recorder.strokes[0].capacity < 100)
+    }
+
     @Test func cancelStrokeDiscardsActiveStroke() {
         var tracker = StrokeTracker()
         var recorder = StrokeRecorder()

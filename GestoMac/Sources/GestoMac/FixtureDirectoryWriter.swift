@@ -25,7 +25,7 @@ enum FixtureDirectoryWriter {
             existing = Set(
                 try FileManager.default
                     .contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
-                    .filter { $0.pathExtension == "json" }
+                    .filter { $0.pathExtension.lowercased() == "json" }
                     .map { $0.deletingPathExtension().lastPathComponent }
             )
         } catch {
