@@ -766,7 +766,7 @@ struct PlannedActionTests {
 - **Verifikation:** GEN, MAC.
 - **Commit:** `Add planned global actions catalog (#56)`
 - **Akzeptanzkriterien:**
-  - [ ] 5 Tests grün, keine Warnungen
+  - [x] 5 Tests grün, keine Warnungen
 
 ---
 

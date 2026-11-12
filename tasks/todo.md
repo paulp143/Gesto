@@ -8,7 +8,7 @@ Vor dem ersten Commit: `git config user.email` = noreply-Adresse (siehe CLAUDE.m
 - [x] Task 3: `GestureActionDispatcher` (#53)
 - [x] Task 4: Kürzeltext aus `ActionShortcut` ableiten (#52)
 - [x] Task 5: Deutsche Namen und VoiceOver-Texte (#52)
-- [ ] Task 6: Katalog geplanter Aktionen (#56)
+- [x] Task 6: Katalog geplanter Aktionen (#56)
 - [ ] Task 7: Übersichtsmodell `GestureOverview` (#52, #56)
 - [ ] Task 8: Schalter-API in `SettingsModel` (#53)
 - [ ] Task 9: Gesten-Tab `GesturesSettingsPane` (#52, #53, #56)
