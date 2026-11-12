@@ -49,7 +49,7 @@ final class AppKitSettingsWindow: NSObject, SettingsWindowHandle, NSWindowDelega
         // Centered on first open; afterwards the saved frame is restored.
         window.center()
         if !window.setFrameAutosaveName(Self.frameAutosaveName) {
-            Self.logger.debug("Frame autosave name already in use")
+            Self.logger.error("Frame autosave name already in use; window position is neither restored nor saved")
         }
     }
 
