@@ -1,6 +1,6 @@
 // Generates deterministic synthetic mouse-path fixtures for GestoCoreTests.
 // Paths are straight legs between waypoints with seeded noise, sampled every 8 ms (125 Hz).
-// Replace or extend with real recordings once GestoMac can record strokes.
+// Real recordings come from the Debug-only recorder in GestoMac (menu item "Mausbahnen aufzeichnen"); see README.
 //
 // Usage (from GestoCore/):
 //   swift Scripts/generate_fixtures.swift Tests/GestoCoreTests/Fixtures

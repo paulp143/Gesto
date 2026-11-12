@@ -79,12 +79,26 @@ Shortcuts are resolved for the current keyboard layout, so ⌘Z hits the Z key o
 
 Gesto sends ⌘W without its own confirmation and relies on the target app to ask before discarding unsaved work (e.g. the save sheet). Apps without such a prompt, like most browsers, close the tab or window immediately.
 
-Test paths live in `GestoCore/Tests/GestoCoreTests/Fixtures/`. They are currently synthetic and generated with:
+### Test paths
+
+Test paths live in `GestoCore/Tests/GestoCoreTests/Fixtures/`. The synthetic ones are generated with:
 
 ```bash
 cd GestoCore
 swift Scripts/generate_fixtures.swift Tests/GestoCoreTests/Fixtures
 ```
+
+### Recording real strokes (Debug builds only)
+
+Debug builds of the app have a "Mausbahnen aufzeichnen" toggle in the menu-bar menu. Release builds contain no recording code.
+
+- Recording only starts when you switch the toggle on. Gestures do not trigger actions while recording; plain right-clicks still open context menus.
+- Switching the toggle off asks for a folder and writes one file per stroke (`recording_001.json`, `recording_002.json`, …). Existing files are never overwritten. Cancel discards the recording.
+- The export is local, with no network access. Coordinates are relative (bounding-box minimum at 0, 0) and timestamps start at 0, so no absolute screen position or system uptime is stored.
+- A recording holds at most 50 strokes of 4096 points each.
+- Gesto stores nothing automatically and does not clean up exported files; delete the ones you do not need.
+- `expected` and `expectedAction` are filled from the recognizer. If it misrecognized the stroke, correct them by hand.
+- To use a recording, copy the file to `GestoCore/Tests/GestoCoreTests/Fixtures/`, add its name to `Fixtures.names` in `FixtureTests.swift` and run `swift test`.
 
 ## Permissions
 

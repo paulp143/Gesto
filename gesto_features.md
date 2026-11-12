@@ -21,6 +21,7 @@ Systemweite Mausgesten-App für macOS. Zeichne eine Geste mit der Maus und führ
 - **Profile als reine Daten (JSON):** Eine Datei pro App mit Bundle-ID und Zuordnung Geste → Aktion. Neue Apps sollen ohne Code-Änderung hinzukommen.
 - **Aktionen bevorzugt über Tastenkürzel**, die an die aktive App gesendet werden. Code nur dort, wo Kürzel nicht reichen.
 - **Gestenerkennung testbar** mit aufgezeichneten Mausbahnen als Eingabe.
+  - Aufzeichnung echter Mausbahnen nur in Debug-Builds: per Menü gestartet, lokal als JSON exportiert, ohne absolute Bildschirmkoordinaten (Issue #8).
 - **Entwicklungsumgebung:** Xcode für Projekt, Signierung und Debugging. VS Code mit Claude-Code-Erweiterung als Haupt-Editor. Build und Tests über `swift build` und `swift test`.
 
 ## Gesten
