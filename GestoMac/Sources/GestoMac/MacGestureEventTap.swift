@@ -139,10 +139,11 @@ final class MacGestureEventTap: GestureInputSource {
 
     /// macOS disables a tap whose callback was too slow (`timedOut`) or during secure input.
     /// Discards the active stroke (tracker and, in Debug builds, the recorder) and re-enables
-    /// the tap. Drag and up events of the discarded stroke then pass through to the app: its
-    /// down may have reached the app while the tap was off, so swallowing the up could leave
-    /// the button stuck there. A lost up without a disabled tap is handled by `StrokeTracker`:
-    /// the next trigger down starts a new stroke (issue #9).
+    /// the tap. Drag and up events after the recovery pass through until the next trigger down.
+    /// Swallowing them could leave a button stuck in the app: a press made while the tap was off
+    /// has reached the app, and its up must reach it too. For the discarded stroke itself, the
+    /// app only sees an orphan up, which is harmless. A lost up without a disabled tap is handled
+    /// by `StrokeTracker`: the next trigger down starts a new stroke (issue #9).
     func recoverFromDisabledTap(timedOut: Bool) {
         tracker.cancel()
         #if DEBUG
