@@ -13,6 +13,9 @@ final class MacGestureEventTap: GestureInputSource {
 
     private var tracker: StrokeTracker
     private let onGesture: @MainActor (Gesture) -> Void
+    /// Receives live feedback (trail and direction HUD). `nil` disables it; the hot path then
+    /// only pays one nil check per event.
+    private let feedback: (any GestureFeedbackPresenter)?
     private var machPort: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
     /// Keeps `self` alive while the tap holds a raw pointer to it. Released in `stop()`.
@@ -45,21 +48,28 @@ final class MacGestureEventTap: GestureInputSource {
     /// trigger an action when its button is released after recording ended.
     func stopRecording() -> [[GesturePoint]] {
         let strokes = recorder?.strokes ?? []
-        if recorder != nil { tracker.cancel() }
+        if recorder != nil {
+            tracker.cancel()
+            feedback?.present(.end(.discarded))
+        }
         recorder = nil
         onRecordingProgress = nil
         return strokes
     }
     #endif
 
-    /// - Parameter onGesture: Called synchronously on the main actor for every recognized
-    ///   gesture. Must return quickly; it runs inside the event-tap callback.
+    /// - Parameters:
+    ///   - feedback: Receives live stroke feedback. Optional; `nil` shows nothing.
+    ///   - onGesture: Called synchronously on the main actor for every recognized
+    ///     gesture. Must return quickly; it runs inside the event-tap callback.
     init(
         trigger: GestureTrigger = .secondaryButtonDrag,
         configuration: RecognizerConfiguration = .default,
+        feedback: (any GestureFeedbackPresenter)? = nil,
         onGesture: @escaping @MainActor (Gesture) -> Void
     ) {
         self.tracker = StrokeTracker(trigger: trigger, configuration: configuration)
+        self.feedback = feedback
         self.onGesture = onGesture
     }
 
@@ -104,6 +114,7 @@ final class MacGestureEventTap: GestureInputSource {
         machPort = nil
         runLoopSource = nil
         tracker.cancel()
+        feedback?.present(.end(.discarded))
         #if DEBUG
         recorder?.cancelStroke()
         #endif
@@ -112,10 +123,14 @@ final class MacGestureEventTap: GestureInputSource {
     }
 
     /// Called from the event-tap callback on the main thread. Feeds the tracker and calls
-    /// `onGesture` for a recognized gesture. In Debug builds, delivery is skipped while a
-    /// fixture recording runs.
+    /// `onGesture` for a recognized gesture. Feedback goes to the presenter first, also while a
+    /// fixture recording runs. In Debug builds, delivery is skipped while a fixture recording runs.
     func process(_ event: PointerEvent) -> StrokeDecision {
-        let decision = tracker.handle(event)
+        let outcome = tracker.handleWithFeedback(event)
+        let decision = outcome.decision
+        if outcome.feedback != .none {
+            feedback?.present(outcome.feedback)
+        }
         #if DEBUG
         if recorder != nil {
             record(event, decision: decision)
@@ -146,6 +161,7 @@ final class MacGestureEventTap: GestureInputSource {
     /// by `StrokeTracker`: the next trigger down starts a new stroke (issue #9).
     func recoverFromDisabledTap(timedOut: Bool) {
         tracker.cancel()
+        feedback?.present(.end(.discarded))
         #if DEBUG
         recorder?.cancelStroke()
         #endif
