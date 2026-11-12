@@ -1558,7 +1558,7 @@ struct GeneralSettingsPane: View {
 - **Verifikation:** Kern, Mac-Test.
 - **Commit:** `Publish permission state from gesture input controller (#51)`
 - **Akzeptanzkriterien:**
-  - [ ] 4 neue Tests grün, alle bestehenden grün
+  - [x] 4 neue Tests grün, alle bestehenden grün
 
 ---
 

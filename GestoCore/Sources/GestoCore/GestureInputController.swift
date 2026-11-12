@@ -15,6 +15,17 @@ public final class GestureInputController {
     /// Set before `activate()` so the first status is delivered.
     public var onStatusChange: (@MainActor (GestureInputStatus) -> Void)?
 
+    /// Last permission state read by `refresh()`. Starts `false`; `onPermissionChange` fires only
+    /// on actual changes. Kept as last known value after `deactivate()`.
+    public private(set) var isPermissionGranted = false {
+        didSet {
+            if isPermissionGranted != oldValue { onPermissionChange?(isPermissionGranted) }
+        }
+    }
+
+    /// Set before `activate()` so the first granted state is delivered.
+    public var onPermissionChange: (@MainActor (Bool) -> Void)?
+
     /// `false` pauses gestures: the source is stopped (hook removed) and status is `.paused`.
     /// Permission observation continues. Set before `activate()` to start paused.
     public var isEnabled = true {
@@ -51,12 +62,15 @@ public final class GestureInputController {
     /// and when the user opens the menu. No-op while inactive.
     public func refresh() {
         guard isActive else { return }
+        // One permission read per refresh; published even while paused.
+        let granted = permission.isGranted
+        isPermissionGranted = granted
         guard isEnabled else {
             if source.isRunning { source.stop() }
             status = .paused
             return
         }
-        guard permission.isGranted else {
+        guard granted else {
             if source.isRunning { source.stop() }
             status = .permissionMissing
             return
