@@ -10,4 +10,4 @@ Vor dem ersten Commit: `git config user.email` = noreply-Adresse (siehe CLAUDE.m
 - [x] Task 5: Aufnahme-Hook in `MacGestureEventTap`
 - [x] Task 6: Controller, Menü und Verdrahtung (inkl. Release-Beweis)
 - [x] Task 7: Doku (README, gesto_features.md, Generator-Kommentar)
-- [ ] Task 8: Manuelle Prüfung auf echtem Mac und echte Fixtures einchecken (plan.md, Abschnitt 3)
+- [x] Task 8: Manuelle Prüfung auf echtem Mac und echte Fixtures einchecken (plan.md, Abschnitt 3)
