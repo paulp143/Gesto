@@ -82,33 +82,53 @@ struct SettingsWindowTests {
         _ = NSApplication.shared
     }
 
+    /// Creates a production window, passes it to `body` and releases it before returning, so
+    /// the next test can claim the frame autosave name regardless of test order.
+    private func withSettingsWindow(_ body: (AppKitSettingsWindow) throws -> Void) rethrows {
+        try autoreleasepool {
+            try body(AppKitSettingsWindow(selection: SettingsTabSelection()))
+        }
+    }
+
     @Test("window is configured as specified")
     func windowConfiguration() {
-        let handle = AppKitSettingsWindow(selection: SettingsTabSelection())
-        let window = handle.window
-        #expect(window.title == "Gesto-Einstellungen")
-        #expect(window.styleMask.contains(.titled))
-        #expect(window.styleMask.contains(.closable))
-        #expect(!window.styleMask.contains(.resizable))
-        #expect(!window.styleMask.contains(.miniaturizable))
-        #expect(window.isReleasedWhenClosed == false)
-        #expect(window.level == .normal)
-        #expect(window.tabbingMode == .disallowed)
-        #expect(window.frameAutosaveName == "GestoSettingsWindow")
-        #expect(window.delegate === handle)
-        #expect(window.contentViewController is NSHostingController<SettingsView>)
+        withSettingsWindow { handle in
+            let window = handle.window
+            #expect(window.title == "Gesto-Einstellungen")
+            #expect(window.styleMask.contains(.titled))
+            #expect(window.styleMask.contains(.closable))
+            #expect(!window.styleMask.contains(.resizable))
+            #expect(!window.styleMask.contains(.miniaturizable))
+            #expect(window.isReleasedWhenClosed == false)
+            #expect(window.level == .normal)
+            #expect(window.tabbingMode == .disallowed)
+            #expect(window.frameAutosaveName == "GestoSettingsWindow")
+            #expect(window.delegate === handle)
+            #expect(window.contentViewController is NSHostingController<SettingsView>)
+        }
+    }
+
+    @Test("a new window reclaims the autosave name after the old one is released")
+    func reopenedWindowReclaimsAutosaveName() {
+        withSettingsWindow { first in
+            #expect(first.window.frameAutosaveName == AppKitSettingsWindow.frameAutosaveName)
+        }
+        withSettingsWindow { second in
+            #expect(second.window.frameAutosaveName == AppKitSettingsWindow.frameAutosaveName)
+        }
     }
 
     @Test("windowWillClose calls onClose exactly once")
     func willCloseCallsOnCloseOnce() {
-        let handle = AppKitSettingsWindow(selection: SettingsTabSelection())
-        var calls = 0
-        handle.onClose = { calls += 1 }
-        let notification = Notification(name: NSWindow.willCloseNotification, object: handle.window)
-        handle.windowWillClose(notification)
-        handle.windowWillClose(notification)
-        #expect(calls == 1)
-        #expect(handle.onClose == nil)
+        withSettingsWindow { handle in
+            var calls = 0
+            handle.onClose = { calls += 1 }
+            let notification = Notification(name: NSWindow.willCloseNotification, object: handle.window)
+            handle.windowWillClose(notification)
+            handle.windowWillClose(notification)
+            #expect(calls == 1)
+            #expect(handle.onClose == nil)
+        }
     }
 
     @Test("detects only ⌘W as the close shortcut", arguments: keyRows)
@@ -119,22 +139,24 @@ struct SettingsWindowTests {
 
     @Test("⌘W closes the window through performKeyEquivalent")
     func commandWClosesWindow() throws {
-        let handle = AppKitSettingsWindow(selection: SettingsTabSelection())
-        var calls = 0
-        handle.onClose = { calls += 1 }
-        let event = try keyEvent(characters: "w", modifiers: [.command], keyCode: 13)
-        #expect(handle.window.performKeyEquivalent(with: event))
-        #expect(calls == 1)
+        try withSettingsWindow { handle in
+            var calls = 0
+            handle.onClose = { calls += 1 }
+            let event = try keyEvent(characters: "w", modifiers: [.command], keyCode: 13)
+            #expect(handle.window.performKeyEquivalent(with: event))
+            #expect(calls == 1)
+        }
     }
 
     @Test("other key equivalents go to super and keep the window open")
     func otherKeyEquivalentsFallThrough() throws {
-        let handle = AppKitSettingsWindow(selection: SettingsTabSelection())
-        var calls = 0
-        handle.onClose = { calls += 1 }
-        let event = try keyEvent(characters: "q", modifiers: [.command], keyCode: 12)
-        #expect(!handle.window.performKeyEquivalent(with: event))
-        #expect(calls == 0)
+        try withSettingsWindow { handle in
+            var calls = 0
+            handle.onClose = { calls += 1 }
+            let event = try keyEvent(characters: "q", modifiers: [.command], keyCode: 12)
+            #expect(!handle.window.performKeyEquivalent(with: event))
+            #expect(calls == 0)
+        }
     }
 
     @Test("closing the real window releases it in the controller")
@@ -166,7 +188,9 @@ struct SettingsWindowTests {
 
     @Test("production factory makes an AppKit window")
     func factoryMakesAppKitWindow() {
-        let handle = AppKitSettingsWindowFactory().makeWindow(selection: SettingsTabSelection())
-        #expect(handle is AppKitSettingsWindow)
+        autoreleasepool {
+            let handle = AppKitSettingsWindowFactory().makeWindow(selection: SettingsTabSelection())
+            #expect(handle is AppKitSettingsWindow)
+        }
     }
 }
