@@ -2,13 +2,8 @@ import Foundation
 import Testing
 @testable import GestoCore
 
-/// JSON fixture: a recorded (currently synthetic) stroke with its expected result.
-struct PathFixture: Decodable, Sendable {
-    let name: String
-    let expected: [Direction]
-    let expectedAction: GestureAction?
-    let points: [GesturePoint]
-}
+// JSON fixtures (synthetic or recorded strokes with their expected result) are decoded as
+// `GestureFixture`, the format shared with the recorder.
 
 enum FixtureError: Error {
     case missingFixtureDirectory
@@ -30,10 +25,14 @@ enum Fixtures {
         return url
     }
 
-    static func load(_ name: String) throws -> PathFixture {
+    /// Raw bytes of the fixture file `name`.
+    static func data(_ name: String) throws -> Data {
         let url = try directory().appendingPathComponent("\(name).json")
-        let data = try Data(contentsOf: url)
-        return try JSONDecoder().decode(PathFixture.self, from: data)
+        return try Data(contentsOf: url)
+    }
+
+    static func load(_ name: String) throws -> GestureFixture {
+        try GestureFixture.decoded(from: data(name))
     }
 }
 
@@ -55,6 +54,14 @@ struct FixtureTests {
         #expect(fixture.points.count >= 2)
         let gesture = GestureRecognizer.recognize(fixture.points)
         #expect(gesture.directions == fixture.expected)
+    }
+
+    /// Guards the shared format: re-encoding a committed fixture reproduces its bytes exactly.
+    @Test(arguments: Fixtures.names)
+    func reencodingMatchesCommittedBytes(name: String) throws {
+        let data = try Fixtures.data(name)
+        let fixture = try GestureFixture.decoded(from: data)
+        #expect(try fixture.encodedJSON() == data)
     }
 
     @Test(arguments: Fixtures.names)
