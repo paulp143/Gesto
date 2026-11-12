@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		1184472334C0ED9981509A13 /* CGEventBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B5A6E6C9306417B916845DB /* CGEventBridge.swift */; };
+		281B68FABB9B277DDAB8899D /* MacGestureEventTapRecordingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEC54A3281C192EAE0C1A944 /* MacGestureEventTapRecordingTests.swift */; };
 		3A2805F6FE5F6BCFDB0A0693 /* FixtureDirectoryWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5CD6EC33A1AE305B62E332F /* FixtureDirectoryWriter.swift */; };
 		3F4F7CDA84F3EC71CC1A344A /* KeyboardLayoutResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DFAC8DE96B5820B083EF695 /* KeyboardLayoutResolver.swift */; };
 		4874859F549CE44F7E03BFA2 /* GestoCore in Frameworks */ = {isa = PBXBuildFile; productRef = 44FBD9F4C43522DEE4C127AC /* GestoCore */; };
@@ -17,6 +18,7 @@
 		551222E54E55209ED42F4F45 /* FixtureDirectoryWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5CD6EC33A1AE305B62E332F /* FixtureDirectoryWriter.swift */; };
 		665D3D7DDEAF01AC8C680230 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF034DB2CC402C9C894DDB85 /* AppDelegate.swift */; };
 		797431A2E29F38A1B112D62A /* KeyboardLayoutResolverTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 231C7F0AAD96734424303101 /* KeyboardLayoutResolverTests.swift */; };
+		7D284C30B0E39FE9887C79B6 /* CGEventBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B5A6E6C9306417B916845DB /* CGEventBridge.swift */; };
 		BB774FF66215C252774CB917 /* KeyboardLayoutResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DFAC8DE96B5820B083EF695 /* KeyboardLayoutResolver.swift */; };
 		BC2C2B7EB080BF2EE2237AE0 /* MacAccessibilityPermission.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E4E545939811D15C57FC5D5 /* MacAccessibilityPermission.swift */; };
 		C149C2808EE0885E65B2649A /* ActionShortcutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D792665E3DB94F15FDEBDD07 /* ActionShortcutTests.swift */; };
@@ -24,6 +26,7 @@
 		E25A3AB2AD45C05AB1925901 /* GestureStatusModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EA030BF90E8F1F42B220D8A /* GestureStatusModel.swift */; };
 		E4956E8AD3F35E3F52287C89 /* GestoApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = ACDF24A6932D0A938381676B /* GestoApp.swift */; };
 		EDB8BDD3CD9035EDE875D4B7 /* MacGestureEventTap.swift in Sources */ = {isa = PBXBuildFile; fileRef = C25BCA735B725FBD0B9BD89A /* MacGestureEventTap.swift */; };
+		F21A3A38149DA513A955A33D /* MacGestureEventTap.swift in Sources */ = {isa = PBXBuildFile; fileRef = C25BCA735B725FBD0B9BD89A /* MacGestureEventTap.swift */; };
 		F234858D299DC0611E053ECD /* StatusMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA42A1EAB54E551B0FE31213 /* StatusMenu.swift */; };
 		F9996DA0C81446953D73E3FC /* ActionShortcut.swift in Sources */ = {isa = PBXBuildFile; fileRef = 421B820708C4FBC089D1541B /* ActionShortcut.swift */; };
 /* End PBXBuildFile section */
@@ -43,6 +46,7 @@
 		95E49EFC3C4A5AB52E9B90EF /* MacShortcutActionPerformer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacShortcutActionPerformer.swift; sourceTree = "<group>"; };
 		A5CD6EC33A1AE305B62E332F /* FixtureDirectoryWriter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FixtureDirectoryWriter.swift; sourceTree = "<group>"; };
 		ACDF24A6932D0A938381676B /* GestoApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GestoApp.swift; sourceTree = "<group>"; };
+		BEC54A3281C192EAE0C1A944 /* MacGestureEventTapRecordingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacGestureEventTapRecordingTests.swift; sourceTree = "<group>"; };
 		C25BCA735B725FBD0B9BD89A /* MacGestureEventTap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacGestureEventTap.swift; sourceTree = "<group>"; };
 		D792665E3DB94F15FDEBDD07 /* ActionShortcutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActionShortcutTests.swift; sourceTree = "<group>"; };
 		EF034DB2CC402C9C894DDB85 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
@@ -94,6 +98,7 @@
 				D792665E3DB94F15FDEBDD07 /* ActionShortcutTests.swift */,
 				F4DC6BD404C066526D6DF23C /* FixtureDirectoryWriterTests.swift */,
 				231C7F0AAD96734424303101 /* KeyboardLayoutResolverTests.swift */,
+				BEC54A3281C192EAE0C1A944 /* MacGestureEventTapRecordingTests.swift */,
 			);
 			name = GestoMacTests;
 			path = Tests/GestoMacTests;
@@ -223,10 +228,13 @@
 			files = (
 				54E6583653B7EE61A5DCC5D6 /* ActionShortcut.swift in Sources */,
 				C149C2808EE0885E65B2649A /* ActionShortcutTests.swift in Sources */,
+				7D284C30B0E39FE9887C79B6 /* CGEventBridge.swift in Sources */,
 				3A2805F6FE5F6BCFDB0A0693 /* FixtureDirectoryWriter.swift in Sources */,
 				48D6F68B0EF112076D357FC5 /* FixtureDirectoryWriterTests.swift in Sources */,
 				3F4F7CDA84F3EC71CC1A344A /* KeyboardLayoutResolver.swift in Sources */,
 				797431A2E29F38A1B112D62A /* KeyboardLayoutResolverTests.swift in Sources */,
+				F21A3A38149DA513A955A33D /* MacGestureEventTap.swift in Sources */,
+				281B68FABB9B277DDAB8899D /* MacGestureEventTapRecordingTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
