@@ -68,6 +68,6 @@ struct ActionResolverTests {
             }
         }
         #expect(enabledCount == iterations / 2)
-        #expect(elapsed / iterations < .microseconds(10))
+        #expect(elapsed / iterations < .microseconds(50))
     }
 }

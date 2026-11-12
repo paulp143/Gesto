@@ -46,4 +46,44 @@ struct GestureActionDispatcherTests {
         dispatcher.dispatch(Gesture(.up, .left))
         #expect(performer.performed == [.undo, .undo])
     }
+
+    @Test("a disabled action never reaches the performer", arguments: GestureAction.allCases)
+    func disabledActionNeverReachesPerformer(_ action: GestureAction) {
+        let performer = RecordingPerformer()
+        let map = ActionMap.globalDefaults
+        let dispatcher = GestureActionDispatcher(
+            resolver: ActionResolver(map: map, disabledActions: [action]),
+            performer: performer
+        )
+        for (gesture, bound) in map.bindings where bound == action {
+            #expect(dispatcher.dispatch(gesture) == .disabled(action))
+        }
+        #expect(performer.performed.isEmpty)
+    }
+
+    @Test func swappingTheWholeResolverAppliesToNextGesture() {
+        let performer = RecordingPerformer()
+        let dispatcher = GestureActionDispatcher(resolver: ActionResolver(map: .globalDefaults), performer: performer)
+        dispatcher.resolver = ActionResolver(map: ActionMap([Gesture(.up): .redo]))
+        #expect(dispatcher.dispatch(Gesture(.up, .left)) == .unbound)
+        #expect(dispatcher.dispatch(Gesture(.up)) == .enabled(.redo))
+        #expect(performer.performed == [.redo])
+    }
+
+    @Test func applyCopiesSwitchesAndKeepsBindings() {
+        let performer = RecordingPerformer()
+        let dispatcher = GestureActionDispatcher(resolver: ActionResolver(map: .globalDefaults), performer: performer)
+        dispatcher.apply(GestoSettings(disabledActions: [.undo]))
+        #expect(dispatcher.resolver.map == .globalDefaults)
+        #expect(dispatcher.dispatch(Gesture(.up, .left)) == .disabled(.undo))
+        dispatcher.apply(GestoSettings())
+        #expect(dispatcher.dispatch(Gesture(.up, .left)) == .enabled(.undo))
+        #expect(performer.performed == [.undo])
+    }
+
+    @Test func applyIgnoresThePauseFlag() {
+        let dispatcher = GestureActionDispatcher(resolver: ActionResolver(map: .globalDefaults), performer: RecordingPerformer())
+        dispatcher.apply(GestoSettings(gesturesEnabled: false, disabledActions: [.redo]))
+        #expect(dispatcher.resolver.disabledActions == [.redo])
+    }
 }

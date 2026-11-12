@@ -12,6 +12,12 @@ public final class GestureActionDispatcher {
         self.performer = performer
     }
 
+    /// Applies the action switches of `settings` to the resolver. The platform layer calls this
+    /// at launch and on every settings change; the bindings stay untouched.
+    public func apply(_ settings: GestoSettings) {
+        resolver.disabledActions = settings.disabledActions
+    }
+
     /// Called synchronously from the input hook for every recognized gesture. Returns the
     /// resolution for logging. Never throws.
     @discardableResult

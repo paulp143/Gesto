@@ -57,7 +57,7 @@ struct GestureOverviewTests {
     func twoGesturesForOneActionGiveTwoRows() {
         let map = ActionMap([Gesture(.left, .down): .undo, Gesture(.down): .undo])
         let rows = GestureOverview.rows(for: map, sectionID: "global")
-        #expect(rows.map(\.gestureSymbols) == ["↓", "←↓"].sorted())
+        #expect(rows.map(\.gestureSymbols) == ["←↓", "↓"])
         #expect(Set(rows.map(\.id)).count == 2)
         #expect(rows.allSatisfy { $0.action == .undo })
     }
