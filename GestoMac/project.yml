@@ -68,6 +68,7 @@ targets:
       - path: Sources/GestoMac/PermissionOnboarding.swift
       - path: Sources/GestoMac/ActionPresentation.swift
       - path: Sources/GestoMac/GesturePresentation.swift
+      - path: Sources/GestoMac/PlannedAction.swift
     dependencies:
       - package: GestoCore
     settings:
