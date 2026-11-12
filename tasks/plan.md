@@ -801,3 +801,11 @@ struct SettingsWindowTests {
 - Ziel-Branch: `feat/4-macos-layer` (wie #5–#9), Titel: `Add settings window opened from the status menu (#54)`.
 - Beschreibung: Entscheidung AppKit-Fenster statt `Settings`-Scene (Abschnitt 2), Messwerte aus Task 5, Ergebnis von Schritt 3 (Vordergrund).
 - Rollback: PR revertieren; keine Datenmigration, einziger persistierter Wert ist der Fensterrahmen unter `NSWindow Frame GestoSettingsWindow` in den App-Defaults (harmlos, kann bleiben).
+
+## 7. Nachträge aus `/ship`
+
+- **Freigabe beim Schließen:** Zwei Tests (`realCloseReleasesThroughController`, `commandWReleasesThroughController`) führen den echten AppKit-Weg über `close()` und ⌘W durch den Controller aus und prüfen, dass das Fenster danach freigegeben ist. Beide sind unter Address Sanitizer grün (`xcodebuild … -enableAddressSanitizer YES test`). Die synchrone Freigabe in `windowWillClose` bleibt deshalb; eine Verschiebung per `Task` wurde verworfen.
+- **⌘W-Pfad:** `performKeyEquivalent` ist direkt getestet (⌘W schließt, ⌘Q geht an `super`). Neue Fälle in `keyRows`: ⌘W als `keyUp`, „W“ mit Caps Lock.
+- **Test-Isolation:** Fenster-Tests geben ihr Fenster vor dem Ende frei (`withSettingsWindow`, `autoreleasepool`), damit der Autosave-Name nicht von der Testreihenfolge abhängt. Neuer Test `reopenedWindowReclaimsAutosaveName`. Fehlgeschlagenes Autosave wird als `.error` geloggt.
+- **Controller:** neuer Test `showWithTabOnOpenWindowSwitchesTab` (Vorbereitung für #51).
+- **Bekannte Grenze:** Bei nicht-lateinischen Tastaturbelegungen schließt ⌘W das Fenster nicht (Zeichenvergleich statt Keycode). Der Schließknopf funktioniert.
