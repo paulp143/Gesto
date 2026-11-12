@@ -1802,7 +1802,7 @@ struct PermissionOnboardingTests {
   - **M11 Button:** „Bedienungshilfen öffnen …“ öffnet die Seite in den Systemeinstellungen.
   - **M12 Leerlauf:** Fenster zu, Maus ruhig: `top -l 7 -s 5 -pid $(pgrep -x Gesto) -stats pid,cpu,idlew,mem` → CPU 0.0, Idle Wakeups ≈ 0, pausiert und aktiv.
 - **Akzeptanzkriterien:**
-  - [ ] Automatische Prüfungen grün
+  - [x] Automatische Prüfungen grün
   - [ ] M1–M12 vom Nutzer bestätigt
 
 ## 6. PR-Hinweise
