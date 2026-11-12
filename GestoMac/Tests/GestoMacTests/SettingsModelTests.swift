@@ -47,4 +47,50 @@ struct SettingsModelTests {
         }
         #expect(weakModel == nil)
     }
+
+    // MARK: - Per-action switches (issue #53)
+
+    @Test("every action is enabled by default", arguments: GestureAction.allCases)
+    func actionsAreEnabledByDefault(_ action: GestureAction) {
+        let model = SettingsModel(store: SettingsStore(storage: InMemorySettingsStorage()))
+        #expect(model.isActionEnabled(action))
+        #expect(model[isActionEnabled: action])
+    }
+
+    @Test("setAction persists and mirrors")
+    func setActionPersistsAndMirrors() {
+        let storage = InMemorySettingsStorage()
+        let model = SettingsModel(store: SettingsStore(storage: storage))
+        model.setAction(.closeWindow, enabled: false)
+        #expect(!model.isActionEnabled(.closeWindow))
+        #expect(GestoSettings.decoded(from: storage.data).disabledActions == [.closeWindow])
+    }
+
+    @Test("the subscript writes through")
+    func subscriptWritesThrough() {
+        let storage = InMemorySettingsStorage()
+        let model = SettingsModel(store: SettingsStore(storage: storage))
+        model[isActionEnabled: .undo] = false
+        #expect(!model.isActionEnabled(.undo))
+        model[isActionEnabled: .undo] = true
+        #expect(GestoSettings.decoded(from: storage.data).disabledActions.isEmpty)
+    }
+
+    @Test("mirrors stored disabled actions")
+    func mirrorsStoredDisabledActions() {
+        let storage = InMemorySettingsStorage(data: Data(#"{"disabledActions":["undo"]}"#.utf8))
+        let model = SettingsModel(store: SettingsStore(storage: storage))
+        #expect(!model.isActionEnabled(.undo))
+    }
+
+    @Test("setAction forwards effective changes only")
+    func setActionForwardsEffectiveChangesOnly() {
+        let model = SettingsModel(store: SettingsStore(storage: InMemorySettingsStorage()))
+        let recorder = ModelChangeRecorder()
+        model.onChange = { recorder.values.append($0) }
+        model.setAction(.redo, enabled: false)
+        model.setAction(.redo, enabled: false)
+        model.setAction(.redo, enabled: true)
+        #expect(recorder.values == [GestoSettings(disabledActions: [.redo]), GestoSettings()])
+    }
 }
