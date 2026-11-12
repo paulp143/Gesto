@@ -1456,7 +1456,7 @@ struct GeneralSettingsPane: View {
 - **Verifikation:** Kern, Mac-Test, Release-Build.
 - **Commit:** `Apply pause setting and refresh login item state (#50)`
 - **Akzeptanzkriterien:**
-  - [ ] Debug- und Release-Build ohne Warnungen, alle Tests grün
+  - [x] Debug- und Release-Build ohne Warnungen, alle Tests grün
 
 ---
 
