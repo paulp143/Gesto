@@ -348,7 +348,7 @@ struct SettingsWindowControllerTests {
         let factory = FakeFactory()
         let controller = SettingsWindowController(factory: factory)
         controller.show()
-        weak var weakWindow = factory.made.first
+        weak let weakWindow = factory.made.first
         factory.made[0].simulateClose()
         factory.made.removeAll()
         #expect(!controller.isWindowOpen)
@@ -402,9 +402,9 @@ struct SettingsWindowControllerTests {
 - **Verifikationsbefehl:** die drei Befehle aus Abschnitt 3.
 - **Commit:** `Add settings window controller (#54)`
 - **Akzeptanzkriterien:**
-  - [ ] Schnittstelle entspricht exakt der definierten Signatur
-  - [ ] Alle 8 Testfunktionen existieren und sind grün
-  - [ ] Build ohne Warnungen, keine Concurrency-Diagnosen
+  - [x] Schnittstelle entspricht exakt der definierten Signatur
+  - [x] Alle 8 Testfunktionen existieren und sind grün
+  - [x] Build ohne Warnungen, keine Concurrency-Diagnosen
 
 ---
 
