@@ -1094,7 +1094,7 @@ struct GestureOverviewTests {
 - **Verifikation:** MAC.
 - **Commit:** `Add per-action switches to SettingsModel (#53)`
 - **Akzeptanzkriterien:**
-  - [ ] 5 neue Testfunktionen grün, keine Warnungen
+  - [x] 5 neue Testfunktionen grün, keine Warnungen
 
 ---
 
