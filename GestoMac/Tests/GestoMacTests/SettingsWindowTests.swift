@@ -8,6 +8,7 @@ private struct KeyRow: Sendable, CustomTestStringConvertible {
     let modifiers: NSEvent.ModifierFlags
     let keyCode: UInt16
     let isClose: Bool
+    var type: NSEvent.EventType = .keyDown
 
     var testDescription: String { name }
 }
@@ -15,6 +16,8 @@ private struct KeyRow: Sendable, CustomTestStringConvertible {
 private let keyRows: [KeyRow] = [
     KeyRow(name: "⌘W", characters: "w", modifiers: [.command], keyCode: 13, isClose: true),
     KeyRow(name: "⌘W with Caps Lock", characters: "w", modifiers: [.command, .capsLock], keyCode: 13, isClose: true),
+    KeyRow(name: "⌘W with Caps Lock, uppercase", characters: "W", modifiers: [.command, .capsLock], keyCode: 13, isClose: true),
+    KeyRow(name: "⌘W key up", characters: "w", modifiers: [.command], keyCode: 13, isClose: false, type: .keyUp),
     KeyRow(name: "⌘⇧W", characters: "W", modifiers: [.command, .shift], keyCode: 13, isClose: false),
     KeyRow(name: "⌥⌘W", characters: "w", modifiers: [.command, .option], keyCode: 13, isClose: false),
     KeyRow(name: "⌃⌘W", characters: "w", modifiers: [.command, .control], keyCode: 13, isClose: false),
@@ -133,7 +136,7 @@ struct SettingsWindowTests {
 
     @Test("detects only ⌘W as the close shortcut", arguments: keyRows)
     private func closeShortcut(_ row: KeyRow) throws {
-        let event = try keyEvent(characters: row.characters, modifiers: row.modifiers, keyCode: row.keyCode)
+        let event = try keyEvent(row.type, characters: row.characters, modifiers: row.modifiers, keyCode: row.keyCode)
         #expect(SettingsWindow.isCloseShortcut(event) == row.isClose)
     }
 
