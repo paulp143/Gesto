@@ -42,6 +42,19 @@ final class StrokeTrackerPerformanceTests: XCTestCase {
         }
     }
 
+    func testStrokeWithFeedbackPerformance() {
+        let events = Self.typicalStroke()
+        var tracker = StrokeTracker()
+        measure {
+            for _ in 0..<1_000 {
+                tracker = StrokeTracker()
+                for event in events {
+                    _ = tracker.handleWithFeedback(event)
+                }
+            }
+        }
+    }
+
     /// Repeated strokes through one tracker keep producing the same result. The per-stroke
     /// time budget is evaluated by `measure` against an Xcode baseline, not by a hard
     /// wall-clock assertion, because such thresholds flake on loaded CI runners and in Debug.
