@@ -3,6 +3,8 @@
 /// Invariant: `source.start()` is never called while `permission.isGranted` is `false`.
 /// Invariant: `source.start()` is never called while `isEnabled` is `false`.
 /// All methods are cheap and event-driven; the controller owns no timer.
+/// Callbacks may call back into the controller (`isEnabled`, `refresh()`, `deactivate()`); the
+/// state is re-read after each callback, so the final state is consistent.
 @MainActor
 public final class GestureInputController {
     /// Current status. `onStatusChange` fires only when the value actually changes.
@@ -65,6 +67,8 @@ public final class GestureInputController {
         // One permission read per refresh; published even while paused.
         let granted = permission.isGranted
         isPermissionGranted = granted
+        // The callback may have deactivated the controller; nothing may start after that.
+        guard isActive else { return }
         guard isEnabled else {
             if source.isRunning { source.stop() }
             status = .paused
