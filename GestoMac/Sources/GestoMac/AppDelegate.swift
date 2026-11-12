@@ -33,14 +33,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     ))
     /// Live stroke feedback: trail and direction HUD. Its windows are created on the first
     /// visible stroke only.
-    private let gestureFeedback = GestureFeedbackController(
+    private lazy var gestureFeedback = GestureFeedbackController(
         surface: AppKitGestureFeedbackSurface(),
-        timer: TaskOneShotTimer()
+        timer: TaskOneShotTimer(),
+        label: { [weak self] gesture in self?.feedbackLabel(for: gesture) }
     )
     private var inputController: GestureInputController?
     private var actionDispatcher: GestureActionDispatcher?
     private var menuTrackingObserver: (any NSObjectProtocol)?
     private var appActivationObserver: (any NSObjectProtocol)?
+
+    /// Name of the action for the bottom HUD, with a note if its switch is off. `nil` if unbound.
+    private func feedbackLabel(for gesture: Gesture) -> String? {
+        guard let resolution = actionDispatcher?.resolver.resolve(gesture) else { return nil }
+        switch resolution {
+        case .unbound:
+            return nil
+        case .enabled(let action):
+            return ActionPresentation.title(for: action)
+        case .disabled(let action):
+            return "\(ActionPresentation.title(for: action)) (aus)"
+        }
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let dispatcher = GestureActionDispatcher(
