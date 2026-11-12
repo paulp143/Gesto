@@ -51,6 +51,8 @@ targets:
       - path: Sources/GestoMac/ActionShortcut.swift
       - path: Sources/GestoMac/KeyboardLayoutResolver.swift
       - path: Sources/GestoMac/FixtureDirectoryWriter.swift
+      - path: Sources/GestoMac/MacGestureEventTap.swift
+      - path: Sources/GestoMac/CGEventBridge.swift
     dependencies:
       - package: GestoCore
     settings:
