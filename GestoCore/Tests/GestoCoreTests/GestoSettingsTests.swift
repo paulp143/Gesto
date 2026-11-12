@@ -46,6 +46,24 @@ struct GestoSettingsTests {
         #expect(decode(#"{"gesturesEnabled":"no"}"#).gesturesEnabled == true)
     }
 
+    /// Numbers must not be read as Bool. Older Foundation decoders were lenient here (0 and 1),
+    /// and that is where Darwin and Linux have historically diverged; `0` would flip to `false`.
+    @Test("non-boolean values take the default", arguments: [
+        #"{"gesturesEnabled":0}"#,
+        #"{"gesturesEnabled":1}"#,
+        #"{"gesturesEnabled":"false"}"#,
+        #"{"gesturesEnabled":[]}"#,
+        #"{"gesturesEnabled":{}}"#,
+    ])
+    func nonBooleanValuesTakeDefault(_ json: String) {
+        #expect(decode(json).gesturesEnabled == true)
+    }
+
+    @Test("non-UTF-8 binary data gives defaults")
+    func binaryDataGivesDefaults() {
+        #expect(GestoSettings.decoded(from: Data([0xFF, 0xFE, 0x00, 0x80])) == .default)
+    }
+
     @Test("null field takes its default")
     func nullFieldTakesDefault() {
         #expect(decode(#"{"gesturesEnabled":null}"#).gesturesEnabled == true)
