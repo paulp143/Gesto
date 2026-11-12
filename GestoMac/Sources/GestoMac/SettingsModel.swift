@@ -1,0 +1,32 @@
+import GestoCore
+import Observation
+
+/// Main-actor UI mirror of `SettingsStore`, bindable from the menu and the settings window.
+/// The only subscriber of `store.onChange`; forwards changes through `onChange`.
+@MainActor
+@Observable
+final class SettingsModel {
+    private(set) var settings: GestoSettings
+    /// Fires after the mirror updated. Used by `AppDelegate` to apply settings to the input controller.
+    @ObservationIgnored var onChange: (@MainActor (GestoSettings) -> Void)?
+    @ObservationIgnored private let store: SettingsStore
+
+    init(store: SettingsStore) {
+        self.store = store
+        self.settings = store.settings
+        store.onChange = { [weak self] settings in
+            self?.storeDidChange(settings)
+        }
+    }
+
+    /// Binding target for "Gesten aktiv". Writing persists and applies immediately.
+    var gesturesEnabled: Bool {
+        get { settings.gesturesEnabled }
+        set { store.update { $0.gesturesEnabled = newValue } }
+    }
+
+    private func storeDidChange(_ settings: GestoSettings) {
+        self.settings = settings
+        onChange?(settings)
+    }
+}

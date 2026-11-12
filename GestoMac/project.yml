@@ -57,6 +57,8 @@ targets:
       - path: Sources/GestoMac/SettingsWindowController.swift
       - path: Sources/GestoMac/SettingsView.swift
       - path: Sources/GestoMac/SettingsWindow.swift
+      - path: Sources/GestoMac/UserDefaultsSettingsStorage.swift
+      - path: Sources/GestoMac/SettingsModel.swift
     dependencies:
       - package: GestoCore
     settings:
