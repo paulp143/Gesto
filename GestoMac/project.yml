@@ -65,6 +65,7 @@ targets:
       - path: Sources/GestoMac/GestureStatusModel.swift
       - path: Sources/GestoMac/GeneralSettingsPane.swift
       - path: Sources/GestoMac/PermissionsSettingsPane.swift
+      - path: Sources/GestoMac/PermissionOnboarding.swift
     dependencies:
       - package: GestoCore
     settings:
