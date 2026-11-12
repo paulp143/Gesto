@@ -181,9 +181,9 @@ struct MacGestureEventTapLostUpTests {
   cd /Users/paul/projects/Gesto/GestoMac && xcodegen generate && xcodebuild -project Gesto.xcodeproj -scheme Gesto -configuration Debug -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO test
   ```
 - **Akzeptanzkriterien:**
-  - [ ] Datei entspricht exakt dem obigen Inhalt
-  - [ ] Alle 6 Tests grün, Gegenprobe wie in Schritt 4 rot
-  - [ ] Keine Warnungen im xcodebuild-Lauf
+  - [x] Datei entspricht exakt dem obigen Inhalt
+  - [x] Alle 6 Tests grün, Gegenprobe wie in Schritt 4 rot
+  - [x] Keine Warnungen im xcodebuild-Lauf
 
 ---
 
@@ -235,9 +235,9 @@ struct MacGestureEventTapLostUpTests {
   cd /Users/paul/projects/Gesto/GestoMac && xcodebuild -project Gesto.xcodeproj -scheme Gesto -configuration Debug -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO test
   ```
 - **Akzeptanzkriterien:**
-  - [ ] Beide Tests existieren innerhalb der bestehenden Suite und sind grün
-  - [ ] Bestehende Tests unverändert
-  - [ ] Keine Warnungen
+  - [x] Beide Tests existieren innerhalb der bestehenden Suite und sind grün
+  - [x] Bestehende Tests unverändert
+  - [x] Keine Warnungen
 
 ---
 
@@ -286,8 +286,8 @@ struct MacGestureEventTapLostUpTests {
   cd /Users/paul/projects/Gesto/GestoMac && xcodebuild -project Gesto.xcodeproj -scheme Gesto -configuration Debug -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO build && xcodebuild -project Gesto.xcodeproj -scheme Gesto -configuration Debug -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO test
   ```
 - **Akzeptanzkriterien:**
-  - [ ] Kommentar, README und gesto_features.md exakt wie angegeben
-  - [ ] `swift test` und xcodebuild `build`/`test` grün, keine Warnungen
+  - [x] Kommentar, README und gesto_features.md exakt wie angegeben
+  - [x] `swift test` und xcodebuild `build`/`test` grün, keine Warnungen
 
 ---
 
