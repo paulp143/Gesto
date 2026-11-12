@@ -6,9 +6,15 @@ struct GestoApp: App {
 
     var body: some Scene {
         MenuBarExtra {
+            #if DEBUG
+            StatusMenuContent(model: appDelegate.statusModel, recording: appDelegate.strokeRecording) {
+                appDelegate.openAccessibilitySettings()
+            }
+            #else
             StatusMenuContent(model: appDelegate.statusModel) {
                 appDelegate.openAccessibilitySettings()
             }
+            #endif
         } label: {
             StatusMenuIcon(model: appDelegate.statusModel)
         }
