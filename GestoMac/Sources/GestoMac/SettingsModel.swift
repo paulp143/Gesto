@@ -25,6 +25,22 @@ final class SettingsModel {
         set { store.update { $0.gesturesEnabled = newValue } }
     }
 
+    /// Whether `action` may fire (issue #53). Reads the mirror, so SwiftUI tracks it.
+    func isActionEnabled(_ action: GestureAction) -> Bool {
+        settings.isActionEnabled(action)
+    }
+
+    /// Switches `action` on or off. Writing persists and reaches the hot path through `onChange`.
+    func setAction(_ action: GestureAction, enabled: Bool) {
+        store.update { $0.setAction(action, enabled: enabled) }
+    }
+
+    /// Binding target per action: `$settings[isActionEnabled: .undo]` with `@Bindable`.
+    subscript(isActionEnabled action: GestureAction) -> Bool {
+        get { isActionEnabled(action) }
+        set { setAction(action, enabled: newValue) }
+    }
+
     private func storeDidChange(_ settings: GestoSettings) {
         self.settings = settings
         onChange?(settings)

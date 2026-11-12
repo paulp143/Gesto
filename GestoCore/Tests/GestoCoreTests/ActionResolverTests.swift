@@ -1,0 +1,73 @@
+import Testing
+@testable import GestoCore
+
+@Suite("ActionResolver")
+struct ActionResolverTests {
+    @Test func enabledBindingResolves() {
+        let resolution = ActionResolver(map: .globalDefaults).resolve(Gesture(.up, .left))
+        #expect(resolution == .enabled(.undo))
+        #expect(resolution.actionToPerform == .undo)
+    }
+
+    @Test func disabledActionResolvesToDisabled() {
+        let resolver = ActionResolver(map: .globalDefaults, disabledActions: [.closeWindow])
+        let resolution = resolver.resolve(Gesture(.down, .right))
+        #expect(resolution == .disabled(.closeWindow))
+        #expect(resolution.actionToPerform == nil)
+    }
+
+    @Test func disablingOneActionKeepsOthers() {
+        let resolver = ActionResolver(map: .globalDefaults, disabledActions: [.closeWindow])
+        for (gesture, action) in ActionMap.globalDefaults.bindings where action != .closeWindow {
+            #expect(resolver.resolve(gesture) == .enabled(action))
+        }
+    }
+
+    @Test func unknownGestureIsUnbound() {
+        let resolver = ActionResolver(map: .globalDefaults, disabledActions: Set(GestureAction.allCases))
+        #expect(resolver.resolve(Gesture(.down)) == .unbound)
+        #expect(resolver.resolve(Gesture(.right, .left, .right)) == .unbound)
+    }
+
+    @Test func emptyGestureIsUnbound() {
+        #expect(ActionResolver(map: .globalDefaults).resolve(.empty) == .unbound)
+    }
+
+    @Test func disabledActionWithoutBindingHasNoEffect() {
+        let resolver = ActionResolver(map: ActionMap([Gesture(.down): .undo]), disabledActions: [.redo])
+        #expect(resolver.resolve(Gesture(.down)) == .enabled(.undo))
+    }
+
+    @Test func allGesturesOfADisabledActionAreDisabled() {
+        let map = ActionMap([Gesture(.down): .undo, Gesture(.left, .down): .undo])
+        let resolver = ActionResolver(map: map, disabledActions: [.undo])
+        #expect(resolver.resolve(Gesture(.down)) == .disabled(.undo))
+        #expect(resolver.resolve(Gesture(.left, .down)) == .disabled(.undo))
+    }
+
+    @Test func reEnablingApplies() {
+        var resolver = ActionResolver(map: .globalDefaults, disabledActions: [.undo])
+        resolver.disabledActions.remove(.undo)
+        #expect(resolver.resolve(Gesture(.up, .left)) == .enabled(.undo))
+    }
+
+    @Test func descriptions() {
+        #expect(ActionResolution.unbound.description == "none")
+        #expect(ActionResolution.enabled(.undo).description == "undo")
+        #expect(ActionResolution.disabled(.closeWindow).description == "closeWindow (disabled)")
+    }
+
+    @Test func resolveStaysFarBelowTheHotPathBudget() {
+        let resolver = ActionResolver(map: .globalDefaults, disabledActions: [.closeWindow])
+        let gestures = [Gesture(.up, .left), Gesture(.down, .right), Gesture(.down), Gesture(.left)]
+        let iterations = 10_000
+        var enabledCount = 0
+        let elapsed = ContinuousClock().measure {
+            for index in 0..<iterations where resolver.resolve(gestures[index % gestures.count]).actionToPerform != nil {
+                enabledCount += 1
+            }
+        }
+        #expect(enabledCount == iterations / 2)
+        #expect(elapsed / iterations < .microseconds(50))
+    }
+}

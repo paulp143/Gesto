@@ -47,4 +47,133 @@ struct SettingsModelTests {
         }
         #expect(weakModel == nil)
     }
+
+    // MARK: - Per-action switches (issue #53)
+
+    @Test("every action is enabled by default", arguments: GestureAction.allCases)
+    func actionsAreEnabledByDefault(_ action: GestureAction) {
+        let model = SettingsModel(store: SettingsStore(storage: InMemorySettingsStorage()))
+        #expect(model.isActionEnabled(action))
+        #expect(model[isActionEnabled: action])
+    }
+
+    @Test("setAction persists and mirrors")
+    func setActionPersistsAndMirrors() {
+        let storage = InMemorySettingsStorage()
+        let model = SettingsModel(store: SettingsStore(storage: storage))
+        model.setAction(.closeWindow, enabled: false)
+        #expect(!model.isActionEnabled(.closeWindow))
+        #expect(GestoSettings.decoded(from: storage.data).disabledActions == [.closeWindow])
+    }
+
+    @Test("the subscript writes through")
+    func subscriptWritesThrough() {
+        let storage = InMemorySettingsStorage()
+        let model = SettingsModel(store: SettingsStore(storage: storage))
+        model[isActionEnabled: .undo] = false
+        #expect(!model.isActionEnabled(.undo))
+        model[isActionEnabled: .undo] = true
+        #expect(GestoSettings.decoded(from: storage.data).disabledActions.isEmpty)
+    }
+
+    @Test("mirrors stored disabled actions")
+    func mirrorsStoredDisabledActions() {
+        let storage = InMemorySettingsStorage(data: Data(#"{"disabledActions":["undo"]}"#.utf8))
+        let model = SettingsModel(store: SettingsStore(storage: storage))
+        #expect(!model.isActionEnabled(.undo))
+    }
+
+    @Test("setAction forwards effective changes only")
+    func setActionForwardsEffectiveChangesOnly() {
+        let model = SettingsModel(store: SettingsStore(storage: InMemorySettingsStorage()))
+        let recorder = ModelChangeRecorder()
+        model.onChange = { recorder.values.append($0) }
+        model.setAction(.redo, enabled: false)
+        model.setAction(.redo, enabled: false)
+        model.setAction(.redo, enabled: true)
+        #expect(recorder.values == [GestoSettings(disabledActions: [.redo]), GestoSettings()])
+    }
+
+    @Test("switches survive a restart")
+    func switchesSurviveARestart() {
+        let storage = InMemorySettingsStorage()
+        SettingsModel(store: SettingsStore(storage: storage)).setAction(.back, enabled: false)
+        let restarted = SettingsModel(store: SettingsStore(storage: storage))
+        #expect(!restarted.isActionEnabled(.back))
+        #expect(restarted.isActionEnabled(.undo))
+    }
+
+    @Test("switches and the pause flag do not overwrite each other")
+    func switchesAndPauseFlagAreIndependent() {
+        let model = SettingsModel(store: SettingsStore(storage: InMemorySettingsStorage()))
+        model.gesturesEnabled = false
+        model.setAction(.undo, enabled: false)
+        #expect(!model.gesturesEnabled)
+        model.gesturesEnabled = true
+        #expect(!model.isActionEnabled(.undo))
+        #expect(model.settings == GestoSettings(gesturesEnabled: true, disabledActions: [.undo]))
+    }
+
+    @Test("rapid toggling ends in the last state and forwards each effective change")
+    func rapidTogglingEndsInLastState() {
+        let model = SettingsModel(store: SettingsStore(storage: InMemorySettingsStorage()))
+        let recorder = ModelChangeRecorder()
+        model.onChange = { recorder.values.append($0) }
+        for index in 0..<100 {
+            model.setAction(.redo, enabled: index % 2 == 1)
+        }
+        #expect(model.isActionEnabled(.redo))
+        #expect(recorder.values.count == 100)
+    }
+}
+
+/// Records performed actions instead of sending shortcuts.
+@MainActor
+private final class RecordingActionPerformer: GestureActionPerformer {
+    private(set) var performed: [GestureAction] = []
+
+    func perform(_ action: GestureAction) {
+        performed.append(action)
+    }
+}
+
+/// The wiring `AppDelegate` sets up: settings at launch and `onChange` feed the dispatcher.
+@MainActor
+@Suite("Settings to dispatcher wiring")
+struct SettingsDispatcherWiringTests {
+    private func wire(_ storage: InMemorySettingsStorage) -> (SettingsModel, GestureActionDispatcher, RecordingActionPerformer) {
+        let model = SettingsModel(store: SettingsStore(storage: storage))
+        let performer = RecordingActionPerformer()
+        let dispatcher = GestureActionDispatcher(resolver: ActionResolver(map: .globalDefaults), performer: performer)
+        dispatcher.apply(model.settings)
+        model.onChange = { dispatcher.apply($0) }
+        return (model, dispatcher, performer)
+    }
+
+    @Test("stored switches suppress the shortcut from the first gesture on")
+    func storedSwitchesSuppressShortcut() {
+        let storage = InMemorySettingsStorage(data: Data(#"{"disabledActions":["undo"]}"#.utf8))
+        let (_, dispatcher, performer) = wire(storage)
+        dispatcher.dispatch(Gesture(.up, .left))
+        #expect(performer.performed.isEmpty)
+    }
+
+    @Test("toggling a switch takes effect on the next gesture")
+    func togglingTakesEffectImmediately() {
+        let (model, dispatcher, performer) = wire(InMemorySettingsStorage())
+        dispatcher.dispatch(Gesture(.up, .left))
+        model.setAction(.undo, enabled: false)
+        dispatcher.dispatch(Gesture(.up, .left))
+        model.setAction(.undo, enabled: true)
+        dispatcher.dispatch(Gesture(.up, .left))
+        #expect(performer.performed == [.undo, .undo])
+    }
+
+    @Test("pausing gestures leaves the switches untouched")
+    func pausingKeepsSwitches() {
+        let (model, dispatcher, _) = wire(InMemorySettingsStorage())
+        model.setAction(.closeWindow, enabled: false)
+        model.gesturesEnabled = false
+        #expect(dispatcher.resolver.disabledActions == [.closeWindow])
+    }
 }
