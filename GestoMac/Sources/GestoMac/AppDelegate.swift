@@ -30,6 +30,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     ))
     private var inputController: GestureInputController?
     private var menuTrackingObserver: (any NSObjectProtocol)?
+    private var appActivationObserver: (any NSObjectProtocol)?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let performer: any GestureActionPerformer = MacShortcutActionPerformer()
@@ -49,6 +50,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.statusModel.status = status
             Self.logger.info("Gesture input status: \(String(describing: status), privacy: .public)")
         }
+        // Restore pause before the first refresh, so a paused launch never installs the tap.
+        controller.isEnabled = settingsModel.gesturesEnabled
+        settingsModel.onChange = { [weak self] settings in
+            self?.inputController?.isEnabled = settings.gesturesEnabled
+        }
         inputController = controller
         // Fallback for a missed or lagging permission notification: re-check when the user opens
         // the menu. Costs nothing until the user acts. Gesto has no other menus (LSUIElement).
@@ -61,6 +67,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self?.inputController?.refresh()
             }
         }
+        // Re-check settings state when the user returns, e.g. from System Settings.
+        appActivationObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didBecomeActiveNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.refreshSettingsState()
+            }
+        }
         controller.activate()
     }
 
@@ -71,15 +87,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Shows the settings window on the next main-actor turn, after the status menu closed,
     /// so activation does not race the menu's tracking loop (same pattern as the fixture export).
-    func showSettingsWindow() {
+    func showSettingsWindow(tab: SettingsTab? = nil) {
         Task { @MainActor [weak self] in
-            self?.settingsWindow.show()
+            self?.presentSettingsWindow(tab: tab)
         }
+    }
+
+    /// Re-checks permission and login-item state, then shows the window.
+    private func presentSettingsWindow(tab: SettingsTab?) {
+        refreshSettingsState()
+        settingsWindow.show(tab: tab)
+    }
+
+    /// Event-driven re-check (window open, app activation). Each call is one cheap system query.
+    private func refreshSettingsState() {
+        inputController?.refresh()
+        launchAtLogin.refresh()
     }
 
     func applicationWillTerminate(_ notification: Notification) {
         if let menuTrackingObserver {
             NotificationCenter.default.removeObserver(menuTrackingObserver)
+        }
+        if let appActivationObserver {
+            NotificationCenter.default.removeObserver(appActivationObserver)
         }
         inputController?.deactivate()
     }
