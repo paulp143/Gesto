@@ -5,7 +5,7 @@ import os
 
 /// Stateless translation between Core Graphics events and GestoCore types.
 enum CGEventBridge {
-    /// Value written to `.eventSourceUserData` of every synthetic event Gesto posts ("GESTO").
+    /// Value written to `.eventSourceUserData` of every synthetic mouse and key event Gesto posts ("GESTO").
     /// The tap passes such events through so replays are never captured again.
     static let syntheticEventMarker: Int64 = 0x47_45_53_54_4F
 
@@ -74,6 +74,24 @@ enum CGEventBridge {
         let position = CGPoint(x: point.x, y: point.y)
         postSynthetic(.rightMouseDown, at: position)
         postSynthetic(.rightMouseUp, at: position)
+    }
+
+    /// Posts a marked key-down and key-up for `keyCode` carrying exactly `flags`. Creates both
+    /// events before posting either, so a key is never left pressed. Posts no separate modifier
+    /// events, so the system modifier state is never changed.
+    static func postKeystroke(keyCode: CGKeyCode, flags: CGEventFlags) {
+        guard let down = CGEvent(keyboardEventSource: nil, virtualKey: keyCode, keyDown: true),
+              let up = CGEvent(keyboardEventSource: nil, virtualKey: keyCode, keyDown: false)
+        else {
+            logger.error("Could not create synthetic key event")
+            return
+        }
+        for event in [down, up] {
+            event.flags = flags
+            event.setIntegerValueField(.eventSourceUserData, value: syntheticEventMarker)
+        }
+        down.post(tap: .cghidEventTap)
+        up.post(tap: .cghidEventTap)
     }
 
     private static func postSynthetic(_ type: CGEventType, at position: CGPoint) {

@@ -1,801 +1,466 @@
-# Plan: Issue #6 – Berechtigungsprüfung (Accessibility)
+# Plan: Issue #7 – Tastenkürzel an die aktive App senden
 
-Issue: https://github.com/paulp143/Gesto/issues/6 (`gh issue view 6`), Teil von #4.
+## 1. Kontext und Entscheidungen
 
-## 0. Kontext & Baseline
+**Ziel:** Abstrakte Aktionen aus `GestureAction` werden in der macOS-Schicht in Tastenkürzel übersetzt und an die aktive App gesendet.
 
-- `main` steht auf `2156b2c` (Merge von #5). Vorhanden sind `GestureInputSource` (Protokoll, `start() throws(GestureInputError)`, `stop()`, `isRunning`), `MacGestureEventTap` und `AppDelegate`, der den Tap direkt startet.
-- **GestoCore:** swift-tools 6.0, macOS 14, Swift 6. CI testet zusätzlich auf **Linux** (`swift:6.0`). `PlatformPurityTests` verbietet AppKit, SwiftUI, CoreGraphics, ApplicationServices usw. in `Sources/GestoCore`.
-- **GestoMac:** XcodeGen. `project.yml` bleibt unverändert, der ganze Ordner `Sources/GestoMac` ist eingebunden. Die CI baut aus dem **eingecheckten** `project.pbxproj`, deshalb muss das regenerierte pbxproj mit committet werden. Es gibt kein Test-Target.
-- **Tests:** Swift Testing (`import Testing`, `@Suite`, `@Test`, `#expect`).
-- **Baseline:** `cd GestoCore && swift test` ist grün (91 Tests). Der App-Build ist grün.
-- **Arbeitsverzeichnis:** Alle Befehle starten im Repo-Root `/Users/paul/projects/Gesto`.
+**Akzeptanzkriterien (Issue #7):**
+- Mapping Aktion → Tastenkürzel liegt in GestoMac, nicht in GestoCore.
+- Alle fünf Kernaktionen sind belegt.
+- Unbekannte oder nicht gemappte Gesten/Aktionen erzeugen keine Ausgabe und keinen Absturz.
 
-### Branch
+**Vom Nutzer entschieden (2026-11-11):**
+
+| Aktion | Kürzel |
+|---|---|
+| `back` | ⌘[ |
+| `undo` | ⌘Z |
+| `redo` | ⌘⇧Z |
+| `closeWindow` | ⌘W (nicht ⌘H; ⌘H blendet die App aus) |
+| `openSettings` | ⌘, |
+
+- **Neuladen ist keine globale Aktion.** Es kommt später über App-Profile (z. B. VS Code). Nicht anlegen.
+- „App schließen“ (⌘Q) wird in diesem Issue nicht angelegt und bleibt offen.
+
+**Architektur (Blueprint `code-architect`):**
+- GestoCore bekommt nur die Plattformschnittstelle `GestureActionPerformer` (Protokoll, keine Logik). CLAUDE.md nennt „Aktionsausführung“ ausdrücklich als Protokoll-Schnittstelle.
+- GestoMac:
+  - `ActionShortcut`: Tabelle Aktion → Zeichen + Fallback-Keycode + Modifier.
+  - `KeyboardLayoutResolver`: findet per `UCKeyTranslate` die Taste, die das Zeichen mit gedrücktem ⌘ im aktuellen Layout tippt.
+  - `CGEventBridge.postKeystroke`: postet Key-Down/Key-Up mit Flags und Synthetic-Marker.
+  - `MacShortcutActionPerformer`: verbindet beides und postet verzögert per `Task`, damit der Tap-Callback zuerst zurückkehrt.
+- **Warum Layout-Auflösung:** Feste US-Keycodes senden auf deutscher Tastatur ⌘Y statt ⌘Z (Z/Y vertauscht). Geprüft per Probe: US z=6, Deutsch z=16; „[“ gibt es im deutschen Layout nicht → Fallback US-Keycode 33.
+- Auflösung bei jeder Geste, kein Cache, kein Observer: maximal 2×128 `UCKeyTranslate`-Aufrufe pro Geste, nie bei Mausbewegungen. Layoutwechsel wirkt ohne Neustart.
+- **Test-Target:** Neues Unit-Test-Target `GestoMacTests` ohne Host-App (sonst startet die App samt Event-Tap und Berechtigungsdialog). Es kompiliert `ActionShortcut.swift` und `KeyboardLayoutResolver.swift` direkt mit. macOS liefert alle Layouts mit, daher laufen die Layout-Tests auch auf dem CI-Runner.
+
+**Verworfen:** feste US-Keycodes; `keyboardSetUnicodeString` (Apps dürfen den String ignorieren); Cache mit Layout-Observer; Mapping-Typ in GestoCore (verletzt Kriterium 1); Test-Target mit Host-App; synchrones Posten im Tap-Callback.
+
+**Bekanntes Risiko:** ⌘[ auf deutscher Tastatur. Seit macOS 12 lokalisiert AppKit Menükürzel, die ein Layout nicht erreicht. Welche Taste Safari/Finder auf Deutsch erwarten, ist nur manuell prüfbar (Abschnitt 3). Eine Korrektur ist eine Zeile in `ActionShortcut.swift`.
+
+**Branch:** PR #42 ist in `feat/4-macos-layer` gemergt. `feat/7-send-shortcuts` wird von `origin/feat/4-macos-layer` erstellt, der PR geht dorthin.
+
 ```bash
-git checkout main && git pull --ff-only && git checkout -b feat/6-accessibility-permission
+cd /Users/paul/projects/Gesto
+git fetch origin
+git checkout -b feat/7-send-shortcuts origin/feat/4-macos-layer
+git config user.email   # muss 283554802+paulp143@users.noreply.github.com sein
 ```
 
-### Git-Regeln (aus CLAUDE.md)
-- Commit-Autor ist die noreply-Adresse. Vor dem ersten Commit prüfen: `git config user.email` muss `283554802+paulp143@users.noreply.github.com` liefern.
-- Ein Commit pro Task, Imperativ, Englisch, Suffix `(#6)`.
-- Trailer `Co-Authored-By: …` gemäß der aktuellen Attribution-Vorgabe der Sitzung.
+**Konventionen:** Swift 6, strikte Concurrency, keine Warnungen, kein `@unchecked Sendable`/`nonisolated(unsafe)`. Code und Kommentare Englisch, Doku Deutsch (README ist Englisch). 4 Leerzeichen. Commits im Imperativ mit Suffix `(#7)`, ein Commit pro Task, Trailer `Co-Authored-By` laut Harness.
 
-## 1. Architektur-Entscheidungen (verbindlich)
+**Befehle:**
 
-1. **Logik in GestoCore:** Ein neues Protokoll `GestureInputPermission` dient als Plattform-Naht. Dazu kommen der Status-Enum `GestureInputStatus` und der Koordinator `GestureInputController`. Der Controller entscheidet über Start und Stopp der Quelle und hält den Status. Er wird mit Fakes per `swift test` getestet.
-   - **Invariante:** `source.start()` wird nie aufgerufen, solange `permission.isGranted == false` ist. Das erfüllt Akzeptanzkriterium 1.
-2. **macOS-Adapter:** `MacAccessibilityPermission` nutzt `AXIsProcessTrusted()`, zeigt den System-Prompt höchstens einmal, öffnet die Einstellungen per URL und beobachtet Änderungen.
-3. **Erkennung der Freigabe ohne Polling:**
-   - **Primär:** die Distributed Notification `com.apple.accessibility.api` mit `suspensionBehavior: .deliverImmediately`.
-     - Ohne `.deliverImmediately` hält AppKit die Zustellung zurück, solange die App inaktiv ist. Eine LSUIElement-App ist fast nie aktiv.
-     - Pro Notification gibt es eine sofortige Prüfung und **genau eine** einmalige Nachprüfung nach 1 s, weil `AXIsProcessTrusted()` nachhinken kann. Eine noch offene Nachprüfung wird abgebrochen. Es gibt keinen wiederholenden Timer.
-   - **Fallback:** `NSMenu.didBeginTrackingNotification`. Beim Öffnen des Gesto-Menüs wird `refresh()` aufgerufen. Das kostet nichts, bis der Nutzer handelt.
-   - **Abgelehnt:**
-     - Timer- oder Polling-Schleife (verstößt gegen CLAUDE.md).
-     - `NSWorkspace.didActivateApplication` (feuert bei jedem App-Wechsel).
-     - `didBecomeActive` (LSUIElement wird nie aktiv).
-     - Block-API von `DistributedNotificationCenter` (kein `suspensionBehavior`).
-4. **System-Prompt:**
-   - `AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true])` erscheint **einmal pro Installation**, beim ersten Start ohne Berechtigung. Gemerkt wird das über den UserDefaults-Schlüssel `accessibilityPromptShown`.
-   - Der Prompt trägt Gesto in die Liste ein, sodass der Nutzer nur noch den Schalter setzen muss.
-   - Spätere Starts zeigen nur den Hinweis im Menü.
-   - Das Literal statt `kAXTrustedCheckOptionPrompt` ist nötig, weil der C-Global ohne `const` deklariert ist (`AXUIElement.h:66`). Swift 6 lehnt den Zugriff darauf als „not concurrency-safe“ ab.
-5. **Entzug während des Betriebs:**
-   - Dieselbe Notification löst `refresh()` aus. Ohne Berechtigung folgen `source.stop()` und der Status `.permissionMissing`.
-   - Bei erneuter Freigabe startet der Tap wieder automatisch.
-   - Das explizite `stop()` ist wichtig, weil `recoverFromDisabledTap` einen Tap ohne Berechtigung sonst immer wieder aktivieren würde.
-6. **UI-Bindung:** `GestureStatusModel` (`@Observable`, `@MainActor`) liegt in GestoMac. Er spiegelt den Status nur bei echten Übergängen. Der Controller in Core bleibt UI-frei, damit eine spätere Windows-Oberfläche anders binden kann.
-7. **Concurrency:**
-   - Kein `@unchecked Sendable`, kein `nonisolated(unsafe)`.
-   - Der Selector der Distributed Notification ist `@objc nonisolated` und springt mit `Task { @MainActor … }` auf den Main Actor. Der Zustellthread ist nicht garantiert, deshalb kein `assumeIsolated`.
-   - Der Menü-Observer nutzt `queue: .main` zusammen mit `MainActor.assumeIsolated`.
-8. **Datenschutz:** Lokal wird nur ein UserDefaults-Bool gespeichert. Logs enthalten nur den Statusnamen. Kein Netzwerk, keine neuen Abhängigkeiten.
-9. **Unverändert bleiben:** `MacGestureEventTap.swift`, `CGEventBridge.swift`, `project.yml`, `Info.plist`.
-
-### Dateien (Endzustand)
-```
-GestoCore/Sources/GestoCore/
-  GestureInputStatus.swift                 (Task 1, neu)
-  GestureInputPermission.swift             (Task 1, neu)
-  GestureInputController.swift             (Task 2, neu)
-GestoCore/Tests/GestoCoreTests/
-  GestureInputControllerTests.swift        (Task 1 angelegt, Task 2 erweitert)
-GestoMac/Sources/GestoMac/
-  MacAccessibilityPermission.swift         (Task 3, neu)
-  GestureStatusModel.swift                 (Task 4, neu)
-  AppDelegate.swift                        (Task 4, ersetzt)
-  StatusMenu.swift                         (Task 5, neu)
-  GestoApp.swift                           (Task 5, ersetzt)
-GestoMac/Gesto.xcodeproj/project.pbxproj   (Task 3/4/5, regeneriert)
-README.md                                  (Task 6)
-```
-
-### Verifikationsbefehle
-- **Core:** `cd GestoCore && swift build 2>&1 | grep -E "warning:|error:"; swift test 2>&1 | grep -E "error:|failed|Test run"`
-- **App** (Log ins Scratchpad, nicht nach `/tmp`):
 ```bash
-cd GestoMac && xcodegen generate && xcodebuild -project Gesto.xcodeproj -scheme Gesto -configuration Debug -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO build > "$SCRATCHPAD/gesto-build.log" 2>&1; echo "exit $?"; grep -E "warning:|error:" "$SCRATCHPAD/gesto-build.log" | grep -v appintents | sort -u
+# Core
+cd /Users/paul/projects/Gesto/GestoCore && swift build && swift test
+# App: Projekt erzeugen, bauen, testen (eigener DerivedData-Pfad, überschreibt nicht das Xcode-Produkt)
+cd /Users/paul/projects/Gesto/GestoMac && xcodegen generate
+xcodebuild -project Gesto.xcodeproj -scheme Gesto -configuration Debug -destination 'platform=macOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+xcodebuild -project Gesto.xcodeproj -scheme Gesto -configuration Debug -destination 'platform=macOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO test
 ```
-  `$SCRATCHPAD` ist das Scratchpad-Verzeichnis der Sitzung. Erwartet werden `exit 0` und keine Ausgabe von grep.
 
----
+`build/` ist in `.gitignore`. Nach `xcodegen generate` immer `project.pbxproj` und ggf. `xcshareddata/xcschemes/Gesto.xcscheme` mit committen (CI baut aus dem eingecheckten Projekt).
 
 ## 2. Tasks
 
-### Task 1: `GestureInputStatus` und `GestureInputPermission` [x]
+### Task 1: Plattformschnittstelle `GestureActionPerformer`
 
-- **Zweck & Ziel:** Status-Enum und Plattform-Naht für die Berechtigung bereitstellen.
+- **Zweck & Ziel:** GestoCore definiert, wie eine Aktion ausgeführt wird, ohne Plattformwissen.
 - **Betroffene Dateien:**
-  - Erstellen: `GestoCore/Sources/GestoCore/GestureInputStatus.swift`
-  - Erstellen: `GestoCore/Sources/GestoCore/GestureInputPermission.swift`
-  - Testdatei: `GestoCore/Tests/GestoCoreTests/GestureInputControllerTests.swift` (anlegen)
-- **Imports:** Die Quelldateien haben keine Imports. Die Testdatei importiert `import Testing` und `@testable import GestoCore`.
-- **Code `GestureInputStatus.swift`:**
+  - Erstellen: `GestoCore/Sources/GestoCore/GestureActionPerformer.swift`
+  - Testdatei: keine (Protokoll ohne Verhalten). `PlatformPurityTests` prüft die neue Datei automatisch.
+- **Imports & Abhängigkeiten:** keine Imports.
+- **Exakte Schnittstelle:**
+
 ```swift
-/// State of the system-wide gesture input as shown to the user.
-public enum GestureInputStatus: Sendable, Equatable, CaseIterable {
-    /// Not activated yet, or deactivated (app terminating).
-    case inactive
-    /// The platform permission is missing. No hook is installed.
-    case permissionMissing
-    /// The hook is installed and gestures are recognized.
-    case running
-    /// The permission is granted but the hook could not be installed. Retried on the next refresh.
-    case unavailable
+/// Platform seam: executes a `GestureAction` in the frontmost app (macOS: a keyboard shortcut).
+@MainActor
+public protocol GestureActionPerformer: AnyObject {
+    /// Executes `action`. Called synchronously from the input hook, so it must return quickly;
+    /// implementations may defer the platform work. Actions the platform cannot perform are
+    /// ignored silently. Never throws.
+    func perform(_ action: GestureAction)
 }
 ```
-- **Code `GestureInputPermission.swift`:**
+
+- **Logik:** nur die Deklaration oben.
+- **Randfälle:** keine.
+- **Verifikationsbefehl:** `cd /Users/paul/projects/Gesto/GestoCore && swift build && swift test`
+- **Commit:** `Add GestureActionPerformer seam (#7)`
+- **Akzeptanzkriterien:**
+  - [ ] Datei enthält exakt die Signatur oben
+  - [ ] `swift build` ohne Warnungen, alle Tests grün (inkl. `PlatformPurityTests`)
+
+### Task 2: Kürzeltabelle `ActionShortcut` und Test-Target `GestoMacTests`
+
+- **Zweck & Ziel:** Jede `GestureAction` hat ein macOS-Kürzel, getestet in einem neuen Test-Target.
+- **Betroffene Dateien:**
+  - Ändern: `GestoMac/project.yml`
+  - Erstellen: `GestoMac/Sources/GestoMac/ActionShortcut.swift`
+  - Testdatei: `GestoMac/Tests/GestoMacTests/ActionShortcutTests.swift`
+  - Regeneriert: `GestoMac/Gesto.xcodeproj/project.pbxproj`, `GestoMac/Gesto.xcodeproj/xcshareddata/xcschemes/Gesto.xcscheme`
+- **`project.yml`:**
+  1. Im Target `Gesto` (nach `settings:` des Targets, gleiche Einrückung wie `settings:`) hinzufügen:
+
+```yaml
+    scheme:
+      testTargets:
+        - GestoMacTests
+```
+
+  2. Unter `targets:` nach dem Target `Gesto` ein neues Target anlegen. In diesem Task nur `ActionShortcut.swift` als Quelle eintragen (der Resolver kommt in Task 3):
+
+```yaml
+  GestoMacTests:
+    type: bundle.unit-test
+    platform: macOS
+    # No host app: launching Gesto would start the event tap and the permission prompt.
+    # The tested sources are compiled directly into the bundle.
+    sources:
+      - path: Tests/GestoMacTests
+      - path: Sources/GestoMac/ActionShortcut.swift
+    dependencies:
+      - package: GestoCore
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.paulp143.gesto.tests
+        ENABLE_HARDENED_RUNTIME: NO
+        CODE_SIGN_IDENTITY: "-"
+```
+
+- **Imports (`ActionShortcut.swift`):** `import Carbon.HIToolbox`, `import CoreGraphics`, `import GestoCore`.
+- **Imports (Test):** `import Carbon.HIToolbox`, `import CoreGraphics`, `import GestoCore`, `import Testing`. Kein `@testable import` (Quellen liegen im Bundle).
+- **Exakte Schnittstelle:** Name nicht `KeyboardShortcut` (kollidiert mit SwiftUI).
+
 ```swift
-/// Platform seam: the permission a `GestureInputSource` needs (macOS: Accessibility).
-///
-/// A platform without such a permission returns `isGranted == true` and implements the rest
-/// as no-ops.
-@MainActor
-public protocol GestureInputPermission: AnyObject {
-    /// Current permission state. Queried only on events, never in a loop.
-    var isGranted: Bool { get }
-    /// `true` once `requestGrant()` was called on this installation (persisted by the platform layer).
-    var hasRequestedGrant: Bool { get }
-    /// Shows the platform's own permission prompt, if any, and records that it was shown.
-    func requestGrant()
-    /// Opens the system settings page where the user grants the permission.
-    func openSettings()
-    /// Calls `onChange` on the main actor whenever the permission may have changed. Replaces a
-    /// previous observer. `onChange` may fire without an actual change.
-    func startObserving(_ onChange: @escaping @MainActor () -> Void)
-    /// Stops observation and cancels pending callbacks. Idempotent.
-    func stopObserving()
+/// macOS keyboard shortcut of a `GestureAction`, identified by the character its key types
+/// while ⌘ is held, so it can be resolved on any keyboard layout before posting.
+struct ActionShortcut: Equatable {
+    /// UTF-16 code unit the key types with ⌘ held, e.g. "z" for both ⌘Z and ⌘⇧Z.
+    let character: UniChar
+    /// Virtual key code on the US ANSI layout. Used when no key of the current layout types
+    /// `character` (e.g. "[" on German).
+    let fallbackKeyCode: CGKeyCode
+    /// Shortcut modifiers. Only `.maskCommand` and `.maskShift` are used.
+    let modifiers: CGEventFlags
+
+    /// Shortcut for `action`, or `nil` if the action has no keyboard shortcut on macOS.
+    /// Exhaustive switch without `default`, so every new `GestureAction` needs an explicit decision.
+    static func shortcut(for action: GestureAction) -> ActionShortcut?
 }
 ```
-- **Testdatei** (Anfangsstand, die Fakes werden in Task 2 benutzt):
+
+- **Logik:** `switch action` ohne `default`, je Fall ein `ActionShortcut(...)`:
+
+| Fall | `character` | `fallbackKeyCode` | `modifiers` |
+|---|---|---|---|
+| `.back` | `UniChar(UInt8(ascii: "["))` | `CGKeyCode(kVK_ANSI_LeftBracket)` | `[.maskCommand]` |
+| `.undo` | `UniChar(UInt8(ascii: "z"))` | `CGKeyCode(kVK_ANSI_Z)` | `[.maskCommand]` |
+| `.redo` | `UniChar(UInt8(ascii: "z"))` | `CGKeyCode(kVK_ANSI_Z)` | `[.maskCommand, .maskShift]` |
+| `.closeWindow` | `UniChar(UInt8(ascii: "w"))` | `CGKeyCode(kVK_ANSI_W)` | `[.maskCommand]` |
+| `.openSettings` | `UniChar(UInt8(ascii: ","))` | `CGKeyCode(kVK_ANSI_Comma)` | `[.maskCommand]` |
+
+  Kein Neuladen, kein ⌘Q. Rückgabetyp bleibt optional für künftige Aktionen ohne Kürzel.
+- **Randfälle:** keine Laufzeitfehler möglich; neue Enum-Fälle erzwingen per Compiler eine Entscheidung.
+- **Test-Spezifikation** (`@Suite("ActionShortcut") struct ActionShortcutTests`), zuerst schreiben (RED):
+  1. `@Test(arguments:)` über die fünf Tabellenzeilen `(GestureAction, Character, Int, CGEventFlags)`: `shortcut(for:)` liefert genau diese Werte (Keycodes 33, 6, 6, 13, 43).
+  2. `everyActionHasAShortcut`: `GestureAction.allCases.allSatisfy { ActionShortcut.shortcut(for: $0) != nil }`.
+  3. `noShortcutUsesOptionControlOrFn`: kein Kürzel enthält `.maskAlternate`, `.maskControl`, `.maskSecondaryFn`.
+  4. `undoAndRedoDifferOnlyInShift`: gleiches Zeichen und gleicher Keycode; nur `redo` enthält `.maskShift`.
+- **Verifikationsbefehl:**
+
+```bash
+cd /Users/paul/projects/Gesto/GestoMac && xcodegen generate && xcodebuild -project Gesto.xcodeproj -scheme Gesto -configuration Debug -destination 'platform=macOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO test
+```
+
+  Falls das unsignierte Test-Bundle nicht lädt: Ursache im Log suchen und im Chat melden, nicht `CODE_SIGNING_ALLOWED=NO` stillschweigend entfernen.
+- **Commit:** `Map global actions to keyboard shortcuts (#7)`
+- **Akzeptanzkriterien:**
+  - [ ] Signatur und Tabelle exakt wie oben
+  - [ ] 4 Testfälle existieren und sind grün
+  - [ ] App-Build und Test-Lauf ohne Warnungen
+
+### Task 3: `KeyboardLayoutResolver`
+
+- **Zweck & Ziel:** Für ein Zeichen die Taste finden, die es mit gedrücktem ⌘ im aktuellen Layout tippt; sonst Fallback.
+- **Betroffene Dateien:**
+  - Erstellen: `GestoMac/Sources/GestoMac/KeyboardLayoutResolver.swift`
+  - Ändern: `GestoMac/project.yml` (Quelle `- path: Sources/GestoMac/KeyboardLayoutResolver.swift` im Target `GestoMacTests` ergänzen)
+  - Testdatei: `GestoMac/Tests/GestoMacTests/KeyboardLayoutResolverTests.swift`
+- **Imports:** `import Carbon.HIToolbox`, `import CoreGraphics`. Test zusätzlich `import GestoCore`, `import Testing`.
+- **Exakte Schnittstelle und Implementierung:**
+
 ```swift
-import Testing
-@testable import GestoCore
-
-/// Input source that records calls instead of installing a hook.
-@MainActor
-private final class FakeInputSource: GestureInputSource {
-    private(set) var isRunning = false
-    private(set) var startCount = 0
-    private(set) var stopCount = 0
-    var failsToStart = false
-
-    func start() throws(GestureInputError) {
-        startCount += 1
-        if failsToStart { throw .eventHookUnavailable }
-        isRunning = true
+/// Resolves the virtual key code that types a character on a keyboard layout. Runs only when a
+/// gesture fires, never on mouse events.
+enum KeyboardLayoutResolver {
+    /// Lowest key code in 0..<128 whose key types exactly `character` while ⌘ is held on the
+    /// layout in `layoutData` ('uchr' data). `nil` if no key does or the data is empty.
+    static func keyCode(for character: UniChar, in layoutData: CFData, keyboardType: UInt32) -> CGKeyCode? {
+        guard CFDataGetLength(layoutData) > 0, let bytes = CFDataGetBytePtr(layoutData) else { return nil }
+        let layout = UnsafeRawPointer(bytes).assumingMemoryBound(to: UCKeyboardLayout.self)
+        // ⌘ held: some layouts (e.g. Russian) switch to Latin letters only with Command.
+        let modifierState = UInt32((cmdKey >> 8) & 0xFF)
+        var buffer = [UniChar](repeating: 0, count: 4)
+        var length = 0
+        for code in 0..<128 {
+            var deadKeyState: UInt32 = 0
+            let status = UCKeyTranslate(
+                layout,
+                UInt16(code),
+                UInt16(kUCKeyActionDown),
+                modifierState,
+                keyboardType,
+                OptionBits(kUCKeyTranslateNoDeadKeysMask),
+                &deadKeyState,
+                buffer.count,
+                &length,
+                &buffer
+            )
+            if status == noErr, length == 1, buffer[0] == character {
+                return CGKeyCode(code)
+            }
+        }
+        return nil
     }
 
-    func stop() {
-        stopCount += 1
-        isRunning = false
-    }
-}
-
-/// Permission whose state the test controls. `calls` records the order of interactions.
-@MainActor
-private final class FakePermission: GestureInputPermission {
-    private var granted: Bool
-    var hasRequestedGrant: Bool
-    private(set) var calls: [String] = []
-    private(set) var requestGrantCount = 0
-    private(set) var openSettingsCount = 0
-    private(set) var startObservingCount = 0
-    private var onChange: (@MainActor () -> Void)?
-
-    init(granted: Bool, requested: Bool = false) {
-        self.granted = granted
-        self.hasRequestedGrant = requested
+    /// Key code for `shortcut`: the first match in `layouts` (in order), otherwise
+    /// `shortcut.fallbackKeyCode`. Never fails.
+    static func keyCode(for shortcut: ActionShortcut, in layouts: [CFData], keyboardType: UInt32) -> CGKeyCode {
+        for layout in layouts {
+            if let code = keyCode(for: shortcut.character, in: layout, keyboardType: keyboardType) {
+                return code
+            }
+        }
+        return shortcut.fallbackKeyCode
     }
 
-    var isGranted: Bool {
-        calls.append("isGranted")
-        return granted
+    /// 'uchr' data of the current keyboard layout, then of the current ASCII-capable layout.
+    /// Entries without layout data are skipped; may be empty. Main actor only (Text Input Sources).
+    @MainActor static func currentLayouts() -> [CFData] {
+        let sources = [
+            TISCopyCurrentKeyboardLayoutInputSource(),
+            TISCopyCurrentASCIICapableKeyboardLayoutInputSource(),
+        ]
+        return sources.compactMap { unmanaged -> CFData? in
+            guard let source = unmanaged?.takeRetainedValue(),
+                  let pointer = TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData)
+            else { return nil }
+            // Strong reference keeps the data alive after `source` is released.
+            return Unmanaged<CFData>.fromOpaque(pointer).takeUnretainedValue()
+        }
     }
 
-    var isObserving: Bool { onChange != nil }
-
-    func requestGrant() {
-        requestGrantCount += 1
-        hasRequestedGrant = true
-        calls.append("requestGrant")
-    }
-
-    func openSettings() {
-        openSettingsCount += 1
-    }
-
-    func startObserving(_ onChange: @escaping @MainActor () -> Void) {
-        startObservingCount += 1
-        calls.append("startObserving")
-        self.onChange = onChange
-    }
-
-    func stopObserving() {
-        onChange = nil
-    }
-
-    /// Simulates the platform change event (e.g. the Accessibility notification).
-    func simulateChange(granted: Bool) {
-        self.granted = granted
-        onChange?()
-    }
-}
-
-@Suite("GestureInputController")
-@MainActor
-struct GestureInputControllerTests {
-    @Test func statusCases() {
-        #expect(GestureInputStatus.allCases == [.inactive, .permissionMissing, .running, .unavailable])
-    }
+    /// Hardware keyboard type for `UCKeyTranslate`.
+    static var currentKeyboardType: UInt32 { UInt32(LMGetKbdType()) }
 }
 ```
-  Ungenutzte `private`-Klassen erzeugen in Swift keine Warnung. Falls doch eine auftritt, die Fakes erst in Task 2 einfügen und das im Commit-Text vermerken.
-- **Verifikation:** Core-Befehl. Erwartet werden 92 Tests grün und keine Warnungen.
+
+  Wichtig: `kUCKeyTranslateNoDeadKeysMask` (Maske), nicht `...Bit`. Falls der Compiler bei einer Zeile einen Typfehler meldet, den Typ an der Stelle konvertieren, nicht die Logik ändern.
+- **Randfälle:** leere Layoutdaten → `nil`; Zeichen auf keiner Taste → `nil` → Fallback; keine Layouts → Fallback.
+- **Test-Spezifikation** (`@MainActor @Suite("KeyboardLayoutResolver") struct KeyboardLayoutResolverTests`), zuerst schreiben (RED). Hilfsfunktion:
+
+```swift
+private func layout(_ id: String) throws -> CFData {
+    let filter = [kTISPropertyInputSourceID as String: id] as CFDictionary
+    let list = try #require(TISCreateInputSourceList(filter, true)?.takeRetainedValue())
+    try #require(CFArrayGetCount(list) > 0)
+    let source = unsafeBitCast(CFArrayGetValueAtIndex(list, 0), to: TISInputSource.self)
+    let pointer = try #require(TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData))
+    return Unmanaged<CFData>.fromOpaque(pointer).takeUnretainedValue()
+}
+private func char(_ c: Unicode.Scalar) -> UniChar { UniChar(c.value) }
+private let keyboardType = KeyboardLayoutResolver.currentKeyboardType
+```
+
+  Testfälle:
+  1. `@Test(arguments:)` US-Layout `com.apple.keylayout.US`: z→6, w→13, ,→43, [→33.
+  2. `@Test(arguments:)` Deutsch `com.apple.keylayout.German`: z→16, w→13, ,→43, [→`nil`.
+  3. `russianLayoutUsesCommandState`: `com.apple.keylayout.Russian`, z→6.
+  4. `untypableCharacterReturnsNil`: U+2603 im US-Layout → `nil`.
+  5. `emptyLayoutDataReturnsNil`: `Data() as CFData` → `nil`.
+  6. `germanUndoResolvesToPhysicalZ`: `keyCode(for: ActionShortcut.shortcut(for: .undo)!, in: [German], ...)` → 16. (Statt `!` `try #require(...)` verwenden.)
+  7. `germanBackFallsBackToUSKeyCode`: back, `[German]` → 33.
+  8. `secondLayoutIsUsedWhenFirstHasNoMatch`: back, `[German, US]` → 33.
+  9. `noLayoutsUseFallback`: closeWindow, `[]` → 13.
+  10. `currentLayoutsIsNotEmpty`: `KeyboardLayoutResolver.currentLayouts()` liefert mindestens einen Eintrag.
+- **Verifikationsbefehl:** wie Task 2 (`xcodegen generate && xcodebuild ... test`).
+- **Commit:** `Resolve shortcut key codes for the current keyboard layout (#7)`
 - **Akzeptanzkriterien:**
   - [ ] Signaturen exakt wie oben
-  - [ ] `statusCases` grün
-  - [ ] `PlatformPurityTests` grün
-- **Commit:** `Add gesture input permission protocol and status (#6)`
+  - [ ] 10 Testfälle existieren und sind grün
+  - [ ] Keine Warnungen
 
----
+### Task 4: Kürzel posten und im `AppDelegate` verdrahten
 
-### Task 2: `GestureInputController` [x]
-
-- **Zweck & Ziel:** Der Koordinator startet und stoppt die Quelle abhängig von der Berechtigung und meldet den Status.
+- **Zweck & Ziel:** Eine erkannte Geste sendet ihr Kürzel an die aktive App.
 - **Betroffene Dateien:**
-  - Erstellen: `GestoCore/Sources/GestoCore/GestureInputController.swift`
-  - Ändern: `GestoCore/Tests/GestoCoreTests/GestureInputControllerTests.swift`
-- **Imports:** keine in der Quelldatei.
-- **RED zuerst:** Die Tests unten ergänzen. `swift test` scheitert dann mit „cannot find 'GestureInputController'“.
-- **Code `GestureInputController.swift`:**
+  - Ändern: `GestoMac/Sources/GestoMac/CGEventBridge.swift`
+  - Erstellen: `GestoMac/Sources/GestoMac/MacShortcutActionPerformer.swift`
+  - Ändern: `GestoMac/Sources/GestoMac/AppDelegate.swift`
+  - Testdatei: keine (Seiteneffekt; manuelle Prüfung in Abschnitt 3)
+- **`CGEventBridge.swift`:**
+  1. Doc-Kommentar von `syntheticEventMarker` (Zeile 8–9) ändern zu: `/// Value written to `.eventSourceUserData` of every synthetic mouse and key event Gesto posts`, zweite Zeile unverändert lassen.
+  2. Neue Funktion im Enum ergänzen:
+
 ```swift
-/// Starts and stops a `GestureInputSource` according to its permission and publishes the status.
-///
-/// Invariant: `source.start()` is never called while `permission.isGranted` is `false`.
-/// All methods are cheap and event-driven; the controller owns no timer.
-@MainActor
-public final class GestureInputController {
-    /// Current status. `onStatusChange` fires only when the value actually changes.
-    public private(set) var status: GestureInputStatus = .inactive {
-        didSet {
-            if status != oldValue { onStatusChange?(status) }
-        }
-    }
-
-    /// Set before `activate()` so the first status is delivered.
-    public var onStatusChange: (@MainActor (GestureInputStatus) -> Void)?
-
-    private let source: any GestureInputSource
-    private let permission: any GestureInputPermission
-    private var isActive = false
-
-    public init(source: any GestureInputSource, permission: any GestureInputPermission) {
-        self.source = source
-        self.permission = permission
-    }
-
-    /// Starts observing the permission, applies the current state and, on the first launch
-    /// without permission only, shows the platform prompt. Idempotent.
-    public func activate() {
-        guard !isActive else { return }
-        isActive = true
-        // Observe before the first check so a change between check and registration is not lost.
-        permission.startObserving { [weak self] in
-            self?.refresh()
-        }
-        refresh()
-        if status == .permissionMissing, !permission.hasRequestedGrant {
-            permission.requestGrant()
-        }
-    }
-
-    /// Re-reads the permission and reconciles the source. Called on permission-change events
-    /// and when the user opens the menu. No-op while inactive.
-    public func refresh() {
-        guard isActive else { return }
-        guard permission.isGranted else {
-            if source.isRunning { source.stop() }
-            status = .permissionMissing
+    /// Posts a marked key-down and key-up for `keyCode` carrying exactly `flags`. Creates both
+    /// events before posting either, so a key is never left pressed. Posts no separate modifier
+    /// events, so the system modifier state is never changed.
+    static func postKeystroke(keyCode: CGKeyCode, flags: CGEventFlags) {
+        guard let down = CGEvent(keyboardEventSource: nil, virtualKey: keyCode, keyDown: true),
+              let up = CGEvent(keyboardEventSource: nil, virtualKey: keyCode, keyDown: false)
+        else {
+            logger.error("Could not create synthetic key event")
             return
         }
-        if source.isRunning {
-            status = .running
-            return
+        for event in [down, up] {
+            event.flags = flags
+            event.setIntegerValueField(.eventSourceUserData, value: syntheticEventMarker)
         }
-        do {
-            try source.start()
-            status = .running
-        } catch {
-            status = .unavailable
-        }
-    }
-
-    /// Stops observation and the source; status becomes `.inactive`. Idempotent.
-    public func deactivate() {
-        guard isActive else { return }
-        isActive = false
-        permission.stopObserving()
-        if source.isRunning { source.stop() }
-        status = .inactive
-    }
-
-    /// Opens the platform settings page for the permission.
-    public func openPermissionSettings() {
-        permission.openSettings()
-    }
-}
-```
-- **Ergänzungen in der Testdatei:**
-  - Direkt nach `FakePermission` und vor `@Suite` diese Helfer einfügen:
-```swift
-/// Collects status callbacks. A reference type avoids capturing a mutable local in a
-/// main-actor closure.
-@MainActor
-private final class StatusRecorder {
-    var statuses: [GestureInputStatus] = []
-}
-
-@MainActor
-private func makeController(
-    granted: Bool, requested: Bool = false
-) -> (controller: GestureInputController, source: FakeInputSource, permission: FakePermission) {
-    let source = FakeInputSource()
-    let permission = FakePermission(granted: granted, requested: requested)
-    return (GestureInputController(source: source, permission: permission), source, permission)
-}
-```
-  - In `struct GestureInputControllerTests` nach `statusCases` diese Tests einfügen:
-```swift
-    @Test func activateWithoutPermissionCreatesNoHook() {
-        let (controller, source, _) = makeController(granted: false)
-        controller.activate()
-        #expect(source.startCount == 0)
-        #expect(!source.isRunning)
-        #expect(controller.status == .permissionMissing)
-    }
-
-    @Test func activateWithPermissionStartsHook() {
-        let (controller, source, _) = makeController(granted: true)
-        controller.activate()
-        #expect(source.startCount == 1)
-        #expect(source.isRunning)
-        #expect(controller.status == .running)
-    }
-
-    @Test func firstUntrustedActivationRequestsGrantOnce() {
-        let (controller, _, permission) = makeController(granted: false)
-        controller.activate()
-        controller.refresh()
-        #expect(permission.requestGrantCount == 1)
-        #expect(permission.hasRequestedGrant)
-    }
-
-    @Test func laterUntrustedActivationDoesNotPrompt() {
-        let (controller, _, permission) = makeController(granted: false, requested: true)
-        controller.activate()
-        #expect(permission.requestGrantCount == 0)
-        #expect(controller.status == .permissionMissing)
-    }
-
-    @Test func trustedActivationNeverPrompts() {
-        let (controller, _, permission) = makeController(granted: true)
-        controller.activate()
-        #expect(permission.requestGrantCount == 0)
-    }
-
-    @Test func grantAfterLaunchStartsHookWithoutRestart() {
-        let (controller, source, permission) = makeController(granted: false)
-        controller.activate()
-        permission.simulateChange(granted: true)
-        #expect(source.startCount == 1)
-        #expect(source.isRunning)
-        #expect(controller.status == .running)
-    }
-
-    @Test func changeEventWithoutActualChangeIsHarmless() {
-        let (controller, source, permission) = makeController(granted: false)
-        controller.activate()
-        permission.simulateChange(granted: false)
-        permission.simulateChange(granted: false)
-        #expect(source.startCount == 0)
-        #expect(source.stopCount == 0)
-        #expect(controller.status == .permissionMissing)
-    }
-
-    @Test func revokeWhileRunningStopsHook() {
-        let (controller, source, permission) = makeController(granted: true)
-        controller.activate()
-        permission.simulateChange(granted: false)
-        #expect(source.stopCount == 1)
-        #expect(!source.isRunning)
-        #expect(controller.status == .permissionMissing)
-    }
-
-    @Test func regrantAfterRevokeRestartsHook() {
-        let (controller, source, permission) = makeController(granted: true)
-        controller.activate()
-        permission.simulateChange(granted: false)
-        permission.simulateChange(granted: true)
-        #expect(source.startCount == 2)
-        #expect(source.isRunning)
-        #expect(controller.status == .running)
-    }
-
-    @Test func hookFailureReportsUnavailableAndRetries() {
-        let (controller, source, _) = makeController(granted: true)
-        source.failsToStart = true
-        controller.activate()
-        #expect(controller.status == .unavailable)
-        #expect(!source.isRunning)
-        source.failsToStart = false
-        controller.refresh()
-        #expect(controller.status == .running)
-        #expect(source.startCount == 2)
-    }
-
-    @Test func refreshWhileRunningDoesNotRestart() {
-        let (controller, source, _) = makeController(granted: true)
-        controller.activate()
-        controller.refresh()
-        controller.refresh()
-        #expect(source.startCount == 1)
-    }
-
-    @Test func statusCallbackFiresOnlyOnChange() {
-        let (controller, _, permission) = makeController(granted: false, requested: true)
-        let recorder = StatusRecorder()
-        controller.onStatusChange = { recorder.statuses.append($0) }
-        controller.activate()
-        controller.refresh()
-        controller.refresh()
-        permission.simulateChange(granted: true)
-        #expect(recorder.statuses == [.permissionMissing, .running])
-    }
-
-    @Test func refreshBeforeActivateDoesNothing() {
-        let (controller, source, _) = makeController(granted: true)
-        controller.refresh()
-        #expect(source.startCount == 0)
-        #expect(controller.status == .inactive)
-    }
-
-    @Test func activateObservesBeforeFirstCheckAndIsIdempotent() {
-        let (controller, source, permission) = makeController(granted: true)
-        controller.activate()
-        controller.activate()
-        #expect(permission.calls.first == "startObserving")
-        #expect(permission.startObservingCount == 1)
-        #expect(source.startCount == 1)
-    }
-
-    @Test func deactivateStopsHookAndObservation() {
-        let (controller, source, permission) = makeController(granted: true)
-        controller.activate()
-        controller.deactivate()
-        #expect(source.stopCount == 1)
-        #expect(!source.isRunning)
-        #expect(!permission.isObserving)
-        #expect(controller.status == .inactive)
-        permission.simulateChange(granted: true)
-        #expect(source.startCount == 1)
-    }
-
-    @Test func openPermissionSettingsForwards() {
-        let (controller, _, permission) = makeController(granted: false)
-        controller.openPermissionSettings()
-        #expect(permission.openSettingsCount == 1)
+        down.post(tap: .cghidEventTap)
+        up.post(tap: .cghidEventTap)
     }
 ```
-- **Randfälle:**
-  - `refresh()` vor `activate()` macht nichts.
-  - Ein doppeltes `activate()` oder `deactivate()` macht nichts.
-  - Wirft `start()`, wird der Status `.unavailable`, und der nächste `refresh()` versucht es erneut. Es gibt keine Schleife.
-- **Swift-6-Hinweis:** Falls der Compiler den Abschluss `controller.onStatusChange = { recorder.statuses.append($0) }` ablehnt, die Annotation `{ @MainActor status in recorder.statuses.append(status) }` verwenden. Keine anderen Umgehungen.
-- **Verifikation:** Core-Befehl. Erwartet werden 108 Tests grün (92 + 16) und keine Warnungen.
-- **Akzeptanzkriterien:**
-  - [ ] Logik exakt wie oben
-  - [ ] 16 neue Tests grün
-  - [ ] Linux-tauglich (nur Standardbibliothek)
-- **Commit:** `Add gesture input controller with permission handling (#6)`
 
----
+- **`MacShortcutActionPerformer.swift`:**
 
-### Task 3: macOS-Adapter `MacAccessibilityPermission` [x]
-
-- **Zweck & Ziel:** Die Accessibility-Berechtigung auf macOS prüfen, einmal anfragen, die Einstellungen öffnen und Änderungen ereignisgesteuert melden.
-- **Betroffene Dateien:**
-  - Erstellen: `GestoMac/Sources/GestoMac/MacAccessibilityPermission.swift`
-  - Regenerieren: `GestoMac/Gesto.xcodeproj/project.pbxproj`
-- **Code:**
 ```swift
-import AppKit
-import ApplicationServices
 import GestoCore
 import os
 
-/// macOS Accessibility permission: `AXIsProcessTrusted`, a one-time system prompt, the
-/// settings deep link and event-driven change detection (no polling).
+/// macOS `GestureActionPerformer`: sends the action's keyboard shortcut to the frontmost app.
 @MainActor
-final class MacAccessibilityPermission: NSObject, GestureInputPermission {
-    private static let logger = Logger(subsystem: "com.paulp143.gesto", category: "permission")
-    /// Undocumented distributed notification posted when the Accessibility trust list changes.
-    private static let trustListChanged = Notification.Name("com.apple.accessibility.api")
-    /// Value of `kAXTrustedCheckOptionPrompt`. The C global is declared without `const`
-    /// (AXUIElement.h), so Swift 6 imports it as a mutable global and rejects the access.
-    private static let promptOptionKey = "AXTrustedCheckOptionPrompt"
-    private static let promptShownDefaultsKey = "accessibilityPromptShown"
-    private static let settingsURLString = "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
-    /// `AXIsProcessTrusted()` can lag behind the notification; one delayed re-check covers that.
-    private static let recheckDelay: Duration = .seconds(1)
+final class MacShortcutActionPerformer: GestureActionPerformer {
+    private static let logger = Logger(subsystem: "com.paulp143.gesto", category: "action")
 
-    private var onChange: (@MainActor () -> Void)?
-    private var pendingRecheck: Task<Void, Never>?
-
-    var isGranted: Bool { AXIsProcessTrusted() }
-
-    var hasRequestedGrant: Bool {
-        UserDefaults.standard.bool(forKey: Self.promptShownDefaultsKey)
-    }
-
-    func requestGrant() {
-        UserDefaults.standard.set(true, forKey: Self.promptShownDefaultsKey)
-        let options = [Self.promptOptionKey: true] as CFDictionary
-        _ = AXIsProcessTrustedWithOptions(options)
-    }
-
-    func openSettings() {
-        guard let url = URL(string: Self.settingsURLString), NSWorkspace.shared.open(url) else {
-            Self.logger.error("Could not open the Accessibility settings pane")
+    func perform(_ action: GestureAction) {
+        guard let shortcut = ActionShortcut.shortcut(for: action) else {
+            Self.logger.debug("No shortcut for \(action.rawValue, privacy: .private)")
             return
         }
+        // Deferred so the event-tap callback returns first and the mouse-up is handled
+        // before the shortcut arrives. The task inherits the main actor.
+        Task { Self.post(shortcut) }
     }
 
-    func startObserving(_ onChange: @escaping @MainActor () -> Void) {
-        stopObserving()
-        self.onChange = onChange
-        // `.deliverImmediately`: AppKit suspends distributed notifications while the app is
-        // inactive, and an LSUIElement app is practically never active.
-        DistributedNotificationCenter.default().addObserver(
-            self,
-            selector: #selector(trustListDidChange(_:)),
-            name: Self.trustListChanged,
-            object: nil,
-            suspensionBehavior: .deliverImmediately
+    private static func post(_ shortcut: ActionShortcut) {
+        let keyCode = KeyboardLayoutResolver.keyCode(
+            for: shortcut,
+            in: KeyboardLayoutResolver.currentLayouts(),
+            keyboardType: KeyboardLayoutResolver.currentKeyboardType
         )
-    }
-
-    func stopObserving() {
-        DistributedNotificationCenter.default().removeObserver(self, name: Self.trustListChanged, object: nil)
-        pendingRecheck?.cancel()
-        pendingRecheck = nil
-        onChange = nil
-    }
-
-    /// The delivery thread is not guaranteed by the API, so hop to the main actor instead of
-    /// assuming isolation. Rare event; the hop costs nothing measurable.
-    @objc private nonisolated func trustListDidChange(_ notification: Notification) {
-        Task { @MainActor [weak self] in
-            self?.handleTrustListChange()
-        }
-    }
-
-    private func handleTrustListChange() {
-        onChange?()
-        pendingRecheck?.cancel()
-        pendingRecheck = Task { [weak self] in
-            do {
-                try await Task.sleep(for: Self.recheckDelay)
-            } catch {
-                return
-            }
-            self?.onChange?()
-        }
+        CGEventBridge.postKeystroke(keyCode: keyCode, flags: shortcut.modifiers)
     }
 }
 ```
-- **Kompilier-Hinweise:**
-  - Lehnt der Compiler `@objc private nonisolated` in dieser Reihenfolge ab, die Reihenfolge `@objc nonisolated private func` verwenden.
-  - Meldet Swift 6 bei `Task { [weak self] in … }` in `handleTrustListChange`, dass `self` nicht Sendable sei, wird `Task { @MainActor [weak self] in … }` geschrieben.
-  - Keine weiteren Umgehungen. Bei anderen Fehlern stoppen und nachfragen.
-- **Tests:** Es gibt kein Test-Target, die Logik ist in Task 2 getestet. Hier wird nur gebaut.
-- **Verifikation:** App-Befehl. Erwartet werden `exit 0` und keine Warnungen. Zusätzlich muss `grep -rn "unchecked\|nonisolated(unsafe)" GestoMac/Sources` leer sein.
-- **Commit:** `Add macOS Accessibility permission adapter (#6)` (inklusive `project.pbxproj`)
 
----
+- **`AppDelegate.swift`, `applicationDidFinishLaunching`:** Vor `let source = ...` einfügen:
 
-### Task 4: `GestureStatusModel` und Verdrahtung im `AppDelegate` [x]
-
-- **Zweck & Ziel:** Der Tap wird nur über den Controller gestartet. Der Status landet im Model, und das Öffnen des Menüs löst eine Prüfung aus.
-- **Betroffene Dateien:**
-  - Erstellen: `GestoMac/Sources/GestoMac/GestureStatusModel.swift`
-  - Ersetzen: `GestoMac/Sources/GestoMac/AppDelegate.swift` (vollständiger neuer Inhalt unten)
-  - Regenerieren: `project.pbxproj`
-- **Code `GestureStatusModel.swift`:**
 ```swift
-import GestoCore
-import Observation
-
-/// Main-actor UI mirror of `GestureInputController.status`. Changes only on status transitions.
-@MainActor
-@Observable
-final class GestureStatusModel {
-    var status: GestureInputStatus = .inactive
-}
+        let performer: any GestureActionPerformer = MacShortcutActionPerformer()
 ```
-- **Code `AppDelegate.swift`:**
+
+  Closure ersetzen durch:
+
 ```swift
-import AppKit
-import GestoCore
-import os
-
-/// Owns the system-wide gesture input for the app's lifetime.
-@MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate {
-    private static let logger = Logger(subsystem: "com.paulp143.gesto", category: "gesture")
-
-    /// Observed by the menu. Created with the delegate so it exists before the scene renders.
-    let statusModel = GestureStatusModel()
-    private var inputController: GestureInputController?
-    private var menuTrackingObserver: (any NSObjectProtocol)?
-
-    func applicationDidFinishLaunching(_ notification: Notification) {
         let source = MacGestureEventTap { gesture in
-            // Executing the action is issue #7. Only symbols and action names are logged,
+            // Unknown gestures produce no output. Only symbols and action names are logged,
             // never coordinates.
             let action = ActionMap.globalDefaults.action(for: gesture)
             Self.logger.info("Gesture \(gesture.description, privacy: .private) -> \(action?.rawValue ?? "none", privacy: .private)")
+            guard let action else { return }
+            performer.perform(action)
         }
-        let controller = GestureInputController(source: source, permission: MacAccessibilityPermission())
-        controller.onStatusChange = { [weak self] status in
-            self?.statusModel.status = status
-            Self.logger.info("Gesture input status: \(String(describing: status), privacy: .public)")
-        }
-        inputController = controller
-        // Fallback for a missed or lagging permission notification: re-check when the user opens
-        // the menu. Costs nothing until the user acts. Gesto has no other menus (LSUIElement).
-        menuTrackingObserver = NotificationCenter.default.addObserver(
-            forName: NSMenu.didBeginTrackingNotification,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated {
-                self?.inputController?.refresh()
-            }
-        }
-        controller.activate()
-    }
-
-    /// Opens the Accessibility pane in System Settings.
-    func openAccessibilitySettings() {
-        inputController?.openPermissionSettings()
-    }
-
-    func applicationWillTerminate(_ notification: Notification) {
-        if let menuTrackingObserver {
-            NotificationCenter.default.removeObserver(menuTrackingObserver)
-        }
-        inputController?.deactivate()
-    }
-}
 ```
-  Wegfallen das Property `gestureSource`, sein Kommentar „Kept even if start fails…“ und das Fehler-Log „…relaunch“. Der Controller besitzt jetzt die Quelle und versucht es selbst erneut. Das wird im Commit-Text begründet.
-- **Kompilier-Hinweis:** Lehnt Swift 6 das Einfangen von `self` im `@Sendable`-Block von `addObserver` ab, sind `@MainActor`-Klassen trotzdem Sendable. Bei einem Fehler genau melden und stoppen, nicht umgehen.
-- **Verifikation:** App-Befehl. Erwartet werden `exit 0` und keine Warnungen.
-- **Commit:** `Start gesture input only with Accessibility permission (#6)`
 
-  Commit-Text:
-  ```
-  The input controller now owns the event tap and retries on permission changes, so the relaunch hint and the separate gestureSource property are obsolete.
-  ```
+  Den lokalen `performer` capturen, nicht `self`.
+- **Randfälle:** `nil`-Aktion → kein Event; `nil`-Kürzel → Debug-Log; Event-Erzeugung schlägt fehl → Error-Log, nichts gepostet; ohne Berechtigung läuft der Tap nicht (#6). Der Tap hört nur Maus-Events, die geposteten Key-Events erreichen ihn nicht.
+- **Verifikationsbefehl:**
 
----
+```bash
+cd /Users/paul/projects/Gesto/GestoMac && xcodegen generate \
+  && xcodebuild -project Gesto.xcodeproj -scheme Gesto -configuration Debug -destination 'platform=macOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build \
+  && xcodebuild -project Gesto.xcodeproj -scheme Gesto -configuration Debug -destination 'platform=macOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO test \
+  && cd ../GestoCore && swift test
+```
 
-### Task 5: Menü mit Status und Einstellungs-Link [x]
+- **Commit:** `Send action shortcuts to the frontmost app (#7)`
+- **Akzeptanzkriterien:**
+  - [ ] Signaturen exakt wie oben
+  - [ ] Build, App-Tests und Core-Tests grün, keine Warnungen
 
-- **Zweck & Ziel:** Status, Pfad-Hinweis und den Button „Bedienungshilfen öffnen …“ im Menü anzeigen. Das Icon zeigt, ob die Gesten aktiv sind.
+### Task 5: App-Tests in CI und VS Code
+
+- **Zweck & Ziel:** `GestoMacTests` laufen automatisch.
 - **Betroffene Dateien:**
-  - Erstellen: `GestoMac/Sources/GestoMac/StatusMenu.swift`
-  - Ersetzen: `GestoMac/Sources/GestoMac/GestoApp.swift`
-  - Regenerieren: `project.pbxproj`
-- **Code `StatusMenu.swift`:**
-```swift
-import GestoCore
-import SwiftUI
+  - Ändern: `.github/workflows/ci.yml` (Job `app-macos`)
+  - Ändern: `.vscode/tasks.json`
+- **`ci.yml`:** Nach dem Schritt „Build app without signing“ ergänzen:
 
-/// Menu-bar icon: `hand.draw` while gestures run, `hand.raised.slash` otherwise.
-struct StatusMenuIcon: View {
-    let model: GestureStatusModel
-
-    var body: some View {
-        Image(systemName: model.status == .running ? "hand.draw" : "hand.raised.slash")
-            .accessibilityLabel("Gesto")
-    }
-}
-
-/// Menu content: version, status, permission hint and quit.
-struct StatusMenuContent: View {
-    let model: GestureStatusModel
-    let openSettings: () -> Void
-
-    var body: some View {
-        Text("Gesto \(GestoCore.version)")
-        Text(Self.statusText(for: model.status))
-        if model.status == .permissionMissing {
-            Divider()
-            Text("Gesto braucht Zugriff auf die Bedienungshilfen:")
-            Text("Systemeinstellungen → Datenschutz & Sicherheit → Bedienungshilfen")
-            Button("Bedienungshilfen öffnen …", action: openSettings)
-        }
-        Divider()
-        Button("Beenden") { NSApplication.shared.terminate(nil) }
-            .keyboardShortcut("q")
-    }
-
-    /// German status line for the menu.
-    static func statusText(for status: GestureInputStatus) -> String {
-        switch status {
-        case .inactive: "Gesten inaktiv"
-        case .permissionMissing: "Berechtigung fehlt"
-        case .running: "Gesten aktiv"
-        case .unavailable: "Gesten nicht verfügbar"
-        }
-    }
-}
+```yaml
+      - name: Run app unit tests without signing
+        working-directory: GestoMac
+        run: |
+          xcodebuild -project Gesto.xcodeproj -scheme Gesto -configuration Debug \
+            -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO test
 ```
-- **Code `GestoApp.swift`:**
-```swift
-import SwiftUI
-import GestoCore
 
-@main
-struct GestoApp: App {
-    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+- **`tasks.json`:** Nach „GestoMac: build (no signing)“ ergänzen:
 
-    var body: some Scene {
-        MenuBarExtra {
-            StatusMenuContent(model: appDelegate.statusModel) {
-                appDelegate.openAccessibilitySettings()
-            }
-        } label: {
-            StatusMenuIcon(model: appDelegate.statusModel)
-        }
+```json
+    {
+      "label": "GestoMac: test (no signing)",
+      "type": "shell",
+      "command": "xcodebuild -project Gesto.xcodeproj -scheme Gesto -configuration Debug -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO test",
+      "options": { "cwd": "${workspaceFolder}/GestoMac" },
+      "group": "test",
+      "problemMatcher": "$gcc"
     }
-}
 ```
-  Die Versionszeile und „Beenden“ mit ⌘Q wandern unverändert nach `StatusMenuContent`. `import GestoCore` bleibt in `GestoApp.swift` stehen. Meldet der Compiler einen ungenutzten Import, darf die Zeile entfernt werden, das wird im Commit vermerkt.
-- **Verifikation:** App-Befehl. Erwartet werden `exit 0` und keine Warnungen.
-- **Commit:** `Show permission status and settings link in menu (#6)`
 
----
+- **Verifikationsbefehl:** lokal `xcodebuild ... test` (wie Task 2), `python3 -m json.tool .vscode/tasks.json > /dev/null`. CI läuft nach dem Push.
+- **Commit:** `Run GestoMac unit tests in CI (#7)`
+- **Akzeptanzkriterien:**
+  - [ ] YAML und JSON gültig
+  - [ ] Lokaler Test-Lauf grün
 
-### Task 6: README, Gesamtverifikation [x]
+### Task 6: Doku
 
-- **Zweck & Ziel:** Den Berechtigungsablauf dokumentieren und alles gesamt prüfen.
-- **Betroffene Dateien:** `README.md`. Die README ist auf Englisch und bleibt es.
-  - Im Abschnitt `## Permissions` nach der Zeile `System Settings → Privacy & Security → Accessibility` eine Leerzeile und diesen Absatz einfügen:
-    ```
-    Gesto asks once on first launch, shows the path in its menu, and starts gestures automatically once access is granted. No restart is needed.
-    ```
-  - Die bestehenden Zeilen bleiben unverändert.
-- **Gesamtverifikation:** den Core-Befehl ausführen, dann den App-Befehl. Danach `git status --short` zeigt nur `?? tasks/`.
-- **Commit:** `Document Accessibility permission flow (#6)`
+- **Zweck & Ziel:** Entscheidungen und Kürzel sind dokumentiert.
+- **Betroffene Dateien:** `README.md` (Englisch), `gesto_features.md` (Deutsch), `CLAUDE.md` (Deutsch).
+- **`README.md`:**
+  1. Zeile „Default bindings“ ersetzen durch: `Default bindings (`ActionMap.globalDefaults`) and the shortcuts GestoMac sends to the frontmost app: ← back (⌘[), ↑← undo (⌘Z), ↑→ redo (⌘⇧Z), ↓→ close window (⌘W), ↑↓ open settings (⌘,). Unbound gestures do nothing.`
+  2. Darunter: `Shortcuts are resolved for the current keyboard layout, so ⌘Z hits the Z key on German (QWERTZ) keyboards too. Characters that the layout cannot type (e.g. "[" on German) fall back to the US key position.`
+  3. Im Entwicklungsabschnitt (bei den Build-Befehlen) den Test-Befehl aus Task 5 ergänzen.
+- **`gesto_features.md`:**
+  1. Zeile „App neu laden“ (Globale Gesten) ändern zu: `App neu laden: nicht global, kommt über App-Profile (z. B. VS Code)`.
+  2. Unter „Globale Gesten“ nach „Fenster schließen“ nichts ändern; ⌘W steht dort schon.
+  3. „**Klärung:**“ in „Offene Entscheidungen“ ersetzen durch:
+     `- **Globale Kernaktionen (entschieden, Issue #7):** Zurück ⌘[, Rückgängig ⌘Z, Wiederholen ⌘⇧Z, Fenster schließen ⌘W, Einstellungen ⌘,. Neuladen ist app-spezifisch und kommt über Profile. Offen bleibt „App schließen“ (⌘Q). ⌘[ auf deutscher Tastatur wird manuell geprüft.`
+- **`CLAUDE.md`, „Offene Entscheidungen“:** Punkt „Globale Aktionen …“ ersetzen durch:
+  `- **„App schließen“ (⌘Q)** als globale Aktion: ob und wie. Entschieden sind die Kernaktionen (⌘[, ⌘Z, ⌘⇧Z, ⌘W, ⌘,); Neuladen ist nicht global, sondern kommt über App-Profile.`
+- **Verifikationsbefehl:** geänderte Stellen lesen: `git diff README.md gesto_features.md CLAUDE.md`
+- **Commit:** `Document global action shortcuts (#7)`
+- **Akzeptanzkriterien:**
+  - [ ] Alle drei Dateien angepasst, Sprache je Datei eingehalten
 
----
+## 3. Manuelle Prüfung auf echtem Mac (Nutzer, deutsche Tastatur)
 
-## 3. Manuelle Prüfung auf einem echten Mac (Pflicht laut CLAUDE.md)
+In Xcode mit stabiler Signatur (`Signing.local.xcconfig`) bauen und starten. Logs: `log stream --predicate 'subsystem == "com.paulp143.gesto"' --level debug`.
 
-**M0 – Vorbereitung**
-- Mit **signiertem** Build aus Xcode starten (Automatic Signing, festes Team). Ad-hoc- oder `CODE_SIGNING_ALLOWED=NO`-Builds verlieren die Freigabe bei jedem Neubau.
-- Für den Abschlusslauf die gebaute App aus dem Finder starten, nicht unter dem Debugger.
-- Zustand zurücksetzen:
-  ```bash
-  tccutil reset Accessibility com.paulp143.gesto
-  defaults delete com.paulp143.gesto accessibilityPromptShown
-  log stream --predicate 'subsystem == "com.paulp143.gesto"' --level info
-  ```
+1. **Vorher:** Finder → Menü „Gehe zu“ und Safari → Menü „Verlauf“: angezeigtes Kürzel für „Zurück“ notieren. Weicht es von ⌘[ ab (z. B. ⌘ö), melden.
+2. **Undo ↑←** in TextEdit nach Tippen: Text wird rückgängig gemacht. In Safari darf ↑← nicht den Verlauf öffnen (das wäre ⌘Y).
+3. **Redo ↑→:** Text kommt zurück.
+4. **Back ←** in Safari (nach zwei Seitenaufrufen), Finder (nach Ordnerwechsel), Chrome: jeweils zurück.
+5. **Fenster schließen ↓→:** zweites TextEdit-Fenster schließt, App läuft weiter.
+6. **Einstellungen ↑↓:** Einstellungen der aktiven App öffnen sich.
+7. **Kein hängender Modifier:** nach jeder Geste normale Buchstaben tippen; nichts verhält sich wie mit gedrücktem ⌘.
+8. **Layoutwechsel:** US-Eingabequelle hinzufügen, umschalten, Undo wiederholen: funktioniert ohne Neustart.
+9. **Unbekannte Geste:** einzelnes ↓ tut nichts, Log zeigt „none“.
+10. **Keine Regression:** reiner Rechtsklick öffnet weiter das Kontextmenü.
 
-**Prüfungen**
-1. **Erster Start:** Der System-Dialog erscheint einmal, das Icon zeigt `hand.raised.slash`, das Menü zeigt „Berechtigung fehlt“, die zwei Hinweiszeilen und den Button. Rechtsklicks funktionieren normal. Im Log steht **keine** Zeile „Event tap could not be created“ (Kriterium 1).
-2. **Button:** „Bedienungshilfen öffnen …“ öffnet Systemeinstellungen → Datenschutz & Sicherheit → Bedienungshilfen, und Gesto steht in der Liste.
-3. **Freigabe:** Den Schalter für Gesto einschalten. Innerhalb von etwa 1 s steht im Log `Gesture input status: running`, das Icon zeigt `hand.draw` und das Menü „Gesten aktiv“. Ein Rechts-Ziehen nach links wird geloggt. Kein Neustart (Kriterium 3).
-4. **Neustart mit Freigabe:** Beenden und neu starten. Kein Dialog, sofort aktiv.
-5. **Entzug im Betrieb:** Den Schalter ausschalten. Innerhalb von etwa 1 s steht der Status auf `permissionMissing`, Maus, Tastatur und Rechtsklick reagieren weiter. Wieder einschalten ergibt wieder `running`.
-6. **Neustart ohne Freigabe** (Schlüssel gesetzt): kein Dialog, Hinweis im Menü.
-7. **Entfernen per „−“ im Betrieb:** gleiches Verhalten wie in Prüfung 5.
-8. **Fallback:** Falls Prüfung 3 nicht von selbst umschaltet, muss das Öffnen des Gesto-Menüs umschalten. Notieren, welcher Weg gegriffen hat.
-9. **Leerlauf:** Die Aktivitätsanzeige zeigt 0,0 % CPU und keine Wakeups, solange die Freigabe fehlt.
+## 4. Abschluss
 
-## 4. Nutzersichtbare Änderungen (Freigabe beim `/ship` nötig)
-1. Das Menüleisten-Icon wechselt auf `hand.raised.slash`, solange Gesten nicht laufen.
-2. Neue Menüzeilen:
-   - Status: „Gesten aktiv“, „Berechtigung fehlt“, „Gesten nicht verfügbar“ oder „Gesten inaktiv“
-   - Hinweis: „Gesto braucht Zugriff auf die Bedienungshilfen:“ und „Systemeinstellungen → Datenschutz & Sicherheit → Bedienungshilfen“
-   - Button: „Bedienungshilfen öffnen …“
-3. Der System-Dialog für Bedienungshilfen erscheint einmal, beim ersten Start ohne Freigabe.
-
-## 5. Bekannte Risiken
-- `com.apple.accessibility.api` ist undokumentiert. Fällt die Notification weg, startet der Tap trotzdem über das Öffnen des Menüs (Fallback).
-- Ob `MenuBarExtra` bei bereits geöffnetem Menü live aktualisiert, ist ungeprüft. Im schlimmsten Fall erscheint der neue Status beim nächsten Öffnen, der Tap läuft trotzdem.
-- Zwischen Entzug der Freigabe und Stopp des Taps vergeht bis zu etwa 1 s.
+Nach Task 6: Gesamtlauf (Core-Tests, App-Build, App-Tests). Push und PR nach `feat/4-macos-layer` nur auf Anweisung.

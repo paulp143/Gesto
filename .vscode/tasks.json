@@ -31,6 +31,14 @@
       "options": { "cwd": "${workspaceFolder}/GestoMac" },
       "group": "build",
       "problemMatcher": "$gcc"
+    },
+    {
+      "label": "GestoMac: test (no signing)",
+      "type": "shell",
+      "command": "xcodebuild -project Gesto.xcodeproj -scheme Gesto -configuration Debug -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO test",
+      "options": { "cwd": "${workspaceFolder}/GestoMac" },
+      "group": "test",
+      "problemMatcher": "$gcc"
     }
   ]
 }

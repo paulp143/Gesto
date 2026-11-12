@@ -1,12 +1,12 @@
-# Todo: Gesto – Issue #6 Berechtigungsprüfung (Accessibility)
+# Todo: Gesto – Issue #7 Tastenkürzel an die aktive App senden
 
-Vorab: `git checkout main && git pull --ff-only && git checkout -b feat/6-accessibility-permission`
+Vorab: `git fetch origin && git checkout -b feat/7-send-shortcuts origin/feat/4-macos-layer`
 Vor dem ersten Commit: `git config user.email` = noreply-Adresse (siehe CLAUDE.md).
 
-- [x] Task 1: `GestureInputStatus` und `GestureInputPermission`
-- [x] Task 2: `GestureInputController`
-- [x] Task 3: macOS-Adapter `MacAccessibilityPermission`
-- [x] Task 4: `GestureStatusModel` und Verdrahtung im `AppDelegate`
-- [x] Task 5: Menü mit Status und Einstellungs-Link
-- [x] Task 6: README, Gesamtverifikation
-- [ ] Manuelle Prüfung auf echtem Mac (plan.md, Abschnitt 3)
+- [x] Task 1: Plattformschnittstelle `GestureActionPerformer`
+- [x] Task 2: Kürzeltabelle `ActionShortcut` und Test-Target `GestoMacTests`
+- [x] Task 3: `KeyboardLayoutResolver`
+- [x] Task 4: Kürzel posten und im `AppDelegate` verdrahten
+- [x] Task 5: App-Tests in CI und VS Code
+- [x] Task 6: Doku (README, gesto_features.md, CLAUDE.md)
+- [x] Manuelle Prüfung auf echtem Mac (plan.md, Abschnitt 3)
