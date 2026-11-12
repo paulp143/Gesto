@@ -9,3 +9,50 @@ final class RecordingFeedbackPresenter: GestureFeedbackPresenter {
         received.append(feedback)
     }
 }
+
+/// Records every surface call in order.
+@MainActor
+final class RecordingFeedbackSurface: GestureFeedbackSurface {
+    enum Call: Equatable {
+        case beginStroke(GesturePoint)
+        case setTrail([GesturePoint])
+        case setHUDText(String)
+        case hideTrail
+        case hideHUD
+    }
+
+    var calls: [Call] = []
+
+    func beginStroke(at origin: GesturePoint) { calls.append(.beginStroke(origin)) }
+    func setTrail(_ points: [GesturePoint]) { calls.append(.setTrail(points)) }
+    func setHUDText(_ text: String) { calls.append(.setHUDText(text)) }
+    func hideTrail() { calls.append(.hideTrail) }
+    func hideHUD() { calls.append(.hideHUD) }
+}
+
+/// Timer that only fires when the test calls `fire()`.
+@MainActor
+final class ManualOneShotTimer: OneShotTimer {
+    private(set) var pendingDelay: Duration?
+    private(set) var cancelCount = 0
+    private var pendingAction: (@MainActor () -> Void)?
+
+    func schedule(after delay: Duration, _ action: @escaping @MainActor () -> Void) {
+        pendingDelay = delay
+        pendingAction = action
+    }
+
+    func cancel() {
+        cancelCount += 1
+        pendingDelay = nil
+        pendingAction = nil
+    }
+
+    /// Runs and clears the pending action, if any.
+    func fire() {
+        let action = pendingAction
+        pendingAction = nil
+        pendingDelay = nil
+        action?()
+    }
+}

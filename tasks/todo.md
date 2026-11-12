@@ -6,7 +6,7 @@ Branch `feat/gesture-trail-overlay` (von `origin/feat/4-macos-layer`). Vor dem e
 - [x] Task 2: StrokeFeedback-Typen und handleWithFeedback
 - [x] Task 3: StrokeTrail-Puffer
 - [x] Task 4: Presenter-Naht im MacGestureEventTap
-- [ ] Task 5: OneShotTimer und GestureFeedbackController
+- [x] Task 5: OneShotTimer und GestureFeedbackController
 - [ ] Task 6: OverlayGeometry
 - [ ] Task 7: OverlayPanel und AppKitGestureFeedbackSurface
 - [ ] Task 8: Verdrahtung im AppDelegate
