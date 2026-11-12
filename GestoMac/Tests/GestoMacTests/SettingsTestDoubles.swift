@@ -32,3 +32,34 @@ func withTestDefaults(_ body: (UserDefaults) throws -> Void) rethrows {
     defer { defaults.removePersistentDomain(forName: suiteName) }
     try body(defaults)
 }
+
+/// `LoginItemService` whose state the test controls. `register()`/`unregister()` first apply the
+/// configured result status, then throw the configured error (like SMAppService, which can
+/// register and still report requiresApproval as an error).
+@MainActor
+final class FakeLoginItemService: LoginItemService {
+    var status: LoginItemStatus = .disabled
+    var statusAfterRegister: LoginItemStatus = .enabled
+    var statusAfterUnregister: LoginItemStatus = .disabled
+    var registerError: (any Error)?
+    var unregisterError: (any Error)?
+    private(set) var registerCount = 0
+    private(set) var unregisterCount = 0
+    private(set) var openCount = 0
+
+    func register() throws {
+        registerCount += 1
+        status = statusAfterRegister
+        if let registerError { throw registerError }
+    }
+
+    func unregister() throws {
+        unregisterCount += 1
+        status = statusAfterUnregister
+        if let unregisterError { throw unregisterError }
+    }
+
+    func openSystemSettings() {
+        openCount += 1
+    }
+}
