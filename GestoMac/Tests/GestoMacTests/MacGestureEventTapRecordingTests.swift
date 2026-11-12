@@ -98,5 +98,33 @@ struct MacGestureEventTapRecordingTests {
         feed([event(.up, 300, 100)], into: tap)
         #expect(tap.stopRecording().isEmpty)
     }
+
+    /// Recovery mid-stroke, then the lost up arrives. Nothing is committed and no progress is
+    /// reported. Note: the up is `.passThrough` and does not end the recorder's stroke, so this
+    /// also passes without `recorder?.cancelStroke()`. `disabledTapDiscardsRecordedStroke`
+    /// covers the same outcome; the recorder reset itself is not observable through the tap.
+    @Test func recoveryDuringRecordedStrokeCommitsNothing() {
+        let log = TapLog()
+        let tap = makeTap(log)
+        tap.startRecording { count, full in log.progress.append([count, full ? 1 : 0]) }
+        feed([event(.down, 0, 0), event(.dragged, 50, 0)], into: tap)
+        tap.recoverFromDisabledTap(timedOut: true)
+        #expect(tap.process(event(.up, 300, 100)) == .passThrough)
+        #expect(tap.stopRecording().isEmpty)
+        #expect(log.progress.isEmpty)
+        #expect(log.gestures.isEmpty)
+    }
+
+    @Test func downDuringRecordedStrokeRecordsOnlyNewStroke() {
+        let log = TapLog()
+        let tap = makeTap(log)
+        tap.startRecording { _, _ in }
+        feed([event(.down, 0, 0), event(.dragged, 50, 0)], into: tap)
+        feed(rightStroke(), into: tap)
+        let strokes = tap.stopRecording()
+        #expect(strokes.count == 1)
+        #expect(strokes.first?.first == GesturePoint(x: 100, y: 100, timestamp: 0))
+        #expect(strokes.first?.count == 11)
+    }
 }
 #endif
