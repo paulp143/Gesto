@@ -98,5 +98,32 @@ struct MacGestureEventTapRecordingTests {
         feed([event(.up, 300, 100)], into: tap)
         #expect(tap.stopRecording().isEmpty)
     }
+
+    @Test func strokeAfterDisabledTapIsRecorded() {
+        let log = TapLog()
+        let tap = makeTap(log)
+        tap.startRecording { count, full in log.progress.append([count, full ? 1 : 0]) }
+        feed([event(.down, 0, 0), event(.dragged, 50, 0)], into: tap)
+        tap.recoverFromDisabledTap(timedOut: true)
+        feed(rightStroke(), into: tap)
+        let strokes = tap.stopRecording()
+        #expect(strokes.count == 1)
+        #expect(strokes.first?.first == GesturePoint(x: 100, y: 100, timestamp: 0))
+        #expect(strokes.first?.count == 11)
+        #expect(log.progress == [[1, 0]])
+        #expect(log.gestures.isEmpty)
+    }
+
+    @Test func downDuringRecordedStrokeRecordsOnlyNewStroke() {
+        let log = TapLog()
+        let tap = makeTap(log)
+        tap.startRecording { _, _ in }
+        feed([event(.down, 0, 0), event(.dragged, 50, 0)], into: tap)
+        feed(rightStroke(), into: tap)
+        let strokes = tap.stopRecording()
+        #expect(strokes.count == 1)
+        #expect(strokes.first?.first == GesturePoint(x: 100, y: 100, timestamp: 0))
+        #expect(strokes.first?.count == 11)
+    }
 }
 #endif
