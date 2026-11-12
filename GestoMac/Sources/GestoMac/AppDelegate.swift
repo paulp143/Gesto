@@ -9,6 +9,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Observed by the menu. Created with the delegate so it exists before the scene renders.
     let statusModel = GestureStatusModel()
+    /// Persisted user settings (issue #49). Loaded once; changes apply immediately.
+    let settingsModel = SettingsModel(store: SettingsStore(storage: UserDefaultsSettingsStorage()))
     #if DEBUG
     /// Debug-only fixture recording (issue #8). Created with the delegate so the menu can bind before launch.
     let strokeRecording = StrokeRecordingController()

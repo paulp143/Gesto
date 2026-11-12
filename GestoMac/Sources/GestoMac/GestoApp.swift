@@ -9,6 +9,7 @@ struct GestoApp: App {
             #if DEBUG
             StatusMenuContent(
                 model: appDelegate.statusModel,
+                settings: appDelegate.settingsModel,
                 recording: appDelegate.strokeRecording,
                 openAccessibilitySettings: { appDelegate.openAccessibilitySettings() },
                 showSettingsWindow: { appDelegate.showSettingsWindow() }
@@ -16,6 +17,7 @@ struct GestoApp: App {
             #else
             StatusMenuContent(
                 model: appDelegate.statusModel,
+                settings: appDelegate.settingsModel,
                 openAccessibilitySettings: { appDelegate.openAccessibilitySettings() },
                 showSettingsWindow: { appDelegate.showSettingsWindow() }
             )
