@@ -274,8 +274,8 @@ private struct LossyAction: Decodable {
 - **Verifikation:** CORE, danach MAC (die Mac-Seite nutzt `GestoSettings(gesturesEnabled:)` und muss weiter kompilieren).
 - **Commit:** `Store disabled actions in GestoSettings (#53)` – im Commit-Text erwähnen, dass `encodedJSONIsStable` wegen des neuen, immer kodierten Felds angepasst wurde.
 - **Akzeptanzkriterien:**
-  - [ ] Zielzustand exakt umgesetzt
-  - [ ] 3 geänderte und 10 neue Testfunktionen grün; Kern und Mac ohne Warnungen
+  - [x] Zielzustand exakt umgesetzt
+  - [x] 3 geänderte und 10 neue Testfunktionen grün; Kern und Mac ohne Warnungen
 
 ---
 
