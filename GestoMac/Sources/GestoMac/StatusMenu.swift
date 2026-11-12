@@ -48,6 +48,7 @@ struct StatusMenuContent: View {
     static func statusText(for status: GestureInputStatus) -> String {
         switch status {
         case .inactive: "Gesten inaktiv"
+        case .paused: "Gesten pausiert"
         case .permissionMissing: "Berechtigung fehlt"
         case .running: "Gesten aktiv"
         case .unavailable: "Gesten nicht verfügbar"

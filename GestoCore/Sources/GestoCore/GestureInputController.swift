@@ -1,6 +1,7 @@
 /// Starts and stops a `GestureInputSource` according to its permission and publishes the status.
 ///
 /// Invariant: `source.start()` is never called while `permission.isGranted` is `false`.
+/// Invariant: `source.start()` is never called while `isEnabled` is `false`.
 /// All methods are cheap and event-driven; the controller owns no timer.
 @MainActor
 public final class GestureInputController {
@@ -14,6 +15,14 @@ public final class GestureInputController {
     /// Set before `activate()` so the first status is delivered.
     public var onStatusChange: (@MainActor (GestureInputStatus) -> Void)?
 
+    /// `false` pauses gestures: the source is stopped (hook removed) and status is `.paused`.
+    /// Permission observation continues. Set before `activate()` to start paused.
+    public var isEnabled = true {
+        didSet {
+            if isEnabled != oldValue { refresh() }
+        }
+    }
+
     private let source: any GestureInputSource
     private let permission: any GestureInputPermission
     private var isActive = false
@@ -24,7 +33,7 @@ public final class GestureInputController {
     }
 
     /// Starts observing the permission, applies the current state and, on the first launch
-    /// without permission only, shows the platform prompt. Idempotent.
+    /// without permission only, shows the platform prompt. No prompt while paused. Idempotent.
     public func activate() {
         guard !isActive else { return }
         isActive = true
@@ -42,6 +51,11 @@ public final class GestureInputController {
     /// and when the user opens the menu. No-op while inactive.
     public func refresh() {
         guard isActive else { return }
+        guard isEnabled else {
+            if source.isRunning { source.stop() }
+            status = .paused
+            return
+        }
         guard permission.isGranted else {
             if source.isRunning { source.stop() }
             status = .permissionMissing
