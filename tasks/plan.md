@@ -1013,7 +1013,7 @@ struct GestureOverviewTests {
 - **Verifikation:** GEN, MAC.
 - **Commit:** `Build gesture overview rows from ActionMap (#52, #56)`
 - **Akzeptanzkriterien:**
-  - [ ] 11 Tests grün, keine Warnungen
+  - [x] 11 Tests grün, keine Warnungen
 
 ---
 
