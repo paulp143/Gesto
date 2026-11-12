@@ -423,8 +423,8 @@ struct SettingsStoreTests {
 - **Verifikation:** Kernbefehl.
 - **Commit:** `Add settings store with storage seam (#49)`
 - **Akzeptanzkriterien:**
-  - [ ] Signaturen exakt wie oben
-  - [ ] 9 Tests grün; Kern ohne Warnungen
+  - [x] Signaturen exakt wie oben
+  - [x] 9 Tests grün; Kern ohne Warnungen
 
 ---
 

@@ -4,7 +4,7 @@ Vorab: `git fetch origin && git checkout -b feat/49-51-settings origin/feat/4-ma
 Vor dem ersten Commit: `git config user.email` = noreply-Adresse (siehe CLAUDE.md). `GestoMac/Signing.xcconfig` nicht committen.
 
 - [x] Task 1: Kern-Datentyp `GestoSettings` (#49)
-- [ ] Task 2: Kern-Speicher `SettingsStorage` und `SettingsStore` (#49)
+- [x] Task 2: Kern-Speicher `SettingsStorage` und `SettingsStore` (#49)
 - [ ] Task 3: Mac-Speicher `UserDefaultsSettingsStorage` und `SettingsModel` (#49)
 - [ ] Task 4: Pausieren im Kern (`.paused`, `isEnabled`) (#50)
 - [ ] Task 5: Status-Darstellung und Pause-Schalter im Menü (#50)
