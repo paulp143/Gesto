@@ -1379,7 +1379,7 @@ struct GesturesSettingsPaneTests {
   - **M8 Leerlauf:** Fenster zu: `top -l 7 -s 5 -pid $(pgrep -x Gesto) -stats pid,cpu,idlew,mem` → CPU 0.0, Idle Wakeups ≈ 0; schnelle Gesten ohne spürbare Verzögerung.
   - **M9 Dunkelmodus:** Badge lesbar, abgeschaltete Titel sekundär.
 - **Akzeptanzkriterien:**
-  - [ ] Automatische Prüfungen grün
+  - [x] Automatische Prüfungen grün
   - [ ] M1–M9 vom Nutzer bestätigt
 
 ## 6. PR-Hinweise
