@@ -52,3 +52,24 @@ struct ActionShortcut: Equatable {
         }
     }
 }
+
+extension ActionShortcut {
+    /// Shortcut as shown in the gesture overview, e.g. "⌘Z" or "⇧⌘Z". Alternative characters
+    /// are joined with " / ", so Back reads "⌘[ / ⌘Ö" (German layouts, see `shortcut(for:)`).
+    var displayText: String {
+        let glyphs = Self.modifierGlyphs(modifiers)
+        return characters
+            .map { glyphs + String(decoding: [$0], as: UTF16.self).uppercased() }
+            .joined(separator: " / ")
+    }
+
+    /// Modifier glyphs in the order macOS menus use: ⌃⌥⇧⌘.
+    static func modifierGlyphs(_ flags: CGEventFlags) -> String {
+        var text = ""
+        if flags.contains(.maskControl) { text += "⌃" }
+        if flags.contains(.maskAlternate) { text += "⌥" }
+        if flags.contains(.maskShift) { text += "⇧" }
+        if flags.contains(.maskCommand) { text += "⌘" }
+        return text
+    }
+}

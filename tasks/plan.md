@@ -567,7 +567,7 @@ extension ActionShortcut {
 - **Verifikation:** MAC.
 - **Commit:** `Derive shortcut display text from ActionShortcut (#52)`
 - **Akzeptanzkriterien:**
-  - [ ] 2 neue Testfunktionen (6 Fälle) grün, keine Warnungen
+  - [x] 2 neue Testfunktionen (6 Fälle) grün, keine Warnungen
 
 ---
 

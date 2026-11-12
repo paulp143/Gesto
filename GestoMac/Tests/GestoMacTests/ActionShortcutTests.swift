@@ -62,4 +62,21 @@ struct ActionShortcutTests {
         #expect(!undo.modifiers.contains(.maskShift))
         #expect(redo.modifiers.contains(.maskShift))
     }
+
+    @Test("display text per action", arguments: [
+        (GestureAction.back, "⌘[ / ⌘Ö"),
+        (GestureAction.undo, "⌘Z"),
+        (GestureAction.redo, "⇧⌘Z"),
+        (GestureAction.closeWindow, "⌘W"),
+        (GestureAction.openSettings, "⌘,"),
+    ])
+    func displayText(_ action: GestureAction, _ text: String) throws {
+        #expect(try #require(ActionShortcut.shortcut(for: action)).displayText == text)
+    }
+
+    @Test("modifier glyphs use menu order")
+    func modifierGlyphsUseMenuOrder() {
+        #expect(ActionShortcut.modifierGlyphs([.maskCommand, .maskShift, .maskAlternate, .maskControl]) == "⌃⌥⇧⌘")
+        #expect(ActionShortcut.modifierGlyphs([]) == "")
+    }
 }

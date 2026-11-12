@@ -6,7 +6,7 @@ Vor dem ersten Commit: `git config user.email` = noreply-Adresse (siehe CLAUDE.m
 - [x] Task 1: Abgeschaltete Aktionen in `GestoSettings` speichern (#53)
 - [x] Task 2: `ActionResolver` und `ActionResolution` (#53)
 - [x] Task 3: `GestureActionDispatcher` (#53)
-- [ ] Task 4: Kürzeltext aus `ActionShortcut` ableiten (#52)
+- [x] Task 4: Kürzeltext aus `ActionShortcut` ableiten (#52)
 - [ ] Task 5: Deutsche Namen und VoiceOver-Texte (#52)
 - [ ] Task 6: Katalog geplanter Aktionen (#56)
 - [ ] Task 7: Übersichtsmodell `GestureOverview` (#52, #56)
