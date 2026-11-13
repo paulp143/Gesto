@@ -100,6 +100,28 @@ struct ShippedProfileConsistencyTests {
         #expect(terminal["when"] as? String == "editorTextFocus && editorHasSelection")
     }
 
+    @Test func finderReadmeTableMatchesTheShippedProfile() throws {
+        let section = try Self.readmeSection(named: "Finder")
+        let bindings = try Self.shippedBindings(for: FinderProfileTests.bundleIdentifier)
+        let rows = try Self.checkReadmeTable(section, against: bindings)
+        #expect(rows == bindings.actions.count, "README lists \(rows) rows for \(bindings.actions.count) bindings")
+        #expect(rows == 3)
+    }
+
+    /// Finder uses only its default shortcuts, so its README section needs no setup snippet.
+    @Test func finderReadmeSectionNeedsNoSetupSnippet() throws {
+        let section = try Self.readmeSection(named: "Finder")
+        #expect(!section.contains("```"))
+    }
+
+    /// Regression guard: a profile subsection must end at the next one.
+    @Test func readmeProfileSectionsDoNotOverlap() throws {
+        let vsCode = try Self.readmeSection(named: "VS Code")
+        let finder = try Self.readmeSection(named: "Finder")
+        #expect(!vsCode.contains("Get Info"))
+        #expect(!finder.contains("Reload Window"))
+    }
+
     @Test func projectSpecCopiesTheProfilesFolderIntoTheApp() throws {
         let spec = try String(contentsOf: Self.repositoryRoot.appendingPathComponent("GestoMac/project.yml"), encoding: .utf8)
         #expect(spec.contains("- path: ../Profiles\n        type: folder\n        buildPhase: resources"))
