@@ -68,6 +68,7 @@ targets:
       - path: Sources/GestoMac/USANSIKeyCode.swift
       - path: Sources/GestoMac/BundleProfileStorage.swift
       - path: Sources/GestoMac/MenuFileStorage.swift
+      - path: Sources/GestoMac/ApplicationPicker.swift
       - path: Sources/GestoMac/WorkspaceActivationObserver.swift
       - path: Sources/GestoMac/KeyboardLayoutResolver.swift
       - path: Sources/GestoMac/FixtureDirectoryWriter.swift
