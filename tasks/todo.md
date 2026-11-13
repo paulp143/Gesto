@@ -23,6 +23,6 @@ Branch `feat/23-25-app-menu`, PR nach `feat/21-app-menu`. Vor dem ersten Commit:
 - [x] Task D3: Altes Panel löschen
 - [x] Task D4: Core-Decoder löschen
 - [x] Task D5: Alten Core-Tracker löschen
-- [ ] Task D6: Alte Core-Typen löschen
+- [x] Task D6: Alte Core-Typen löschen
 - [ ] Task X1: Dokumentation, Memory, Rest-Referenzen
 - [ ] Manuell am signierten Build: Checkliste im Abschnitt „Risiken“ von `tasks/plan.md` (Nutzer)
