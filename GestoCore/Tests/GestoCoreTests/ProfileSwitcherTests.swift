@@ -1,0 +1,89 @@
+import Testing
+@testable import GestoCore
+
+@MainActor
+private final class SwitcherRecordingPerformer: GestureActionPerformer {
+    private(set) var performed: [BoundAction] = []
+
+    func perform(_ action: BoundAction) {
+        performed.append(action)
+    }
+}
+
+@MainActor
+@Suite("ProfileSwitcher")
+struct ProfileSwitcherTests {
+    private let editor = "com.example.editor"
+
+    private func makeSwitcher() throws -> (ProfileSwitcher, GestureActionDispatcher, SwitcherRecordingPerformer) {
+        let loaded = ProfileCatalog.load(
+            [ProfileFile(name: "valid_full.json", data: try ProfileFixtureFiles.data("valid_full.json"))],
+            global: .globalDefaults
+        )
+        let performer = SwitcherRecordingPerformer()
+        let dispatcher = GestureActionDispatcher(
+            resolver: ActionResolver(bindings: ActionBindings()),
+            performer: performer
+        )
+        return (ProfileSwitcher(catalog: loaded.catalog, dispatcher: dispatcher), dispatcher, performer)
+    }
+
+    private func reloadShortcut() throws -> CustomAction {
+        CustomAction(
+            title: "Reload Window",
+            keys: try #require(KeyCombination(key: "r", modifiers: [.control, .option, .command]))
+        )
+    }
+
+    @Test func profileBindingsApplyAfterActivation() throws {
+        let (switcher, dispatcher, performer) = try makeSwitcher()
+        switcher.activate(bundleIdentifier: editor)
+        dispatcher.dispatch(Gesture(.down))
+        dispatcher.dispatch(Gesture(.down, .up))
+        dispatcher.dispatch(Gesture(.left))
+        #expect(performer.performed == [.builtIn(.undo), .custom(try reloadShortcut()), .builtIn(.back)])
+    }
+
+    @Test func otherAppRestoresGlobal() throws {
+        let (switcher, dispatcher, _) = try makeSwitcher()
+        switcher.activate(bundleIdentifier: editor)
+        let changed = switcher.activate(bundleIdentifier: "com.apple.finder")
+        #expect(changed)
+        #expect(dispatcher.dispatch(Gesture(.down)) == .unbound)
+        #expect(dispatcher.dispatch(Gesture(.up, .left)) == .enabled(.builtIn(.undo)))
+    }
+
+    @Test func sameProfileTwiceDoesNotSwap() throws {
+        let (switcher, _, _) = try makeSwitcher()
+        #expect(switcher.activate(bundleIdentifier: editor))
+        #expect(switcher.activate(bundleIdentifier: "COM.EXAMPLE.EDITOR") == false)
+    }
+
+    @Test func twoAppsWithoutProfileDoNotSwap() throws {
+        let (switcher, _, _) = try makeSwitcher()
+        #expect(switcher.activate(bundleIdentifier: "a") == true)
+        #expect(switcher.activate(bundleIdentifier: "b") == false)
+    }
+
+    @Test func firstActivationWithNilWritesGlobal() throws {
+        let (switcher, dispatcher, _) = try makeSwitcher()
+        #expect(switcher.activate(bundleIdentifier: nil) == true)
+        #expect(dispatcher.resolver.bindings == ActionBindings(.globalDefaults))
+    }
+
+    @Test func switchesSurviveProfileChange() throws {
+        let (switcher, dispatcher, _) = try makeSwitcher()
+        dispatcher.resolver.disabledActions = [.undo]
+        switcher.activate(bundleIdentifier: editor)
+        #expect(dispatcher.dispatch(Gesture(.down)) == .disabled(.undo))
+        #expect(dispatcher.dispatch(Gesture(.down, .up)) == .enabled(.custom(try reloadShortcut())))
+    }
+
+    @Test func activeProfileIsExposed() throws {
+        let (switcher, _, _) = try makeSwitcher()
+        switcher.activate(bundleIdentifier: editor)
+        #expect(switcher.activeProfile?.source == "valid_full.json")
+        switcher.activate(bundleIdentifier: "com.apple.finder")
+        #expect(switcher.activeProfile == nil)
+    }
+}
