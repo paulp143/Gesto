@@ -47,6 +47,7 @@ Systemweite Mausgesten-App für macOS. Zeichne eine Geste mit der Maus und führ
 ### Erkennung
 - 4 Richtungen im normalen Modus.
 - 8 Richtungen im Menü.
+  - Menü: 8 Sektoren à 45°, Toleranzband ±5° (proportional zu ±10° bei 4 Richtungen), Mindestlänge 20 pt, Gleichstand an der Grenze geht an die Hauptrichtung. Umsetzung: `MenuDirectionClassifier` im Core (Issue #22).
 - Feste Winkelsektoren und eine Mindestlänge der Bewegung, damit Fehlerkennungen selten sind.
 
 ## App-spezifische Gesten
