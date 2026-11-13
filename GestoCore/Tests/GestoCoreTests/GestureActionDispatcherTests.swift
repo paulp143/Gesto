@@ -32,7 +32,7 @@ struct GestureActionDispatcherTests {
     @Test func unknownGesturePerformsNothing() {
         let performer = RecordingPerformer()
         let dispatcher = GestureActionDispatcher(resolver: ActionResolver(map: .globalDefaults), performer: performer)
-        #expect(dispatcher.dispatch(Gesture(.down)) == .unbound)
+        #expect(dispatcher.dispatch(Gesture(.up)) == .unbound)
         #expect(performer.performed.isEmpty)
     }
 
@@ -85,5 +85,12 @@ struct GestureActionDispatcherTests {
         let dispatcher = GestureActionDispatcher(resolver: ActionResolver(map: .globalDefaults), performer: RecordingPerformer())
         dispatcher.apply(GestoSettings(gesturesEnabled: false, disabledActions: [.redo]))
         #expect(dispatcher.resolver.disabledActions == [.redo])
+    }
+
+    @Test func openAppMenuIsResolvedButNeverPerformed() {
+        let performer = RecordingPerformer()
+        let dispatcher = GestureActionDispatcher(resolver: ActionResolver(map: .globalDefaults), performer: performer)
+        #expect(dispatcher.dispatch(Gesture(.down)) == .enabled(.builtIn(.openAppMenu)))
+        #expect(performer.performed.isEmpty)
     }
 }

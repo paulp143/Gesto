@@ -24,7 +24,8 @@ public final class GestureActionDispatcher {
     @discardableResult
     public func dispatch(_ gesture: Gesture) -> ActionResolution {
         let resolution = resolver.resolve(gesture)
-        if let action = resolution.actionToPerform {
+        // The input source opens the menu itself; the performer has no access to it.
+        if let action = resolution.actionToPerform, action != .builtIn(.openAppMenu) {
             performer.perform(action)
         }
         return resolution
