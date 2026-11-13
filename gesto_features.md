@@ -21,6 +21,7 @@ Systemweite Mausgesten-App für macOS. Zeichne eine Geste mit der Maus und führ
 - **Profile als reine Daten (JSON):** Eine Datei pro App mit Bundle-ID und Zuordnung Geste → Aktion. Neue Apps sollen ohne Code-Änderung hinzukommen.
 - **Aktionen bevorzugt über Tastenkürzel**, die an die aktive App gesendet werden. Code nur dort, wo Kürzel nicht reichen.
 - **Gestenerkennung testbar** mit aufgezeichneten Mausbahnen als Eingabe.
+  - Aufzeichnung echter Mausbahnen nur in Debug-Builds: per Menü gestartet, lokal als JSON exportiert, ohne absolute Bildschirmkoordinaten (Issue #8).
 - **Entwicklungsumgebung:** Xcode für Projekt, Signierung und Debugging. VS Code mit Claude-Code-Erweiterung als Haupt-Editor. Build und Tests über `swift build` und `swift test`.
 
 ## Gesten
@@ -28,7 +29,7 @@ Systemweite Mausgesten-App für macOS. Zeichne eine Geste mit der Maus und führ
 ### Globale Gesten
 - App schließen
 - App-Menü öffnen
-- App neu laden
+- App neu laden: nicht global, kommt über App-Profile (z. B. VS Code)
 - Einstellungen öffnen (⌘,)
 - Rückgängig (⌘Z)
 - Wiederholen (⌘⇧Z)
@@ -98,6 +99,7 @@ Systemweite Mausgesten-App für macOS. Zeichne eine Geste mit der Maus und führ
 - Hilfeleiste am unteren Bildschirmrand, sobald die App aktiviert wird, mit häufigen Kürzeln.
 - Liquid Glass optional, abschaltbar in den Einstellungen.
 - Einfache, schnelle Darstellung. Keine aufwendigen Animationen, die Ressourcen kosten.
+- Live-Rückmeldung beim Zeichnen: Eine Spur folgt dem Zeiger, eine kleine Anzeige am unteren Bildschirmrand zeigt die erkannten Richtungen als Pfeile und bleibt nach dem Loslassen kurz (0,6 s) stehen. Ein reiner Rechtsklick zeigt nichts.
 
 ### App-Menü
 - 8 frei belegbare Slots.
@@ -122,6 +124,6 @@ Systemweite Mausgesten-App für macOS. Zeichne eine Geste mit der Maus und führ
 ## Offene Entscheidungen
 
 - **Auslöser:** Vorerst Rechtsklick ziehen (Trackpad: Zwei-Finger-Klick und ziehen). Ein reiner Klick ohne Geste wird nachgespielt, damit das Kontextmenü funktioniert. Später in den Einstellungen wählbar, z. B. Modifier-Taste. Mehrfingergesten nur als optionales späteres Feature.
-  - **Bekannte Eigenschaften:** Das Kontextmenü erscheint erst beim Loslassen, nicht beim Drücken. Ein reiner Klick wird am Druckpunkt nachgespielt, dabei kann der Cursor bis zu 19,9 pt springen. Apps, die Rechts-Ziehen selbst nutzen, verlieren diese Funktion.
-- **Klärung:** Welche globalen Aktionen wie „App schließen“ und „App neu laden“ genau umgesetzt werden, da sie nicht in allen Apps gleich funktionieren
+  - **Bekannte Eigenschaften:** Das Kontextmenü erscheint erst beim Loslassen, nicht beim Drücken. Ein reiner Klick wird am Druckpunkt nachgespielt, dabei kann der Cursor bis zu 19,9 pt springen. Apps, die Rechts-Ziehen selbst nutzen, verlieren diese Funktion. Deaktiviert macOS den Event-Tap mitten in einem Strich (Zeitüberschreitung, sichere Eingabe) oder geht ein Loslassen verloren, wird der Strich verworfen und löst keine Aktion aus; das nächste Drücken beginnt einen neuen Strich (Issue #9).
+- **Globale Kernaktionen (entschieden, Issue #7):** Zurück ⌘[, Rückgängig ⌘Z, Wiederholen ⌘⇧Z, Fenster schließen ⌘W, Einstellungen ⌘,. Neuladen ist app-spezifisch und kommt über Profile. Offen bleibt „App schließen“ (⌘Q). Auf deutscher Tastatur erwarten Finder und Safari für „Zurück“ ⌘Ö statt ⌘[; Gesto probiert „[“, dann „ö“. ⌘W (Fenster schließen) verlässt sich vorerst auf die Rückfrage der Ziel-App (z. B. Speichern-Dialog). Jede Aktion ist im Tab „Gesten“ der Einstellungen einzeln abschaltbar, Standard an (Issue #53).
 - **Zusatzfunktionen:** Ob und wann KI-App-Profile und Liquid Glass kommen

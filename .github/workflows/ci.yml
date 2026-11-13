@@ -59,3 +59,9 @@ jobs:
         run: |
           xcodebuild -project Gesto.xcodeproj -scheme Gesto -configuration Debug \
             -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO build
+
+      - name: Run app unit tests without signing
+        working-directory: GestoMac
+        run: |
+          xcodebuild -project Gesto.xcodeproj -scheme Gesto -configuration Debug \
+            -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO test

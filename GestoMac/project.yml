@@ -28,8 +28,61 @@ targets:
         CFBundleVersion: "1"
         LSMinimumSystemVersion: "14.0"
         LSUIElement: true
+    # Signing defaults live in Signing.xcconfig, which optionally includes the git-ignored
+    # Signing.local.xcconfig. They are not set in `settings` because explicit target settings
+    # would override the local file.
+    configFiles:
+      Debug: Signing.xcconfig
+      Release: Signing.xcconfig
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.paulp143.gesto
         GENERATE_INFOPLIST_FILE: NO
-        CODE_SIGN_STYLE: Automatic
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    scheme:
+      testTargets:
+        - GestoMacTests
+  GestoMacTests:
+    type: bundle.unit-test
+    platform: macOS
+    # No host app: launching Gesto would start the event tap and the permission prompt.
+    # The tested sources are compiled directly into the bundle.
+    sources:
+      - path: Tests/GestoMacTests
+      - path: Sources/GestoMac/ActionShortcut.swift
+      - path: Sources/GestoMac/KeyboardLayoutResolver.swift
+      - path: Sources/GestoMac/FixtureDirectoryWriter.swift
+      - path: Sources/GestoMac/MacGestureEventTap.swift
+      - path: Sources/GestoMac/GestureFeedbackPresenter.swift
+      - path: Sources/GestoMac/OneShotTimer.swift
+      - path: Sources/GestoMac/GestureFeedbackController.swift
+      - path: Sources/GestoMac/OverlayGeometry.swift
+      - path: Sources/GestoMac/OverlayPanel.swift
+      - path: Sources/GestoMac/AppKitGestureFeedbackSurface.swift
+      - path: Sources/GestoMac/CGEventBridge.swift
+      - path: Sources/GestoMac/SettingsTab.swift
+      - path: Sources/GestoMac/SettingsWindowController.swift
+      - path: Sources/GestoMac/SettingsView.swift
+      - path: Sources/GestoMac/SettingsWindow.swift
+      - path: Sources/GestoMac/UserDefaultsSettingsStorage.swift
+      - path: Sources/GestoMac/SettingsModel.swift
+      - path: Sources/GestoMac/GestureStatusPresentation.swift
+      - path: Sources/GestoMac/LoginItemService.swift
+      - path: Sources/GestoMac/LaunchAtLoginModel.swift
+      - path: Sources/GestoMac/GestureStatusModel.swift
+      - path: Sources/GestoMac/GeneralSettingsPane.swift
+      - path: Sources/GestoMac/PermissionsSettingsPane.swift
+      - path: Sources/GestoMac/PermissionOnboarding.swift
+      - path: Sources/GestoMac/ActionPresentation.swift
+      - path: Sources/GestoMac/GesturePresentation.swift
+      - path: Sources/GestoMac/PlannedAction.swift
+      - path: Sources/GestoMac/GestureOverview.swift
+      - path: Sources/GestoMac/GesturesSettingsPane.swift
+    dependencies:
+      - package: GestoCore
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.paulp143.gesto.tests
+        ENABLE_HARDENED_RUNTIME: NO
+        CODE_SIGN_IDENTITY: "-"
