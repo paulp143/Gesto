@@ -1,12 +1,17 @@
-# Todo: Gesto – VS-Code-Profil (#13, #14, #15)
+# Todo: Gesto – Finder-Profil (Phase 3, #16–#20)
 
-Branch `feat/13-15-vscode-profile` (von `feat/11-12-app-profiles`). Vor dem ersten Commit: `git config user.email` = noreply-Adresse. `GestoMac/Signing.xcconfig` nicht committen.
+Branch `feat/16-20-finder-profile` von `main`. Vor dem ersten Commit: `git config user.email` = noreply-Adresse. `Gesto.xcscheme` und `GestoMac/Signing.xcconfig` nicht committen, Dateien einzeln adden.
 
-- [x] Task 1: Inhaltstest für das VS-Code-Profil (RED)
-- [x] Task 2: VS-Code-Profil ausliefern (GREEN)
-- [x] Task 3: README – VS-Code-Abschnitt
-- [x] Task 4: gesto_features.md – Entscheidungen
-- [x] Task 5: Abschlussprüfung und manueller Test
+- [x] Task 1: README-Abschnittsleser auf Unterabschnitte begrenzen (Refactor)
+- [x] Task 2: Finder-Inhaltstests (RED)
+- [x] Task 3: Finder-Verhaltenstests (RED)
+- [x] Task 4: Finder-Profil ausliefern (GREEN)
+- [x] Task 5: Tastenlage I, C, V auf deutschem Layout pinnen
+- [x] Task 6: README-Konsistenztests für Finder (RED)
+- [x] Task 7: README – Finder-Abschnitt (GREEN)
+- [x] Task 8: gesto_features.md – Entscheidungen festhalten
+- [x] Task 9: Abschlussprüfung und manueller Test
 
-- [x] Automatische Prüfungen grün (Core 293, Mac 215, Release ohne Warnungen)
-- [ ] Manuell P1–P2, C1–C2, V1–V11 und M5 am signierten Build (Nutzer)
+- [x] Automatische Prüfungen grün (Core 293, Mac 249, Release ohne Warnungen)
+- [ ] Manuell F1–F12 am signierten Build (Nutzer)
+- [ ] Issues #18–#20 an Entscheidungen anpassen (nach Nutzerfreigabe)
