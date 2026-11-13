@@ -63,7 +63,7 @@ public struct LauncherApp: Sendable, Hashable, Codable {
 
 // AppMenuRing.swift
 public struct AppMenuRing: Sendable, Equatable {
-    public static let standard = AppMenuRing(iconSize: 48, iconRadius: 76, innerRadius: 28, outerRadius: 112)
+    public static let standard = AppMenuRing(iconSize: 44, iconRadius: 80, innerRadius: 28, outerRadius: 112)
     public let iconSize, iconRadius, innerRadius, outerRadius: Double
     public var diameter: Double { 2 * outerRadius }   // 224
     public init(iconSize: Double, iconRadius: Double, innerRadius: Double, outerRadius: Double)
