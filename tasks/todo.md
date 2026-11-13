@@ -8,7 +8,7 @@ Branch `feat/23-25-app-menu` von `origin/feat/21-app-menu`, PR nach `feat/21-app
 - [x] Task 4: `MenuLoadError`
 - [x] Task 5: `MenuDecoder` mit Fixtures (#23)
 - [x] Task 6: `MenuLoader` (Nutzerdatei ersetzt Standard)
-- [ ] Task 7: `MenuTracker`-Zustandsmaschine (#24)
+- [x] Task 7: `MenuTracker`-Zustandsmaschine (#24)
 - [ ] Task 8: Performance-Budget `MenuTracker`
 - [ ] Task 9: Standardbelegung im Bundle und `MenuFileStorage`
 - [ ] Task 10: Panel-Präsentation und -Geometrie
