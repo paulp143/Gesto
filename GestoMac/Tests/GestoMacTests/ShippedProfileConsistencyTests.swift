@@ -66,7 +66,7 @@ struct ShippedProfileConsistencyTests {
         let bindings = try Self.shippedBindings(for: VSCodeProfileTests.bundleIdentifier)
         let rows = try Self.checkReadmeTable(section, against: bindings)
         #expect(rows == bindings.actions.count, "README lists \(rows) rows for \(bindings.actions.count) bindings")
-        #expect(rows == 6)
+        #expect(rows == 7)
     }
 
     @Test func readmeKeybindingsSnippetCoversTheCustomChords() throws {

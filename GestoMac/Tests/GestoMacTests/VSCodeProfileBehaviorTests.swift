@@ -30,13 +30,15 @@ struct VSCodeProfileBehaviorTests {
         let (switcher, dispatcher, performer) = makeSwitcher()
         let profile = try VSCodeProfileTests.expectedBindings()
         let goBack = try #require(profile.action(for: Gesture(.left)))
+        let goForward = try #require(profile.action(for: Gesture(.right)))
         let reload = try #require(profile.action(for: Gesture(.down, .up)))
 
         #expect(switcher.activate(bundleIdentifier: vsCode))
         dispatcher.dispatch(Gesture(.left))
+        dispatcher.dispatch(Gesture(.right))
         dispatcher.dispatch(Gesture(.down, .up))
         dispatcher.dispatch(Gesture(.up, .left))
-        #expect(performer.performed == [goBack, reload, .builtIn(.undo)])
+        #expect(performer.performed == [goBack, goForward, reload, .builtIn(.undo)])
     }
 
     @Test func leavingVSCodeRestoresBackAndComingBackReappliesTheProfile() throws {
@@ -77,6 +79,6 @@ struct VSCodeProfileBehaviorTests {
 
     @Test func hudTitlesAreTheProfileTitles() throws {
         let titles = try VSCodeProfileTests.expectedBindings().actions.values.map(ActionPresentation.title(for:))
-        #expect(Set(titles) == ["Go Back", "Reload Window", "Close Tab", "Run in Terminal", "Duplicate Workspace", "New File"])
+        #expect(Set(titles) == ["Go Back", "Go Forward", "Reload Window", "Close Tab", "Run in Terminal", "Duplicate Workspace", "New File"])
     }
 }

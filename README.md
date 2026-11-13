@@ -149,7 +149,7 @@ Gestures are lists of `up`, `down`, `left`, `right` without two equal neighbors,
 
 ### VS Code
 
-`Profiles/com.microsoft.VSCode.json` adds six gestures in VS Code. ← (Go Back) replaces the global ← (Back). The other global gestures keep working.
+`Profiles/com.microsoft.VSCode.json` adds seven gestures in VS Code. ← (Go Back) replaces the global ← (Back). The other global gestures keep working.
 
 | Gesture | HUD title | Shortcut | VS Code command |
 |---|---|---|---|
@@ -159,6 +159,7 @@ Gestures are lists of `up`, `down`, `left`, `right` without two equal neighbors,
 | →↑ | Duplicate Workspace | ⌃⌥⌘D | `workbench.action.duplicateWorkspaceInNewWindow` |
 | ←↓ | New File | ⌃⌥⌘N | `workbench.action.files.newUntitledFile` |
 | ← | Go Back | ⌃- | `workbench.action.navigateBack` (default, no setup) |
+| → | Go Forward | ⌃⇧- | `workbench.action.navigateForward` (default, no setup) |
 
 **Setup:** Three of these commands have no default shortcut in VS Code: Reload Window, Run in Terminal and Duplicate Workspace. New File does have ⌘N, but Gesto sends ⌃⌥⌘N so that the file type can be set with `languageId`. Run "Preferences: Open Keyboard Shortcuts (JSON)" in VS Code and add these entries to the array. Without them, ↓↑, →↓, →↑ and ←↓ do nothing.
 
