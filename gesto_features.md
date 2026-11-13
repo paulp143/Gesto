@@ -107,11 +107,11 @@ Systemweite Mausgesten-App für macOS. Zeichne eine Geste mit der Maus und führ
 - Live-Rückmeldung beim Zeichnen: Eine Spur folgt dem Zeiger, eine kleine Anzeige am unteren Bildschirmrand zeigt die erkannten Richtungen als Pfeile und bleibt nach dem Loslassen kurz (0,6 s) stehen. Ein reiner Rechtsklick zeigt nichts.
 
 ### App-Menü
-- 8 frei belegbare Slots.
-- Aktionen in Gruppen als Untermenüs: Dateien, Bearbeiten, Ansicht. Einzelaktionen müssen nicht als eigene Geste gelernt werden.
-- Systemfunktionen (Helligkeit, Lautstärke, Mission Control) als Einträge im Menü, nicht als globale Gesten.
-- Bedienung: ↓ öffnet das Menü am Zeiger. Der nächste Rechts-Zug wählt per Richtung (vom Druckpunkt aus, 8 Sektoren), Loslassen löst aus oder öffnet das Untermenü (eine Ebene). Kurzer Klick, Klick mit anderer Taste oder Escape schließt. Leerer Slot: Menü bleibt offen.
-- Belegung als JSON im App-Bundle (`Menus/default.json`), eigene Datei `~/Library/Application Support/Gesto/menu.json` ersetzt sie vollständig. Fehlerhafte Einträge werden im Log gemeldet; eine unbrauchbare eigene Datei fällt auf die Standardbelegung zurück.
+
+- Starter für bis zu 8 Apps: Das Menü zeigt App-Icons im Kreis am Zeiger. Ein Klick auf ein Icon startet die App oder holt sie nach vorn, wenn sie schon läuft.
+- Bedienung: ↓ öffnet das Menü am Zeiger (abschaltbar). Linksklick auf ein Icon startet die App. Klick auf einen leeren Slot, die Mitte oder außerhalb, Klick mit anderer Taste, Escape oder ein App-Wechsel schließt. Kein Hover (kein Tap auf Mausbewegungen, Performance). Am Bildschirmrand wird der Ring verschoben, damit er ganz sichtbar bleibt.
+- Einstellung: Tab „App-Menü“ mit einer Zeile pro Richtung. „Auswählen…“ öffnet einen Dateidialog für `.app`, „Entfernen“ leert den Slot. Gespeichert werden Bundle-ID und Name in den Einstellungen (UserDefaults), die App wird beim Klick über die Bundle-ID gefunden. Ohne App öffnet ↓ kein Menü.
+- Nicht mehr installierte Apps erscheinen abgedunkelt („nicht gefunden“); ein Klick darauf loggt eine Warnung und gibt den Systemton aus.
 
 ## Bewusst nicht in der ersten Version
 
@@ -123,7 +123,7 @@ Systemweite Mausgesten-App für macOS. Zeichne eine Geste mit der Maus und führ
 1. Gestenerkennung (4 Richtungen) und globale Kernaktionen
 2. Ein App-Profil (VS Code)
 3. Finder
-4. App-Menü mit 8 Slots
+4. App-Menü als App-Starter mit 8 Slots
 5. Hilfeleiste
 6. KI-Apps (werden täglich genutzt, daher vor der Optik)
 7. Optik: Liquid Glass (nachrangig)
@@ -136,5 +136,5 @@ Systemweite Mausgesten-App für macOS. Zeichne eine Geste mit der Maus und führ
 - **App-Profile (entschieden, Issues #11, #12):** Ein Profil ergänzt oder überschreibt einzelne globale Gesten. Einträge nennen entweder einen bekannten Aktionsnamen oder ein eigenes Kürzel mit Titel (mit ⌘ oder ⌃, nur einfache Tasten). Profile liegen als JSON im App-Bundle. Zuordnung über die Bundle-ID der aktiven App.
 - **VS-Code-Profil (entschieden, Issues #13–#15):** ↓↑ Fenster neu laden (⌃⌥⌘R), ←→ Tab schließen (⌘W), →↓ Im Terminal ausführen (⌃⌥⌘T, ohne Rückfrage: bewusste Ausnahme, der Nutzer markiert den Text selbst; greift nur bei markiertem Text im Editor), →↑ Workspace duplizieren (⌃⌥⌘D), ←↓ Neue Datei (⌃⌥⌘N, Dateityp über `languageId`), ← Zurück (⌃-, überschreibt die globale Geste ⌘[, weil das in VS Code „Zeile ausrücken“ ist), → Vorwärts (⌃⇧-, überschreibt die globale Geste ⌘], weil das in VS Code „Zeile einrücken“ ist). Befehle ohne Standardkürzel bekommen dokumentierte Einträge für VS Codes keybindings.json, keine Befehlsketten. Titel im Profil auf Englisch.
 - **Finder-Profil (entschieden, Issues #16–#20):** ↓↑ Informationen (⌘I), ←↓ Kopieren (⌘C), →↓ Objekt hierher bewegen (⌥⌘V). Vorheriger Ordner braucht keinen Profileintrag: Die globale Geste ← (⌘[, auf deutscher Tastatur ⌘Ö) ist im Finder „Zurück“. Nächster Ordner ebenso: globale Geste → (⌘], auf deutscher Tastatur ⌘Ä). ⌘I ohne Prüfung der Auswahl; ohne Auswahl zeigt der Finder die Informationen des aktuellen Ordners (Abweichung vom Issue-Kriterium „ohne Auswahl passiert nichts“). Ausschneiden in zwei Gesten statt einer Befehlskette: erst Kopieren, dann im Zielordner „Objekt hierher bewegen“. Gesto speichert keinen Zustand; schlägt das Einfügen fehl, bleibt die Quelle erhalten, nichts wird gelöscht. Gesto fragt hier nicht selbst nach: Der Finder fragt bei Namenskonflikten vor dem Ersetzen, ⌘Z macht das Verschieben rückgängig, und Gesto hält keinen Zustand. Titel im Profil auf Englisch.
-- **App-Menü (entschieden, Issues #23–#25):** Öffnen mit ↓ (abschaltbar), Standardbelegung Datei (↑), Bearbeiten (→), Ansicht (↓), System (←), Diagonalen frei. Lautstärke und Helligkeit über simulierte Medientasten (Helligkeit nur eingebautes Display und Apple-Displays), Mission Control durch Öffnen der App. Menüeinträge ignorieren die Gesten-Schalter.
+- **App-Menü (entschieden, Issues #23–#25):** Öffnen mit ↓ (abschaltbar). Das Menü startet bis zu 8 Apps per Klick auf ein Icon im Kreis, die Apps werden im Tab „App-Menü“ der Einstellungen gewählt. Das ursprünglich geplante Aktionsmenü (Kürzel, Systemfunktionen, Untermenüs, `menu.json`) wurde durch den App-Starter ersetzt.
 - **Zusatzfunktionen:** Ob und wann KI-App-Profile und Liquid Glass kommen
