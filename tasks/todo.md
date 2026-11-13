@@ -4,7 +4,7 @@ Branch `feat/11-12-app-profiles` (von `origin/main`). Vor dem ersten Commit: `gi
 
 - [x] Task 1: KeyCombination und BoundAction (Core)
 - [x] Task 2: ActionBindings mit Überlagerung (Core)
-- [ ] Task 3: US-ANSI-Tastencodes (Mac)
+- [x] Task 3: US-ANSI-Tastencodes (Mac)
 - [ ] Task 4: ActionShortcut für eigene Kürzel (Mac)
 - [ ] Task 5: Resolver, Dispatcher und Performer auf BoundAction umstellen (Core + Mac, atomar)
 - [ ] Task 6: ProfileLoadError und ActionProfile (Core)
