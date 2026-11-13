@@ -70,6 +70,7 @@
 		AE0EDBB6C168A78CCB7CB338 /* SettingsWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D86B116917F4249F4C7841B /* SettingsWindow.swift */; };
 		B3083D54697FBCAC0330F3CA /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 286E423D05953C44AC580E91 /* SettingsView.swift */; };
 		B44F335723AB7237C2A524DE /* PermissionOnboarding.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09933A0B8F5FBF4E2EEBC1D3 /* PermissionOnboarding.swift */; };
+		B6289ED8746D10C85C4B4DB4 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F73BE9F5476995FFC58DA34E /* Assets.xcassets */; };
 		B97B0DAB68C6975327C9622B /* SettingsWindowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F5934B9A6BD244B12C3F852 /* SettingsWindowTests.swift */; };
 		BA501DC70D36C6FFD95464AC /* GesturePresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07B9B7C4EF42859C17DC0911 /* GesturePresentation.swift */; };
 		BB774FF66215C252774CB917 /* KeyboardLayoutResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DFAC8DE96B5820B083EF695 /* KeyboardLayoutResolver.swift */; };
@@ -166,6 +167,7 @@
 		F3DF3A373AC1441004B084A7 /* SettingsWindowControllerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsWindowControllerTests.swift; sourceTree = "<group>"; };
 		F4DC6BD404C066526D6DF23C /* FixtureDirectoryWriterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FixtureDirectoryWriterTests.swift; sourceTree = "<group>"; };
 		F6D95761F44655751B7D751F /* GeneralSettingsPane.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GeneralSettingsPane.swift; sourceTree = "<group>"; };
+		F73BE9F5476995FFC58DA34E /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		F75F2173F2B1B623E7B3503F /* GestureFeedbackPresenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GestureFeedbackPresenter.swift; sourceTree = "<group>"; };
 		FA42A1EAB54E551B0FE31213 /* StatusMenu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusMenu.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -249,6 +251,7 @@
 				421B820708C4FBC089D1541B /* ActionShortcut.swift */,
 				EF034DB2CC402C9C894DDB85 /* AppDelegate.swift */,
 				629118B3710723B781AFEAE4 /* AppKitGestureFeedbackSurface.swift */,
+				F73BE9F5476995FFC58DA34E /* Assets.xcassets */,
 				1B5A6E6C9306417B916845DB /* CGEventBridge.swift */,
 				A5CD6EC33A1AE305B62E332F /* FixtureDirectoryWriter.swift */,
 				F6D95761F44655751B7D751F /* GeneralSettingsPane.swift */,
@@ -332,6 +335,7 @@
 			buildConfigurationList = 7D2F6B00D7E34AC52DE0CA34 /* Build configuration list for PBXNativeTarget "Gesto" */;
 			buildPhases = (
 				E8D4C522A8D8B4771F903265 /* Sources */,
+				B20E335D13A038A4AC227D10 /* Resources */,
 				99065D46E51586E9B50CF24D /* Frameworks */,
 			);
 			buildRules = (
@@ -382,6 +386,17 @@
 			);
 		};
 /* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		B20E335D13A038A4AC227D10 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B6289ED8746D10C85C4B4DB4 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		3548FB505C1643BB6929E375 /* Sources */ = {
