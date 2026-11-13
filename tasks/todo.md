@@ -18,7 +18,7 @@ Branch `feat/23-25-app-menu`, PR nach `feat/21-app-menu`. Vor dem ersten Commit:
 - [x] Task M8: `SettingsModel`-API
 - [x] Task M9a: `AppMenuSettingsPane`
 - [x] Task M9b: Tab „App-Menü“ verdrahten
-- [ ] Task D1: Menü-Dateiladen löschen (`Menus/`, `MenuFileStorage`)
+- [x] Task D1: Menü-Dateiladen löschen (`Menus/`, `MenuFileStorage`)
 - [ ] Task D2: Aktions-Performer löschen
 - [ ] Task D3: Altes Panel löschen
 - [ ] Task D4: Core-Decoder löschen
