@@ -69,6 +69,9 @@ targets:
       - path: Sources/GestoMac/OverlayGeometry.swift
       - path: Sources/GestoMac/MenuPresentation.swift
       - path: Sources/GestoMac/MenuPanelLayout.swift
+      - path: Sources/GestoMac/MenuPresenter.swift
+      - path: Sources/GestoMac/MenuPanelController.swift
+      - path: Sources/GestoMac/AppKitMenuPanelSurface.swift
       - path: Sources/GestoMac/OverlayPanel.swift
       - path: Sources/GestoMac/AppKitGestureFeedbackSurface.swift
       - path: Sources/GestoMac/CGEventBridge.swift
