@@ -15,7 +15,7 @@ Branch `feat/11-12-app-profiles` (von `origin/main`). Vor dem ersten Commit: `gi
 - [x] Task 11: WorkspaceActivationObserver (Mac)
 - [x] Task 12: Verdrahtung im AppDelegate (Mac)
 - [x] Task 13: Dokumentation (README, gesto_features.md, CLAUDE.md)
-- [ ] Task 14: Abschlussprüfung
+- [x] Task 14: Abschlussprüfung
 
-- [ ] Automatische Prüfungen grün (Core, Mac, Release ohne Warnungen)
+- [x] Automatische Prüfungen grün (Core 288, Mac 208, Release ohne Warnungen)
 - [ ] Manuell M1–M6 am signierten Build (Nutzer)
