@@ -43,6 +43,42 @@ struct MenuFileStorageTests {
         }
     }
 
+    @Test func aFileOverTheSizeLimitIsNotRead() throws {
+        try withTemporaryDirectory { directory in
+            let url = directory.appendingPathComponent("menu.json")
+            try Data(count: MenuFileStorage.maxFileSize + 1).write(to: url)
+            let file = MenuFileStorage(bundledFileURL: nil, userFileURL: url).loadUserFile()
+            #expect(file == ProfileFile(name: "menu.json", data: nil))
+        }
+    }
+
+    @Test func aFileAtTheSizeLimitIsRead() throws {
+        try withTemporaryDirectory { directory in
+            let url = directory.appendingPathComponent("menu.json")
+            try Data(count: MenuFileStorage.maxFileSize).write(to: url)
+            #expect(MenuFileStorage(bundledFileURL: nil, userFileURL: url).loadUserFile()?.data?.count == MenuFileStorage.maxFileSize)
+        }
+    }
+
+    @Test func aSymlinkToARegularFileIsRead() throws {
+        try withTemporaryDirectory { directory in
+            let target = directory.appendingPathComponent("real.json")
+            try Data("{}".utf8).write(to: target)
+            let link = directory.appendingPathComponent("menu.json")
+            try FileManager.default.createSymbolicLink(at: link, withDestinationURL: target)
+            #expect(MenuFileStorage(bundledFileURL: nil, userFileURL: link).loadUserFile()?.data == Data("{}".utf8))
+        }
+    }
+
+    @Test func aSymlinkToANonRegularFileIsNotRead() throws {
+        try withTemporaryDirectory { directory in
+            let link = directory.appendingPathComponent("menu.json")
+            try FileManager.default.createSymbolicLink(at: link, withDestinationURL: URL(fileURLWithPath: "/dev/zero"))
+            let file = MenuFileStorage(bundledFileURL: nil, userFileURL: link).loadUserFile()
+            #expect(file == ProfileFile(name: "menu.json", data: nil))
+        }
+    }
+
     @Test func loadingTheUserFileNeverCreatesIt() throws {
         try withTemporaryDirectory { directory in
             let url = directory.appendingPathComponent("Gesto/menu.json")

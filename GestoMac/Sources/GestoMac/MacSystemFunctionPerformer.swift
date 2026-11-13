@@ -20,13 +20,26 @@ final class MacSystemFunctionPerformer: SystemFunctionPerformer {
     static let missionControlBundleIdentifier = "com.apple.exposelauncher"
     static let missionControlFallbackPath = "/System/Applications/Mission Control.app"
 
+    private let postMediaKey: @MainActor (Int32) -> Void
+    private let openMissionControl: @MainActor () -> Void
+
+    /// The defaults post the real events and start the real app. Tests pass recording closures:
+    /// posting a media key would change the volume of the machine running them.
+    init(
+        postMediaKey: @escaping @MainActor (Int32) -> Void = { MacSystemFunctionPerformer.postMediaKey($0) },
+        openMissionControl: @escaping @MainActor () -> Void = { MacSystemFunctionPerformer.openMissionControl() }
+    ) {
+        self.postMediaKey = postMediaKey
+        self.openMissionControl = openMissionControl
+    }
+
     func perform(_ function: SystemFunction) {
         // Deferred so the event-tap callback returns first and the mouse-up is handled before the
         // system function starts. The task inherits the main actor.
         if let keyType = Self.mediaKeyType(for: function) {
-            Task { Self.postMediaKey(keyType) }
+            Task { [postMediaKey] in postMediaKey(keyType) }
         } else {
-            Task { Self.openMissionControl() }
+            Task { [openMissionControl] in openMissionControl() }
         }
     }
 

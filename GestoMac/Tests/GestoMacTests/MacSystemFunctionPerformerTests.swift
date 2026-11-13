@@ -51,6 +51,50 @@ struct MacSystemFunctionPerformerTests {
         #expect(down.data1 != up.data1)
     }
 
+    // MARK: - perform
+
+    /// Records what `perform` would do instead of posting events or starting apps.
+    @MainActor
+    private final class Sinks {
+        var mediaKeys: [Int32] = []
+        var missionControlOpens = 0
+        lazy var performer = MacSystemFunctionPerformer(
+            postMediaKey: { self.mediaKeys.append($0) },
+            openMissionControl: { self.missionControlOpens += 1 }
+        )
+
+        /// Lets the deferred task of `perform` run.
+        func settle() async {
+            for _ in 0..<20 { await Task.yield() }
+        }
+    }
+
+    @Test(arguments: [
+        (SystemFunction.volumeUp, Int32(0)),
+        (.volumeDown, 1),
+        (.toggleMute, 7),
+        (.brightnessUp, 2),
+        (.brightnessDown, 3),
+    ] as [(SystemFunction, Int32)])
+    func performPostsTheMediaKeyOnceAndNeverStartsMissionControl(function: SystemFunction, keyType: Int32) async {
+        let sinks = Sinks()
+        sinks.performer.perform(function)
+        // Deferred: nothing happens before the caller returns to the run loop.
+        #expect(sinks.mediaKeys.isEmpty)
+        await sinks.settle()
+        #expect(sinks.mediaKeys == [keyType])
+        #expect(sinks.missionControlOpens == 0)
+    }
+
+    @Test func performOpensMissionControlOnceAndPostsNoKey() async {
+        let sinks = Sinks()
+        sinks.performer.perform(.missionControl)
+        #expect(sinks.missionControlOpens == 0)
+        await sinks.settle()
+        #expect(sinks.missionControlOpens == 1)
+        #expect(sinks.mediaKeys.isEmpty)
+    }
+
     @Test func missionControlTargetsAreDocumented() {
         #expect(MacSystemFunctionPerformer.missionControlBundleIdentifier == "com.apple.exposelauncher")
         #expect(MacSystemFunctionPerformer.missionControlFallbackPath == "/System/Applications/Mission Control.app")

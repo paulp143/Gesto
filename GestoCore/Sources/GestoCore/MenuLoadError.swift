@@ -49,7 +49,7 @@ public struct MenuLoadError: Error, Sendable, Equatable, CustomStringConvertible
             case .wrongType(let field, let expected):
                 "\(field) must be \(expected)"
             case .unknownDirection(let name):
-                "unknown direction \"\(name)\" (known: \(MenuDirection.allCases.map(\.rawValue).joined(separator: ", ")))"
+                "unknown direction \"\(Self.shortened(name))\" (known: \(MenuDirection.allCases.map(\.rawValue).joined(separator: ", ")))"
             case .duplicateDirection(let direction, let firstEntryIndex):
                 "direction \"\(direction.rawValue)\" is already used by entry \(firstEntryIndex)"
             case .missingAction:
@@ -57,9 +57,9 @@ public struct MenuLoadError: Error, Sendable, Equatable, CustomStringConvertible
             case .conflictingAction:
                 "entry has more than one of action, shortcut and submenu; use one"
             case .unknownAction(let name):
-                "unknown action \"\(name)\" (known: \(Self.knownActionNames.joined(separator: ", ")))"
+                "unknown action \"\(Self.shortened(name))\" (known: \(Self.knownActionNames.joined(separator: ", ")))"
             case .actionNotAllowed(let name):
-                "action \"\(name)\" is not allowed in the menu"
+                "action \"\(Self.shortened(name))\" is not allowed in the menu"
             case .missingTitle:
                 "a shortcut or submenu needs a non-empty title"
             case .invalidShortcut(let reason):
@@ -69,6 +69,14 @@ public struct MenuLoadError: Error, Sendable, Equatable, CustomStringConvertible
             case .emptySubmenu:
                 "submenu has no valid entries"
             }
+        }
+
+        /// Longest echoed piece of file content. Names come from the user's file and end up in the log.
+        static let maxEchoedLength = 40
+
+        /// `text` cut to `maxEchoedLength` characters, with an ellipsis if it was longer.
+        static func shortened(_ text: String) -> String {
+            text.count <= maxEchoedLength ? text : String(text.prefix(maxEchoedLength)) + "…"
         }
 
         /// Built-in actions a menu may use (all but `openAppMenu`), then the system functions.
