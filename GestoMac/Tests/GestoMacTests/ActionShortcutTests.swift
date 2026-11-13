@@ -16,6 +16,7 @@ struct ActionShortcutTests {
 
     private static let rows: [Row] = [
         Row(action: .back, character: "[", keyCode: kVK_ANSI_LeftBracket, modifiers: [.maskCommand]),
+        Row(action: .forward, character: "]", keyCode: kVK_ANSI_RightBracket, modifiers: [.maskCommand]),
         Row(action: .undo, character: "z", keyCode: kVK_ANSI_Z, modifiers: [.maskCommand]),
         Row(action: .redo, character: "z", keyCode: kVK_ANSI_Z, modifiers: [.maskCommand, .maskShift]),
         Row(action: .closeWindow, character: "w", keyCode: kVK_ANSI_W, modifiers: [.maskCommand]),
@@ -54,6 +55,19 @@ struct ActionShortcutTests {
         }
     }
 
+    @Test func forwardFallsBackToLocalizedCharacterOfGermanApps() throws {
+        // Finder and Safari use ⌘Ä for Forward on German keyboards, where "]" is not typable.
+        let forward = try #require(ActionShortcut.shortcut(for: .forward))
+        #expect(forward.characters == Array("]ä".utf16))
+    }
+
+    @Test func backAndForwardDifferOnlyInTheKey() throws {
+        let back = try #require(ActionShortcut.shortcut(for: .back))
+        let forward = try #require(ActionShortcut.shortcut(for: .forward))
+        #expect(back.modifiers == forward.modifiers)
+        #expect(back.fallbackKeyCode != forward.fallbackKeyCode)
+    }
+
     @Test func undoAndRedoDifferOnlyInShift() throws {
         let undo = try #require(ActionShortcut.shortcut(for: .undo))
         let redo = try #require(ActionShortcut.shortcut(for: .redo))
@@ -65,6 +79,7 @@ struct ActionShortcutTests {
 
     @Test("display text per action", arguments: [
         (GestureAction.back, "⌘[ / ⌘Ö"),
+        (GestureAction.forward, "⌘] / ⌘Ä"),
         (GestureAction.undo, "⌘Z"),
         (GestureAction.redo, "⇧⌘Z"),
         (GestureAction.closeWindow, "⌘W"),

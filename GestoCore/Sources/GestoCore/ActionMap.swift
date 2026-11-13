@@ -17,6 +17,7 @@ public struct ActionMap: Sendable, Equatable {
     /// Default global bindings of the first version.
     public static let globalDefaults = ActionMap([
         Gesture(.left): .back,
+        Gesture(.right): .forward,
         Gesture(.up, .left): .undo,
         Gesture(.up, .right): .redo,
         Gesture(.down, .right): .closeWindow,

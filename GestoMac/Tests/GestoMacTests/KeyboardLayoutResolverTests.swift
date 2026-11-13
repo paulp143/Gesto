@@ -38,6 +38,7 @@ struct KeyboardLayoutResolverTests {
             Expectation(character: "w", keyCode: 13),
             Expectation(character: ",", keyCode: 43),
             Expectation(character: "[", keyCode: 33),
+            Expectation(character: "]", keyCode: 30),
         ]
     )
     func usLayout(_ expectation: Expectation) throws {
@@ -54,6 +55,7 @@ struct KeyboardLayoutResolverTests {
             Expectation(character: "w", keyCode: 13),
             Expectation(character: ",", keyCode: 43),
             Expectation(character: "[", keyCode: nil),
+            Expectation(character: "]", keyCode: nil),
         ]
     )
     func germanLayout(_ expectation: Expectation) throws {
@@ -99,6 +101,32 @@ struct KeyboardLayoutResolverTests {
         let code = KeyboardLayoutResolver.keyCode(
             for: try shortcut(.back), in: [try layout("com.apple.keylayout.US")], keyboardType: Self.keyboardType)
         #expect(code == 33)
+    }
+
+    @Test func germanForwardResolvesToLocalizedAeKey() throws {
+        // Finder and Safari show ⌘Ä for Forward on German keyboards.
+        let code = KeyboardLayoutResolver.keyCode(
+            for: try shortcut(.forward), in: [try layout("com.apple.keylayout.German")], keyboardType: Self.keyboardType)
+        #expect(code == 39)
+    }
+
+    @Test func usForwardResolvesToBracketKey() throws {
+        let code = KeyboardLayoutResolver.keyCode(
+            for: try shortcut(.forward), in: [try layout("com.apple.keylayout.US")], keyboardType: Self.keyboardType)
+        #expect(code == 30)
+    }
+
+    @Test func noLayoutsUseFallbackForForward() throws {
+        let code = KeyboardLayoutResolver.keyCode(
+            for: try shortcut(.forward), in: [], keyboardType: Self.keyboardType)
+        #expect(code == 30)
+    }
+
+    @Test func secondLayoutIsUsedForForwardWhenFirstHasNoMatch() throws {
+        let layouts = [try layout("com.apple.keylayout.French"), try layout("com.apple.keylayout.US")]
+        let code = KeyboardLayoutResolver.keyCode(
+            for: try shortcut(.forward), in: layouts, keyboardType: Self.keyboardType)
+        #expect(code == 30)
     }
 
     @Test func firstLayoutWinsBeforeLaterLayouts() throws {

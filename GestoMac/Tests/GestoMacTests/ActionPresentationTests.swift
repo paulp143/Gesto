@@ -5,6 +5,7 @@ import Testing
 struct ActionPresentationTests {
     @Test("German titles", arguments: [
         (GestureAction.back, "Zurück"),
+        (GestureAction.forward, "Vorwärts"),
         (GestureAction.undo, "Rückgängig"),
         (GestureAction.redo, "Wiederholen"),
         (GestureAction.closeWindow, "Fenster schließen"),

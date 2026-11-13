@@ -25,6 +25,13 @@ struct ActionShortcut: Equatable {
                 fallbackKeyCode: CGKeyCode(kVK_ANSI_LeftBracket),
                 modifiers: [.maskCommand]
             )
+        case .forward:
+            ActionShortcut(
+                // Finder and Safari localize Forward to ⌘Ä on German keyboards, where "]" is not typable.
+                characters: Array("]ä".utf16),
+                fallbackKeyCode: CGKeyCode(kVK_ANSI_RightBracket),
+                modifiers: [.maskCommand]
+            )
         case .undo:
             ActionShortcut(
                 characters: Array("z".utf16),
@@ -55,7 +62,7 @@ struct ActionShortcut: Equatable {
 
 extension ActionShortcut {
     /// Shortcut as shown in the gesture overview, e.g. "⌘Z" or "⇧⌘Z". Alternative characters
-    /// are joined with " / ", so Back reads "⌘[ / ⌘Ö" (German layouts, see `shortcut(for:)`).
+    /// are joined with " / ", so Back reads "⌘[ / ⌘Ö" and Forward "⌘] / ⌘Ä" (German layouts, see `shortcut(for:)`).
     var displayText: String {
         let glyphs = Self.modifierGlyphs(modifiers)
         return characters

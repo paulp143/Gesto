@@ -89,6 +89,21 @@ struct GestoSettingsTests {
         #expect(json == #"{"disabledActions":["back","closeWindow","undo"],"gesturesEnabled":true}"#)
     }
 
+    @Test("stored data from before forward keeps forward on")
+    func storedDataFromBeforeForwardKeepsForwardOn() {
+        let settings = decode(#"{"disabledActions":["back","undo"],"gesturesEnabled":true}"#)
+        #expect(settings.disabledActions == [.back, .undo])
+        #expect(settings.isActionEnabled(.forward))
+    }
+
+    @Test("forward round-trips")
+    func forwardRoundTrips() throws {
+        let settings = GestoSettings(disabledActions: [.forward, .back])
+        let data = try settings.encodedData()
+        #expect(String(decoding: data, as: UTF8.self) == #"{"disabledActions":["back","forward"],"gesturesEnabled":true}"#)
+        #expect(GestoSettings.decoded(from: data) == settings)
+    }
+
     @Test("stored data without disabledActions keeps every action on")
     func missingDisabledActionsKeepsEveryActionOn() {
         let settings = decode(#"{"gesturesEnabled":false}"#)

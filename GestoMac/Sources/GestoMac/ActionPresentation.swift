@@ -6,6 +6,7 @@ enum ActionPresentation {
     static func title(for action: GestureAction) -> String {
         switch action {
         case .back: "Zurück"
+        case .forward: "Vorwärts"
         case .undo: "Rückgängig"
         case .redo: "Wiederholen"
         case .closeWindow: "Fenster schließen"

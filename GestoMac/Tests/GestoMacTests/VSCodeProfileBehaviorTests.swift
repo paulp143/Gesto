@@ -49,9 +49,10 @@ struct VSCodeProfileBehaviorTests {
         switcher.activate(bundleIdentifier: vsCode)
         #expect(switcher.activate(bundleIdentifier: "com.apple.finder"))
         dispatcher.dispatch(Gesture(.left))
+        dispatcher.dispatch(Gesture(.right))
         #expect(switcher.activate(bundleIdentifier: vsCode))
         dispatcher.dispatch(Gesture(.left))
-        #expect(performer.performed == [.builtIn(.back), goBack])
+        #expect(performer.performed == [.builtIn(.back), .builtIn(.forward), goBack])
     }
 
     @Test func actionSwitchesDoNotTurnOffProfileGestures() throws {
@@ -63,7 +64,7 @@ struct VSCodeProfileBehaviorTests {
         for (gesture, action) in profile.actions {
             #expect(dispatcher.resolver.resolve(gesture) == .enabled(action), "\(gesture)")
         }
-        // The overridden ← no longer depends on the "back" switch; the other globals still do.
+        // The overridden ← and → no longer depend on the "back" and "forward" switches; the other globals still do.
         #expect(dispatcher.resolver.resolve(Gesture(.up, .left)) == .disabled(.undo))
         #expect(dispatcher.resolver.resolve(Gesture(.down, .right)) == .disabled(.closeWindow))
     }
