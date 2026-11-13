@@ -1,6 +1,6 @@
 import Foundation // `JSONDecoder` conformance and `trimmingCharacters`. Available on all platforms via swift-corelibs-foundation.
 
-/// Untyped JSON tree, decoded with `JSONDecoder`. Shared by `ProfileDecoder` and `MenuDecoder`.
+/// Untyped JSON tree, decoded with `JSONDecoder`. Used by `ProfileDecoder`.
 enum JSONValue: Decodable {
     case null
     case bool(Bool)

@@ -21,7 +21,7 @@ Branch `feat/23-25-app-menu`, PR nach `feat/21-app-menu`. Vor dem ersten Commit:
 - [x] Task D1: Menü-Dateiladen löschen (`Menus/`, `MenuFileStorage`)
 - [x] Task D2: Aktions-Performer löschen
 - [x] Task D3: Altes Panel löschen
-- [ ] Task D4: Core-Decoder löschen
+- [x] Task D4: Core-Decoder löschen
 - [ ] Task D5: Alten Core-Tracker löschen
 - [ ] Task D6: Alte Core-Typen löschen
 - [ ] Task X1: Dokumentation, Memory, Rest-Referenzen
