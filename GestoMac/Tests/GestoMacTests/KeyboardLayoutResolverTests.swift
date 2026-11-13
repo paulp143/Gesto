@@ -216,6 +216,18 @@ struct KeyboardLayoutResolverTests {
         }
     }
 
+    /// The lookup ignores ⇧, so Go Forward (⌃⇧-) resolves to the same key as Go Back (⌃-).
+    @Test func goForwardResolvesLikeGoBack() throws {
+        let keys = try #require(KeyCombination(key: "-", modifiers: [.control, .shift]))
+        let goForward = try #require(ActionShortcut(keys: keys))
+        let german = KeyboardLayoutResolver.keyCode(
+            for: goForward, in: [try layout("com.apple.keylayout.German")], keyboardType: Self.keyboardType)
+        let us = KeyboardLayoutResolver.keyCode(
+            for: goForward, in: [try layout("com.apple.keylayout.US")], keyboardType: Self.keyboardType)
+        #expect(german == 44)
+        #expect(us == 27)
+    }
+
     @Test func currentLayoutsIsNotEmpty() {
         #expect(!KeyboardLayoutResolver.currentLayouts().isEmpty)
     }

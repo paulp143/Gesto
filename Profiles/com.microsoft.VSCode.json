@@ -9,6 +9,11 @@
       "shortcut": { "key": "-", "modifiers": ["control"] }
     },
     {
+      "gesture": ["right"],
+      "title": "Go Forward",
+      "shortcut": { "key": "-", "modifiers": ["control", "shift"] }
+    },
+    {
       "gesture": ["down", "up"],
       "title": "Reload Window",
       "shortcut": { "key": "r", "modifiers": ["control", "option", "command"] }
