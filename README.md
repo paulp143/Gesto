@@ -6,7 +6,7 @@
 
 System-wide mouse gestures for macOS. Draw a gesture with your mouse and trigger an action in any app, without the keyboard.
 
-> **Status:** Early development. The core and a first macOS app work: you can draw gestures with the right mouse button and trigger the global core actions. App profiles, the app menu, and the help bar are not built yet.
+> **Status:** Early development. The core and a first macOS app work: you can draw gestures with the right mouse button and trigger the global core actions. The first app profile (VS Code) ships with the app; the app menu and the help bar are not built yet.
 
 ## Features
 
@@ -17,7 +17,7 @@ Available now:
 - Live feedback while drawing: a trail follows the pointer, and a small HUD at the bottom of the screen shows the recognized directions as arrows plus the bound action
 - Menu-bar app with a settings window (General, Gestures, Permissions), launch at login, and a pause switch
 - Shortcuts resolved for the current keyboard layout (e.g. German QWERTZ)
-- App profiles as JSON files: the profile of the frontmost app adds or overrides gestures (format and loader are in place; the first real profile, VS Code, follows)
+- App profiles as JSON files: the profile of the frontmost app adds or overrides gestures (first profile: VS Code, see below)
 - Low resource usage as a top priority
 
 Planned:
@@ -46,7 +46,7 @@ Gesto/
 ├── GestoCore/        # Platform-independent core: gesture recognition, action mapping, profiles
 ├── GestoMac/         # macOS app: event tap, keyboard shortcuts, permissions, UI
 │   └── project.yml   # XcodeGen spec, source of truth for the Xcode project
-├── Profiles/         # App profiles as JSON files, copied into the app bundle (empty for now)
+├── Profiles/         # App profiles as JSON files, copied into the app bundle (VS Code so far)
 └── gesto_features.md # Product scope, gesture list, order of work
 ```
 
@@ -146,6 +146,37 @@ A profile is one JSON file per app in `Profiles/`. When an app becomes active, G
 ```
 
 Gestures are lists of `up`, `down`, `left`, `right` without two equal neighbors, at most 8 directions. The format is documented in `GestoCore/Sources/GestoCore/ProfileDecoder.swift`.
+
+### VS Code
+
+`Profiles/com.microsoft.VSCode.json` adds five gestures in VS Code and replaces the global ← (Back). The other global gestures keep working.
+
+| Gesture | HUD title | Shortcut | VS Code command |
+|---|---|---|---|
+| ↓↑ | Reload Window | ⌃⌥⌘R | `workbench.action.reloadWindow` |
+| ←→ | Close Tab | ⌘W | Close Editor (default, no setup) |
+| →↓ | Run in Terminal | ⌃⌥⌘T | `workbench.action.terminal.runSelectedText` |
+| →↑ | Duplicate Workspace | ⌃⌥⌘D | `workbench.action.duplicateWorkspaceInNewWindow` |
+| ←↓ | New File | ⌃⌥⌘N | `workbench.action.files.newUntitledFile` |
+| ← | Go Back | ⌃- | `workbench.action.navigateBack` (default, no setup) |
+
+**Setup:** VS Code has no default shortcut for four of these commands. Run "Preferences: Open Keyboard Shortcuts (JSON)" in VS Code and add these entries to the array. Without them, ↓↑, →↓, →↑ and ←↓ do nothing.
+
+```json
+[
+  { "key": "ctrl+alt+cmd+r", "command": "workbench.action.reloadWindow" },
+  { "key": "ctrl+alt+cmd+t", "command": "workbench.action.terminal.runSelectedText", "when": "editorTextFocus" },
+  { "key": "ctrl+alt+cmd+d", "command": "workbench.action.duplicateWorkspaceInNewWindow" },
+  { "key": "ctrl+alt+cmd+n", "command": "workbench.action.files.newUntitledFile", "args": { "languageId": "plaintext" } }
+]
+```
+
+- **Go Back:** replaces the global ← (⌘[), which is "Outdent Line" in VS Code and would change your code. ⌃- is VS Code's default shortcut for navigating back through the cursor history.
+- **Close Tab:** sends ⌘W. VS Code closes the active editor and asks before discarding unsaved changes. The global ↓→ (close window, also ⌘W) stays active. The "Fenster schließen" switch in the settings does not turn off Close Tab.
+- **Run in Terminal:** runs the selected editor text in the active terminal **without a confirmation from Gesto**, exactly like the VS Code command. It only fires while the editor has focus.
+- **Duplicate Workspace:** opens a new window with the same folders.
+- **New File:** opens an untitled file. To choose the file type, change `languageId` in the keybindings entry (for example `markdown` or `python`). The default is `plaintext`. Gesto has no picker for this.
+- VS Code Insiders (`com.microsoft.VSCodeInsiders`) has no profile. The ⌃⌥⌘ shortcuts are not used by macOS or VS Code by default; check your own hotkey tools for clashes.
 
 ## Permissions
 
