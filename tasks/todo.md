@@ -1,19 +1,21 @@
-# Todo: Gesto – Live-Rückmeldung beim Zeichnen (Spur + Richtungsanzeige)
+# Todo: Gesto – App-Profile: Format, Loader, Zuordnung nach aktiver App (#11, #12)
 
-Branch `feat/gesture-trail-overlay` (von `origin/feat/4-macos-layer`). Vor dem ersten Commit: `git config user.email` = noreply-Adresse. `GestoMac/Signing.xcconfig` nicht committen.
+Branch `feat/11-12-app-profiles` (von `origin/main`). Vor dem ersten Commit: `git config user.email` = noreply-Adresse. `GestoMac/Signing.xcconfig` nicht committen.
 
-- [x] Task 1: Live-Zugriffe im GestureRecognizer
-- [x] Task 2: StrokeFeedback-Typen und handleWithFeedback
-- [x] Task 3: StrokeTrail-Puffer
-- [x] Task 4: Presenter-Naht im MacGestureEventTap
-- [x] Task 5: OneShotTimer und GestureFeedbackController
-- [x] Task 6: OverlayGeometry
-- [x] Task 7: OverlayPanel und AppKitGestureFeedbackSurface
-- [x] Task 8: Verdrahtung im AppDelegate
-- [x] Task 9: Doku
-- [x] Task 10: Abschlussprüfung und manueller Test auf echtem Mac
+- [x] Task 1: KeyCombination und BoundAction (Core)
+- [ ] Task 2: ActionBindings mit Überlagerung (Core)
+- [ ] Task 3: US-ANSI-Tastencodes (Mac)
+- [ ] Task 4: ActionShortcut für eigene Kürzel (Mac)
+- [ ] Task 5: Resolver, Dispatcher und Performer auf BoundAction umstellen (Core + Mac, atomar)
+- [ ] Task 6: ProfileLoadError und ActionProfile (Core)
+- [ ] Task 7: ProfileDecoder mit Fixtures (Core)
+- [ ] Task 8: ProfileStorage und ProfileCatalog (Core)
+- [ ] Task 9: ProfileSwitcher (Core)
+- [ ] Task 10: BundleProfileStorage und Profiles-Ressource (Mac)
+- [ ] Task 11: WorkspaceActivationObserver (Mac)
+- [ ] Task 12: Verdrahtung im AppDelegate (Mac)
+- [ ] Task 13: Dokumentation (README, gesto_features.md, CLAUDE.md)
+- [ ] Task 14: Abschlussprüfung
 
-- [x] Automatische Prüfungen grün (Core 217, Mac 149, ASan, Release ohne Warnungen)
-- [ ] Manuell M1–M8 am signierten Build (Nutzer)
-
-- [x] Nachtrag: Aktionsname nach den Pfeilen in der unteren Anzeige (live und am Ende der Geste), "(aus)" bei abgeschalteter Aktion. Ersetzt die im Plan ausgeschlossene Aktionsanzeige.
+- [ ] Automatische Prüfungen grün (Core, Mac, Release ohne Warnungen)
+- [ ] Manuell M1–M6 am signierten Build (Nutzer)
