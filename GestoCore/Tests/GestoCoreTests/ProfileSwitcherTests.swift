@@ -78,11 +78,11 @@ struct ProfileSwitcherTests {
     @Test func alternatingProfilesAlwaysApplyTheLatest() throws {
         let other = ProfileFile(
             name: "other.json",
-            data: Data(#"{"formatVersion": 1, "bundleIdentifier": "com.example.other", "bindings": [{"gesture": ["right"], "action": "redo"}]}"#.utf8)
+            data: Data(#"{"formatVersion": 1, "bundleIdentifier": "com.example.other", "bindings": [{"gesture": ["up"], "action": "redo"}]}"#.utf8)
         )
         let (switcher, dispatcher, _) = try makeSwitcher(extraFiles: [other])
         let steps: [(String?, Bool, String?, ActionResolution, ActionResolution)] = [
-            // (activated app, changed, active profile file, resolution of ↓, resolution of →)
+            // (activated app, changed, active profile file, resolution of ↓, resolution of ↑)
             (editor, true, "valid_full.json", .enabled(.builtIn(.undo)), .unbound),
             ("com.example.other", true, "other.json", .unbound, .enabled(.builtIn(.redo))),
             (editor, true, "valid_full.json", .enabled(.builtIn(.undo)), .unbound),
@@ -90,11 +90,11 @@ struct ProfileSwitcherTests {
             ("com.apple.finder", false, nil, .unbound, .unbound),
             ("com.example.other", true, "other.json", .unbound, .enabled(.builtIn(.redo))),
         ]
-        for (app, changed, source, down, right) in steps {
+        for (app, changed, source, down, up) in steps {
             #expect(switcher.activate(bundleIdentifier: app) == changed)
             #expect(switcher.activeProfile?.source == source)
             #expect(dispatcher.dispatch(Gesture(.down)) == down)
-            #expect(dispatcher.dispatch(Gesture(.right)) == right)
+            #expect(dispatcher.dispatch(Gesture(.up)) == up)
         }
     }
 

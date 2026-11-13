@@ -26,16 +26,17 @@ struct ActionBindingsTests {
         let merged = ActionBindings(.globalDefaults).overlaid(with: overlay)
         #expect(merged.action(for: Gesture(.up, .left)) == .builtIn(.closeWindow))
         #expect(merged.action(for: Gesture(.left)) == .builtIn(.back))
+        #expect(merged.action(for: Gesture(.right)) == .builtIn(.forward))
         #expect(merged.action(for: Gesture(.up, .right)) == .builtIn(.redo))
         #expect(merged.action(for: Gesture(.down, .right)) == .builtIn(.closeWindow))
         #expect(merged.action(for: Gesture(.up, .down)) == .builtIn(.openSettings))
-        #expect(merged.actions.count == 5)
+        #expect(merged.actions.count == 6)
     }
 
     @Test func overlayAddsNewGestures() {
         let overlay = ActionBindings([Gesture(.down): .custom(reload)])
         let merged = ActionBindings(.globalDefaults).overlaid(with: overlay)
-        #expect(merged.actions.count == 6)
+        #expect(merged.actions.count == 7)
         #expect(merged.action(for: Gesture(.down)) == .custom(reload))
     }
 

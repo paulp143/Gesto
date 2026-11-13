@@ -169,6 +169,15 @@ struct SettingsDispatcherWiringTests {
         #expect(performer.performed == [.builtIn(.undo), .builtIn(.undo)])
     }
 
+    @Test("switching Vorwärts off disables → and keeps ←")
+    func forwardSwitchDisablesOnlyForward() {
+        let (model, dispatcher, performer) = wire(InMemorySettingsStorage())
+        model.setAction(.forward, enabled: false)
+        #expect(dispatcher.dispatch(Gesture(.right)) == .disabled(.forward))
+        dispatcher.dispatch(Gesture(.left))
+        #expect(performer.performed == [.builtIn(.back)])
+    }
+
     @Test("pausing gestures leaves the switches untouched")
     func pausingKeepsSwitches() {
         let (model, dispatcher, _) = wire(InMemorySettingsStorage())

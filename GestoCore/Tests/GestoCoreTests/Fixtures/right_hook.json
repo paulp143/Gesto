@@ -2,6 +2,7 @@
   "expected" : [
     "right"
   ],
+  "expectedAction" : "forward",
   "name" : "right_hook",
   "points" : [
     {

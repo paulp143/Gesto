@@ -34,4 +34,13 @@ struct CustomActionShortcutTests {
         let shortcut = try #require(ActionShortcut(keys: try controlOptionCommandR()))
         #expect(shortcut.displayText == "⌃⌥⌘R")
     }
+
+    @Test func controlShiftMinusForGoForward() throws {
+        let keys = try #require(KeyCombination(key: "-", modifiers: [.control, .shift]))
+        let shortcut = try #require(ActionShortcut(keys: keys))
+        #expect(shortcut.characters == Array("-".utf16))
+        #expect(shortcut.fallbackKeyCode == CGKeyCode(kVK_ANSI_Minus))
+        #expect(shortcut.modifiers == [.maskControl, .maskShift])
+        #expect(shortcut.displayText == "⌃⇧-")
+    }
 }

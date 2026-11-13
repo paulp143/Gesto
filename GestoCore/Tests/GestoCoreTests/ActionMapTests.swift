@@ -5,6 +5,7 @@ import Testing
 struct ActionMapTests {
     @Test(arguments: [
         (Gesture(.left), GestureAction.back),
+        (Gesture(.right), .forward),
         (Gesture(.up, .left), .undo),
         (Gesture(.up, .right), .redo),
         (Gesture(.down, .right), .closeWindow),
@@ -42,6 +43,14 @@ struct ActionMapTests {
     }
 
     @Test func actionRawValuesAreStable() {
-        #expect(GestureAction.allCases.map(\.rawValue) == ["back", "undo", "redo", "closeWindow", "openSettings"])
+        #expect(GestureAction.allCases.map(\.rawValue) == ["back", "forward", "undo", "redo", "closeWindow", "openSettings"])
+    }
+
+    /// ← and → are the only single-direction bindings; ↑ and ↓ stay free.
+    @Test func singleDirectionGesturesBindOnlyBackAndForward() {
+        #expect(ActionMap.globalDefaults.action(for: Gesture(.left)) == .back)
+        #expect(ActionMap.globalDefaults.action(for: Gesture(.right)) == .forward)
+        #expect(ActionMap.globalDefaults.action(for: Gesture(.up)) == nil)
+        #expect(ActionMap.globalDefaults.action(for: Gesture(.down)) == nil)
     }
 }

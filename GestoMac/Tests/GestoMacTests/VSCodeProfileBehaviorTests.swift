@@ -30,13 +30,15 @@ struct VSCodeProfileBehaviorTests {
         let (switcher, dispatcher, performer) = makeSwitcher()
         let profile = try VSCodeProfileTests.expectedBindings()
         let goBack = try #require(profile.action(for: Gesture(.left)))
+        let goForward = try #require(profile.action(for: Gesture(.right)))
         let reload = try #require(profile.action(for: Gesture(.down, .up)))
 
         #expect(switcher.activate(bundleIdentifier: vsCode))
         dispatcher.dispatch(Gesture(.left))
+        dispatcher.dispatch(Gesture(.right))
         dispatcher.dispatch(Gesture(.down, .up))
         dispatcher.dispatch(Gesture(.up, .left))
-        #expect(performer.performed == [goBack, reload, .builtIn(.undo)])
+        #expect(performer.performed == [goBack, goForward, reload, .builtIn(.undo)])
     }
 
     @Test func leavingVSCodeRestoresBackAndComingBackReappliesTheProfile() throws {
@@ -47,9 +49,10 @@ struct VSCodeProfileBehaviorTests {
         switcher.activate(bundleIdentifier: vsCode)
         #expect(switcher.activate(bundleIdentifier: "com.apple.finder"))
         dispatcher.dispatch(Gesture(.left))
+        dispatcher.dispatch(Gesture(.right))
         #expect(switcher.activate(bundleIdentifier: vsCode))
         dispatcher.dispatch(Gesture(.left))
-        #expect(performer.performed == [.builtIn(.back), goBack])
+        #expect(performer.performed == [.builtIn(.back), .builtIn(.forward), goBack])
     }
 
     @Test func actionSwitchesDoNotTurnOffProfileGestures() throws {
@@ -61,9 +64,20 @@ struct VSCodeProfileBehaviorTests {
         for (gesture, action) in profile.actions {
             #expect(dispatcher.resolver.resolve(gesture) == .enabled(action), "\(gesture)")
         }
-        // The overridden ← no longer depends on the "back" switch; the other globals still do.
+        // The overridden ← and → no longer depend on the "back" and "forward" switches; the other globals still do.
         #expect(dispatcher.resolver.resolve(Gesture(.up, .left)) == .disabled(.undo))
         #expect(dispatcher.resolver.resolve(Gesture(.down, .right)) == .disabled(.closeWindow))
+    }
+
+    @Test func forwardSwitchDoesNotTurnOffGoForward() throws {
+        let (switcher, dispatcher, _) = makeSwitcher()
+        let bindings = try VSCodeProfileTests.expectedBindings()
+        let goForward = try #require(bindings.action(for: Gesture(.right)))
+        dispatcher.resolver.disabledActions = [.forward]
+        switcher.activate(bundleIdentifier: vsCode)
+        #expect(dispatcher.resolver.resolve(Gesture(.right)) == .enabled(goForward))
+        switcher.activate(bundleIdentifier: "com.apple.TextEdit")
+        #expect(dispatcher.resolver.resolve(Gesture(.right)) == .disabled(.forward))
     }
 
     @Test func onlyTheExactBundleIdentifierMatches() {
@@ -77,6 +91,6 @@ struct VSCodeProfileBehaviorTests {
 
     @Test func hudTitlesAreTheProfileTitles() throws {
         let titles = try VSCodeProfileTests.expectedBindings().actions.values.map(ActionPresentation.title(for:))
-        #expect(Set(titles) == ["Go Back", "Reload Window", "Close Tab", "Run in Terminal", "Duplicate Workspace", "New File"])
+        #expect(Set(titles) == ["Go Back", "Go Forward", "Reload Window", "Close Tab", "Run in Terminal", "Duplicate Workspace", "New File"])
     }
 }
