@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import GestoCore
 
@@ -15,9 +16,11 @@ private final class SwitcherRecordingPerformer: GestureActionPerformer {
 struct ProfileSwitcherTests {
     private let editor = "com.example.editor"
 
-    private func makeSwitcher() throws -> (ProfileSwitcher, GestureActionDispatcher, SwitcherRecordingPerformer) {
+    private func makeSwitcher(
+        extraFiles: [ProfileFile] = []
+    ) throws -> (ProfileSwitcher, GestureActionDispatcher, SwitcherRecordingPerformer) {
         let loaded = ProfileCatalog.load(
-            [ProfileFile(name: "valid_full.json", data: try ProfileFixtureFiles.data("valid_full.json"))],
+            [ProfileFile(name: "valid_full.json", data: try ProfileFixtureFiles.data("valid_full.json"))] + extraFiles,
             global: .globalDefaults
         )
         let performer = SwitcherRecordingPerformer()
@@ -54,15 +57,44 @@ struct ProfileSwitcherTests {
     }
 
     @Test func sameProfileTwiceDoesNotSwap() throws {
-        let (switcher, _, _) = try makeSwitcher()
+        let (switcher, dispatcher, _) = try makeSwitcher()
         #expect(switcher.activate(bundleIdentifier: editor))
+        let sentinel = ActionBindings([Gesture(.left): .builtIn(.undo)])
+        dispatcher.resolver.bindings = sentinel
         #expect(switcher.activate(bundleIdentifier: "COM.EXAMPLE.EDITOR") == false)
+        #expect(dispatcher.resolver.bindings == sentinel)
     }
 
     @Test func twoAppsWithoutProfileDoNotSwap() throws {
-        let (switcher, _, _) = try makeSwitcher()
+        let (switcher, dispatcher, _) = try makeSwitcher()
         #expect(switcher.activate(bundleIdentifier: "a") == true)
+        let sentinel = ActionBindings([Gesture(.left): .builtIn(.undo)])
+        dispatcher.resolver.bindings = sentinel
         #expect(switcher.activate(bundleIdentifier: "b") == false)
+        #expect(dispatcher.resolver.bindings == sentinel)
+    }
+
+    @Test func alternatingProfilesAlwaysApplyTheLatest() throws {
+        let other = ProfileFile(
+            name: "other.json",
+            data: Data(#"{"formatVersion": 1, "bundleIdentifier": "com.example.other", "bindings": [{"gesture": ["right"], "action": "redo"}]}"#.utf8)
+        )
+        let (switcher, dispatcher, _) = try makeSwitcher(extraFiles: [other])
+        let steps: [(String?, Bool, String?, ActionResolution, ActionResolution)] = [
+            // (activated app, changed, active profile file, resolution of ↓, resolution of →)
+            (editor, true, "valid_full.json", .enabled(.builtIn(.undo)), .unbound),
+            ("com.example.other", true, "other.json", .unbound, .enabled(.builtIn(.redo))),
+            (editor, true, "valid_full.json", .enabled(.builtIn(.undo)), .unbound),
+            (nil, true, nil, .unbound, .unbound),
+            ("com.apple.finder", false, nil, .unbound, .unbound),
+            ("com.example.other", true, "other.json", .unbound, .enabled(.builtIn(.redo))),
+        ]
+        for (app, changed, source, down, right) in steps {
+            #expect(switcher.activate(bundleIdentifier: app) == changed)
+            #expect(switcher.activeProfile?.source == source)
+            #expect(dispatcher.dispatch(Gesture(.down)) == down)
+            #expect(dispatcher.dispatch(Gesture(.right)) == right)
+        }
     }
 
     @Test func firstActivationWithNilWritesGlobal() throws {
