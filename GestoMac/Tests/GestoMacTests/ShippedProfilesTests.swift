@@ -7,7 +7,7 @@ import Testing
 @Suite("Shipped profiles")
 struct ShippedProfilesTests {
     /// `Profiles/` at the repository root, located from this file (`GestoMac/Tests/GestoMacTests`).
-    private static var profilesDirectory: URL {
+    static var profilesDirectory: URL {
         URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .deletingLastPathComponent()
