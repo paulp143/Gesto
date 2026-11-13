@@ -184,6 +184,38 @@ struct KeyboardLayoutResolverTests {
         #expect(code == 27)
     }
 
+    /// Shortcuts of the Finder profile (⌘I, ⌘C, ⌥⌘V).
+    private func finderShortcut(_ key: Character, _ modifiers: ShortcutModifiers) throws -> ActionShortcut {
+        let keys = try #require(KeyCombination(key: key, modifiers: modifiers))
+        return try #require(ActionShortcut(keys: keys))
+    }
+
+    @Test func germanFinderKeysStayOnTheirUSPositions() throws {
+        let german = [try layout("com.apple.keylayout.German")]
+        let info = KeyboardLayoutResolver.keyCode(
+            for: try finderShortcut("i", [.command]), in: german, keyboardType: Self.keyboardType)
+        let copy = KeyboardLayoutResolver.keyCode(
+            for: try finderShortcut("c", [.command]), in: german, keyboardType: Self.keyboardType)
+        let move = KeyboardLayoutResolver.keyCode(
+            for: try finderShortcut("v", [.option, .command]), in: german, keyboardType: Self.keyboardType)
+        #expect(info == 34)
+        #expect(copy == 8)
+        #expect(move == 9)
+    }
+
+    /// The lookup uses only the ⌘ state, so ⌥ in a profile shortcut never changes the key.
+    @Test func optionDoesNotChangeTheResolvedKey() throws {
+        for id in ["com.apple.keylayout.German", "com.apple.keylayout.US"] {
+            let layouts = [try layout(id)]
+            let plain = KeyboardLayoutResolver.keyCode(
+                for: try finderShortcut("v", [.command]), in: layouts, keyboardType: Self.keyboardType)
+            let withOption = KeyboardLayoutResolver.keyCode(
+                for: try finderShortcut("v", [.option, .command]), in: layouts, keyboardType: Self.keyboardType)
+            #expect(plain == 9, "\(id)")
+            #expect(withOption == plain, "\(id)")
+        }
+    }
+
     @Test func currentLayoutsIsNotEmpty() {
         #expect(!KeyboardLayoutResolver.currentLayouts().isEmpty)
     }
