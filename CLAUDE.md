@@ -22,7 +22,7 @@ GestoMac/      macOS-App: Event-Tap, Tastenkürzel, Berechtigungen, Oberfläche
 gesto_features.md  Produktumfang, Gesten-Liste, Reihenfolge
 ```
 
-Geplant, aber noch nicht angelegt: `Profiles/` (App-Profile als JSON) und `Tests/` (aufgezeichnete Mausbahnen als Testfixtures).
+`Profiles/` enthält App-Profile als JSON (werden ins App-Bundle kopiert). Testfixtures (aufgezeichnete Mausbahnen, Profil-Dateien) liegen in `GestoCore/Tests/`.
 
 ## Architekturregeln
 

@@ -11,7 +11,7 @@ struct ActionShortcut: Equatable {
     /// Virtual key code on the US ANSI layout. Used when no key of the current layout types
     /// any of `characters` (e.g. "[" on German).
     let fallbackKeyCode: CGKeyCode
-    /// Shortcut modifiers. Only `.maskCommand` and `.maskShift` are used.
+    /// Shortcut modifiers. Built-in actions use `.maskCommand` and `.maskShift`; profile shortcuts may add `.maskControl` and `.maskAlternate`.
     let modifiers: CGEventFlags
 
     /// Shortcut for `action`, or `nil` if the action has no keyboard shortcut on macOS.
@@ -71,5 +71,37 @@ extension ActionShortcut {
         if flags.contains(.maskShift) { text += "⇧" }
         if flags.contains(.maskCommand) { text += "⌘" }
         return text
+    }
+}
+
+extension ActionShortcut {
+    /// Shortcut of a profile key combination. `nil` only if the key has no US ANSI key code,
+    /// which cannot happen for a validated `KeyCombination`.
+    init?(keys: KeyCombination) {
+        guard let fallback = USANSIKeyCode.keyCode(for: keys.key) else { return nil }
+        self.init(
+            characters: Array(String(keys.key).utf16),
+            fallbackKeyCode: fallback,
+            modifiers: Self.eventFlags(keys.modifiers)
+        )
+    }
+
+    /// Shortcut of a bound action: built-ins use `shortcut(for: GestureAction)`, profile
+    /// shortcuts their key combination.
+    static func shortcut(for action: BoundAction) -> ActionShortcut? {
+        switch action {
+        case .builtIn(let builtIn): shortcut(for: builtIn)
+        case .custom(let custom): ActionShortcut(keys: custom.keys)
+        }
+    }
+
+    /// CGEvent flags of platform-independent modifiers.
+    static func eventFlags(_ modifiers: ShortcutModifiers) -> CGEventFlags {
+        var flags: CGEventFlags = []
+        if modifiers.contains(.command) { flags.insert(.maskCommand) }
+        if modifiers.contains(.shift) { flags.insert(.maskShift) }
+        if modifiers.contains(.option) { flags.insert(.maskAlternate) }
+        if modifiers.contains(.control) { flags.insert(.maskControl) }
+        return flags
     }
 }
