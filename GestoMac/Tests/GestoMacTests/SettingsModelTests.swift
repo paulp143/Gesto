@@ -185,4 +185,49 @@ struct SettingsDispatcherWiringTests {
         model.gesturesEnabled = false
         #expect(dispatcher.resolver.disabledActions == [.closeWindow])
     }
+
+    // MARK: - launcher apps
+
+    private let safari = LauncherApp(bundleIdentifier: "com.apple.Safari", name: "Safari")!
+
+    @Test("setLauncherApp persists, mirrors and fires onChange")
+    func setLauncherAppPersistsMirrorsAndFires() {
+        let storage = InMemorySettingsStorage()
+        let model = SettingsModel(store: SettingsStore(storage: storage))
+        let recorder = ModelChangeRecorder()
+        model.onChange = { recorder.values.append($0) }
+        model.setLauncherApp(safari, for: .up)
+        #expect(model.launcherApps[.up] == safari)
+        #expect(GestoSettings.decoded(from: storage.data).launcherApps[.up] == safari)
+        #expect(recorder.values.count == 1)
+        #expect(recorder.values.first?.launcherApps[.up] == safari)
+    }
+
+    @Test("setLauncherApp with the same app does not fire again")
+    func sameLauncherAppDoesNotFire() {
+        let model = SettingsModel(store: SettingsStore(storage: InMemorySettingsStorage()))
+        model.setLauncherApp(safari, for: .up)
+        let recorder = ModelChangeRecorder()
+        model.onChange = { recorder.values.append($0) }
+        model.setLauncherApp(safari, for: .up)
+        #expect(recorder.values.isEmpty)
+    }
+
+    @Test("clearing a slot persists")
+    func clearingASlot() {
+        let storage = InMemorySettingsStorage()
+        let model = SettingsModel(store: SettingsStore(storage: storage))
+        model.setLauncherApp(safari, for: .left)
+        model.setLauncherApp(nil, for: .left)
+        #expect(model.launcherApps.isEmpty)
+        #expect(GestoSettings.decoded(from: storage.data).launcherApps.isEmpty)
+    }
+
+    @Test("launcher apps survive a restart")
+    func launcherAppsSurviveARestart() {
+        let storage = InMemorySettingsStorage()
+        SettingsModel(store: SettingsStore(storage: storage)).setLauncherApp(safari, for: .down)
+        let reopened = SettingsModel(store: SettingsStore(storage: storage))
+        #expect(reopened.launcherApps[.down] == safari)
+    }
 }
