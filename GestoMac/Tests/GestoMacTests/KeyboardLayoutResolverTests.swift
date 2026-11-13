@@ -248,12 +248,14 @@ struct KeyboardLayoutResolverTests {
     @Test func goForwardResolvesLikeGoBack() throws {
         let keys = try #require(KeyCombination(key: "-", modifiers: [.control, .shift]))
         let goForward = try #require(ActionShortcut(keys: keys))
-        let german = KeyboardLayoutResolver.keyCode(
-            for: goForward, in: [try layout("com.apple.keylayout.German")], keyboardType: Self.keyboardType)
-        let us = KeyboardLayoutResolver.keyCode(
-            for: goForward, in: [try layout("com.apple.keylayout.US")], keyboardType: Self.keyboardType)
-        #expect(german == 44)
-        #expect(us == 27)
+        let goBack = try goBackShortcut()
+        for (id, expected) in [("com.apple.keylayout.German", CGKeyCode(44)), ("com.apple.keylayout.US", CGKeyCode(27))] {
+            let layouts = [try layout(id)]
+            let forwardCode = KeyboardLayoutResolver.keyCode(for: goForward, in: layouts, keyboardType: Self.keyboardType)
+            let backCode = KeyboardLayoutResolver.keyCode(for: goBack, in: layouts, keyboardType: Self.keyboardType)
+            #expect(forwardCode == backCode, "\(id)")
+            #expect(forwardCode == expected, "\(id)")
+        }
     }
 
     @Test func currentLayoutsIsNotEmpty() {
