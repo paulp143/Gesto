@@ -44,7 +44,8 @@ struct ProfileSwitcherTests {
         dispatcher.dispatch(Gesture(.down))
         dispatcher.dispatch(Gesture(.down, .up))
         dispatcher.dispatch(Gesture(.left))
-        #expect(performer.performed == [.builtIn(.undo), .custom(try reloadShortcut()), .builtIn(.back)])
+        let reload = try reloadShortcut()
+        #expect(performer.performed == [.builtIn(.undo), .custom(reload), .builtIn(.back)])
     }
 
     @Test func otherAppRestoresGlobal() throws {
@@ -108,7 +109,8 @@ struct ProfileSwitcherTests {
         dispatcher.resolver.disabledActions = [.undo]
         switcher.activate(bundleIdentifier: editor)
         #expect(dispatcher.dispatch(Gesture(.down)) == .disabled(.undo))
-        #expect(dispatcher.dispatch(Gesture(.down, .up)) == .enabled(.custom(try reloadShortcut())))
+        let reload = try reloadShortcut()
+        #expect(dispatcher.dispatch(Gesture(.down, .up)) == .enabled(.custom(reload)))
     }
 
     @Test func activeProfileIsExposed() throws {
