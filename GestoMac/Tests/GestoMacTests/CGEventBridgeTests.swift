@@ -26,4 +26,44 @@ struct CGEventBridgeTests {
     @Test func ignoresUnrelatedEventTypes() {
         #expect(CGEventBridge.pointerEvent(type: .keyDown, location: .zero, timestamp: 0) == nil)
     }
+
+    // MARK: - Menu event routing
+
+    @Test(arguments: [
+        (CGEventType.keyDown, true),
+        (CGEventType.keyUp, false),
+    ] as [(CGEventType, Bool)])
+    func escapeMapsToItsPhase(type: CGEventType, isDown: Bool) {
+        #expect(CGEventBridge.cancelKeyPhase(type: type, keyCode: 53, flags: []) == isDown)
+    }
+
+    @Test func escapeWithCommandOptionOrControlPassesThrough() {
+        for flags: CGEventFlags in [.maskCommand, .maskAlternate, .maskControl, [.maskCommand, .maskAlternate]] {
+            #expect(CGEventBridge.cancelKeyPhase(type: .keyDown, keyCode: 53, flags: flags) == nil)
+        }
+    }
+
+    @Test func escapeWithShiftIsStillTheCancelKey() {
+        #expect(CGEventBridge.cancelKeyPhase(type: .keyDown, keyCode: 53, flags: .maskShift) == true)
+    }
+
+    @Test func otherKeysAndMouseTypesAreNotTheCancelKey() {
+        #expect(CGEventBridge.cancelKeyPhase(type: .keyDown, keyCode: 0, flags: []) == nil)
+        #expect(CGEventBridge.cancelKeyPhase(type: .leftMouseDown, keyCode: 53, flags: []) == nil)
+        #expect(CGEventBridge.cancelKeyPhase(type: .flagsChanged, keyCode: 53, flags: []) == nil)
+    }
+
+    @Test func menuMaskCoversLeftOtherAndKeyEventsButNoRightButton() {
+        func isSet(_ type: CGEventType) -> Bool {
+            CGEventBridge.menuEventMask & (CGEventMask(1) << type.rawValue) != 0
+        }
+        let wanted: [CGEventType] = [
+            .leftMouseDown, .leftMouseDragged, .leftMouseUp,
+            .otherMouseDown, .otherMouseDragged, .otherMouseUp,
+            .keyDown, .keyUp,
+        ]
+        #expect(wanted.allSatisfy(isSet))
+        #expect(![CGEventType.rightMouseDown, .rightMouseDragged, .rightMouseUp, .mouseMoved, .flagsChanged].contains(where: isSet))
+    }
 }
+

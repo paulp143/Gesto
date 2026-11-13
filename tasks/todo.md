@@ -14,7 +14,7 @@ Branch `feat/23-25-app-menu` von `origin/feat/21-app-menu`, PR nach `feat/21-app
 - [x] Task 10: Panel-Präsentation und -Geometrie
 - [x] Task 11: Panel-Controller und AppKit-Oberfläche
 - [x] Task 12: Systemfunktionen und Menü-Performer (#25)
-- [ ] Task 13: Menü im Event-Tap (Escape, Klicks, Hilfs-Tap)
+- [x] Task 13: Menü im Event-Tap (Escape, Klicks, Hilfs-Tap)
 - [ ] Task 14: Verdrahtung in `AppDelegate`
 - [ ] Task 15: Dokumentation (README, gesto_features.md)
 - [ ] Task 16: Abschlussprüfung und manueller Test
