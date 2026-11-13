@@ -240,6 +240,61 @@ struct MenuTrackerTests {
         #expect(tracker.handle(event(.down)) == .notHandled)
     }
 
+    @Test func aLostEscapeUpDoesNotBlockTheNextOpen() {
+        var tracker = openTracker()
+        _ = tracker.handleCancelKey(isDown: true) // closes; the up never arrives
+        #expect(tracker.isEngaged)
+        _ = tracker.open(at: anchor)
+        // Escape closes the reopened menu again instead of being swallowed as an auto-repeat.
+        #expect(tracker.handleCancelKey(isDown: true) == MenuOutcome(disposition: .suppress, feedback: .hide))
+        #expect(!tracker.isOpen)
+    }
+
+    @Test func escapeInASubmenuClosesTheWholeMenu() {
+        var tracker = openTracker()
+        _ = tracker.handle(event(.down, .secondary, 100, 100))
+        _ = tracker.handle(event(.dragged, .secondary, 100, 30))
+        _ = tracker.handle(event(.up, .secondary, 100, 30)) // submenu
+        #expect(tracker.currentScreen != .root(layout.root))
+        #expect(tracker.handleCancelKey(isDown: true).feedback == .hide)
+        #expect(tracker.currentScreen == nil)
+        _ = tracker.handleCancelKey(isDown: false)
+        #expect(!tracker.isEngaged)
+    }
+
+    // MARK: - Interleaved input
+
+    @Test func openingMidDragRestartsCleanly() {
+        var tracker = openTracker()
+        _ = tracker.handle(event(.down, .secondary, 100, 100))
+        _ = tracker.handle(event(.dragged, .secondary, 200, 100))
+        _ = tracker.open(at: anchor)
+        #expect(tracker.highlightedDirection == nil)
+        #expect(tracker.currentScreen == .root(layout.root))
+        // The pending drag has no origin any more; its up does not select anything.
+        #expect(tracker.handle(event(.up, .secondary, 200, 100)).selection == nil)
+    }
+
+    @Test func aPrimaryClickMidSelectionDragClosesAndTheDragStaysSwallowed() {
+        var tracker = openTracker()
+        _ = tracker.handle(event(.down, .secondary, 100, 100))
+        _ = tracker.handle(event(.dragged, .secondary, 200, 100))
+        #expect(tracker.handle(event(.down, .primary)).feedback == .hide)
+        #expect(!tracker.isOpen)
+        #expect(tracker.handle(event(.up, .secondary, 200, 100)).selection == nil)
+        #expect(tracker.handle(event(.up, .primary)) == suppress)
+        #expect(!tracker.isEngaged)
+    }
+
+    @Test func dismissThenReopenWhileADragIsStillHeld() {
+        var tracker = openTracker()
+        _ = tracker.handle(event(.down, .secondary, 100, 100))
+        _ = tracker.dismiss()
+        _ = tracker.open(at: anchor)
+        #expect(tracker.isOpen)
+        #expect(tracker.handle(event(.up, .secondary, 100, 100)).selection == nil)
+    }
+
     // MARK: - Other buttons
 
     @Test(arguments: [PointerButton.primary, .other])

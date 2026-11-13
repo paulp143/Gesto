@@ -178,7 +178,11 @@ final class MacGestureEventTap: GestureInputSource {
         #endif
         if case .deliver(let gesture) = decision {
             if opensMenu(gesture) {
-                presentMenu(menu.open(at: event.point))
+                let opened = menu.open(at: event.point)
+                if opened == .none {
+                    Self.logger.warning("Menu gesture recognized, but the menu cannot open (empty layout or invalid position)")
+                }
+                presentMenu(opened)
                 syncMenuTap()
             } else {
                 onGesture(gesture)
