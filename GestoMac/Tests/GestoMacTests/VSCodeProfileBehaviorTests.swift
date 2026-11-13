@@ -69,6 +69,17 @@ struct VSCodeProfileBehaviorTests {
         #expect(dispatcher.resolver.resolve(Gesture(.down, .right)) == .disabled(.closeWindow))
     }
 
+    @Test func forwardSwitchDoesNotTurnOffGoForward() throws {
+        let (switcher, dispatcher, _) = makeSwitcher()
+        let bindings = try VSCodeProfileTests.expectedBindings()
+        let goForward = try #require(bindings.action(for: Gesture(.right)))
+        dispatcher.resolver.disabledActions = [.forward]
+        switcher.activate(bundleIdentifier: vsCode)
+        #expect(dispatcher.resolver.resolve(Gesture(.right)) == .enabled(goForward))
+        switcher.activate(bundleIdentifier: "com.apple.TextEdit")
+        #expect(dispatcher.resolver.resolve(Gesture(.right)) == .disabled(.forward))
+    }
+
     @Test func onlyTheExactBundleIdentifierMatches() {
         let catalog = VSCodeProfileTests.loadCatalog()
         #expect(catalog.profile(forBundleIdentifier: "COM.MICROSOFT.VSCODE")?.source == "com.microsoft.VSCode.json")
