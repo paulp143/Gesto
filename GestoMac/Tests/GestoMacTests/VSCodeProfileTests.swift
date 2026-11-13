@@ -8,7 +8,7 @@ import Testing
 struct VSCodeProfileTests {
     static let bundleIdentifier = "com.microsoft.VSCode"
 
-    private static func loadCatalog() -> ProfileCatalog {
+    static func loadCatalog() -> ProfileCatalog {
         let files = BundleProfileStorage(directory: ShippedProfilesTests.profilesDirectory).loadProfileFiles()
         return ProfileCatalog.load(files, global: .globalDefaults).catalog
     }
@@ -29,6 +29,12 @@ struct VSCodeProfileTests {
             Gesture(.right, .up): custom("Duplicate Workspace", "d", hyper),
             Gesture(.left, .down): custom("New File", "n", hyper),
         ])
+    }
+
+    @Test func shippedFilesLoadWithoutErrors() {
+        let files = BundleProfileStorage(directory: ShippedProfilesTests.profilesDirectory).loadProfileFiles()
+        let result = ProfileCatalog.load(files, global: .globalDefaults)
+        #expect(result.errors.isEmpty, "\(result.errors.map(\.description))")
     }
 
     @Test func profileShipsUnderItsBundleIdentifierFileName() {
