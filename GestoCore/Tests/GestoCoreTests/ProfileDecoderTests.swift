@@ -96,6 +96,19 @@ struct ProfileDecoderTests {
         #expect(result.errors.allSatisfy { $0.source == "invalid_entries.json" })
     }
 
+    /// Every built-in action is a valid action name in a profile, so a new `GestureAction`
+    /// (e.g. `forward`) needs no decoder change.
+    @Test("every built-in action name decodes", arguments: GestureAction.allCases)
+    func decodesEveryBuiltInActionName(action: GestureAction) {
+        let json = Data("""
+        {"formatVersion": 1, "bundleIdentifier": "com.x", "bindings": [
+          {"gesture": ["down", "up"], "action": "\(action.rawValue)"}]}
+        """.utf8)
+        let result = ProfileDecoder.decode(json, source: "t.json")
+        #expect(result.errors.isEmpty)
+        #expect(result.profile?.bindings.action(for: Gesture(.down, .up)) == .builtIn(action))
+    }
+
     @Test func trimsBundleIdentifierAndTitle() {
         let json = Data("""
         {"formatVersion": 1, "bundleIdentifier": "  com.x  ", "bindings": [
