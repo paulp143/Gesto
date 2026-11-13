@@ -2,44 +2,53 @@
 public enum ActionResolution: Equatable, Sendable, CustomStringConvertible {
     /// No binding (unknown or empty gesture).
     case unbound
-    /// Bound, but the user switched the action off (issue #53). Nothing is performed.
+    /// Bound, but the user switched the action off (issue #53). Nothing is performed. Only
+    /// built-in actions can be switched off; profile shortcuts are always enabled.
     case disabled(GestureAction)
-    /// Bound and enabled.
-    case enabled(GestureAction)
+    /// Bound and enabled: a built-in action or a profile shortcut.
+    case enabled(BoundAction)
 
     /// The action to perform, `nil` for `.unbound` and `.disabled`.
-    public var actionToPerform: GestureAction? {
+    public var actionToPerform: BoundAction? {
         switch self {
         case .enabled(let action): action
         case .unbound, .disabled: nil
         }
     }
 
-    /// Log text: "none", "undo", "closeWindow (disabled)". Contains no coordinates.
+    /// Log text: "none", "undo", "custom(Reload Window)", "closeWindow (disabled)". Contains no coordinates.
     public var description: String {
         switch self {
         case .unbound: "none"
         case .disabled(let action): "\(action.rawValue) (disabled)"
-        case .enabled(let action): action.rawValue
+        case .enabled(let action): action.description
         }
     }
 }
 
 /// Hot-path lookup from a gesture to the action to perform: one dictionary and one set lookup,
-/// no allocation, no I/O. Mutated only when settings change.
+/// no allocation, no I/O. Mutated only when settings or the active profile change.
 public struct ActionResolver: Sendable, Equatable {
-    /// Gesture → action bindings.
-    public let map: ActionMap
+    /// Gesture → action bindings. `ProfileSwitcher` replaces them when the active app changes.
+    public var bindings: ActionBindings
     /// Actions that must not fire. Entries without a binding have no effect.
     public var disabledActions: Set<GestureAction>
 
-    public init(map: ActionMap, disabledActions: Set<GestureAction> = []) {
-        self.map = map
+    public init(bindings: ActionBindings, disabledActions: Set<GestureAction> = []) {
+        self.bindings = bindings
         self.disabledActions = disabledActions
     }
 
+    /// Global bindings only, all wrapped as `.builtIn`.
+    public init(map: ActionMap, disabledActions: Set<GestureAction> = []) {
+        self.init(bindings: ActionBindings(map), disabledActions: disabledActions)
+    }
+
     public func resolve(_ gesture: Gesture) -> ActionResolution {
-        guard let action = map.action(for: gesture) else { return .unbound }
-        return disabledActions.contains(action) ? .disabled(action) : .enabled(action)
+        guard let action = bindings.action(for: gesture) else { return .unbound }
+        if case .builtIn(let builtIn) = action, disabledActions.contains(builtIn) {
+            return .disabled(builtIn)
+        }
+        return .enabled(action)
     }
 }
