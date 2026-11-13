@@ -67,6 +67,9 @@ public struct MenuTracker: Sendable {
         self.anchor = anchor
         dragOrigin = nil
         highlighted = nil
+        // A new open means a cancel key hold from before has ended (its up may have been lost);
+        // a stale hold would swallow every Escape press and keep the auxiliary tap installed.
+        isCancelKeyHeld = false
         return .show(.root(layout.root), anchor: anchor)
     }
 

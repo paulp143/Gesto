@@ -104,6 +104,15 @@ struct MacGestureEventTapMenuTests {
         #expect(log.gestures.isEmpty)
     }
 
+    @Test func aProfileBindingOfTheOpeningGestureDeliversItInsteadOfOpening() {
+        // The resolver says no (a profile bound ↓ to something else or the switch is off).
+        let log = DeliveryLog()
+        let tap = makeTap(presenter: RecordingMenuPresenter(), log: log, opensMenu: { _ in false })
+        openMenu(tap)
+        #expect(!tap.isMenuOpen)
+        #expect(log.gestures == [Gesture(.down)])
+    }
+
     @Test func theMenuTapIsNotInstalledWithoutAStartedTap() {
         let tap = makeTap(presenter: RecordingMenuPresenter(), log: DeliveryLog())
         openMenu(tap)
@@ -174,6 +183,14 @@ struct MacGestureEventTapMenuTests {
         #expect(presenter.feedback.last == .hide)
         #expect(!tap.isMenuOpen)
         #expect(tap.processCancelKey(isDown: false))
+    }
+
+    @Test func anEscapeUpWithoutItsDownIsNotSwallowed() {
+        // ⌘ was held at the down (passed through); the up must reach the app, too.
+        let tap = makeTap(presenter: RecordingMenuPresenter(), log: DeliveryLog())
+        openMenu(tap)
+        #expect(!tap.processCancelKey(isDown: false))
+        #expect(tap.isMenuOpen)
     }
 
     @Test func escapeWhileClosedIsNotSwallowed() {

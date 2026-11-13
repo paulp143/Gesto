@@ -43,6 +43,12 @@ struct CGEventBridgeTests {
         }
     }
 
+    @Test func escapeKeyUpIsReportedEvenWithModifiers() {
+        for flags: CGEventFlags in [.maskCommand, .maskAlternate, .maskControl, [.maskCommand, .maskAlternate]] {
+            #expect(CGEventBridge.cancelKeyPhase(type: .keyUp, keyCode: 53, flags: flags) == false)
+        }
+    }
+
     @Test func escapeWithShiftIsStillTheCancelKey() {
         #expect(CGEventBridge.cancelKeyPhase(type: .keyDown, keyCode: 53, flags: .maskShift) == true)
     }

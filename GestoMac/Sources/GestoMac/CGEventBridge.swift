@@ -62,15 +62,19 @@ enum CGEventBridge {
     }
 
     /// Escape (`kVK_Escape`) key-down maps to `true`, key-up to `false`. `nil` for any other key or
-    /// event type, and while ⌘, ⌥ or ⌃ is held, so system shortcuts such as ⌥⌘⎋ (Force Quit)
-    /// are never swallowed by the menu.
+    /// event type, and for a key-down while ⌘, ⌥ or ⌃ is held, so system shortcuts such as ⌥⌘⎋
+    /// (Force Quit) are never swallowed by the menu. A key-up is always reported, whatever the
+    /// modifiers: the user may press ⌘ between Escape down and up, and the tracker must see the
+    /// up to release its hold (it passes an up through that it never swallowed).
     static func cancelKeyPhase(type: CGEventType, keyCode: Int64, flags: CGEventFlags) -> Bool? {
-        guard keyCode == Int64(kVK_Escape),
-              flags.isDisjoint(with: [.maskCommand, .maskAlternate, .maskControl]) else { return nil }
+        guard keyCode == Int64(kVK_Escape) else { return nil }
         switch type {
-        case .keyDown: return true
-        case .keyUp: return false
-        default: return nil
+        case .keyDown:
+            return flags.isDisjoint(with: [.maskCommand, .maskAlternate, .maskControl]) ? true : nil
+        case .keyUp:
+            return false
+        default:
+            return nil
         }
     }
 
