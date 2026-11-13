@@ -20,9 +20,6 @@ targets:
       - path: ../Profiles
         type: folder
         buildPhase: resources
-      - path: ../Menus
-        type: folder
-        buildPhase: resources
     dependencies:
       - package: GestoCore
     info:
@@ -46,12 +43,12 @@ targets:
         GENERATE_INFOPLIST_FILE: NO
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     # The unit tests have no host app, so they cannot see the bundle. This fails the build instead
-    # if a bundled data directory is missing: Gesto would otherwise start without its default menu.
+    # if a bundled data directory is missing: Gesto would otherwise start without its app profiles.
     postBuildScripts:
       - name: Verify bundled data
         basedOnDependencyAnalysis: false
         script: |
-          for path in Menus/default.json Profiles; do
+          for path in Profiles; do
             test -e "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/$path" || { echo "error: $path is missing from the app bundle"; exit 1; }
           done
     scheme:
@@ -67,7 +64,6 @@ targets:
       - path: Sources/GestoMac/ActionShortcut.swift
       - path: Sources/GestoMac/USANSIKeyCode.swift
       - path: Sources/GestoMac/BundleProfileStorage.swift
-      - path: Sources/GestoMac/MenuFileStorage.swift
       - path: Sources/GestoMac/ApplicationPicker.swift
       - path: Sources/GestoMac/AppLauncher.swift
       - path: Sources/GestoMac/LauncherIconCache.swift
