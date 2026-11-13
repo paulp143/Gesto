@@ -1,0 +1,41 @@
+{
+  "formatVersion": 1,
+  "slots": [
+    {
+      "direction": "up",
+      "action": "undo"
+    },
+    {
+      "direction": "upRight",
+      "action": "undo"
+    },
+    {
+      "direction": "right",
+      "action": "undo"
+    },
+    {
+      "direction": "downRight",
+      "action": "undo"
+    },
+    {
+      "direction": "down",
+      "action": "undo"
+    },
+    {
+      "direction": "downLeft",
+      "action": "undo"
+    },
+    {
+      "direction": "left",
+      "action": "undo"
+    },
+    {
+      "direction": "upLeft",
+      "action": "undo"
+    },
+    {
+      "direction": "up",
+      "action": "undo"
+    }
+  ]
+}

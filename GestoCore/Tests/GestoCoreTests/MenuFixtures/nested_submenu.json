@@ -1,0 +1,25 @@
+{
+  "formatVersion": 1,
+  "slots": [
+    {
+      "direction": "up",
+      "title": "Outer",
+      "submenu": [
+        {
+          "direction": "up",
+          "action": "undo"
+        },
+        {
+          "direction": "down",
+          "title": "Inner",
+          "submenu": [
+            {
+              "direction": "up",
+              "action": "redo"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
