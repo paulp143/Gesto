@@ -14,7 +14,7 @@ Branch `feat/11-12-app-profiles` (von `origin/main`). Vor dem ersten Commit: `gi
 - [x] Task 10: BundleProfileStorage und Profiles-Ressource (Mac)
 - [x] Task 11: WorkspaceActivationObserver (Mac)
 - [x] Task 12: Verdrahtung im AppDelegate (Mac)
-- [ ] Task 13: Dokumentation (README, gesto_features.md, CLAUDE.md)
+- [x] Task 13: Dokumentation (README, gesto_features.md, CLAUDE.md)
 - [ ] Task 14: Abschlussprüfung
 
 - [ ] Automatische Prüfungen grün (Core, Mac, Release ohne Warnungen)
