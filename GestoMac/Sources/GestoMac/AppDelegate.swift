@@ -7,6 +7,7 @@ import os
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private static let logger = Logger(subsystem: "com.paulp143.gesto", category: "gesture")
     private static let profileLogger = Logger(subsystem: "com.paulp143.gesto", category: "profile")
+    private static let menuLogger = Logger(subsystem: "com.paulp143.gesto", category: "menu")
 
     /// Observed by the menu. Created with the delegate so it exists before the scene renders.
     let statusModel = GestureStatusModel()
@@ -39,6 +40,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         timer: TaskOneShotTimer(),
         label: { [weak self] gesture in self?.feedbackLabel(for: gesture) }
     )
+    /// App menu panel (issue #24). Its window is created when the menu opens for the first time.
+    private lazy var menuPanel = MenuPanelController(surface: AppKitMenuPanelSurface())
+    private var eventTap: MacGestureEventTap?
     private var inputController: GestureInputController?
     private var actionDispatcher: GestureActionDispatcher?
     /// Selects the profile of the active app (issue #12). Created at launch.
@@ -62,19 +66,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // One shortcut performer for gestures and for the menu.
+        let shortcutPerformer = MacShortcutActionPerformer()
         let dispatcher = GestureActionDispatcher(
             resolver: ActionResolver(map: actionMap),
-            performer: MacShortcutActionPerformer()
+            performer: shortcutPerformer
         )
         dispatcher.apply(settingsModel.settings)
         actionDispatcher = dispatcher
         startProfiles(dispatcher: dispatcher)
-        let source = MacGestureEventTap(feedback: gestureFeedback) { gesture in
-            // Unknown and disabled gestures produce no output (issue #53). Only symbols and
-            // action names are logged, never coordinates.
-            let resolution = dispatcher.dispatch(gesture)
-            Self.logger.info("Gesture \(gesture.description, privacy: .private) -> \(resolution.description, privacy: .private)")
-        }
+        let menuPerformer = MacMenuActionPerformer(shortcuts: shortcutPerformer, system: MacSystemFunctionPerformer())
+        let source = MacGestureEventTap(
+            feedback: gestureFeedback,
+            menu: MenuTracker(layout: loadMenu()),
+            menuPresenter: menuPanel,
+            // The same resolver as for every gesture, so the switch "App-Menü öffnen" (issue #53)
+            // and profile overrides of ↓ (issue #12) apply without extra code.
+            opensMenu: { gesture in dispatcher.resolver.resolve(gesture).opensMenu },
+            onMenuSelection: { action in
+                menuPerformer.perform(action)
+                Self.menuLogger.info("Menu action \(action.description, privacy: .private)")
+            },
+            onGesture: { gesture in
+                // Unknown and disabled gestures produce no output (issue #53). Only symbols and
+                // action names are logged, never coordinates.
+                let resolution = dispatcher.dispatch(gesture)
+                Self.logger.info("Gesture \(gesture.description, privacy: .private) -> \(resolution.description, privacy: .private)")
+            }
+        )
+        eventTap = source
         #if DEBUG
         strokeRecording.attach(source)
         #endif
@@ -128,6 +148,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controller.activate()
     }
 
+    /// Chooses the menu layout once at launch: the user file `menu.json` if it is usable, else the
+    /// bundled default. Every problem is logged, with file names only (issue #23).
+    private func loadMenu() -> MenuLayout {
+        let storage = MenuFileStorage()
+        let result = MenuLoader.load(bundled: storage.loadBundledFile(), user: storage.loadUserFile())
+        for error in result.errors {
+            Self.menuLogger.error("\(error.description, privacy: .public)")
+        }
+        let source: String = switch result.source {
+        case .user: "user"
+        case .bundled: "bundled"
+        case .none: "none"
+        }
+        Self.menuLogger.info("Menu layout: \(source, privacy: .public), \(result.layout.root.occupiedCount, privacy: .public) slots")
+        return result.layout
+    }
+
     /// Loads the bundled profiles once, reports every problem, selects the profile of the
     /// frontmost app and follows app activations (issues #11, #12).
     private func startProfiles(dispatcher: GestureActionDispatcher) {
@@ -146,6 +183,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Switches to the profile of the newly activated app, if it changed.
     private func activateProfile(for bundleIdentifier: String?) {
+        // An app switch closes the menu: it belongs to the app it was opened over.
+        eventTap?.dismissMenu()
         guard let switcher = profileSwitcher, switcher.activate(bundleIdentifier: bundleIdentifier) else { return }
         Self.profileLogger.debug("Active profile: \(switcher.activeProfile?.source ?? "global", privacy: .private)")
     }
