@@ -38,6 +38,7 @@
 		48D6F68B0EF112076D357FC5 /* FixtureDirectoryWriterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4DC6BD404C066526D6DF23C /* FixtureDirectoryWriterTests.swift */; };
 		4BCBB06E8CB14BEE95D38FD4 /* CustomActionShortcutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8FE61B0971F24E782B3BD6CA /* CustomActionShortcutTests.swift */; };
 		4CC38D67657AFA52B7A86A4A /* MacShortcutActionPerformer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95E49EFC3C4A5AB52E9B90EF /* MacShortcutActionPerformer.swift */; };
+		539DA02306E1B4F41B806DD4 /* VSCodeProfileTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABEB4ACB28961B1674C2F4CD /* VSCodeProfileTests.swift */; };
 		54E6583653B7EE61A5DCC5D6 /* ActionShortcut.swift in Sources */ = {isa = PBXBuildFile; fileRef = 421B820708C4FBC089D1541B /* ActionShortcut.swift */; };
 		551222E54E55209ED42F4F45 /* FixtureDirectoryWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5CD6EC33A1AE305B62E332F /* FixtureDirectoryWriter.swift */; };
 		55262680EFA0FAC59F345F0B /* GesturesSettingsPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0ACAA5F2E157596C50D4065 /* GesturesSettingsPane.swift */; };
@@ -158,6 +159,7 @@
 		A0C22A4E7408960585789118 /* OverlayPanelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverlayPanelTests.swift; sourceTree = "<group>"; };
 		A5CD6EC33A1AE305B62E332F /* FixtureDirectoryWriter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FixtureDirectoryWriter.swift; sourceTree = "<group>"; };
 		A70913356558CF6188E4AF54 /* LoginItemService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginItemService.swift; sourceTree = "<group>"; };
+		ABEB4ACB28961B1674C2F4CD /* VSCodeProfileTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VSCodeProfileTests.swift; sourceTree = "<group>"; };
 		ACDF24A6932D0A938381676B /* GestoApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GestoApp.swift; sourceTree = "<group>"; };
 		B5934E2200B2300422BDCBFB /* GestureOverviewTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GestureOverviewTests.swift; sourceTree = "<group>"; };
 		B59CA9F3BDD138C957DDFA52 /* GestureOverview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GestureOverview.swift; sourceTree = "<group>"; };
@@ -264,6 +266,7 @@
 				76091E6084E8959AC210FDC8 /* ShippedProfilesTests.swift */,
 				84DAE37D529C6D2CB0CB0CA7 /* USANSIKeyCodeTests.swift */,
 				C69A6D0C758D59B5E17EA02F /* UserDefaultsSettingsStorageTests.swift */,
+				ABEB4ACB28961B1674C2F4CD /* VSCodeProfileTests.swift */,
 				7AF1BDE5B4F69FE1A8AF5346 /* WorkspaceActivationObserverTests.swift */,
 			);
 			name = GestoMacTests;
@@ -495,6 +498,7 @@
 				6B93C12A7A908C3AC1C30162 /* USANSIKeyCodeTests.swift in Sources */,
 				29BE4D4A0C27202D9320164B /* UserDefaultsSettingsStorage.swift in Sources */,
 				87E711971F68F8A8B6A0BE97 /* UserDefaultsSettingsStorageTests.swift in Sources */,
+				539DA02306E1B4F41B806DD4 /* VSCodeProfileTests.swift in Sources */,
 				55D8EC08C4FF8B9BF4B904B5 /* WorkspaceActivationObserver.swift in Sources */,
 				E0F7BBF810F59771C68715CA /* WorkspaceActivationObserverTests.swift in Sources */,
 			);

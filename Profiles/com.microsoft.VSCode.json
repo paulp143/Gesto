@@ -1,0 +1,37 @@
+{
+  "formatVersion": 1,
+  "bundleIdentifier": "com.microsoft.VSCode",
+  "comment": "Reload Window, Run in Terminal, Duplicate Workspace and New File need the keybindings.json entries from README.md (App profiles > VS Code).",
+  "bindings": [
+    {
+      "gesture": ["left"],
+      "title": "Go Back",
+      "shortcut": { "key": "-", "modifiers": ["control"] }
+    },
+    {
+      "gesture": ["down", "up"],
+      "title": "Reload Window",
+      "shortcut": { "key": "r", "modifiers": ["control", "option", "command"] }
+    },
+    {
+      "gesture": ["left", "right"],
+      "title": "Close Tab",
+      "shortcut": { "key": "w", "modifiers": ["command"] }
+    },
+    {
+      "gesture": ["right", "down"],
+      "title": "Run in Terminal",
+      "shortcut": { "key": "t", "modifiers": ["control", "option", "command"] }
+    },
+    {
+      "gesture": ["right", "up"],
+      "title": "Duplicate Workspace",
+      "shortcut": { "key": "d", "modifiers": ["control", "option", "command"] }
+    },
+    {
+      "gesture": ["left", "down"],
+      "title": "New File",
+      "shortcut": { "key": "n", "modifiers": ["control", "option", "command"] }
+    }
+  ]
+}
