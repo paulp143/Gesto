@@ -60,5 +60,28 @@ enum OverlayGeometry {
             height: size.height
         ).integral
     }
-}
 
+    /// Centre of a menu of `size` placed at `anchor`, shifted so the whole menu lies inside the
+    /// visible frame of the anchor's screen, in `GesturePoint` coordinates (y down). The
+    /// result keeps the anchor's timestamp. Hit-testing must use this centre, not the anchor, so
+    /// the drawn ring and the clickable ring are the same. Returns `anchor` if there are no screens.
+    /// `screenFrames` and `visibleFrames` are index-aligned (like `NSScreen.screens`).
+    static func menuCenter(
+        for anchor: GesturePoint,
+        size: CGSize,
+        primaryScreenHeight: CGFloat,
+        screenFrames: [CGRect],
+        visibleFrames: [CGRect]
+    ) -> GesturePoint {
+        let global = appKitPoint(anchor, primaryScreenHeight: primaryScreenHeight)
+        guard let index = indexOfScreen(containing: global, in: screenFrames), index < visibleFrames.count else {
+            return anchor
+        }
+        let frame = menuFrame(size: size, centeredAt: global, in: visibleFrames[index])
+        return GesturePoint(
+            x: Double(frame.midX),
+            y: Double(primaryScreenHeight - frame.midY),
+            timestamp: anchor.timestamp
+        )
+    }
+}

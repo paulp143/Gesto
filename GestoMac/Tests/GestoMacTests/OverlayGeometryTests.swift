@@ -98,5 +98,49 @@ struct OverlayGeometryTests {
         #expect(frame.minX == -1920)
         #expect(frame.maxX <= 0)
     }
-}
 
+    // MARK: - menuCenter
+
+    private let ringSize = CGSize(width: 224, height: 224)
+    private let primaryHeight: CGFloat = 1000
+    private func anchor(_ x: Double, _ y: Double) -> GesturePoint { GesturePoint(x: x, y: y, timestamp: 7) }
+
+    private func center(_ point: GesturePoint, screens: [CGRect], visible: [CGRect]) -> GesturePoint {
+        OverlayGeometry.menuCenter(
+            for: point, size: ringSize, primaryScreenHeight: primaryHeight, screenFrames: screens, visibleFrames: visible
+        )
+    }
+
+    private let screen = CGRect(x: 0, y: 0, width: 1600, height: 1000)
+    private let screenVisible = CGRect(x: 0, y: 0, width: 1600, height: 975)
+
+    @Test func menuCenterIsTheAnchorWhenTheRingFits() {
+        let result = center(anchor(800, 500), screens: [screen], visible: [screenVisible])
+        #expect(result == anchor(800, 500))
+    }
+
+    @Test func menuCenterIsClampedAtEveryEdge() {
+        // Left and right edge.
+        #expect(center(anchor(10, 500), screens: [screen], visible: [screenVisible]).x == 112)
+        #expect(center(anchor(1595, 500), screens: [screen], visible: [screenVisible]).x == 1600 - 112)
+        // Top of the screen (y small, y down): the visible frame ends at AppKit y 975.
+        #expect(center(anchor(800, 5), screens: [screen], visible: [screenVisible]).y == 25 + 112)
+        // Bottom edge.
+        #expect(center(anchor(800, 995), screens: [screen], visible: [screenVisible]).y == 1000 - 112)
+    }
+
+    @Test func menuCenterKeepsTheAnchorsTimestamp() {
+        #expect(center(anchor(10, 5), screens: [screen], visible: [screenVisible]).timestamp == 7)
+    }
+
+    @Test func menuCenterOnASecondScreenWithNegativeOrigin() {
+        let left = CGRect(x: -1920, y: 0, width: 1920, height: 1000)
+        let result = center(anchor(-1915, 500), screens: [screen, left], visible: [screenVisible, left])
+        #expect(result.x == -1920 + 112)
+        #expect(result.y == 500)
+    }
+
+    @Test func menuCenterWithoutScreensIsTheAnchor() {
+        #expect(center(anchor(3, 4), screens: [], visible: []) == anchor(3, 4))
+    }
+}
