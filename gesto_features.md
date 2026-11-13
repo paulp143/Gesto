@@ -31,6 +31,7 @@ Systemweite Mausgesten-App für macOS. Zeichne eine Geste mit der Maus und führ
 - App-Menü öffnen
 - App neu laden: nicht global, kommt über App-Profile (z. B. VS Code)
 - Einstellungen öffnen (⌘,)
+- Zurück (⌘[) und Vorwärts (⌘])
 - Rückgängig (⌘Z)
 - Wiederholen (⌘⇧Z)
 - Fenster schließen (⌘W), getrennt von „App beenden“ (⌘Q)
@@ -52,6 +53,7 @@ Systemweite Mausgesten-App für macOS. Zeichne eine Geste mit der Maus und führ
 
 ### VS Code
 - Fenster neu laden
+- Zurück und Vorwärts im Cursorverlauf (⌃-, ⌃⇧-)
 - Workspace duplizieren
 - Tab schließen
 - Neue Datei (Dateityp über `languageId` im keybindings.json-Eintrag wählbar, Standard Text)
@@ -66,6 +68,7 @@ Systemweite Mausgesten-App für macOS. Zeichne eine Geste mit der Maus und führ
 
 ### Finder
 - Vorheriger Ordner (globale Geste ←, kein Profileintrag)
+- Nächster Ordner (globale Geste →, kein Profileintrag)
 - Info zur fokussierten Datei (⌘I)
 - Fokussierte Datei ausschneiden (zwei Gesten: Kopieren ⌘C, dann Objekt hierher bewegen ⌥⌘V)
 
@@ -93,6 +96,7 @@ Systemweite Mausgesten-App für macOS. Zeichne eine Geste mit der Maus und führ
 
 ## Mac-Gesten
 - Gesten, die auf macOS-Standardfunktionen aufbauen und in jeder App funktionieren sollen.
+- Zurück (←, ⌘[) und Vorwärts (→, ⌘]) wie in Finder und Safari.
 
 ## Design
 
@@ -125,8 +129,8 @@ Systemweite Mausgesten-App für macOS. Zeichne eine Geste mit der Maus und führ
 
 - **Auslöser:** Vorerst Rechtsklick ziehen (Trackpad: Zwei-Finger-Klick und ziehen). Ein reiner Klick ohne Geste wird nachgespielt, damit das Kontextmenü funktioniert. Später in den Einstellungen wählbar, z. B. Modifier-Taste. Mehrfingergesten nur als optionales späteres Feature.
   - **Bekannte Eigenschaften:** Das Kontextmenü erscheint erst beim Loslassen, nicht beim Drücken. Ein reiner Klick wird am Druckpunkt nachgespielt, dabei kann der Cursor bis zu 19,9 pt springen. Apps, die Rechts-Ziehen selbst nutzen, verlieren diese Funktion. Deaktiviert macOS den Event-Tap mitten in einem Strich (Zeitüberschreitung, sichere Eingabe) oder geht ein Loslassen verloren, wird der Strich verworfen und löst keine Aktion aus; das nächste Drücken beginnt einen neuen Strich (Issue #9).
-- **Globale Kernaktionen (entschieden, Issue #7):** Zurück ⌘[, Rückgängig ⌘Z, Wiederholen ⌘⇧Z, Fenster schließen ⌘W, Einstellungen ⌘,. Neuladen ist app-spezifisch und kommt über Profile. Offen bleibt „App schließen“ (⌘Q). Auf deutscher Tastatur erwarten Finder und Safari für „Zurück“ ⌘Ö statt ⌘[; Gesto probiert „[“, dann „ö“. ⌘W (Fenster schließen) verlässt sich vorerst auf die Rückfrage der Ziel-App (z. B. Speichern-Dialog). Jede Aktion ist im Tab „Gesten“ der Einstellungen einzeln abschaltbar, Standard an (Issue #53).
+- **Globale Kernaktionen (entschieden, Issue #7):** Zurück ⌘[, Vorwärts ⌘], Rückgängig ⌘Z, Wiederholen ⌘⇧Z, Fenster schließen ⌘W, Einstellungen ⌘,. Neuladen ist app-spezifisch und kommt über Profile. Offen bleibt „App schließen“ (⌘Q). Auf deutscher Tastatur erwarten Finder und Safari für „Zurück“ ⌘Ö statt ⌘[ und für „Vorwärts“ ⌘Ä statt ⌘]; Gesto probiert „[“, dann „ö“ bzw. „]“, dann „ä“. Ein einzelnes → löst seitdem Vorwärts aus, auch ein abgebrochenes →↓ oder →↑ mit zu kurzem zweitem Strich. ⌘W (Fenster schließen) verlässt sich vorerst auf die Rückfrage der Ziel-App (z. B. Speichern-Dialog). Jede Aktion ist im Tab „Gesten“ der Einstellungen einzeln abschaltbar, Standard an (Issue #53).
 - **App-Profile (entschieden, Issues #11, #12):** Ein Profil ergänzt oder überschreibt einzelne globale Gesten. Einträge nennen entweder einen bekannten Aktionsnamen oder ein eigenes Kürzel mit Titel (mit ⌘ oder ⌃, nur einfache Tasten). Profile liegen als JSON im App-Bundle. Zuordnung über die Bundle-ID der aktiven App.
-- **VS-Code-Profil (entschieden, Issues #13–#15):** ↓↑ Fenster neu laden (⌃⌥⌘R), ←→ Tab schließen (⌘W), →↓ Im Terminal ausführen (⌃⌥⌘T, ohne Rückfrage: bewusste Ausnahme, der Nutzer markiert den Text selbst; greift nur bei markiertem Text im Editor), →↑ Workspace duplizieren (⌃⌥⌘D), ←↓ Neue Datei (⌃⌥⌘N, Dateityp über `languageId`), ← Zurück (⌃-, überschreibt die globale Geste ⌘[, weil das in VS Code „Zeile ausrücken“ ist). Befehle ohne Standardkürzel bekommen dokumentierte Einträge für VS Codes keybindings.json, keine Befehlsketten. Titel im Profil auf Englisch.
-- **Finder-Profil (entschieden, Issues #16–#20):** ↓↑ Informationen (⌘I), ←↓ Kopieren (⌘C), →↓ Objekt hierher bewegen (⌥⌘V). Vorheriger Ordner braucht keinen Profileintrag: Die globale Geste ← (⌘[, auf deutscher Tastatur ⌘Ö) ist im Finder „Zurück“. ⌘I ohne Prüfung der Auswahl; ohne Auswahl zeigt der Finder die Informationen des aktuellen Ordners (Abweichung vom Issue-Kriterium „ohne Auswahl passiert nichts“). Ausschneiden in zwei Gesten statt einer Befehlskette: erst Kopieren, dann im Zielordner „Objekt hierher bewegen“. Gesto speichert keinen Zustand; schlägt das Einfügen fehl, bleibt die Quelle erhalten, nichts wird gelöscht. Bei Namenskonflikten fragt der Finder vor dem Ersetzen. Titel im Profil auf Englisch.
+- **VS-Code-Profil (entschieden, Issues #13–#15):** ↓↑ Fenster neu laden (⌃⌥⌘R), ←→ Tab schließen (⌘W), →↓ Im Terminal ausführen (⌃⌥⌘T, ohne Rückfrage: bewusste Ausnahme, der Nutzer markiert den Text selbst; greift nur bei markiertem Text im Editor), →↑ Workspace duplizieren (⌃⌥⌘D), ←↓ Neue Datei (⌃⌥⌘N, Dateityp über `languageId`), ← Zurück (⌃-, überschreibt die globale Geste ⌘[, weil das in VS Code „Zeile ausrücken“ ist), → Vorwärts (⌃⇧-, überschreibt die globale Geste ⌘], weil das in VS Code „Zeile einrücken“ ist). Befehle ohne Standardkürzel bekommen dokumentierte Einträge für VS Codes keybindings.json, keine Befehlsketten. Titel im Profil auf Englisch.
+- **Finder-Profil (entschieden, Issues #16–#20):** ↓↑ Informationen (⌘I), ←↓ Kopieren (⌘C), →↓ Objekt hierher bewegen (⌥⌘V). Vorheriger Ordner braucht keinen Profileintrag: Die globale Geste ← (⌘[, auf deutscher Tastatur ⌘Ö) ist im Finder „Zurück“. Nächster Ordner ebenso: globale Geste → (⌘], auf deutscher Tastatur ⌘Ä). ⌘I ohne Prüfung der Auswahl; ohne Auswahl zeigt der Finder die Informationen des aktuellen Ordners (Abweichung vom Issue-Kriterium „ohne Auswahl passiert nichts“). Ausschneiden in zwei Gesten statt einer Befehlskette: erst Kopieren, dann im Zielordner „Objekt hierher bewegen“. Gesto speichert keinen Zustand; schlägt das Einfügen fehl, bleibt die Quelle erhalten, nichts wird gelöscht. Bei Namenskonflikten fragt der Finder vor dem Ersetzen. Titel im Profil auf Englisch.
 - **Zusatzfunktionen:** Ob und wann KI-App-Profile und Liquid Glass kommen
