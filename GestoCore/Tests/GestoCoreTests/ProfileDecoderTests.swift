@@ -1,0 +1,123 @@
+import Foundation
+import Testing
+@testable import GestoCore
+
+/// Loader for the profile JSON files in `ProfileFixtures/`.
+enum ProfileFixtureFiles {
+    static func data(_ name: String) throws -> Data {
+        guard let directory = Bundle.module.url(forResource: "ProfileFixtures", withExtension: nil) else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        return try Data(contentsOf: directory.appendingPathComponent(name))
+    }
+}
+
+@Suite("ProfileDecoder")
+struct ProfileDecoderTests {
+    private let reload = CustomAction(
+        title: "Reload Window",
+        keys: KeyCombination(key: "r", modifiers: [.control, .option, .command])!
+    )
+    private let toggleSidebar = CustomAction(
+        title: "Toggle Sidebar",
+        keys: KeyCombination(key: "b", modifiers: [.command])!
+    )
+
+    @Test func decodesFullProfile() throws {
+        let result = ProfileDecoder.decode(try ProfileFixtureFiles.data("valid_full.json"), source: "valid_full.json")
+        #expect(result.errors.isEmpty)
+        #expect(result.profile == ActionProfile(
+            bundleIdentifier: "com.example.editor",
+            source: "valid_full.json",
+            bindings: ActionBindings([
+                Gesture(.down): .builtIn(.undo),
+                Gesture(.up, .left): .builtIn(.redo),
+                Gesture(.down, .up): .custom(reload),
+                Gesture(.right, .down): .custom(toggleSidebar),
+            ])
+        ))
+    }
+
+    @Test func decodesEmptyBindings() throws {
+        let result = ProfileDecoder.decode(try ProfileFixtureFiles.data("valid_empty_bindings.json"), source: "e.json")
+        #expect(result.errors.isEmpty)
+        #expect(result.profile?.bindings == ActionBindings())
+    }
+
+    @Test func ignoresUnknownKeys() throws {
+        let result = ProfileDecoder.decode(try ProfileFixtureFiles.data("valid_unknown_keys.json"), source: "u.json")
+        #expect(result.errors.isEmpty)
+        #expect(result.profile?.bindings == ActionBindings([Gesture(.left): .builtIn(.back)]))
+    }
+
+    @Test("file-level errors reject the whole file", arguments: [
+        ("invalid_json", ProfileLoadError.Reason.invalidJSON),
+        ("invalid_not_object", .invalidJSON),
+        ("invalid_format_version", .unsupportedFormatVersion),
+        ("invalid_format_version_bool", .unsupportedFormatVersion),
+        ("invalid_missing_bundle_identifier", .missingBundleIdentifier),
+        ("invalid_missing_bindings", .missingBindings),
+    ])
+    func fileLevelErrors(_ name: String, _ reason: ProfileLoadError.Reason) throws {
+        let result = ProfileDecoder.decode(try ProfileFixtureFiles.data("\(name).json"), source: "\(name).json")
+        #expect(result.profile == nil)
+        #expect(result.errors == [ProfileLoadError(source: "\(name).json", reason: reason)])
+    }
+
+    @Test func reportsEveryInvalidEntryAndKeepsValidOnes() throws {
+        let result = ProfileDecoder.decode(try ProfileFixtureFiles.data("invalid_entries.json"), source: "invalid_entries.json")
+        #expect(result.profile?.bindings == ActionBindings([Gesture(.down): .builtIn(.undo)]))
+        let expected: [(Int, ProfileLoadError.Reason)] = [
+            (1, .invalidEntry),
+            (2, .missingField("gesture")),
+            (3, .wrongType(field: "gesture", expected: "an array of direction names")),
+            (4, .emptyGesture),
+            (5, .unknownDirection("upp")),
+            (6, .repeatedDirection(.up)),
+            (7, .gestureTooLong(count: 9, maximum: 8)),
+            (8, .missingAction),
+            (9, .conflictingAction),
+            (10, .wrongType(field: "action", expected: "a string")),
+            (11, .unknownAction("undoo")),
+            (12, .unexpectedTitle),
+            (13, .wrongType(field: "shortcut", expected: "an object")),
+            (14, .missingField("shortcut.key")),
+            (15, .wrongType(field: "shortcut.key", expected: "a string")),
+            (16, .unsupportedKey("F5")),
+            (17, .missingField("shortcut.modifiers")),
+            (18, .wrongType(field: "shortcut.modifiers", expected: "an array of modifier names")),
+            (19, .unknownModifier("cmd")),
+            (20, .missingCommandModifier),
+            (21, .missingTitle),
+            (22, .duplicateGesture(gesture: Gesture(.down), firstEntryIndex: 0)),
+        ]
+        #expect(result.errors.map(\.entryIndex) == expected.map { $0.0 })
+        #expect(result.errors.map(\.reason) == expected.map { $0.1 })
+        #expect(result.errors.allSatisfy { $0.source == "invalid_entries.json" })
+    }
+
+    @Test func trimsBundleIdentifierAndTitle() {
+        let json = Data("""
+        {"formatVersion": 1, "bundleIdentifier": "  com.x  ", "bindings": [
+          {"gesture": ["down"], "title": " Reload ", "shortcut": {"key": "r", "modifiers": ["command"]}}]}
+        """.utf8)
+        let result = ProfileDecoder.decode(json, source: "t.json")
+        #expect(result.profile?.bundleIdentifier == "com.x")
+        #expect(result.profile?.bindings.action(for: Gesture(.down)) == .custom(CustomAction(
+            title: "Reload",
+            keys: KeyCombination(key: "r", modifiers: [.command])!
+        )))
+    }
+
+    @Test func respectsMaximumDirections() {
+        let json = Data(#"{"formatVersion": 1, "bundleIdentifier": "x", "bindings": [{"gesture": ["up","left","down"], "action": "undo"}]}"#.utf8)
+        let result = ProfileDecoder.decode(json, source: "m.json", maximumDirections: 2)
+        #expect(result.errors == [ProfileLoadError(source: "m.json", entryIndex: 0, reason: .gestureTooLong(count: 3, maximum: 2))])
+    }
+
+    @Test func emptyDataIsInvalidJSON() {
+        let result = ProfileDecoder.decode(Data(), source: "empty.json")
+        #expect(result.profile == nil)
+        #expect(result.errors == [ProfileLoadError(source: "empty.json", reason: .invalidJSON)])
+    }
+}
