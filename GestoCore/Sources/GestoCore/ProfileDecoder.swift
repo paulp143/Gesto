@@ -200,7 +200,12 @@ public enum ProfileDecoder {
         }
         guard KeyCombination(key: key, modifiers: modifiers) != nil else { return .missingCommandModifier }
         // Every other shortcut field is valid here, so only the title can still be wrong.
-        return .missingTitle
+        switch fields["title"] {
+        case nil, .string(_)?:
+            return .missingTitle
+        default:
+            return .wrongType(field: "title", expected: "a string")
+        }
     }
 }
 
