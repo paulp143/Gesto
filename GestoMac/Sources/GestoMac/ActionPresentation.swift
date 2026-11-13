@@ -12,4 +12,12 @@ enum ActionPresentation {
         case .openSettings: "Einstellungen öffnen"
         }
     }
+
+    /// Title of a bound action: the German name for built-ins, the profile's title for shortcuts.
+    static func title(for action: BoundAction) -> String {
+        switch action {
+        case .builtIn(let builtIn): title(for: builtIn)
+        case .custom(let custom): custom.title
+        }
+    }
 }

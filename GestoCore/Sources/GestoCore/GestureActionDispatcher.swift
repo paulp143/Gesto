@@ -3,7 +3,8 @@
 @MainActor
 public final class GestureActionDispatcher {
     /// Current bindings and switches. The platform layer updates `disabledActions` when the
-    /// settings change; reads on the hot path are plain property reads.
+    /// settings change, and `ProfileSwitcher` replaces `bindings` when the active app changes;
+    /// reads on the hot path are plain property reads.
     public var resolver: ActionResolver
     private let performer: any GestureActionPerformer
 

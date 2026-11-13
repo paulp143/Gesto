@@ -6,7 +6,7 @@
 
 System-wide mouse gestures for macOS. Draw a gesture with your mouse and trigger an action in any app, without the keyboard.
 
-> **Status:** Early development. The core and a first macOS app work: you can draw gestures with the right mouse button and trigger the global core actions. App profiles, the app menu, and the help bar are not built yet.
+> **Status:** Early development. The core and a first macOS app work: you can draw gestures with the right mouse button and trigger the global core actions. The first app profile (VS Code) ships with the app; the app menu and the help bar are not built yet.
 
 ## Features
 
@@ -17,11 +17,11 @@ Available now:
 - Live feedback while drawing: a trail follows the pointer, and a small HUD at the bottom of the screen shows the recognized directions as arrows plus the bound action
 - Menu-bar app with a settings window (General, Gestures, Permissions), launch at login, and a pause switch
 - Shortcuts resolved for the current keyboard layout (e.g. German QWERTZ)
+- App profiles as JSON files: the profile of the frontmost app adds or overrides gestures (first profile: VS Code, see below)
 - Low resource usage as a top priority
 
 Planned:
 
-- App-specific profiles defined as JSON files, so new apps can be added without changing the code
 - App menu with 8 customizable slots (8 directions)
 - Shortcut help bar when Gesto is activated
 
@@ -46,10 +46,11 @@ Gesto/
 ├── GestoCore/        # Platform-independent core: gesture recognition, action mapping, profiles
 ├── GestoMac/         # macOS app: event tap, keyboard shortcuts, permissions, UI
 │   └── project.yml   # XcodeGen spec, source of truth for the Xcode project
+├── Profiles/         # App profiles as JSON files, copied into the app bundle (VS Code so far)
 └── gesto_features.md # Product scope, gesture list, order of work
 ```
 
-Core tests and fixtures (recorded mouse paths) live in `GestoCore/Tests/`. App profiles as JSON files are planned but not added yet.
+Core tests and fixtures (recorded mouse paths, profile files) live in `GestoCore/Tests/`.
 
 `GestoCore` has no dependency on AppKit or other Apple UI frameworks. This keeps it testable from the command line and reusable for a future Windows version.
 
@@ -121,6 +122,61 @@ Debug builds of the app have a "Mausbahnen aufzeichnen" toggle in the menu-bar m
 - Gesto stores nothing automatically and does not clean up exported files; delete the ones you do not need.
 - `expected` and `expectedAction` are filled from the recognizer. If it misrecognized the stroke, correct them by hand.
 - To use a recording, copy the file to `GestoCore/Tests/GestoCoreTests/Fixtures/`, add its name to `Fixtures.names` in `FixtureTests.swift` and run `swift test`.
+
+## App profiles
+
+A profile is one JSON file per app in `Profiles/`. When an app becomes active, Gesto uses its profile; otherwise the global gestures apply.
+
+- **Matching:** by bundle identifier, case-insensitive.
+- **Overlay:** a profile entry replaces only its own gesture. All other global gestures keep working.
+- **Actions:** either a known action name (`back`, `undo`, `redo`, `closeWindow`, `openSettings`) or a custom shortcut with a title. Custom shortcuts need a key from `a–z`, `0–9` or one of `- = [ ] \ ; ' , . /` or a backtick (`` ` ``), plus `command` or `control` as a modifier.
+- **Errors:** a broken entry is skipped, a broken file is ignored. Both are logged under the category `profile` in Console.app (subsystem `com.paulp143.gesto`). The app keeps running.
+- **Duplicates:** if two files name the same bundle identifier, the first file in name order wins.
+
+```json
+{
+  "formatVersion": 1,
+  "bundleIdentifier": "com.example.editor",
+  "bindings": [
+    { "gesture": ["down"], "action": "undo" },
+    { "gesture": ["down", "up"], "title": "Reload Window",
+      "shortcut": { "key": "r", "modifiers": ["control", "option", "command"] } }
+  ]
+}
+```
+
+Gestures are lists of `up`, `down`, `left`, `right` without two equal neighbors, at most 8 directions. The format is documented in `GestoCore/Sources/GestoCore/ProfileDecoder.swift`.
+
+### VS Code
+
+`Profiles/com.microsoft.VSCode.json` adds six gestures in VS Code. ← (Go Back) replaces the global ← (Back). The other global gestures keep working.
+
+| Gesture | HUD title | Shortcut | VS Code command |
+|---|---|---|---|
+| ↓↑ | Reload Window | ⌃⌥⌘R | `workbench.action.reloadWindow` |
+| ←→ | Close Tab | ⌘W | Close Editor (default, no setup) |
+| →↓ | Run in Terminal | ⌃⌥⌘T | `workbench.action.terminal.runSelectedText` |
+| →↑ | Duplicate Workspace | ⌃⌥⌘D | `workbench.action.duplicateWorkspaceInNewWindow` |
+| ←↓ | New File | ⌃⌥⌘N | `workbench.action.files.newUntitledFile` |
+| ← | Go Back | ⌃- | `workbench.action.navigateBack` (default, no setup) |
+
+**Setup:** Three of these commands have no default shortcut in VS Code: Reload Window, Run in Terminal and Duplicate Workspace. New File does have ⌘N, but Gesto sends ⌃⌥⌘N so that the file type can be set with `languageId`. Run "Preferences: Open Keyboard Shortcuts (JSON)" in VS Code and add these entries to the array. Without them, ↓↑, →↓, →↑ and ←↓ do nothing.
+
+```json
+[
+  { "key": "ctrl+alt+cmd+r", "command": "workbench.action.reloadWindow" },
+  { "key": "ctrl+alt+cmd+t", "command": "workbench.action.terminal.runSelectedText", "when": "editorTextFocus && editorHasSelection" },
+  { "key": "ctrl+alt+cmd+d", "command": "workbench.action.duplicateWorkspaceInNewWindow" },
+  { "key": "ctrl+alt+cmd+n", "command": "workbench.action.files.newUntitledFile", "args": { "languageId": "plaintext" } }
+]
+```
+
+- **Go Back:** replaces the global ← (⌘[), which is "Outdent Line" in VS Code and would change your code. ⌃- is VS Code's default shortcut for navigating back through the cursor history. The "Zurück" switch in the settings does not apply to Go Back in VS Code, and the Gestures tab in the settings still lists the global ← (⌘[).
+- **Close Tab:** sends ⌘W. VS Code closes the active editor and asks before discarding unsaved changes. The global ↓→ (close window, also ⌘W) stays active. The "Fenster schließen" switch in the settings does not turn off Close Tab.
+- **Run in Terminal:** runs the selected editor text as shell commands in the active terminal, immediately, with your user's rights and **without a confirmation from Gesto**, exactly like the VS Code command. It only fires while the editor has focus and text is selected. Check the selection first: →↓ is the mirror image of ↓→ (close window), so a mix-up runs the selected text, and text from untrusted sources (a cloned README, a pasted snippet) can contain harmful commands. There is no undo. To turn the gesture off, remove the `ctrl+alt+cmd+t` entry from your keybindings.
+- **Duplicate Workspace:** opens a new window with the same folders.
+- **New File:** opens an untitled file. To choose the file type, change `languageId` in the keybindings entry (for example `markdown` or `python`). The default is `plaintext`. Gesto has no picker for this.
+- VS Code Insiders (`com.microsoft.VSCodeInsiders`) has no profile. The ⌃⌥⌘ shortcuts are not known to clash with macOS or VS Code defaults, but ⌃⌘D is "Look Up" in macOS, so check ⌃⌥⌘D and your own hotkey tools for clashes.
 
 ## Permissions
 
