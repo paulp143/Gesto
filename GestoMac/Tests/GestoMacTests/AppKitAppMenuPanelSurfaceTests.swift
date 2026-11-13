@@ -1,0 +1,108 @@
+import AppKit
+import GestoCore
+import Testing
+
+@MainActor
+@Suite("AppKit app menu panel surface")
+struct AppKitAppMenuPanelSurfaceTests {
+    init() {
+        // The test bundle has no host app; AppKit views need an application object.
+        _ = NSApplication.shared
+    }
+
+    private let center = GesturePoint(x: 600, y: 400, timestamp: 0)
+    private let safari = LauncherApp(bundleIdentifier: "com.apple.Safari", name: "Safari")!
+    private let mail = LauncherApp(bundleIdentifier: "com.apple.mail", name: "Mail")!
+
+    /// An icon cache that loads a distinct 1×1 image per known identifier; "gone" cannot be found.
+    private func cache() -> LauncherIconCache {
+        LauncherIconCache(
+            loadIcon: { $0 == "gone" ? nil : NSImage(size: NSSize(width: 1, height: 1)) },
+            fallbackIcon: { NSImage(size: NSSize(width: 2, height: 2)) }
+        )
+    }
+
+    @Test func createsNothingBeforeTheFirstShow() {
+        #expect(AppKitAppMenuPanelSurface(icons: cache()).panel == nil)
+    }
+
+    @Test func hidingWhileIdleIsSafe() {
+        let surface = AppKitAppMenuPanelSurface(icons: cache())
+        surface.hide()
+        #expect(surface.panel == nil)
+    }
+
+    @Test func showCreatesAClickThroughPanelOfTheRingSize() throws {
+        let surface = AppKitAppMenuPanelSurface(icons: cache())
+        surface.show(MenuSlots([.up: safari]), at: center)
+        let panel = try #require(surface.panel)
+        #expect(panel.ignoresMouseEvents)
+        #expect(panel.animationBehavior == .none)
+        #expect(!panel.canBecomeKey)
+        #expect(panel.frame.size == CGSize(width: 224, height: 224))
+        #expect(abs(panel.frame.midX - 600) <= 1)
+        surface.hide()
+        #expect(!panel.isVisible)
+    }
+
+    @Test func theSamePanelIsReusedAcrossShows() throws {
+        let surface = AppKitAppMenuPanelSurface(icons: cache())
+        surface.show(MenuSlots([.up: safari]), at: center)
+        let first = try #require(surface.panel)
+        surface.hide()
+        surface.show(MenuSlots([.up: safari]), at: center)
+        #expect(surface.panel === first)
+        surface.hide()
+    }
+
+    @Test func emptySlotsAreHiddenAndOccupiedOnesVisible() {
+        let surface = AppKitAppMenuPanelSurface(icons: cache())
+        surface.show(MenuSlots([.up: safari, .left: mail]), at: center)
+        for direction in MenuDirection.allCases {
+            let view = surface.iconViews[direction.slotIndex]
+            let occupied = direction == .up || direction == .left
+            #expect(view.isHidden == !occupied, "\(direction)")
+            #expect((view.image != nil) == occupied, "\(direction)")
+        }
+        surface.hide()
+    }
+
+    @Test func iconViewsSitAtTheLayoutFrames() {
+        let surface = AppKitAppMenuPanelSurface(icons: cache())
+        surface.show(MenuSlots([.up: safari]), at: center)
+        for direction in MenuDirection.allCases {
+            #expect(surface.iconViews[direction.slotIndex].frame == AppMenuPanelLayout.iconFrame(for: direction))
+        }
+        surface.hide()
+    }
+
+    @Test func anUnavailableAppIsDrawnDimmed() {
+        let gone = LauncherApp(bundleIdentifier: "gone", name: "Gone")!
+        let surface = AppKitAppMenuPanelSurface(icons: cache())
+        surface.show(MenuSlots([.up: safari, .down: gone]), at: center)
+        #expect(surface.iconViews[MenuDirection.up.slotIndex].alphaValue == 1)
+        #expect(surface.iconViews[MenuDirection.down.slotIndex].alphaValue == AppKitAppMenuPanelSurface.unavailableAlpha)
+        surface.hide()
+    }
+
+    @Test func unchangedAppsAreNotRedrawnAndChangedAppsAre() {
+        let surface = AppKitAppMenuPanelSurface(icons: cache())
+        let apps = MenuSlots([.up: safari])
+        surface.show(apps, at: center)
+        surface.hide()
+        surface.show(apps, at: center)
+        #expect(surface.iconUpdateCount == 1)
+        surface.show(MenuSlots([.up: mail]), at: center)
+        #expect(surface.iconUpdateCount == 2)
+        surface.hide()
+    }
+
+    @Test func centerWithoutAScreenIsTheAnchorAndOtherwiseOnTheScreen() {
+        let result = AppKitAppMenuPanelSurface.center(for: center)
+        if NSScreen.screens.isEmpty {
+            #expect(result == center)
+        } else {
+            #expect(result.timestamp == center.timestamp)
+        }
+    }
+}

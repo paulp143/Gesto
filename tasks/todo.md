@@ -13,7 +13,7 @@ Branch `feat/23-25-app-menu`, PR nach `feat/21-app-menu`. Vor dem ersten Commit:
 - [x] Task M3: `LauncherIconCache`
 - [x] Task M4: `OverlayGeometry.menuCenter` und `AppMenuPanelLayout`
 - [x] Task M5: `AppMenuPresenter`, `AppMenuPanelController`, Test-Doubles
-- [ ] Task M6: `AppKitAppMenuPanelSurface`
+- [x] Task M6: `AppKitAppMenuPanelSurface`
 - [ ] Task M7: Umschalten im Event-Tap und `AppDelegate`
 - [ ] Task M8: `SettingsModel`-API
 - [ ] Task M9a: `AppMenuSettingsPane`
