@@ -33,23 +33,3 @@ final class RecordingMenuPanelSurface: MenuPanelSurface {
         calls.append(.hide)
     }
 }
-
-/// Records the system functions it is asked to perform.
-@MainActor
-final class RecordingSystemFunctionPerformer: SystemFunctionPerformer {
-    private(set) var performed: [SystemFunction] = []
-
-    func perform(_ function: SystemFunction) {
-        performed.append(function)
-    }
-}
-
-/// Records the bound actions it is asked to perform.
-@MainActor
-final class RecordingShortcutPerformer: GestureActionPerformer {
-    private(set) var performed: [BoundAction] = []
-
-    func perform(_ action: BoundAction) {
-        performed.append(action)
-    }
-}
