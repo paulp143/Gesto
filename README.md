@@ -6,7 +6,7 @@
 
 System-wide mouse gestures for macOS. Draw a gesture with your mouse and trigger an action in any app, without the keyboard.
 
-> **Status:** Early development. The core and a first macOS app work: you can draw gestures with the right mouse button and trigger the global core actions. App profiles for VS Code and Finder ship with the app, and so does an app menu with eight slots (↓); the help bar is not built yet.
+> **Status:** Early development. The core and a first macOS app work: you can draw gestures with the right mouse button and trigger the global core actions. App profiles for VS Code and Finder ship with the app, and so does an app menu that launches your favorite apps (↓); the help bar is not built yet.
 
 ## Features
 
@@ -14,9 +14,9 @@ Available now:
 
 - Four-direction gesture recognition with fixed angle sectors and a minimum stroke length
 - Global core actions: back, forward, undo, redo, close window, open settings, open app menu (each can be switched off individually)
-- App menu: ↓ opens a menu with eight slots and submenus (File, Edit, View, System); a right-drag in one of eight directions picks an entry, including volume, brightness and Mission Control (see below)
+- App menu: ↓ opens a ring of up to eight app icons at the pointer; click an icon to start or activate that app. You choose the apps in the settings (see below)
 - Live feedback while drawing: a trail follows the pointer, and a small HUD at the bottom of the screen shows the recognized directions as arrows plus the bound action
-- Menu-bar app with a settings window (General, Gestures, Permissions), launch at login, and a pause switch
+- Menu-bar app with a settings window (General, Gestures, App menu, Permissions), launch at login, and a pause switch
 - Shortcuts resolved for the current keyboard layout (e.g. German QWERTZ)
 - App profiles as JSON files: the profile of the frontmost app adds or overrides gestures (VS Code and Finder so far, see below)
 - Low resource usage as a top priority
@@ -47,7 +47,6 @@ Gesto/
 ├── GestoMac/         # macOS app: event tap, keyboard shortcuts, permissions, UI
 │   └── project.yml   # XcodeGen spec, source of truth for the Xcode project
 ├── Profiles/         # App profiles as JSON files, copied into the app bundle (VS Code and Finder so far)
-├── Menus/            # Default app menu layout (default.json), copied into the app bundle
 └── gesto_features.md # Product scope, gesture list, order of work
 ```
 
@@ -204,61 +203,20 @@ No setup is needed: all three are Finder's default shortcuts. The gestures act o
 
 ## App menu
 
-Draw **↓** (down) to open the menu at the pointer. The next **right-button drag** picks a slot by its direction, measured from the point where you press the button; the slot under the pointer is highlighted while you drag. Release to run the entry, or to open its submenu. Releasing on an empty slot keeps the menu open.
+Draw **↓** (down) to open the menu at the pointer. It shows up to eight app icons on a ring, one per direction (↑ ↗ → ↘ ↓ ↙ ← ↖). **Click an icon** with the left mouse button to start that app, or to bring it to the front if it is already running. Clicking an empty slot, the middle of the ring or anywhere outside it only closes the menu.
 
-The menu closes when you press **Escape**, click with another mouse button, release the right button without having dragged (a plain right-click), or switch to another app. Escape and other clicks are swallowed while the menu is open, so the app below never sees them. Escape together with ⌘, ⌥ or ⌃ (for example ⌥⌘⎋, Force Quit) always passes through.
+The menu also closes when you press **Escape**, click with another mouse button (including a right-click), or switch to another app. Escape and the closing click are swallowed while the menu is open, so the app below never sees them. Escape together with ⌘, ⌥ or ⌃ (for example ⌥⌘⎋, Force Quit) always passes through. Near a screen edge the ring is moved so that it stays fully on screen.
 
-The default layout (`Menus/default.json`, bundled with the app):
+### Choosing the apps
 
-| Direction | Group | Entries |
-|---|---|---|
-| ↑ | File | ↑ New Window (⌘N), ↓ Save (⌘S) |
-| → | Edit | ↑ Copy (⌘C), ↓ Paste (⌘V), ← Cut (⌘X), → Select All (⌘A), ↖ Undo, ↗ Redo, ↘ Find (⌘F) |
-| ↓ | View | ↑ Toggle Full Screen (⌃⌘F) |
-| ← | System | ↑ Volume Up, ↓ Volume Down, ← Mute, ↗ Brighter, ↘ Darker, → Mission Control |
+Open the settings (Gesto menu-bar icon) and go to the **App-Menü** tab. Every direction has a row with a button to choose an app (a file dialog for `.app` bundles) and a button to remove it. The choice is stored right away. With no app chosen, ↓ does not open a menu. The switch "App-Menü öffnen" in the Gestures tab turns the menu off completely, and a profile can bind ↓ to something else.
 
-The diagonal slots of the first level are empty. Entries in submenus are sent as keyboard shortcuts to the frontmost app, like gestures. The menu has no delete or quit entries.
+- Gesto stores only the bundle identifier and the name of each app, in its settings on your Mac. It resolves the app by its bundle identifier when you click, so an app that was moved or updated still starts.
+- An app that is no longer installed is shown dimmed ("nicht gefunden"). Clicking it logs a warning and plays the system beep.
+- The icons are loaded when you change the apps and when Gesto starts, never while you move the mouse. The ring has no hover highlight, so Gesto does not need to watch mouse movement.
+- Problems are reported in the log, with bundle identifiers marked private. To read them: `log show --predicate 'subsystem == "com.paulp143.gesto" AND category == "menu"' --last 5m`.
 
-The directions come from `MenuDirectionClassifier` in `GestoCore`: eight 45° sectors with a ±5° ambiguity band at each boundary (in the band the previous slot is kept) and a minimum length of 20 pt.
-
-### Your own menu
-
-Put a `menu.json` into `~/Library/Application Support/Gesto/` to replace the default menu completely. Gesto never creates or changes this file and reads it once at launch, so restart Gesto after editing it. The file must be a regular file of at most 256 KB; anything else is ignored and the default menu is used.
-
-> **Only use a `menu.json` you wrote or read yourself.** An entry can send any keyboard shortcut to the frontmost app, for example ⌘Q, so a menu file from someone else can trigger actions you did not intend.
-
-```json
-{
-  "formatVersion": 1,
-  "slots": [
-    { "direction": "up", "title": "Edit", "submenu": [
-      { "direction": "up", "title": "Copy", "shortcut": { "key": "c", "modifiers": ["command"] } },
-      { "direction": "down", "action": "undo" }
-    ] },
-    { "direction": "right", "action": "volumeUp" }
-  ]
-}
-```
-
-- `formatVersion` is `1`. `slots` is an array of entries; other top-level keys are ignored.
-- Each entry has a `direction` (`up`, `upRight`, `right`, `downRight`, `down`, `downLeft`, `left`, `upLeft`) and exactly one of:
-  - `action`: `back`, `forward`, `undo`, `redo`, `closeWindow`, `openSettings`, or a system function (`volumeUp`, `volumeDown`, `toggleMute`, `brightnessUp`, `brightnessDown`, `missionControl`). `openAppMenu` is not allowed. `title` is optional (Gesto shows a German name otherwise).
-  - `shortcut`: a custom shortcut with the same rules as in app profiles (`command` or `control` required). `title` is required.
-  - `submenu`: an array of entries (no further submenus). `title` is required.
-- Directions you leave out are gaps. At most one entry per direction: for a repeated direction the first entry wins.
-- A broken entry becomes a gap and the rest of the file is used. A broken file (invalid JSON, wrong `formatVersion`, no `slots`, no valid entry) is ignored and Gesto falls back to the default menu.
-- Problems are reported in the log, with file names only. To read them: `log show --predicate 'subsystem == "com.paulp143.gesto" AND category == "menu"' --last 5m`.
-- The menu entries ignore the per-gesture switches in the settings. Only the switch "App-Menü öffnen" turns the menu itself off.
-
-### System functions
-
-Volume and brightness do not use the same mechanism, so they behave differently:
-
-| Function | How Gesto triggers it | Limits |
-|---|---|---|
-| Volume up, down, mute | Simulated media keys. macOS shows its own volume HUD. | Acts on the current output device. Devices without software volume (some HDMI and USB audio interfaces) show "not available". One step is 1/16. |
-| Brightness up, down | Simulated media keys. macOS shows its own brightness HUD. | Only the built-in display and Apple displays react. Third-party external monitors (DDC) do not change. One step is 1/16. |
-| Mission Control | Opens the Mission Control app (`/System/Applications/Mission Control.app`). | None. |
+Clicks are matched against the same ring geometry (`AppMenuRing` in `GestoCore`) that the panel draws, and the eight sectors come from `MenuDirectionClassifier`: 45° each, clicks closer than 28 pt to the centre or farther than 112 pt hit nothing.
 
 ## Permissions
 
