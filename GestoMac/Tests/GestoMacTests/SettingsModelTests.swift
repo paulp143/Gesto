@@ -130,9 +130,9 @@ struct SettingsModelTests {
 /// Records performed actions instead of sending shortcuts.
 @MainActor
 private final class RecordingActionPerformer: GestureActionPerformer {
-    private(set) var performed: [GestureAction] = []
+    private(set) var performed: [BoundAction] = []
 
-    func perform(_ action: GestureAction) {
+    func perform(_ action: BoundAction) {
         performed.append(action)
     }
 }
@@ -166,7 +166,7 @@ struct SettingsDispatcherWiringTests {
         dispatcher.dispatch(Gesture(.up, .left))
         model.setAction(.undo, enabled: true)
         dispatcher.dispatch(Gesture(.up, .left))
-        #expect(performer.performed == [.undo, .undo])
+        #expect(performer.performed == [.builtIn(.undo), .builtIn(.undo)])
     }
 
     @Test("pausing gestures leaves the switches untouched")
