@@ -1,688 +1,352 @@
-# Plan: Finder-Profil (Phase 3, Issues #16–#20)
+# Plan: Globale Vorwärts-Geste → (Gegenstück zu ←)
 
-Branch: `feat/16-20-finder-profile`, neu von aktuellem `main`. `main` enthält #63, #64 und #65 (Profil-Mechanismus und VS-Code-Profil), geprüft mit `git merge-base --is-ancestor 134ec04 origin/main`.
-
-```bash
-cd /Users/paul/projects/Gesto && git fetch -q origin && git checkout main && git pull -q --ff-only && git checkout -b feat/16-20-finder-profile
-```
-
-Die lokale Änderung an `GestoMac/Gesto.xcodeproj/xcshareddata/xcschemes/Gesto.xcscheme` wandert beim Checkout mit. Sie gehört nicht zu diesem Feature: **nie stagen**. `GestoMac/Signing.xcconfig` nie committen. Nie `git add -A` oder `git add .`, Dateien einzeln adden.
-Vor dem ersten Commit: `git config user.email` muss `283554802+paulp143@users.noreply.github.com` sein.
-Commit-Trailer: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` (oder das jeweils aktive Modell laut System-Hinweis).
+Branch: bleibt `feat/16-20-finder-profile` (Entscheidung des Nutzers, kein neuer Branch). Die Arbeit liegt als eigene Commits über der Finder-Arbeit. Vor dem ersten Commit: `git config user.email` muss `283554802+paulp143@users.noreply.github.com` sein. `GestoMac/Signing.xcconfig` nie committen, nie `git add -A`, Dateien einzeln adden. `Gesto.xcscheme` nie stagen (xcodegen schreibt sie um).
+Commit-Trailer: `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>` (oder das jeweils aktive Modell laut System-Hinweis).
 
 ## Ziel
 
-Zweites App-Profil ausliefern: Finder (`com.apple.finder`). Nur Daten (`Profiles/com.apple.finder.json`), Tests und Doku. **Kein neuer Swift-Code in `GestoCore` oder in den App-Quellen.**
+Neue globale Aktion `forward` auf der Geste → (`Gesture(.right)`), das Gegenstück zu `back` auf ←.
 
-- **#17:** Profildatei mit Bundle-ID `com.apple.finder`. Wird bei aktivem Finder geladen, alle globalen Gesten bleiben verfügbar (das Profil überschreibt keine).
-- **#18 Vorheriger Ordner:** kein Profileintrag. Die globale Geste ← (eingebautes `back`, ⌘[ mit Rückfall ⌘Ö auf deutscher Tastatur, `GestoMac/Sources/GestoMac/ActionShortcut.swift:22-28`) ist im Finder schon „Zurück“. Nur dokumentiert.
-- **#19 Info:** ↓↑ sendet ⌘I, ohne Prüfung der Auswahl. Abweichung vom Issue-Kriterium („ohne Auswahl passiert nichts“): Ohne Auswahl zeigt der Finder die Informationen des aktuellen Ordners. Dokumentiert.
-- **#20 Ausschneiden:** zwei Gesten statt Befehlskette. ←↓ „Copy“ (⌘C), dann im Zielordner →↓ „Move Item Here“ (⌥⌘V). Gesto speichert keinen Zustand zwischen den Gesten und löscht nichts.
+- Kürzel ⌘]. Auf deutscher Tastatur erwarten Finder und Safari ⌘Ä: Gesto probiert „]“, dann „ä“ (Muster von `back`: „[“, dann „ö“). Rückfall: US-Tastencode `kVK_ANSI_RightBracket` (30).
+- Titel in den Einstellungen und im HUD: „Vorwärts“. Einzeln abschaltbar im Tab „Gesten“ wie „Zurück“, Standard an (Issue #53).
+- **VS-Code-Profil überschreibt → mit „Go Forward“ ⌃⇧-** (`workbench.action.navigateForward`, VS-Code-Standard, keine Einrichtung nötig). Grund: ⌘] ist in VS Code „Zeile einrücken“ und würde Code ändern (Spiegel des ←-Overrides „Go Back“ ⌃-).
+- Das Finder-Profil bleibt unverändert und erbt das globale →.
 
 ## Nutzerentscheidungen (fest, 2026-11-13)
 
-| Geste | Titel (HUD) | Kürzel | Finder-Menü |
-|---|---|---|---|
-| ↓↑ | Get Info | ⌘I | File > Get Info |
-| ←↓ | Copy | ⌘C | Edit > Copy |
-| →↓ | Move Item Here | ⌥⌘V | Edit > Move Item Here (mit ⌥) |
-| ← | (global) Zurück | ⌘[ / ⌘Ö | Go > Back, **kein Profileintrag** |
-
-Gleiche Gestenplätze wie im VS-Code-Profil. Englische Titel nach Finder-Menü.
+- Global + VS-Code-Override (nicht nur Finder, nicht ohne Override).
+- Arbeit auf dem bestehenden Branch.
+- Es gibt kein GitHub-Issue dafür. In der Doku wird keine Issue-Nummer genannt.
 
 ## Architekturentscheidungen
 
-- **D1 Reines Datenprofil.** Alles, was der Finder braucht (eigene ⌘- und ⌥⌘-Kürzel, Overlay, Zuordnung per Bundle-ID), existiert schon und wird vom VS-Code-Profil genutzt. ⌥⌘V ist gültig, weil ⌘ enthalten ist (`GestoCore/Sources/GestoCore/KeyCombination.swift:39-43`). Der Hot Path bleibt ein Dictionary-Lookup (`ActionResolver.swift:47-53`).
-- **D2 Kein Eintrag für ←.** Ein eigenes Kürzel ⌘[ hätte den ⌘Ö-Rückfall nicht. Auf deutschem Layout würde der US-Keycode gesendet, also ⌘Ü. Ein Eintrag `"action": "back"` wäre redundant (Overlay behält die globale Geste).
-- **D3 Finder-Tests im Mac-Target** nach dem Muster von `VSCodeProfileTests.swift` und `VSCodeProfileBehaviorTests.swift`. Sie laden die Profile über `BundleProfileStorage` wie die App.
-- **D4 README-Abschnittsleser reparieren.** `ShippedProfileConsistencyTests.vsCodeReadmeSection()` liest bis zur nächsten `\n## ` (`ShippedProfileConsistencyTests.swift:14-20`). Ein `### Finder` nach `### VS Code` würde mitgelesen, und `rows == 6` schlüge fehl. Neuer generischer Helper `readmeSection(named:)` endet bei der jeweils ersten `\n## ` oder `\n### `. Verworfen: Finder vor VS Code setzen (versteckt das Problem) oder ein festes Endmarker-Heading.
-- **D5 Gemeinsamer Katalog-Loader** `ShippedProfilesTests.loadCatalog()`. `VSCodeProfileTests.loadCatalog()` bleibt unverändert, damit bestehende Tests unangetastet bleiben.
-- **D6 README ist auf Englisch** (entgegen der Angabe in CLAUDE.md, die Datei ist faktisch Englisch, `README.md:126-179`). Neuer Abschnitt auf Englisch im Stil von `### VS Code`. `gesto_features.md` auf Deutsch.
-- **D7 Unverändert bleibt** `VSCodeProfileBehaviorTests.leavingVSCodeRestoresBackAndComingBackReappliesTheProfile` (aktiviert `com.apple.finder` als „andere App“). Er bleibt grün, weil `activate` beim Wechsel von vscode zu finder `true` liefert (`ProfileSwitcher.swift:24-35`) und ← im Finder `.builtIn(.back)` bleibt.
-- **D8 Keine UI-Änderung.** Der Tab „Gesten“ zeigt nur globale und geplante Gesten (`GestureOverview.swift:57-79`). `PlannedAction.catalog` (geplantes globales „copy“, `PlannedAction.swift:19`) bleibt unverändert.
-
-## Befehle
-
-- **Core:** `cd /Users/paul/projects/Gesto/GestoCore && swift build && swift test`
-- **Mac (alle):** `cd /Users/paul/projects/Gesto/GestoMac && xcodegen generate && xcodebuild -project Gesto.xcodeproj -scheme Gesto -configuration Debug -destination 'platform=macOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO test 2>&1 | grep -E "Test run with|TEST (SUCCEEDED|FAILED)|✘|: error:|swift.*: warning:"`
-- **Mac gefiltert:** gleicher Befehl, mit `-only-testing:GestoMacTests/<SuiteTypeName>` (mehrfach möglich) direkt vor `test`.
-- **Release ohne Warnungen:** `cd /Users/paul/projects/Gesto/GestoMac && xcodebuild -project Gesto.xcodeproj -scheme Gesto -configuration Release -destination 'platform=macOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build 2>&1 | grep -E "warning:|error:|BUILD" | grep -v appintents`
-
-`xcodegen generate` überschreibt auch `Gesto.xcscheme`; das bleibt ungestaged. `project.pbxproj` ist versioniert. Nach neuen Testdateien immer `xcodegen generate` ausführen und `project.pbxproj` mitcommitten. Neue Testdateien werden über den Ordnerpfad `Tests/GestoMacTests` aufgenommen (`project.yml:53-54`), die neue JSON-Datei über die Ordnerreferenz `../Profiles` (keine pbxproj-Änderung nötig).
-
-Baseline vor Beginn: Core 293 Tests, Mac 215 Tests, alle grün.
-
----
-
-### Task 1: README-Abschnittsleser auf Unterabschnitte begrenzen (Refactor, grün bleibt grün)
-
-- **Zweck & Ziel:** Der Konsistenztest liest einen README-Profilabschnitt nur noch bis zum nächsten `###`, damit ein folgender `### Finder` den VS-Code-Test nicht bricht.
-- **Betroffene Dateien:**
-  - Ändern: `GestoMac/Tests/GestoMacTests/ShippedProfilesTests.swift`
-  - Ändern: `GestoMac/Tests/GestoMacTests/ShippedProfileConsistencyTests.swift`
-- **Imports & Abhängigkeiten:** unverändert (`Foundation`, `GestoCore`, `Testing`).
-- **Exakte Schnittstellen:**
-  - In `ShippedProfilesTests` (nach `profilesDirectory`, vor dem ersten `@Test`) einfügen:
-    ```swift
-    /// Shipped profiles loaded like the app does at launch.
-    static func loadCatalog() -> ProfileCatalog {
-        let files = BundleProfileStorage(directory: profilesDirectory).loadProfileFiles()
-        return ProfileCatalog.load(files, global: .globalDefaults).catalog
-    }
-    ```
-  - In `ShippedProfileConsistencyTests`:
-    ```swift
-    private static func readmeSection(named name: String) throws -> String
-    private static func shippedBindings(for bundleIdentifier: String) throws -> ActionBindings
-    private static func checkReadmeTable(_ section: String, against bindings: ActionBindings) throws -> Int
-    ```
-- **Schritt-für-Schritt-Implementierungslogik:**
-  1. Type-Doc der Suite ersetzen durch:
-     `/// Ties the README sections of the shipped profiles ("VS Code", "Finder") and the project spec to the shipped profiles, so the documentation cannot drift from the data and a profile cannot silently drop out of the app.`
-  2. `vsCodeReadmeSection()` samt Doc-Kommentar ersetzen durch:
-     ```swift
-     /// Text of README.md between "### <name>" and the next heading ("## " or "### "), so a
-     /// following profile subsection is never read as part of this one.
-     private static func readmeSection(named name: String) throws -> String {
-         let readme = try String(contentsOf: repositoryRoot.appendingPathComponent("README.md"), encoding: .utf8)
-         let start = try #require(readme.range(of: "### \(name)\n"))
-         let rest = readme[start.upperBound...]
-         let end = ["\n## ", "\n### "].compactMap { rest.range(of: $0)?.lowerBound }.min() ?? rest.endIndex
-         return String(rest[..<end])
-     }
-     ```
-  3. `gesture(fromArrows:)` unverändert lassen.
-  4. `shippedBindings()` ersetzen durch:
-     ```swift
-     private static func shippedBindings(for bundleIdentifier: String) throws -> ActionBindings {
-         try #require(ShippedProfilesTests.loadCatalog().profile(forBundleIdentifier: bundleIdentifier)).bindings
-     }
-     ```
-  5. Neuen Helper direkt danach einfügen. Der Schleifenkörper wird **unverändert** aus `readmeTableMatchesTheShippedProfile` übernommen:
-     ```swift
-     /// Checks every README table row that starts with arrows against `bindings` (title and
-     /// shortcut) and returns the number of checked rows.
-     private static func checkReadmeTable(_ section: String, against bindings: ActionBindings) throws -> Int {
-         var rows = 0
-         for line in section.split(separator: "\n") where line.hasPrefix("|") {
-             let cells = line.split(separator: "|", omittingEmptySubsequences: false)
-                 .map { $0.trimmingCharacters(in: .whitespaces) }
-                 .filter { !$0.isEmpty }
-             guard cells.count >= 3, let gesture = gesture(fromArrows: cells[0]) else { continue }
-             rows += 1
-             let action = try #require(bindings.action(for: gesture), "README row \(cells[0]) has no binding")
-             guard case .custom(let custom) = action else {
-                 Issue.record("README row \(cells[0]) is not a custom action")
-                 continue
-             }
-             #expect(custom.title == cells[1], "title of \(cells[0])")
-             let shortcut = try #require(ActionShortcut.shortcut(for: action))
-             #expect(shortcut.displayText == cells[2], "shortcut of \(cells[0])")
-         }
-         return rows
-     }
-     ```
-  6. `readmeTableMatchesTheShippedProfile` wird zu:
-     ```swift
-     @Test func readmeTableMatchesTheShippedProfile() throws {
-         let section = try Self.readmeSection(named: "VS Code")
-         let bindings = try Self.shippedBindings(for: VSCodeProfileTests.bundleIdentifier)
-         let rows = try Self.checkReadmeTable(section, against: bindings)
-         #expect(rows == bindings.actions.count, "README lists \(rows) rows for \(bindings.actions.count) bindings")
-         #expect(rows == 6)
-     }
-     ```
-  7. In `readmeKeybindingsSnippetCoversTheCustomChords` nur zwei Zeilen ändern: `let section = try Self.vsCodeReadmeSection()` → `let section = try Self.readmeSection(named: "VS Code")` und `let bindings = try Self.shippedBindings()` → `let bindings = try Self.shippedBindings(for: VSCodeProfileTests.bundleIdentifier)`. Alle Assertions und Kommentare bleiben.
-  8. `projectSpecCopiesTheProfilesFolderIntoTheApp` unverändert.
-- **Randfälle:** Fehlt ein Abschnitt, schlägt `#require` fehl (gewollt). Ist kein weiterer Heading vorhanden, endet der Abschnitt am Dateiende (`?? rest.endIndex`).
-- **Konkrete Test-Spezifikation:** Keine neuen Tests in diesem Task. Die drei bestehenden Tests der Suite und `ShippedProfilesTests` bleiben grün und unverändert in der Anzahl.
-- **Verifikationsbefehl:** Mac gefiltert mit `-only-testing:GestoMacTests/ShippedProfileConsistencyTests -only-testing:GestoMacTests/ShippedProfilesTests`.
-- **Commit:** `Read README profile sections up to the next subsection` (nur die zwei Testdateien).
-- **Akzeptanzkriterien:**
-  - [ ] Signaturen wie oben
-  - [ ] Bestehende Tests grün, keine Warnungen
-  - [ ] Kein Test und kein Kommentar entfernt
-
----
-
-### Task 2: Finder-Inhaltstests (RED)
-
-- **Zweck & Ziel:** Pinnt das ausgelieferte Finder-Profil: Gesten, Titel, Kürzel, Flags, Overlay.
-- **Betroffene Dateien:**
-  - Erstellen: `GestoMac/Tests/GestoMacTests/FinderProfileTests.swift`
-  - Regeneriert: `GestoMac/Gesto.xcodeproj/project.pbxproj` (per `xcodegen generate`)
-- **Imports:** `import Carbon.HIToolbox`, `import CoreGraphics`, `import Foundation`, `import GestoCore`, `import Testing`. Kein `@testable import` (die App-Quellen sind direkt ins Test-Bundle kompiliert).
-- **Exakter Inhalt:**
-  ```swift
-  import Carbon.HIToolbox
-  import CoreGraphics
-  import Foundation
-  import GestoCore
-  import Testing
-
-  /// Pins the shipped Finder profile (issues #16–#20). A typo in
-  /// `Profiles/com.apple.finder.json` would only change a gesture silently, so it must fail here.
-  @Suite("Finder profile")
-  struct FinderProfileTests {
-      static let bundleIdentifier = "com.apple.finder"
-
-      static func loadCatalog() -> ProfileCatalog {
-          ShippedProfilesTests.loadCatalog()
-      }
-
-      private static func custom(_ title: String, _ key: Character, _ modifiers: ShortcutModifiers) throws -> BoundAction {
-          let keys = try #require(KeyCombination(key: key, modifiers: modifiers))
-          return .custom(CustomAction(title: title, keys: keys))
-      }
-
-      /// The three Finder gestures exactly as documented in README.md (App profiles > Finder).
-      static func expectedBindings() throws -> ActionBindings {
-          try ActionBindings([
-              Gesture(.down, .up): custom("Get Info", "i", [.command]),
-              Gesture(.left, .down): custom("Copy", "c", [.command]),
-              Gesture(.right, .down): custom("Move Item Here", "v", [.option, .command]),
-          ])
-      }
-
-      @Test func profileShipsUnderItsBundleIdentifierFileName() {
-          let profile = Self.loadCatalog().profile(forBundleIdentifier: Self.bundleIdentifier)
-          #expect(profile?.source == "com.apple.finder.json")
-          #expect(profile?.bundleIdentifier == Self.bundleIdentifier)
-      }
-
-      @Test func profileBindsExactlyTheDocumentedGestures() throws {
-          let profile = try #require(Self.loadCatalog().profile(forBundleIdentifier: Self.bundleIdentifier))
-          #expect(profile.bindings == (try Self.expectedBindings()))
-      }
-
-      /// Issue #18: the previous folder is the global ← (⌘[ / ⌘Ö), so the profile must not bind ←
-      /// or reuse a built-in action.
-      @Test func profileDoesNotOverrideBack() throws {
-          let profile = try #require(Self.loadCatalog().profile(forBundleIdentifier: Self.bundleIdentifier))
-          #expect(profile.bindings.action(for: Gesture(.left)) == nil)
-          for (gesture, action) in profile.bindings.actions {
-              if case .builtIn = action {
-                  Issue.record("\(gesture) is bound to a built-in action")
-              }
-          }
-      }
-
-      @Test func overlayKeepsAllGlobalGestures() throws {
-          let bindings = Self.loadCatalog().bindings(forBundleIdentifier: Self.bundleIdentifier)
-          let expected = try Self.expectedBindings()
-          #expect(bindings == ActionBindings(.globalDefaults).overlaid(with: expected))
-          #expect(bindings.actions.count == 8)
-          #expect(bindings.action(for: Gesture(.left)) == .builtIn(.back))
-          #expect(bindings.action(for: Gesture(.up, .left)) == .builtIn(.undo))
-          #expect(bindings.action(for: Gesture(.up, .right)) == .builtIn(.redo))
-          #expect(bindings.action(for: Gesture(.down, .right)) == .builtIn(.closeWindow))
-          #expect(bindings.action(for: Gesture(.up, .down)) == .builtIn(.openSettings))
-          for (gesture, action) in expected.actions {
-              #expect(bindings.action(for: gesture) == action, "\(gesture)")
-          }
-      }
-
-      @Test func otherAppsKeepTheirBindings() throws {
-          let catalog = Self.loadCatalog()
-          #expect(catalog.bindings(forBundleIdentifier: "com.apple.TextEdit") == ActionBindings(.globalDefaults))
-          #expect(catalog.bindings(forBundleIdentifier: "com.cocoatech.PathFinder") == ActionBindings(.globalDefaults))
-          let vsCode = ActionBindings(.globalDefaults).overlaid(with: try VSCodeProfileTests.expectedBindings())
-          #expect(catalog.bindings(forBundleIdentifier: VSCodeProfileTests.bundleIdentifier) == vsCode)
-      }
-
-      @Test(arguments: [
-          (Gesture(.down, .up), "⌘I"),
-          (Gesture(.left, .down), "⌘C"),
-          (Gesture(.right, .down), "⌥⌘V"),
-      ] as [(Gesture, String)])
-      func postsTheDocumentedShortcut(gesture: Gesture, displayText: String) throws {
-          let profile = try #require(Self.loadCatalog().profile(forBundleIdentifier: Self.bundleIdentifier))
-          let action = try #require(profile.bindings.action(for: gesture))
-          let shortcut = try #require(ActionShortcut.shortcut(for: action))
-          #expect(shortcut.displayText == displayText)
-      }
-
-      /// Not parameterized: `CGEventFlags` stays out of test arguments under strict concurrency.
-      @Test func postedKeysAndFlagsAreExact() throws {
-          let profile = try #require(Self.loadCatalog().profile(forBundleIdentifier: Self.bundleIdentifier))
-          func shortcut(_ gesture: Gesture) throws -> ActionShortcut {
-              let action = try #require(profile.bindings.action(for: gesture))
-              return try #require(ActionShortcut.shortcut(for: action))
-          }
-
-          let getInfo = try shortcut(Gesture(.down, .up))
-          #expect(getInfo.modifiers == [.maskCommand])
-          #expect(getInfo.characters == Array("i".utf16))
-          #expect(getInfo.fallbackKeyCode == CGKeyCode(kVK_ANSI_I))
-
-          let copy = try shortcut(Gesture(.left, .down))
-          #expect(copy.modifiers == [.maskCommand])
-          #expect(copy.characters == Array("c".utf16))
-          #expect(copy.fallbackKeyCode == CGKeyCode(kVK_ANSI_C))
-
-          let moveHere = try shortcut(Gesture(.right, .down))
-          #expect(moveHere.modifiers == [.maskCommand, .maskAlternate])
-          #expect(!moveHere.modifiers.contains(.maskShift))
-          #expect(!moveHere.modifiers.contains(.maskControl))
-          #expect(moveHere.characters == Array("v".utf16))
-          #expect(moveHere.fallbackKeyCode == CGKeyCode(kVK_ANSI_V))
-      }
-  }
-  ```
-- **Randfälle:** `ActionBindings([...])` mit `try` vor dem Literal, wie in `VSCodeProfileTests.swift:24`. Kompiliert `#expect(profile.bindings == (try …))` nicht warnungsfrei, dann vorher `let expected = try Self.expectedBindings()` und `#expect(profile.bindings == expected)` schreiben (wie VS Code).
-- **Test-Spezifikation:** 7 Testfunktionen (eine davon mit 3 Argumenten). Erwartung in diesem Task: **kompiliert ohne Warnung, schlägt fehl**, weil das Profil fehlt (`#require` nil bzw. Vergleiche gegen globale Bindings).
-- **Verifikationsbefehl:** `cd /Users/paul/projects/Gesto/GestoMac && xcodegen generate`, dann Mac gefiltert mit `-only-testing:GestoMacTests/FinderProfileTests`. Erwartet: `TEST FAILED`, keine `error:`-Zeilen vom Compiler.
-- **Commit:** keiner (zusammen mit Task 4).
-- **Akzeptanzkriterien:**
-  - [ ] Datei exakt wie oben
-  - [ ] Kompiliert ohne Fehler und Warnungen
-  - [ ] Tests rot aus dem richtigen Grund (Profil fehlt)
-
----
-
-### Task 3: Finder-Verhaltenstests (RED)
-
-- **Zweck & Ziel:** Prüft den Weg Katalog → `ProfileSwitcher` → `GestureActionDispatcher` wie in `AppDelegate` (#17–#20).
-- **Betroffene Dateien:**
-  - Erstellen: `GestoMac/Tests/GestoMacTests/FinderProfileBehaviorTests.swift`
-  - Regeneriert: `GestoMac/Gesto.xcodeproj/project.pbxproj`
-- **Imports:** `import Foundation`, `import GestoCore`, `import Testing`.
-- **Exakter Inhalt:**
-  ```swift
-  import Foundation
-  import GestoCore
-  import Testing
-
-  /// Records performed actions instead of sending shortcuts.
-  @MainActor
-  private final class FinderRecordingPerformer: GestureActionPerformer {
-      private(set) var performed: [BoundAction] = []
-
-      func perform(_ action: BoundAction) {
-          performed.append(action)
-      }
-  }
-
-  /// The shipped Finder profile on its way from the catalog through the switcher and the
-  /// dispatcher, as `AppDelegate` wires it (issues #17–#20).
-  @MainActor
-  @Suite("Finder profile behavior")
-  struct FinderProfileBehaviorTests {
-      private let finder = FinderProfileTests.bundleIdentifier
-
-      private func makeSwitcher() -> (ProfileSwitcher, GestureActionDispatcher, FinderRecordingPerformer) {
-          let performer = FinderRecordingPerformer()
-          let dispatcher = GestureActionDispatcher(resolver: ActionResolver(map: .globalDefaults), performer: performer)
-          let switcher = ProfileSwitcher(catalog: FinderProfileTests.loadCatalog(), dispatcher: dispatcher)
-          return (switcher, dispatcher, performer)
-      }
-
-      private func expected(_ gesture: Gesture) throws -> BoundAction {
-          try #require(try FinderProfileTests.expectedBindings().action(for: gesture))
-      }
-
-      @Test func activatingFinderRoutesGesturesToTheProfile() throws {
-          let (switcher, dispatcher, performer) = makeSwitcher()
-          let getInfo = try expected(Gesture(.down, .up))
-          let copy = try expected(Gesture(.left, .down))
-          let moveHere = try expected(Gesture(.right, .down))
-
-          #expect(switcher.activate(bundleIdentifier: finder))
-          #expect(switcher.activeProfile?.source == "com.apple.finder.json")
-          dispatcher.dispatch(Gesture(.down, .up))
-          dispatcher.dispatch(Gesture(.left, .down))
-          dispatcher.dispatch(Gesture(.right, .down))
-          dispatcher.dispatch(Gesture(.left))
-          dispatcher.dispatch(Gesture(.up, .left))
-          #expect(performer.performed == [getInfo, copy, moveHere, .builtIn(.back), .builtIn(.undo)])
-      }
-
-      @Test func leavingFinderRestoresTheGlobalGesturesAndComingBackReappliesTheProfile() throws {
-          let (switcher, dispatcher, performer) = makeSwitcher()
-          let getInfo = try expected(Gesture(.down, .up))
-
-          switcher.activate(bundleIdentifier: finder)
-          #expect(switcher.activate(bundleIdentifier: "com.apple.TextEdit"))
-          #expect(switcher.activeProfile == nil)
-          #expect(dispatcher.dispatch(Gesture(.down, .up)) == .unbound)
-          #expect(dispatcher.dispatch(Gesture(.left, .down)) == .unbound)
-          #expect(dispatcher.dispatch(Gesture(.right, .down)) == .unbound)
-          dispatcher.dispatch(Gesture(.left))
-          #expect(switcher.activate(bundleIdentifier: finder))
-          dispatcher.dispatch(Gesture(.down, .up))
-          #expect(performer.performed == [.builtIn(.back), getInfo])
-      }
-
-      @Test func switchingBetweenVSCodeAndFinderAppliesEachProfile() throws {
-          let (switcher, dispatcher, performer) = makeSwitcher()
-          let vsCode = try VSCodeProfileTests.expectedBindings()
-          let reload = try #require(vsCode.action(for: Gesture(.down, .up)))
-          let newFile = try #require(vsCode.action(for: Gesture(.left, .down)))
-          let getInfo = try expected(Gesture(.down, .up))
-          let copy = try expected(Gesture(.left, .down))
-
-          switcher.activate(bundleIdentifier: VSCodeProfileTests.bundleIdentifier)
-          dispatcher.dispatch(Gesture(.down, .up))
-          dispatcher.dispatch(Gesture(.left, .down))
-          switcher.activate(bundleIdentifier: finder)
-          dispatcher.dispatch(Gesture(.down, .up))
-          dispatcher.dispatch(Gesture(.left, .down))
-          dispatcher.dispatch(Gesture(.left))
-          #expect(performer.performed == [reload, newFile, getInfo, copy, .builtIn(.back)])
-      }
-
-      /// Issue #18: the previous folder is the global Back, with its built-in title.
-      @Test func backInFinderIsTheGlobalBack() {
-          let (switcher, dispatcher, _) = makeSwitcher()
-          switcher.activate(bundleIdentifier: finder)
-          #expect(dispatcher.resolver.resolve(Gesture(.left)) == .enabled(.builtIn(.back)))
-          #expect(ActionPresentation.title(for: .builtIn(.back)) == "Zurück")
-      }
-
-      @Test func backSwitchTurnsOffBackInFinder() throws {
-          let (switcher, dispatcher, performer) = makeSwitcher()
-          let getInfo = try expected(Gesture(.down, .up))
-          dispatcher.resolver.disabledActions = [.back]
-          switcher.activate(bundleIdentifier: finder)
-
-          #expect(dispatcher.dispatch(Gesture(.left)) == .disabled(.back))
-          #expect(performer.performed.isEmpty)
-          dispatcher.dispatch(Gesture(.down, .up))
-          #expect(performer.performed == [getInfo])
-          dispatcher.resolver.disabledActions = []
-          dispatcher.dispatch(Gesture(.left))
-          #expect(performer.performed == [getInfo, .builtIn(.back)])
-      }
-
-      @Test func actionSwitchesDoNotTurnOffFinderGestures() throws {
-          let (switcher, dispatcher, _) = makeSwitcher()
-          dispatcher.resolver.disabledActions = Set(GestureAction.allCases)
-          switcher.activate(bundleIdentifier: finder)
-
-          for (gesture, action) in try FinderProfileTests.expectedBindings().actions {
-              #expect(dispatcher.resolver.resolve(gesture) == .enabled(action), "\(gesture)")
-          }
-          #expect(dispatcher.resolver.resolve(Gesture(.left)) == .disabled(.back))
-          #expect(dispatcher.resolver.resolve(Gesture(.up, .left)) == .disabled(.undo))
-          #expect(dispatcher.resolver.resolve(Gesture(.down, .right)) == .disabled(.closeWindow))
-      }
-
-      /// Issue #20: moving is two independent gestures. Copy never pastes on its own, and
-      /// Move Item Here does not depend on a previous gesture, so Gesto keeps no state.
-      @Test func moveIsTwoIndependentGesturesWithoutState() throws {
-          let copy = try expected(Gesture(.left, .down))
-          let moveHere = try expected(Gesture(.right, .down))
-
-          let (switcher, dispatcher, performer) = makeSwitcher()
-          switcher.activate(bundleIdentifier: finder)
-          dispatcher.dispatch(Gesture(.left, .down))
-          #expect(performer.performed == [copy])
-          dispatcher.dispatch(Gesture(.right, .down))
-          #expect(performer.performed == [copy, moveHere])
-
-          let (freshSwitcher, freshDispatcher, freshPerformer) = makeSwitcher()
-          freshSwitcher.activate(bundleIdentifier: finder)
-          freshDispatcher.dispatch(Gesture(.right, .down))
-          #expect(freshPerformer.performed == [moveHere])
-      }
-
-      /// Issue #19: Get Info is a plain ⌘I. The selection check was left out on purpose
-      /// (without a selection Finder shows the info of the current folder, see README).
-      @Test func getInfoIsAPlainShortcutWithoutSelectionCheck() throws {
-          let (switcher, dispatcher, performer) = makeSwitcher()
-          let getInfo = try expected(Gesture(.down, .up))
-          switcher.activate(bundleIdentifier: finder)
-          #expect(dispatcher.dispatch(Gesture(.down, .up)) == .enabled(getInfo))
-          #expect(performer.performed == [getInfo])
-      }
-
-      @Test func onlyTheExactBundleIdentifierMatches() {
-          let catalog = FinderProfileTests.loadCatalog()
-          #expect(catalog.profile(forBundleIdentifier: "COM.APPLE.FINDER")?.source == "com.apple.finder.json")
-          for other in ["com.apple.finder.Open", "com.cocoatech.PathFinder", "com.binarynights.ForkLift", "com.apple.TextEdit", ""] {
-              #expect(catalog.profile(forBundleIdentifier: other) == nil, "\(other)")
-          }
-          #expect(catalog.profile(forBundleIdentifier: nil) == nil)
-      }
-
-      @Test func hudTitlesAreTheProfileTitles() throws {
-          let titles = try FinderProfileTests.expectedBindings().actions.values.map(ActionPresentation.title(for:))
-          #expect(Set(titles) == ["Get Info", "Copy", "Move Item Here"])
-      }
-  }
-  ```
-- **Randfälle:** Liefert `try #require(try …)` eine Warnung („no calls to throwing function occur within 'try'“ o. Ä.), in `expected(_:)` erst `let bindings = try FinderProfileTests.expectedBindings()` und dann `try #require(bindings.action(for: gesture))` schreiben. Der Typ-Name `FinderRecordingPerformer` muss sich von `BehaviorRecordingPerformer` (VS Code) unterscheiden; beide sind `private`, aber unterschiedliche Namen helfen beim Lesen.
-- **Test-Spezifikation:** 10 Tests. Erwartung: kompiliert ohne Warnung, die meisten Tests rot (Profil fehlt). `backInFinderIsTheGlobalBack`, `backSwitchTurnsOffBackInFinder` (bis auf `getInfo`-`#require`) und `onlyTheExactBundleIdentifierMatches` können teilweise schon grün oder rot sein, das ist in Ordnung.
-- **Verifikationsbefehl:** `xcodegen generate`, dann Mac gefiltert mit `-only-testing:GestoMacTests/FinderProfileBehaviorTests`. Erwartet: `TEST FAILED`, keine Compilerfehler.
-- **Commit:** keiner (zusammen mit Task 4).
-- **Akzeptanzkriterien:**
-  - [ ] Datei exakt wie oben
-  - [ ] Kompiliert ohne Fehler und Warnungen
-  - [ ] Tests rot, weil das Profil fehlt
-
----
-
-### Task 4: Finder-Profil ausliefern (GREEN)
-
-- **Zweck & Ziel:** Die JSON-Datei, die Tasks 2 und 3 grün macht.
-- **Betroffene Dateien:**
-  - Erstellen: `Profiles/com.apple.finder.json`
-- **Exakter Inhalt** (2 Leerzeichen Einrückung wie `Profiles/com.microsoft.VSCode.json`, Zeilenende `\n` am Schluss):
-  ```json
-  {
-    "formatVersion": 1,
-    "bundleIdentifier": "com.apple.finder",
-    "comment": "Back (left) stays the global gesture. Moving a file takes two gestures: Copy (command C) on the selected items, then Move Item Here (option command V) in the target folder. Gesto keeps no state between them. See README.md (App profiles > Finder).",
-    "bindings": [
-      {
-        "gesture": ["down", "up"],
-        "title": "Get Info",
-        "shortcut": { "key": "i", "modifiers": ["command"] }
-      },
-      {
-        "gesture": ["left", "down"],
-        "title": "Copy",
-        "shortcut": { "key": "c", "modifiers": ["command"] }
-      },
-      {
-        "gesture": ["right", "down"],
-        "title": "Move Item Here",
-        "shortcut": { "key": "v", "modifiers": ["option", "command"] }
-      }
-    ]
-  }
-  ```
-- **Randfälle:** Der Decoder ignoriert `"comment"` (`ProfileDecoder.swift:27-39`). Kein `←`-Eintrag (D2).
-- **Test-Spezifikation:** `FinderProfileTests`, `FinderProfileBehaviorTests`, `VSCodeProfileTests`, `VSCodeProfileBehaviorTests` (inkl. `leavingVSCodeRestoresBackAndComingBackReappliesTheProfile`), `ShippedProfilesTests` (`profiles.count == files.count`, jetzt 2) grün.
-- **Verifikationsbefehl:** Mac (alle). Erwartet: `TEST SUCCEEDED`, 215 + 17 Testfunktionen (bzw. die von Xcode gemeldete Zahl inkl. Argumentfälle), 0 Fehler, keine `warning:`-Zeilen.
-- **Commit:** `Ship Finder profile (#17, #18, #19, #20)`. Dateien einzeln: `Profiles/com.apple.finder.json`, `GestoMac/Tests/GestoMacTests/FinderProfileTests.swift`, `GestoMac/Tests/GestoMacTests/FinderProfileBehaviorTests.swift`, `GestoMac/Gesto.xcodeproj/project.pbxproj`. **Nicht** `Gesto.xcscheme`.
-- **Akzeptanzkriterien:**
-  - [ ] JSON exakt wie oben
-  - [ ] Alle Mac-Tests grün, keine Warnungen
-  - [ ] `git status` zeigt `Gesto.xcscheme` weiterhin als ungestaged
-
----
-
-### Task 5: Tastenlage I, C, V auf deutschem Layout pinnen
-
-- **Zweck & Ziel:** Belegt, dass ⌘I, ⌘C und ⌥⌘V auf QWERTZ die richtigen Tasten treffen und ⌥ die Tastensuche nicht beeinflusst (`KeyboardLayoutResolver.swift:12-13` sucht nur mit ⌘).
-- **Betroffene Dateien:**
-  - Ändern: `GestoMac/Tests/GestoMacTests/KeyboardLayoutResolverTests.swift` (nur ergänzen, nach `noLayoutsUseTheMinusFallback`, vor `currentLayoutsIsNotEmpty`)
-- **Exakter Inhalt:**
-  ```swift
-  /// Shortcuts of the Finder profile (⌘I, ⌘C, ⌥⌘V).
-  private func finderShortcut(_ key: Character, _ modifiers: ShortcutModifiers) throws -> ActionShortcut {
-      let keys = try #require(KeyCombination(key: key, modifiers: modifiers))
-      return try #require(ActionShortcut(keys: keys))
-  }
-
-  @Test func germanFinderKeysStayOnTheirUSPositions() throws {
-      let german = [try layout("com.apple.keylayout.German")]
-      let info = KeyboardLayoutResolver.keyCode(
-          for: try finderShortcut("i", [.command]), in: german, keyboardType: Self.keyboardType)
-      let copy = KeyboardLayoutResolver.keyCode(
-          for: try finderShortcut("c", [.command]), in: german, keyboardType: Self.keyboardType)
-      let move = KeyboardLayoutResolver.keyCode(
-          for: try finderShortcut("v", [.option, .command]), in: german, keyboardType: Self.keyboardType)
-      #expect(info == 34)
-      #expect(copy == 8)
-      #expect(move == 9)
-  }
-
-  /// The lookup uses only the ⌘ state, so ⌥ in a profile shortcut never changes the key.
-  @Test func optionDoesNotChangeTheResolvedKey() throws {
-      for id in ["com.apple.keylayout.German", "com.apple.keylayout.US"] {
-          let layouts = [try layout(id)]
-          let plain = KeyboardLayoutResolver.keyCode(
-              for: try finderShortcut("v", [.command]), in: layouts, keyboardType: Self.keyboardType)
-          let withOption = KeyboardLayoutResolver.keyCode(
-              for: try finderShortcut("v", [.option, .command]), in: layouts, keyboardType: Self.keyboardType)
-          #expect(plain == 9, "\(id)")
-          #expect(withOption == plain, "\(id)")
-      }
-  }
-  ```
-  (34 = `kVK_ANSI_I`, 8 = `kVK_ANSI_C`, 9 = `kVK_ANSI_V`.)
-- **Randfälle:** Die Suite ist `@MainActor`; die neuen Funktionen erben das. Keine bestehenden Tests ändern.
-- **Test-Spezifikation:** 2 neue Tests, sofort grün (Pinning).
-- **Verifikationsbefehl:** Mac gefiltert mit `-only-testing:GestoMacTests/KeyboardLayoutResolverTests`.
-- **Commit:** `Pin Finder shortcut keys on German layout`.
-- **Akzeptanzkriterien:**
-  - [ ] Beide Tests grün, keine Warnungen
-  - [ ] Bestehende Tests der Suite unverändert und grün
-
----
-
-### Task 6: README-Konsistenztests für Finder (RED)
-
-- **Zweck & Ziel:** README-Tabelle „Finder“ muss zum ausgelieferten Profil passen; Abschnitte dürfen sich nicht überlappen.
-- **Betroffene Dateien:**
-  - Ändern: `GestoMac/Tests/GestoMacTests/ShippedProfileConsistencyTests.swift` (drei Tests nach `readmeKeybindingsSnippetCoversTheCustomChords`, vor `projectSpecCopiesTheProfilesFolderIntoTheApp`)
-- **Exakter Inhalt:**
-  ```swift
-  @Test func finderReadmeTableMatchesTheShippedProfile() throws {
-      let section = try Self.readmeSection(named: "Finder")
-      let bindings = try Self.shippedBindings(for: FinderProfileTests.bundleIdentifier)
-      let rows = try Self.checkReadmeTable(section, against: bindings)
-      #expect(rows == bindings.actions.count, "README lists \(rows) rows for \(bindings.actions.count) bindings")
-      #expect(rows == 3)
-  }
-
-  /// Finder uses only its default shortcuts, so its README section needs no setup snippet.
-  @Test func finderReadmeSectionNeedsNoSetupSnippet() throws {
-      let section = try Self.readmeSection(named: "Finder")
-      #expect(!section.contains("```"))
-  }
-
-  /// Regression guard: a profile subsection must end at the next one.
-  @Test func readmeProfileSectionsDoNotOverlap() throws {
-      #expect(!(try Self.readmeSection(named: "VS Code")).contains("Get Info"))
-      #expect(!(try Self.readmeSection(named: "Finder")).contains("Reload Window"))
-  }
-  ```
-- **Randfälle:** Wenn `#expect(!(try …))` eine Warnung oder einen Fehler erzeugt, vorher `let vsCode = try Self.readmeSection(named: "VS Code")` und `let finder = try Self.readmeSection(named: "Finder")` binden.
-- **Test-Spezifikation:** 3 Tests, rot, weil `### Finder` im README fehlt (`#require` schlägt fehl).
-- **Verifikationsbefehl:** Mac gefiltert mit `-only-testing:GestoMacTests/ShippedProfileConsistencyTests`. Erwartet: 3 rot, die bestehenden grün.
-- **Commit:** keiner (zusammen mit Task 7).
-- **Akzeptanzkriterien:**
-  - [ ] Tests wie oben, kompilieren ohne Warnung
-  - [ ] Rot aus dem richtigen Grund
-
----
-
-### Task 7: README – Finder-Abschnitt (GREEN)
-
-- **Zweck & Ziel:** Nutzerdoku für das Finder-Profil; macht Task 6 grün.
-- **Betroffene Dateien:**
-  - Ändern: `README.md`
-- **Schritt-für-Schritt:**
-  1. Zeile 9: `The first app profile (VS Code) ships with the app;` → `App profiles for VS Code and Finder ship with the app;`
-  2. Zeile 20: `(first profile: VS Code, see below)` → `(VS Code and Finder so far, see below)`
-  3. Zeile 49: `(VS Code so far)` → `(VS Code and Finder so far)`
-  4. Nach dem letzten Bullet des Abschnitts `### VS Code` (Zeile „- VS Code Insiders …“) und **vor** `## Permissions` eine Leerzeile und dann exakt einfügen:
-     ```markdown
-     ### Finder
-
-     `Profiles/com.apple.finder.json` adds three gestures in Finder. It replaces no global gesture, so ← (Back) and all other global gestures keep working.
-
-     | Gesture | HUD title | Shortcut | Finder menu item |
-     |---|---|---|---|
-     | ↓↑ | Get Info | ⌘I | File > Get Info |
-     | ←↓ | Copy | ⌘C | Edit > Copy |
-     | →↓ | Move Item Here | ⌥⌘V | Edit > Move Item Here (shown while ⌥ is held) |
-
-     No setup is needed: all three are Finder's default shortcuts. The gestures act on the current selection, not on the item under the pointer; drawing a gesture does not change the selection.
-
-     - **Previous folder:** the global ← (Back) sends ⌘[ (⌘Ö on German keyboards), which is Go > Back in Finder. The profile has no entry for it. The "Zurück" switch in the settings turns it off in Finder too.
-     - **Get Info:** sends ⌘I without checking the selection. With items selected, Finder opens one info window per item, so many selected items open many windows. With nothing selected, Finder shows the info of the current folder.
-     - **Move (cut and paste):** Finder has no cut for files, so moving takes two gestures. Select the items and draw ←↓ (Copy), then open the target folder and draw →↓ (Move Item Here). Gesto keeps no state between the two gestures and never pastes on its own. Finder removes the items from their old place only as part of the move. If the clipboard holds no Finder items or the move fails, nothing happens and the originals stay where they were. Gesto deletes nothing. If an item with the same name exists in the target, Finder asks before replacing it. ↑← (Undo, ⌘Z) undoes the move in Finder.
-     - Mix-ups are harmless: →↓ is the mirror image of ↓→ (close window), ↓↑ of ↑↓ (Finder settings).
-     - Open and save dialogs in other apps belong to those apps and keep their gestures. The Gestures tab in the settings lists only the global gestures.
-     ```
-- **Randfälle:** Die Tabelle hat bewusst **keine** ←-Zeile (der Konsistenztest verlangt, dass jede Pfeilzeile eine Profilbindung ist). Kein ```` ``` ```` im Finder-Abschnitt. Im VS-Code-Abschnitt nichts ändern.
-- **Test-Spezifikation:** Task-6-Tests grün; `readmeTableMatchesTheShippedProfile` (VS Code) weiter `rows == 6`.
-- **Verifikationsbefehl:** Mac gefiltert mit `-only-testing:GestoMacTests/ShippedProfileConsistencyTests`.
-- **Commit:** `Document the Finder profile (#16–#20)` (README.md + ShippedProfileConsistencyTests.swift).
-- **Akzeptanzkriterien:**
-  - [ ] Alle Tests der Suite grün
-  - [ ] Text exakt wie oben, Englisch
-
----
-
-### Task 8: gesto_features.md – Entscheidungen festhalten
-
-- **Zweck & Ziel:** Produktdoku (Deutsch) nennt die Finder-Entscheidungen.
-- **Betroffene Dateien:**
-  - Ändern: `gesto_features.md`
-- **Schritt-für-Schritt:**
-  1. Unter `### Finder` die drei Zeilen ersetzen durch:
-     ```
-     - Vorheriger Ordner (globale Geste ←, kein Profileintrag)
-     - Info zur fokussierten Datei (⌘I)
-     - Fokussierte Datei ausschneiden (zwei Gesten: Kopieren ⌘C, dann Objekt hierher bewegen ⌥⌘V)
-     ```
-  2. Im Abschnitt `## Offene Entscheidungen` direkt nach der Zeile `- **VS-Code-Profil (entschieden, Issues #13–#15):** …` einfügen:
-     ```
-     - **Finder-Profil (entschieden, Issues #16–#20):** ↓↑ Informationen (⌘I), ←↓ Kopieren (⌘C), →↓ Objekt hierher bewegen (⌥⌘V). Vorheriger Ordner braucht keinen Profileintrag: Die globale Geste ← (⌘[, auf deutscher Tastatur ⌘Ö) ist im Finder „Zurück“. ⌘I ohne Prüfung der Auswahl; ohne Auswahl zeigt der Finder die Informationen des aktuellen Ordners (Abweichung vom Issue-Kriterium „ohne Auswahl passiert nichts“). Ausschneiden in zwei Gesten statt einer Befehlskette: erst Kopieren, dann im Zielordner „Objekt hierher bewegen“. Gesto speichert keinen Zustand; schlägt das Einfügen fehl, bleibt die Quelle erhalten, nichts wird gelöscht. Bei Namenskonflikten fragt der Finder vor dem Ersetzen. Titel im Profil auf Englisch.
-     ```
-- **Test-Spezifikation:** keine (reine Doku).
-- **Verifikationsbefehl:** `git diff gesto_features.md` sichten.
-- **Commit:** `Record Finder profile decisions (#16–#20)`.
-- **Akzeptanzkriterien:**
-  - [ ] Beide Änderungen vorhanden, Deutsch, sonst nichts geändert
-
----
-
-### Task 9: Abschlussprüfung und manueller Test
-
-- **Zweck & Ziel:** Gesamtverifikation; manuelle Checkliste für den Nutzer.
-- **Schritte:**
-  1. Core: `swift build && swift test`, erwartet unverändert 293 Tests grün.
-  2. Mac (alle): erwartet 215 + neue Tests, 0 Fehler, keine `warning:`.
-  3. Release-Build: keine Warnungen, `BUILD SUCCEEDED`.
-  4. `git status`: nur `Gesto.xcscheme` ungestaged, sonst sauber.
-  5. `tasks/todo.md` abhaken, Ergebniszahlen eintragen. Commit: `Record final checks for Finder profile (#16–#20)`.
-- **Manuelle Tests (Nutzer, signierter Build, Accessibility erteilt):**
-  - **F1 Vorheriger Ordner:** drei Ordner nacheinander öffnen, ← zeichnen → je ein Ordner zurück. Auf deutschem Layout gleich (⌘Ö). Schalter „Zurück“ aus → ← tut im Finder nichts.
-  - **F2 Info, eine Datei:** Datei auswählen, ↓↑ → Info-Fenster der Datei.
-  - **F3 Info, mehrere:** 3 Objekte auswählen, ↓↑ → drei Fenster.
-  - **F4 Info ohne Auswahl:** ↓↑ in einem Fenster → Info des aktuellen Ordners. Auch auf dem Schreibtisch ohne Fenster probieren und Ergebnis notieren (README ggf. anpassen).
-  - **F5 Auswahl unverändert:** Geste über einer nicht ausgewählten Datei starten, während eine andere ausgewählt ist → Copy und Info wirken auf die ausgewählte.
-  - **F6 Verschieben:** Datei auswählen, ←↓, Zielordner öffnen, →↓ → Datei verschoben, Quelle leer. ↑← (⌘Z) macht es rückgängig.
-  - **F7 Einfügen scheitert:** Text in TextEdit kopieren, im Finder →↓ → nichts passiert, keine Datei verändert. Zusätzlich: Datei kopieren, Quelle manuell löschen, →↓ → Fehler oder nichts, sonst nichts gelöscht.
-  - **F8 Namenskonflikt:** in Ordner mit gleichnamiger Datei verschieben → Finder fragt; „Stopp“ → beide bleiben.
-  - **F9 Profilwechsel:** VS Code ↓↑ lädt neu, Finder ↓↑ öffnet Info, TextEdit ↓↑ tut nichts. Console.app (`com.paulp143.gesto`, Kategorie `profile`): „Loaded 2 profiles“, keine Fehler.
-  - **F10 HUD:** Finder zeigt „Get Info“, „Copy“, „Move Item Here“; ← zeigt „Zurück“.
-  - **F11 Deutsches Layout:** F2 und F6 auf QWERTZ wiederholen.
-  - **F12 Öffnen-/Sichern-Dialog in TextEdit:** ↓↑ öffnet keine Finder-Info.
-- **Nach Freigabe durch den Nutzer (nicht Teil von `/build`):** Akzeptanzkriterium in Issue #19 („Ohne Auswahl passiert nichts“) und den offenen Punkt in #18/#20 per Issue-Kommentar an die Entscheidungen anpassen.
-- **Akzeptanzkriterien:**
-  - [ ] Core, Mac und Release grün und ohne Warnungen, Zahlen in `tasks/todo.md`
-  - [ ] Manuelle Tests F1–F12 als offener Nutzerpunkt in `tasks/todo.md`
+- **D1 Reihenfolge: erst VS-Code-Override, dann globales →.** Kein Commit sendet je ⌘] in VS Code. Die VS-Code-Overlay-Zahl ist vorher und nachher 11 (vorher 5 Globale + 7 Profileinträge − 1 Überlappung, nachher 6 + 7 − 2).
+- **D2 Reines Anhängen:** `case forward` direkt nach `back` im Enum. Die Reihenfolge von `GestureAction.allCases` bestimmt die Reihenfolge in der Übersicht (`GestureOverview.swift:80-88`), „Vorwärts“ steht damit direkt unter „Zurück“. Keine Änderung an `ActionResolver`, `ActionBindings`, `GestoSettings`, `SettingsStore`, `GestureOverview`, `GesturesSettingsPane`, `PlannedAction`, `SettingsModel`, `AppDelegate`, `ProfileDecoder` (der Name „forward“ wird dort über `GestureAction(rawValue:)` automatisch gültig).
+- **D3 Nur zwei erschöpfende `switch` auf `GestureAction`** (ohne `default`, brechen beim neuen Case den Build): `GestoMac/Sources/GestoMac/ActionShortcut.swift:19-53` und `ActionPresentation.swift:6-14`. Deshalb ist Slice 2 atomar über Core und Mac.
+- **D4 Fixtures von Hand ändern, nicht regenerieren.** Sechs →-Fixtures haben kein `expectedAction` und würden nach der Bindung fehlschlagen (`FixtureTests.resolvesExpectedAction`, `FixtureTests.swift:67-72`). `reencodingMatchesCommittedBytes` (`:60-65`) vergleicht Bytes exakt, deshalb pro Datei genau eine eingefügte Zeile. Das Skript `generate_fixtures.swift` wird nur in den Spezifikationen angepasst. Ein Neugenerieren könnte Gleitkomma-Bytes der übrigen Dateien ändern.
+- **D5 Zwei weitere Tests setzen ein ungebundenes → voraus:** `GestureFixtureTests.recordedInitOmitsNilExpectedAction` (`:99-106`) bekommt einen ↓-Strich, `ProfileSwitcherTests.alternatingProfilesAlwaysApplyTheLatest` (`:78-99`) nimmt ↑ statt →. Die Testabsicht bleibt gleich. Für → entstehen neue Tests.
+- **D6 Settings-Kompatibilität ohne Code:** gespeichert wird die Menge der abgeschalteten Aktionen (`GestoSettings.swift:19-23`), eine neue Aktion ist standardmäßig an. Unbekannte Rohwerte werden beim Dekodieren verworfen (`:55-59,87-95`), ein älterer Build stürzt bei „forward“ nicht ab.
+- **D7 CLAUDE.md wird NICHT geändert.** Der Abschnitt „Offene Entscheidungen“ listet die entschiedenen Kernaktionen ohne ⌘]. Das ist eine Änderung der Projektanweisungen und braucht die ausdrückliche Freigabe des Nutzers (siehe Hinweis am Ende des Plans).
+- Verworfen: globales → zuerst (Zwischenstand würde in VS Code Code einrücken); getrennte `ActionMap` in `FixtureTests` (versteckt, dass Fixtures die ausgelieferten Defaults spiegeln); alle Fixtures neu erzeugen; `ProfileSwitcherTests` auf `.forward` umstellen (verliert die Unterscheidung „Profilbindung“ gegen „global“).
 
 ## Risiken
 
-- ⌥⌘V verschiebt nur, wenn die Zwischenablage Finder-Objekte enthält; sonst tut der Finder nichts.
-- ⌘I mit vielen ausgewählten Objekten öffnet viele Fenster (dokumentiert).
-- →↓ ist das Spiegelbild von ↓→ (Fenster schließen), ↓↑ von ↑↓ (Einstellungen). Verwechslungen sind im Finder harmlos.
-- Menünamen im README sind die englischen. Mit deutscher Oberfläche: „Informationen“, „Kopieren“, „Objekt hierher bewegen“.
+- **Versehentliches Auslösen:** Bisher tat ein reines → nichts. Jetzt sendet jeder Rechts-Zug ab 20 pt, der als → erkannt wird, ⌘]. Betroffen sind auch wackelige Striche, Striche mit Pause, flache Diagonalen (ca. 27–42°) und abgebrochene →↓/→↑ (zweites Stück unter 20 pt, Fixture `right_hook`). Das ist spiegelbildlich zum bestehenden Risiko bei ← gegen ←↓/←→. In VS Code landet ein abgebrochenes →↓ („Run in Terminal“) nun auf „Go Forward“, was harmlos ist (Cursorverlauf). Reine Rechtsklicks unter 20 pt spielen weiter den Klick nach (`StrokeTracker.swift:104-110`).
+- **Xcode:** ⌘] ist „Shift Right“ (einrücken), Spiegel des bestehenden ⌘[. Rückgängig per ↑←, abschaltbar über den Schalter „Vorwärts“.
+- Die Tastencodes für „ä“ (39) und „]“ auf deutschem Layout (nil unter ⌘) und der Rückfall auf Französisch sind erwartet, aber nicht gelaufen. Sie werden in den ersten Läufen von Slice 1 und 2 bestätigt. Liefert Französisch unerwartet „]“, den Test auf den eigenen Code des Layouts ändern statt entfernen.
+
+## Befehle
+
+- **CORE:** `cd /Users/paul/projects/Gesto/GestoCore && swift build && swift test 2>&1 | tail -5`
+- **MAC:** `cd /Users/paul/projects/Gesto/GestoMac && xcodegen generate && xcodebuild -project Gesto.xcodeproj -scheme Gesto -configuration Debug -destination 'platform=macOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO test 2>&1 | grep -E "Test run with|TEST (SUCCEEDED|FAILED)|✘|: error:|swift.*: warning:"` (mit `-only-testing:GestoMacTests/<Suite>` vor `test` filtern)
+- **REL:** `cd /Users/paul/projects/Gesto/GestoMac && xcodebuild -project Gesto.xcodeproj -scheme Gesto -configuration Release -destination 'platform=macOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build 2>&1 | grep -E "warning:|error:|BUILD" | grep -v appintents`
+
+Baseline: Core 293, Mac 249, alle grün. „Test run with N tests“ zählt `@Test`-Funktionen, keine Argumentfälle (in Task 1 gegen die Baseline prüfen). Erwartete Summen: nach Task 1 Mac 252, nach Task 2 Core 298 und Mac 259, nach Task 3 Mac 264. Weichen die Zahlen ab, Ursache klären, nicht anpassen.
+
+---
+
+### Task 1: VS-Code-Profil – „Go Forward“ (⌃⇧-) (atomar: JSON + README-Zeile + Zähler)
+
+- **Zweck & Ziel:** → in VS Code sendet ⌃⇧- („Go Forward“), schon bevor es das globale → gibt.
+- **Betroffene Dateien:**
+  - Ändern: `Profiles/com.microsoft.VSCode.json`, `README.md` (nur Tabelle und Einleitungssatz des VS-Code-Abschnitts)
+  - Tests ändern: `GestoMac/Tests/GestoMacTests/VSCodeProfileTests.swift`, `VSCodeProfileBehaviorTests.swift`, `CustomActionShortcutTests.swift`, `KeyboardLayoutResolverTests.swift`, `ShippedProfileConsistencyTests.swift`
+- **Imports:** `VSCodeProfileTests.swift` bekommt `import Carbon.HIToolbox` und `import CoreGraphics`.
+- **Schritt-für-Schritt (RED zuerst, dann GREEN):**
+  1. **RED, `VSCodeProfileTests`:**
+     - Doc-Kommentar der Funktion `expectedBindings` (Zeile ca. 21): „six“ → „seven“.
+     - In `expectedBindings()` direkt nach der ←-Zeile `Gesture(.right): custom("Go Forward", "-", [.control, .shift]),` einfügen.
+     - Zähler `bindings.actions.count == 10` → `== 11`.
+     - Nach der Zeile, die ← gegen `expectedProfile` prüft: `#expect(bindings.action(for: Gesture(.right)) == expectedProfile.action(for: Gesture(.right)))`.
+     - Argumentliste von `postsTheDocumentedShortcut`: `(Gesture(.right), "⌃⇧-"),` ergänzen.
+     - Neuer Test:
+       ```swift
+       /// ⌘] is "Indent Line" in VS Code; Go Forward must be ⌃⇧- without ⌘.
+       @Test func goForwardPostsControlShiftMinusWithoutCommand() throws {
+           let profile = try #require(Self.loadCatalog().profile(forBundleIdentifier: Self.bundleIdentifier))
+           let action = try #require(profile.bindings.action(for: Gesture(.right)))
+           let shortcut = try #require(ActionShortcut.shortcut(for: action))
+           #expect(shortcut.modifiers == [.maskControl, .maskShift])
+           #expect(!shortcut.modifiers.contains(.maskCommand))
+           #expect(shortcut.characters == Array("-".utf16))
+           #expect(shortcut.fallbackKeyCode == CGKeyCode(kVK_ANSI_Minus))
+       }
+       ```
+  2. **RED, `VSCodeProfileBehaviorTests`:**
+     - In `activatingVSCodeRoutesGesturesToTheProfile`: `let goForward = try #require(profile.action(for: Gesture(.right)))` ergänzen, `dispatcher.dispatch(Gesture(.right))` direkt nach dem ←-Dispatch, Erwartung `[goBack, goForward, reload, .builtIn(.undo)]`.
+     - In `hudTitlesAreTheProfileTitles`: `"Go Forward"` in die erwartete Menge.
+  3. **RED, `CustomActionShortcutTests`:**
+     ```swift
+     @Test func controlShiftMinusForGoForward() throws {
+         let keys = try #require(KeyCombination(key: "-", modifiers: [.control, .shift]))
+         let shortcut = try #require(ActionShortcut(keys: keys))
+         #expect(shortcut.characters == Array("-".utf16))
+         #expect(shortcut.fallbackKeyCode == CGKeyCode(kVK_ANSI_Minus))
+         #expect(shortcut.modifiers == [.maskControl, .maskShift])
+         #expect(shortcut.displayText == "⌃⇧-")
+     }
+     ```
+     Falls die Datei `Carbon.HIToolbox` oder `CoreGraphics` noch nicht importiert, ergänzen.
+  4. **RED, `KeyboardLayoutResolverTests`** (neben `noLayoutsUseTheMinusFallback`, die Suche ignoriert ⇧):
+     ```swift
+     @Test func goForwardResolvesLikeGoBack() throws {
+         let keys = try #require(KeyCombination(key: "-", modifiers: [.control, .shift]))
+         let goForward = try #require(ActionShortcut(keys: keys))
+         let german = KeyboardLayoutResolver.keyCode(
+             for: goForward, in: [try layout("com.apple.keylayout.German")], keyboardType: Self.keyboardType)
+         let us = KeyboardLayoutResolver.keyCode(
+             for: goForward, in: [try layout("com.apple.keylayout.US")], keyboardType: Self.keyboardType)
+         #expect(german == 44)
+         #expect(us == 27)
+     }
+     ```
+  5. **RED, `ShippedProfileConsistencyTests`:** `#expect(rows == 6)` → `#expect(rows == 7)`.
+  6. **Rot prüfen:** MAC gefiltert mit `-only-testing:GestoMacTests/VSCodeProfileTests -only-testing:GestoMacTests/VSCodeProfileBehaviorTests -only-testing:GestoMacTests/CustomActionShortcutTests -only-testing:GestoMacTests/KeyboardLayoutResolverTests -only-testing:GestoMacTests/ShippedProfileConsistencyTests`. Kompiliert ohne Warnung, die VS-Code- und Konsistenztests sind rot.
+  7. **GREEN, JSON:** In `Profiles/com.microsoft.VSCode.json` direkt nach dem „Go Back“-Eintrag (endet mit `},`) einfügen:
+     ```json
+         {
+           "gesture": ["right"],
+           "title": "Go Forward",
+           "shortcut": { "key": "-", "modifiers": ["control", "shift"] }
+         },
+     ```
+     (gleiche Einrückung wie der Eintrag „Go Back“).
+  8. **GREEN, README:** Im Abschnitt `### VS Code`:
+     - Satz „`Profiles/com.microsoft.VSCode.json` adds six gestures in VS Code.“ → „… adds seven gestures in VS Code.“ (Rest der Zeile in Task 4).
+     - Neue Tabellenzeile direkt nach der Zeile `| ← | Go Back | ⌃- | … |`: `| → | Go Forward | ⌃⇧- | \`workbench.action.navigateForward\` (default, no setup) |`
+- **Randfälle:** `KeyCombination` erlaubt „-“ mit ⌃ (`KeyCombination.swift:33,39-43`). Die Keybindings-Snippet-Prüfung verlangt Einträge nur für Chords mit ⌃⌥⌘, ⌃⇧- braucht keinen (`entries.count == 4` bleibt). Kein Test oder Kommentar wird entfernt.
+- **Verifikationsbefehl:** gefilterter MAC-Lauf von Schritt 6 (grün), dann MAC voll. Erwartet 252 Tests, 0 Fehler, keine Warnungen.
+- **Commit:** `Add Go Forward to the VS Code profile` (JSON, README, die fünf Testdateien).
+- **Akzeptanzkriterien:**
+  - [ ] Profil exakt wie oben, Tests rot vor und grün nach der JSON-Änderung
+  - [ ] Mac 252 grün, keine Warnungen
+  - [ ] `Gesto.xcscheme` nicht gestaged
+
+---
+
+### Task 2: Globale Aktion `forward` (atomar über Core und Mac)
+
+- **Zweck & Ziel:** → löst überall „Vorwärts“ (⌘] / ⌘Ä) aus, abschaltbar, mit Titel und Übersichtszeile.
+- **Warum atomar:** Der neue Case bricht `ActionShortcut.swift:20` und `ActionPresentation.swift:7`; die neue Bindung bricht sechs Fixtures und mehrere Zähler. Ein Core-Commit allein ließe GestoMac nicht kompilieren.
+- **Betroffene Dateien (Quellen):**
+  - `GestoCore/Sources/GestoCore/GestureAction.swift`
+  - `GestoCore/Sources/GestoCore/ActionMap.swift`
+  - `GestoMac/Sources/GestoMac/ActionShortcut.swift`
+  - `GestoMac/Sources/GestoMac/ActionPresentation.swift`
+  - `GestoCore/Scripts/generate_fixtures.swift`
+  - Fixtures: `GestoCore/Tests/GestoCoreTests/Fixtures/{right,right_wobbly,diagonal_dominant,diagonal_ambiguous,right_pause_right,right_hook}.json`
+- **Betroffene Dateien (Tests):** `ActionMapTests`, `ActionResolverTests`, `GestoSettingsTests`, `ProfileLoadErrorTests`, `ActionBindingsTests`, `ProfileCatalogTests`, `ProfileSwitcherTests`, `GestureFixtureTests` (alle in `GestoCore/Tests/GestoCoreTests/`); `ActionShortcutTests`, `ActionPresentationTests`, `GestureOverviewTests`, `KeyboardLayoutResolverTests`, `FinderProfileTests`, `FinderProfileBehaviorTests`, `VSCodeProfileBehaviorTests` (alle in `GestoMac/Tests/GestoMacTests/`).
+- **Schritt-für-Schritt:**
+  1. **RED, Tests ändern (Zeilennummern nach Task 1 per `grep` neu bestimmen):**
+     - `ActionMapTests`: Argument `(Gesture(.right), .forward)` in die Bindungstabelle (Zeile ca. 7); die Liste der Rohwerte (Zeile ca. 45) wird `["back", "forward", "undo", "redo", "closeWindow", "openSettings"]`; neuer Test:
+       ```swift
+       /// ← and → are the only single-direction bindings; ↑ and ↓ stay free.
+       @Test func singleDirectionGesturesBindOnlyBackAndForward() {
+           #expect(ActionMap.globalDefaults.action(for: Gesture(.left)) == .back)
+           #expect(ActionMap.globalDefaults.action(for: Gesture(.right)) == .forward)
+           #expect(ActionMap.globalDefaults.action(for: Gesture(.up)) == nil)
+           #expect(ActionMap.globalDefaults.action(for: Gesture(.down)) == nil)
+       }
+       ```
+     - `ActionResolverTests`:
+       ```swift
+       @Test func disablingForwardKeepsBack() {
+           let resolver = ActionResolver(map: .globalDefaults, disabledActions: [.forward])
+           #expect(resolver.resolve(Gesture(.right)) == .disabled(.forward))
+           #expect(resolver.resolve(Gesture(.left)) == .enabled(.builtIn(.back)))
+       }
+       ```
+       Passt der Initialisierer nicht, die in der Datei übliche Konstruktion (`ActionResolver(...)`) übernehmen.
+     - `GestoSettingsTests` (Hilfsfunktionen `decode`, `encodedData`, `decoded` wie in der Datei vorhanden verwenden; passen die Namen nicht, die Nachbartests als Muster nehmen):
+       ```swift
+       @Test("stored data from before forward keeps forward on")
+       func storedDataFromBeforeForwardKeepsForwardOn() {
+           let settings = decode(#"{"disabledActions":["back","undo"],"gesturesEnabled":true}"#)
+           #expect(settings.disabledActions == [.back, .undo])
+           #expect(settings.isActionEnabled(.forward))
+       }
+
+       @Test("forward round-trips")
+       func forwardRoundTrips() throws {
+           let settings = GestoSettings(disabledActions: [.forward, .back])
+           let data = try settings.encodedData()
+           #expect(String(decoding: data, as: UTF8.self) == #"{"disabledActions":["back","forward"],"gesturesEnabled":true}"#)
+           #expect(GestoSettings.decoded(from: data) == settings)
+       }
+       ```
+     - `ProfileLoadErrorTests` (Zeile ca. 22): Text `(known: back, forward, undo, redo, closeWindow, openSettings)`.
+     - `ActionBindingsTests`: Zähler 5 → 6 (Zeile ca. 32), 6 → 7 (Zeile ca. 38); nach Zeile ca. 28 `#expect(merged.action(for: Gesture(.right)) == .builtIn(.forward))`.
+     - `ProfileCatalogTests`: Zähler 8 → 9 (Zeilen ca. 29 und 35; `valid_full` hat 4 Einträge, ↑← überlappt: 6 + 4 − 1 = 9).
+     - `ProfileSwitcherTests.alternatingProfilesAlwaysApplyTheLatest`: in `other.json` `"gesture": ["up"]`; Kommentar „resolution of ↑“; Schleifenvariable `right` → `up`; `dispatcher.dispatch(Gesture(.up))`. Die Schritttabelle behält ihre Werte (↑ ist global und in `valid_full` ungebunden).
+     - `GestureFixtureTests.recordedInitOmitsNilExpectedAction`: ↓-Strich `points([(2100, 1500), (2100, 1700)], startTime: 5000)`, Erwartung `fixture.expected == [.down]`, Rest unverändert. Neuer Test:
+       ```swift
+       @Test func recordedRightStrokeExpectsForward() throws {
+           let fixture = GestureFixture(name: "recording_001", recordedPoints: points([(2100, 1500), (2300, 1500)], startTime: 5000))
+           #expect(fixture.expected == [.right])
+           #expect(fixture.expectedAction == .forward)
+           #expect(String(decoding: try fixture.encodedJSON(), as: UTF8.self).contains(#""expectedAction" : "forward""#))
+       }
+       ```
+     - `ActionShortcutTests`: Tabellenzeile `Row(action: .forward, character: "]", keyCode: kVK_ANSI_RightBracket, modifiers: [.maskCommand])` nach der `back`-Zeile; Anzeige-Argument `(GestureAction.forward, "⌘] / ⌘Ä")` nach dem `back`-Argument; zwei Tests:
+       ```swift
+       @Test func forwardFallsBackToLocalizedCharacterOfGermanApps() throws {
+           // Finder and Safari use ⌘Ä for Forward on German keyboards, where "]" is not typable.
+           let forward = try #require(ActionShortcut.shortcut(for: .forward))
+           #expect(forward.characters == Array("]ä".utf16))
+       }
+
+       @Test func backAndForwardDifferOnlyInTheKey() throws {
+           let back = try #require(ActionShortcut.shortcut(for: .back))
+           let forward = try #require(ActionShortcut.shortcut(for: .forward))
+           #expect(back.modifiers == forward.modifiers)
+           #expect(back.fallbackKeyCode != forward.fallbackKeyCode)
+       }
+       ```
+     - `ActionPresentationTests`: Argument `(GestureAction.forward, "Vorwärts")` nach dem `back`-Argument.
+     - `GestureOverviewTests` (Zeilen ca. 19-20): Titel `["Zurück", "Vorwärts", "Rückgängig", "Wiederholen", "Fenster schließen", "Einstellungen öffnen"]`, Symbole `["←", "→", "↑←", "↑→", "↓→", "↑↓"]`; neuer Test:
+       ```swift
+       @Test("forward row follows back with its shortcut")
+       func forwardRowFollowsBack() {
+           let rows = defaultSections[0].rows
+           #expect(rows.map(\.action).prefix(2) == [.back, .forward])
+           let forward = rows.first { $0.action == .forward }
+           #expect(forward?.id == "global.right")
+           #expect(forward?.shortcutText == "⌘] / ⌘Ä")
+           #expect(forward?.accessibilityLabel == "Vorwärts, Geste nach rechts, Kürzel ⌘] / ⌘Ä")
+       }
+       ```
+       (`defaultSections`, Feldnamen und Label-Format an die vorhandenen Nachbartests angleichen.)
+     - `KeyboardLayoutResolverTests`: `Expectation(character: "]", keyCode: 30)` in die US-Argumente, `Expectation(character: "]", keyCode: nil)` in die deutschen Argumente (Muster der vorhandenen „[“-Zeilen); neue Tests `germanForwardResolvesToLocalizedAeKey` (Deutsch, `shortcut(.forward)`, erwartet 39), `usForwardResolvesToBracketKey` (US, 30), `noLayoutsUseFallbackForForward` (`in: []`, 30), `secondLayoutIsUsedForForwardWhenFirstHasNoMatch` (Französisch, dann US, 30; Muster des Tests um Zeile 111-116).
+     - `FinderProfileTests`: Zähler 8 → 9; nach der ←-Zeile `#expect(bindings.action(for: Gesture(.right)) == .builtIn(.forward))`.
+     - `FinderProfileBehaviorTests`: in `actionSwitchesDoNotTurnOffFinderGestures` nach der `.disabled(.back)`-Zeile `#expect(dispatcher.resolver.resolve(Gesture(.right)) == .disabled(.forward))`.
+     - `VSCodeProfileBehaviorTests`: in `leavingVSCodeRestoresBackAndComingBackReappliesTheProfile` nach dem ←-Dispatch im Finder zusätzlich `dispatcher.dispatch(Gesture(.right))`, Erwartung `[.builtIn(.back), .builtIn(.forward), goBack]`; Kommentar in `actionSwitchesDoNotTurnOffProfileGestures`: `// The overridden ← and → no longer depend on the "back" and "forward" switches; the other globals still do.`
+  2. **Rot prüfen:** `swift build` im Core scheitert beim Kompilieren der Tests (`.forward` fehlt). Das ist der RED-Zustand.
+  3. **GREEN, `GestureAction.swift`:** `case forward` direkt nach `case back`.
+  4. **GREEN, `ActionMap.swift`:** in `globalDefaults` nach der ←-Zeile `Gesture(.right): .forward,`.
+  5. **GREEN, `ActionShortcut.swift`:** neuer Arm nach `.back`:
+     ```swift
+     case .forward:
+         ActionShortcut(
+             // Finder and Safari localize Forward to ⌘Ä on German keyboards, where "]" is not typable.
+             characters: Array("]ä".utf16),
+             fallbackKeyCode: CGKeyCode(kVK_ANSI_RightBracket),
+             modifiers: [.maskCommand]
+         )
+     ```
+     Doc-Kommentar zu `displayText` (Zeile ca. 57-58) erweitern auf: `so Back reads "⌘[ / ⌘Ö" and Forward "⌘] / ⌘Ä"`. Bestehenden Text nicht kürzen.
+  6. **GREEN, `ActionPresentation.swift`:** `case .forward: "Vorwärts"` direkt nach `.back`.
+  7. **GREEN, Fixtures:** In jede der sechs Dateien `right`, `right_wobbly`, `diagonal_dominant`, `diagonal_ambiguous`, `right_pause_right`, `right_hook` als neue Zeile 5, direkt nach `  ],` (Zeile 4), genau `  "expectedAction" : "forward",` einfügen (Format wie `left.json` Zeile 5). Sonst nichts ändern (kein Trailing-Whitespace, Zeilenende unverändert).
+  8. **GREEN, `generate_fixtures.swift`:** bei den Spezifikationen `right`, `right_wobbly`, `diagonal_dominant`, `diagonal_ambiguous`, `right_pause_right`, `right_hook` `expectedAction: nil` → `expectedAction: "forward"`.
+  9. **Optional, ohne Repo-Änderung:** `swift Scripts/generate_fixtures.swift <Scratch-Ordner>` und `diff` der sechs Dateien gegen die eingecheckten. Sind sie gleich, gut. Weichen sie ab, bleibt die Handänderung.
+- **Randfälle:** Alle Mac-Tests, die `GestureAction.allCases` oder die Zahl der Globalen nutzen, per Lauf prüfen (die Tests in `GesturesSettingsPaneTests`, `SettingsModelTests`, `PlannedActionTests` brauchen laut Blueprint keine Änderung; schlagen sie fehl, Ursache klären, nicht abschwächen). Kein Test, kein Kommentar wird entfernt.
+- **Verifikationsbefehl:** CORE (erwartet 298), MAC voll (erwartet 259), REL ohne Warnungen.
+- **Commit:** `Add global Forward gesture` (alle geänderten Quellen, Fixtures, Skript und Testdateien, einzeln gelistet).
+- **Akzeptanzkriterien:**
+  - [ ] Core 298, Mac 259 grün, Release ohne Warnungen
+  - [ ] Genau sechs Fixtures mit einer eingefügten Zeile, `reencodingMatchesCommittedBytes` grün
+  - [ ] ActionShortcut zeigt „⌘] / ⌘Ä“, Titel „Vorwärts“, Zeile steht direkt unter „Zurück“
+
+---
+
+### Task 3: Pins für Finder, Einstellungen und VS Code (nur ergänzend)
+
+- **Zweck & Ziel:** Hält fest, dass → im Finder die globale Aktion bleibt, der Schalter wirkt und in VS Code nicht gilt. Diese Tests sollten sofort grün sein (Pinning, wie `f80adaf`). Schlägt einer fehl, ist es ein echter Fehler.
+- **Betroffene Dateien:** `GestoMac/Tests/GestoMacTests/FinderProfileTests.swift`, `FinderProfileBehaviorTests.swift`, `VSCodeProfileBehaviorTests.swift`, `SettingsModelTests.swift` (Suite `SettingsDispatcherWiringTests`).
+- **Neue Tests:**
+  - `FinderProfileTests`:
+    ```swift
+    /// The next folder is the global → (⌘] / ⌘Ä); the profile must not bind →.
+    @Test func profileDoesNotOverrideForward() throws {
+        let profile = try #require(Self.loadCatalog().profile(forBundleIdentifier: Self.bundleIdentifier))
+        #expect(profile.bindings.action(for: Gesture(.right)) == nil)
+    }
+    ```
+  - `FinderProfileBehaviorTests`:
+    - `forwardInFinderIsTheGlobalForward`: Finder aktivieren; `resolve(Gesture(.right)) == .enabled(.builtIn(.forward))`; `ActionPresentation.title(for: .builtIn(.forward)) == "Vorwärts"`.
+    - `forwardSwitchTurnsOffForwardInFinder`: `disabledActions = [.forward]`; Finder aktivieren; `dispatch(→) == .disabled(.forward)`; `performer.performed.isEmpty`; `dispatch(←) == .enabled(.builtIn(.back))`; `disabledActions = []`; `dispatch(→)`; Erwartung `performed == [.builtIn(.back), .builtIn(.forward)]`.
+  - `VSCodeProfileBehaviorTests`:
+    ```swift
+    @Test func forwardSwitchDoesNotTurnOffGoForward() throws {
+        let (switcher, dispatcher, _) = makeSwitcher()
+        let bindings = try VSCodeProfileTests.expectedBindings()
+        let goForward = try #require(bindings.action(for: Gesture(.right)))
+        dispatcher.resolver.disabledActions = [.forward]
+        switcher.activate(bundleIdentifier: vsCode)
+        #expect(dispatcher.resolver.resolve(Gesture(.right)) == .enabled(goForward))
+        switcher.activate(bundleIdentifier: "com.apple.TextEdit")
+        #expect(dispatcher.resolver.resolve(Gesture(.right)) == .disabled(.forward))
+    }
+    ```
+  - `SettingsDispatcherWiringTests` (Hilfsfunktion `wire` und `InMemorySettingsStorage` wie in den Nachbartests):
+    ```swift
+    @Test("switching Vorwärts off disables → and keeps ←")
+    func forwardSwitchDisablesOnlyForward() {
+        let (model, dispatcher, performer) = wire(InMemorySettingsStorage())
+        model.setAction(.forward, enabled: false)
+        #expect(dispatcher.dispatch(Gesture(.right)) == .disabled(.forward))
+        dispatcher.dispatch(Gesture(.left))
+        #expect(performer.performed == [.builtIn(.back)])
+    }
+    ```
+    Passen Rückgabewerte oder Namen von `wire` nicht, den Nachbartest in der Datei als Muster nehmen.
+- **Verifikationsbefehl:** MAC voll (erwartet 264), CORE (298).
+- **Commit:** `Pin Forward in Finder, settings and VS Code`.
+- **Akzeptanzkriterien:**
+  - [ ] Alle neuen Tests grün, keine Warnungen
+  - [ ] Bestehende Tests unverändert
+
+---
+
+### Task 4: Doku (README.md und gesto_features.md)
+
+- **Zweck & Ziel:** Nutzer- und Produktdoku nennen → Vorwärts, den VS-Code-Override und den Finder-Fall.
+- **Betroffene Dateien:** `README.md` (Englisch), `gesto_features.md` (Deutsch). Zeilennummern per `grep -n` prüfen, sie verschieben sich durch Task 1.
+- **README.md:**
+  1. Feature-Liste (Zeile ca. 16): `- Global core actions: back, forward, undo, redo, close window, open settings (each can be switched off individually)`
+  2. Zeile ca. 83: Aktionsliste `` (`back`, `forward`, `undo`, `redo`, `closeWindow`, `openSettings`) ``
+  3. Zeile ca. 99: `← back (⌘[), → forward (⌘]), ↑← undo (⌘Z), ↑→ redo (⌘⇧Z), ↓→ close window (⌘W), ↑↓ open settings (⌘,).`
+  4. Zeile ca. 101: Satz zu „Back tries „[“ first and then „ö““ erweitern: `Back tries "[" first and then "ö", Forward tries "]" first and then "ä", because Finder and Safari use ⌘Ö and ⌘Ä on German keyboards.`
+  5. Zeile ca. 132: `forward` in die Liste der bekannten Aktionsnamen aufnehmen (nach `back`).
+  6. Zeile ca. 152: `` `Profiles/com.microsoft.VSCode.json` adds seven gestures in VS Code. ← (Go Back) and → (Go Forward) replace the global ← (Back) and → (Forward). The other global gestures keep working. ``
+  7. Neuer Aufzählungspunkt direkt nach „- **Go Back:** …“: `- **Go Forward:** replaces the global → (⌘]), which is "Indent Line" in VS Code and would change your code. ⌃⇧- is VS Code's default shortcut for navigating forward through the cursor history. The "Vorwärts" switch in the settings does not apply to Go Forward in VS Code, and the Gestures tab in the settings still lists the global → (⌘]).`
+  8. Finder-Abschnitt: Satz „It replaces no global gesture, so ← (Back) and all other global gestures keep working.“ → „… so ← (Back), → (Forward) and all other global gestures keep working.“ Neuer Aufzählungspunkt nach „- **Previous folder:** …“: `- **Next folder:** the global → (Forward) sends ⌘] (⌘Ä on German keyboards), which is Go > Forward in Finder. The profile has no entry for it. The "Vorwärts" switch in the settings turns it off in Finder too.` **Keine** → Zeile in der Finder-Tabelle (der Tabellentest verlangt eigene Aktionen und `rows == 3`) und keine Dreifach-Backticks im Finder-Abschnitt.
+- **gesto_features.md:**
+  1. Abschnitt „Globale Gesten“: Punkt `- Zurück (⌘[) und Vorwärts (⌘])` ergänzen (an der Stelle, an der Zurück genannt ist; ist dort nur „Zurück“ aufgeführt, dieses ersetzen).
+  2. Abschnitt „VS Code“: `- Zurück und Vorwärts im Cursorverlauf (⌃-, ⌃⇧-)`.
+  3. Abschnitt „Finder“: `- Nächster Ordner (globale Geste →, kein Profileintrag)`.
+  4. Abschnitt „Mac-Gesten“: `- Zurück (←, ⌘[) und Vorwärts (→, ⌘]) wie in Finder und Safari.`
+  5. Entscheidungszeile „Globale Kernaktionen (entschieden, Issue #7)“: Liste wird `Zurück ⌘[, Vorwärts ⌘], Rückgängig ⌘Z, …`; Satz zur deutschen Tastatur: `Auf deutscher Tastatur erwarten Finder und Safari für „Zurück“ ⌘Ö statt ⌘[ und für „Vorwärts“ ⌘Ä statt ⌘]; Gesto probiert „[“, dann „ö“ bzw. „]“, dann „ä“.` Ergänzen: `Ein einzelnes → löst seitdem Vorwärts aus, auch ein abgebrochenes →↓ oder →↑ mit zu kurzem zweitem Strich.`
+  6. VS-Code-Entscheidungszeile: nach dem ←-Teil `, → Vorwärts (⌃⇧-, überschreibt die globale Geste ⌘], weil das in VS Code „Zeile einrücken“ ist)`.
+  7. Finder-Entscheidungszeile: nach dem Vorheriger-Ordner-Satz `Nächster Ordner ebenso: globale Geste → (⌘], auf deutscher Tastatur ⌘Ä).`
+  8. Keine Issue-Nummer nennen (es gibt kein Issue).
+- **Verifikationsbefehl:** MAC voll (die README-Konsistenztests lesen die Datei), CORE, REL. Zusätzlich `git grep -n "back, undo"`: findet danach höchstens den Doc-Kommentar in `ActionShortcut.swift`.
+- **Commit:** `Document the Forward gesture`.
+- **Akzeptanzkriterien:**
+  - [ ] Mac 264, Core 298 grün, Release ohne Warnungen
+  - [ ] README bleibt Englisch, gesto_features.md Deutsch, nichts anderes geändert
+  - [ ] `CLAUDE.md` unverändert
+
+---
+
+### Task 5: Abschlussprüfung und manueller Test
+
+- **Schritte:** CORE, MAC voll, REL. `git status` zeigt nur `tasks/plan.md` und `tasks/todo.md` (und höchstens `Gesto.xcscheme`, nie stagen). `tasks/todo.md` abhaken, Zahlen eintragen, Commit `Record Forward gesture plan and final checks`.
+- **Manuelle Tests (Nutzer, signierter Build, Accessibility erteilt):**
+  1. **Finder (US):** Ordner öffnen, Unterordner öffnen, ←, dann →: Finder geht zum Unterordner zurück. HUD zeigt „Vorwärts“.
+  2. **Finder (Deutsch):** dasselbe mit deutschem Layout (⌘Ä).
+  3. **Safari (Deutsch):** zwei Seiten, ← und →: Verlauf geht zurück und vor.
+  4. **VS Code:** Cursor in Datei, Definition anspringen (F12), ← (Go Back), dann →: Cursor springt zurück zur Definition; die Zeile wird **nicht** eingerückt, die Datei bleibt unverändert. HUD „Go Forward“. Auf deutschem Layout wiederholen.
+  5. **VS Code ohne Einrichtung:** → funktioniert ohne Eintrag in `keybindings.json`.
+  6. **Einstellungen > Gesten:** Zeile „Vorwärts“ direkt unter „Zurück“ mit „→“ und „⌘] / ⌘Ä“. Ausschalten: → in Finder und Safari tut nichts, HUD „Vorwärts (aus)“, ← geht weiter, in VS Code geht → weiter. Gesto neu starten: Schalter bleibt aus. Wieder einschalten: → geht.
+  7. **Alte Einstellungen:** Mit Einstellungen des Vorgänger-Builds (einige Schalter aus) ist „Vorwärts“ nach dem Update an.
+  8. **Kontextmenü:** Ein normaler Rechtsklick (auch mit kleinem Rechts-Versatz unter 20 pt) öffnet das Kontextmenü und sendet kein ⌘].
+  9. **Xcode (Bewusstsein):** → im Editor rückt Zeilen ein (⌘]), ↑← macht es rückgängig. Wenn unerwünscht, „Vorwärts“ ausschalten oder später ein Xcode-Profil.
+  10. **Abbruch-Strich:** Im Finder ein →↓ (Move Item Here) mit zu kurzem zweitem Strich zeichnen und beobachten: löst „Vorwärts“ aus (erwartet, siehe Risiken).
+- **Akzeptanzkriterien:**
+  - [ ] Core 298, Mac 264, Release ohne Warnungen, Zahlen in `tasks/todo.md`
+  - [ ] Manuelle Tests 1–10 als offener Nutzerpunkt in `tasks/todo.md`
+
+## Hinweise an den Nutzer (nicht Teil von `/build`)
+
+- **CLAUDE.md:** Der Abschnitt „Offene Entscheidungen“ nennt die entschiedenen Kernaktionen ohne ⌘]. Soll ⌘] dort ergänzt werden? Das ändert eine Projektanweisung und passiert nur auf deine Freigabe.
+- **Issue:** Für Vorwärts gibt es kein GitHub-Issue. Wenn du eines willst, den Skill `/create-issues` nutzen. Die Doku nennt bewusst keine Nummer.
