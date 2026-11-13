@@ -115,6 +115,23 @@ struct ProfileDecoderTests {
         #expect(result.errors == [ProfileLoadError(source: "m.json", entryIndex: 0, reason: .gestureTooLong(count: 3, maximum: 2))])
     }
 
+    @Test("custom entries reject bad titles", arguments: [
+        ("", ProfileLoadError.Reason.missingTitle),
+        (#","title": """#, .missingTitle),
+        (#","title": "   ""#, .missingTitle),
+        (#","title": null"#, .wrongType(field: "title", expected: "a string")),
+        (#","title": 5"#, .wrongType(field: "title", expected: "a string")),
+        (#","title": ["Reload"]"#, .wrongType(field: "title", expected: "a string")),
+    ])
+    func customEntryRejectsBadTitles(_ titleMember: String, _ reason: ProfileLoadError.Reason) {
+        let json = Data(
+            (#"{"formatVersion": 1, "bundleIdentifier": "x", "bindings": [{"gesture": ["down"], "shortcut": {"key": "r", "modifiers": ["command"]}"# + titleMember + "}]}").utf8
+        )
+        let result = ProfileDecoder.decode(json, source: "t.json")
+        #expect(result.profile?.bindings == ActionBindings())
+        #expect(result.errors == [ProfileLoadError(source: "t.json", entryIndex: 0, reason: reason)])
+    }
+
     @Test func emptyDataIsInvalidJSON() {
         let result = ProfileDecoder.decode(Data(), source: "empty.json")
         #expect(result.profile == nil)
