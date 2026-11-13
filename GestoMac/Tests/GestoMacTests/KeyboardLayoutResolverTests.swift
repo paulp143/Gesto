@@ -159,6 +159,31 @@ struct KeyboardLayoutResolverTests {
         #expect(code == 99)
     }
 
+    /// ⌃- ("Go Back" in the VS Code profile). Only the character matters for the lookup, so it
+    /// resolves like any other profile key.
+    private func goBackShortcut() throws -> ActionShortcut {
+        let keys = try #require(KeyCombination(key: "-", modifiers: [.control]))
+        return try #require(ActionShortcut(keys: keys))
+    }
+
+    @Test func germanMinusResolvesToThePhysicalSlashKey() throws {
+        let code = KeyboardLayoutResolver.keyCode(
+            for: try goBackShortcut(), in: [try layout("com.apple.keylayout.German")], keyboardType: Self.keyboardType)
+        #expect(code == 44)
+    }
+
+    @Test func usMinusResolvesToTheMinusKey() throws {
+        let code = KeyboardLayoutResolver.keyCode(
+            for: try goBackShortcut(), in: [try layout("com.apple.keylayout.US")], keyboardType: Self.keyboardType)
+        #expect(code == 27)
+    }
+
+    @Test func noLayoutsUseTheMinusFallback() throws {
+        let code = KeyboardLayoutResolver.keyCode(
+            for: try goBackShortcut(), in: [], keyboardType: Self.keyboardType)
+        #expect(code == 27)
+    }
+
     @Test func currentLayoutsIsNotEmpty() {
         #expect(!KeyboardLayoutResolver.currentLayouts().isEmpty)
     }
