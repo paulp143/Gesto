@@ -1,0 +1,163 @@
+import AppKit
+import GestoCore
+
+/// AppKit implementation of `GestureFeedbackSurface`. Creates its panels on the first visible
+/// stroke and only hides them afterwards, so an idle Gesto has no feedback windows on screen.
+@MainActor
+final class AppKitGestureFeedbackSurface: GestureFeedbackSurface {
+    private(set) var trailPanel: OverlayPanel?
+    private(set) var hudPanel: OverlayPanel?
+    private var trailLayer: CAShapeLayer?
+    private var hudLabel: NSTextField?
+    /// Height of the primary screen, the reference for the y-flip. Set on each stroke.
+    private var primaryScreenHeight: CGFloat = 0
+    /// Visible frame of the stroke's screen, minus Dock and menu bar. `.zero` before a stroke.
+    private var hudVisibleFrame: CGRect = .zero
+
+    private static let hudFontSize: CGFloat = 28
+    private static let hudPaddingX: CGFloat = 16
+    private static let hudPaddingY: CGFloat = 10
+    private static let hudMinimumWidth: CGFloat = 64
+    private static let hudBottomMargin: CGFloat = 24
+    private static let hudCornerRadius: CGFloat = 12
+
+    func beginStroke(at origin: GesturePoint) {
+        let screens = NSScreen.screens
+        guard let primary = screens.first else { return }
+        primaryScreenHeight = primary.frame.height
+        let originOnScreen = OverlayGeometry.appKitPoint(origin, primaryScreenHeight: primaryScreenHeight)
+        guard let index = OverlayGeometry.indexOfScreen(
+            containing: originOnScreen,
+            in: screens.map(\.frame)
+        ) else { return }
+        let screen = screens[index]
+
+        let panel = trailPanel ?? makeTrailPanel()
+        if panel.frame != screen.frame {
+            panel.setFrame(screen.frame, display: false)
+        }
+        if let layer = trailLayer {
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            layer.frame = CGRect(origin: .zero, size: screen.frame.size)
+            layer.contentsScale = screen.backingScaleFactor
+            layer.strokeColor = NSColor.controlAccentColor.withAlphaComponent(0.85).cgColor
+            CATransaction.commit()
+        }
+        panel.orderFrontRegardless()
+        hudVisibleFrame = screen.visibleFrame
+    }
+
+    /// Replaces the trail path. Takes the points by value and keeps no reference to them.
+    func setTrail(_ points: [GesturePoint]) {
+        guard let panel = trailPanel, let layer = trailLayer else { return }
+        let path = CGMutablePath()
+        for (index, point) in points.enumerated() {
+            let local = OverlayGeometry.localPoint(point, primaryScreenHeight: primaryScreenHeight, in: panel.frame)
+            if index == 0 {
+                path.move(to: local)
+            } else {
+                path.addLine(to: local)
+            }
+        }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        layer.path = path
+        CATransaction.commit()
+    }
+
+    func setHUDText(_ text: String) {
+        guard hudVisibleFrame != .zero else { return }
+        let panel = hudPanel ?? makeHUDPanel()
+        guard let label = hudLabel else { return }
+        label.stringValue = text
+        let textSize = label.intrinsicContentSize
+        let contentSize = CGSize(
+            width: max(Self.hudMinimumWidth, textSize.width + 2 * Self.hudPaddingX),
+            height: textSize.height + 2 * Self.hudPaddingY
+        )
+        panel.setFrame(
+            OverlayGeometry.hudFrame(contentSize: contentSize, in: hudVisibleFrame, bottomMargin: Self.hudBottomMargin),
+            display: true
+        )
+        label.frame = CGRect(
+            x: (panel.frame.width - textSize.width) / 2,
+            y: (panel.frame.height - textSize.height) / 2,
+            width: textSize.width,
+            height: textSize.height
+        )
+        if !panel.isVisible {
+            panel.orderFrontRegardless()
+        }
+    }
+
+    func hideTrail() {
+        if let layer = trailLayer {
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            layer.path = nil
+            CATransaction.commit()
+        }
+        trailPanel?.orderOut(nil)
+    }
+
+    func hideHUD() {
+        hudPanel?.orderOut(nil)
+    }
+
+    private func makeTrailPanel() -> OverlayPanel {
+        let panel = OverlayPanel.make(contentRect: .zero)
+        let layer = CAShapeLayer()
+        layer.fillColor = nil
+        layer.lineWidth = 4
+        layer.lineCap = .round
+        layer.lineJoin = .round
+        // Path, bounds, position and colours change without the default implicit animations.
+        layer.actions = [
+            "path": NSNull(),
+            "bounds": NSNull(),
+            "position": NSNull(),
+            "strokeColor": NSNull(),
+            "contentsScale": NSNull(),
+        ]
+        panel.contentView?.layer?.addSublayer(layer)
+        trailPanel = panel
+        trailLayer = layer
+        return panel
+    }
+
+    private func makeHUDPanel() -> OverlayPanel {
+        let panel = OverlayPanel.make(contentRect: .zero)
+        let effect = NSVisualEffectView()
+        effect.material = .hudWindow
+        effect.blendingMode = .behindWindow
+        effect.state = .active
+        effect.maskImage = Self.hudMaskImage
+        effect.autoresizingMask = [.width, .height]
+
+        let label = NSTextField(labelWithString: "")
+        label.font = .monospacedSystemFont(ofSize: Self.hudFontSize, weight: .semibold)
+        label.textColor = .labelColor
+        label.setAccessibilityElement(false)
+        effect.addSubview(label)
+
+        panel.contentView = effect
+        hudPanel = panel
+        hudLabel = label
+        return panel
+    }
+
+    /// Rounded mask for the HUD background, built once. Stretchable through cap insets.
+    private static let hudMaskImage: NSImage = {
+        let radius = hudCornerRadius
+        let size = NSSize(width: radius * 2 + 1, height: radius * 2 + 1)
+        let image = NSImage(size: size, flipped: false) { rect in
+            NSColor.black.setFill()
+            NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius).fill()
+            return true
+        }
+        image.capInsets = NSEdgeInsets(top: radius, left: radius, bottom: radius, right: radius)
+        image.resizingMode = .stretch
+        return image
+    }()
+}

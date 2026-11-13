@@ -1,0 +1,15 @@
+import GestoCore
+
+/// German display names of `GestureAction` for the settings window. Exhaustive switch without
+/// `default`, so every new action needs a name. Kept out of GestoCore (UI language).
+enum ActionPresentation {
+    static func title(for action: GestureAction) -> String {
+        switch action {
+        case .back: "Zurück"
+        case .undo: "Rückgängig"
+        case .redo: "Wiederholen"
+        case .closeWindow: "Fenster schließen"
+        case .openSettings: "Einstellungen öffnen"
+        }
+    }
+}

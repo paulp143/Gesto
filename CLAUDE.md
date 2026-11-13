@@ -101,7 +101,7 @@ Entwicklungsaufgaben laufen über die Skills `/plan` → `/build auto` → `/rev
 Diese Punkte sind noch nicht entschieden. Vor der Umsetzung nachfragen, nicht selbst festlegen:
 
 - **Weitere Auslöser** für den Gestenmodus (z. B. Modifier-Taste) und deren Auswahl in den Einstellungen. Entschieden ist vorerst Rechtsklick ziehen (Trackpad: Zwei-Finger-Klick und ziehen), siehe Issue #5.
-- **Globale Aktionen** wie „App schließen“ und „App neu laden“: genaue Umsetzung, da sie nicht in allen Apps gleich funktionieren.
+- **„App schließen“ (⌘Q)** als globale Aktion: ob und wie. Entschieden sind die Kernaktionen (⌘[, ⌘Z, ⌘⇧Z, ⌘W, ⌘,); Neuladen ist nicht global, sondern kommt über App-Profile.
 - **KI-App-Profile** und **Liquid Glass**: ob und wann sie kommen.
 
 ## Repo-Sichtbarkeit

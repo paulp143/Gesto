@@ -1,0 +1,88 @@
+import Carbon.HIToolbox
+import CoreGraphics
+import GestoCore
+import Testing
+
+@Suite("ActionShortcut")
+struct ActionShortcutTests {
+    private struct Row: Sendable, CustomTestStringConvertible {
+        let action: GestureAction
+        let character: Unicode.Scalar
+        let keyCode: Int
+        let modifiers: CGEventFlags
+
+        var testDescription: String { action.rawValue }
+    }
+
+    private static let rows: [Row] = [
+        Row(action: .back, character: "[", keyCode: kVK_ANSI_LeftBracket, modifiers: [.maskCommand]),
+        Row(action: .undo, character: "z", keyCode: kVK_ANSI_Z, modifiers: [.maskCommand]),
+        Row(action: .redo, character: "z", keyCode: kVK_ANSI_Z, modifiers: [.maskCommand, .maskShift]),
+        Row(action: .closeWindow, character: "w", keyCode: kVK_ANSI_W, modifiers: [.maskCommand]),
+        Row(action: .openSettings, character: ",", keyCode: kVK_ANSI_Comma, modifiers: [.maskCommand]),
+    ]
+
+    @Test("maps each core action to its shortcut", arguments: rows)
+    private func mapsAction(_ row: Row) throws {
+        let shortcut = try #require(ActionShortcut.shortcut(for: row.action))
+        #expect(shortcut.characters.first == UniChar(row.character.value))
+        #expect(shortcut.fallbackKeyCode == CGKeyCode(row.keyCode))
+        #expect(shortcut.modifiers == row.modifiers)
+    }
+
+    @Test func backFallsBackToLocalizedCharacterOfGermanApps() throws {
+        // Finder and Safari use ⌘Ö for Back on German keyboards, where "[" is not typable.
+        let back = try #require(ActionShortcut.shortcut(for: .back))
+        #expect(back.characters == Array("[ö".utf16))
+    }
+
+    @Test func everyActionHasAShortcut() {
+        #expect(GestureAction.allCases.allSatisfy { ActionShortcut.shortcut(for: $0) != nil })
+    }
+
+    @Test func everyGlobalDefaultBindingHasAShortcut() {
+        let actions = ActionMap.globalDefaults.bindings.values
+        #expect(!actions.isEmpty)
+        #expect(actions.allSatisfy { ActionShortcut.shortcut(for: $0) != nil })
+    }
+
+    @Test func noShortcutUsesOptionControlOrFn() {
+        let forbidden: CGEventFlags = [.maskAlternate, .maskControl, .maskSecondaryFn]
+        for action in GestureAction.allCases {
+            let shortcut = ActionShortcut.shortcut(for: action)
+            #expect(shortcut?.modifiers.isDisjoint(with: forbidden) == true, "\(action)")
+        }
+    }
+
+    @Test func undoAndRedoDifferOnlyInShift() throws {
+        let undo = try #require(ActionShortcut.shortcut(for: .undo))
+        let redo = try #require(ActionShortcut.shortcut(for: .redo))
+        #expect(undo.characters == redo.characters)
+        #expect(undo.fallbackKeyCode == redo.fallbackKeyCode)
+        #expect(!undo.modifiers.contains(.maskShift))
+        #expect(redo.modifiers.contains(.maskShift))
+    }
+
+    @Test("display text per action", arguments: [
+        (GestureAction.back, "⌘[ / ⌘Ö"),
+        (GestureAction.undo, "⌘Z"),
+        (GestureAction.redo, "⇧⌘Z"),
+        (GestureAction.closeWindow, "⌘W"),
+        (GestureAction.openSettings, "⌘,"),
+    ])
+    func displayText(_ action: GestureAction, _ text: String) throws {
+        #expect(try #require(ActionShortcut.shortcut(for: action)).displayText == text)
+    }
+
+    @Test("modifier glyphs use menu order")
+    func modifierGlyphsUseMenuOrder() {
+        #expect(ActionShortcut.modifierGlyphs([.maskCommand, .maskShift, .maskAlternate, .maskControl]) == "⌃⌥⇧⌘")
+        #expect(ActionShortcut.modifierGlyphs([]) == "")
+    }
+
+    @Test("displayText handles no characters and no modifiers")
+    func displayTextEdgeCases() {
+        #expect(ActionShortcut(characters: [], fallbackKeyCode: 0, modifiers: .maskCommand).displayText == "")
+        #expect(ActionShortcut(characters: [0x7A], fallbackKeyCode: 6, modifiers: []).displayText == "Z")
+    }
+}

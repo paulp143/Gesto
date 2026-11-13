@@ -1,0 +1,201 @@
+import GestoCore
+import Testing
+
+private func point(_ x: Double, _ y: Double = 0) -> GesturePoint {
+    GesturePoint(x: x, y: y, timestamp: 0)
+}
+
+private func update(
+    isFirst: Bool = false,
+    point: GesturePoint,
+    direction: Direction? = nil,
+    overflowed: Bool = false
+) -> StrokeFeedback {
+    .update(StrokeFeedbackUpdate(
+        isFirst: isFirst,
+        origin: point0,
+        point: point,
+        addedDirection: direction,
+        isOverflowed: overflowed
+    ))
+}
+
+private let point0 = point(0)
+
+@MainActor
+@Suite("Gesture feedback controller")
+struct GestureFeedbackControllerTests {
+    private func makeController() -> (GestureFeedbackController, RecordingFeedbackSurface, ManualOneShotTimer) {
+        let surface = RecordingFeedbackSurface()
+        let timer = ManualOneShotTimer()
+        return (GestureFeedbackController(surface: surface, timer: timer), surface, timer)
+    }
+
+    @Test func firstUpdateStartsStrokeAndShowsFirstArrow() {
+        let (controller, surface, _) = makeController()
+        controller.present(update(isFirst: true, point: point(20), direction: .right))
+        #expect(surface.calls == [
+            .beginStroke(point0),
+            .setTrail([point0, point(20)]),
+            .setHUDText("→"),
+        ])
+        #expect(controller.isStrokeVisible)
+    }
+
+    @Test func smallMovementDoesNotRedrawTrail() {
+        let (controller, surface, _) = makeController()
+        controller.present(update(isFirst: true, point: point(20), direction: .right))
+        surface.calls.removeAll()
+        controller.present(update(point: point(21)))
+        #expect(surface.calls.isEmpty)
+    }
+
+    @Test func directionChangeAppendsArrow() {
+        let (controller, surface, _) = makeController()
+        controller.present(update(isFirst: true, point: point(20), direction: .right))
+        surface.calls.removeAll()
+        controller.present(update(point: point(20, 20), direction: .down))
+        #expect(surface.calls.contains(.setHUDText("→↓")))
+    }
+
+    @Test func overflowShowsTextOnceAndKeepsTrailUpdating() {
+        let (controller, surface, _) = makeController()
+        controller.present(update(isFirst: true, point: point(20), direction: .right))
+        controller.present(update(point: point(20, 20), overflowed: true))
+        surface.calls.removeAll()
+        controller.present(update(point: point(40, 20), overflowed: true))
+        #expect(surface.calls.count == 1)
+        if case .setTrail = surface.calls.first {} else { Issue.record("expected setTrail, got \(surface.calls)") }
+        #expect(!surface.calls.contains(.setHUDText(GestureFeedbackController.overflowText)))
+    }
+
+    @Test func overflowTextAppearsOnce() {
+        let (controller, surface, _) = makeController()
+        controller.present(update(isFirst: true, point: point(20), direction: .right))
+        controller.present(update(point: point(20, 20), overflowed: true))
+        controller.present(update(point: point(40, 20), overflowed: true))
+        let overflowCalls = surface.calls.filter { $0 == .setHUDText(GestureFeedbackController.overflowText) }
+        #expect(overflowCalls.count == 1)
+    }
+
+    @Test func recognizedEndShowsGestureAndLingers() {
+        let (controller, surface, timer) = makeController()
+        controller.present(update(isFirst: true, point: point(20), direction: .right))
+        surface.calls.removeAll()
+        controller.present(.end(.recognized(Gesture(.right))))
+        #expect(surface.calls == [.hideTrail, .setHUDText("→")])
+        #expect(timer.pendingDelay == GestureFeedbackController.lingerDuration)
+        #expect(!controller.isStrokeVisible)
+
+        surface.calls.removeAll()
+        timer.fire()
+        #expect(surface.calls == [.hideHUD])
+    }
+
+    @Test func discardedEndHidesImmediately() {
+        let (controller, surface, timer) = makeController()
+        controller.present(update(isFirst: true, point: point(20), direction: .right))
+        surface.calls.removeAll()
+        controller.present(.end(.discarded))
+        #expect(surface.calls == [.hideTrail, .hideHUD])
+        #expect(timer.cancelCount >= 1)
+        #expect(timer.pendingDelay == nil)
+    }
+
+    @Test func endWhileIdleDoesNothing() {
+        let (controller, surface, timer) = makeController()
+        controller.present(.end(.discarded))
+        controller.present(.end(.recognized(Gesture(.up))))
+        #expect(surface.calls.isEmpty)
+        #expect(timer.pendingDelay == nil)
+    }
+
+    @Test func newStrokeDuringLingerCancelsItAndRestartsText() {
+        let (controller, surface, timer) = makeController()
+        controller.present(update(isFirst: true, point: point(20), direction: .right))
+        controller.present(.end(.recognized(Gesture(.right))))
+        surface.calls.removeAll()
+        controller.present(update(isFirst: true, point: point(20, 20), direction: .down))
+        #expect(timer.pendingDelay == nil)
+        #expect(surface.calls.last == .setHUDText("↓"))
+    }
+
+    @Test func updateWithoutFirstFlagStartsStrokeWhenIdle() {
+        let (controller, surface, _) = makeController()
+        controller.present(update(point: point(20), direction: .right))
+        #expect(surface.calls.first == .beginStroke(point0))
+        #expect(controller.isStrokeVisible)
+    }
+
+    @Test func noneFeedbackDoesNothing() {
+        let (controller, surface, _) = makeController()
+        controller.present(.none)
+        #expect(surface.calls.isEmpty)
+    }
+}
+
+@MainActor
+@Suite("TaskOneShotTimer")
+struct TaskOneShotTimerTests {
+    @Test func runsActionAfterDelay() async {
+        let timer = TaskOneShotTimer()
+        await confirmation { confirm in
+            timer.schedule(after: .milliseconds(10)) { confirm() }
+            try? await Task.sleep(for: .milliseconds(200))
+        }
+    }
+
+    @Test func cancelPreventsAction() async {
+        let timer = TaskOneShotTimer()
+        await confirmation(expectedCount: 0) { confirm in
+            timer.schedule(after: .milliseconds(50)) { confirm() }
+            timer.cancel()
+            try? await Task.sleep(for: .milliseconds(150))
+        }
+    }
+
+    @Test func secondScheduleReplacesFirst() async {
+        let timer = TaskOneShotTimer()
+        await confirmation(expectedCount: 1) { confirm in
+            timer.schedule(after: .milliseconds(50)) { confirm() }
+            timer.schedule(after: .milliseconds(10)) { confirm() }
+            try? await Task.sleep(for: .milliseconds(200))
+        }
+    }
+
+    @Test func boundGestureShowsActionNameAfterArrows() {
+        let surface = RecordingFeedbackSurface()
+        let controller = GestureFeedbackController(
+            surface: surface,
+            timer: ManualOneShotTimer(),
+            label: { $0 == Gesture(.right) ? "Vorwärts" : nil }
+        )
+        controller.present(update(isFirst: true, point: point(20), direction: .right))
+        #expect(surface.calls.last == .setHUDText("→ · Vorwärts"))
+    }
+
+    @Test func unboundGestureShowsArrowsOnly() {
+        let surface = RecordingFeedbackSurface()
+        let controller = GestureFeedbackController(
+            surface: surface,
+            timer: ManualOneShotTimer(),
+            label: { $0 == Gesture(.right) ? "Vorwärts" : nil }
+        )
+        controller.present(update(isFirst: true, point: point(20), direction: .right))
+        controller.present(update(point: point(20, 20), direction: .down))
+        #expect(surface.calls.last == .setHUDText("→↓"))
+    }
+
+    @Test func recognizedEndShowsNameOfFinalGesture() {
+        let surface = RecordingFeedbackSurface()
+        let controller = GestureFeedbackController(
+            surface: surface,
+            timer: ManualOneShotTimer(),
+            label: { $0 == Gesture(.right) ? "Vorwärts" : nil }
+        )
+        controller.present(update(isFirst: true, point: point(20), direction: .right))
+        surface.calls.removeAll()
+        controller.present(.end(.recognized(Gesture(.right))))
+        #expect(surface.calls.contains(.setHUDText("→ · Vorwärts")))
+    }
+}

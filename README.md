@@ -49,7 +49,13 @@ Build the macOS app:
 open GestoMac/Gesto.xcodeproj
 ```
 
-Then build and run from Xcode.
+Then build and run from Xcode. Run the app unit tests from the command line (no signing needed):
+
+```bash
+cd GestoMac
+xcodebuild -project Gesto.xcodeproj -scheme Gesto -configuration Debug \
+  -destination 'platform=macOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO test
+```
 
 ## Gesture recognition
 
@@ -67,20 +73,42 @@ Parameters (`RecognizerConfiguration`):
 
 Non-finite parameter values fall back to the defaults.
 
-Default bindings (`ActionMap.globalDefaults`): ← back, ↑← undo, ↑→ redo, ↓→ close window, ↑↓ open settings.
+If macOS disables the event tap during a stroke (timeout or secure input), or a mouse-up gets lost, the stroke is discarded and triggers no action. The next right-button press starts a new stroke.
 
-Test paths live in `GestoCore/Tests/GestoCoreTests/Fixtures/`. They are currently synthetic and generated with:
+Default bindings (`ActionMap.globalDefaults`) and the shortcuts GestoMac sends to the frontmost app: ← back (⌘[), ↑← undo (⌘Z), ↑→ redo (⌘⇧Z), ↓→ close window (⌘W), ↑↓ open settings (⌘,). Unbound gestures do nothing.
+
+Shortcuts are resolved for the current keyboard layout, so ⌘Z hits the Z key on German (QWERTZ) keyboards too. Back tries "[" first and then "ö", because Finder and Safari use ⌘Ö on German keyboards. If a layout can type none of the candidates, the US key position is used.
+
+Gesto sends ⌘W without its own confirmation and relies on the target app to ask before discarding unsaved work (e.g. the save sheet). Apps without such a prompt, like most browsers, close the tab or window immediately.
+
+### Test paths
+
+Test paths live in `GestoCore/Tests/GestoCoreTests/Fixtures/`. The synthetic ones are generated with:
 
 ```bash
 cd GestoCore
 swift Scripts/generate_fixtures.swift Tests/GestoCoreTests/Fixtures
 ```
 
+### Recording real strokes (Debug builds only)
+
+Debug builds of the app have a "Mausbahnen aufzeichnen" toggle in the menu-bar menu. Release builds contain no recording code.
+
+- Recording only starts when you switch the toggle on. Gestures do not trigger actions while recording; plain right-clicks still open context menus.
+- Switching the toggle off asks for a folder and writes one file per stroke (`recording_001.json`, `recording_002.json`, …). Existing files are never overwritten. Cancel discards the recording.
+- The export is local, with no network access. Coordinates are relative (bounding-box minimum at 0, 0) and timestamps start at 0, so no absolute screen position or system uptime is stored.
+- A recording holds at most 50 strokes of 4096 points each.
+- Gesto stores nothing automatically and does not clean up exported files; delete the ones you do not need.
+- `expected` and `expectedAction` are filled from the recognizer. If it misrecognized the stroke, correct them by hand.
+- To use a recording, copy the file to `GestoCore/Tests/GestoCoreTests/Fixtures/`, add its name to `Fixtures.names` in `FixtureTests.swift` and run `swift test`.
+
 ## Permissions
 
 Gesto needs **Accessibility** access to read global mouse events and send keyboard shortcuts to other apps. Grant it in:
 
 System Settings → Privacy & Security → Accessibility
+
+Gesto asks once on first launch, shows the path in its menu, and starts gestures automatically once access is granted. No restart is needed.
 
 Gesto does not collect or transmit any data. Gesture data stays on your machine.
 

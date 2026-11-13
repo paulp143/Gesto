@@ -1,0 +1,72 @@
+import GestoCore
+import SwiftUI
+
+/// Menu-bar icon: `hand.draw` while running, `pause.circle` while paused, `hand.raised.slash`
+/// otherwise. The VoiceOver label carries the status because the icon is the only status
+/// indicator while the menu is closed.
+struct StatusMenuIcon: View {
+    let model: GestureStatusModel
+
+    var body: some View {
+        Image(systemName: GestureStatusPresentation.symbolName(for: model.status))
+            .accessibilityLabel("Gesto, " + GestureStatusPresentation.text(for: model.status))
+    }
+}
+
+/// Menu content: version, status, pause toggle, permission hint, settings and quit.
+struct StatusMenuContent: View {
+    let model: GestureStatusModel
+    /// Persisted settings; the pause toggle binds to it.
+    @Bindable var settings: SettingsModel
+    #if DEBUG
+    let recording: StrokeRecordingController
+    #endif
+    /// Opens the Accessibility pane in System Settings.
+    let openAccessibilitySettings: () -> Void
+    /// Opens Gesto's own settings window.
+    let showSettingsWindow: () -> Void
+
+    var body: some View {
+        Text("Gesto \(GestoCore.version)")
+        Text(GestureStatusPresentation.text(for: model.status))
+        Toggle("Gesten erkennen", isOn: $settings.gesturesEnabled)
+        if model.status == .permissionMissing {
+            Divider()
+            Text("Gesto braucht Zugriff auf die Bedienungshilfen:")
+            Text("Systemeinstellungen → Datenschutz & Sicherheit → Bedienungshilfen")
+            Button("Bedienungshilfen öffnen …", action: openAccessibilitySettings)
+        }
+        #if DEBUG
+        Divider()
+        StrokeRecordingMenuSection(controller: recording, canStart: model.status == .running)
+        #endif
+        Divider()
+        Button("Einstellungen …", action: showSettingsWindow)
+            .keyboardShortcut(",")
+        Button("Beenden") { NSApplication.shared.terminate(nil) }
+            .keyboardShortcut("q")
+    }
+}
+
+#if DEBUG
+/// Debug-only menu section for recording test fixtures (issue #8).
+struct StrokeRecordingMenuSection: View {
+    @Bindable var controller: StrokeRecordingController
+    /// Starting needs a running event tap; stopping is always possible.
+    let canStart: Bool
+
+    var body: some View {
+        Toggle("Mausbahnen aufzeichnen", isOn: $controller.isRecordingRequested)
+            .disabled(!canStart && !controller.isRecording)
+        if controller.isRecording {
+            Text(Self.countText(controller.recordedStrokeCount, isFull: controller.isFull))
+        }
+    }
+
+    /// "1 Mausbahn aufgezeichnet", "3 Mausbahnen aufgezeichnet", plus " (Maximum erreicht)".
+    static func countText(_ count: Int, isFull: Bool) -> String {
+        let base = count == 1 ? "1 Mausbahn aufgezeichnet" : "\(count) Mausbahnen aufgezeichnet"
+        return isFull ? base + " (Maximum erreicht)" : base
+    }
+}
+#endif
