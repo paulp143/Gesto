@@ -63,4 +63,13 @@ struct MenuDirectionConfigurationTests {
         #expect(configuration.diagonalRatio < 1)
         #expect(configuration.cardinalRatio > 0)
     }
+
+    @Test func differentParametersAreNotEqual() {
+        #expect(MenuDirectionConfiguration(minimumLength: 30) != MenuDirectionConfiguration())
+        #expect(MenuDirectionConfiguration(boundaryTolerance: 7) != MenuDirectionConfiguration())
+    }
+
+    @Test func negativeZeroToleranceIsZero() {
+        #expect(MenuDirectionConfiguration(boundaryTolerance: -0.0).boundaryTolerance == 0)
+    }
 }
