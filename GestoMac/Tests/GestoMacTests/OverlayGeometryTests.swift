@@ -58,4 +58,45 @@ struct OverlayGeometryTests {
         let frame = OverlayGeometry.hudFrame(contentSize: CGSize(width: 201.4, height: 60.6), in: visible, bottomMargin: 24.3)
         #expect(frame == frame.integral)
     }
+
+    // MARK: - menuFrame
+
+    private let panel = CGSize(width: 482, height: 140)
+    private let visible = CGRect(x: 0, y: 80, width: 1000, height: 820)
+
+    @Test func menuFrameIsCenteredWhenItFits() {
+        let frame = OverlayGeometry.menuFrame(size: panel, centeredAt: CGPoint(x: 500, y: 400), in: visible)
+        #expect(frame == CGRect(x: 259, y: 330, width: 482, height: 140))
+    }
+
+    @Test func menuFrameIsClampedAtEveryEdge() {
+        let left = OverlayGeometry.menuFrame(size: panel, centeredAt: CGPoint(x: 10, y: 400), in: visible)
+        #expect(left.minX == visible.minX)
+        let right = OverlayGeometry.menuFrame(size: panel, centeredAt: CGPoint(x: 995, y: 400), in: visible)
+        #expect(right.maxX == visible.maxX)
+        let bottom = OverlayGeometry.menuFrame(size: panel, centeredAt: CGPoint(x: 500, y: 85), in: visible)
+        #expect(bottom.minY == visible.minY)
+        let top = OverlayGeometry.menuFrame(size: panel, centeredAt: CGPoint(x: 500, y: 895), in: visible)
+        #expect(top.maxY == visible.maxY)
+    }
+
+    @Test func menuFrameIsWholePoints() {
+        let frame = OverlayGeometry.menuFrame(size: panel, centeredAt: CGPoint(x: 500.4, y: 400.6), in: visible)
+        #expect(frame == frame.integral)
+    }
+
+    @Test func menuFrameStaysOnTheScreenAnchoredAtItsOriginWhenTooLarge() {
+        let small = CGRect(x: 100, y: 100, width: 300, height: 100)
+        let frame = OverlayGeometry.menuFrame(size: panel, centeredAt: CGPoint(x: 250, y: 150), in: small)
+        #expect(frame.minX == small.minX)
+        #expect(frame.minY == small.minY)
+    }
+
+    @Test func menuFrameKeepsASecondScreenToTheLeftIntact() {
+        let left = CGRect(x: -1920, y: 0, width: 1920, height: 1080)
+        let frame = OverlayGeometry.menuFrame(size: panel, centeredAt: CGPoint(x: -1900, y: 500), in: left)
+        #expect(frame.minX == -1920)
+        #expect(frame.maxX <= 0)
+    }
 }
+

@@ -44,4 +44,21 @@ enum OverlayGeometry {
             height: contentSize.height
         ).integral
     }
+
+    /// Frame of `size` centered on `point`, shifted to lie inside `visibleFrame`. If it is larger
+    /// than `visibleFrame` in a dimension, it is pinned to that dimension's lower edge. The origin
+    /// is rounded to whole points.
+    static func menuFrame(size: CGSize, centeredAt point: CGPoint, in visibleFrame: CGRect) -> CGRect {
+        func origin(_ center: CGFloat, length: CGFloat, lower: CGFloat, upper: CGFloat) -> CGFloat {
+            guard length <= upper - lower else { return lower }
+            return min(max((center - length / 2).rounded(), lower), upper - length)
+        }
+        return CGRect(
+            x: origin(point.x, length: size.width, lower: visibleFrame.minX, upper: visibleFrame.maxX),
+            y: origin(point.y, length: size.height, lower: visibleFrame.minY, upper: visibleFrame.maxY),
+            width: size.width,
+            height: size.height
+        ).integral
+    }
 }
+
