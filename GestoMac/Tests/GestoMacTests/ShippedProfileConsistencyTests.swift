@@ -1,0 +1,99 @@
+import Foundation
+import GestoCore
+import Testing
+
+/// Ties the README section "VS Code" and the project spec to the shipped profile, so the
+/// documentation cannot drift from the data and the profile cannot silently drop out of the app.
+@Suite("Shipped profile consistency")
+struct ShippedProfileConsistencyTests {
+    private static var repositoryRoot: URL {
+        ShippedProfilesTests.profilesDirectory.deletingLastPathComponent()
+    }
+
+    /// Text of README.md between "### VS Code" and the next heading.
+    private static func vsCodeReadmeSection() throws -> String {
+        let readme = try String(contentsOf: repositoryRoot.appendingPathComponent("README.md"), encoding: .utf8)
+        let start = try #require(readme.range(of: "### VS Code\n"))
+        let rest = readme[start.upperBound...]
+        let end = rest.range(of: "\n## ")?.lowerBound ?? rest.endIndex
+        return String(rest[..<end])
+    }
+
+    private static func gesture(fromArrows arrows: String) -> Gesture? {
+        var directions: [Direction] = []
+        for character in arrows {
+            switch character {
+            case "↑": directions.append(.up)
+            case "↓": directions.append(.down)
+            case "←": directions.append(.left)
+            case "→": directions.append(.right)
+            default: return nil
+            }
+        }
+        return directions.isEmpty ? nil : Gesture(directions)
+    }
+
+    private static func shippedBindings() throws -> ActionBindings {
+        let catalog = VSCodeProfileTests.loadCatalog()
+        return try #require(catalog.profile(forBundleIdentifier: VSCodeProfileTests.bundleIdentifier)).bindings
+    }
+
+    @Test func readmeTableMatchesTheShippedProfile() throws {
+        let section = try Self.vsCodeReadmeSection()
+        let bindings = try Self.shippedBindings()
+        var rows = 0
+        for line in section.split(separator: "\n") where line.hasPrefix("|") {
+            let cells = line.split(separator: "|", omittingEmptySubsequences: false)
+                .map { $0.trimmingCharacters(in: .whitespaces) }
+                .filter { !$0.isEmpty }
+            guard cells.count >= 3, let gesture = Self.gesture(fromArrows: cells[0]) else { continue }
+            rows += 1
+            let action = try #require(bindings.action(for: gesture), "README row \(cells[0]) has no binding")
+            guard case .custom(let custom) = action else {
+                Issue.record("README row \(cells[0]) is not a custom action")
+                continue
+            }
+            #expect(custom.title == cells[1], "title of \(cells[0])")
+            let shortcut = try #require(ActionShortcut.shortcut(for: action))
+            #expect(shortcut.displayText == cells[2], "shortcut of \(cells[0])")
+        }
+        #expect(rows == bindings.actions.count, "README lists \(rows) rows for \(bindings.actions.count) bindings")
+        #expect(rows == 6)
+    }
+
+    @Test func readmeKeybindingsSnippetCoversTheCustomChords() throws {
+        let section = try Self.vsCodeReadmeSection()
+        let fenceStart = try #require(section.range(of: "```json\n"))
+        let afterFence = section[fenceStart.upperBound...]
+        let fenceEnd = try #require(afterFence.range(of: "```"))
+        let snippet = Data(afterFence[..<fenceEnd.lowerBound].utf8)
+        let entries = try #require(try JSONSerialization.jsonObject(with: snippet) as? [[String: Any]])
+
+        let glyphs: [String: String] = ["ctrl": "⌃", "alt": "⌥", "shift": "⇧", "cmd": "⌘"]
+        let order = ["⌃", "⌥", "⇧", "⌘"]
+        let snippetChords: Set<String> = Set(entries.compactMap { entry in
+            guard let key = entry["key"] as? String else { return nil }
+            let parts = key.split(separator: "+").map(String.init)
+            guard let last = parts.last else { return nil }
+            let modifiers = parts.dropLast().compactMap { glyphs[$0] }.sorted { order.firstIndex(of: $0)! < order.firstIndex(of: $1)! }
+            return modifiers.joined() + last.uppercased()
+        })
+
+        // Every profile shortcut that uses all of ⌃⌥⌘ needs a keybindings entry in VS Code.
+        let bindings = try Self.shippedBindings()
+        let hyperChords: Set<String> = Set(bindings.actions.values.compactMap { action in
+            guard let text = ActionShortcut.shortcut(for: action)?.displayText, text.hasPrefix("⌃⌥⌘") else { return nil }
+            return text
+        })
+        #expect(entries.count == 4)
+        #expect(snippetChords == hyperChords)
+
+        let terminal = try #require(entries.first { ($0["command"] as? String) == "workbench.action.terminal.runSelectedText" })
+        #expect(terminal["when"] as? String == "editorTextFocus && editorHasSelection")
+    }
+
+    @Test func projectSpecCopiesTheProfilesFolderIntoTheApp() throws {
+        let spec = try String(contentsOf: Self.repositoryRoot.appendingPathComponent("GestoMac/project.yml"), encoding: .utf8)
+        #expect(spec.contains("- path: ../Profiles\n        type: folder\n        buildPhase: resources"))
+    }
+}
