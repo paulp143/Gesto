@@ -3,7 +3,7 @@
 Branch `feat/23-25-app-menu`, PR nach `feat/21-app-menu`. Vor dem ersten Commit: `git config user.email` = noreply-Adresse. Dateien einzeln adden, `Signing.xcconfig` und `Gesto.xcscheme` nie committen, `CLAUDE.md` nicht ändern.
 
 - [x] Task C1: `MenuSlots` extrahieren, Setter ergänzen
-- [ ] Task C2: `LauncherApp`
+- [x] Task C2: `LauncherApp`
 - [ ] Task C3: `GestoSettings.launcherApps`
 - [ ] Task C4: `AppMenuRing`
 - [ ] Task C5: `AppMenuFeedback` und `AppMenuTracker`
