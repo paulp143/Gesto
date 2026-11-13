@@ -1,7 +1,6 @@
 import Foundation
 import GestoCore
 import Testing
-@testable import Gesto
 
 @Suite("BundleProfileStorage")
 struct BundleProfileStorageTests {
