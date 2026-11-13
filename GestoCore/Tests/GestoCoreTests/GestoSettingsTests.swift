@@ -29,7 +29,7 @@ struct GestoSettingsTests {
     @Test("encoded JSON is stable")
     func encodedJSONIsStable() throws {
         let json = String(decoding: try GestoSettings.default.encodedData(), as: UTF8.self)
-        #expect(json == #"{"disabledActions":[],"gesturesEnabled":true}"#)
+        #expect(json == #"{"disabledActions":[],"gesturesEnabled":true,"launcherApps":{}}"#)
     }
 
     @Test("invalid data gives defaults", arguments: ["", "not json", "[]", "null", "42", "{"])
@@ -86,12 +86,12 @@ struct GestoSettingsTests {
     func disabledActionsEncodeSorted() throws {
         let settings = GestoSettings(disabledActions: [.undo, .closeWindow, .back])
         let json = String(decoding: try settings.encodedData(), as: UTF8.self)
-        #expect(json == #"{"disabledActions":["back","closeWindow","undo"],"gesturesEnabled":true}"#)
+        #expect(json == #"{"disabledActions":["back","closeWindow","undo"],"gesturesEnabled":true,"launcherApps":{}}"#)
     }
 
     @Test("stored data from before forward keeps forward on")
     func storedDataFromBeforeForwardKeepsForwardOn() {
-        let settings = decode(#"{"disabledActions":["back","undo"],"gesturesEnabled":true}"#)
+        let settings = decode(#"{"disabledActions":["back","undo"],"gesturesEnabled":true,"launcherApps":{}}"#)
         #expect(settings.disabledActions == [.back, .undo])
         #expect(settings.isActionEnabled(.forward))
     }
@@ -100,7 +100,7 @@ struct GestoSettingsTests {
     func forwardRoundTrips() throws {
         let settings = GestoSettings(disabledActions: [.forward, .back])
         let data = try settings.encodedData()
-        #expect(String(decoding: data, as: UTF8.self) == #"{"disabledActions":["back","forward"],"gesturesEnabled":true}"#)
+        #expect(String(decoding: data, as: UTF8.self) == #"{"disabledActions":["back","forward"],"gesturesEnabled":true,"launcherApps":{}}"#)
         #expect(GestoSettings.decoded(from: data) == settings)
     }
 
@@ -131,7 +131,7 @@ struct GestoSettingsTests {
         let settings = decode(#"{"disabledActions":["undo","undo"]}"#)
         #expect(settings.disabledActions == [.undo])
         let json = String(decoding: try settings.encodedData(), as: UTF8.self)
-        #expect(json == #"{"disabledActions":["undo"],"gesturesEnabled":true}"#)
+        #expect(json == #"{"disabledActions":["undo"],"gesturesEnabled":true,"launcherApps":{}}"#)
     }
 
     @Test("mistyped disabledActions takes the default and keeps siblings", arguments: [#""undo""#, "3", "{}", "null", "true"])
@@ -146,7 +146,7 @@ struct GestoSettingsTests {
         var settings = decode(#"{"disabledActions":["teleport"]}"#)
         settings.setAction(.redo, enabled: false)
         let json = String(decoding: try settings.encodedData(), as: UTF8.self)
-        #expect(json == #"{"disabledActions":["redo"],"gesturesEnabled":true}"#)
+        #expect(json == #"{"disabledActions":["redo"],"gesturesEnabled":true,"launcherApps":{}}"#)
     }
 
     @Test("every action is enabled by default", arguments: GestureAction.allCases)
@@ -164,5 +164,76 @@ struct GestoSettingsTests {
         settings.setAction(.undo, enabled: true)
         #expect(settings.isActionEnabled(.undo))
         #expect(settings.disabledActions.isEmpty)
+    }
+
+    // MARK: - launcherApps
+
+    private func app(_ id: String, _ name: String = "App") throws -> LauncherApp {
+        try #require(LauncherApp(bundleIdentifier: id, name: name))
+    }
+
+    @Test("launcher apps are empty by default")
+    func launcherAppsDefaultToEmpty() {
+        #expect(GestoSettings.default.launcherApps.isEmpty)
+    }
+
+    @Test("stored data without launcherApps keeps the other fields")
+    func missingLauncherAppsKeepsSiblings() {
+        let settings = GestoSettings.decoded(from: Data(#"{"gesturesEnabled":false,"disabledActions":["undo"]}"#.utf8))
+        #expect(settings.launcherApps.isEmpty)
+        #expect(!settings.gesturesEnabled)
+        #expect(settings.disabledActions == [.undo])
+    }
+
+    @Test("all eight launcher slots round-trip")
+    func launcherAppsRoundTrip() throws {
+        var settings = GestoSettings()
+        for direction in MenuDirection.allCases {
+            settings.setLauncherApp(try app("com.test.\(direction.rawValue)", direction.rawValue), for: direction)
+        }
+        let decoded = GestoSettings.decoded(from: try settings.encodedData())
+        #expect(decoded == settings)
+        #expect(decoded.launcherApps.occupiedCount == 8)
+    }
+
+    @Test("launcher JSON is keyed by direction and sorted")
+    func launcherAppsStableJSON() throws {
+        var settings = GestoSettings()
+        settings.setLauncherApp(try app("com.b", "B"), for: .right)
+        settings.setLauncherApp(try app("com.a", "A"), for: .up)
+        let json = String(decoding: try settings.encodedData(), as: UTF8.self)
+        #expect(json == #"{"disabledActions":[],"gesturesEnabled":true,"launcherApps":{"right":{"bundleIdentifier":"com.b","name":"B"},"up":{"bundleIdentifier":"com.a","name":"A"}}}"#)
+    }
+
+    @Test("mistyped launcherApps takes the default and keeps siblings", arguments: ["[]", #""x""#, "3", "null", "true"])
+    func mistypedLauncherApps(value: String) {
+        let settings = GestoSettings.decoded(from: Data(#"{"gesturesEnabled":false,"launcherApps":\#(value)}"#.utf8))
+        #expect(settings.launcherApps.isEmpty)
+        #expect(!settings.gesturesEnabled)
+    }
+
+    @Test("unknown launcher directions are dropped")
+    func unknownLauncherDirections() {
+        let json = #"{"launcherApps":{"sideways":{"bundleIdentifier":"com.x"},"up":{"bundleIdentifier":"com.y"}}}"#
+        let settings = GestoSettings.decoded(from: Data(json.utf8))
+        #expect(settings.launcherApps.occupiedCount == 1)
+        #expect(settings.launcherApps[.up]?.bundleIdentifier == "com.y")
+    }
+
+    @Test("an invalid launcher entry is dropped and the others stay")
+    func invalidLauncherEntry() {
+        let json = #"{"launcherApps":{"up":{"bundleIdentifier":""},"down":{"bundleIdentifier":"com.y","name":"Y"},"left":5}}"#
+        let settings = GestoSettings.decoded(from: Data(json.utf8))
+        #expect(settings.launcherApps.occupiedCount == 1)
+        #expect(settings.launcherApps[.down]?.name == "Y")
+    }
+
+    @Test("setLauncherApp sets and clears a slot")
+    func setLauncherApp() throws {
+        var settings = GestoSettings()
+        settings.setLauncherApp(try app("com.x"), for: .left)
+        #expect(settings.launcherApps[.left]?.bundleIdentifier == "com.x")
+        settings.setLauncherApp(nil, for: .left)
+        #expect(settings.launcherApps.isEmpty)
     }
 }
