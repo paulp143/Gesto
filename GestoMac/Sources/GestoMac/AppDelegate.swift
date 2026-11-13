@@ -30,7 +30,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             settings: settingsModel,
             launchAtLogin: launchAtLogin,
             actionMap: actionMap,
-            openAccessibilitySettings: { [weak self] in self?.openAccessibilitySettings() }
+            openAccessibilitySettings: { [weak self] in self?.openAccessibilitySettings() },
+            launcherIcons: launcherIcons,
+            applicationPicker: OpenPanelApplicationPicker()
         )
     ))
     /// Live stroke feedback: trail and direction HUD. Its windows are created on the first
