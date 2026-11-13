@@ -1,0 +1,22 @@
+{
+  "formatVersion": 1,
+  "bundleIdentifier": "com.apple.finder",
+  "comment": "Back (left) stays the global gesture. Moving a file takes two gestures: Copy (command C) on the selected items, then Move Item Here (option command V) in the target folder. Gesto keeps no state between them. See README.md (App profiles > Finder).",
+  "bindings": [
+    {
+      "gesture": ["down", "up"],
+      "title": "Get Info",
+      "shortcut": { "key": "i", "modifiers": ["command"] }
+    },
+    {
+      "gesture": ["left", "down"],
+      "title": "Copy",
+      "shortcut": { "key": "c", "modifiers": ["command"] }
+    },
+    {
+      "gesture": ["right", "down"],
+      "title": "Move Item Here",
+      "shortcut": { "key": "v", "modifiers": ["option", "command"] }
+    }
+  ]
+}
