@@ -12,7 +12,7 @@ let package = Package(
         .testTarget(
             name: "GestoCoreTests",
             dependencies: ["GestoCore"],
-            resources: [.copy("Fixtures"), .copy("ProfileFixtures"), .copy("MenuFixtures")]
+            resources: [.copy("Fixtures"), .copy("ProfileFixtures")]
         ),
     ]
 )
