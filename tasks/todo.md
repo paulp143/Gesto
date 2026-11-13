@@ -1,24 +1,28 @@
-# Todo: Gesto – Phase 4 App-Menü (Issues #23, #24, #25)
+# Todo: Gesto – Phase 4 App-Menü als App-Starter (ersetzt #23–#25)
 
-Branch `feat/23-25-app-menu` von `origin/feat/21-app-menu`, PR nach `feat/21-app-menu`. Vor dem ersten Commit: `git config user.email` = noreply-Adresse. Dateien einzeln adden, `Signing.xcconfig` und `Gesto.xcscheme` nie committen, `CLAUDE.md` nicht ändern.
+Branch `feat/23-25-app-menu`, PR nach `feat/21-app-menu`. Vor dem ersten Commit: `git config user.email` = noreply-Adresse. Dateien einzeln adden, `Signing.xcconfig` und `Gesto.xcscheme` nie committen, `CLAUDE.md` nicht ändern.
 
-- [x] Task 1: Globale Aktion `openAppMenu` auf ↓ (atomar Core + Mac)
-- [x] Task 2: Gemeinsame JSON-Helfer aus `ProfileDecoder` herauslösen (Refactor)
-- [x] Task 3: Menü-Datentypen (`SystemFunction`, `MenuAction`, `MenuLayout`)
-- [x] Task 4: `MenuLoadError`
-- [x] Task 5: `MenuDecoder` mit Fixtures (#23)
-- [x] Task 6: `MenuLoader` (Nutzerdatei ersetzt Standard)
-- [x] Task 7: `MenuTracker`-Zustandsmaschine (#24)
-- [x] Task 8: Performance-Budget `MenuTracker`
-- [x] Task 9: Standardbelegung im Bundle und `MenuFileStorage`
-- [x] Task 10: Panel-Präsentation und -Geometrie
-- [x] Task 11: Panel-Controller und AppKit-Oberfläche
-- [x] Task 12: Systemfunktionen und Menü-Performer (#25)
-- [x] Task 13: Menü im Event-Tap (Escape, Klicks, Hilfs-Tap)
-- [x] Task 14: Verdrahtung in `AppDelegate`
-- [x] Task 15: Dokumentation (README, gesto_features.md)
-- [x] Task 16: Abschlussprüfung und manueller Test
-
-
-- [x] Automatische Prüfungen grün (Core 425 Tests, Mac 341 Tests, Debug-Build ohne Warnungen)
-- [ ] Manuell am signierten Build: Checkliste 1–12 in Task 16 des Plans (Nutzer)
+- [ ] Task C1: `MenuSlots` extrahieren, Setter ergänzen
+- [ ] Task C2: `LauncherApp`
+- [ ] Task C3: `GestoSettings.launcherApps`
+- [ ] Task C4: `AppMenuRing`
+- [ ] Task C5: `AppMenuFeedback` und `AppMenuTracker`
+- [ ] Task C6: Performance-Budget `AppMenuTracker`
+- [ ] Task M1: `ApplicationPicker` und `LauncherAppReader`
+- [ ] Task M2: `AppLauncher`
+- [ ] Task M3: `LauncherIconCache`
+- [ ] Task M4: `OverlayGeometry.menuCenter` und `AppMenuPanelLayout`
+- [ ] Task M5: `AppMenuPresenter`, `AppMenuPanelController`, Test-Doubles
+- [ ] Task M6: `AppKitAppMenuPanelSurface`
+- [ ] Task M7: Umschalten im Event-Tap und `AppDelegate`
+- [ ] Task M8: `SettingsModel`-API
+- [ ] Task M9a: `AppMenuSettingsPane`
+- [ ] Task M9b: Tab „App-Menü“ verdrahten
+- [ ] Task D1: Menü-Dateiladen löschen (`Menus/`, `MenuFileStorage`)
+- [ ] Task D2: Aktions-Performer löschen
+- [ ] Task D3: Altes Panel löschen
+- [ ] Task D4: Core-Decoder löschen
+- [ ] Task D5: Alten Core-Tracker löschen
+- [ ] Task D6: Alte Core-Typen löschen
+- [ ] Task X1: Dokumentation, Memory, Rest-Referenzen
+- [ ] Manuell am signierten Build: Checkliste im Abschnitt „Risiken“ von `tasks/plan.md` (Nutzer)
