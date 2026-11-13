@@ -447,6 +447,7 @@
 				E8D4C522A8D8B4771F903265 /* Sources */,
 				B20E335D13A038A4AC227D10 /* Resources */,
 				99065D46E51586E9B50CF24D /* Frameworks */,
+				76A037BD1D8F67119DA63C04 /* Verify bundled data */,
 			);
 			buildRules = (
 			);
@@ -509,6 +510,28 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		76A037BD1D8F67119DA63C04 /* Verify bundled data */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Verify bundled data";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "for path in Menus/default.json Profiles; do\n  test -e \"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/$path\" || { echo \"error: $path is missing from the app bundle\"; exit 1; }\ndone\n";
+		};
+/* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		3548FB505C1643BB6929E375 /* Sources */ = {

@@ -223,7 +223,9 @@ The directions come from `MenuDirectionClassifier` in `GestoCore`: eight 45° se
 
 ### Your own menu
 
-Put a `menu.json` into `~/Library/Application Support/Gesto/` to replace the default menu completely. Gesto never creates or changes this file and reads it once at launch, so restart Gesto after editing it.
+Put a `menu.json` into `~/Library/Application Support/Gesto/` to replace the default menu completely. Gesto never creates or changes this file and reads it once at launch, so restart Gesto after editing it. The file must be a regular file of at most 256 KB; anything else is ignored and the default menu is used.
+
+> **Only use a `menu.json` you wrote or read yourself.** An entry can send any keyboard shortcut to the frontmost app, for example ⌘Q, so a menu file from someone else can trigger actions you did not intend.
 
 ```json
 {

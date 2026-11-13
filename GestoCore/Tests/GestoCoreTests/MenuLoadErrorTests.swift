@@ -53,6 +53,22 @@ struct MenuLoadErrorTests {
         #expect(!MenuLoadError.Reason.unknownAction("x").description.contains("openAppMenu"))
     }
 
+    @Test func longEchoedNamesAreShortened() {
+        let long = String(repeating: "x", count: 5_000)
+        for reason: MenuLoadError.Reason in [.unknownAction(long), .unknownDirection(long), .actionNotAllowed(long)] {
+            let text = reason.description
+            #expect(!text.contains(String(repeating: "x", count: MenuLoadError.Reason.maxEchoedLength + 1)))
+            #expect(text.contains("…"))
+            #expect(text.count < 400)
+        }
+    }
+
+    @Test func shortNamesAreEchoedUnchanged() {
+        #expect(MenuLoadError.Reason.shortened("nope") == "nope")
+        let edge = String(repeating: "y", count: MenuLoadError.Reason.maxEchoedLength)
+        #expect(MenuLoadError.Reason.shortened(edge) == edge)
+    }
+
     @Test func errorsAreEquatable() {
         let a = MenuLoadError(source: "a.json", entryPath: [1], reason: .missingTitle)
         #expect(a == MenuLoadError(source: "a.json", entryPath: [1], reason: .missingTitle))
