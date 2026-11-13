@@ -1,0 +1,9 @@
+{
+  "formatVersion": 2,
+  "slots": [
+    {
+      "direction": "up",
+      "action": "undo"
+    }
+  ]
+}
