@@ -3,7 +3,7 @@
 Branch `feat/23-25-app-menu` von `origin/feat/21-app-menu`, PR nach `feat/21-app-menu`. Vor dem ersten Commit: `git config user.email` = noreply-Adresse. Dateien einzeln adden, `Signing.xcconfig` und `Gesto.xcscheme` nie committen, `CLAUDE.md` nicht ändern.
 
 - [x] Task 1: Globale Aktion `openAppMenu` auf ↓ (atomar Core + Mac)
-- [ ] Task 2: Gemeinsame JSON-Helfer aus `ProfileDecoder` herauslösen (Refactor)
+- [x] Task 2: Gemeinsame JSON-Helfer aus `ProfileDecoder` herauslösen (Refactor)
 - [ ] Task 3: Menü-Datentypen (`SystemFunction`, `MenuAction`, `MenuLayout`)
 - [ ] Task 4: `MenuLoadError`
 - [ ] Task 5: `MenuDecoder` mit Fixtures (#23)
