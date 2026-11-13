@@ -33,7 +33,7 @@ enum Checked<Value> {
     case failure(ProfileLoadError.Reason)
 }
 
-/// Validation of the `"shortcut"` field, shared by profiles and menus so both report the same reasons.
+/// Validation of the `"shortcut"` field, used by `ProfileDecoder`.
 enum ShortcutFieldDecoder {
     /// Validates a `"shortcut"` value in schema order (object, key, modifiers, command or control
     /// modifier) and stops at the first problem. The title is checked by the caller.

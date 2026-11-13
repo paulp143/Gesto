@@ -1,3 +1,13 @@
+/// What the platform layer must do with an event it passed to `AppMenuTracker`.
+public enum MenuEventDisposition: Sendable, Equatable {
+    /// The menu does not care; the caller hands the event to `StrokeTracker`.
+    case notHandled
+    /// Forward the event unchanged.
+    case passThrough
+    /// Drop the event.
+    case suppress
+}
+
 /// Visible change of the app menu panel caused by one event.
 public enum AppMenuFeedback: Sendable, Equatable {
     case none
