@@ -104,6 +104,27 @@ struct FinderProfileBehaviorTests {
         #expect(performer.performed == [getInfo, .builtIn(.back)])
     }
 
+    /// The next folder is the global Forward, with its built-in title.
+    @Test func forwardInFinderIsTheGlobalForward() {
+        let (switcher, dispatcher, _) = makeSwitcher()
+        switcher.activate(bundleIdentifier: finder)
+        #expect(dispatcher.resolver.resolve(Gesture(.right)) == .enabled(.builtIn(.forward)))
+        #expect(ActionPresentation.title(for: .builtIn(.forward)) == "Vorwärts")
+    }
+
+    @Test func forwardSwitchTurnsOffForwardInFinder() {
+        let (switcher, dispatcher, performer) = makeSwitcher()
+        dispatcher.resolver.disabledActions = [.forward]
+        switcher.activate(bundleIdentifier: finder)
+
+        #expect(dispatcher.dispatch(Gesture(.right)) == .disabled(.forward))
+        #expect(performer.performed.isEmpty)
+        #expect(dispatcher.dispatch(Gesture(.left)) == .enabled(.builtIn(.back)))
+        dispatcher.resolver.disabledActions = []
+        dispatcher.dispatch(Gesture(.right))
+        #expect(performer.performed == [.builtIn(.back), .builtIn(.forward)])
+    }
+
     @Test func actionSwitchesDoNotTurnOffFinderGestures() throws {
         let (switcher, dispatcher, _) = makeSwitcher()
         dispatcher.resolver.disabledActions = Set(GestureAction.allCases)

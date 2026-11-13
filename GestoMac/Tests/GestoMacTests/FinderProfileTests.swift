@@ -52,6 +52,12 @@ struct FinderProfileTests {
         }
     }
 
+    /// The next folder is the global → (⌘] / ⌘Ä); the profile must not bind →.
+    @Test func profileDoesNotOverrideForward() throws {
+        let profile = try #require(Self.loadCatalog().profile(forBundleIdentifier: Self.bundleIdentifier))
+        #expect(profile.bindings.action(for: Gesture(.right)) == nil)
+    }
+
     @Test func overlayKeepsAllGlobalGestures() throws {
         let bindings = Self.loadCatalog().bindings(forBundleIdentifier: Self.bundleIdentifier)
         let expected = try Self.expectedBindings()
