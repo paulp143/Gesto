@@ -17,6 +17,9 @@ targets:
     platform: macOS
     sources:
       - path: Sources/GestoMac
+      - path: ../Profiles
+        type: folder
+        buildPhase: resources
     dependencies:
       - package: GestoCore
     info:
@@ -51,6 +54,7 @@ targets:
       - path: Tests/GestoMacTests
       - path: Sources/GestoMac/ActionShortcut.swift
       - path: Sources/GestoMac/USANSIKeyCode.swift
+      - path: Sources/GestoMac/BundleProfileStorage.swift
       - path: Sources/GestoMac/KeyboardLayoutResolver.swift
       - path: Sources/GestoMac/FixtureDirectoryWriter.swift
       - path: Sources/GestoMac/MacGestureEventTap.swift
