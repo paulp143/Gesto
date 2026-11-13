@@ -6,14 +6,15 @@
 
 System-wide mouse gestures for macOS. Draw a gesture with your mouse and trigger an action in any app, without the keyboard.
 
-> **Status:** Early development. The core and a first macOS app work: you can draw gestures with the right mouse button and trigger the global core actions. App profiles for VS Code and Finder ship with the app; the app menu and the help bar are not built yet.
+> **Status:** Early development. The core and a first macOS app work: you can draw gestures with the right mouse button and trigger the global core actions. App profiles for VS Code and Finder ship with the app, and so does an app menu with eight slots (↓); the help bar is not built yet.
 
 ## Features
 
 Available now:
 
 - Four-direction gesture recognition with fixed angle sectors and a minimum stroke length
-- Global core actions: back, forward, undo, redo, close window, open settings (each can be switched off individually)
+- Global core actions: back, forward, undo, redo, close window, open settings, open app menu (each can be switched off individually)
+- App menu: ↓ opens a menu with eight slots and submenus (File, Edit, View, System); a right-drag in one of eight directions picks an entry, including volume, brightness and Mission Control (see below)
 - Live feedback while drawing: a trail follows the pointer, and a small HUD at the bottom of the screen shows the recognized directions as arrows plus the bound action
 - Menu-bar app with a settings window (General, Gestures, Permissions), launch at login, and a pause switch
 - Shortcuts resolved for the current keyboard layout (e.g. German QWERTZ)
@@ -22,7 +23,6 @@ Available now:
 
 Planned:
 
-- App menu with 8 customizable slots (8 directions)
 - Shortcut help bar when Gesto is activated
 
 See [`gesto_features.md`](gesto_features.md) (German) for the full scope and the planned order of work.
@@ -47,6 +47,7 @@ Gesto/
 ├── GestoMac/         # macOS app: event tap, keyboard shortcuts, permissions, UI
 │   └── project.yml   # XcodeGen spec, source of truth for the Xcode project
 ├── Profiles/         # App profiles as JSON files, copied into the app bundle (VS Code and Finder so far)
+├── Menus/            # Default app menu layout (default.json), copied into the app bundle
 └── gesto_features.md # Product scope, gesture list, order of work
 ```
 
@@ -80,7 +81,7 @@ xcodebuild -project Gesto.xcodeproj -scheme Gesto -configuration Debug \
 
 ## Gesture recognition
 
-`GestoCore` turns a stroke of mouse points into a sequence of the directions ↑ ↓ ← → and resolves it to an abstract action (`back`, `forward`, `undo`, `redo`, `closeWindow`, `openSettings`). Recognition happens when the stroke ends.
+`GestoCore` turns a stroke of mouse points into a sequence of the directions ↑ ↓ ← → and resolves it to an abstract action (`back`, `forward`, `undo`, `redo`, `closeWindow`, `openSettings`, `openAppMenu`). Recognition happens when the stroke ends.
 
 Coordinates use the screen convention: origin top-left, `y` grows downward.
 
@@ -96,7 +97,7 @@ Non-finite parameter values fall back to the defaults.
 
 If macOS disables the event tap during a stroke (timeout or secure input), or a mouse-up gets lost, the stroke is discarded and triggers no action. The next right-button press starts a new stroke.
 
-Default bindings (`ActionMap.globalDefaults`) and the shortcuts GestoMac sends to the frontmost app: ← back (⌘[), → forward (⌘]), ↑← undo (⌘Z), ↑→ redo (⌘⇧Z), ↓→ close window (⌘W), ↑↓ open settings (⌘,). Unbound gestures do nothing.
+Default bindings (`ActionMap.globalDefaults`) and the shortcuts GestoMac sends to the frontmost app: ← back (⌘[), → forward (⌘]), ↑← undo (⌘Z), ↑→ redo (⌘⇧Z), ↓→ close window (⌘W), ↑↓ open settings (⌘,), ↓ open the app menu (no shortcut, see "App menu"). Unbound gestures do nothing.
 
 **Side effects of ← and →:** they send ⌘[ and ⌘] to the frontmost app, also where these shortcuts edit instead of navigating: in Xcode and many other text editors they indent or outdent the current line. A slightly sloppy right or left drag is enough to trigger them. Undo (↑←) reverts it. Both can be switched off individually in the settings ("Vorwärts" and "Zurück"), and profiles can override them (VS Code does).
 
@@ -131,7 +132,7 @@ A profile is one JSON file per app in `Profiles/`. When an app becomes active, G
 
 - **Matching:** by bundle identifier, case-insensitive.
 - **Overlay:** a profile entry replaces only its own gesture. All other global gestures keep working.
-- **Actions:** either a known action name (`back`, `forward`, `undo`, `redo`, `closeWindow`, `openSettings`) or a custom shortcut with a title. Custom shortcuts need a key from `a–z`, `0–9` or one of `- = [ ] \ ; ' , . /` or a backtick (`` ` ``), plus `command` or `control` as a modifier.
+- **Actions:** either a known action name (`back`, `forward`, `undo`, `redo`, `closeWindow`, `openSettings`, `openAppMenu`) or a custom shortcut with a title. Custom shortcuts need a key from `a–z`, `0–9` or one of `- = [ ] \ ; ' , . /` or a backtick (`` ` ``), plus `command` or `control` as a modifier.
 - **Errors:** a broken entry is skipped, a broken file is ignored. Both are logged under the category `profile` in Console.app (subsystem `com.paulp143.gesto`). The app keeps running.
 - **Duplicates:** if two files name the same bundle identifier, the first file in name order wins.
 
@@ -200,6 +201,62 @@ No setup is needed: all three are Finder's default shortcuts. The gestures act o
 - **Move (cut and paste):** Finder has no cut for files, so moving takes two gestures. Select the items and draw ←↓ (Copy), then open the target folder and draw →↓ (Move Item Here). Gesto keeps no state between the two gestures and never pastes on its own. Finder removes the items from their old place only as part of the move. If the clipboard holds no Finder items or the move fails, nothing happens and the originals stay where they were. Gesto deletes nothing. If an item with the same name exists in the target, Finder asks before replacing it. ↑← (Undo, ⌘Z) undoes the move in Finder. Gesto adds no confirmation of its own here, because Finder asks on name conflicts, undo is available and Gesto keeps no state.
 - Mix-ups are harmless: →↓ is the mirror image of ↓→ (close window), ↓↑ of ↑↓ (Finder settings).
 - Open and save dialogs in other apps belong to those apps and keep their gestures. The Gestures tab in the settings lists only the global gestures.
+
+## App menu
+
+Draw **↓** (down) to open the menu at the pointer. The next **right-button drag** picks a slot by its direction, measured from the point where you press the button; the slot under the pointer is highlighted while you drag. Release to run the entry, or to open its submenu. Releasing on an empty slot keeps the menu open.
+
+The menu closes when you press **Escape**, click with another mouse button, release the right button without having dragged (a plain right-click), or switch to another app. Escape and other clicks are swallowed while the menu is open, so the app below never sees them. Escape together with ⌘, ⌥ or ⌃ (for example ⌥⌘⎋, Force Quit) always passes through.
+
+The default layout (`Menus/default.json`, bundled with the app):
+
+| Direction | Group | Entries |
+|---|---|---|
+| ↑ | File | ↑ New Window (⌘N), ↓ Save (⌘S) |
+| → | Edit | ↑ Copy (⌘C), ↓ Paste (⌘V), ← Cut (⌘X), → Select All (⌘A), ↖ Undo, ↗ Redo, ↘ Find (⌘F) |
+| ↓ | View | ↑ Toggle Full Screen (⌃⌘F) |
+| ← | System | ↑ Volume Up, ↓ Volume Down, ← Mute, ↗ Brighter, ↘ Darker, → Mission Control |
+
+The diagonal slots of the first level are empty. Entries in submenus are sent as keyboard shortcuts to the frontmost app, like gestures. The menu has no delete or quit entries.
+
+The directions come from `MenuDirectionClassifier` in `GestoCore`: eight 45° sectors with a ±5° ambiguity band at each boundary (in the band the previous slot is kept) and a minimum length of 20 pt.
+
+### Your own menu
+
+Put a `menu.json` into `~/Library/Application Support/Gesto/` to replace the default menu completely. Gesto never creates or changes this file and reads it once at launch, so restart Gesto after editing it.
+
+```json
+{
+  "formatVersion": 1,
+  "slots": [
+    { "direction": "up", "title": "Edit", "submenu": [
+      { "direction": "up", "title": "Copy", "shortcut": { "key": "c", "modifiers": ["command"] } },
+      { "direction": "down", "action": "undo" }
+    ] },
+    { "direction": "right", "action": "volumeUp" }
+  ]
+}
+```
+
+- `formatVersion` is `1`. `slots` is an array of entries; other top-level keys are ignored.
+- Each entry has a `direction` (`up`, `upRight`, `right`, `downRight`, `down`, `downLeft`, `left`, `upLeft`) and exactly one of:
+  - `action`: `back`, `forward`, `undo`, `redo`, `closeWindow`, `openSettings`, or a system function (`volumeUp`, `volumeDown`, `toggleMute`, `brightnessUp`, `brightnessDown`, `missionControl`). `openAppMenu` is not allowed. `title` is optional (Gesto shows a German name otherwise).
+  - `shortcut`: a custom shortcut with the same rules as in app profiles (`command` or `control` required). `title` is required.
+  - `submenu`: an array of entries (no further submenus). `title` is required.
+- Directions you leave out are gaps. At most one entry per direction: for a repeated direction the first entry wins.
+- A broken entry becomes a gap and the rest of the file is used. A broken file (invalid JSON, wrong `formatVersion`, no `slots`, no valid entry) is ignored and Gesto falls back to the default menu.
+- Problems are reported in the log, with file names only. To read them: `log show --predicate 'subsystem == "com.paulp143.gesto" AND category == "menu"' --last 5m`.
+- The menu entries ignore the per-gesture switches in the settings. Only the switch "App-Menü öffnen" turns the menu itself off.
+
+### System functions
+
+Volume and brightness do not use the same mechanism, so they behave differently:
+
+| Function | How Gesto triggers it | Limits |
+|---|---|---|
+| Volume up, down, mute | Simulated media keys. macOS shows its own volume HUD. | Acts on the current output device. Devices without software volume (some HDMI and USB audio interfaces) show "not available". One step is 1/16. |
+| Brightness up, down | Simulated media keys. macOS shows its own brightness HUD. | Only the built-in display and Apple displays react. Third-party external monitors (DDC) do not change. One step is 1/16. |
+| Mission Control | Opens the Mission Control app (`/System/Applications/Mission Control.app`). | None. |
 
 ## Permissions
 

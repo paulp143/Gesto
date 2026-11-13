@@ -16,7 +16,7 @@ Branch `feat/23-25-app-menu` von `origin/feat/21-app-menu`, PR nach `feat/21-app
 - [x] Task 12: Systemfunktionen und Menü-Performer (#25)
 - [x] Task 13: Menü im Event-Tap (Escape, Klicks, Hilfs-Tap)
 - [x] Task 14: Verdrahtung in `AppDelegate`
-- [ ] Task 15: Dokumentation (README, gesto_features.md)
+- [x] Task 15: Dokumentation (README, gesto_features.md)
 - [ ] Task 16: Abschlussprüfung und manueller Test
 
 - [ ] Manueller Test auf echtem Mac, Checkliste in Task 16 (Nutzer)

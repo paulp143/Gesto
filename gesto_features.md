@@ -28,7 +28,7 @@ Systemweite Mausgesten-App für macOS. Zeichne eine Geste mit der Maus und führ
 
 ### Globale Gesten
 - App schließen
-- App-Menü öffnen
+- App-Menü öffnen (↓)
 - App neu laden: nicht global, kommt über App-Profile (z. B. VS Code)
 - Einstellungen öffnen (⌘,)
 - Zurück (⌘[) und Vorwärts (⌘])
@@ -110,6 +110,8 @@ Systemweite Mausgesten-App für macOS. Zeichne eine Geste mit der Maus und führ
 - 8 frei belegbare Slots.
 - Aktionen in Gruppen als Untermenüs: Dateien, Bearbeiten, Ansicht. Einzelaktionen müssen nicht als eigene Geste gelernt werden.
 - Systemfunktionen (Helligkeit, Lautstärke, Mission Control) als Einträge im Menü, nicht als globale Gesten.
+- Bedienung: ↓ öffnet das Menü am Zeiger. Der nächste Rechts-Zug wählt per Richtung (vom Druckpunkt aus, 8 Sektoren), Loslassen löst aus oder öffnet das Untermenü (eine Ebene). Kurzer Klick, Klick mit anderer Taste oder Escape schließt. Leerer Slot: Menü bleibt offen.
+- Belegung als JSON im App-Bundle (`Menus/default.json`), eigene Datei `~/Library/Application Support/Gesto/menu.json` ersetzt sie vollständig. Fehlerhafte Einträge werden im Log gemeldet; eine unbrauchbare eigene Datei fällt auf die Standardbelegung zurück.
 
 ## Bewusst nicht in der ersten Version
 
@@ -134,4 +136,5 @@ Systemweite Mausgesten-App für macOS. Zeichne eine Geste mit der Maus und führ
 - **App-Profile (entschieden, Issues #11, #12):** Ein Profil ergänzt oder überschreibt einzelne globale Gesten. Einträge nennen entweder einen bekannten Aktionsnamen oder ein eigenes Kürzel mit Titel (mit ⌘ oder ⌃, nur einfache Tasten). Profile liegen als JSON im App-Bundle. Zuordnung über die Bundle-ID der aktiven App.
 - **VS-Code-Profil (entschieden, Issues #13–#15):** ↓↑ Fenster neu laden (⌃⌥⌘R), ←→ Tab schließen (⌘W), →↓ Im Terminal ausführen (⌃⌥⌘T, ohne Rückfrage: bewusste Ausnahme, der Nutzer markiert den Text selbst; greift nur bei markiertem Text im Editor), →↑ Workspace duplizieren (⌃⌥⌘D), ←↓ Neue Datei (⌃⌥⌘N, Dateityp über `languageId`), ← Zurück (⌃-, überschreibt die globale Geste ⌘[, weil das in VS Code „Zeile ausrücken“ ist), → Vorwärts (⌃⇧-, überschreibt die globale Geste ⌘], weil das in VS Code „Zeile einrücken“ ist). Befehle ohne Standardkürzel bekommen dokumentierte Einträge für VS Codes keybindings.json, keine Befehlsketten. Titel im Profil auf Englisch.
 - **Finder-Profil (entschieden, Issues #16–#20):** ↓↑ Informationen (⌘I), ←↓ Kopieren (⌘C), →↓ Objekt hierher bewegen (⌥⌘V). Vorheriger Ordner braucht keinen Profileintrag: Die globale Geste ← (⌘[, auf deutscher Tastatur ⌘Ö) ist im Finder „Zurück“. Nächster Ordner ebenso: globale Geste → (⌘], auf deutscher Tastatur ⌘Ä). ⌘I ohne Prüfung der Auswahl; ohne Auswahl zeigt der Finder die Informationen des aktuellen Ordners (Abweichung vom Issue-Kriterium „ohne Auswahl passiert nichts“). Ausschneiden in zwei Gesten statt einer Befehlskette: erst Kopieren, dann im Zielordner „Objekt hierher bewegen“. Gesto speichert keinen Zustand; schlägt das Einfügen fehl, bleibt die Quelle erhalten, nichts wird gelöscht. Gesto fragt hier nicht selbst nach: Der Finder fragt bei Namenskonflikten vor dem Ersetzen, ⌘Z macht das Verschieben rückgängig, und Gesto hält keinen Zustand. Titel im Profil auf Englisch.
+- **App-Menü (entschieden, Issues #23–#25):** Öffnen mit ↓ (abschaltbar), Standardbelegung Datei (↑), Bearbeiten (→), Ansicht (↓), System (←), Diagonalen frei. Lautstärke und Helligkeit über simulierte Medientasten (Helligkeit nur eingebautes Display und Apple-Displays), Mission Control durch Öffnen der App. Menüeinträge ignorieren die Gesten-Schalter.
 - **Zusatzfunktionen:** Ob und wann KI-App-Profile und Liquid Glass kommen
