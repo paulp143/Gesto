@@ -149,7 +149,7 @@ Gestures are lists of `up`, `down`, `left`, `right` without two equal neighbors,
 
 ### VS Code
 
-`Profiles/com.microsoft.VSCode.json` adds five gestures in VS Code and replaces the global ← (Back). The other global gestures keep working.
+`Profiles/com.microsoft.VSCode.json` adds six gestures in VS Code. ← (Go Back) replaces the global ← (Back). The other global gestures keep working.
 
 | Gesture | HUD title | Shortcut | VS Code command |
 |---|---|---|---|
@@ -160,23 +160,23 @@ Gestures are lists of `up`, `down`, `left`, `right` without two equal neighbors,
 | ←↓ | New File | ⌃⌥⌘N | `workbench.action.files.newUntitledFile` |
 | ← | Go Back | ⌃- | `workbench.action.navigateBack` (default, no setup) |
 
-**Setup:** VS Code has no default shortcut for four of these commands. Run "Preferences: Open Keyboard Shortcuts (JSON)" in VS Code and add these entries to the array. Without them, ↓↑, →↓, →↑ and ←↓ do nothing.
+**Setup:** Three of these commands have no default shortcut in VS Code: Reload Window, Run in Terminal and Duplicate Workspace. New File does have ⌘N, but Gesto sends ⌃⌥⌘N so that the file type can be set with `languageId`. Run "Preferences: Open Keyboard Shortcuts (JSON)" in VS Code and add these entries to the array. Without them, ↓↑, →↓, →↑ and ←↓ do nothing.
 
 ```json
 [
   { "key": "ctrl+alt+cmd+r", "command": "workbench.action.reloadWindow" },
-  { "key": "ctrl+alt+cmd+t", "command": "workbench.action.terminal.runSelectedText", "when": "editorTextFocus" },
+  { "key": "ctrl+alt+cmd+t", "command": "workbench.action.terminal.runSelectedText", "when": "editorTextFocus && editorHasSelection" },
   { "key": "ctrl+alt+cmd+d", "command": "workbench.action.duplicateWorkspaceInNewWindow" },
   { "key": "ctrl+alt+cmd+n", "command": "workbench.action.files.newUntitledFile", "args": { "languageId": "plaintext" } }
 ]
 ```
 
-- **Go Back:** replaces the global ← (⌘[), which is "Outdent Line" in VS Code and would change your code. ⌃- is VS Code's default shortcut for navigating back through the cursor history.
+- **Go Back:** replaces the global ← (⌘[), which is "Outdent Line" in VS Code and would change your code. ⌃- is VS Code's default shortcut for navigating back through the cursor history. The "Zurück" switch in the settings does not apply to Go Back in VS Code, and the Gestures tab in the settings still lists the global ← (⌘[).
 - **Close Tab:** sends ⌘W. VS Code closes the active editor and asks before discarding unsaved changes. The global ↓→ (close window, also ⌘W) stays active. The "Fenster schließen" switch in the settings does not turn off Close Tab.
-- **Run in Terminal:** runs the selected editor text in the active terminal **without a confirmation from Gesto**, exactly like the VS Code command. It only fires while the editor has focus.
+- **Run in Terminal:** runs the selected editor text as shell commands in the active terminal, immediately, with your user's rights and **without a confirmation from Gesto**, exactly like the VS Code command. It only fires while the editor has focus and text is selected. Check the selection first: →↓ is the mirror image of ↓→ (close window), so a mix-up runs the selected text, and text from untrusted sources (a cloned README, a pasted snippet) can contain harmful commands. There is no undo. To turn the gesture off, remove the `ctrl+alt+cmd+t` entry from your keybindings.
 - **Duplicate Workspace:** opens a new window with the same folders.
 - **New File:** opens an untitled file. To choose the file type, change `languageId` in the keybindings entry (for example `markdown` or `python`). The default is `plaintext`. Gesto has no picker for this.
-- VS Code Insiders (`com.microsoft.VSCodeInsiders`) has no profile. The ⌃⌥⌘ shortcuts are not used by macOS or VS Code by default; check your own hotkey tools for clashes.
+- VS Code Insiders (`com.microsoft.VSCodeInsiders`) has no profile. The ⌃⌥⌘ shortcuts are not known to clash with macOS or VS Code defaults, but ⌃⌘D is "Look Up" in macOS, so check ⌃⌥⌘D and your own hotkey tools for clashes.
 
 ## Permissions
 
