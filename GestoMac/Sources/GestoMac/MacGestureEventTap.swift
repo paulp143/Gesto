@@ -14,12 +14,15 @@ final class MacGestureEventTap: GestureInputSource {
     private var tracker: StrokeTracker
     private let onGesture: @MainActor (Gesture) -> Void
     /// App-menu state machine (issues #21, #24). While it is engaged, pointer events go to it first.
-    private var menu: MenuTracker
+    private var menu: AppMenuTracker
     /// Shows the menu panel. `nil` shows nothing.
-    private let menuPresenter: (any MenuPresenter)?
+    private let menuPresenter: (any AppMenuPresenter)?
     /// `true` if `gesture` must open the menu instead of being delivered to `onGesture`.
     private let opensMenu: @MainActor (Gesture) -> Bool
-    private let onMenuSelection: @MainActor (MenuAction) -> Void
+    /// Centre of the menu ring for a gesture that ended at the given point: the point, shifted so
+    /// the whole ring is on screen. Called once per opened menu, never per pointer event.
+    private let menuCenter: @MainActor (GesturePoint) -> GesturePoint
+    private let onMenuSelection: @MainActor (LauncherApp) -> Void
     /// Auxiliary tap for Escape, left and other buttons. It exists only while the menu is engaged,
     /// so an idle Gesto never sees keystrokes or left clicks.
     private var menuPort: CFMachPort?
@@ -73,11 +76,13 @@ final class MacGestureEventTap: GestureInputSource {
 
     /// - Parameters:
     ///   - feedback: Receives live stroke feedback. Optional; `nil` shows nothing.
-    ///   - menu: The app menu. The default has an empty layout and never opens.
+    ///   - menu: The app menu. The default has no apps and never opens.
     ///   - menuPresenter: Shows the menu panel. Optional; `nil` shows nothing.
     ///   - opensMenu: Decides whether a recognized gesture opens the menu. Called once per
     ///     recognized gesture, never per pointer event.
-    ///   - onMenuSelection: Called for the entry the user selected in the menu.
+    ///   - menuCenter: Maps the point where the opening gesture ended to the ring centre. The
+    ///     tracker hit-tests with this centre, so it must match what the panel draws.
+    ///   - onMenuSelection: Called for the app the user clicked in the menu.
     ///   - onGesture: Called synchronously on the main actor for every recognized
     ///     gesture that does not open the menu. Must return quickly; it runs inside the
     ///     event-tap callback.
@@ -85,10 +90,11 @@ final class MacGestureEventTap: GestureInputSource {
         trigger: GestureTrigger = .secondaryButtonDrag,
         configuration: RecognizerConfiguration = .default,
         feedback: (any GestureFeedbackPresenter)? = nil,
-        menu: MenuTracker = MenuTracker(layout: .empty),
-        menuPresenter: (any MenuPresenter)? = nil,
+        menu: AppMenuTracker = AppMenuTracker(),
+        menuPresenter: (any AppMenuPresenter)? = nil,
         opensMenu: @escaping @MainActor (Gesture) -> Bool = { _ in false },
-        onMenuSelection: @escaping @MainActor (MenuAction) -> Void = { _ in },
+        menuCenter: @escaping @MainActor (GesturePoint) -> GesturePoint = { $0 },
+        onMenuSelection: @escaping @MainActor (LauncherApp) -> Void = { _ in },
         onGesture: @escaping @MainActor (Gesture) -> Void
     ) {
         self.tracker = StrokeTracker(trigger: trigger, configuration: configuration)
@@ -96,6 +102,7 @@ final class MacGestureEventTap: GestureInputSource {
         self.menu = menu
         self.menuPresenter = menuPresenter
         self.opensMenu = opensMenu
+        self.menuCenter = menuCenter
         self.onMenuSelection = onMenuSelection
         self.onGesture = onGesture
     }
@@ -178,9 +185,9 @@ final class MacGestureEventTap: GestureInputSource {
         #endif
         if case .deliver(let gesture) = decision {
             if opensMenu(gesture) {
-                let opened = menu.open(at: event.point)
+                let opened = menu.open(at: menuCenter(event.point))
                 if opened == .none {
-                    Self.logger.warning("Menu gesture recognized, but the menu cannot open (empty layout or invalid position)")
+                    Self.logger.warning("App menu gesture recognized, but no app is configured or the position is invalid")
                 }
                 presentMenu(opened)
                 syncMenuTap()
@@ -209,6 +216,12 @@ final class MacGestureEventTap: GestureInputSource {
         return outcome.disposition == .suppress
     }
 
+    /// Replaces the apps of the menu, e.g. when the settings change. An open menu closes.
+    func setLauncherApps(_ apps: MenuSlots<LauncherApp>) {
+        presentMenu(menu.setApps(apps))
+        syncMenuTap()
+    }
+
     /// `true` while the menu panel is open.
     var isMenuOpen: Bool { menu.isOpen }
 
@@ -223,7 +236,7 @@ final class MacGestureEventTap: GestureInputSource {
 
     /// Presents the outcome's feedback, reports a selection, adjusts the auxiliary tap and maps
     /// the disposition to a decision for the tap callback.
-    private func apply(_ outcome: MenuOutcome) -> StrokeDecision {
+    private func apply(_ outcome: AppMenuOutcome) -> StrokeDecision {
         presentMenu(outcome.feedback)
         if let selection = outcome.selection {
             onMenuSelection(selection)
@@ -235,7 +248,7 @@ final class MacGestureEventTap: GestureInputSource {
         }
     }
 
-    private func presentMenu(_ feedback: MenuFeedback) {
+    private func presentMenu(_ feedback: AppMenuFeedback) {
         if feedback != .none {
             menuPresenter?.present(feedback)
         }

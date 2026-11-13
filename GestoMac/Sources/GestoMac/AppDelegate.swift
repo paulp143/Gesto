@@ -40,8 +40,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         timer: TaskOneShotTimer(),
         label: { [weak self] gesture in self?.feedbackLabel(for: gesture) }
     )
-    /// App menu panel (issue #24). Its window is created when the menu opens for the first time.
-    private lazy var menuPanel = MenuPanelController(surface: AppKitMenuPanelSurface())
+    /// Icons of the app menu (issue #24). Loaded at launch and when the apps change, never per event.
+    private let launcherIcons = LauncherIconCache()
+    /// App menu panel. Its window is created when the menu opens for the first time.
+    private lazy var menuPanel = AppMenuPanelController(surface: AppKitAppMenuPanelSurface(icons: launcherIcons))
+    /// Starts or activates the app the user clicked in the menu.
+    private let appLauncher = WorkspaceAppLauncher()
+    /// The apps the menu and the icon cache currently use, to react only to real changes.
+    private var appliedLauncherApps = MenuSlots<LauncherApp>.empty
     private var eventTap: MacGestureEventTap?
     private var inputController: GestureInputController?
     private var actionDispatcher: GestureActionDispatcher?
@@ -66,7 +72,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        // One shortcut performer for gestures and for the menu.
         let shortcutPerformer = MacShortcutActionPerformer()
         let dispatcher = GestureActionDispatcher(
             resolver: ActionResolver(map: actionMap),
@@ -75,17 +80,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         dispatcher.apply(settingsModel.settings)
         actionDispatcher = dispatcher
         startProfiles(dispatcher: dispatcher)
-        let menuPerformer = MacMenuActionPerformer(shortcuts: shortcutPerformer, system: MacSystemFunctionPerformer())
+        appliedLauncherApps = settingsModel.settings.launcherApps
+        launcherIcons.update(for: appliedLauncherApps)
+        let launcher = appLauncher
         let source = MacGestureEventTap(
             feedback: gestureFeedback,
-            menu: MenuTracker(layout: loadMenu()),
+            menu: AppMenuTracker(apps: appliedLauncherApps),
             menuPresenter: menuPanel,
             // The same resolver as for every gesture, so the switch "App-Menü öffnen" (issue #53)
             // and profile overrides of ↓ (issue #12) apply without extra code.
             opensMenu: { gesture in dispatcher.resolver.resolve(gesture).opensMenu },
-            onMenuSelection: { action in
-                menuPerformer.perform(action)
-                Self.menuLogger.info("Menu action \(action.description, privacy: .private)")
+            // The ring centre is clamped to the screen, so the drawn and the clickable ring match.
+            menuCenter: { AppKitAppMenuPanelSurface.center(for: $0) },
+            onMenuSelection: { app in
+                Self.menuLogger.info("Launch \(app.bundleIdentifier, privacy: .private)")
+                // Deferred: LaunchServices never runs inside the event-tap callback.
+                Task { @MainActor in launcher.launch(app) }
             },
             onGesture: { gesture in
                 // Unknown and disabled gestures produce no output (issue #53). Only symbols and
@@ -117,6 +127,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         settingsModel.onChange = { [weak self] settings in
             self?.inputController?.isEnabled = settings.gesturesEnabled
             self?.actionDispatcher?.apply(settings)
+            self?.applyLauncherApps(settings.launcherApps)
         }
         inputController = controller
         // Fallback for a missed or lagging permission notification: re-check when the user opens
@@ -148,21 +159,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controller.activate()
     }
 
-    /// Chooses the menu layout once at launch: the user file `menu.json` if it is usable, else the
-    /// bundled default. Every problem is logged, with file names only (issue #23).
-    private func loadMenu() -> MenuLayout {
-        let storage = MenuFileStorage()
-        let result = MenuLoader.load(bundled: storage.loadBundledFile(), user: storage.loadUserFile())
-        for error in result.errors {
-            Self.menuLogger.error("\(error.description, privacy: .public)")
-        }
-        let source: String = switch result.source {
-        case .user: "user"
-        case .bundled: "bundled"
-        case .none: "none"
-        }
-        Self.menuLogger.info("Menu layout: \(source, privacy: .public), \(result.layout.root.occupiedCount, privacy: .public) slots")
-        return result.layout
+    /// Hands changed menu apps to the icon cache and the event tap. Closes an open menu.
+    private func applyLauncherApps(_ apps: MenuSlots<LauncherApp>) {
+        guard apps != appliedLauncherApps else { return }
+        appliedLauncherApps = apps
+        launcherIcons.update(for: apps)
+        eventTap?.setLauncherApps(apps)
     }
 
     /// Loads the bundled profiles once, reports every problem, selects the profile of the
