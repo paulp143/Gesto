@@ -13,6 +13,19 @@ final class MacGestureEventTap: GestureInputSource {
 
     private var tracker: StrokeTracker
     private let onGesture: @MainActor (Gesture) -> Void
+    /// App-menu state machine (issues #21, #24). While it is engaged, pointer events go to it first.
+    private var menu: MenuTracker
+    /// Shows the menu panel. `nil` shows nothing.
+    private let menuPresenter: (any MenuPresenter)?
+    /// `true` if `gesture` must open the menu instead of being delivered to `onGesture`.
+    private let opensMenu: @MainActor (Gesture) -> Bool
+    private let onMenuSelection: @MainActor (MenuAction) -> Void
+    /// Auxiliary tap for Escape, left and other buttons. It exists only while the menu is engaged,
+    /// so an idle Gesto never sees keystrokes or left clicks.
+    private var menuPort: CFMachPort?
+    private var menuRunLoopSource: CFRunLoopSource?
+    /// `true` while the auxiliary tap's callback runs. The tap is then not removed synchronously.
+    private var isInMenuTapCallback = false
     /// Receives live feedback (trail and direction HUD). `nil` disables it; the hot path then
     /// only pays one nil check per event.
     private let feedback: (any GestureFeedbackPresenter)?
@@ -60,16 +73,30 @@ final class MacGestureEventTap: GestureInputSource {
 
     /// - Parameters:
     ///   - feedback: Receives live stroke feedback. Optional; `nil` shows nothing.
+    ///   - menu: The app menu. The default has an empty layout and never opens.
+    ///   - menuPresenter: Shows the menu panel. Optional; `nil` shows nothing.
+    ///   - opensMenu: Decides whether a recognized gesture opens the menu. Called once per
+    ///     recognized gesture, never per pointer event.
+    ///   - onMenuSelection: Called for the entry the user selected in the menu.
     ///   - onGesture: Called synchronously on the main actor for every recognized
-    ///     gesture. Must return quickly; it runs inside the event-tap callback.
+    ///     gesture that does not open the menu. Must return quickly; it runs inside the
+    ///     event-tap callback.
     init(
         trigger: GestureTrigger = .secondaryButtonDrag,
         configuration: RecognizerConfiguration = .default,
         feedback: (any GestureFeedbackPresenter)? = nil,
+        menu: MenuTracker = MenuTracker(layout: .empty),
+        menuPresenter: (any MenuPresenter)? = nil,
+        opensMenu: @escaping @MainActor (Gesture) -> Bool = { _ in false },
+        onMenuSelection: @escaping @MainActor (MenuAction) -> Void = { _ in },
         onGesture: @escaping @MainActor (Gesture) -> Void
     ) {
         self.tracker = StrokeTracker(trigger: trigger, configuration: configuration)
         self.feedback = feedback
+        self.menu = menu
+        self.menuPresenter = menuPresenter
+        self.opensMenu = opensMenu
+        self.onMenuSelection = onMenuSelection
         self.onGesture = onGesture
     }
 
@@ -105,6 +132,9 @@ final class MacGestureEventTap: GestureInputSource {
     }
 
     func stop() {
+        // The menu goes first: its auxiliary tap holds an unretained pointer to `self`.
+        presentMenu(menu.cancel())
+        removeMenuTap()
         guard let port = machPort else { return }
         CGEvent.tapEnable(tap: port, enable: false)
         if let source = runLoopSource {
@@ -126,6 +156,14 @@ final class MacGestureEventTap: GestureInputSource {
     /// `onGesture` for a recognized gesture. Feedback goes to the presenter first, also while a
     /// fixture recording runs. In Debug builds, delivery is skipped while a fixture recording runs.
     func process(_ event: PointerEvent) -> StrokeDecision {
+        // While the menu is engaged it sees the event first; an event it does not care about
+        // continues to the stroke tracker.
+        if menu.isEngaged {
+            let outcome = menu.handle(event)
+            if outcome.disposition != .notHandled {
+                return apply(outcome)
+            }
+        }
         let outcome = tracker.handleWithFeedback(event)
         let decision = outcome.decision
         if outcome.feedback != .none {
@@ -139,9 +177,141 @@ final class MacGestureEventTap: GestureInputSource {
         }
         #endif
         if case .deliver(let gesture) = decision {
-            onGesture(gesture)
+            if opensMenu(gesture) {
+                presentMenu(menu.open(at: event.point))
+                syncMenuTap()
+            } else {
+                onGesture(gesture)
+            }
         }
         return decision
+    }
+
+    /// Routes a left or other button event of the auxiliary tap through the menu. Returns
+    /// `.passThrough` for events the menu does not care about.
+    func menuDecision(for event: PointerEvent) -> StrokeDecision {
+        guard menu.isEngaged else { return .passThrough }
+        let outcome = menu.handle(event)
+        guard outcome.disposition != .notHandled else { return .passThrough }
+        return apply(outcome)
+    }
+
+    /// Routes the cancel key (Escape without ⌘, ⌥ or ⌃) through the menu. `true` means the event
+    /// must be swallowed.
+    func processCancelKey(isDown: Bool) -> Bool {
+        let outcome = menu.handleCancelKey(isDown: isDown)
+        guard outcome.disposition != .notHandled else { return false }
+        _ = apply(outcome)
+        return outcome.disposition == .suppress
+    }
+
+    /// `true` while the menu panel is open.
+    var isMenuOpen: Bool { menu.isOpen }
+
+    /// `true` while the auxiliary tap exists. Only a started tap installs it.
+    var isMenuTapInstalled: Bool { menuPort != nil }
+
+    /// Closes the menu, e.g. on an app switch. Held buttons and keys stay swallowed until released.
+    func dismissMenu() {
+        presentMenu(menu.dismiss())
+        syncMenuTap()
+    }
+
+    /// Presents the outcome's feedback, reports a selection, adjusts the auxiliary tap and maps
+    /// the disposition to a decision for the tap callback.
+    private func apply(_ outcome: MenuOutcome) -> StrokeDecision {
+        presentMenu(outcome.feedback)
+        if let selection = outcome.selection {
+            onMenuSelection(selection)
+        }
+        syncMenuTap()
+        switch outcome.disposition {
+        case .suppress: return .suppress
+        case .passThrough, .notHandled: return .passThrough
+        }
+    }
+
+    private func presentMenu(_ feedback: MenuFeedback) {
+        if feedback != .none {
+            menuPresenter?.present(feedback)
+        }
+    }
+
+    /// Installs the auxiliary tap while the menu is engaged and removes it afterwards.
+    private func syncMenuTap() {
+        if menu.isEngaged {
+            installMenuTap()
+        } else if isInMenuTapCallback {
+            // Never invalidate a tap from inside its own callback: remove it right after.
+            Task { [weak self] in self?.removeMenuTapIfIdle() }
+        } else {
+            removeMenuTap()
+        }
+    }
+
+    private func removeMenuTapIfIdle() {
+        if !menu.isEngaged { removeMenuTap() }
+    }
+
+    private func installMenuTap() {
+        guard menuPort == nil, machPort != nil else { return }
+        guard let port = CGEvent.tapCreate(
+            tap: .cgSessionEventTap,
+            place: .headInsertEventTap,
+            options: .defaultTap,
+            eventsOfInterest: CGEventBridge.menuEventMask,
+            callback: menuEventTapCallback,
+            // `retainedSelf` keeps `self` alive from `start()` to `stop()`, which removes this tap first.
+            userInfo: Unmanaged.passUnretained(self).toOpaque()
+        ) else {
+            Self.logger.error("Menu event tap could not be created; Escape and clicks will not close the menu")
+            return
+        }
+        guard let source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, port, 0) else {
+            CFMachPortInvalidate(port)
+            Self.logger.error("Run loop source for the menu event tap could not be created")
+            return
+        }
+        CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
+        CGEvent.tapEnable(tap: port, enable: true)
+        menuPort = port
+        menuRunLoopSource = source
+    }
+
+    private func removeMenuTap() {
+        guard let port = menuPort else { return }
+        CGEvent.tapEnable(tap: port, enable: false)
+        if let source = menuRunLoopSource {
+            CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes)
+        }
+        CFMachPortInvalidate(port)
+        menuPort = nil
+        menuRunLoopSource = nil
+    }
+
+    /// Called from the auxiliary tap's callback with plain values taken from the event. `true`
+    /// means the event must be swallowed.
+    fileprivate func processMenuTapEvent(
+        type: CGEventType,
+        keyCode: Int64,
+        flags: CGEventFlags,
+        location: CGPoint,
+        timestamp: CGEventTimestamp
+    ) -> Bool {
+        isInMenuTapCallback = true
+        defer { isInMenuTapCallback = false }
+        switch type {
+        case .keyDown, .keyUp:
+            guard let isDown = CGEventBridge.cancelKeyPhase(type: type, keyCode: keyCode, flags: flags) else {
+                return false
+            }
+            return processCancelKey(isDown: isDown)
+        default:
+            guard let input = CGEventBridge.pointerEvent(type: type, location: location, timestamp: timestamp) else {
+                return false
+            }
+            return menuDecision(for: input) != .passThrough
+        }
     }
 
     #if DEBUG
@@ -162,6 +332,9 @@ final class MacGestureEventTap: GestureInputSource {
     func recoverFromDisabledTap(timedOut: Bool) {
         tracker.cancel()
         feedback?.present(.end(.discarded))
+        // The menu is dropped with everything it swallowed; the auxiliary tap goes away right after.
+        presentMenu(menu.cancel())
+        Task { [weak self] in self?.removeMenuTapIfIdle() }
         #if DEBUG
         recorder?.cancelStroke()
         #endif
@@ -213,4 +386,34 @@ private func gestureEventTapCallback(
         CGEventBridge.postReplayClick(at: point)
         return nil
     }
+}
+
+/// C callback of the auxiliary menu tap (Escape, left and other buttons). Runs on the main thread
+/// for the same reason as `gestureEventTapCallback`.
+private func menuEventTapCallback(
+    proxy: CGEventTapProxy,
+    type: CGEventType,
+    event: CGEvent,
+    refcon: UnsafeMutableRawPointer?
+) -> Unmanaged<CGEvent>? {
+    guard let refcon else { return Unmanaged.passUnretained(event) }
+    let tap = Unmanaged<MacGestureEventTap>.fromOpaque(refcon).takeUnretainedValue()
+
+    if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+        let timedOut = type == .tapDisabledByTimeout
+        MainActor.assumeIsolated { tap.recoverFromDisabledTap(timedOut: timedOut) }
+        return Unmanaged.passUnretained(event)
+    }
+    if CGEventBridge.isSynthetic(event) {
+        return Unmanaged.passUnretained(event)
+    }
+    // Plain values cross into the main actor; the non-Sendable event stays in this callback.
+    let keyCode = event.getIntegerValueField(.keyboardEventKeycode)
+    let flags = event.flags
+    let location = event.location
+    let timestamp = event.timestamp
+    let swallow = MainActor.assumeIsolated {
+        tap.processMenuTapEvent(type: type, keyCode: keyCode, flags: flags, location: location, timestamp: timestamp)
+    }
+    return swallow ? nil : Unmanaged.passUnretained(event)
 }

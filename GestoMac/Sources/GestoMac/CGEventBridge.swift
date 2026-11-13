@@ -1,3 +1,4 @@
+import Carbon.HIToolbox
 import CoreGraphics
 import GestoCore
 import os
@@ -59,6 +60,30 @@ enum CGEventBridge {
         )
         return PointerEvent(phase, button: button, at: point)
     }
+
+    /// Escape (`kVK_Escape`) key-down maps to `true`, key-up to `false`. `nil` for any other key or
+    /// event type, and while ⌘, ⌥ or ⌃ is held, so system shortcuts such as ⌥⌘⎋ (Force Quit)
+    /// are never swallowed by the menu.
+    static func cancelKeyPhase(type: CGEventType, keyCode: Int64, flags: CGEventFlags) -> Bool? {
+        guard keyCode == Int64(kVK_Escape),
+              flags.isDisjoint(with: [.maskCommand, .maskAlternate, .maskControl]) else { return nil }
+        switch type {
+        case .keyDown: return true
+        case .keyUp: return false
+        default: return nil
+        }
+    }
+
+    /// Event types of the auxiliary tap that runs only while the menu is engaged: left and other
+    /// mouse buttons (down, dragged, up) and keys. No right-button events: the main tap has those.
+    static let menuEventMask: CGEventMask = {
+        let types: [CGEventType] = [
+            .leftMouseDown, .leftMouseDragged, .leftMouseUp,
+            .otherMouseDown, .otherMouseDragged, .otherMouseUp,
+            .keyDown, .keyUp,
+        ]
+        return types.reduce(CGEventMask(0)) { $0 | (CGEventMask(1) << $1.rawValue) }
+    }()
 
     /// `true` if Gesto posted this event itself.
     static func isSynthetic(_ event: CGEvent) -> Bool {
