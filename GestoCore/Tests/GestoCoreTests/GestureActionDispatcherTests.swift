@@ -4,9 +4,9 @@ import Testing
 /// Records performed actions instead of sending shortcuts.
 @MainActor
 private final class RecordingPerformer: GestureActionPerformer {
-    private(set) var performed: [GestureAction] = []
+    private(set) var performed: [BoundAction] = []
 
-    func perform(_ action: GestureAction) {
+    func perform(_ action: BoundAction) {
         performed.append(action)
     }
 }
@@ -17,8 +17,8 @@ struct GestureActionDispatcherTests {
     @Test func performsEnabledAction() {
         let performer = RecordingPerformer()
         let dispatcher = GestureActionDispatcher(resolver: ActionResolver(map: .globalDefaults), performer: performer)
-        #expect(dispatcher.dispatch(Gesture(.up, .left)) == .enabled(.undo))
-        #expect(performer.performed == [.undo])
+        #expect(dispatcher.dispatch(Gesture(.up, .left)) == .enabled(.builtIn(.undo)))
+        #expect(performer.performed == [.builtIn(.undo)])
     }
 
     @Test func disabledActionPerformsNothing() {
@@ -44,7 +44,7 @@ struct GestureActionDispatcherTests {
         dispatcher.dispatch(Gesture(.up, .left))
         dispatcher.resolver.disabledActions = []
         dispatcher.dispatch(Gesture(.up, .left))
-        #expect(performer.performed == [.undo, .undo])
+        #expect(performer.performed == [.builtIn(.undo), .builtIn(.undo)])
     }
 
     @Test("a disabled action never reaches the performer", arguments: GestureAction.allCases)
@@ -66,19 +66,19 @@ struct GestureActionDispatcherTests {
         let dispatcher = GestureActionDispatcher(resolver: ActionResolver(map: .globalDefaults), performer: performer)
         dispatcher.resolver = ActionResolver(map: ActionMap([Gesture(.up): .redo]))
         #expect(dispatcher.dispatch(Gesture(.up, .left)) == .unbound)
-        #expect(dispatcher.dispatch(Gesture(.up)) == .enabled(.redo))
-        #expect(performer.performed == [.redo])
+        #expect(dispatcher.dispatch(Gesture(.up)) == .enabled(.builtIn(.redo)))
+        #expect(performer.performed == [.builtIn(.redo)])
     }
 
     @Test func applyCopiesSwitchesAndKeepsBindings() {
         let performer = RecordingPerformer()
         let dispatcher = GestureActionDispatcher(resolver: ActionResolver(map: .globalDefaults), performer: performer)
         dispatcher.apply(GestoSettings(disabledActions: [.undo]))
-        #expect(dispatcher.resolver.map == .globalDefaults)
+        #expect(dispatcher.resolver.bindings == ActionBindings(.globalDefaults))
         #expect(dispatcher.dispatch(Gesture(.up, .left)) == .disabled(.undo))
         dispatcher.apply(GestoSettings())
-        #expect(dispatcher.dispatch(Gesture(.up, .left)) == .enabled(.undo))
-        #expect(performer.performed == [.undo])
+        #expect(dispatcher.dispatch(Gesture(.up, .left)) == .enabled(.builtIn(.undo)))
+        #expect(performer.performed == [.builtIn(.undo)])
     }
 
     @Test func applyIgnoresThePauseFlag() {

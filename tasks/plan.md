@@ -1,394 +1,324 @@
-# Plan: Live-Rückmeldung beim Zeichnen (Spur + Richtungsanzeige)
+# Plan: VS-Code-Profil (Issues #13, #14, #15)
 
-Branch: `feat/gesture-trail-overlay` (von `origin/feat/4-macos-layer`, ohne Upstream). PR später gegen `feat/4-macos-layer`.
-Vor dem ersten Commit: `git config user.email` = noreply-Adresse. `GestoMac/Signing.xcconfig` nie committen, nie `git add -A`.
+**Nachtrag (vom Nutzer freigegeben):** Sechster Eintrag ← „Go Back“ (⌃-, `workbench.action.navigateBack`, VS-Code-Standard auf macOS, keine Einrichtung nötig). Grund: Die globale Geste ← sendet ⌘[, in VS Code „Outdent Line“. Das Profil überschreibt ← deshalb. Überall unten ist das eingearbeitet (Gesten, Test, JSON, README).
+
+Branch: `feat/13-15-vscode-profile`, neu von `feat/11-12-app-profiles` (enthält den Profil-Mechanismus aus #11/#12, PR #63 noch offen):
+
+```bash
+cd /Users/paul/projects/Gesto && git fetch -q origin && git checkout feat/11-12-app-profiles && git pull -q --ff-only && git checkout -b feat/13-15-vscode-profile
+```
+
+PR: erst nach dem Merge von #63 gegen `feat/10-vscode-profile`. Muss er früher entstehen, dann gegen `feat/11-12-app-profiles`.
+Vor dem ersten Commit: `git config user.email` muss `283554802+paulp143@users.noreply.github.com` sein. `GestoMac/Signing.xcconfig` nie committen, nie `git add -A`, Dateien einzeln adden.
+Commit-Trailer: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` (oder das jeweils aktive Modell laut System-Hinweis).
 
 ## Ziel
 
-1. **Spur:** Sobald die rechte Taste gehalten und die Maus aus dem Klickradius bewegt wird, folgt eine Linie dem Zeiger, beginnend am Down-Punkt. Beim Loslassen oder Abbruch verschwindet sie sofort. Ein reiner Rechtsklick zeigt nichts.
-2. **Anzeige unten:** Ein kleines Panel unten mittig auf dem Bildschirm des Strichs zeigt live die erkannten Richtungen als Pfeile (`Direction.symbol`, wie `Gesture.description`). Nach einer erkannten Geste bleibt es 0,6 s mit der fertigen Geste stehen (ein One-Shot, keine Wiederholung), sonst verschwindet es sofort. Bei Overflow (> `maximumDirections`) zeigt es „Zu viele Richtungen“.
+Das erste echte App-Profil ausliefern: VS Code (`com.microsoft.VSCode`). Fünf Gesten-Aktionen plus der Override für ← (Go Back), nur als Daten in einer JSON-Datei in `Profiles/`. Kein neuer Swift-Code in App oder Core.
 
-Nicht enthalten: Einstellungsschalter (kommt nach PR #58, um Konflikte in `GestoSettings` zu vermeiden), Aktionsname in der Anzeige, Liquid Glass (offene Produktentscheidung, Issues #37–#40). Issue #28 (Hilfeleiste) ist ein anderes Feature.
+- **#13:** Fenster neu laden, Tab schließen, im Terminal ausführen. Jede Aktion ist im Profil belegt, wirkt nur in VS Code, Kürzel sind dokumentiert, manueller Test in VS Code.
+- **#14:** Workspace duplizieren, im Profil belegt, Verhalten dokumentiert.
+- **#15:** Neue Datei, Dateityp über `languageId` im `keybindings.json`-Eintrag wählbar, Standard `plaintext`.
+
+## Nutzerentscheidungen (fest)
+
+| Geste | Titel (HUD) | Kürzel | VS-Code-Befehl |
+|---|---|---|---|
+| ↓↑ | Reload Window | ⌃⌥⌘R | `workbench.action.reloadWindow` |
+| ←→ | Close Tab | ⌘W | Standard „Close Editor“ |
+| →↓ | Run in Terminal | ⌃⌥⌘T | `workbench.action.terminal.runSelectedText` |
+| →↑ | Duplicate Workspace | ⌃⌥⌘D | `workbench.action.duplicateWorkspaceInNewWindow` |
+| ←↓ | New File | ⌃⌥⌘N | `workbench.action.files.newUntitledFile` mit `languageId` |
+| ← | Go Back | ⌃- | `workbench.action.navigateBack` (Standard, überschreibt die globale Geste „Zurück“ ⌘[ = Outdent Line) |
+
+- Befehle ohne Standardkürzel bekommen dokumentierte Einträge für VS Codes `keybindings.json`. Keine Befehlsketten.
+- „Run in Terminal“ ohne Rückfrage von Gesto (bewusste Ausnahme, der Nutzer markiert den Text selbst). Muss in README und `gesto_features.md` stehen.
+- Kein Dateityp-Picker in Gesto.
 
 ## Architekturentscheidungen
 
-- **D1 Core liefert die Rückmeldung.** `StrokeTracker.handleWithFeedback(_:) -> StrokeOutcome` (Entscheidung + `StrokeFeedback`), O(1), ohne Allokation. `handle(_:)` delegiert, eine Codepfad, bestehende Tests unverändert.
-- **D2 Richtungen als Delta** (`addedDirection: Direction?`, `isOverflowed`), kein Array-Export: verhindert Copy-on-Write pro Event.
-- **D3 Begrenzte Spur** `StrokeTrail` in Core (nur `GesturePoint`/`Double`): Mindestabstand 3 pt, max. 512 Punkte; bei voll jede zweite behalten und Mindestabstand verdoppeln. Amortisiert O(1), Speicher begrenzt, Form bleibt erhalten.
-- **D4 Mac-Naht:** optionaler `GestureFeedbackPresenter` im Init von `MacGestureEventTap` (Default `nil`). `.none` wird nicht weitergereicht. `stop()`, `recoverFromDisabledTap`, `stopRecording()` senden `.end(.discarded)`.
-- **D5 Logik getrennt von Fenstern:** `GestureFeedbackController` gegen die Protokolle `GestureFeedbackSurface` und `OneShotTimer`, voll unit-testbar.
-- **D6 Fenster:** zwei `OverlayPanel` (NSPanel, borderless, nonactivating, klickdurchlässig, `.screenSaver`, alle Spaces, über Vollbild), lazy beim ersten sichtbaren Strich erzeugt, danach nur `orderOut`. Beide auf dem Bildschirm des Down-Punkts; Teile der Spur auf anderen Bildschirmen werden abgeschnitten.
-- **D7 Zeichnen:** `CAShapeLayer`, 4 pt, Akzentfarbe 85 %, runde Enden, implizite Animationen aus. Pfad nur bei akzeptiertem Spurpunkt neu bauen (≤ 512 Segmente).
-- **D8 Anzeige unten:** reines AppKit (`NSVisualEffectView` `.hudWindow` + `NSTextField`, monospaced 28 pt semibold), 24 pt über `visibleFrame.minY` (über dem Dock). Kein SwiftUI. Nicht für VoiceOver sichtbar (rein visuell).
-- **D9 Kein Logging** von Punkten, Gesten oder Text in der Rückmeldung.
+- **D1 Titel auf Englisch.** CLAUDE.md: JSON-Profile sind Englisch. Die Titel entsprechen den VS-Code-Befehlsnamen, der Nutzer findet sie in der Befehlspalette wieder. Folge: Im HUD stehen in VS Code englische Profiltitel neben deutschen Titeln der globalen Aktionen. Umstellen ist später eine reine Datenänderung.
+- **D2 ←→ als eigenes Kürzel ⌘W mit Titel „Close Tab“**, nicht `"action": "closeWindow"`. Gleicher Tastendruck (`ActionShortcut.swift:40-45` vs. `:80-87`), aber der eingebaute Titel wäre „Fenster schließen“, was in VS Code falsch ist. Nebenwirkung: Der Schalter „Fenster schließen“ in den Einstellungen schaltet „Close Tab“ nicht ab (eigene Kürzel sind nie abschaltbar, `ActionResolver.swift:49`). Wird dokumentiert.
+- **D3 Dateiname `Profiles/com.microsoft.VSCode.json`.** Bundle-ID als Name macht Duplikate offensichtlich und zeigt die ID in jeder Logzeile.
+- **D4 `Profiles/.gitkeep` löschen**, sobald die echte Datei den Ordner hält.
+- **D5 Doku als Unterabschnitt `### VS Code` im README-Abschnitt „App profiles“.** Keine Doku-Dateien in `Profiles/` (würden ins App-Bundle kopiert).
+- **D6 Inhaltstest im Mac-Target** (`VSCodeProfileTests.swift`): lädt über `BundleProfileStorage` wie die App, prüft zusätzlich den echten Tastendruck über `ActionShortcut.displayText`, hält GestoCore frei vom Repo-Layout und umgeht die Linux-Einschränkung (`try` in `#expect`).
+- **D7 `"when": "editorTextFocus"`** für „Run in Terminal“ im `keybindings.json`-Eintrag. Begrenzt Auslösungen auf den Editor.
+- **D8 Top-Level-Schlüssel `"comment"`** im Profil verweist auf die README-Einrichtung. Der Decoder ignoriert unbekannte Schlüssel.
 
-Verworfen: Rückgabetyp von `handle` ändern; zweiter Recognizer; Array-Export; ein Fenster über alle Bildschirme; SwiftUI-HUD; CADisplayLink; `DispatchQueue.main.async` pro Event.
+Verworfen: `closeWindow` für ←→ (falscher Titel), `Profiles/vscode.json`, Doku in `Profiles/`, eigene `docs/vscode.md` (erst bei mehreren Profilen), Inhaltstest in GestoCore, deutsche Titel, Dateityp-Picker.
 
 ## Befehle
 
 - **Core:** `cd /Users/paul/projects/Gesto/GestoCore && swift build && swift test`
-- **Mac:** `cd /Users/paul/projects/Gesto/GestoMac && xcodegen generate && sleep 2 && xcodebuild -project Gesto.xcodeproj -scheme Gesto -configuration Debug -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO test 2>&1 | grep -E "Test run with|TEST (SUCCEEDED|FAILED)|✘|: error:|swift.*: warning:"`
-- Nach neuer Testdatei prüfen, dass die Testanzahl steigt (veraltete Builds).
+- **Mac:** `cd /Users/paul/projects/Gesto/GestoMac && xcodegen generate && xcodebuild -project Gesto.xcodeproj -scheme Gesto -configuration Debug -destination 'platform=macOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO test 2>&1 | grep -E "Test run with|TEST (SUCCEEDED|FAILED)|✘|: error:|swift.*: warning:"`
+- **Mac gefiltert:** gleicher Befehl mit `-only-testing:GestoMacTests/<SuiteTypeName>` vor `test`.
+- **Release ohne Warnungen:** `cd /Users/paul/projects/Gesto/GestoMac && xcodebuild -project Gesto.xcodeproj -scheme Gesto -configuration Release -destination 'platform=macOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build 2>&1 | grep -E "warning:|error:|BUILD" | grep -v appintents`
+
+Hinweis: `project.pbxproj` ist versioniert, CI ruft kein xcodegen auf. Nach neuen Testdateien immer `xcodegen generate` und die `project.pbxproj` mit committen.
 
 ---
 
-### Task 1: Live-Zugriffe im GestureRecognizer
+### Task 1: Inhaltstest für das VS-Code-Profil (RED)
 
-- **Zweck & Ziel:** Der Tracker kann Richtungsänderungen und Overflow pro Event ablesen, ohne zu allozieren.
+- **Zweck & Ziel:** Den genauen Inhalt des ausgelieferten VS-Code-Profils festnageln, damit ein Tippfehler in der JSON-Datei CI bricht statt still eine Geste zu ändern.
 - **Betroffene Dateien:**
-  - Ändern: `GestoCore/Sources/GestoCore/GestureRecognizer.swift`
-  - Test: `GestoCore/Tests/GestoCoreTests/GestureRecognizerTests.swift` (anhängen)
-- **Imports & Abhängigkeiten:** keine neuen.
-- **Schnittstellen:**
-  ```swift
-  /// Number of merged directions of the current stroke; 0 after overflow, `reset()` and `finish()`.
-  public var directionCount: Int { directions.count }
-  /// Last merged direction of the current stroke, `nil` if none.
-  public var lastDirection: Direction? { directions.last }
-  /// `true` once the current stroke exceeded `maximumDirections`. (bestehender Docstring bleibt)
-  public private(set) var isOverflowed: Bool
-  ```
-- **Logik:** nur die drei Zugriffe; bestehende Docstrings unverändert lassen.
-- **Randfälle:** nach `reset()`/`finish()` → 0 / `nil` / `false`.
-- **Tests:**
-  1. rechts dann runter → `directionCount == 2`, `lastDirection == .down`.
-  2. nach `reset()` und nach `finish()` → 0 und `nil`.
-  3. `RecognizerConfiguration(maximumDirections: 2)`, Strich rechts, runter, links → `isOverflowed == true`, `directionCount == 0`.
-  4. danach `reset()` → `isOverflowed == false`.
-- **Verifikation:** Core-Befehl.
+  - Erstellen: `GestoMac/Tests/GestoMacTests/VSCodeProfileTests.swift`
+  - Ändern: `GestoMac/Tests/GestoMacTests/ShippedProfilesTests.swift` (nur Zeile 10: `private static var profilesDirectory` → `static var profilesDirectory`, sonst nichts)
+  - Danach: `xcodegen generate` (ändert `GestoMac/Gesto.xcodeproj/project.pbxproj`)
+- **Imports:** `import Foundation`, `import GestoCore`, `import Testing`. Kein `@testable import Gesto` (Quellen werden direkt ins Testbundle kompiliert; der Import erzeugt eine Build-Warnung).
+- **Exakter Inhalt `VSCodeProfileTests.swift`:**
+
+```swift
+import Foundation
+import GestoCore
+import Testing
+
+/// Pins the shipped VS Code profile (issues #13, #14, #15). A typo in
+/// `Profiles/com.microsoft.VSCode.json` would only change a gesture silently, so it must fail here.
+@Suite("VS Code profile")
+struct VSCodeProfileTests {
+    static let bundleIdentifier = "com.microsoft.VSCode"
+
+    private static func loadCatalog() -> ProfileCatalog {
+        let files = BundleProfileStorage(directory: ShippedProfilesTests.profilesDirectory).loadProfileFiles()
+        return ProfileCatalog.load(files, global: .globalDefaults).catalog
+    }
+
+    private static func custom(_ title: String, _ key: Character, _ modifiers: ShortcutModifiers) throws -> BoundAction {
+        let keys = try #require(KeyCombination(key: key, modifiers: modifiers))
+        return .custom(CustomAction(title: title, keys: keys))
+    }
+
+    /// The six VS Code gestures exactly as documented in README.md (App profiles > VS Code).
+    static func expectedBindings() throws -> ActionBindings {
+        let hyper: ShortcutModifiers = [.control, .option, .command]
+        return try ActionBindings([
+            Gesture(.left): custom("Go Back", "-", [.control]),
+            Gesture(.down, .up): custom("Reload Window", "r", hyper),
+            Gesture(.left, .right): custom("Close Tab", "w", [.command]),
+            Gesture(.right, .down): custom("Run in Terminal", "t", hyper),
+            Gesture(.right, .up): custom("Duplicate Workspace", "d", hyper),
+            Gesture(.left, .down): custom("New File", "n", hyper),
+        ])
+    }
+
+    @Test func profileShipsUnderItsBundleIdentifierFileName() {
+        let profile = Self.loadCatalog().profile(forBundleIdentifier: Self.bundleIdentifier)
+        #expect(profile?.source == "com.microsoft.VSCode.json")
+        #expect(profile?.bundleIdentifier == Self.bundleIdentifier)
+    }
+
+    @Test func profileBindsExactlyTheDocumentedGestures() throws {
+        let profile = try #require(Self.loadCatalog().profile(forBundleIdentifier: Self.bundleIdentifier))
+        let expected = try Self.expectedBindings()
+        #expect(profile.bindings == expected)
+    }
+
+    @Test func overlayReplacesBackAndKeepsTheOtherGlobalGestures() throws {
+        let bindings = Self.loadCatalog().bindings(forBundleIdentifier: Self.bundleIdentifier)
+        let expected = ActionBindings(.globalDefaults).overlaid(with: try Self.expectedBindings())
+        #expect(bindings == expected)
+        #expect(bindings.actions.count == 10)
+        #expect(bindings.action(for: Gesture(.left)) == (try Self.expectedBindings()).action(for: Gesture(.left)))
+        #expect(bindings.action(for: Gesture(.up, .left)) == .builtIn(.undo))
+        #expect(bindings.action(for: Gesture(.up, .right)) == .builtIn(.redo))
+        #expect(bindings.action(for: Gesture(.down, .right)) == .builtIn(.closeWindow))
+        #expect(bindings.action(for: Gesture(.up, .down)) == .builtIn(.openSettings))
+    }
+
+    @Test func otherAppsKeepGlobalBindings() {
+        let catalog = Self.loadCatalog()
+        #expect(catalog.bindings(forBundleIdentifier: "com.apple.TextEdit") == ActionBindings(.globalDefaults))
+        #expect(catalog.bindings(forBundleIdentifier: "com.microsoft.VSCodeInsiders") == ActionBindings(.globalDefaults))
+    }
+
+    @Test(arguments: [
+        (Gesture(.down, .up), "⌃⌥⌘R"),
+        (Gesture(.left, .right), "⌘W"),
+        (Gesture(.right, .down), "⌃⌥⌘T"),
+        (Gesture(.right, .up), "⌃⌥⌘D"),
+        (Gesture(.left, .down), "⌃⌥⌘N"),
+        (Gesture(.left), "⌃-"),
+    ] as [(Gesture, String)])
+    func postsTheDocumentedShortcut(gesture: Gesture, displayText: String) throws {
+        let profile = try #require(Self.loadCatalog().profile(forBundleIdentifier: Self.bundleIdentifier))
+        let action = try #require(profile.bindings.action(for: gesture))
+        let shortcut = try #require(ActionShortcut.shortcut(for: action))
+        #expect(shortcut.displayText == displayText)
+    }
+}
+```
+
+  Falls der Compiler die Tupel-Argumente mit `Gesture` ablehnt: Argumenttyp auf `[([Direction], String)]` ändern und im Test `Gesture(directions)` bauen. Sonst nichts ändern.
+- **Schritte:**
+  1. Branch anlegen (Befehl oben), `git config user.email` prüfen.
+  2. Zeile 10 in `ShippedProfilesTests.swift` ändern.
+  3. `VSCodeProfileTests.swift` mit obigem Inhalt anlegen.
+  4. `cd /Users/paul/projects/Gesto/GestoMac && xcodegen generate`.
+  5. Gefilterten Test laufen lassen.
+- **Erwartetes RED:** Kompiliert. `profileShipsUnderItsBundleIdentifierFileName`, `profileBindsExactlyTheDocumentedGestures`, `overlayReplacesBackAndKeepsTheOtherGlobalGestures`, `postsTheDocumentedShortcut` schlagen fehl (Profil fehlt). `otherAppsKeepGlobalBindings` ist grün.
+- **Verifikation:** Mac-Befehl mit `-only-testing:GestoMacTests/VSCodeProfileTests`.
 - **Akzeptanzkriterien:**
-  - [ ] Signaturen exakt wie oben
-  - [ ] 4 Tests grün, bestehende unverändert grün
-  - [ ] keine Warnungen
+  - [ ] Datei exakt wie oben, keine `try` innerhalb von `#expect(...)` außer ganz links
+  - [ ] Erwartete Tests rot, Build ohne Warnungen
+- **Commit:** keiner (Task 1 und 2 werden zusammen grün committet).
 
-### Task 2: StrokeFeedback-Typen und handleWithFeedback
+---
 
-- **Zweck & Ziel:** Core liefert pro Pointer-Event zusätzlich zur Entscheidung die sichtbare Rückmeldung.
+### Task 2: VS-Code-Profil ausliefern (GREEN)
+
+- **Zweck & Ziel:** Das Profil als Daten ins Repo und damit ins App-Bundle bringen.
 - **Betroffene Dateien:**
-  - Erstellen: `GestoCore/Sources/GestoCore/StrokeFeedback.swift`
-  - Ändern: `GestoCore/Sources/GestoCore/StrokeTracker.swift`
-  - Test: `GestoCore/Tests/GestoCoreTests/StrokeTrackerFeedbackTests.swift` (neu), `StrokeTrackerPerformanceTests.swift` (anhängen)
-- **Schnittstellen (StrokeFeedback.swift):**
-  ```swift
-  /// Visual feedback for the platform layer, produced by `StrokeTracker.handleWithFeedback(_:)`.
-  public enum StrokeFeedback: Sendable, Equatable {
-      /// Nothing visible changes (pass-through, click inside the radius, non-finite point, replayed click).
-      case none
-      /// The pointer moved during a stroke that has left the click radius.
-      case update(StrokeFeedbackUpdate)
-      /// The stroke ended. Emitted for every stroke end that may have been visible.
-      case end(StrokeFeedbackEnd)
-  }
+  - Erstellen: `Profiles/com.microsoft.VSCode.json`
+  - Löschen: `Profiles/.gitkeep` (`git rm Profiles/.gitkeep`)
+  - Aus Task 1: `GestoMac/Tests/GestoMacTests/VSCodeProfileTests.swift`, `GestoMac/Tests/GestoMacTests/ShippedProfilesTests.swift`, `GestoMac/Gesto.xcodeproj/project.pbxproj`
+- **Exakter Inhalt `Profiles/com.microsoft.VSCode.json`** (2 Leerzeichen Einrückung, Zeilenumbruch am Ende):
 
-  public struct StrokeFeedbackUpdate: Sendable, Equatable {
-      /// `true` only on the event that first left the click radius. The trail starts at `origin`.
-      public let isFirst: Bool
-      /// Down point of the stroke.
-      public let origin: GesturePoint
-      /// Current pointer position (always finite).
-      public let point: GesturePoint
-      /// Set when this event appended a new merged direction; `nil` otherwise and after overflow.
-      public let addedDirection: Direction?
-      /// `true` once the stroke exceeded `maximumDirections`; it will not deliver a gesture.
-      public let isOverflowed: Bool
+```json
+{
+  "formatVersion": 1,
+  "bundleIdentifier": "com.microsoft.VSCode",
+  "comment": "Reload Window, Run in Terminal, Duplicate Workspace and New File need the keybindings.json entries from README.md (App profiles > VS Code).",
+  "bindings": [
+    {
+      "gesture": ["left"],
+      "title": "Go Back",
+      "shortcut": { "key": "-", "modifiers": ["control"] }
+    },
+    {
+      "gesture": ["down", "up"],
+      "title": "Reload Window",
+      "shortcut": { "key": "r", "modifiers": ["control", "option", "command"] }
+    },
+    {
+      "gesture": ["left", "right"],
+      "title": "Close Tab",
+      "shortcut": { "key": "w", "modifiers": ["command"] }
+    },
+    {
+      "gesture": ["right", "down"],
+      "title": "Run in Terminal",
+      "shortcut": { "key": "t", "modifiers": ["control", "option", "command"] }
+    },
+    {
+      "gesture": ["right", "up"],
+      "title": "Duplicate Workspace",
+      "shortcut": { "key": "d", "modifiers": ["control", "option", "command"] }
+    },
+    {
+      "gesture": ["left", "down"],
+      "title": "New File",
+      "shortcut": { "key": "n", "modifiers": ["control", "option", "command"] }
+    }
+  ]
+}
+```
 
-      public init(isFirst: Bool, origin: GesturePoint, point: GesturePoint, addedDirection: Direction?, isOverflowed: Bool)
-  }
-
-  public enum StrokeFeedbackEnd: Sendable, Equatable {
-      case recognized(Gesture)
-      /// Overflow on up, lost up (new down) or platform cancel.
-      case discarded
-  }
-
-  public struct StrokeOutcome: Sendable, Equatable {
-      public let decision: StrokeDecision
-      public let feedback: StrokeFeedback
-      public init(decision: StrokeDecision, feedback: StrokeFeedback)
-  }
-  ```
-- **StrokeTracker:** neue Methode `public mutating func handleWithFeedback(_ event: PointerEvent) -> StrokeOutcome` enthält den bisherigen Körper von `handle`; `public mutating func handle(_ event: PointerEvent) -> StrokeDecision { handleWithFeedback(event).decision }`. Typ-Docstring um einen Satz zur Rückmeldung ergänzen. `cancel()` unverändert.
-- **Logik (Regeln):**
-  1. Trigger passt nicht → `(.passThrough, .none)`.
-  2. **down:** nicht endlich → `(.passThrough, .none)`. Sonst vor dem Reset `let endsVisible = downPoint != nil && hasLeftClickRadius`, dann bestehende Reset-Logik, Rückgabe `(.suppress, endsVisible ? .end(.discarded) : .none)`.
-  3. **dragged:** kein aktiver Strich → `(.passThrough, .none)`. Sonst `let wasVisible = hasLeftClickRadius`, `let before = recognizer.directionCount`, dann `updateClickRadius` + `recognizer.append`. Wenn `!hasLeftClickRadius` oder Punkt nicht endlich → `(.suppress, .none)`. Sonst `(.suppress, .update(StrokeFeedbackUpdate(isFirst: !wasVisible, origin: down, point: point, addedDirection: recognizer.directionCount > before ? recognizer.lastDirection : nil, isOverflowed: recognizer.isOverflowed)))`.
-  4. **up:** kein aktiver Strich → `(.passThrough, .none)`. Klick → `(.replayClick(at: down), .none)`. Leere Geste (Overflow) → `(.suppress, .end(.discarded))`. Sonst `(.deliver(g), .end(.recognized(g)))` (auch wenn der Radius erst beim Up verlassen wurde; der Controller ignoriert Enden ohne sichtbaren Strich).
-- **Randfälle:** Lost-Up (Issue #9) über Regel 2; Overflow über Regel 3/4; nicht endliche Punkte → `.none`.
-- **Tests (StrokeTrackerFeedbackTests, Swift Testing, `@testable import GestoCore`):**
-  1. Klick (Down/Up am selben Punkt, Drags < 20 pt) → alle `.none`, Up-Entscheidung `.replayClick`.
-  2. erster Drag ≥ 20 pt nach rechts → `.update(isFirst: true, origin: Down-Punkt, addedDirection: .right, isOverflowed: false)`.
-  3. weiterer Drag nach rechts → `isFirst: false`, `addedDirection: nil`.
-  4. Wende nach unten → `addedDirection: .down`.
-  5. Up → `(.deliver(Gesture(.right, .down)), .end(.recognized(Gesture(.right, .down))))`.
-  6. `maximumDirections: 2`, Strich rechts/runter/links → Update mit `isOverflowed: true`, `addedDirection: nil`; Up → `(.suppress, .end(.discarded))`.
-  7. Down während sichtbarem Strich → `(.suppress, .end(.discarded))`; Down während unsichtbarem Strich → `(.suppress, .none)`.
-  8. andere Taste / nicht endlicher Drag → Feedback `.none`.
-  9. nach `cancel()` → Drag `(.passThrough, .none)`.
-  10. Up springt aus dem Radius → `.end(.recognized(_))`.
-  11. Konsistenz: für alle vorhandenen Fixtures (wie in `StrokeTrackerTests`) sind die Entscheidungen von `handle` und `handleWithFeedback(_:).decision` gleich.
-- **Performance:** in `StrokeTrackerPerformanceTests` `func testStrokeWithFeedbackPerformance()` mit `measure` analog `testStrokePerformance`, ohne harte Grenze.
-- **Verifikation:** Core-Befehl; bestehende Tracker-Tests unverändert grün.
+- **Schritte:**
+  1. Datei anlegen, `.gitkeep` per `git rm` löschen.
+  2. `python3 -c "import json; json.load(open('/Users/paul/projects/Gesto/Profiles/com.microsoft.VSCode.json'))"` (JSON-Syntax).
+  3. Gefilterte Tests `VSCodeProfileTests` und `ShippedProfilesTests`, dann Mac komplett.
+  4. Build ohne Tests und Bundle prüfen: `cd /Users/paul/projects/Gesto/GestoMac && xcodebuild -project Gesto.xcodeproj -scheme Gesto -configuration Debug -destination 'platform=macOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build 2>&1 | grep -E "error:|BUILD" && ls /Users/paul/projects/Gesto/GestoMac/build/Build/Products/Debug/Gesto.app/Contents/Resources/Profiles/` → enthält `com.microsoft.VSCode.json`. Eine alte `.gitkeep` aus früheren Builds kann dort liegen bleiben; das ist harmlos.
+- **Randfälle:** Keine. Ein Fehler in der JSON-Datei würde in `ShippedProfilesTests.everyShippedProfileLoadsWithoutErrors` und `VSCodeProfileTests` auffallen.
+- **Verifikation:** Mac komplett grün; Core unverändert (`swift test` grün).
 - **Akzeptanzkriterien:**
-  - [ ] Typen/Signaturen exakt wie oben
-  - [ ] 11 Testfälle + Performance-Test grün
-  - [ ] `PlatformPurityTests` grün, keine Warnungen
+  - [ ] Alle 5 Tests in `VSCodeProfileTests` grün (`postsTheDocumentedShortcut` mit 6 Argumenten)
+  - [ ] `ShippedProfilesTests` grün, Profil im Bundle
+- **Commit:** `Ship VS Code profile (#13, #14, #15)` mit `Profiles/com.microsoft.VSCode.json`, `Profiles/.gitkeep` (Löschung), den beiden Testdateien und `project.pbxproj`.
 
-### Task 3: StrokeTrail-Puffer
+---
 
-- **Zweck & Ziel:** begrenzter, ausgedünnter Punktpuffer zum Zeichnen der Spur.
-- **Betroffene Dateien:**
-  - Erstellen: `GestoCore/Sources/GestoCore/StrokeTrail.swift`
-  - Test: `GestoCore/Tests/GestoCoreTests/StrokeTrailTests.swift`, `StrokeTrackerPerformanceTests.swift` (anhängen)
-- **Schnittstellen:**
-  ```swift
-  /// Bounded, decimated point buffer for drawing a stroke trail. No allocation after `init`.
-  public struct StrokeTrail: Sendable {
-      public static let defaultMaximumPoints = 512
-      public static let defaultMinimumDistance: Double = 3
-      /// Clamped to >= 4 and rounded down to an even number.
-      public let maximumPoints: Int
-      /// Clamped to >= 0; non-finite falls back to `defaultMinimumDistance`.
-      public let minimumDistance: Double
-      /// Accepted points in drawing order, never more than `maximumPoints`. Callers must not keep
-      /// a reference across `append(_:)`, or the next append copies the buffer.
-      public private(set) var points: [GesturePoint]
+### Task 3: README – VS-Code-Abschnitt
 
-      public init(maximumPoints: Int = defaultMaximumPoints, minimumDistance: Double = defaultMinimumDistance)
-      /// Returns `true` if `point` was stored. Ignores non-finite points. The first point is always
-      /// stored. When full, keeps every second point (index 0, 2, 4, …) and doubles the active
-      /// minimum distance before storing. Amortized O(1).
-      @discardableResult public mutating func append(_ point: GesturePoint) -> Bool
-      /// Empties the buffer, keeps capacity, restores `minimumDistance`.
-      public mutating func reset()
-  }
-  ```
-- **Logik:**
-  1. `init`: `maximumPoints = max(4, maximumPoints) & ~1`; `minimumDistance = minimumDistance.isFinite ? max(0, minimumDistance) : defaultMinimumDistance`; privat `currentMinimumDistanceSquared = minimumDistance²`; `points.reserveCapacity(self.maximumPoints)`.
-  2. `append`: nicht endlich → `false`. Leer → anhängen, `true`. Abstand² zum letzten Punkt `< currentMinimumDistanceSquared` → `false`. Wenn `points.count == maximumPoints`: auf Indizes 0, 2, 4, … verdichten (in place, `removeLast` bis halbe Länge, keine neue Allokation), `currentMinimumDistanceSquared *= 4`. Dann anhängen, `true`.
-  3. `reset`: `removeAll(keepingCapacity: true)`, Mindestabstand zurücksetzen.
-- **Tests:**
-  1. erster Punkt angenommen.
-  2. Punkt < 3 pt abgelehnt, genau 3 pt angenommen.
-  3. NaN/∞ abgelehnt.
-  4. 10 000 angenommene Punkte (Schritt 10 pt): Anzahl nie > `maximumPoints`, erster Punkt bleibt, letzter angehängter Punkt ist letztes Element.
-  5. nach Verdichtung ist der Mindestabstand verdoppelt (Punkt in 3 pt Abstand abgelehnt, 6 pt angenommen) — mit `maximumPoints: 4`.
-  6. `reset()` leert, stellt Mindestabstand wieder her, `points.capacity >= maximumPoints`.
-  7. Init-Klammerung: `maximumPoints: 1` → 4, `7` → 6, `minimumDistance: .nan` → 3, `-1` → 0.
-- **Performance:** `func testTrailAppendPerformance()` mit `measure` (100 000 Punkte), ohne harte Grenze.
-- **Verifikation:** Core-Befehl.
+- **Zweck & Ziel:** Einrichtung und Verhalten des Profils dokumentieren (Akzeptanzkriterium #13, #14, #15).
+- **Betroffene Datei:** `README.md` (Englisch)
+- **Änderungen:**
+  1. Zeile 9 (Status): Satz „App profiles, the app menu, and the help bar are not built yet.“ ersetzen durch „The first app profile (VS Code) ships with the app; the app menu and the help bar are not built yet.“
+  2. Zeile 20 (Feature): Klammer „(format and loader are in place; the first real profile, VS Code, follows)“ ersetzen durch „(first profile: VS Code, see below)“.
+  3. Zeile 49 (Struktur): Kommentar „# App profiles as JSON files, copied into the app bundle (empty for now)“ ersetzen durch „# App profiles as JSON files, copied into the app bundle (VS Code so far)“. Spaltenausrichtung des Baums beibehalten.
+  4. Neuer Unterabschnitt direkt vor `## Permissions` (nach dem Satz „Gestures are lists of … `ProfileDecoder.swift`.“), exakt:
+
+````markdown
+### VS Code
+
+`Profiles/com.microsoft.VSCode.json` adds five gestures in VS Code and replaces the global ← (Back). The other global gestures keep working.
+
+| Gesture | HUD title | Shortcut | VS Code command |
+|---|---|---|---|
+| ↓↑ | Reload Window | ⌃⌥⌘R | `workbench.action.reloadWindow` |
+| ←→ | Close Tab | ⌘W | Close Editor (default, no setup) |
+| →↓ | Run in Terminal | ⌃⌥⌘T | `workbench.action.terminal.runSelectedText` |
+| →↑ | Duplicate Workspace | ⌃⌥⌘D | `workbench.action.duplicateWorkspaceInNewWindow` |
+| ←↓ | New File | ⌃⌥⌘N | `workbench.action.files.newUntitledFile` |
+| ← | Go Back | ⌃- | `workbench.action.navigateBack` (default, no setup) |
+
+**Setup:** VS Code has no default shortcut for four of these commands. Run "Preferences: Open Keyboard Shortcuts (JSON)" in VS Code and add these entries to the array. Without them, ↓↑, →↓, →↑ and ←↓ do nothing.
+
+```json
+[
+  { "key": "ctrl+alt+cmd+r", "command": "workbench.action.reloadWindow" },
+  { "key": "ctrl+alt+cmd+t", "command": "workbench.action.terminal.runSelectedText", "when": "editorTextFocus" },
+  { "key": "ctrl+alt+cmd+d", "command": "workbench.action.duplicateWorkspaceInNewWindow" },
+  { "key": "ctrl+alt+cmd+n", "command": "workbench.action.files.newUntitledFile", "args": { "languageId": "plaintext" } }
+]
+```
+
+- **Go Back:** replaces the global ← (⌘[), which is "Outdent Line" in VS Code and would change your code. ⌃- is VS Code's default shortcut for navigating back through the cursor history.
+- **Close Tab:** sends ⌘W. VS Code closes the active editor and asks before discarding unsaved changes. The global ↓→ (close window, also ⌘W) stays active. The "Fenster schließen" switch in the settings does not turn off Close Tab.
+- **Run in Terminal:** runs the selected editor text in the active terminal **without a confirmation from Gesto**, exactly like the VS Code command. It only fires while the editor has focus.
+- **Duplicate Workspace:** opens a new window with the same folders.
+- **New File:** opens an untitled file. To choose the file type, change `languageId` in the keybindings entry (for example `markdown` or `python`). The default is `plaintext`. Gesto has no picker for this.
+- VS Code Insiders (`com.microsoft.VSCodeInsiders`) has no profile. The ⌃⌥⌘ shortcuts are not used by macOS or VS Code by default; check your own hotkey tools for clashes.
+````
+
+- **Verifikation:** Datei lesen; Snippet und Tabelle mit `Profiles/com.microsoft.VSCode.json` abgleichen (Gesten, Titel, Tasten).
 - **Akzeptanzkriterien:**
-  - [ ] Signaturen exakt
-  - [ ] 7 Tests + Performance grün
-  - [ ] `PlatformPurityTests` grün
+  - [ ] Drei Zeilen ersetzt, Abschnitt exakt eingefügt
+  - [ ] Hinweis „without a confirmation from Gesto“ vorhanden
+- **Commit:** `Document the VS Code profile (#13, #14, #15)`
 
-### Task 4: Presenter-Naht im MacGestureEventTap
+---
 
-- **Zweck & Ziel:** Der Tap reicht die Rückmeldung an einen optionalen Presenter weiter und beendet sie bei jedem Abbruch.
-- **Betroffene Dateien:**
-  - Erstellen: `GestoMac/Sources/GestoMac/GestureFeedbackPresenter.swift`
-  - Ändern: `GestoMac/Sources/GestoMac/MacGestureEventTap.swift`, `GestoMac/project.yml` (`GestureFeedbackPresenter.swift` in `GestoMacTests.sources`)
-  - Test: `GestoMac/Tests/GestoMacTests/FeedbackTestDoubles.swift` (neu, nur `RecordingFeedbackPresenter`), `GestoMac/Tests/GestoMacTests/MacGestureEventTapFeedbackTests.swift` (neu)
-- **Schnittstellen:**
-  ```swift
-  import GestoCore
-  /// Receives live stroke feedback on the main actor, from inside the event-tap callback.
-  /// Implementations must return quickly and must treat `.end` while idle as a no-op.
-  @MainActor
-  protocol GestureFeedbackPresenter: AnyObject {
-      func present(_ feedback: StrokeFeedback)
-  }
-  ```
-  `MacGestureEventTap`: `private let feedback: (any GestureFeedbackPresenter)?`; Init `init(trigger: GestureTrigger = .secondaryButtonDrag, configuration: RecognizerConfiguration = .default, feedback: (any GestureFeedbackPresenter)? = nil, onGesture: @escaping @MainActor (Gesture) -> Void)`.
-- **Logik:**
-  1. `process(_:)`: `let outcome = tracker.handleWithFeedback(event)`; `if outcome.feedback != .none { feedback?.present(outcome.feedback) }` **vor** dem DEBUG-Aufnahme-Zweig; alle weiteren Stellen nutzen `outcome.decision`; Rückgabe `outcome.decision`.
-  2. `stop()`: nach `tracker.cancel()` `feedback?.present(.end(.discarded))`.
-  3. `recoverFromDisabledTap(timedOut:)`: nach `tracker.cancel()` (vor dem `machPort`-Guard) `feedback?.present(.end(.discarded))`.
-  4. `stopRecording()` (DEBUG): im Zweig `if recorder != nil { tracker.cancel() }` zusätzlich `feedback?.present(.end(.discarded))`.
-  5. Docstrings von `process` und Init um den Presenter ergänzen.
-- **Randfälle:** ohne Presenter verhält sich alles wie bisher; `stop()` ohne laufenden Tap emittiert nichts (bestehender Guard, im Test dokumentieren).
-- **Tests (Stil wie `MacGestureEventTapLostUpTests`, `@MainActor @Suite`):**
-  1. Strich nach rechts → Log: ein Update mit `isFirst`, weitere Updates, dann `.end(.recognized(Gesture(.right)))`; `onGesture` wird weiter aufgerufen.
-  2. Klick → Log leer.
-  3. `recoverFromDisabledTap(timedOut: true)` mitten im Strich → letztes Log-Element `.end(.discarded)`.
-  4. `stop()` ohne laufenden Tap → kein Absturz, Log leer.
-  5. DEBUG: während Aufnahme wird Feedback gesendet; `stopRecording()` mitten im Strich → `.end(.discarded)`.
-  6. Tap ohne `feedback` (nur Trailing-Closure) → bestehende Suites grün.
-- **Verifikation:** Mac-Befehl.
-- **Akzeptanzkriterien:**
-  - [ ] Signaturen exakt, bestehende Aufrufer kompilieren unverändert
-  - [ ] 6 Tests grün
-  - [ ] keine Warnungen
+### Task 4: gesto_features.md – Entscheidungen
 
-### Task 5: OneShotTimer und GestureFeedbackController
+- **Zweck & Ziel:** Produktentscheidungen in der deutschen Feature-Liste festhalten.
+- **Betroffene Datei:** `gesto_features.md` (Deutsch)
+- **Änderungen:**
+  1. Zeile 57: „- Neue Datei (Dateityp in den Einstellungen wählbar)“ ersetzen durch „- Neue Datei (Dateityp über `languageId` im keybindings.json-Eintrag wählbar, Standard Text)“.
+  2. Nach dem Punkt „**App-Profile (entschieden, Issues #11, #12):** …“ (vor „**Zusatzfunktionen:**“) einfügen:
+     „- **VS-Code-Profil (entschieden, Issues #13–#15):** ↓↑ Fenster neu laden (⌃⌥⌘R), ←→ Tab schließen (⌘W), →↓ Im Terminal ausführen (⌃⌥⌘T, ohne Rückfrage: bewusste Ausnahme, der Nutzer markiert den Text selbst), →↑ Workspace duplizieren (⌃⌥⌘D), ←↓ Neue Datei (⌃⌥⌘N, Dateityp über `languageId`), ← Zurück (⌃-, überschreibt die globale Geste ⌘[, weil das in VS Code „Zeile ausrücken“ ist). Befehle ohne Standardkürzel bekommen dokumentierte Einträge für VS Codes keybindings.json, keine Befehlsketten. Titel im Profil auf Englisch.“
+- **Verifikation:** Datei lesen.
+- **Commit:** `Record VS Code profile decisions (#13, #14, #15)`
 
-- **Zweck & Ziel:** Fensterunabhängige Logik für Spur, Anzeige und Nachlauf.
-- **Betroffene Dateien:**
-  - Erstellen: `GestoMac/Sources/GestoMac/OneShotTimer.swift`, `GestoMac/Sources/GestoMac/GestureFeedbackController.swift`
-  - Ändern: `GestoMac/project.yml` (beide in `GestoMacTests.sources`)
-  - Test: `GestoMac/Tests/GestoMacTests/FeedbackTestDoubles.swift` (ergänzen: `RecordingFeedbackSurface` mit Call-Log-Enum `SurfaceCall { beginStroke(GesturePoint), setTrail([GesturePoint]), setHUDText(String), hideTrail, hideHUD }`, `ManualOneShotTimer` mit `pendingDelay: Duration?`, `cancelCount`, `fire()`), `GestureFeedbackControllerTests.swift` (neu)
-- **Schnittstellen:**
-  ```swift
-  @MainActor
-  protocol OneShotTimer: AnyObject {
-      /// Runs `action` once after `delay`. Replaces any pending action.
-      func schedule(after delay: Duration, _ action: @escaping @MainActor () -> Void)
-      func cancel()
-  }
+---
 
-  /// `OneShotTimer` on a structured `Task`; no repeating timer, no run-loop source.
-  @MainActor
-  final class TaskOneShotTimer: OneShotTimer {
-      private var task: Task<Void, Never>?
-      func schedule(after delay: Duration, _ action: @escaping @MainActor () -> Void)
-      func cancel()
-  }
+### Task 5: Abschlussprüfung und manueller Test
 
-  @MainActor
-  protocol GestureFeedbackSurface: AnyObject {
-      /// Shows the trail window on the screen containing `origin` (GesturePoint coordinates).
-      func beginStroke(at origin: GesturePoint)
-      /// Redraws the trail. Must not keep `points` (copy-on-write on the next append).
-      func setTrail(_ points: [GesturePoint])
-      /// Shows the HUD (if hidden) with `text` at the bottom of the stroke's screen.
-      func setHUDText(_ text: String)
-      func hideTrail()
-      func hideHUD()
-  }
-
-  @MainActor
-  final class GestureFeedbackController: GestureFeedbackPresenter {
-      static let lingerDuration: Duration = .milliseconds(600)
-      static let overflowText = "Zu viele Richtungen"
-      private(set) var isStrokeVisible = false
-      init(surface: any GestureFeedbackSurface, timer: any OneShotTimer, trail: StrokeTrail = StrokeTrail())
-      func present(_ feedback: StrokeFeedback)
-  }
-  ```
-- **Logik `TaskOneShotTimer`:** `schedule`: `task?.cancel()`; `task = Task { @MainActor in do { try await Task.sleep(for: delay) } catch { return }; action() }`. `cancel`: `task?.cancel(); task = nil`.
-- **Logik `present`:** private Zustände `trail`, `hudText: String` (`reserveCapacity(32)` im Init), `isOverflowShown: Bool`.
-  1. `.none` → return.
-  2. `.update(u)`: wenn `u.isFirst || !isStrokeVisible`: `timer.cancel()`, `trail.reset()`, `trail.append(u.origin)`, `hudText.removeAll(keepingCapacity: true)`, `isOverflowShown = false`, `isStrokeVisible = true`, `surface.beginStroke(at: u.origin)`. Dann `if trail.append(u.point) { surface.setTrail(trail.points) }`. Dann: `if u.isOverflowed { if !isOverflowShown { isOverflowShown = true; surface.setHUDText(Self.overflowText) } } else if let d = u.addedDirection { hudText.append(d.symbol); surface.setHUDText(hudText) }`.
-  3. `.end(e)`: `guard isStrokeVisible else return`; `isStrokeVisible = false`; `trail.reset()`; `surface.hideTrail()`. `.recognized(g)`: `surface.setHUDText(g.description)`; `timer.schedule(after: Self.lingerDuration) { [weak self] in self?.surface.hideHUD() }` (dafür `surface` als `private let`). `.discarded`: `timer.cancel()`; `surface.hideHUD()`.
-- **Tests:**
-  1. erstes Update → Calls in Reihenfolge `beginStroke(origin)`, `setTrail([origin, point])`, `setHUDText("→")`.
-  2. Update < 3 pt vom letzten Spurpunkt → kein `setTrail`.
-  3. Richtungswechsel → `setHUDText("→↓")`.
-  4. Overflow → `setHUDText("Zu viele Richtungen")` genau einmal; Spur aktualisiert sich weiter.
-  5. `.end(.recognized(g))` → `hideTrail`, `setHUDText(g.description)`, `pendingDelay == .milliseconds(600)`; `fire()` → `hideHUD`.
-  6. `.end(.discarded)` → `hideTrail`, Timer-`cancel`, `hideHUD`.
-  7. `.end` im Leerlauf → keine Calls.
-  8. neuer Strich während des Nachlaufs → Timer-`cancel`, Anzeige beginnt wieder mit einem Pfeil.
-  9. Update ohne `isFirst` im Leerlauf → beginnt trotzdem einen Strich.
-  10. `TaskOneShotTimer`: `schedule(after: .milliseconds(10))` → Aktion läuft (mit `await` bis zu 1 s warten); `cancel()` vor Ablauf → Aktion läuft nicht; zweites `schedule` ersetzt das erste.
-- **Verifikation:** Mac-Befehl.
-- **Akzeptanzkriterien:**
-  - [ ] Signaturen exakt
-  - [ ] 10 Tests grün
-  - [ ] keine Warnungen, kein `@unchecked Sendable`
-
-### Task 6: OverlayGeometry
-
-- **Zweck & Ziel:** reine, getestete Koordinaten- und Rahmenrechnung.
-- **Betroffene Dateien:**
-  - Erstellen: `GestoMac/Sources/GestoMac/OverlayGeometry.swift` (`import CoreGraphics`, `import GestoCore`)
-  - Ändern: `GestoMac/project.yml`
-  - Test: `GestoMac/Tests/GestoMacTests/OverlayGeometryTests.swift`
-- **Schnittstellen:**
-  ```swift
-  enum OverlayGeometry {
-      /// GesturePoint (global, origin top-left of the primary screen, y down) to AppKit global
-      /// (origin bottom-left of the primary screen, y up).
-      static func appKitPoint(_ point: GesturePoint, primaryScreenHeight: CGFloat) -> CGPoint
-      /// Same point relative to a window whose AppKit frame is `frame`.
-      static func localPoint(_ point: GesturePoint, primaryScreenHeight: CGFloat, in frame: CGRect) -> CGPoint
-      /// Index of the first frame containing `point`; otherwise the frame nearest to it; `nil` if empty.
-      static func indexOfScreen(containing point: CGPoint, in frames: [CGRect]) -> Int?
-      /// HUD frame centered in `visibleFrame`, `bottomMargin` above its bottom, width clamped to
-      /// `visibleFrame.width`, rounded to whole points.
-      static func hudFrame(contentSize: CGSize, in visibleFrame: CGRect, bottomMargin: CGFloat) -> CGRect
-  }
-  ```
-- **Logik:** `appKitPoint` = `(x, primaryScreenHeight - y)`; `localPoint` = `appKitPoint - frame.origin`; `indexOfScreen`: erst `contains`, sonst minimaler Abstand Punkt→Rechteck (dx = max(minX - x, 0, x - maxX), dy analog); `hudFrame`: `width = min(contentSize.width, visibleFrame.width)`, `x = visibleFrame.midX - width/2`, `y = visibleFrame.minY + bottomMargin`, `.integral`.
-- **Tests:** (100, 0) → (100, 1080) und (100, 1080) → (100, 0) bei Höhe 1080; Bildschirm über dem primären (negatives y) → y > 1080; links (negatives x) behält x; `localPoint` zieht Ursprung ab; `indexOfScreen`: enthaltender, nächster, `nil` bei leer; `hudFrame`: zentriert, 24 pt über `visibleFrame.minY` bei Dock-Offset, auf Breite begrenzt, ganzzahlig.
-- **Verifikation:** Mac-Befehl.
-- **Akzeptanzkriterien:**
-  - [ ] Signaturen exakt
-  - [ ] alle Tests grün
-
-### Task 7: OverlayPanel und AppKitGestureFeedbackSurface
-
-- **Zweck & Ziel:** echte Fenster für Spur und Anzeige, lazy erzeugt.
-- **Betroffene Dateien:**
-  - Erstellen: `GestoMac/Sources/GestoMac/OverlayPanel.swift`, `GestoMac/Sources/GestoMac/AppKitGestureFeedbackSurface.swift`
-  - Ändern: `GestoMac/project.yml`
-  - Test: `GestoMac/Tests/GestoMacTests/OverlayPanelTests.swift`
-- **Schnittstellen:**
-  ```swift
-  /// Click-through, non-activating overlay panel.
-  final class OverlayPanel: NSPanel {
-      override var canBecomeKey: Bool { false }
-      override var canBecomeMain: Bool { false }
-      /// Borderless, non-activating, clear, click-through, on all Spaces and over full-screen apps.
-      @MainActor static func make(contentRect: CGRect) -> OverlayPanel
-  }
-
-  @MainActor
-  final class AppKitGestureFeedbackSurface: GestureFeedbackSurface {
-      private(set) var trailPanel: OverlayPanel?
-      private(set) var hudPanel: OverlayPanel?
-  }
-  ```
-- **`make` setzt:** `styleMask: [.borderless, .nonactivatingPanel]`, `backing: .buffered`, `defer: true`, `isOpaque = false`, `backgroundColor = .clear`, `hasShadow = false`, `ignoresMouseEvents = true`, `hidesOnDeactivate = false` (Pflicht: Gesto ist nie aktiv), `isReleasedWhenClosed = false`, `level = .screenSaver`, `collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle, .transient]`, `animationBehavior = .none`, `isExcludedFromWindowsMenu = true`, `contentView?.wantsLayer = true`, `setAccessibilityElement(false)`.
-- **Surface-Logik:**
-  1. Zustand: `trailLayer: CAShapeLayer?`, `hudLabel: NSTextField?`, je Strich `primaryScreenHeight: CGFloat`, `trailFrame: CGRect`, `hudVisibleFrame: CGRect`.
-  2. `beginStroke`: `let screens = NSScreen.screens`; leer → return. `primaryScreenHeight = screens[0].frame.height`; Bildschirm über `OverlayGeometry.indexOfScreen(containing: appKitPoint(origin), in: screens.map(\.frame))`. Panel + Layer lazy erzeugen (Layer: `lineWidth 4`, `lineCap .round`, `lineJoin .round`, `fillColor nil`, `actions` = `["path", "bounds", "position", "strokeColor", "contentsScale"]` → `NSNull()`). `setFrame(screen.frame, display: false)` nur bei Änderung. In `CATransaction` mit `setDisableActions(true)`: `layer.frame = contentView.bounds`, `contentsScale = screen.backingScaleFactor`, `strokeColor = NSColor.controlAccentColor.withAlphaComponent(0.85).cgColor`. `orderFrontRegardless()`. `hudVisibleFrame = screen.visibleFrame`.
-  3. `setTrail`: ohne Panel → return. Ein `CGMutablePath` aus `OverlayGeometry.localPoint`, Zuweisung in `CATransaction` ohne Aktionen.
-  4. `setHUDText`: ohne `hudVisibleFrame` (`.zero`) → return. HUD lazy: `NSVisualEffectView` (`material .hudWindow`, `blendingMode .behindWindow`, `state .active`, `maskImage` mit Radius 12 einmal per Cap-Insets-`NSImage`), Label `NSTextField(labelWithString:)`, `.monospacedSystemFont(ofSize: 28, weight: .semibold)`, `.labelColor`, `setAccessibilityElement(false)`. `stringValue` setzen, Größe = `intrinsicContentSize` + 16 pt horizontal / 10 pt vertikal je Seite, min. Breite 64; `setFrame(OverlayGeometry.hudFrame(contentSize:in: hudVisibleFrame, bottomMargin: 24), display: true)`; `orderFrontRegardless()` wenn nicht sichtbar.
-  5. `hideTrail`: `trailLayer?.path = nil` (ohne Aktionen), `trailPanel?.orderOut(nil)`. `hideHUD`: `hudPanel?.orderOut(nil)`.
-- **Tests (ohne `beginStroke`, nichts erscheint auf dem Bildschirm; `_ = NSApplication.shared` im Init):**
-  1. `OverlayPanel.make` → `ignoresMouseEvents`, `!isOpaque`, `backgroundColor == .clear`, `!hidesOnDeactivate`, `level == .screenSaver`, Collection Behavior enthält `.canJoinAllSpaces` und `.fullScreenAuxiliary`, `!canBecomeKey`, `!canBecomeMain`, `!isReleasedWhenClosed`, `animationBehavior == .none`.
-  2. neue Surface → `trailPanel == nil`, `hudPanel == nil`.
-  3. `hideTrail()`, `hideHUD()`, `setTrail([...])`, `setHUDText("→")` auf neuer Surface → kein Absturz, Panels bleiben `nil`.
-- **Verifikation:** Mac-Befehl.
-- **Akzeptanzkriterien:**
-  - [ ] Signaturen exakt
-  - [ ] Tests grün, keine Warnungen
-
-### Task 8: Verdrahtung im AppDelegate
-
-- **Zweck & Ziel:** Rückmeldung in der laufenden App aktivieren.
-- **Betroffene Dateien:** Ändern `GestoMac/Sources/GestoMac/AppDelegate.swift`.
-- **Logik:** Property `private let gestureFeedback = GestureFeedbackController(surface: AppKitGestureFeedbackSurface(), timer: TaskOneShotTimer())` (Property hält den Controller; Tap hält ihn ebenfalls stark — kein Zyklus). `MacGestureEventTap(feedback: gestureFeedback) { gesture in … }` — Closure-Inhalt unverändert.
-- **Tests:** keine neuen (Naht in Task 4 abgedeckt). Release-Build zusätzlich: `xcodebuild -project Gesto.xcodeproj -scheme Gesto -configuration Release -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO build`.
-- **Akzeptanzkriterien:**
-  - [ ] Mac-Tests grün, Release-Build grün, keine Warnungen
-
-### Task 9: Doku
-
-- **Betroffene Dateien:** `gesto_features.md` (Deutsch, **CRLF erhalten**: mit Python `open(..., newline="")` lesen/schreiben, danach `git diff --stat` = 1 Zeile hinzugefügt).
-- **Änderung:** nach Zeile 101 („Einfache, schnelle Darstellung…“) neuer Punkt: `- Live-Rückmeldung beim Zeichnen: Eine Spur folgt dem Zeiger, eine kleine Anzeige am unteren Bildschirmrand zeigt die erkannten Richtungen als Pfeile und bleibt nach dem Loslassen kurz (0,6 s) stehen. Ein reiner Rechtsklick zeigt nichts.`
-- **Akzeptanzkriterien:**
-  - [ ] Diff genau eine Zeile, CRLF erhalten
-
-### Task 10: Abschlussprüfung und manueller Test auf echtem Mac
-
-- **Automatisch:** Core-Befehl, Mac-Befehl, Mac-Befehl mit `-enableAddressSanitizer YES`, Release-Build; null Warnungen.
-- **Manuell (Nutzer, signierter Build):**
-  - M1 Rechtsklick ohne Bewegung → nichts sichtbar, Kontextmenü öffnet sich.
-  - M2 Rechts ziehen → Spur ab Startpunkt, Pfeile unten live.
-  - M3 Loslassen → Spur sofort weg, Anzeige ca. 0,6 s mit fertiger Geste.
-  - M4 Kritzeln (> Richtungsgrenze) → „Zu viele Richtungen“, beim Loslassen sofort weg.
-  - M5 über Vollbild-App, auf zweitem Bildschirm, in anderem Space.
-  - M6 sicheres Textfeld (Passwort) fokussiert → nichts bleibt hängen.
-  - M7 CPU in der Aktivitätsanzeige bei schnellen Kreisen; Speicher im Leerlauf, während und nach einem Strich (`footprint` oder Aktivitätsanzeige). Bleibt Fensterspeicher nach `orderOut` belegt → melden.
-  - M8 Klicks gehen durch die Spur hindurch, Fokus der aktiven App bleibt.
+- **Automatisch:**
+  - Core: `swift build && swift test` grün (keine Änderungen erwartet).
+  - Mac komplett grün, Anzahl notieren.
+  - Release-Build ohne Warnungen.
+  - `git status` sauber bis auf `GestoMac/Signing.xcconfig`.
+  - Ergebnis in `tasks/todo.md` abhaken und committen: `Record final checks for VS Code profile (#13, #14, #15)`.
+- **Manuell (Nutzer, signierter Build aus Xcode, echter Mac):**
+  - **P1:** Die vier `keybindings.json`-Einträge aus dem README in VS Code einfügen.
+  - **P2:** Console.app, Subsystem `com.paulp143.gesto`, Kategorie `profile`: `Loaded 1 profiles`, keine Fehler.
+  - **C1:** In VS Code „Keyboard Shortcuts“ (⌘K ⌘S) → „Record Keys“ → ⌃⌥⌘R, T, D, N einzeln drücken: je nur der neue Eintrag.
+  - **C2:** Systemeinstellungen → Tastatur → Tastaturkurzbefehle und laufende Hotkey-Tools auf ⌃⌥⌘R/T/D/N prüfen.
+  - **V1 ↓↑:** HUD „Reload Window“, Fenster lädt neu.
+  - **V2 ←→:** HUD „Close Tab“, aktiver Tab schließt; geänderte Datei → Speichern-Dialog von VS Code.
+  - **V3 →↓:** `echo gesto` markieren → HUD „Run in Terminal“, Text läuft im Terminal. Ohne Auswahl wiederholen und Verhalten notieren. Mit Fokus in der Seitenleiste: nichts passiert.
+  - **V4 →↑:** HUD „Duplicate Workspace“, neues Fenster mit denselben Ordnern.
+  - **V5 ←↓:** HUD „New File“, neuer unbenannter Tab, Statusleiste „Plain Text“. `languageId` auf `markdown` ändern und wiederholen: Markdown-Datei, ohne Gesto-Neustart.
+  - **V6 ↓→:** HUD „Fenster schließen“, sendet ⌘W.
+  - **V7:** Globale Gesten ↑← Rückgängig, ↑→ Wiederholen, ↑↓ Einstellungen funktionieren in VS Code.
+  - **V7b ←:** HUD „Go Back“. Cursor zwischen zwei Stellen springen (Zeile anklicken, woanders hin klicken), dann ←: Cursor springt zurück, der Text bleibt unverändert (kein Ausrücken).
+  - **V8:** Wechsel zu Finder: VS-Code-Gesten lösen nichts aus, globale Gesten wirken. Zurück zu VS Code: Profil sofort aktiv.
+  - **V9:** Einstellungen → Gesten → „Fenster schließen“ aus: ↓→ zeigt „(aus)“, ←→ schließt weiter den Tab. Wieder einschalten.
+  - **V10:** Deutsches Layout (QWERTZ): V1, V2, V5 wiederholen.
+  - **V11:** Aktivitätsanzeige: Gesto bleibt beim App-Wechsel nahe 0 % CPU.
+  - **Aus #11/#12 noch offen – M5:** temporäre kaputte Kopie `Profiles/broken.json` mit `"action": "undoo"` anlegen, starten, Console zeigt `broken.json: bindings[…]: unknown action "undoo" (known: …)`, App läuft. Datei danach löschen, nicht committen.
 - **Akzeptanzkriterien:**
   - [ ] Automatische Prüfungen grün
-  - [ ] M1–M8 bestanden
-
-## Risiken
-
-1. Ein bildschirmgroßes transparentes Panel kostet während des Strichs Fensterspeicher (5K bis ~59 MB). Im Leerlauf ausgeblendet; in M7 messen.
-2. Erste Panel-Erzeugung im Tap-Callback kostet einmalig wenige ms (weit unter dem Tap-Timeout), akzeptiert.
-3. Vollbild/Spaces/Mission Control nur manuell prüfbar (M5).
-4. Sichere Eingabe deaktiviert den Tap → `.end(.discarded)` → alles verschwindet (M6).
+  - [ ] P1–P2, C1–C2, V1–V11, M5 vom Nutzer bestätigt

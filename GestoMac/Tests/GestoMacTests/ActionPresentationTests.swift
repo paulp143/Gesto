@@ -14,6 +14,13 @@ struct ActionPresentationTests {
         #expect(ActionPresentation.title(for: action) == title)
     }
 
+    @Test("bound actions use the built-in title or the profile title")
+    func boundActionTitles() {
+        #expect(ActionPresentation.title(for: BoundAction.builtIn(.undo)) == "Rückgängig")
+        let reload = CustomAction(title: "Reload Window", keys: KeyCombination(key: "r", modifiers: [.control, .option, .command])!)
+        #expect(ActionPresentation.title(for: BoundAction.custom(reload)) == "Reload Window")
+    }
+
     @Test("titles are distinct and non-empty")
     func titlesAreDistinctAndNonEmpty() {
         let titles = GestureAction.allCases.map(ActionPresentation.title(for:))

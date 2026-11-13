@@ -1,0 +1,205 @@
+{
+  "formatVersion": 1,
+  "bundleIdentifier": "com.example.broken",
+  "bindings": [
+    {
+      "gesture": [
+        "down"
+      ],
+      "action": "undo"
+    },
+    "not an object",
+    {
+      "action": "undo"
+    },
+    {
+      "gesture": "down",
+      "action": "undo"
+    },
+    {
+      "gesture": [],
+      "action": "undo"
+    },
+    {
+      "gesture": [
+        "upp"
+      ],
+      "action": "undo"
+    },
+    {
+      "gesture": [
+        "up",
+        "up"
+      ],
+      "action": "undo"
+    },
+    {
+      "gesture": [
+        "up",
+        "down",
+        "up",
+        "down",
+        "up",
+        "down",
+        "up",
+        "down",
+        "up"
+      ],
+      "action": "undo"
+    },
+    {
+      "gesture": [
+        "left",
+        "up"
+      ]
+    },
+    {
+      "gesture": [
+        "left",
+        "up"
+      ],
+      "action": "undo",
+      "shortcut": {
+        "key": "r",
+        "modifiers": [
+          "command"
+        ]
+      },
+      "title": "X"
+    },
+    {
+      "gesture": [
+        "left",
+        "up"
+      ],
+      "action": 5
+    },
+    {
+      "gesture": [
+        "left",
+        "up"
+      ],
+      "action": "undoo"
+    },
+    {
+      "gesture": [
+        "left",
+        "up"
+      ],
+      "action": "undo",
+      "title": "X"
+    },
+    {
+      "gesture": [
+        "left",
+        "up"
+      ],
+      "title": "X",
+      "shortcut": "cmd+r"
+    },
+    {
+      "gesture": [
+        "left",
+        "up"
+      ],
+      "title": "X",
+      "shortcut": {
+        "modifiers": [
+          "command"
+        ]
+      }
+    },
+    {
+      "gesture": [
+        "left",
+        "up"
+      ],
+      "title": "X",
+      "shortcut": {
+        "key": 5,
+        "modifiers": [
+          "command"
+        ]
+      }
+    },
+    {
+      "gesture": [
+        "left",
+        "up"
+      ],
+      "title": "X",
+      "shortcut": {
+        "key": "F5",
+        "modifiers": [
+          "command"
+        ]
+      }
+    },
+    {
+      "gesture": [
+        "left",
+        "up"
+      ],
+      "title": "X",
+      "shortcut": {
+        "key": "r"
+      }
+    },
+    {
+      "gesture": [
+        "left",
+        "up"
+      ],
+      "title": "X",
+      "shortcut": {
+        "key": "r",
+        "modifiers": "command"
+      }
+    },
+    {
+      "gesture": [
+        "left",
+        "up"
+      ],
+      "title": "X",
+      "shortcut": {
+        "key": "r",
+        "modifiers": [
+          "cmd"
+        ]
+      }
+    },
+    {
+      "gesture": [
+        "left",
+        "up"
+      ],
+      "title": "X",
+      "shortcut": {
+        "key": "r",
+        "modifiers": [
+          "shift"
+        ]
+      }
+    },
+    {
+      "gesture": [
+        "left",
+        "up"
+      ],
+      "title": "  ",
+      "shortcut": {
+        "key": "r",
+        "modifiers": [
+          "command"
+        ]
+      }
+    },
+    {
+      "gesture": [
+        "down"
+      ],
+      "action": "redo"
+    }
+  ]
+}
