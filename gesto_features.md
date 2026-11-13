@@ -54,7 +54,7 @@ Systemweite Mausgesten-App für macOS. Zeichne eine Geste mit der Maus und führ
 - Fenster neu laden
 - Workspace duplizieren
 - Tab schließen
-- Neue Datei (Dateityp in den Einstellungen wählbar)
+- Neue Datei (Dateityp über `languageId` im keybindings.json-Eintrag wählbar, Standard Text)
 - Im Terminal ausführen
 
 ### KI-Apps
@@ -127,4 +127,5 @@ Systemweite Mausgesten-App für macOS. Zeichne eine Geste mit der Maus und führ
   - **Bekannte Eigenschaften:** Das Kontextmenü erscheint erst beim Loslassen, nicht beim Drücken. Ein reiner Klick wird am Druckpunkt nachgespielt, dabei kann der Cursor bis zu 19,9 pt springen. Apps, die Rechts-Ziehen selbst nutzen, verlieren diese Funktion. Deaktiviert macOS den Event-Tap mitten in einem Strich (Zeitüberschreitung, sichere Eingabe) oder geht ein Loslassen verloren, wird der Strich verworfen und löst keine Aktion aus; das nächste Drücken beginnt einen neuen Strich (Issue #9).
 - **Globale Kernaktionen (entschieden, Issue #7):** Zurück ⌘[, Rückgängig ⌘Z, Wiederholen ⌘⇧Z, Fenster schließen ⌘W, Einstellungen ⌘,. Neuladen ist app-spezifisch und kommt über Profile. Offen bleibt „App schließen“ (⌘Q). Auf deutscher Tastatur erwarten Finder und Safari für „Zurück“ ⌘Ö statt ⌘[; Gesto probiert „[“, dann „ö“. ⌘W (Fenster schließen) verlässt sich vorerst auf die Rückfrage der Ziel-App (z. B. Speichern-Dialog). Jede Aktion ist im Tab „Gesten“ der Einstellungen einzeln abschaltbar, Standard an (Issue #53).
 - **App-Profile (entschieden, Issues #11, #12):** Ein Profil ergänzt oder überschreibt einzelne globale Gesten. Einträge nennen entweder einen bekannten Aktionsnamen oder ein eigenes Kürzel mit Titel (mit ⌘ oder ⌃, nur einfache Tasten). Profile liegen als JSON im App-Bundle. Zuordnung über die Bundle-ID der aktiven App.
+- **VS-Code-Profil (entschieden, Issues #13–#15):** ↓↑ Fenster neu laden (⌃⌥⌘R), ←→ Tab schließen (⌘W), →↓ Im Terminal ausführen (⌃⌥⌘T, ohne Rückfrage: bewusste Ausnahme, der Nutzer markiert den Text selbst), →↑ Workspace duplizieren (⌃⌥⌘D), ←↓ Neue Datei (⌃⌥⌘N, Dateityp über `languageId`), ← Zurück (⌃-, überschreibt die globale Geste ⌘[, weil das in VS Code „Zeile ausrücken“ ist). Befehle ohne Standardkürzel bekommen dokumentierte Einträge für VS Codes keybindings.json, keine Befehlsketten. Titel im Profil auf Englisch.
 - **Zusatzfunktionen:** Ob und wann KI-App-Profile und Liquid Glass kommen
