@@ -4,7 +4,7 @@ Branch `feat/23-25-app-menu`, PR nach `feat/21-app-menu`. Vor dem ersten Commit:
 
 - [x] Task C1: `MenuSlots` extrahieren, Setter ergänzen
 - [x] Task C2: `LauncherApp`
-- [ ] Task C3: `GestoSettings.launcherApps`
+- [x] Task C3: `GestoSettings.launcherApps`
 - [ ] Task C4: `AppMenuRing`
 - [ ] Task C5: `AppMenuFeedback` und `AppMenuTracker`
 - [ ] Task C6: Performance-Budget `AppMenuTracker`
