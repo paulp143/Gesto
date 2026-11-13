@@ -25,32 +25,32 @@ private func downStroke() -> [PointerEvent] {
 @MainActor
 private final class DeliveryLog {
     var gestures: [Gesture] = []
-    var selections: [MenuAction] = []
+    var selections: [LauncherApp] = []
 }
 
 @MainActor
-@Suite("Event tap menu")
+@Suite("Event tap app menu")
 struct MacGestureEventTapMenuTests {
-    private let anchor = GesturePoint(x: 100, y: 300, timestamp: 0.08)
+    private let safari = LauncherApp(bundleIdentifier: "com.apple.Safari", name: "Safari")!
+    private let mail = LauncherApp(bundleIdentifier: "com.apple.mail", name: "Mail")!
+    /// The ring centre the test `menuCenter` returns for the gesture end point (100, 300).
+    private let ringCenter = GesturePoint(x: 150, y: 300, timestamp: 0.08)
 
-    /// Root: up = submenu "Sub" (up: undo), right = entry volumeUp. Everything else is a gap.
-    private var layout: MenuLayout {
-        let sub = MenuSubmenu(title: "Sub", entries: MenuSlots([.up: MenuEntry(action: .bound(.builtIn(.undo)), title: nil)]))
-        return MenuLayout(root: MenuSlots([
-            .up: .submenu(sub),
-            .right: .entry(MenuEntry(action: .system(.volumeUp), title: nil)),
-        ]))
-    }
+    /// Safari up, Mail right; everything else is a gap.
+    private var apps: MenuSlots<LauncherApp> { MenuSlots([.up: safari, .right: mail]) }
 
     private func makeTap(
-        presenter: RecordingMenuPresenter,
+        presenter: RecordingAppMenuPresenter,
         log: DeliveryLog,
+        apps: MenuSlots<LauncherApp>? = nil,
         opensMenu: @escaping @MainActor (Gesture) -> Bool = { $0 == Gesture(.down) }
     ) -> MacGestureEventTap {
         MacGestureEventTap(
-            menu: MenuTracker(layout: layout),
+            menu: AppMenuTracker(apps: apps ?? self.apps),
             menuPresenter: presenter,
             opensMenu: opensMenu,
+            // Shifted, so a test fails if the tap passes the raw gesture end point on.
+            menuCenter: { GesturePoint(x: $0.x + 50, y: $0.y, timestamp: $0.timestamp) },
             onMenuSelection: { log.selections.append($0) },
             onGesture: { log.gestures.append($0) }
         )
@@ -60,27 +60,26 @@ struct MacGestureEventTapMenuTests {
         for event in downStroke() { _ = tap.process(event) }
     }
 
-    /// A right-drag of 80 pt to the right from (300, 300): selects the `right` slot.
-    private func selectRight(_ tap: MacGestureEventTap) {
-        _ = tap.process(event(.down, 300, 300))
-        _ = tap.process(event(.dragged, 380, 300))
-        _ = tap.process(event(.up, 380, 300))
+    /// A left click on the icon of `direction`.
+    private func clickIcon(_ tap: MacGestureEventTap, _ direction: MenuDirection, phase: PointerEvent.Phase = .down) -> StrokeDecision {
+        let offset = AppMenuRing.standard.iconCenterOffset(for: direction)
+        return tap.menuDecision(for: event(phase, ringCenter.x + offset.dx, ringCenter.y + offset.dy, button: .primary))
     }
 
     // MARK: - Opening
 
-    @Test func theOpeningGestureOpensTheMenuInsteadOfCallingOnGesture() {
-        let presenter = RecordingMenuPresenter()
+    @Test func theOpeningGestureOpensTheMenuAtTheMenuCentreInsteadOfCallingOnGesture() {
+        let presenter = RecordingAppMenuPresenter()
         let log = DeliveryLog()
         let tap = makeTap(presenter: presenter, log: log)
         openMenu(tap)
         #expect(tap.isMenuOpen)
-        #expect(presenter.feedback == [.show(.root(layout.root), anchor: anchor)])
+        #expect(presenter.feedback == [.show(apps, center: ringCenter)])
         #expect(log.gestures.isEmpty)
     }
 
     @Test func aGestureThatDoesNotOpenTheMenuIsDeliveredAsBefore() {
-        let presenter = RecordingMenuPresenter()
+        let presenter = RecordingAppMenuPresenter()
         let log = DeliveryLog()
         let tap = makeTap(presenter: presenter, log: log, opensMenu: { _ in false })
         openMenu(tap)
@@ -89,83 +88,94 @@ struct MacGestureEventTapMenuTests {
         #expect(log.gestures == [Gesture(.down)])
     }
 
-    @Test func anEmptyLayoutNeverOpensAndDeliversNothing() {
-        let presenter = RecordingMenuPresenter()
+    @Test func aProfileBindingOfTheOpeningGestureDeliversItInsteadOfOpening() {
+        // The resolver says no: a profile bound ↓ to something else, or the switch is off.
         let log = DeliveryLog()
-        let tap = MacGestureEventTap(
-            menu: MenuTracker(layout: .empty),
-            menuPresenter: presenter,
-            opensMenu: { _ in true },
-            onGesture: { log.gestures.append($0) }
-        )
+        let tap = makeTap(presenter: RecordingAppMenuPresenter(), log: log, opensMenu: { _ in false })
+        openMenu(tap)
+        #expect(!tap.isMenuOpen)
+        #expect(log.gestures == [Gesture(.down)])
+    }
+
+    @Test func withoutAppsTheMenuNeverOpensAndDeliversNothing() {
+        let presenter = RecordingAppMenuPresenter()
+        let log = DeliveryLog()
+        let tap = makeTap(presenter: presenter, log: log, apps: .empty, opensMenu: { _ in true })
         openMenu(tap)
         #expect(!tap.isMenuOpen)
         #expect(presenter.feedback.isEmpty)
         #expect(log.gestures.isEmpty)
     }
 
-    @Test func aProfileBindingOfTheOpeningGestureDeliversItInsteadOfOpening() {
-        // The resolver says no (a profile bound ↓ to something else or the switch is off).
-        let log = DeliveryLog()
-        let tap = makeTap(presenter: RecordingMenuPresenter(), log: log, opensMenu: { _ in false })
-        openMenu(tap)
-        #expect(!tap.isMenuOpen)
-        #expect(log.gestures == [Gesture(.down)])
-    }
-
     @Test func theMenuTapIsNotInstalledWithoutAStartedTap() {
-        let tap = makeTap(presenter: RecordingMenuPresenter(), log: DeliveryLog())
+        let tap = makeTap(presenter: RecordingAppMenuPresenter(), log: DeliveryLog())
         openMenu(tap)
         #expect(tap.isMenuOpen)
         #expect(!tap.isMenuTapInstalled)
     }
 
-    // MARK: - Selecting
+    // MARK: - Clicking
 
-    @Test func selectingAnEntryCallsOnMenuSelectionOnceAndCloses() {
-        let presenter = RecordingMenuPresenter()
+    @Test func clickingAnIconSelectsItsAppOnceAndSwallowsDownAndUp() {
+        let presenter = RecordingAppMenuPresenter()
         let log = DeliveryLog()
         let tap = makeTap(presenter: presenter, log: log)
         openMenu(tap)
-        selectRight(tap)
-        #expect(log.selections == [.system(.volumeUp)])
+        #expect(clickIcon(tap, .up) == .suppress)
+        #expect(log.selections == [safari])
         #expect(presenter.feedback.last == .hide)
         #expect(!tap.isMenuOpen)
+        #expect(clickIcon(tap, .up, phase: .up) == .suppress)
+        #expect(log.selections == [safari])
         #expect(log.gestures.isEmpty)
     }
 
-    @Test func menuEventsAreSwallowed() {
-        let tap = makeTap(presenter: RecordingMenuPresenter(), log: DeliveryLog())
+    @Test func eachIconSelectsItsOwnApp() {
+        let log = DeliveryLog()
+        let tap = makeTap(presenter: RecordingAppMenuPresenter(), log: log)
         openMenu(tap)
-        #expect(tap.process(event(.down, 300, 300)) == .suppress)
-        #expect(tap.process(event(.dragged, 380, 300)) == .suppress)
-        #expect(tap.process(event(.up, 380, 300)) == .suppress)
+        _ = clickIcon(tap, .right)
+        #expect(log.selections == [mail])
     }
 
-    @Test func aSubmenuThenAnEntry() {
-        let presenter = RecordingMenuPresenter()
+    @Test func aClickOutsideTheRingClosesWithoutSelection() {
+        let presenter = RecordingAppMenuPresenter()
         let log = DeliveryLog()
         let tap = makeTap(presenter: presenter, log: log)
         openMenu(tap)
-        // up: opens the submenu "Sub".
-        _ = tap.process(event(.down, 300, 300))
-        _ = tap.process(event(.dragged, 300, 220))
-        _ = tap.process(event(.up, 300, 220))
-        #expect(tap.isMenuOpen)
+        #expect(tap.menuDecision(for: event(.down, 900, 900, button: .primary)) == .suppress)
         #expect(log.selections.isEmpty)
-        // up again: undo.
-        _ = tap.process(event(.down, 300, 300))
-        _ = tap.process(event(.dragged, 300, 220))
-        _ = tap.process(event(.up, 300, 220))
-        #expect(log.selections == [.bound(.builtIn(.undo))])
+        #expect(presenter.feedback.last == .hide)
         #expect(!tap.isMenuOpen)
+        #expect(tap.menuDecision(for: event(.up, 900, 900, button: .primary)) == .suppress)
+    }
+
+    @Test func aClickOnAGapClosesWithoutSelection() {
+        let log = DeliveryLog()
+        let tap = makeTap(presenter: RecordingAppMenuPresenter(), log: log)
+        openMenu(tap)
+        #expect(clickIcon(tap, .left) == .suppress)
+        #expect(log.selections.isEmpty)
+        #expect(!tap.isMenuOpen)
+    }
+
+    @Test func aRightClickWhileOpenClosesAndIsSwallowed() {
+        let presenter = RecordingAppMenuPresenter()
+        let log = DeliveryLog()
+        let tap = makeTap(presenter: presenter, log: log)
+        openMenu(tap)
+        #expect(tap.process(event(.down, ringCenter.x, ringCenter.y - 80)) == .suppress)
+        #expect(log.selections.isEmpty)
+        #expect(!tap.isMenuOpen)
+        #expect(tap.process(event(.up, ringCenter.x, ringCenter.y - 80)) == .suppress)
     }
 
     @Test func afterTheMenuClosedAGestureStrokeWorksAgain() {
         let log = DeliveryLog()
-        let tap = makeTap(presenter: RecordingMenuPresenter(), log: log)
+        let tap = makeTap(presenter: RecordingAppMenuPresenter(), log: log)
         openMenu(tap)
-        selectRight(tap)
+        _ = clickIcon(tap, .up)
+        _ = clickIcon(tap, .up, phase: .up)
         // A left stroke is a normal gesture again.
         _ = tap.process(event(.down, 300, 100))
         _ = tap.process(event(.dragged, 200, 100))
@@ -176,7 +186,7 @@ struct MacGestureEventTapMenuTests {
     // MARK: - Closing
 
     @Test func escapeClosesTheMenuAndIsSwallowed() {
-        let presenter = RecordingMenuPresenter()
+        let presenter = RecordingAppMenuPresenter()
         let tap = makeTap(presenter: presenter, log: DeliveryLog())
         openMenu(tap)
         #expect(tap.processCancelKey(isDown: true))
@@ -187,43 +197,41 @@ struct MacGestureEventTapMenuTests {
 
     @Test func anEscapeUpWithoutItsDownIsNotSwallowed() {
         // ⌘ was held at the down (passed through); the up must reach the app, too.
-        let tap = makeTap(presenter: RecordingMenuPresenter(), log: DeliveryLog())
+        let tap = makeTap(presenter: RecordingAppMenuPresenter(), log: DeliveryLog())
         openMenu(tap)
         #expect(!tap.processCancelKey(isDown: false))
         #expect(tap.isMenuOpen)
     }
 
     @Test func escapeWhileClosedIsNotSwallowed() {
-        let presenter = RecordingMenuPresenter()
+        let presenter = RecordingAppMenuPresenter()
         let tap = makeTap(presenter: presenter, log: DeliveryLog())
         #expect(!tap.processCancelKey(isDown: true))
         #expect(!tap.processCancelKey(isDown: false))
         #expect(presenter.feedback.isEmpty)
     }
 
-    @Test func aPrimaryClickClosesTheMenuAndBothEventsAreSwallowed() {
-        let presenter = RecordingMenuPresenter()
+    @Test func recoveryMidMenuHidesAndLaterEventsPassThrough() {
+        let presenter = RecordingAppMenuPresenter()
         let tap = makeTap(presenter: presenter, log: DeliveryLog())
         openMenu(tap)
-        #expect(tap.menuDecision(for: event(.down, 50, 50, button: .primary)) == .suppress)
-        #expect(presenter.feedback.last == .hide)
-        #expect(tap.menuDecision(for: event(.up, 50, 50, button: .primary)) == .suppress)
+        _ = clickIcon(tap, .left)
+        tap.recoverFromDisabledTap(timedOut: true)
         #expect(!tap.isMenuOpen)
+        #expect(tap.menuDecision(for: event(.up, 0, 0, button: .primary)) == .passThrough)
     }
 
-    @Test func recoveryMidMenuHidesAndLaterEventsPassThrough() {
-        let presenter = RecordingMenuPresenter()
+    @Test func recoveryWhileOpenHides() {
+        let presenter = RecordingAppMenuPresenter()
         let tap = makeTap(presenter: presenter, log: DeliveryLog())
         openMenu(tap)
-        _ = tap.process(event(.down, 300, 300))
         tap.recoverFromDisabledTap(timedOut: true)
         #expect(presenter.feedback.last == .hide)
         #expect(!tap.isMenuOpen)
-        #expect(tap.process(event(.up, 380, 300)) == .passThrough)
     }
 
     @Test func stopWhileTheMenuIsOpenHidesIt() {
-        let presenter = RecordingMenuPresenter()
+        let presenter = RecordingAppMenuPresenter()
         let tap = makeTap(presenter: presenter, log: DeliveryLog())
         openMenu(tap)
         tap.stop()
@@ -232,7 +240,7 @@ struct MacGestureEventTapMenuTests {
     }
 
     @Test func dismissHidesTheMenu() {
-        let presenter = RecordingMenuPresenter()
+        let presenter = RecordingAppMenuPresenter()
         let tap = makeTap(presenter: presenter, log: DeliveryLog())
         openMenu(tap)
         tap.dismissMenu()
@@ -241,15 +249,37 @@ struct MacGestureEventTapMenuTests {
     }
 
     @Test func dismissWhileClosedSendsNothing() {
-        let presenter = RecordingMenuPresenter()
+        let presenter = RecordingAppMenuPresenter()
         let tap = makeTap(presenter: presenter, log: DeliveryLog())
         tap.dismissMenu()
         #expect(presenter.feedback.isEmpty)
     }
 
+    // MARK: - Changing the apps
+
+    @Test func changingTheAppsWhileOpenHidesTheMenu() {
+        let presenter = RecordingAppMenuPresenter()
+        let tap = makeTap(presenter: presenter, log: DeliveryLog())
+        openMenu(tap)
+        tap.setLauncherApps(MenuSlots([.down: mail]))
+        #expect(presenter.feedback.last == .hide)
+        #expect(!tap.isMenuOpen)
+    }
+
+    @Test func newAppsApplyToTheNextOpen() {
+        let presenter = RecordingAppMenuPresenter()
+        let tap = makeTap(presenter: presenter, log: DeliveryLog(), apps: .empty)
+        openMenu(tap)
+        #expect(!tap.isMenuOpen)
+        tap.setLauncherApps(MenuSlots([.down: mail]))
+        openMenu(tap)
+        #expect(tap.isMenuOpen)
+        #expect(presenter.feedback.last == .show(MenuSlots([.down: mail]), center: ringCenter))
+    }
+
     #if DEBUG
     @Test func whileRecordingTheOpeningGestureNeverOpensTheMenu() {
-        let presenter = RecordingMenuPresenter()
+        let presenter = RecordingAppMenuPresenter()
         let log = DeliveryLog()
         let tap = makeTap(presenter: presenter, log: log)
         tap.startRecording { _, _ in }
