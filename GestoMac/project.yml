@@ -75,6 +75,7 @@ targets:
       - path: Sources/GestoMac/AppMenuPresenter.swift
       - path: Sources/GestoMac/AppMenuPanelController.swift
       - path: Sources/GestoMac/AppKitAppMenuPanelSurface.swift
+      - path: Sources/GestoMac/AppMenuSettingsPane.swift
       - path: Sources/GestoMac/WorkspaceActivationObserver.swift
       - path: Sources/GestoMac/KeyboardLayoutResolver.swift
       - path: Sources/GestoMac/FixtureDirectoryWriter.swift

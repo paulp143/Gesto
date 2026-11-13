@@ -1,0 +1,165 @@
+import AppKit
+import GestoCore
+import Observation
+import SwiftUI
+
+/// Logic of the "App-Menü" tab: choosing and clearing the app of a slot. No views, so it is
+/// unit-tested with a fake picker.
+@MainActor
+@Observable
+final class AppMenuSettingsModel {
+    /// Shown when the chosen item is not an app with a bundle identifier. `nil` otherwise.
+    private(set) var errorMessage: String?
+    @ObservationIgnored private let settings: SettingsModel
+    @ObservationIgnored private let picker: any ApplicationPicker
+
+    static let invalidAppMessage = "Diese App hat keine Bundle-ID und kann nicht verwendet werden."
+
+    init(settings: SettingsModel, picker: any ApplicationPicker) {
+        self.settings = settings
+        self.picker = picker
+    }
+
+    /// Opens the picker and stores the chosen app in the slot of `direction`. Cancelling changes
+    /// nothing; an invalid item sets `errorMessage` and stores nothing.
+    func chooseApp(for direction: MenuDirection) {
+        picker.pickApplication { [weak self] result in
+            guard let self else { return }
+            switch result {
+            case .cancelled:
+                break
+            case .picked(let app):
+                errorMessage = nil
+                settings.setLauncherApp(app, for: direction)
+            case .invalid:
+                errorMessage = Self.invalidAppMessage
+            }
+        }
+    }
+
+    /// Empties the slot of `direction`.
+    func clearApp(for direction: MenuDirection) {
+        errorMessage = nil
+        settings.setLauncherApp(nil, for: direction)
+    }
+}
+
+/// "App-Menü" tab (issue #24): one row per direction with the app, a button to choose it and a
+/// button to clear it. Layout only. No animation, no timers.
+struct AppMenuSettingsPane: View {
+    let settings: SettingsModel
+    let icons: LauncherIconCache
+    let model: AppMenuSettingsModel
+
+    static let intro = "Das App-Menü öffnet sich mit der Geste ↓ am Mauszeiger. Klicke eine App an, um sie zu starten."
+    static let disabledHint = "„App-Menü öffnen“ ist im Tab „Gesten“ ausgeschaltet. Das Menü öffnet sich erst wieder, wenn der Schalter an ist."
+    static let emptySlot = "Leer"
+    static let notFound = "nicht gefunden"
+    static let chooseButton = "Auswählen…"
+    static let clearButton = "Entfernen"
+
+    init(settings: SettingsModel, icons: LauncherIconCache, picker: any ApplicationPicker) {
+        self.settings = settings
+        self.icons = icons
+        self.model = AppMenuSettingsModel(settings: settings, picker: picker)
+    }
+
+    /// The hint shows while the "App-Menü öffnen" switch is off.
+    var showsDisabledHint: Bool {
+        !settings.isActionEnabled(.openAppMenu)
+    }
+
+    /// German name of a direction for the row title and VoiceOver.
+    static func directionTitle(_ direction: MenuDirection) -> String {
+        switch direction {
+        case .up: "Oben"
+        case .upRight: "Oben rechts"
+        case .right: "Rechts"
+        case .downRight: "Unten rechts"
+        case .down: "Unten"
+        case .downLeft: "Unten links"
+        case .left: "Links"
+        case .upLeft: "Oben links"
+        }
+    }
+
+    var body: some View {
+        Form {
+            Section {
+                Text(Self.intro)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                if showsDisabledHint {
+                    Text(Self.disabledHint)
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            Section {
+                ForEach(MenuDirection.allCases, id: \.self) { direction in
+                    AppMenuSlotRow(
+                        direction: direction,
+                        app: settings.launcherApps[direction],
+                        icons: icons,
+                        model: model
+                    )
+                }
+            } footer: {
+                if let message = model.errorMessage {
+                    Text(message)
+                        .font(.callout)
+                        .foregroundStyle(.red)
+                }
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+/// One slot: arrow badge, direction, app icon and name, and the buttons.
+private struct AppMenuSlotRow: View {
+    let direction: MenuDirection
+    let app: LauncherApp?
+    let icons: LauncherIconCache
+    let model: AppMenuSettingsModel
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Text(String(direction.symbol))
+                .font(.body.weight(.semibold))
+                .frame(minWidth: 28)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 2)
+                .background(.quaternary, in: RoundedRectangle(cornerRadius: 5))
+                .accessibilityHidden(true)
+            Text(AppMenuSettingsPane.directionTitle(direction))
+                .frame(minWidth: 90, alignment: .leading)
+            if let app {
+                let icon = icons.icon(for: app)
+                Image(nsImage: icon.image)
+                    .resizable()
+                    .frame(width: 22, height: 22)
+                    .opacity(icon.isAvailable ? 1 : 0.45)
+                    .accessibilityHidden(true)
+                Text(app.name)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                if !icon.isAvailable {
+                    Text(AppMenuSettingsPane.notFound)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            } else {
+                Text(AppMenuSettingsPane.emptySlot)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            Button(AppMenuSettingsPane.chooseButton) { model.chooseApp(for: direction) }
+                .accessibilityLabel("\(AppMenuSettingsPane.directionTitle(direction)): App auswählen")
+            if app != nil {
+                Button(AppMenuSettingsPane.clearButton) { model.clearApp(for: direction) }
+                    .accessibilityLabel("\(AppMenuSettingsPane.directionTitle(direction)): App entfernen")
+            }
+        }
+    }
+}
