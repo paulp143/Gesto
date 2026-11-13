@@ -25,7 +25,7 @@ struct ActionResolverTests {
 
     @Test func unknownGestureIsUnbound() {
         let resolver = ActionResolver(map: .globalDefaults, disabledActions: Set(GestureAction.allCases))
-        #expect(resolver.resolve(Gesture(.down)) == .unbound)
+        #expect(resolver.resolve(Gesture(.up)) == .unbound)
         #expect(resolver.resolve(Gesture(.right, .left, .right)) == .unbound)
     }
 
@@ -59,7 +59,7 @@ struct ActionResolverTests {
 
     @Test func resolveStaysFarBelowTheHotPathBudget() {
         let resolver = ActionResolver(map: .globalDefaults, disabledActions: [.closeWindow])
-        let gestures = [Gesture(.up, .left), Gesture(.down, .right), Gesture(.down), Gesture(.left)]
+        let gestures = [Gesture(.up, .left), Gesture(.down, .right), Gesture(.up), Gesture(.left)]
         let iterations = 10_000
         var enabledCount = 0
         let elapsed = ContinuousClock().measure {
@@ -75,5 +75,15 @@ struct ActionResolverTests {
         let resolver = ActionResolver(map: .globalDefaults, disabledActions: [.forward])
         #expect(resolver.resolve(Gesture(.right)) == .disabled(.forward))
         #expect(resolver.resolve(Gesture(.left)) == .enabled(.builtIn(.back)))
+    }
+
+    @Test func opensMenuOnlyForAnEnabledOpenAppMenu() {
+        let enabled = ActionResolver(map: .globalDefaults)
+        #expect(enabled.resolve(Gesture(.down)).opensMenu)
+        let disabled = ActionResolver(map: .globalDefaults, disabledActions: [.openAppMenu])
+        #expect(disabled.resolve(Gesture(.down)) == .disabled(.openAppMenu))
+        #expect(!disabled.resolve(Gesture(.down)).opensMenu)
+        #expect(!enabled.resolve(Gesture(.up)).opensMenu)
+        #expect(!enabled.resolve(Gesture(.up, .left)).opensMenu)
     }
 }

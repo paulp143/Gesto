@@ -12,7 +12,6 @@ struct PlannedAction: Identifiable, Equatable, Sendable {
     /// missing; "reload" belongs to app profiles. Remove an entry when its `GestureAction`
     /// case lands; `PlannedActionTests` fails until then.
     static let catalog: [PlannedAction] = [
-        PlannedAction(id: "openAppMenu", title: "App-Menü öffnen", shortcutText: nil),
         PlannedAction(id: "newWindow", title: "Neues Fenster", shortcutText: "⌘N"),
         PlannedAction(id: "save", title: "Speichern", shortcutText: "⌘S"),
         PlannedAction(id: "selectAll", title: "Alles auswählen", shortcutText: "⌘A"),

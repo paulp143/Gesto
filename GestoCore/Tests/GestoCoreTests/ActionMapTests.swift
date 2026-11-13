@@ -10,6 +10,7 @@ struct ActionMapTests {
         (Gesture(.up, .right), .redo),
         (Gesture(.down, .right), .closeWindow),
         (Gesture(.up, .down), .openSettings),
+        (Gesture(.down), .openAppMenu),
     ] as [(Gesture, GestureAction)])
     func resolvesCoreActions(gesture: Gesture, expected: GestureAction) {
         #expect(ActionMap.globalDefaults.action(for: gesture) == expected)
@@ -20,7 +21,7 @@ struct ActionMapTests {
     }
 
     @Test func unknownGestureGivesNil() {
-        #expect(ActionMap.globalDefaults.action(for: Gesture(.down)) == nil)
+        #expect(ActionMap.globalDefaults.action(for: Gesture(.up)) == nil)
         #expect(ActionMap.globalDefaults.action(for: Gesture(.right, .left, .right)) == nil)
     }
 
@@ -43,14 +44,14 @@ struct ActionMapTests {
     }
 
     @Test func actionRawValuesAreStable() {
-        #expect(GestureAction.allCases.map(\.rawValue) == ["back", "forward", "undo", "redo", "closeWindow", "openSettings"])
+        #expect(GestureAction.allCases.map(\.rawValue) == ["back", "forward", "undo", "redo", "closeWindow", "openSettings", "openAppMenu"])
     }
 
-    /// ← and → are the only single-direction bindings; ↑ and ↓ stay free.
-    @Test func singleDirectionGesturesBindOnlyBackAndForward() {
+    /// ←, → and ↓ are the only single-direction bindings; ↑ stays free.
+    @Test func singleDirectionGesturesBindBackForwardAndMenu() {
         #expect(ActionMap.globalDefaults.action(for: Gesture(.left)) == .back)
         #expect(ActionMap.globalDefaults.action(for: Gesture(.right)) == .forward)
         #expect(ActionMap.globalDefaults.action(for: Gesture(.up)) == nil)
-        #expect(ActionMap.globalDefaults.action(for: Gesture(.down)) == nil)
+        #expect(ActionMap.globalDefaults.action(for: Gesture(.down)) == .openAppMenu)
     }
 }

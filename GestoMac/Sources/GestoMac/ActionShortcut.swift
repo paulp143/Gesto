@@ -56,6 +56,9 @@ struct ActionShortcut: Equatable {
                 fallbackKeyCode: CGKeyCode(kVK_ANSI_Comma),
                 modifiers: [.maskCommand]
             )
+        case .openAppMenu:
+            // Opens Gesto's own menu; no keyboard shortcut.
+            nil
         }
     }
 }

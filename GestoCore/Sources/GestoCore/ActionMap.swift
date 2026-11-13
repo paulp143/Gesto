@@ -22,5 +22,6 @@ public struct ActionMap: Sendable, Equatable {
         Gesture(.up, .right): .redo,
         Gesture(.down, .right): .closeWindow,
         Gesture(.up, .down): .openSettings,
+        Gesture(.down): .openAppMenu,
     ])
 }

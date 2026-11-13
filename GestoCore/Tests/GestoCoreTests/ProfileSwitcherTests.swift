@@ -53,7 +53,7 @@ struct ProfileSwitcherTests {
         switcher.activate(bundleIdentifier: editor)
         let changed = switcher.activate(bundleIdentifier: "com.apple.finder")
         #expect(changed)
-        #expect(dispatcher.dispatch(Gesture(.down)) == .unbound)
+        #expect(dispatcher.dispatch(Gesture(.down)) == .enabled(.builtIn(.openAppMenu)))
         #expect(dispatcher.dispatch(Gesture(.up, .left)) == .enabled(.builtIn(.undo)))
     }
 
@@ -84,11 +84,11 @@ struct ProfileSwitcherTests {
         let steps: [(String?, Bool, String?, ActionResolution, ActionResolution)] = [
             // (activated app, changed, active profile file, resolution of ↓, resolution of ↑)
             (editor, true, "valid_full.json", .enabled(.builtIn(.undo)), .unbound),
-            ("com.example.other", true, "other.json", .unbound, .enabled(.builtIn(.redo))),
+            ("com.example.other", true, "other.json", .enabled(.builtIn(.openAppMenu)), .enabled(.builtIn(.redo))),
             (editor, true, "valid_full.json", .enabled(.builtIn(.undo)), .unbound),
-            (nil, true, nil, .unbound, .unbound),
-            ("com.apple.finder", false, nil, .unbound, .unbound),
-            ("com.example.other", true, "other.json", .unbound, .enabled(.builtIn(.redo))),
+            (nil, true, nil, .enabled(.builtIn(.openAppMenu)), .unbound),
+            ("com.apple.finder", false, nil, .enabled(.builtIn(.openAppMenu)), .unbound),
+            ("com.example.other", true, "other.json", .enabled(.builtIn(.openAppMenu)), .enabled(.builtIn(.redo))),
         ]
         for (app, changed, source, down, up) in steps {
             #expect(switcher.activate(bundleIdentifier: app) == changed)

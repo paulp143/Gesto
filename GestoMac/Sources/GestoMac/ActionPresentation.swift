@@ -11,6 +11,7 @@ enum ActionPresentation {
         case .redo: "Wiederholen"
         case .closeWindow: "Fenster schließen"
         case .openSettings: "Einstellungen öffnen"
+        case .openAppMenu: "App-Menü öffnen"
         }
     }
 
