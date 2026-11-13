@@ -9,7 +9,7 @@ Branch `feat/23-25-app-menu`, PR nach `feat/21-app-menu`. Vor dem ersten Commit:
 - [x] Task C5: `AppMenuFeedback` und `AppMenuTracker`
 - [x] Task C6: Performance-Budget `AppMenuTracker`
 - [x] Task M1: `ApplicationPicker` und `LauncherAppReader`
-- [ ] Task M2: `AppLauncher`
+- [x] Task M2: `AppLauncher`
 - [ ] Task M3: `LauncherIconCache`
 - [ ] Task M4: `OverlayGeometry.menuCenter` und `AppMenuPanelLayout`
 - [ ] Task M5: `AppMenuPresenter`, `AppMenuPanelController`, Test-Doubles

@@ -1,0 +1,53 @@
+import AppKit
+import GestoCore
+import os
+
+/// Platform seam: starts or activates an app of the app menu (issue #24). Faked in tests.
+@MainActor
+protocol AppLauncher: AnyObject {
+    func launch(_ app: LauncherApp)
+}
+
+/// macOS implementation. Resolves the bundle identifier through LaunchServices at launch time, so
+/// an app that was moved or updated still starts. `openApplication` behaves like a Dock click: it
+/// starts the app, or activates and reopens a running one.
+@MainActor
+final class WorkspaceAppLauncher: AppLauncher {
+    nonisolated private static let logger = Logger(subsystem: "com.paulp143.gesto", category: "menu")
+
+    private let resolveURL: @MainActor (String) -> URL?
+    private let openApplication: @MainActor (URL) -> Void
+    private let onUnavailable: @MainActor () -> Void
+
+    /// The defaults use LaunchServices and `NSWorkspace`; tests pass recording closures.
+    init(
+        resolveURL: @escaping @MainActor (String) -> URL? = { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) },
+        openApplication: @escaping @MainActor (URL) -> Void = { WorkspaceAppLauncher.openApplication($0) },
+        onUnavailable: @escaping @MainActor () -> Void = { NSSound.beep() }
+    ) {
+        self.resolveURL = resolveURL
+        self.openApplication = openApplication
+        self.onUnavailable = onUnavailable
+    }
+
+    /// Opens the app. If it is not installed (any more): a warning in the log and a beep.
+    func launch(_ app: LauncherApp) {
+        guard let url = resolveURL(app.bundleIdentifier) else {
+            Self.logger.warning("App \(app.bundleIdentifier, privacy: .private) is not installed")
+            onUnavailable()
+            return
+        }
+        openApplication(url)
+    }
+
+    /// Starts or activates the app at `url`. Errors are only logged.
+    static func openApplication(_ url: URL) {
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.activates = true
+        NSWorkspace.shared.openApplication(at: url, configuration: configuration) { _, error in
+            if let error {
+                logger.error("Could not open an app: \(error.localizedDescription, privacy: .private)")
+            }
+        }
+    }
+}
