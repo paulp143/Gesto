@@ -97,12 +97,21 @@ struct GestureFixtureTests {
     }
 
     @Test func recordedInitOmitsNilExpectedAction() throws {
-        let raw = points([(2100, 1500), (2300, 1500)], startTime: 5000)
+        let raw = points([(2100, 1500), (2100, 1700)], startTime: 5000)
         let fixture = GestureFixture(name: "recording_001", recordedPoints: raw)
-        #expect(fixture.expected == [.right])
+        #expect(fixture.expected == [.down])
         #expect(fixture.expectedAction == nil)
         let json = String(decoding: try fixture.encodedJSON(), as: UTF8.self)
         #expect(!json.contains("expectedAction"))
+    }
+
+    @Test func recordedRightStrokeExpectsForward() throws {
+        let raw = points([(2100, 1500), (2300, 1500)], startTime: 5000)
+        let fixture = GestureFixture(name: "recording_001", recordedPoints: raw)
+        #expect(fixture.expected == [.right])
+        #expect(fixture.expectedAction == .forward)
+        let json = String(decoding: try fixture.encodedJSON(), as: UTF8.self)
+        #expect(json.contains(#""expectedAction" : "forward""#))
     }
 
     @Test func recordedFixtureIsSelfConsistent() {

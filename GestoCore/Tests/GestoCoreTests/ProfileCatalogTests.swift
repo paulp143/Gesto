@@ -26,13 +26,13 @@ struct ProfileCatalogTests {
         #expect(bindings.action(for: Gesture(.up, .left)) == .builtIn(.redo))
         #expect(bindings.action(for: Gesture(.left)) == .builtIn(.back))
         #expect(bindings.action(for: Gesture(.down)) == .builtIn(.undo))
-        #expect(bindings.actions.count == 8)
+        #expect(bindings.actions.count == 9)
     }
 
     @Test func matchesCaseInsensitively() throws {
         let result = ProfileCatalog.load([try file("valid_full.json")], global: .globalDefaults)
         #expect(result.catalog.profile(forBundleIdentifier: "COM.EXAMPLE.EDITOR")?.source == "valid_full.json")
-        #expect(result.catalog.bindings(forBundleIdentifier: "COM.EXAMPLE.EDITOR").actions.count == 8)
+        #expect(result.catalog.bindings(forBundleIdentifier: "COM.EXAMPLE.EDITOR").actions.count == 9)
     }
 
     @Test func unknownIdentifierFallsBackToGlobal() throws {

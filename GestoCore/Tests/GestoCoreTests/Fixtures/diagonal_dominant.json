@@ -2,6 +2,7 @@
   "expected" : [
     "right"
   ],
+  "expectedAction" : "forward",
   "name" : "diagonal_dominant",
   "points" : [
     {

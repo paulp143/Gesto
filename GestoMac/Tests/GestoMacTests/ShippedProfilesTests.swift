@@ -16,6 +16,12 @@ struct ShippedProfilesTests {
             .appendingPathComponent("Profiles")
     }
 
+    /// Shipped profiles loaded like the app does at launch.
+    static func loadCatalog() -> ProfileCatalog {
+        let files = BundleProfileStorage(directory: profilesDirectory).loadProfileFiles()
+        return ProfileCatalog.load(files, global: .globalDefaults).catalog
+    }
+
     @Test func profilesDirectoryExists() {
         var isDirectory: ObjCBool = false
         let exists = FileManager.default.fileExists(atPath: Self.profilesDirectory.path, isDirectory: &isDirectory)

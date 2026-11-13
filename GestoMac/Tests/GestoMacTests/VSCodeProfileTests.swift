@@ -1,3 +1,5 @@
+import Carbon.HIToolbox
+import CoreGraphics
 import Foundation
 import GestoCore
 import Testing
@@ -18,11 +20,12 @@ struct VSCodeProfileTests {
         return .custom(CustomAction(title: title, keys: keys))
     }
 
-    /// The six VS Code gestures exactly as documented in README.md (App profiles > VS Code).
+    /// The seven VS Code gestures exactly as documented in README.md (App profiles > VS Code).
     static func expectedBindings() throws -> ActionBindings {
         let hyper: ShortcutModifiers = [.control, .option, .command]
         return try ActionBindings([
             Gesture(.left): custom("Go Back", "-", [.control]),
+            Gesture(.right): custom("Go Forward", "-", [.control, .shift]),
             Gesture(.down, .up): custom("Reload Window", "r", hyper),
             Gesture(.left, .right): custom("Close Tab", "w", [.command]),
             Gesture(.right, .down): custom("Run in Terminal", "t", hyper),
@@ -54,8 +57,9 @@ struct VSCodeProfileTests {
         let expectedProfile = try Self.expectedBindings()
         let expected = ActionBindings(.globalDefaults).overlaid(with: expectedProfile)
         #expect(bindings == expected)
-        #expect(bindings.actions.count == 10)
+        #expect(bindings.actions.count == 11)
         #expect(bindings.action(for: Gesture(.left)) == expectedProfile.action(for: Gesture(.left)))
+        #expect(bindings.action(for: Gesture(.right)) == expectedProfile.action(for: Gesture(.right)))
         #expect(bindings.action(for: Gesture(.up, .left)) == .builtIn(.undo))
         #expect(bindings.action(for: Gesture(.up, .right)) == .builtIn(.redo))
         #expect(bindings.action(for: Gesture(.down, .right)) == .builtIn(.closeWindow))
@@ -75,11 +79,23 @@ struct VSCodeProfileTests {
         (Gesture(.right, .up), "⌃⌥⌘D"),
         (Gesture(.left, .down), "⌃⌥⌘N"),
         (Gesture(.left), "⌃-"),
+        (Gesture(.right), "⌃⇧-"),
     ] as [(Gesture, String)])
     func postsTheDocumentedShortcut(gesture: Gesture, displayText: String) throws {
         let profile = try #require(Self.loadCatalog().profile(forBundleIdentifier: Self.bundleIdentifier))
         let action = try #require(profile.bindings.action(for: gesture))
         let shortcut = try #require(ActionShortcut.shortcut(for: action))
         #expect(shortcut.displayText == displayText)
+    }
+
+    /// ⌘] is "Indent Line" in VS Code; Go Forward must be ⌃⇧- without ⌘.
+    @Test func goForwardPostsControlShiftMinusWithoutCommand() throws {
+        let profile = try #require(Self.loadCatalog().profile(forBundleIdentifier: Self.bundleIdentifier))
+        let action = try #require(profile.bindings.action(for: Gesture(.right)))
+        let shortcut = try #require(ActionShortcut.shortcut(for: action))
+        #expect(shortcut.modifiers == [.maskControl, .maskShift])
+        #expect(!shortcut.modifiers.contains(.maskCommand))
+        #expect(shortcut.characters == Array("-".utf16))
+        #expect(shortcut.fallbackKeyCode == CGKeyCode(kVK_ANSI_Minus))
     }
 }

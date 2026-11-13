@@ -38,6 +38,7 @@ struct KeyboardLayoutResolverTests {
             Expectation(character: "w", keyCode: 13),
             Expectation(character: ",", keyCode: 43),
             Expectation(character: "[", keyCode: 33),
+            Expectation(character: "]", keyCode: 30),
         ]
     )
     func usLayout(_ expectation: Expectation) throws {
@@ -54,6 +55,7 @@ struct KeyboardLayoutResolverTests {
             Expectation(character: "w", keyCode: 13),
             Expectation(character: ",", keyCode: 43),
             Expectation(character: "[", keyCode: nil),
+            Expectation(character: "]", keyCode: nil),
         ]
     )
     func germanLayout(_ expectation: Expectation) throws {
@@ -99,6 +101,32 @@ struct KeyboardLayoutResolverTests {
         let code = KeyboardLayoutResolver.keyCode(
             for: try shortcut(.back), in: [try layout("com.apple.keylayout.US")], keyboardType: Self.keyboardType)
         #expect(code == 33)
+    }
+
+    @Test func germanForwardResolvesToLocalizedAeKey() throws {
+        // Finder and Safari show ⌘Ä for Forward on German keyboards.
+        let code = KeyboardLayoutResolver.keyCode(
+            for: try shortcut(.forward), in: [try layout("com.apple.keylayout.German")], keyboardType: Self.keyboardType)
+        #expect(code == 39)
+    }
+
+    @Test func usForwardResolvesToBracketKey() throws {
+        let code = KeyboardLayoutResolver.keyCode(
+            for: try shortcut(.forward), in: [try layout("com.apple.keylayout.US")], keyboardType: Self.keyboardType)
+        #expect(code == 30)
+    }
+
+    @Test func noLayoutsUseFallbackForForward() throws {
+        let code = KeyboardLayoutResolver.keyCode(
+            for: try shortcut(.forward), in: [], keyboardType: Self.keyboardType)
+        #expect(code == 30)
+    }
+
+    @Test func secondLayoutIsUsedForForwardWhenFirstHasNoMatch() throws {
+        let layouts = [try layout("com.apple.keylayout.French"), try layout("com.apple.keylayout.US")]
+        let code = KeyboardLayoutResolver.keyCode(
+            for: try shortcut(.forward), in: layouts, keyboardType: Self.keyboardType)
+        #expect(code == 30)
     }
 
     @Test func firstLayoutWinsBeforeLaterLayouts() throws {
@@ -182,6 +210,52 @@ struct KeyboardLayoutResolverTests {
         let code = KeyboardLayoutResolver.keyCode(
             for: try goBackShortcut(), in: [], keyboardType: Self.keyboardType)
         #expect(code == 27)
+    }
+
+    /// Shortcuts of the Finder profile (⌘I, ⌘C, ⌥⌘V).
+    private func finderShortcut(_ key: Character, _ modifiers: ShortcutModifiers) throws -> ActionShortcut {
+        let keys = try #require(KeyCombination(key: key, modifiers: modifiers))
+        return try #require(ActionShortcut(keys: keys))
+    }
+
+    @Test func germanFinderKeysStayOnTheirUSPositions() throws {
+        let german = [try layout("com.apple.keylayout.German")]
+        let info = KeyboardLayoutResolver.keyCode(
+            for: try finderShortcut("i", [.command]), in: german, keyboardType: Self.keyboardType)
+        let copy = KeyboardLayoutResolver.keyCode(
+            for: try finderShortcut("c", [.command]), in: german, keyboardType: Self.keyboardType)
+        let move = KeyboardLayoutResolver.keyCode(
+            for: try finderShortcut("v", [.option, .command]), in: german, keyboardType: Self.keyboardType)
+        #expect(info == 34)
+        #expect(copy == 8)
+        #expect(move == 9)
+    }
+
+    /// The lookup uses only the ⌘ state, so ⌥ in a profile shortcut never changes the key.
+    @Test func optionDoesNotChangeTheResolvedKey() throws {
+        for id in ["com.apple.keylayout.German", "com.apple.keylayout.US"] {
+            let layouts = [try layout(id)]
+            let plain = KeyboardLayoutResolver.keyCode(
+                for: try finderShortcut("v", [.command]), in: layouts, keyboardType: Self.keyboardType)
+            let withOption = KeyboardLayoutResolver.keyCode(
+                for: try finderShortcut("v", [.option, .command]), in: layouts, keyboardType: Self.keyboardType)
+            #expect(plain == 9, "\(id)")
+            #expect(withOption == plain, "\(id)")
+        }
+    }
+
+    /// The lookup ignores ⇧, so Go Forward (⌃⇧-) resolves to the same key as Go Back (⌃-).
+    @Test func goForwardResolvesLikeGoBack() throws {
+        let keys = try #require(KeyCombination(key: "-", modifiers: [.control, .shift]))
+        let goForward = try #require(ActionShortcut(keys: keys))
+        let goBack = try goBackShortcut()
+        for (id, expected) in [("com.apple.keylayout.German", CGKeyCode(44)), ("com.apple.keylayout.US", CGKeyCode(27))] {
+            let layouts = [try layout(id)]
+            let forwardCode = KeyboardLayoutResolver.keyCode(for: goForward, in: layouts, keyboardType: Self.keyboardType)
+            let backCode = KeyboardLayoutResolver.keyCode(for: goBack, in: layouts, keyboardType: Self.keyboardType)
+            #expect(forwardCode == backCode, "\(id)")
+            #expect(forwardCode == expected, "\(id)")
+        }
     }
 
     @Test func currentLayoutsIsNotEmpty() {
