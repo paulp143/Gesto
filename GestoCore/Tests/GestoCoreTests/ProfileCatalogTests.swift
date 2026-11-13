@@ -55,6 +55,51 @@ struct ProfileCatalogTests {
         #expect(result.catalog.bindings(forBundleIdentifier: "com.x").action(for: Gesture(.down)) == .builtIn(.undo))
     }
 
+    @Test func initKeepsFirstOfDuplicateProfilesCaseInsensitively() {
+        let first = ActionProfile(
+            bundleIdentifier: "com.x",
+            source: "a.json",
+            bindings: ActionBindings([Gesture(.down): .builtIn(.undo)])
+        )
+        let second = ActionProfile(
+            bundleIdentifier: "COM.X",
+            source: "b.json",
+            bindings: ActionBindings([Gesture(.down): .builtIn(.redo)])
+        )
+        let third = ActionProfile(
+            bundleIdentifier: "com.y",
+            source: "c.json",
+            bindings: ActionBindings()
+        )
+        let catalog = ProfileCatalog(global: .globalDefaults, profiles: [first, second, third])
+        #expect(catalog.profiles == [first, third])
+        #expect(catalog.profile(forBundleIdentifier: "COM.X") == first)
+        #expect(catalog.bindings(forBundleIdentifier: "com.x").action(for: Gesture(.down)) == .builtIn(.undo))
+    }
+
+    @Test func rejectedFileDoesNotReserveItsBundleIdentifier() {
+        let rejected = ProfileFile(
+            name: "a.json",
+            data: Data(#"{"formatVersion": 2, "bundleIdentifier": "com.x", "bindings": []}"#.utf8)
+        )
+        let valid = inline("b.json", identifier: "com.x", gesture: "down", action: "undo")
+        let result = ProfileCatalog.load([rejected, valid], global: .globalDefaults)
+        #expect(result.errors == [ProfileLoadError(source: "a.json", reason: .unsupportedFormatVersion)])
+        #expect(result.catalog.profile(forBundleIdentifier: "com.x")?.source == "b.json")
+    }
+
+    @Test func identifiersDifferingByWhitespaceAreDuplicates() {
+        let files = [
+            inline("a.json", identifier: "com.x", gesture: "down", action: "undo"),
+            inline("b.json", identifier: " com.x ", gesture: "down", action: "redo"),
+        ]
+        let result = ProfileCatalog.load(files, global: .globalDefaults)
+        #expect(result.errors == [ProfileLoadError(
+            source: "b.json",
+            reason: .duplicateBundleIdentifier(firstSource: "a.json")
+        )])
+    }
+
     @Test func unreadableFileIsReported() {
         let result = ProfileCatalog.load([ProfileFile(name: "x.json", data: nil)], global: .globalDefaults)
         #expect(result.errors == [ProfileLoadError(source: "x.json", reason: .unreadableFile)])
