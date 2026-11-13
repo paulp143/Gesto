@@ -5,7 +5,7 @@ Branch `feat/23-25-app-menu` von `origin/feat/21-app-menu`, PR nach `feat/21-app
 - [x] Task 1: Globale Aktion `openAppMenu` auf ↓ (atomar Core + Mac)
 - [x] Task 2: Gemeinsame JSON-Helfer aus `ProfileDecoder` herauslösen (Refactor)
 - [x] Task 3: Menü-Datentypen (`SystemFunction`, `MenuAction`, `MenuLayout`)
-- [ ] Task 4: `MenuLoadError`
+- [x] Task 4: `MenuLoadError`
 - [ ] Task 5: `MenuDecoder` mit Fixtures (#23)
 - [ ] Task 6: `MenuLoader` (Nutzerdatei ersetzt Standard)
 - [ ] Task 7: `MenuTracker`-Zustandsmaschine (#24)
