@@ -5,8 +5,8 @@ import Testing
 struct ActionResolverTests {
     @Test func enabledBindingResolves() {
         let resolution = ActionResolver(map: .globalDefaults).resolve(Gesture(.up, .left))
-        #expect(resolution == .enabled(.undo))
-        #expect(resolution.actionToPerform == .undo)
+        #expect(resolution == .enabled(.builtIn(.undo)))
+        #expect(resolution.actionToPerform == .builtIn(.undo))
     }
 
     @Test func disabledActionResolvesToDisabled() {
@@ -19,7 +19,7 @@ struct ActionResolverTests {
     @Test func disablingOneActionKeepsOthers() {
         let resolver = ActionResolver(map: .globalDefaults, disabledActions: [.closeWindow])
         for (gesture, action) in ActionMap.globalDefaults.bindings where action != .closeWindow {
-            #expect(resolver.resolve(gesture) == .enabled(action))
+            #expect(resolver.resolve(gesture) == .enabled(.builtIn(action)))
         }
     }
 
@@ -35,7 +35,7 @@ struct ActionResolverTests {
 
     @Test func disabledActionWithoutBindingHasNoEffect() {
         let resolver = ActionResolver(map: ActionMap([Gesture(.down): .undo]), disabledActions: [.redo])
-        #expect(resolver.resolve(Gesture(.down)) == .enabled(.undo))
+        #expect(resolver.resolve(Gesture(.down)) == .enabled(.builtIn(.undo)))
     }
 
     @Test func allGesturesOfADisabledActionAreDisabled() {
@@ -48,12 +48,12 @@ struct ActionResolverTests {
     @Test func reEnablingApplies() {
         var resolver = ActionResolver(map: .globalDefaults, disabledActions: [.undo])
         resolver.disabledActions.remove(.undo)
-        #expect(resolver.resolve(Gesture(.up, .left)) == .enabled(.undo))
+        #expect(resolver.resolve(Gesture(.up, .left)) == .enabled(.builtIn(.undo)))
     }
 
     @Test func descriptions() {
         #expect(ActionResolution.unbound.description == "none")
-        #expect(ActionResolution.enabled(.undo).description == "undo")
+        #expect(ActionResolution.enabled(.builtIn(.undo)).description == "undo")
         #expect(ActionResolution.disabled(.closeWindow).description == "closeWindow (disabled)")
     }
 

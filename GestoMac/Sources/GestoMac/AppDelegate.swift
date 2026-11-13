@@ -6,6 +6,7 @@ import os
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private static let logger = Logger(subsystem: "com.paulp143.gesto", category: "gesture")
+    private static let profileLogger = Logger(subsystem: "com.paulp143.gesto", category: "profile")
 
     /// Observed by the menu. Created with the delegate so it exists before the scene renders.
     let statusModel = GestureStatusModel()
@@ -14,7 +15,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Launch at login (issue #50). Reads the system state only when the settings window opens
     /// or the app becomes active.
     let launchAtLogin = LaunchAtLoginModel(service: SMAppServiceLoginItem())
-    /// Global bindings (issue #52): drive the gesture hot path and the gestures tab.
+    /// Global bindings (issue #52): base of every profile, shown in the gestures tab.
     private let actionMap = ActionMap.globalDefaults
     #if DEBUG
     /// Debug-only fixture recording (issue #8). Created with the delegate so the menu can bind before launch.
@@ -40,6 +41,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     )
     private var inputController: GestureInputController?
     private var actionDispatcher: GestureActionDispatcher?
+    /// Selects the profile of the active app (issue #12). Created at launch.
+    private var profileSwitcher: ProfileSwitcher?
+    /// App activation notifications for the profile switch.
+    private var workspaceActivationObserver: WorkspaceActivationObserver?
     private var menuTrackingObserver: (any NSObjectProtocol)?
     private var appActivationObserver: (any NSObjectProtocol)?
 
@@ -63,6 +68,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
         dispatcher.apply(settingsModel.settings)
         actionDispatcher = dispatcher
+        startProfiles(dispatcher: dispatcher)
         let source = MacGestureEventTap(feedback: gestureFeedback) { gesture in
             // Unknown and disabled gestures produce no output (issue #53). Only symbols and
             // action names are logged, never coordinates.
@@ -122,6 +128,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controller.activate()
     }
 
+    /// Loads the bundled profiles once, reports every problem, selects the profile of the
+    /// frontmost app and follows app activations (issues #11, #12).
+    private func startProfiles(dispatcher: GestureActionDispatcher) {
+        let result = ProfileCatalog.load(BundleProfileStorage().loadProfileFiles(), global: actionMap)
+        for error in result.errors {
+            Self.profileLogger.error("\(error.description, privacy: .public)")
+        }
+        Self.profileLogger.info("Loaded \(result.catalog.profiles.count, privacy: .public) profiles")
+        let switcher = ProfileSwitcher(catalog: result.catalog, dispatcher: dispatcher)
+        switcher.activate(bundleIdentifier: NSWorkspace.shared.frontmostApplication?.bundleIdentifier)
+        profileSwitcher = switcher
+        workspaceActivationObserver = WorkspaceActivationObserver { [weak self] bundleIdentifier in
+            self?.activateProfile(for: bundleIdentifier)
+        }
+    }
+
+    /// Switches to the profile of the newly activated app, if it changed.
+    private func activateProfile(for bundleIdentifier: String?) {
+        guard let switcher = profileSwitcher, switcher.activate(bundleIdentifier: bundleIdentifier) else { return }
+        Self.profileLogger.debug("Active profile: \(switcher.activeProfile?.source ?? "global", privacy: .private)")
+    }
+
     /// Opens the Accessibility pane in System Settings.
     func openAccessibilitySettings() {
         inputController?.openPermissionSettings()
@@ -162,6 +190,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let appActivationObserver {
             NotificationCenter.default.removeObserver(appActivationObserver)
         }
+        workspaceActivationObserver?.invalidate()
         inputController?.deactivate()
     }
 }

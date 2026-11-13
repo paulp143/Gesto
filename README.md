@@ -17,11 +17,11 @@ Available now:
 - Live feedback while drawing: a trail follows the pointer, and a small HUD at the bottom of the screen shows the recognized directions as arrows plus the bound action
 - Menu-bar app with a settings window (General, Gestures, Permissions), launch at login, and a pause switch
 - Shortcuts resolved for the current keyboard layout (e.g. German QWERTZ)
+- App profiles as JSON files: the profile of the frontmost app adds or overrides gestures (format and loader are in place; the first real profile, VS Code, follows)
 - Low resource usage as a top priority
 
 Planned:
 
-- App-specific profiles defined as JSON files, so new apps can be added without changing the code
 - App menu with 8 customizable slots (8 directions)
 - Shortcut help bar when Gesto is activated
 
@@ -46,10 +46,11 @@ Gesto/
 ├── GestoCore/        # Platform-independent core: gesture recognition, action mapping, profiles
 ├── GestoMac/         # macOS app: event tap, keyboard shortcuts, permissions, UI
 │   └── project.yml   # XcodeGen spec, source of truth for the Xcode project
+├── Profiles/         # App profiles as JSON files, copied into the app bundle (empty for now)
 └── gesto_features.md # Product scope, gesture list, order of work
 ```
 
-Core tests and fixtures (recorded mouse paths) live in `GestoCore/Tests/`. App profiles as JSON files are planned but not added yet.
+Core tests and fixtures (recorded mouse paths, profile files) live in `GestoCore/Tests/`.
 
 `GestoCore` has no dependency on AppKit or other Apple UI frameworks. This keeps it testable from the command line and reusable for a future Windows version.
 
@@ -121,6 +122,30 @@ Debug builds of the app have a "Mausbahnen aufzeichnen" toggle in the menu-bar m
 - Gesto stores nothing automatically and does not clean up exported files; delete the ones you do not need.
 - `expected` and `expectedAction` are filled from the recognizer. If it misrecognized the stroke, correct them by hand.
 - To use a recording, copy the file to `GestoCore/Tests/GestoCoreTests/Fixtures/`, add its name to `Fixtures.names` in `FixtureTests.swift` and run `swift test`.
+
+## App profiles
+
+A profile is one JSON file per app in `Profiles/`. When an app becomes active, Gesto uses its profile; otherwise the global gestures apply.
+
+- **Matching:** by bundle identifier, case-insensitive.
+- **Overlay:** a profile entry replaces only its own gesture. All other global gestures keep working.
+- **Actions:** either a known action name (`back`, `undo`, `redo`, `closeWindow`, `openSettings`) or a custom shortcut with a title. Custom shortcuts need a key from `a–z`, `0–9` or one of `- = [ ] \ ; ' , . /` or a backtick (`` ` ``), plus `command` or `control` as a modifier.
+- **Errors:** a broken entry is skipped, a broken file is ignored. Both are logged under the category `profile` in Console.app (subsystem `com.paulp143.gesto`). The app keeps running.
+- **Duplicates:** if two files name the same bundle identifier, the first file in name order wins.
+
+```json
+{
+  "formatVersion": 1,
+  "bundleIdentifier": "com.example.editor",
+  "bindings": [
+    { "gesture": ["down"], "action": "undo" },
+    { "gesture": ["down", "up"], "title": "Reload Window",
+      "shortcut": { "key": "r", "modifiers": ["control", "option", "command"] } }
+  ]
+}
+```
+
+Gestures are lists of `up`, `down`, `left`, `right` without two equal neighbors, at most 8 directions. The format is documented in `GestoCore/Sources/GestoCore/ProfileDecoder.swift`.
 
 ## Permissions
 

@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "bundleIdentifier": "com.example.unknown",
+  "comment": "ignored",
+  "bindings": [
+    {
+      "gesture": [
+        "left"
+      ],
+      "action": "back",
+      "note": "ignored"
+    }
+  ]
+}
