@@ -2,20 +2,22 @@ import Foundation
 import GestoCore
 import Testing
 
-/// Ties the README section "VS Code" and the project spec to the shipped profile, so the
-/// documentation cannot drift from the data and the profile cannot silently drop out of the app.
+/// Ties the README sections of the shipped profiles ("VS Code", "Finder") and the project spec to
+/// the shipped profiles, so the documentation cannot drift from the data and a profile cannot
+/// silently drop out of the app.
 @Suite("Shipped profile consistency")
 struct ShippedProfileConsistencyTests {
     private static var repositoryRoot: URL {
         ShippedProfilesTests.profilesDirectory.deletingLastPathComponent()
     }
 
-    /// Text of README.md between "### VS Code" and the next heading.
-    private static func vsCodeReadmeSection() throws -> String {
+    /// Text of README.md between "### <name>" and the next heading ("## " or "### "), so a
+    /// following profile subsection is never read as part of this one.
+    private static func readmeSection(named name: String) throws -> String {
         let readme = try String(contentsOf: repositoryRoot.appendingPathComponent("README.md"), encoding: .utf8)
-        let start = try #require(readme.range(of: "### VS Code\n"))
+        let start = try #require(readme.range(of: "### \(name)\n"))
         let rest = readme[start.upperBound...]
-        let end = rest.range(of: "\n## ")?.lowerBound ?? rest.endIndex
+        let end = ["\n## ", "\n### "].compactMap { rest.range(of: $0)?.lowerBound }.min() ?? rest.endIndex
         return String(rest[..<end])
     }
 
@@ -33,20 +35,19 @@ struct ShippedProfileConsistencyTests {
         return directions.isEmpty ? nil : Gesture(directions)
     }
 
-    private static func shippedBindings() throws -> ActionBindings {
-        let catalog = VSCodeProfileTests.loadCatalog()
-        return try #require(catalog.profile(forBundleIdentifier: VSCodeProfileTests.bundleIdentifier)).bindings
+    private static func shippedBindings(for bundleIdentifier: String) throws -> ActionBindings {
+        try #require(ShippedProfilesTests.loadCatalog().profile(forBundleIdentifier: bundleIdentifier)).bindings
     }
 
-    @Test func readmeTableMatchesTheShippedProfile() throws {
-        let section = try Self.vsCodeReadmeSection()
-        let bindings = try Self.shippedBindings()
+    /// Checks every README table row that starts with arrows against `bindings` (title and
+    /// shortcut) and returns the number of checked rows.
+    private static func checkReadmeTable(_ section: String, against bindings: ActionBindings) throws -> Int {
         var rows = 0
         for line in section.split(separator: "\n") where line.hasPrefix("|") {
             let cells = line.split(separator: "|", omittingEmptySubsequences: false)
                 .map { $0.trimmingCharacters(in: .whitespaces) }
                 .filter { !$0.isEmpty }
-            guard cells.count >= 3, let gesture = Self.gesture(fromArrows: cells[0]) else { continue }
+            guard cells.count >= 3, let gesture = gesture(fromArrows: cells[0]) else { continue }
             rows += 1
             let action = try #require(bindings.action(for: gesture), "README row \(cells[0]) has no binding")
             guard case .custom(let custom) = action else {
@@ -57,12 +58,19 @@ struct ShippedProfileConsistencyTests {
             let shortcut = try #require(ActionShortcut.shortcut(for: action))
             #expect(shortcut.displayText == cells[2], "shortcut of \(cells[0])")
         }
+        return rows
+    }
+
+    @Test func readmeTableMatchesTheShippedProfile() throws {
+        let section = try Self.readmeSection(named: "VS Code")
+        let bindings = try Self.shippedBindings(for: VSCodeProfileTests.bundleIdentifier)
+        let rows = try Self.checkReadmeTable(section, against: bindings)
         #expect(rows == bindings.actions.count, "README lists \(rows) rows for \(bindings.actions.count) bindings")
         #expect(rows == 6)
     }
 
     @Test func readmeKeybindingsSnippetCoversTheCustomChords() throws {
-        let section = try Self.vsCodeReadmeSection()
+        let section = try Self.readmeSection(named: "VS Code")
         let fenceStart = try #require(section.range(of: "```json\n"))
         let afterFence = section[fenceStart.upperBound...]
         let fenceEnd = try #require(afterFence.range(of: "```"))
@@ -80,7 +88,7 @@ struct ShippedProfileConsistencyTests {
         })
 
         // Every profile shortcut that uses all of ⌃⌥⌘ needs a keybindings entry in VS Code.
-        let bindings = try Self.shippedBindings()
+        let bindings = try Self.shippedBindings(for: VSCodeProfileTests.bundleIdentifier)
         let hyperChords: Set<String> = Set(bindings.actions.values.compactMap { action in
             guard let text = ActionShortcut.shortcut(for: action)?.displayText, text.hasPrefix("⌃⌥⌘") else { return nil }
             return text
