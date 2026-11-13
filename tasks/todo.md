@@ -1,21 +1,12 @@
-# Todo: Gesto – App-Profile: Format, Loader, Zuordnung nach aktiver App (#11, #12)
+# Todo: Gesto – VS-Code-Profil (#13, #14, #15)
 
-Branch `feat/11-12-app-profiles` (von `origin/main`). Vor dem ersten Commit: `git config user.email` = noreply-Adresse. `GestoMac/Signing.xcconfig` nicht committen.
+Branch `feat/13-15-vscode-profile` (von `feat/11-12-app-profiles`). Vor dem ersten Commit: `git config user.email` = noreply-Adresse. `GestoMac/Signing.xcconfig` nicht committen.
 
-- [x] Task 1: KeyCombination und BoundAction (Core)
-- [x] Task 2: ActionBindings mit Überlagerung (Core)
-- [x] Task 3: US-ANSI-Tastencodes (Mac)
-- [x] Task 4: ActionShortcut für eigene Kürzel (Mac)
-- [x] Task 5: Resolver, Dispatcher und Performer auf BoundAction umstellen (Core + Mac, atomar)
-- [x] Task 6: ProfileLoadError und ActionProfile (Core)
-- [x] Task 7: ProfileDecoder mit Fixtures (Core)
-- [x] Task 8: ProfileStorage und ProfileCatalog (Core)
-- [x] Task 9: ProfileSwitcher (Core)
-- [x] Task 10: BundleProfileStorage und Profiles-Ressource (Mac)
-- [x] Task 11: WorkspaceActivationObserver (Mac)
-- [x] Task 12: Verdrahtung im AppDelegate (Mac)
-- [x] Task 13: Dokumentation (README, gesto_features.md, CLAUDE.md)
-- [x] Task 14: Abschlussprüfung
+- [x] Task 1: Inhaltstest für das VS-Code-Profil (RED)
+- [x] Task 2: VS-Code-Profil ausliefern (GREEN)
+- [ ] Task 3: README – VS-Code-Abschnitt
+- [ ] Task 4: gesto_features.md – Entscheidungen
+- [ ] Task 5: Abschlussprüfung und manueller Test
 
-- [x] Automatische Prüfungen grün (Core 288, Mac 208, Release ohne Warnungen)
-- [ ] Manuell M1–M6 am signierten Build (Nutzer)
+- [ ] Automatische Prüfungen grün (Core, Mac, Release ohne Warnungen)
+- [ ] Manuell P1–P2, C1–C2, V1–V11 und M5 am signierten Build (Nutzer)
