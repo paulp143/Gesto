@@ -70,4 +70,10 @@ struct ActionResolverTests {
         #expect(enabledCount == iterations / 2)
         #expect(elapsed / iterations < .microseconds(50))
     }
+
+    @Test func disablingForwardKeepsBack() {
+        let resolver = ActionResolver(map: .globalDefaults, disabledActions: [.forward])
+        #expect(resolver.resolve(Gesture(.right)) == .disabled(.forward))
+        #expect(resolver.resolve(Gesture(.left)) == .enabled(.builtIn(.back)))
+    }
 }

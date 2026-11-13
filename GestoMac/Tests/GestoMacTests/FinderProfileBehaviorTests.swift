@@ -113,6 +113,7 @@ struct FinderProfileBehaviorTests {
             #expect(dispatcher.resolver.resolve(gesture) == .enabled(action), "\(gesture)")
         }
         #expect(dispatcher.resolver.resolve(Gesture(.left)) == .disabled(.back))
+        #expect(dispatcher.resolver.resolve(Gesture(.right)) == .disabled(.forward))
         #expect(dispatcher.resolver.resolve(Gesture(.up, .left)) == .disabled(.undo))
         #expect(dispatcher.resolver.resolve(Gesture(.down, .right)) == .disabled(.closeWindow))
     }
