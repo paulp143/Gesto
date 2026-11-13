@@ -197,4 +197,83 @@ struct MenuDirectionClassificationTests {
         )
         #expect(classify(v.dx, v.dy) == MenuDirection(fourWay))
     }
+
+    // MARK: - Mutation-resistant edges
+
+    @Test func verticalAndDiagonalBandEdgesAreInclusive() {
+        let configuration = MenuDirectionConfiguration.default
+        #expect(classify(100 * configuration.cardinalRatio, -100, previous: .upRight) == .up)
+        #expect(classify(100 * configuration.diagonalRatio, -100, previous: .up) == .upRight)
+    }
+
+    @Test func nonCandidatePreviousFallsBackToTheNearerSectorIncludingDiagonals() {
+        // 24.2° below the horizontal: band between right and downRight, previous upRight is no candidate.
+        #expect(classify(100, 45, previous: .upRight) == .downRight)
+        // 65.8° below the horizontal: band between down and downRight, previous left is no candidate.
+        #expect(classify(45, 100, previous: .left) == .downRight)
+    }
+
+    @Test(arguments: [(1.0, 1.0), (1.0, -1.0), (-1.0, 1.0), (-1.0, -1.0)] as [(Double, Double)])
+    func exactBoundaryTiesGoToTheMainDirectionInEveryQuadrant(signX: Double, signY: Double) {
+        let horizontal: MenuDirection = signX > 0 ? .right : .left
+        let vertical: MenuDirection = signY > 0 ? .down : .up
+        #expect(classify(signX * 100, signY * 100 * boundaryRatio) == horizontal)
+        #expect(classify(signX * 100 * boundaryRatio, signY * 100) == vertical)
+    }
+
+    /// For every tolerance the previous selection holds just inside the band and releases just outside.
+    @Test(arguments: [5.0, 10.0, 22.0], Array(0..<8))
+    func hysteresisFollowsTheConfiguredTolerance(tolerance: Double, index: Int) {
+        let custom = MenuDirectionClassifier(configuration: MenuDirectionConfiguration(boundaryTolerance: tolerance))
+        let center = Double(index) * 45
+        let boundary = center + 22.5
+        func direction(_ degrees: Double, previous: MenuDirection?) -> MenuDirection? {
+            let v = vector(degrees)
+            return custom.classify(dx: v.dx, dy: v.dy, previous: previous)
+        }
+        let a = direction(center, previous: nil)
+        let b = direction(center + 45, previous: nil)
+        #expect(a != b)
+        #expect(direction(boundary - (tolerance - 0.5), previous: b) == b)
+        #expect(direction(boundary + (tolerance - 0.5), previous: a) == a)
+        #expect(direction(boundary - (tolerance + 0.5), previous: b) == a)
+        #expect(direction(boundary + (tolerance + 0.5), previous: a) == b)
+    }
+
+    /// AK 1: the band is proportional to the four-direction band (10° of a 45° half sector).
+    @Test func defaultBandIsProportionalToTheFourDirectionBand() {
+        let menu = MenuDirectionConfiguration.defaultBoundaryTolerance / 22.5
+        let fourWay = RecognizerConfiguration.defaultBoundaryTolerance / 45
+        #expect(abs(menu - fourWay) < 1e-12)
+    }
+
+    @Test func recoversAfterTheDeadZone() {
+        #expect(classify(5, -5, previous: .upRight) == nil)
+        #expect(classify(100, -100, previous: nil) == .upRight)
+    }
+
+    @Test func subnormalVectorProducesNoDirection() {
+        #expect(classify(1e-320, 0) == nil)
+    }
+
+    @Test func nonFiniteOriginOrPointProducesNoDirection() {
+        let good = GesturePoint(x: 0, y: 0, timestamp: 0)
+        let bad = GesturePoint(x: .nan, y: 0, timestamp: 0)
+        #expect(classifier.classify(from: bad, to: good, previous: nil) == nil)
+        #expect(classifier.classify(from: good, to: bad, previous: .right) == nil)
+        let huge = GesturePoint(x: 1e308, y: 0, timestamp: 0)
+        let negativeHuge = GesturePoint(x: -1e308, y: 0, timestamp: 0)
+        #expect(classifier.classify(from: negativeHuge, to: huge, previous: nil) == nil) // difference overflows
+    }
+
+    /// The two modes intentionally differ between 22.5° and 45°: four-way says right, the menu says upRight.
+    @Test func menuAndFourWayDivergeOutsideTheMainCores() {
+        let v = vector(35)
+        let fourWay = GestureRecognizer.classify(
+            dx: v.dx, dy: v.dy, previous: nil,
+            unambiguousRatio: RecognizerConfiguration.default.unambiguousRatio
+        )
+        #expect(MenuDirection(fourWay) == .right)
+        #expect(classify(v.dx, v.dy) == .upRight)
+    }
 }

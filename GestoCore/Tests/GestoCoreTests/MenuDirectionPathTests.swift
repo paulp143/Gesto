@@ -58,7 +58,7 @@ struct MenuDirectionPathTests {
         ]
         #expect(found.map(\.direction) == expected.map(\.direction))
         for (actual, wanted) in zip(found, expected) {
-            #expect(abs(actual.angle - wanted.angle) <= 1, "\(actual) vs \(wanted)")
+            #expect(actual.angle == wanted.angle, "\(actual) vs \(wanted)")
         }
     }
 
@@ -70,7 +70,7 @@ struct MenuDirectionPathTests {
         ]
         #expect(found.map(\.direction) == expected.map(\.direction))
         for (actual, wanted) in zip(found, expected) {
-            #expect(abs(actual.angle - wanted.angle) <= 1, "\(actual) vs \(wanted)")
+            #expect(actual.angle == wanted.angle, "\(actual) vs \(wanted)")
         }
     }
 
@@ -81,17 +81,16 @@ struct MenuDirectionPathTests {
         #expect(selections(along: path).allSatisfy { $0 == .right })
     }
 
-    @Test func largerSwingHoldsUpRightOnTheWayBackUntilTheBandEnds() {
+    @Test func largerSwingHoldsUpRightOnTheWayBackUntilTheBandEnds() throws {
         let forth = sweep(to: 30)
         let back = Array(forth.dropFirst().reversed())
         let found = changes(in: selections(along: forth + back), step: 1)
         #expect(found.map(\.direction) == [.right, .upRight, .right])
-        // Forward switch near 28°, return switch near 17° (30 forward steps + 13 back).
-        #expect(abs(found[1].angle - 28) <= 1)
-        let backSelections = selections(along: forth + back)
-        let returnIndex = backSelections.indices.dropFirst(31).first { backSelections[$0] == .right }
-        let returnAngle = 30 - ((returnIndex ?? 0) - 30)
-        #expect(abs(returnAngle - 17) <= 1)
+        try #require(found.count == 3)
+        // Forward switch at 28°. Selection index i >= 31 belongs to the way back at angle 61 - i,
+        // so the return switch to `.right` happens at 17° (the first integer angle below 17.5°).
+        #expect(found[1].angle == 28)
+        #expect(found[2].angle == 31 + (30 - 17))
     }
 
     /// Path: from (0, 0) in 10 pt steps along `first` for `firstSteps`, then along `second`.
@@ -156,5 +155,55 @@ struct MenuDirectionPathTests {
                 #expect(selection == target, "radius \(radius)")
             }
         }
+    }
+
+    /// Corners with a long second leg end on the main direction of that leg, whichever way the path turns.
+    @Test(arguments: [
+        ((10.0, 0.0), (0.0, 10.0), MenuDirection.down),
+        ((10.0, 0.0), (0.0, -10.0), .up),
+        ((-10.0, 0.0), (0.0, 10.0), .down),
+        ((-10.0, 0.0), (0.0, -10.0), .up),
+        ((0.0, 10.0), (10.0, 0.0), .right),
+        ((0.0, 10.0), (-10.0, 0.0), .left),
+        ((0.0, -10.0), (10.0, 0.0), .right),
+        ((0.0, -10.0), (-10.0, 0.0), .left),
+    ] as [((Double, Double), (Double, Double), MenuDirection)])
+    func longSecondLegEndsOnItsOwnDirection(first: (Double, Double), second: (Double, Double), expected: MenuDirection) {
+        // 10 steps on the first leg (100 pt), 40 steps on the second leg (400 pt): at least 76° off the first leg.
+        let path = corner(first: first, firstSteps: 10, second: second, secondSteps: 40)
+        #expect(selections(along: path).last == expected)
+    }
+
+    @Test func diagonalCornerUpRightThenUp() {
+        let path = corner(first: (10, -10), firstSteps: 10, second: (0, -10), secondSteps: 30)
+        let result = selections(along: path)
+        #expect(result[1] == .upRight) // (20, -20)
+        #expect(result.last == .up) // (100, -400): 14° off the vertical
+    }
+
+    @Test func reversalPassesThroughTheDeadZoneWithoutStaleSelection() {
+        // Right for 100 pt, then back left through the origin to (-100, 0).
+        let path = corner(first: (10, 0), firstSteps: 10, second: (-10, 0), secondSteps: 20)
+        let result = selections(along: path)
+        #expect(result[9] == .right) // (100, 0)
+        #expect(result[18] == nil) // (10, 0)
+        #expect(result[19] == nil) // (0, 0)
+        #expect(result[20] == nil) // (-10, 0)
+        #expect(result.last == .left)
+    }
+
+    /// Hysteresis along a path: the vector oscillates inside the band above the 22.5° boundary.
+    /// 27° is still inside the band (upper edge 27.5°), so `.right` must hold; 28° switches.
+    @Test func oscillationInsideTheBandKeepsTheSelection() {
+        let angles: [Double] = [0, 10, 25, 20, 26, 24, 27, 18, 27]
+        var points = [GesturePoint(x: 0, y: 0, timestamp: 0)]
+        for (index, degrees) in angles.enumerated() {
+            let radians = degrees * Double.pi / 180
+            points.append(GesturePoint(x: 100 * cos(radians), y: -100 * sin(radians), timestamp: Double(index + 1) * 0.008))
+        }
+        #expect(selections(along: points).allSatisfy { $0 == .right })
+
+        let exit = points + [GesturePoint(x: 100 * cos(28 * Double.pi / 180), y: -100 * sin(28 * Double.pi / 180), timestamp: 1)]
+        #expect(selections(along: exit).last == .upRight)
     }
 }

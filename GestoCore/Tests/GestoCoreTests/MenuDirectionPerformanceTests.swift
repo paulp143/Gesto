@@ -2,7 +2,8 @@ import XCTest
 @testable import GestoCore
 
 /// Performance budget (same as the four-direction recognizer): a typical path of ~200 points
-/// in under 1 ms.
+/// in under 1 ms. Uses XCTest like `RecognizerPerformanceTests`: Swift Testing has no `measure`,
+/// and the wall-clock budget is checked with `ContinuousClock`.
 final class MenuDirectionPerformanceTests: XCTestCase {
     /// 200 points on a counter-clockwise circle of radius 100, from 0° to just below 360°.
     private static func circlePoints() -> [GesturePoint] {
