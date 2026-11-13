@@ -1,19 +1,37 @@
+<p align="center">
+  <img src="Gesto_logo.png" alt="Gesto app icon" width="128">
+</p>
+
 # Gesto
 
 System-wide mouse gestures for macOS. Draw a gesture with your mouse and trigger an action in any app, without the keyboard.
 
-> **Status:** Early development. Not yet usable. The first milestone is the gesture recognition core.
+> **Status:** Early development. The core and a first macOS app work: you can draw gestures with the right mouse button and trigger the global core actions. App profiles, the app menu, and the help bar are not built yet.
 
-## Features (planned)
+## Features
 
-- Four-direction gestures (8 directions in menus)
-- Global actions such as back, undo, redo, close window, and open settings
-- App-specific profiles defined as JSON files, so new apps can be added without changing the code
-- App menu with 8 customizable slots
-- Shortcut help bar when Gesto is activated
+Available now:
+
+- Four-direction gesture recognition with fixed angle sectors and a minimum stroke length
+- Global core actions: back, undo, redo, close window, open settings (each can be switched off individually)
+- Live feedback while drawing: a trail follows the pointer, and a small HUD at the bottom of the screen shows the recognized directions as arrows plus the bound action
+- Menu-bar app with a settings window (General, Gestures, Permissions), launch at login, and a pause switch
+- Shortcuts resolved for the current keyboard layout (e.g. German QWERTZ)
 - Low resource usage as a top priority
 
-See [`intent.md`](gesto_features.md) for the full scope and the planned order of work.
+Planned:
+
+- App-specific profiles defined as JSON files, so new apps can be added without changing the code
+- App menu with 8 customizable slots (8 directions)
+- Shortcut help bar when Gesto is activated
+
+See [`gesto_features.md`](gesto_features.md) (German) for the full scope and the planned order of work.
+
+## Usage
+
+Hold the **right mouse button** (trackpad: two-finger click) and drag to draw a gesture, then release. A plain right-click without a gesture is replayed, so context menus keep working.
+
+Open the settings from the Gesto menu-bar icon.
 
 ## Requirements
 
@@ -27,9 +45,11 @@ See [`intent.md`](gesto_features.md) for the full scope and the planned order of
 Gesto/
 ├── GestoCore/        # Platform-independent core: gesture recognition, action mapping, profiles
 ├── GestoMac/         # macOS app: event tap, keyboard shortcuts, permissions, UI
-├── Profiles/         # App profiles as JSON files
-└── Tests/            # Test fixtures (recorded mouse paths) and unit tests
+│   └── project.yml   # XcodeGen spec, source of truth for the Xcode project
+└── gesto_features.md # Product scope, gesture list, order of work
 ```
+
+Core tests and fixtures (recorded mouse paths) live in `GestoCore/Tests/`. App profiles as JSON files are planned but not added yet.
 
 `GestoCore` has no dependency on AppKit or other Apple UI frameworks. This keeps it testable from the command line and reusable for a future Windows version.
 
@@ -49,7 +69,7 @@ Build the macOS app:
 open GestoMac/Gesto.xcodeproj
 ```
 
-Then build and run from Xcode. Run the app unit tests from the command line (no signing needed):
+Then build and run from Xcode. After changing `GestoMac/project.yml` or adding files to the target, regenerate the project with `cd GestoMac && xcodegen generate`. Run the app unit tests from the command line (no signing needed):
 
 ```bash
 cd GestoMac
@@ -114,7 +134,7 @@ Gesto does not collect or transmit any data. Gesture data stays on your machine.
 
 ## Contributing
 
-Contributions are welcome once the core is stable. Until then, please open an issue before starting larger changes.
+The repository is currently private and for personal use. Please open an issue before starting larger changes.
 
 ## License
 
