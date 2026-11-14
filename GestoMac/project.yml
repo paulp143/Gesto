@@ -106,6 +106,7 @@ targets:
       - path: Sources/GestoMac/GestureOverview.swift
       - path: Sources/GestoMac/GesturesSettingsPane.swift
       - path: Sources/GestoMac/HelpBarLayout.swift
+      - path: Sources/GestoMac/HelpBarController.swift
     dependencies:
       - package: GestoCore
     settings:
