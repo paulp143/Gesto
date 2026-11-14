@@ -1,297 +1,271 @@
-# Plan: Phase 4 neu – App-Menü als App-Starter (ersetzt Aktionsmenü #23–#25; Parent #21)
+# Plan: Issue #25 – Systemfunktionen mit eigenen Gesten (global, in den Einstellungen belegbar)
 
-Branch: `feat/23-25-app-menu` (bestehend, enthält das alte Aktionsmenü, das ersetzt wird). PR-Ziel: `feat/21-app-menu`.
+Branch: `git switch -c feat/25-system-functions origin/feat/21-app-menu` (neu; PR #69 ist in `feat/21-app-menu` gemerged). PR-Ziel: `feat/21-app-menu`.
 Vor dem ersten Commit: `git config user.email` = `283554802+paulp143@users.noreply.github.com`. `GestoMac/Signing.xcconfig` und `Gesto.xcscheme` nie committen, nie `git add -A`, Dateien einzeln adden, `CLAUDE.md` nicht ändern.
 Commit-Trailer: `Co-Authored-By: <aktives Modell> <noreply@anthropic.com>`.
-Code, Tests, Kommentare auf Englisch; UI-Texte Deutsch; `gesto_features.md` Deutsch; `README.md` englisch.
+Code, Tests, Kommentare, JSON auf Englisch; UI-Texte Deutsch; `gesto_features.md` Deutsch; `README.md` englisch.
 Core: `cd GestoCore && swift build && swift test`.
-Mac: `cd GestoMac && xcodegen generate && xcodebuild -project Gesto.xcodeproj -scheme Gesto -configuration Debug -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO test` (nach jedem Hinzufügen/Löschen von Dateien zuerst `xcodegen generate`; neue Quellen für Tests in `project.yml` unter `GestoMacTests.sources` eintragen, gelöschte entfernen).
+Mac: `cd GestoMac && xcodegen generate && xcodebuild -project Gesto.xcodeproj -scheme Gesto -configuration Debug -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO test` (nach jedem Hinzufügen/Löschen von Dateien zuerst `xcodegen generate`; neue Quellen für Tests in `GestoMac/project.yml` unter `GestoMacTests.sources` eintragen). Nach jedem Slice Core und Mac laufen lassen (der Mac-Lauf zeigt auch, dass die App kompiliert; zusätzlich `xcodebuild … build` an den Slices, die `AppDelegate` betreffen).
 
-## Entscheidungen des Nutzers (fest, 2026-11-13)
+## Entscheidungen des Nutzers (fest, 2026-11-14)
 
-1. Das bisherige Aktionsmenü (Kürzel, Systemfunktionen, Untermenüs, `menu.json`, Medientasten) wird **ersetzt**.
-2. Das Menü zeigt bis zu **8 App-Icons im Kreis** am Zeiger, geöffnet mit **↓** (Aktion `openAppMenu`, umschaltbar wie bisher).
-3. Auswahl per **Klick** (linke Taste) auf das Icon; die App wird gestartet bzw. aktiviert.
-4. Einstellungen: pro Slot (8 Richtungen) ein Button mit **Dateidialog für .app**, Slot leerbar; Speicherung in den Einstellungen (UserDefaults) mit Bundle-ID.
+1. Die sechs Systemfunktionen `volumeUp`, `volumeDown`, `toggleMute`, `brightnessUp`, `brightnessDown`, `missionControl` sind **globale Aktionen**, die in den Einstellungen mit **eigenen Gesten** belegt werden (nicht mehr als Menüeinträge; #25 wurde dafür wieder geöffnet).
+2. Die Geste wird **vorgezeichnet**: Button „Aufnehmen“, dann die Geste mit der rechten Maustaste zeichnen; die erkannte Richtungsfolge wird übernommen.
+3. Alle sechs Funktionen, global. App-Profile überschreiben sie wie jede globale Belegung.
+4. **Konflikt:** Ist die Geste schon belegt, wird sie abgelehnt mit Hinweis „bereits belegt mit …“. Nichts wird still überschrieben.
 
-Vom Architekten festgelegt (bei Einwand ändern): Start bei Mouse-Down; Klick auf Lücke/Mitte/außen schließt nur; nur Icons ohne Beschriftung im Ring; neuer Einstellungs-Tab „App-Menü“; Aktionsname „App-Menü öffnen“ bleibt; Hover-Vergrößerung 1,3× des Icons unter dem Zeiger (nachträglich entschieden am 2026-11-14; Mouse-Moved nur im Hilfs-Tap, solange das Menü offen ist).
+Vom Architekten festgelegt (bei Einwand ändern):
+- Keine Standardgesten, „Entfernen“ ersetzt den Schalter; die Aktions-Schalter gelten nicht für Systemfunktionen.
+- Neue Section „Systemfunktionen“ im bestehenden Tab „Gesten“ (zwischen „Global“ und „Geplant“), kein neuer Tab.
+- Ein einzelnes ↑ ist als Geste erlaubt (Mindestlänge 1 Richtung, Höchstlänge 8).
+- Ein reiner Klick während der Aufnahme wird verschluckt (nicht als Kontextmenü-Klick nachgespielt).
+- Das Aufnehmen ist ein einmaliger Modus: die nächste endende Rechts-Taste-Bewegung (Geste, Klick oder Überlauf) geht an den Aufnahme-Handler und löst keine Aktion und kein Menü aus.
+- Profile werden beim Aufnehmen nicht geprüft (in der App mit eigenem Profil gilt dort die Geste des Profils; ein Hinweistext sagt das).
+- Escape bricht nur ab, solange das Einstellungsfenster Schlüsselfenster ist (`.cancelAction`-Button); sonst „Abbrechen“. Der Hilfs-Tap wird nicht erweitert.
 
 ## Architektur
 
-- **Klick-Hit-Test im reinen Core-Tracker.** Ringgeometrie (`AppMenuRing`) ist die einzige Quelle für Zeichnen (Mac) und Treffer (Core). Das Panel bleibt click-through (`OverlayPanel.ignoresMouseEvents = true`, `OverlayPanel.swift:21`) und bekommt keine Mausereignisse. Der Hilfs-Tap (nur solange das Menü „engaged“ ist) liefert den Linksklick.
-- **Ring-Mittelpunkt:** Die Mac-Schicht berechnet einmal pro Öffnen den auf den sichtbaren Bildschirmbereich geklemmten Mittelpunkt (`menuCenter`), und `open(at:)` bekommt genau diesen. Gezeichneter und getesteter Ring sind damit identisch.
-- **Speicherung:** `GestoSettings.launcherApps: MenuSlots<LauncherApp>`; `LauncherApp` = Bundle-ID + Anzeigename. URL wird beim Start per `NSWorkspace` aufgelöst, nie gespeichert (keine Sandbox, keine Bookmarks nötig).
-- **Icons:** `LauncherIconCache` lädt beim Start und bei Änderung der Slots, nie pro Ereignis; Fallback lazy beim Öffnen. Panel setzt Bilder nur neu, wenn sich die Slots seit dem letzten Öffnen geändert haben.
-- **Start:** `NSWorkspace.openApplication(at:configuration:)`, `activates = true`, aus dem Tap-Callback per `Task { @MainActor }` entkoppelt.
-- **Migration ohne rote Zwischenstände:** neue Typen mit Endnamen (`AppMenu*`, `LauncherApp`) neben den alten bauen, in einem Schalt-Slice (M7) umstellen, dann den alten Code in eigenen Slices löschen.
-- **Bleibt unverändert:** `MenuDirection`, `MenuDirectionClassifier`, `MenuDirectionConfiguration` (+Tests), `GestureAction.openAppMenu` (Rohwert `openAppMenu` steht in gespeicherten `disabledActions`, nicht umbenennen), `ActionResolution.opensMenu`, Dispatcher-Skip, `OverlayPanel`, `CGEventBridge` (inkl. Escape-Up-Fix), Hilfs-Tap-Logik in `MacGestureEventTap`, `dismissMenu` beim App-Wechsel, `JSONValue`, `ProfileFile`.
+- **Typmodell:** neuer Fall `BoundAction.system(SystemFunction)`, keine neuen `GestureAction`-Fälle. `GestureAction` bleibt „Aktion mit Standardgeste und Schalter“ (Invariante `ActionMapTests`: globale Defaults decken jeden Fall ab), `disabledActions` und `LossyAction` bleiben unberührt. Der Resolver behandelt Nicht-`builtIn`-Aktionen schon als „immer aktiv“ (`ActionResolver.swift:50-56`), `opensMenu` und der Dispatcher brauchen keine Änderung. Nur drei exhaustive Switches bekommen den neuen Fall: `BoundAction.swift`, `ActionPresentation.swift`, `ActionShortcut.swift`.
+- **Speicherung:** `GestoSettings.systemFunctionGestures: [SystemFunction: Gesture]`, JSON-Schlüssel `"systemFunctionGestures"`, Objekt mit `SystemFunction`-Rohwert als Schlüssel und Array von `Direction`-Rohwerten als Wert (Format wie in Profilen, z. B. `{"volumeUp":["up","right"]}`). Immer geschrieben, auch leer (wie `launcherApps`). Tolerantes Decodieren pro Eintrag.
+- **Zusammenführen:** reine Core-Funktion `ActionBindings.global(defaults:systemFunctions:)`. Defaults gewinnen immer; unter Systemfunktionen gewinnt die erste in `SystemFunction.allCases`-Reihenfolge (schützt vor manipuliertem Speicher). `ProfileCatalog` bekommt `init(global: ActionBindings, …)` und `replacingGlobal(_:)`, `ProfileSwitcher` bekommt `replaceGlobalBindings(_:)` (nur bei Änderung der Belegung, nie pro Ereignis). Der Hot Path bleibt ein Dictionary-Lookup.
+- **Aufnahme:** einmaliger `captureHandler` in `MacGestureEventTap`; `GestureCaptureController` (spät angehängt wie `StrokeRecordingController`) entkoppelt das Ergebnis per `Task` aus dem Tap-Callback. Kein Timer. Trail und HUD laufen weiter, das HUD-Label heißt „Aufnahme“.
+- **Ausführen:** `MacSystemFunctionPerformer` (aus der Git-Historie wiederhergestellt, Closure-Seam für Tests) und `RoutingActionPerformer`, der `.system` an ihn und alles andere an den Tastenkürzel-Performer gibt.
+- **Bleibt unverändert:** `GestureAction`, `ActionMap`, `ActionResolver`, `GestureActionDispatcher`, `GestureActionPerformer`, `ProfileDecoder`, `PlannedAction` (dessen Medien-Einträge `mediaPlayPause`/`mediaNextTrack` gehören nicht zu #25), `openAppMenu`/App-Menü.
 
 ## Schnittstellen (Referenz für alle Tasks)
 
 Core (`GestoCore/Sources/GestoCore`, kein AppKit):
 
 ```swift
-// MenuSlots.swift (aus MenuLayout.swift:1-25 verschoben; Setter neu, storage wird var)
-public struct MenuSlots<Element: Sendable & Equatable>: Sendable, Equatable {
-    public static var empty: MenuSlots<Element> { get }
-    public init(_ elements: [MenuDirection: Element])
-    public subscript(direction: MenuDirection) -> Element? { get set }
-    public var isEmpty: Bool { get }
-    public var occupiedCount: Int { get }
+// SystemFunction.swift (Text aus `git show 801a70d^:GestoCore/Sources/GestoCore/SystemFunction.swift`, Doku neu)
+/// Global system functions the user binds to own gestures in the settings (issue #25). No default
+/// gestures. Raw values are stable keys in `GestoSettings.systemFunctionGestures`; never rename.
+public enum SystemFunction: String, Sendable, CaseIterable, Hashable {
+    case volumeUp, volumeDown, toggleMute, brightnessUp, brightnessDown, missionControl
 }
 
-// LauncherApp.swift
-public struct LauncherApp: Sendable, Hashable, Codable {
-    public static let maximumLength = 255
-    public let bundleIdentifier: String
-    public let name: String
-    /// Trims both. nil if the id is empty, longer than maximumLength or has whitespace/control characters.
-    /// Empty name -> id; longer name is truncated to maximumLength characters.
-    public init?(bundleIdentifier: String, name: String)
-    // Codable: keys bundleIdentifier, name; init(from:) goes through init?, throws .dataCorrupted on nil;
-    // missing/non-string name counts as "".
+// BoundAction.swift (ändern): neuer Fall, description "system(volumeUp)"
+case system(SystemFunction)
+
+// GestureCapture.swift
+public enum GestureCapture: Equatable, Sendable {
+    case gesture(Gesture)   // non-empty
+    case click              // never left the click radius
+    case overflow           // more than maximumDirections
+    case interrupted        // input stopped before a stroke ended
+    /// The ending stroke of `outcome`, or nil if the event does not end a stroke.
+    /// .deliver(g) -> .gesture(g); .replayClick -> .click;
+    /// .suppress with phase == .up and feedback == .end(.discarded) -> .overflow; else nil.
+    public init?(stroke outcome: StrokeOutcome, phase: PointerEvent.Phase)
 }
+
+// SystemFunctionBindings.swift
+extension ActionBindings {
+    /// Defaults wrapped as .builtIn plus each system function's gesture as .system. Empty gestures,
+    /// gestures already bound by a default and later duplicates (SystemFunction.allCases order) are dropped.
+    public static func global(defaults: ActionMap, systemFunctions: [SystemFunction: Gesture]) -> ActionBindings
+}
+public enum GestureAssignment: Equatable, Sendable {
+    case accepted(Gesture)
+    case noGesture
+    case tooManyDirections
+    case conflict(gesture: Gesture, with: BoundAction)
+    case interrupted
+    /// .click / empty gesture -> .noGesture; .overflow -> .tooManyDirections; .interrupted -> .interrupted;
+    /// .gesture(g): conflict if globalBindings.action(for: g) is non-nil and != .system(function), else .accepted(g).
+    public static func evaluate(_ capture: GestureCapture, for function: SystemFunction, globalBindings: ActionBindings) -> GestureAssignment
+}
+
+// ProfileCatalog.swift (ändern)
+public init(global: ActionBindings, profiles: [ActionProfile] = [])   // Rumpf des bisherigen Inits
+public init(global: ActionMap, profiles: [ActionProfile] = [])       // ruft self.init(global: ActionBindings(global), profiles:)
+public func replacingGlobal(_ global: ActionBindings) -> ProfileCatalog
+
+// ProfileSwitcher.swift (ändern): `public private(set) var catalog`
+/// Re-overlays every profile on `global` and rewrites the dispatcher's bindings for the active
+/// profile. Before the first `activate` only the catalog changes.
+public func replaceGlobalBindings(_ global: ActionBindings)
 
 // GestoSettings.swift (ändern)
-//   public var launcherApps: MenuSlots<LauncherApp>        // default .empty
-//   init(..., launcherApps: MenuSlots<LauncherApp> = .empty)
-//   public mutating func setLauncherApp(_ app: LauncherApp?, for direction: MenuDirection)
-//   JSON: "launcherApps": object keyed by MenuDirection.rawValue, only occupied slots, {} if empty.
-//   Decoding is lossy like `LossyAction` (GestoSettings.swift:89-96): missing/null/non-object -> .empty and other
-//   fields keep their values; unknown direction keys and invalid entries are dropped (private LossyLauncherApp that never throws).
-//   Update the doc comment at lines 9-10.
-
-// AppMenuRing.swift
-public struct AppMenuRing: Sendable, Equatable {
-    public static let standard = AppMenuRing(iconSize: 44, iconRadius: 80, innerRadius: 28, outerRadius: 112)
-    public let iconSize, iconRadius, innerRadius, outerRadius: Double
-    public var diameter: Double { 2 * outerRadius }   // 224
-    public init(iconSize: Double, iconRadius: Double, innerRadius: Double, outerRadius: Double)
-    /// Offset of the icon centre from the ring centre (y down); diagonals use sqrt(1/2).
-    public func iconCenterOffset(for direction: MenuDirection) -> (dx: Double, dy: Double)
-    /// nil inside innerRadius, beyond outerRadius, or for non-finite input. O(1), no sqrt/trig.
-    public func direction(at point: GesturePoint, center: GesturePoint) -> MenuDirection?
-    // internally MenuDirectionClassifier(configuration: .init(minimumLength: innerRadius, boundaryTolerance: 0)),
-    // classify(from:to:previous: nil), outerRadiusSquared
-}
-
-// AppMenuFeedback.swift
-public enum AppMenuFeedback: Sendable, Equatable { case none; case show(MenuSlots<LauncherApp>, center: GesturePoint); case hide }
-public struct AppMenuOutcome: Sendable, Equatable {
-    public let disposition: MenuEventDisposition; public let feedback: AppMenuFeedback; public let selection: LauncherApp?
-    public static let notHandled: AppMenuOutcome
-    public init(disposition: MenuEventDisposition, feedback: AppMenuFeedback = .none, selection: LauncherApp? = nil)
-}
-// MenuEventDisposition wird in D5 hierher verschoben (heute MenuFeedback.swift:2).
-
-// AppMenuTracker.swift (State-Maschine aus MenuTracker.swift portiert)
-public struct AppMenuTracker: Sendable {
-    public let ring: AppMenuRing
-    public private(set) var apps: MenuSlots<LauncherApp>
-    public private(set) var center: GesturePoint?           // nil while closed
-    public init(apps: MenuSlots<LauncherApp> = .empty, ring: AppMenuRing = .standard)
-    public var isOpen: Bool { get }; public var isEngaged: Bool { get }   // open || heldButtons != 0 || isCancelKeyHeld
-    public mutating func open(at center: GesturePoint) -> AppMenuFeedback  // .none+closed if apps empty or center not finite; clears stale Escape hold
-    public mutating func setApps(_ apps: MenuSlots<LauncherApp>) -> AppMenuFeedback  // closes open menu keeping holds -> .hide, else .none
-    public mutating func handle(_ event: PointerEvent) -> AppMenuOutcome
-    public mutating func handleCancelKey(isDown: Bool) -> AppMenuOutcome  // wörtlich portiert (MenuTracker.swift:88-99)
-    public mutating func dismiss() -> AppMenuFeedback                     // portiert (:103-107)
-    public mutating func cancel() -> AppMenuFeedback                      // portiert (:111-117)
-}
-// handle(): down+closed -> clearHold(button), .notHandled. down+open -> if button == .primary
-//   selection = ring.direction(at: event.point, center: center).flatMap { apps[$0] }; close; setHold(button);
-//   return (.suppress, .hide, selection). dragged: held -> .suppress; else open ? .passThrough : .notHandled.
-//   up: held -> clear hold, .suppress; else open ? .passThrough : .notHandled.
+public var systemFunctionGestures: [SystemFunction: Gesture]          // default [:]
+init(..., systemFunctionGestures: [SystemFunction: Gesture] = [:])
+public mutating func setGesture(_ gesture: Gesture?, for function: SystemFunction)  // nil or empty removes
+// Tolerant decode via `[String: LossyGesture]` (private): drops unknown function keys, non-arrays, non-string
+// items, unknown directions, [], consecutive repeats, > RecognizerConfiguration.defaultMaximumDirections.
+// A non-object / null takes [:] and keeps the other fields. Encode `[String: [String]]` (sorted keys).
 ```
 
-Mac (`GestoMac/Sources/GestoMac`, alles `@MainActor`, Logger `Logger(subsystem: "com.paulp143.gesto", category: "menu")`, Bundle-IDs/Namen nur `privacy: .private`):
+Mac (`GestoMac/Sources/GestoMac`, alles `@MainActor`, Logger `Logger(subsystem: "com.paulp143.gesto", category: "action")`, Namen nur `.public`, Gesten nur `.private`):
 
 ```swift
-// ApplicationPicker.swift
-enum ApplicationPickResult: Equatable { case cancelled, picked(LauncherApp), invalid }
-@MainActor protocol ApplicationPicker: AnyObject { func pickApplication(completion: @escaping @MainActor (ApplicationPickResult) -> Void) }
-enum LauncherAppReader { static func launcherApp(atBundleURL url: URL) -> LauncherApp? } // Bundle(url:)?.bundleIdentifier + FileManager.displayName without ".app"; nil without bundle id
-@MainActor final class OpenPanelApplicationPicker: ApplicationPicker
-// NSOpenPanel: allowedContentTypes [.application], canChooseFiles true, canChooseDirectories false, allowsMultipleSelection false,
-// directoryURL /Applications, prompt "Auswählen", message "App für das App-Menü auswählen", non-blocking begin {}
+// MacSystemFunctionPerformer.swift: `git show 50d50ca^:GestoMac/Sources/GestoMac/MacSystemFunctionPerformer.swift`,
+// nur Logger-Kategorie "action" und Doku ("global system functions (issue #25)") anpassen.
+//   protocol SystemFunctionPerformer: AnyObject { func perform(_ function: SystemFunction) }
+//   init(postMediaKey:openMissionControl:) mit Closure-Seam; mediaKeyType(for:), mediaKeyData1(keyType:isDown:),
+//   mediaKeyEvent(keyType:isDown:) (syntheticEventMarker); down und up werden vor dem Posten erzeugt; Posten per Task;
+//   Mission Control: com.apple.exposelauncher, Fallback /System/Applications/Mission Control.app.
 
-// AppLauncher.swift
-@MainActor protocol AppLauncher: AnyObject { func launch(_ app: LauncherApp) }
-@MainActor final class WorkspaceAppLauncher: AppLauncher {
-    init(resolveURL: @escaping @MainActor (String) -> URL? = { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) },
-         openApplication: @escaping @MainActor (URL) -> Void = WorkspaceAppLauncher.openApplication,
-         onUnavailable: @escaping @MainActor () -> Void = { NSSound.beep() })
-    func launch(_ app: LauncherApp)   // URL nil -> warning log + onUnavailable
-    static func openApplication(_ url: URL) // OpenConfiguration.activates = true; completion only logs errors (nonisolated logger)
+// RoutingActionPerformer.swift
+@MainActor final class RoutingActionPerformer: GestureActionPerformer {
+    init(shortcuts: any GestureActionPerformer, systemFunctions: any SystemFunctionPerformer)
+    func perform(_ action: BoundAction)   // .system(f) -> systemFunctions.perform(f); else shortcuts.perform(action)
 }
 
-// LauncherIconCache.swift
-struct LauncherIcon { let image: NSImage; let isAvailable: Bool }
-@MainActor final class LauncherIconCache {
-    init(loadIcon: @escaping @MainActor (String) -> NSImage? = LauncherIconCache.workspaceIcon(bundleIdentifier:),
-         fallbackIcon: @escaping @MainActor () -> NSImage = LauncherIconCache.genericAppIcon)
-    func update(for apps: MenuSlots<LauncherApp>)      // loads new ids, drops unused, O(8)
-    func icon(for app: LauncherApp) -> LauncherIcon     // miss -> lazy load once; unresolvable -> fallback, isAvailable false
-    static func workspaceIcon(bundleIdentifier: String) -> NSImage?  // urlForApplication + icon(forFile:), size = ring.iconSize
-    static func genericAppIcon() -> NSImage
+// GestureCaptureController.swift
+@MainActor protocol GestureCaptureSource: AnyObject {
+    var canCapture: Bool { get }      // running and (DEBUG) no fixture recording
+    var isCapturing: Bool { get }
+    func beginCapture(_ completion: @escaping @MainActor (GestureCapture) -> Void)  // dismisses an open menu; replaces a pending capture silently; completion runs synchronously inside the tap callback
+    func cancelCapture()              // drops a pending capture without calling its completion
+}
+@MainActor final class GestureCaptureController {
+    static let hudLabel = "Aufnahme"
+    func attach(_ source: any GestureCaptureSource)   // stored weak
+    var isCapturing: Bool { get }
+    /// false (nothing armed) if no source or !canCapture. The completion runs once via Task on the main actor.
+    func beginCapture(_ completion: @escaping @MainActor (GestureCapture) -> Void) -> Bool
+    func cancelCapture()
 }
 
-// OverlayGeometry.swift (ergänzen)
-static func menuCenter(for anchor: GesturePoint, size: CGSize, primaryScreenHeight: CGFloat,
-                       screenFrames: [CGRect], visibleFrames: [CGRect]) -> GesturePoint
-// reuses appKitPoint, indexOfScreen, menuFrame; back-conversion y = primaryScreenHeight - frame.midY; keeps anchor timestamp; no screens -> anchor
+// MacGestureEventTap.swift (ändern)
+private var captureHandler: (@MainActor (GestureCapture) -> Void)?
+extension MacGestureEventTap: GestureCaptureSource   // canCapture = isRunning && !isRecording (DEBUG), else isRunning
+// process(): nach dem DEBUG-Recorder-Block, vor `if case .deliver`:
+//   if captureHandler != nil, let capture = GestureCapture(stroke: outcome, phase: event.phase) {
+//       let handler = captureHandler; captureHandler = nil; handler?(capture); return .suppress }
+// stop(): ein gesetzter Handler wird genommen und mit .interrupted aufgerufen. DEBUG startRecording unterbricht eine Aufnahme.
+// recoverFromDisabledTap: Aufnahme bleibt scharf.
 
-// AppMenuPanelLayout.swift
-enum AppMenuPanelLayout {
-    static let ring = AppMenuRing.standard
-    static var panelSize: CGSize { get }                         // diameter x diameter
-    static func iconFrame(for direction: MenuDirection) -> CGRect // AppKit y up: centre (side/2 + dx, side/2 - dy), size iconSize
+// ActionPresentation.swift: static func title(for function: SystemFunction) -> String
+//   volumeUp "Lautstärke erhöhen", volumeDown "Lautstärke verringern", toggleMute "Ton aus/ein",
+//   brightnessUp "Helligkeit erhöhen", brightnessDown "Helligkeit verringern", missionControl "Mission Control"
+//   plus `case .system(let f): title(for: f)` im BoundAction-Switch.
+// ActionShortcut.swift: `case .system: nil` (performed by SystemFunctionPerformer, no shortcut).
+// SettingsModel: var systemFunctionGestures { settings.systemFunctionGestures }; func setGesture(_:for:)
+
+// SystemFunctionsSettingsSection.swift
+@MainActor @Observable final class SystemFunctionSettingsModel {
+    struct Hint: Equatable { let function: SystemFunction; let text: String; let isError: Bool }
+    private(set) var recordingFunction: SystemFunction?
+    private(set) var hint: Hint?
+    init(settings: SettingsModel, defaults: ActionMap, capture: GestureCaptureController)
+    func gesture(for function: SystemFunction) -> Gesture?
+    /// Title of the default/other function that hides a stored gesture, nil if effective.
+    func shadowingTitle(for function: SystemFunction) -> String?
+    func toggleRecording(for function: SystemFunction)   // starts, or cancels if it is the one recording
+    func cancelRecording()
+    func clearGesture(for function: SystemFunction)
 }
+struct SystemFunctionsSection: View { let model: SystemFunctionSettingsModel }
+// Privates `session: Int` wird bei jedem Start und Abbruch erhöht; ein Ergebnis mit alter Session wird ignoriert.
+// Ergebnis: evaluate(...) gegen ActionBindings.global(defaults:, systemFunctions: aktuell gespeichert) beim Abschluss;
+//   .accepted -> setGesture + Erfolgstext; sonst Fehlertext; recordingFunction danach immer nil.
+// beginCapture == false -> unavailableHint, nichts nimmt auf.
+// Texte (static let): title "Systemfunktionen", recordButton "Aufnehmen", cancelButton "Abbrechen", clearButton "Entfernen",
+//   unbound "Nicht belegt",
+//   recordingHint "Zeichne jetzt die Geste mit gedrückter rechter Maustaste. Escape bricht ab.",
+//   conflictHint(gesture:actionTitle:) "\(g) ist bereits belegt mit „\(title)“. Nichts wurde geändert.",
+//   noGestureHint "Keine Geste erkannt. Halte die rechte Maustaste gedrückt und ziehe in mindestens eine Richtung.",
+//   tooManyHint "Zu viele Richtungen (höchstens 8).",
+//   interruptedHint "Aufnahme abgebrochen, weil die Gestenerkennung gestoppt wurde.",
+//   unavailableHint "Aufnehmen geht nur, während Gesten erkannt werden (Allgemein) und die Berechtigung erteilt ist.",
+//   savedHint(gesture:functionTitle:) "Gespeichert: \(g) für „\(title)“.",
+//   shadowedCaption(title:) "wird von „\(title)“ überdeckt",
+//   footer "Systemfunktionen haben keine Standardgeste. Eine bereits belegte Geste wird abgelehnt. In Apps mit eigenem Profil (z. B. VS Code, Finder) gilt dort die Geste des Profils."
+// Zeile je SystemFunction.allCases: Badge mit Geste oder „Nicht belegt“, Titel, Überdeckt-Hinweis, Spacer, ein Button
+//   „Aufnehmen“ (in der aufnehmenden Zeile „Abbrechen“ mit .keyboardShortcut(.cancelAction)), „Entfernen“ wenn belegt;
+//   die Buttons der anderen Zeilen sind .disabled, solange irgendeine Zeile aufnimmt; Hinweiszeile unter der Zeile
+//   von hint.function (rot bei isError), recordingHint unter der aufnehmenden Zeile; kein Timer, keine Animation.
 
-// AppMenuPresenter.swift
-@MainActor protocol AppMenuPresenter: AnyObject { func present(_ feedback: AppMenuFeedback) }
-
-// AppMenuPanelController.swift
-@MainActor protocol AppMenuPanelSurface: AnyObject { func show(_ apps: MenuSlots<LauncherApp>, at center: GesturePoint); func hide() }
-@MainActor final class AppMenuPanelController: AppMenuPresenter {
-    init(surface: any AppMenuPanelSurface); private(set) var isVisible: Bool
-    func present(_ feedback: AppMenuFeedback)  // .show -> surface.show; .hide only when visible; .none nothing
-}
-
-// AppKitAppMenuPanelSurface.swift
-@MainActor final class AppKitAppMenuPanelSurface: AppMenuPanelSurface {
-    init(icons: LauncherIconCache); private(set) var panel: OverlayPanel?
-    func show(_ apps: MenuSlots<LauncherApp>, at center: GesturePoint); func hide()
-    static func center(for anchor: GesturePoint) -> GesturePoint   // NSScreen wrapper around OverlayGeometry.menuCenter
-}
-// Draw: lazy panel + clamped frame ported from AppKitMenuPanelSurface.swift:20-96; NSVisualEffectView(.hudWindow) with circular
-// mask image built once; 8 NSImageViews (.scaleProportionallyUpOrDown, accessibility off) with frames set once from iconFrame(for:);
-// per show: reassign images only if apps != lastApps; empty slot -> image nil/hidden; unavailable icon alpha 0.45; no animations, no timers.
-
-// AppMenuSettingsPane.swift: see Task M9a
-// SettingsModel: var launcherApps: MenuSlots<LauncherApp> { get }; func setLauncherApp(_ app: LauncherApp?, for direction: MenuDirection)
-// SettingsTab: new case .appMenu (title "App-Menü", SF Symbol "circle.grid.cross"), order general, gestures, appMenu, permissions
-// SettingsDependencies (SettingsView.swift:6-13): + launcherIcons: LauncherIconCache, applicationPicker: any ApplicationPicker
-// MacGestureEventTap: menu: AppMenuTracker, menuPresenter: (any AppMenuPresenter)?, onMenuSelection: (LauncherApp) -> Void,
-//   new init param menuCenter: @MainActor (GesturePoint) -> GesturePoint = { $0 }; open at :181 -> menu.open(at: menuCenter(event.point));
-//   warning text "App menu gesture recognized, but no app is configured or the position is invalid";
-//   func setLauncherApps(_ apps: MenuSlots<LauncherApp>) { presentMenu(menu.setApps(apps)); syncMenuTap() }
+// GesturesSettingsPane.swift: init(settings:, actionMap:, capture: GestureCaptureController, planned:), @State systemFunctions,
+//   Reihenfolge: Pausenhinweis, sections.prefix(1), SystemFunctionsSection, sections.dropFirst(); .onDisappear { cancelRecording() }.
+// SettingsView.swift: SettingsDependencies bekommt `let gestureCapture: GestureCaptureController`.
+// AppDelegate.swift: siehe Task S12.
 ```
 
 ## Tasks
 
-Jeder Task endet grün (Core- bzw. Mac-Befehl), Test zuerst (Red-Green), ein atomarer Commit je Task.
+Jeder Task endet grün (Core und Mac), Test zuerst (Red-Green), ein atomarer Commit je Task, `tasks/todo.md` abhaken.
 
-### Task C1: `MenuSlots` extrahieren und Setter ergänzen
-- **Dateien:** erstellen `GestoCore/Sources/GestoCore/MenuSlots.swift`, `GestoCore/Tests/GestoCoreTests/MenuSlotsTests.swift` (Tests aus `MenuLayoutTests.swift:10-41` verschieben); kürzen `MenuLayout.swift`, `MenuLayoutTests.swift`.
-- **Logik:** `storage` wird `private var`; Subscript bekommt `set { storage[direction.slotIndex] = newValue }`.
-- **Tests:** Setter schreibt und leert einen Slot; `occupiedCount` folgt dem Setter; Gleichheit nach Setzen.
+### Task S1: `SystemFunction`
+- **Dateien:** `GestoCore/Sources/GestoCore/SystemFunction.swift`, `GestoCore/Tests/GestoCoreTests/SystemFunctionTests.swift`.
+- **Tests:** Rohwerte fest `["volumeUp","volumeDown","toggleMute","brightnessUp","brightnessDown","missionControl"]`; `allCases.count == 6`.
+- **Verifikation:** Core.
+
+### Task S2: `BoundAction.system` und Mac-Switches
+- **Dateien:** `BoundAction.swift`, `GestoMac/Sources/GestoMac/ActionPresentation.swift`, `GestoMac/Sources/GestoMac/ActionShortcut.swift`, Tests dazu (`GestureActionDispatcherTests`, `ActionPresentationTests`, `ActionShortcutTests`).
+- **Tests:** `description == "system(volumeUp)"`; `.system` erreicht den Performer und `resolve` liefert `.enabled(.system)` auch bei `disabledActions == Set(GestureAction.allCases)`; alle 6 Titel exakt, nicht leer, eindeutig, verschieden von den `GestureAction`-Titeln; `shortcut(for: .system(f)) == nil` für alle f.
 - **Verifikation:** Core + Mac.
 
-### Task C2: `LauncherApp`
-- **Dateien:** `LauncherApp.swift`, `LauncherAppTests.swift`.
-- **Tests:** trimmt; leere/whitespace-ID → nil; ID mit innerem Whitespace/Steuerzeichen → nil; ID mit 256 Zeichen → nil; leerer Name → ID; langer Name gekürzt; Codable-Round-Trip; fehlender Name beim Decodieren; ungültige ID beim Decodieren wirft.
+### Task S3: `GestureCapture`
+- **Dateien:** `GestureCapture.swift`, `GestureCaptureTests.swift` (mit echtem `StrokeTracker`).
+- **Tests:** rechter Strich → `.gesture(→)`; Klick → `.click`; 9-Richtungs-Zickzack → `.overflow`; Drags und Downs → nil, auch ein Down während eines laufenden Strichs.
 - **Verifikation:** Core.
 
-### Task C3: `GestoSettings.launcherApps`
-- **Dateien:** `GestoSettings.swift`, `GestoSettingsTests.swift` (bestehenden Stable-JSON-Test auf `{"disabledActions":[],"gesturesEnabled":true,"launcherApps":{}}` anpassen).
-- **Tests:** Default leer; Altdaten ohne Schlüssel behalten andere Felder; Round-Trip aller 8 Slots; stabiles JSON mit sortierten Schlüsseln; `[]`, `"x"`, `3`, `null` → Default, andere Felder bleiben; unbekannte Richtungsschlüssel verworfen; Eintrag mit leerer ID verworfen, übrige bleiben; `setLauncherApp` setzt/leert.
+### Task S4: Globale Belegung und Konfliktprüfung
+- **Dateien:** `SystemFunctionBindings.swift`, `SystemFunctionBindingsTests.swift`.
+- **Tests:** `global` enthält alle Defaults und die Systemeinträge; Default-Kollision verwirft den Systemeintrag; Duplikat zwischen Funktionen behält die erste in `allCases`-Reihenfolge; leere Gesten entfallen. `evaluate`: frei (↑, ←↑) → accepted; eigene Geste erneut aufnehmen → accepted; ← → Konflikt mit `.builtIn(.back)`; ↓ → Konflikt mit `.builtIn(.openAppMenu)`; Geste einer anderen Funktion → `.system(other)`; Präfix ist kein Konflikt (←↑ gegen ←); `.click` → noGesture; `.overflow` → tooManyDirections; `.interrupted` → interrupted.
+- **Verifikation:** Core.
+
+### Task S5: Katalog und Switcher neu aufbauen
+- **Dateien:** `ProfileCatalog.swift`, `ProfileSwitcher.swift`, `ProfileCatalogTests.swift`, `ProfileSwitcherTests.swift`.
+- **Tests:** `replacingGlobal` behält die Profile, ein Profil überschreibt weiter eine Systemgeste mit gleichem Schlüssel; `replaceGlobalBindings` bei aktivem Profil schreibt die Dispatcher-Bindings neu (Systemgeste wirkt, Profil gewinnt); vor dem ersten `activate` bleibt der Dispatcher unberührt; `disabledActions` bleiben unberührt.
+- **Verifikation:** Core.
+
+### Task S6: Einstellungsfeld
+- **Dateien:** `GestoSettings.swift`, `GestoSettingsTests.swift` (vier festgenagelte JSON-Strings an den Zeilen ~32, 89, 103, 134 um `"systemFunctionGestures":{}` ergänzen, sortiert zuletzt).
+- **Tests:** Default leer; Round-Trip; exaktes JSON `"systemFunctionGestures":{"missionControl":["up","down","up"],"volumeUp":["up"]}`; `setGesture(nil)` und `setGesture(.empty)` entfernen; tolerantes Decodieren verwirft unbekannte Funktion, Nicht-Array, Nicht-String-Element, unbekannte Richtung, `[]`, `["up","up"]`, 9 Richtungen; Nicht-Objekt/`null` → `[:]`, andere Felder bleiben.
 - **Verifikation:** Core + Mac.
 
-### Task C4: `AppMenuRing`
-- **Dateien:** `AppMenuRing.swift`, `AppMenuRingTests.swift`.
-- **Tests:** `direction(at: center + iconCenterOffset(d)) == d` für alle 8; alle vier Ecken jedes Icon-Quadrats liefern dieselbe Richtung (beweist Übereinstimmung Zeichnen/Treffer); Icons überlappen nicht; innerhalb `innerRadius` und jenseits `outerRadius` → nil; nicht-endliche Eingabe → nil; Punkt exakt auf 22,5° → Hauptrichtung; `diameter == 224`.
-- **Verifikation:** Core.
-
-### Task C5: `AppMenuFeedback` und `AppMenuTracker`
-- **Dateien:** `AppMenuFeedback.swift`, `AppMenuTracker.swift`, `AppMenuTrackerTests.swift` (aus `MenuTrackerTests` :38-61, :218-253, :289-352 portiert und angepasst).
-- **Tests:** Öffnen mit leeren Apps/nicht-endlichem Zentrum bleibt zu; `open` zeigt Apps am Zentrum; geschlossener Tracker ignoriert Ereignisse; Primärklick auf belegten Slot wählt, schließt, schluckt Down und Up; Klick auf Lücke/Mitte/außen schließt ohne Auswahl und wird geschluckt; Rechts-/Mittelklick schließt und schluckt den ganzen Klick; Up ohne Down läuft durch, solange offen; Escape schließt und schluckt Down/Repeat/Up; verlorenes Escape-Up blockiert nächstes Öffnen nicht; `setApps` offen → `.hide`, Holds bleiben; `setApps` leer → nächstes `open` scheitert; `dismiss` behält Hold, `cancel` verwirft alles; veralteter Hold wird beim nächsten Down im geschlossenen Zustand gelöscht.
-- **Verifikation:** Core.
-
-### Task C6: Performance-Budget `AppMenuTracker`
-- **Datei:** `AppMenuTrackerPerformanceTests.swift` (XCTest, Muster `MenuTrackerPerformanceTests.swift:1-7`).
-- **Test:** `open` + Primär-Down/Up, 10 000 Durchläufe, Mittel < 1 µs (Budget 0,01 ms).
-- **Verifikation:** Core.
-
-### Task M1: `ApplicationPicker` und `LauncherAppReader`
-- **Dateien:** `ApplicationPicker.swift`, `LauncherAppReaderTests.swift`, `project.yml` (Quelle eintragen).
-- **Tests:** temporäres `X.app/Contents/Info.plist` mit ID → `LauncherApp(id, "X")`; ohne ID → nil; Nicht-Bundle → nil.
+### Task S7: Performer
+- **Dateien:** `MacSystemFunctionPerformer.swift` (wiederhergestellt), `RoutingActionPerformer.swift`, `MacSystemFunctionPerformerTests.swift` (aus `git show 50d50ca^:GestoMac/Tests/GestoMacTests/MacSystemFunctionPerformerTests.swift`, an den neuen Seam anpassen), `RoutingActionPerformerTests.swift`, `GestoMac/project.yml` (beide Quellen in `GestoMacTests.sources`).
+- **Tests:** die alten Performer-Tests (Medientasten-Typen, `data1`, Event-Marker, `perform` mit Sinks); `.system` geht nur an den Systemperformer, `.builtIn` und `.custom` nur an den Tastenkürzel-Performer.
 - **Verifikation:** Mac.
 
-### Task M2: `AppLauncher`
-- **Dateien:** `AppLauncher.swift`, `AppLauncherTests.swift`, `project.yml`.
-- **Tests:** aufgelöste URL → `openApplication` genau einmal mit dieser URL; URL nil → `onUnavailable`, kein Open.
+### Task S8: Aufnahme im Event-Tap
+- **Dateien:** `MacGestureEventTap.swift`, `MacGestureEventTapCaptureTests.swift`.
+- **Tests:** laufende Aufnahme: Strich ergibt `.gesture(→)` im Handler, `onGesture` wird nicht gerufen, Entscheidung `.suppress`, einmalig (nächster Strich wird normal geliefert); Klick → `.click` und `.suppress` (nicht `.replayClick`); Überlauf → `.overflow`; ↓ während der Aufnahme mit `opensMenu == true` öffnet das Menü nicht; `beginCapture` schließt ein offenes Menü; `cancelCapture` → kein Handler-Aufruf, normale Lieferung; `stop()` während der Aufnahme → genau einmal `.interrupted`; `canCapture` ist false ohne gestarteten Tap; DEBUG: `startRecording` unterbricht die Aufnahme, `canCapture` ist false während einer Fixture-Aufnahme.
 - **Verifikation:** Mac.
 
-### Task M3: `LauncherIconCache`
-- **Dateien:** `LauncherIconCache.swift`, `LauncherIconCacheTests.swift`, `project.yml`.
-- **Tests:** `update` lädt jede neue ID einmal; wiederholtes `update` lädt nicht neu; entfernte ID fällt raus und lädt beim Wiederhinzufügen neu; unauflösbare ID → Fallback mit `isAvailable == false`; Miss in `icon(for:)` lädt lazy einmal.
+### Task S9: `GestureCaptureController`
+- **Dateien:** `GestureCaptureController.swift`, `GestoMac/project.yml`, `GestoMac/Tests/GestoMacTests/SettingsTestDoubles.swift` (`FakeGestureCaptureSource`), `GestureCaptureControllerTests.swift`.
+- **Tests:** false ohne Quelle oder bei `!canCapture`; Completion ist verzögert (leer vor dem Abwarten, danach ein Wert); `cancelCapture` und `isCapturing` reichen an die Quelle durch; Quelle wird schwach gehalten.
 - **Verifikation:** Mac.
 
-### Task M4: `OverlayGeometry.menuCenter` und `AppMenuPanelLayout`
-- **Dateien:** `OverlayGeometry.swift`, `AppMenuPanelLayout.swift`, `OverlayGeometryTests.swift`, `AppMenuPanelLayoutTests.swift`, `project.yml`.
-- **Tests:** Zentrum unverändert, wenn das Panel passt; Klemmung an jeder Kante; zweiter Bildschirm mit negativem Ursprung; keine Bildschirme → Anker; Panelgröße 224×224; jeder `iconFrame` liegt im Panel und passt zu `ring.iconCenterOffset` mit y-Flip (oben über unten).
+### Task S10: Einstellungsmodell
+- **Dateien:** `SettingsModel.swift`, `SystemFunctionsSettingsSection.swift` (Modell plus minimale View), `GestoMac/project.yml`, `SystemFunctionSettingsModelTests.swift`, `SettingsModelTests.swift`.
+- **Tests:** angenommen speichert und zeigt den Erfolgshinweis; Konflikt mit ← speichert nichts und liefert „← ist bereits belegt mit „Zurück“. Nichts wurde geändert.“; Konflikt mit anderer Funktion nennt deren Titel; Klick → `noGestureHint`; `.interrupted` → `interruptedHint`; nicht verfügbar → `unavailableHint`, `recordingFunction` bleibt nil; erneutes Umschalten derselben Funktion bricht ab; veraltetes Ergebnis nach Abbruch wird ignoriert; `clearGesture` entfernt die Geste; `shadowingTitle` meldet eine gespeicherte, von einem Default überdeckte Geste; `SettingsModel.setGesture` löst `onChange` aus.
 - **Verifikation:** Mac.
 
-### Task M5: `AppMenuPresenter`, `AppMenuPanelController`, Test-Doubles
-- **Dateien:** `AppMenuPresenter.swift`, `AppMenuPanelController.swift`, `AppMenuPanelControllerTests.swift`, `AppMenuTestDoubles.swift` (`RecordingAppMenuPresenter`, `RecordingAppMenuPanelSurface`, `FakeApplicationPicker`, `RecordingAppLauncher`), `project.yml`.
-- **Tests:** show wird weitergereicht; hide nur wenn sichtbar; `.none` ruft nichts; zweites show ersetzt das erste.
+### Task S11: Section in den Gesten-Tab einbauen
+- **Dateien:** `GesturesSettingsPane.swift`, `SettingsView.swift`, `SystemFunctionsSettingsSection.swift` (vollständige View), `SettingsTestDoubles.swift` (`makeTestSettingsDependencies()` mit `gestureCapture: GestureCaptureController()`), `GesturesSettingsPaneTests.swift` (die vier Init-Aufrufe mit `capture: GestureCaptureController()`).
+- **Tests:** Layout mit 0 und mit 6 belegten Funktionen und während der Aufnahme; `SettingsWindowTests` bleibt grün mit der neuen Abhängigkeit.
 - **Verifikation:** Mac.
 
-### Task M6: `AppKitAppMenuPanelSurface`
-- **Dateien:** `AppKitAppMenuPanelSurface.swift`, `AppKitAppMenuPanelSurfaceTests.swift`, `project.yml`.
-- **Tests:** vor erstem show kein Panel; hide im Leerlauf sicher; show erzeugt click-through Panel 224×224; Panel wird wiederverwendet; leere Slots haben versteckte ImageViews, belegte sichtbare; nicht verfügbare Icons Alpha 0,45; gleiche Slots zweimal fragen den Cache nicht erneut (zählender Stub-Loader).
-- **Verifikation:** Mac.
+### Task S12: `AppDelegate` verdrahten
+- **Datei:** `AppDelegate.swift`.
+- **Logik:** `let gestureCapture = GestureCaptureController()` und in die `SettingsDependencies`; Performer wird `RoutingActionPerformer(shortcuts: MacShortcutActionPerformer(), systemFunctions: MacSystemFunctionPerformer())`; `private var appliedSystemFunctionGestures`; in `startProfiles` zuerst aus den Einstellungen setzen, dann `catalog = result.catalog.replacingGlobal(.global(defaults: actionMap, systemFunctions: applied))` vor `ProfileSwitcher(...)`; `gestureCapture.attach(source)` direkt nach `eventTap = source`; in `onWindowPresenceChange` bei geschlossenem Fenster `gestureCapture.cancelCapture()`; in `settingsModel.onChange` `applySystemFunctionGestures(...)`, das bei unveränderter Belegung früh zurückkehrt, sonst `applied` setzt und `profileSwitcher?.replaceGlobalBindings(.global(...))` ruft; `feedbackLabel`: erste Zeile `if gestureCapture.isCapturing { return GestureCaptureController.hudLabel }`; Aufnahmeergebnis loggen (`Recorded \(g) for \(function.rawValue)`: Gesten `.private`, Namen `.public`).
+- **Tests:** kein Unit-Test (`AppDelegate` ist nicht im Testtarget); `xcodebuild … build` ohne Warnungen und manuelle Checkliste unten.
+- **Verifikation:** Mac (Test und Build).
 
-### Task M7: Umschalten im Event-Tap und `AppDelegate`
-- **Dateien:** `MacGestureEventTap.swift`, `AppDelegate.swift`, `MacGestureEventTapMenuTests.swift` (aus der alten Liste :72-251 neu geschrieben).
-- **Logik:** siehe Referenz oben. `AppDelegate`: `launcherIcons = LauncherIconCache()`; `menuPanel = AppMenuPanelController(surface: AppKitAppMenuPanelSurface(icons:))`; `applicationPicker`; beim Start `launcherIcons.update(for:)`, Tracker aus `settingsModel.settings.launcherApps`, `menuCenter: { AppKitAppMenuPanelSurface.center(for: $0) }`, `onMenuSelection` loggt (`privacy: .private`) und ruft `Task { @MainActor in launcher.launch(app) }`; `settingsModel.onChange` vergleicht mit `appliedLauncherApps` und ruft bei Änderung `launcherIcons.update` + `eventTap?.setLauncherApps`. Entfernen: `loadMenu()` (:151-166), `MacMenuActionPerformer` (:78), altes `onMenuSelection` (:86-89); Kommentar :69 anpassen.
-- **Tests:** Öffnungsgeste zeigt bei `menuCenter(anchor)` und wird nicht an `onGesture` geliefert; keine Apps → öffnet nie; Profil-Bindung von ↓ wird geliefert; Linksklick auf Icon über `menuDecision` ruft `onMenuSelection` einmal und schluckt Down und Up; Klick außerhalb schließt ohne Auswahl; Escape, Recovery, `stop`, `dismiss`, Recording wie bisher; `setLauncherApps` im offenen Zustand blendet aus; Escape-Up-ohne-Down wird nicht geschluckt.
-- **Verifikation:** Mac; danach **manuell auf echtem Mac** (CLAUDE.md).
+### Task S13: Dokumentation
+- **Dateien:** `README.md` (englisch, neuer Abschnitt „System functions“ nach „App menu“: Belegen, Konflikte, Profile gewinnen, Hardware-Grenzen, Datenschutz), `gesto_features.md` (deutsch: Zeile ~139 neu, die Systemfunktionen sind jetzt globale Nutzergesten (#25); Liste bei ~45 ergänzen), `tasks/todo.md`.
+- **Verifikation:** `grep -rn "nicht als globale Gesten" /Users/paul/projects/Gesto --include='*.md'` findet außerhalb `tasks/` nichts; Core + Mac grün. Issue #25 danach umbenennen/aktualisieren (Titel „Systemfunktionen mit eigenen Gesten belegbar“, Text), wenn der Nutzer zustimmt.
 
-### Task M8: `SettingsModel`-API
-- **Dateien:** `SettingsModel.swift`, `SettingsModelTests.swift`.
-- **Tests:** `setLauncherApp` persistiert im Storage, spiegelt, feuert `onChange`; Leeren funktioniert.
-- **Verifikation:** Mac.
+## Randfälle (Auswahl)
 
-### Task M9a: `AppMenuSettingsPane`
-- **Dateien:** `AppMenuSettingsPane.swift`, `AppMenuSettingsPaneTests.swift`, `project.yml`.
-- **UI (Deutsch):** gruppiertes Form wie `GesturesSettingsPane.swift:23-53`. Kopfzeile: „Das App-Menü öffnet sich mit der Geste ↓ am Mauszeiger. Klicke eine App an, um sie zu starten.“; Hinweis, wenn „App-Menü öffnen“ deaktiviert ist (Verweis auf Tab „Gesten“). Pro Richtung eine Zeile (Pfeil-Badge wie `GesturesSettingsPane.swift:78-86`, Richtungsname z. B. „Oben“, „Oben rechts“): Icon (aus `LauncherIconCache`) + App-Name oder „Leer“; bei nicht gefundener App Zusatz „nicht gefunden“; Buttons „Auswählen…“ und „Entfernen“ (nur wenn belegt). `.invalid` → rote Meldung „Diese App hat keine Bundle-ID und kann nicht verwendet werden.“, nichts wird gespeichert. `static let` für Texte (Muster `GeneralSettingsPane.swift:8-9`), `directionTitle(_:)` für alle 8 Richtungen.
-- **Tests:** layoutet ohne Apps, mit 8 Apps und mit deaktiviertem `openAppMenu` (NSHostingController, Muster `GesturesSettingsPaneTests.swift:9-22`); `directionTitle` deckt alle 8; `.picked` speichert in den Slot (FakeApplicationPicker); `.invalid` setzt die Meldung und speichert nichts; `.cancelled` ändert nichts.
-- **Verifikation:** Mac.
-
-### Task M9b: Tab verdrahten
-- **Dateien:** `SettingsTab.swift`, `SettingsView.swift`, `SettingsTestDoubles.swift` (`makeTestSettingsDependencies()` mit `LauncherIconCache(loadIcon: { _ in nil }, fallbackIcon: { NSImage() })` und `FakeApplicationPicker()`), `AppDelegate.swift`, `SettingsTabTests.swift`.
-- **Tests:** Tab-Reihenfolge; deutscher Titel „App-Menü“; SF Symbol existiert; Symbole eindeutig; bestehende Fenster-Tests grün.
-- **Verifikation:** Mac.
-
-### Task D1: Menü-Dateiladen löschen
-- `Menus/default.json` (und Verzeichnis), `MenuFileStorage.swift`, `MenuFileStorageTests.swift`, `ShippedMenuTests.swift`; `project.yml`: Resource `../Menus` entfernen, Post-Build-Schleife auf `for path in Profiles; do`, Quellen entfernen. **Verifikation:** Mac.
-
-### Task D2: Aktions-Performer löschen
-- `MacMenuActionPerformer(+Tests)`, `MacSystemFunctionPerformer(+Tests)`, nur von ihnen genutzte Doubles in `MenuTestDoubles.swift`; `project.yml`. **Verifikation:** Mac.
-
-### Task D3: Altes Panel löschen
-- `MenuPresentation`, `MenuPresenter`, `MenuPanelController`, `AppKitMenuPanelSurface`, `MenuPanelLayout` samt Tests, `MenuTestDoubles.swift`; `project.yml`. **Verifikation:** Mac.
-
-### Task D4: Core-Decoder löschen
-- `MenuDecoder`, `MenuLoader`, `MenuLoadError` samt Tests, `MenuFixtures/`, `Package.swift` (`.copy("MenuFixtures")` entfernen), `Scripts/generate_fixtures.swift` prüfen, Kommentar `JSONValue.swift:3` → „Used by `ProfileDecoder`“. **Verifikation:** Core + Mac.
-
-### Task D5: Alten Core-Tracker löschen
-- `MenuTracker(+Tests, +PerformanceTests)`; `MenuEventDisposition` nach `AppMenuFeedback.swift` verschieben; `MenuFeedback.swift` löschen. **Verifikation:** Core + Mac.
-
-### Task D6: Alte Core-Typen löschen
-- `MenuLayout.swift`, `MenuLayoutTests.swift`, `MenuAction.swift`, `SystemFunction.swift`. **Verifikation:** Core + Mac.
-
-### Task X1: Dokumentation
-- `README.md` (englisch): Tabs Allgemein, Gesten, App-Menü, Berechtigungen (:9, :16-17, :19); `Menus/` entfernen (:50); :100; Abschnitt „App menu“ (:205-251) neu: Öffnen mit ↓, Klick, Schließen (Escape, Klick daneben, andere Taste), leere Slots, Einstellungen, nicht installierte Apps, Datenschutz (nur Bundle-ID und Name lokal gespeichert, kein Netzwerk).
-- `gesto_features.md` (deutsch): :109-114, :126, :139 neu.
-- Rest-Referenzen: `grep -rn "menu.json\|Menus/\|SystemFunction\|MenuLoader" /Users/paul/projects/Gesto --include='*.swift' --include='*.md' --include='*.yml'` findet außerhalb `tasks/` nichts.
-- Memory `phase4-menu-decisions.md` auf App-Starter aktualisieren.
-- **Verifikation:** Core + Mac + grep.
+- Aufnahme bei gestopptem Tap (pausiert, keine Berechtigung): `beginCapture` liefert false, Hinweis `unavailableHint`.
+- Fenster schließt oder Tab wechselt während der Aufnahme: Aufnahme wird abgebrochen (`onDisappear`, `onWindowPresenceChange(false)`); ein spätes Ergebnis wird durch die Session-Zählung ignoriert.
+- Einstellungen ändern sich während der Aufnahme: Konflikte werden beim Abschluss gegen die dann gespeicherten Belegungen geprüft.
+- Aufnahme bei offenem App-Menü: `beginCapture` schließt das Menü.
+- Aufnahme und Debug-Fixture-Aufnahme schließen sich aus.
+- Gespeicherte Geste, die ein künftiger Default überdeckt: bleibt gespeichert, zeigt „wird von … überdeckt“, wirkt nicht.
+- Ein Profil mit derselben Geste gewinnt in seiner App (gewollt, Hinweis im Footer).
+- Protokoll: nur Pfeilsymbole (`.private`) und Rohwert-Namen; keine Koordinaten.
 
 ## Risiken / Prüfung auf echtem Mac (blockiert GO, nicht den Plan)
 
-- `openApplication(activates: true)` aus dem nie aktiven LSUIElement-Prozess holt eine bereits laufende App unter macOS 14+ eventuell nicht nach vorn. Fallback in `WorkspaceAppLauncher.openApplication`: im Completion-Handler (auf Main Actor) `runningApp.activate()`; Seam bleibt gleich.
-- Rechtsklick bei offenem Menü wird geschluckt (schließt nur); eine neue Geste startet erst danach.
-- Manuelle Checkliste: ↓ öffnet Ring am Zeiger (auch am Bildschirmrand und auf zweitem Display); Klick auf jedes der 8 Icons startet/aktiviert die App (laufende, nicht laufende, versteckte); Klick auf Lücke/Mitte/außen schließt; Escape, Escape mit ⌘, andere Maustaste; App-Wechsel schließt; Einstellungen: App wählen/entfernen, nicht installierte App; Schalter „App-Menü öffnen“ aus → ↓ tut nichts; keine Apps → ↓ öffnet nichts (Log-Warnung).
+- Medientasten verhalten sich je nach Hardware verschieden: Helligkeit wirkt nur auf eingebaute und Apple-Displays, Lautstärke nicht auf Ausgaben ohne Software-Lautstärke (HDMI, DisplayPort, manche USB-Interfaces → macOS zeigt „nicht verfügbar“). Gesto kann das nicht erkennen und loggt es nicht; README erklärt es.
+- Die Aufnahme schluckt einen Rechtsklick, wenn der Nutzer vergisst, dass er aufnimmt; begrenzt auf einen Strich.
+- Sichtbare UI-Änderung (neue Section) braucht die Freigabe des Nutzers bei `/ship`.
+- Manuelle Checkliste: Lautstärke lauter/leiser/stumm, Helligkeit (eingebautes Display), Mission Control je mit eigener Geste; Aufnahme innerhalb und außerhalb des Einstellungsfensters; Escape bei aktivem Fenster; Fenster schließen während der Aufnahme; Pause über den Schalter in der Menüleiste während der Aufnahme (zeigt `interruptedHint`); Rechtsklick während der Aufnahme wird verschluckt und meldet `noGestureHint`; Konflikt mit ←, ↓ und einer anderen Funktion wird abgelehnt; belegte Geste in VS Code wird nur dort überschrieben, wo das Profil sie bindet; Entfernen; Neustart behält die Belegung.
