@@ -28,14 +28,32 @@ public struct GestoSettings: Codable, Sendable, Equatable {
     /// written. Unknown directions and invalid entries are dropped on decode.
     public var launcherApps: MenuSlots<LauncherApp>
 
+    /// Own gestures of the system functions (issue #25), recorded by the user in the settings.
+    /// Default: empty, the functions are unbound. Stored as an object keyed by the function's raw
+    /// value with the gesture as an array of direction raw values (the format of profile JSON,
+    /// for example `{"volumeUp":["up","right"]}`). Unknown functions and invalid gestures
+    /// (empty, repeated neighbors, longer than the recognizer allows) are dropped on decode.
+    public var systemFunctionGestures: [SystemFunction: Gesture]
+
     public init(
         gesturesEnabled: Bool = true,
         disabledActions: Set<GestureAction> = [],
-        launcherApps: MenuSlots<LauncherApp> = .empty
+        launcherApps: MenuSlots<LauncherApp> = .empty,
+        systemFunctionGestures: [SystemFunction: Gesture] = [:]
     ) {
         self.gesturesEnabled = gesturesEnabled
         self.disabledActions = disabledActions
         self.launcherApps = launcherApps
+        self.systemFunctionGestures = systemFunctionGestures.filter { !$0.value.isEmpty }
+    }
+
+    /// Binds `function` to `gesture`, or unbinds it for `nil` or an empty gesture.
+    public mutating func setGesture(_ gesture: Gesture?, for function: SystemFunction) {
+        if let gesture, !gesture.isEmpty {
+            systemFunctionGestures[function] = gesture
+        } else {
+            systemFunctionGestures[function] = nil
+        }
     }
 
     /// Puts `app` into the slot of `direction`, or clears the slot for `nil`.
@@ -61,6 +79,7 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         case gesturesEnabled
         case disabledActions
         case launcherApps
+        case systemFunctionGestures
     }
 
     public init(from decoder: any Decoder) throws {
@@ -86,6 +105,18 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         } else {
             launcherApps = defaults.launcherApps
         }
+        // A non-object or `null` takes the default; inside the object only invalid entries drop.
+        if let entries = try? container.decodeIfPresent([String: LossyGesture].self, forKey: .systemFunctionGestures) {
+            var gestures: [SystemFunction: Gesture] = [:]
+            for (name, entry) in entries {
+                if let function = SystemFunction(rawValue: name), let gesture = entry.gesture {
+                    gestures[function] = gesture
+                }
+            }
+            systemFunctionGestures = gestures
+        } else {
+            systemFunctionGestures = defaults.systemFunctionGestures
+        }
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -98,6 +129,11 @@ public struct GestoSettings: Codable, Sendable, Equatable {
             if let app = launcherApps[direction] { apps[direction.rawValue] = app }
         }
         try container.encode(apps, forKey: .launcherApps)
+        var gestures: [String: [String]] = [:]
+        for (function, gesture) in systemFunctionGestures where !gesture.isEmpty {
+            gestures[function.rawValue] = gesture.directions.map(\.rawValue)
+        }
+        try container.encode(gestures, forKey: .systemFunctionGestures)
     }
 
     /// Decodes stored data. `nil`, invalid JSON or a non-object top level give `.default`. Never throws.
@@ -136,5 +172,31 @@ private struct LossyLauncherApp: Decodable {
 
     init(from decoder: any Decoder) throws {
         app = try? LauncherApp(from: decoder)
+    }
+}
+
+/// One dictionary value that never fails to decode: anything that is not a valid gesture gives
+/// `nil` and is dropped by the caller. Valid means a non-empty array of known direction names
+/// without equal neighbors and with at most `RecognizerConfiguration.defaultMaximumDirections`
+/// entries, the same rules as in profile JSON.
+private struct LossyGesture: Decodable {
+    let gesture: Gesture?
+
+    init(from decoder: any Decoder) throws {
+        guard let names = try? decoder.singleValueContainer().decode([String].self),
+              !names.isEmpty,
+              names.count <= RecognizerConfiguration.defaultMaximumDirections else {
+            gesture = nil
+            return
+        }
+        var directions: [Direction] = []
+        for name in names {
+            guard let direction = Direction(rawValue: name), directions.last != direction else {
+                gesture = nil
+                return
+            }
+            directions.append(direction)
+        }
+        gesture = Gesture(directions)
     }
 }

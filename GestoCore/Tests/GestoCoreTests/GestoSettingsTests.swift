@@ -29,7 +29,7 @@ struct GestoSettingsTests {
     @Test("encoded JSON is stable")
     func encodedJSONIsStable() throws {
         let json = String(decoding: try GestoSettings.default.encodedData(), as: UTF8.self)
-        #expect(json == #"{"disabledActions":[],"gesturesEnabled":true,"launcherApps":{}}"#)
+        #expect(json == #"{"disabledActions":[],"gesturesEnabled":true,"launcherApps":{},"systemFunctionGestures":{}}"#)
     }
 
     @Test("invalid data gives defaults", arguments: ["", "not json", "[]", "null", "42", "{"])
@@ -86,12 +86,12 @@ struct GestoSettingsTests {
     func disabledActionsEncodeSorted() throws {
         let settings = GestoSettings(disabledActions: [.undo, .closeWindow, .back])
         let json = String(decoding: try settings.encodedData(), as: UTF8.self)
-        #expect(json == #"{"disabledActions":["back","closeWindow","undo"],"gesturesEnabled":true,"launcherApps":{}}"#)
+        #expect(json == #"{"disabledActions":["back","closeWindow","undo"],"gesturesEnabled":true,"launcherApps":{},"systemFunctionGestures":{}}"#)
     }
 
     @Test("stored data from before forward keeps forward on")
     func storedDataFromBeforeForwardKeepsForwardOn() {
-        let settings = decode(#"{"disabledActions":["back","undo"],"gesturesEnabled":true,"launcherApps":{}}"#)
+        let settings = decode(#"{"disabledActions":["back","undo"],"gesturesEnabled":true,"launcherApps":{},"systemFunctionGestures":{}}"#)
         #expect(settings.disabledActions == [.back, .undo])
         #expect(settings.isActionEnabled(.forward))
     }
@@ -100,7 +100,7 @@ struct GestoSettingsTests {
     func forwardRoundTrips() throws {
         let settings = GestoSettings(disabledActions: [.forward, .back])
         let data = try settings.encodedData()
-        #expect(String(decoding: data, as: UTF8.self) == #"{"disabledActions":["back","forward"],"gesturesEnabled":true,"launcherApps":{}}"#)
+        #expect(String(decoding: data, as: UTF8.self) == #"{"disabledActions":["back","forward"],"gesturesEnabled":true,"launcherApps":{},"systemFunctionGestures":{}}"#)
         #expect(GestoSettings.decoded(from: data) == settings)
     }
 
@@ -131,7 +131,7 @@ struct GestoSettingsTests {
         let settings = decode(#"{"disabledActions":["undo","undo"]}"#)
         #expect(settings.disabledActions == [.undo])
         let json = String(decoding: try settings.encodedData(), as: UTF8.self)
-        #expect(json == #"{"disabledActions":["undo"],"gesturesEnabled":true,"launcherApps":{}}"#)
+        #expect(json == #"{"disabledActions":["undo"],"gesturesEnabled":true,"launcherApps":{},"systemFunctionGestures":{}}"#)
     }
 
     @Test("mistyped disabledActions takes the default and keeps siblings", arguments: [#""undo""#, "3", "{}", "null", "true"])
@@ -146,7 +146,7 @@ struct GestoSettingsTests {
         var settings = decode(#"{"disabledActions":["teleport"]}"#)
         settings.setAction(.redo, enabled: false)
         let json = String(decoding: try settings.encodedData(), as: UTF8.self)
-        #expect(json == #"{"disabledActions":["redo"],"gesturesEnabled":true,"launcherApps":{}}"#)
+        #expect(json == #"{"disabledActions":["redo"],"gesturesEnabled":true,"launcherApps":{},"systemFunctionGestures":{}}"#)
     }
 
     @Test("every action is enabled by default", arguments: GestureAction.allCases)
@@ -202,7 +202,7 @@ struct GestoSettingsTests {
         settings.setLauncherApp(try app("com.b", "B"), for: .right)
         settings.setLauncherApp(try app("com.a", "A"), for: .up)
         let json = String(decoding: try settings.encodedData(), as: UTF8.self)
-        #expect(json == #"{"disabledActions":[],"gesturesEnabled":true,"launcherApps":{"right":{"bundleIdentifier":"com.b","name":"B"},"up":{"bundleIdentifier":"com.a","name":"A"}}}"#)
+        #expect(json == #"{"disabledActions":[],"gesturesEnabled":true,"launcherApps":{"right":{"bundleIdentifier":"com.b","name":"B"},"up":{"bundleIdentifier":"com.a","name":"A"}},"systemFunctionGestures":{}}"#)
     }
 
     @Test("mistyped launcherApps takes the default and keeps siblings", arguments: ["[]", #""x""#, "3", "null", "true"])
@@ -235,5 +235,80 @@ struct GestoSettingsTests {
         #expect(settings.launcherApps[.left]?.bundleIdentifier == "com.x")
         settings.setLauncherApp(nil, for: .left)
         #expect(settings.launcherApps.isEmpty)
+    }
+
+    // MARK: - systemFunctionGestures
+
+    @Test("system function gestures are empty by default")
+    func systemFunctionGesturesDefaultToEmpty() {
+        #expect(GestoSettings.default.systemFunctionGestures.isEmpty)
+    }
+
+    @Test("system function gestures round-trip")
+    func systemFunctionGesturesRoundTrip() throws {
+        var settings = GestoSettings()
+        settings.setGesture(Gesture(.up), for: .volumeUp)
+        settings.setGesture(Gesture(.up, .down, .up), for: .missionControl)
+        #expect(GestoSettings.decoded(from: try settings.encodedData()) == settings)
+    }
+
+    @Test("system function gestures encode as sorted direction arrays")
+    func systemFunctionGesturesStableJSON() throws {
+        var settings = GestoSettings()
+        settings.setGesture(Gesture(.up), for: .volumeUp)
+        settings.setGesture(Gesture(.up, .down, .up), for: .missionControl)
+        let json = String(decoding: try settings.encodedData(), as: UTF8.self)
+        #expect(json.hasSuffix(#""systemFunctionGestures":{"missionControl":["up","down","up"],"volumeUp":["up"]}}"#))
+    }
+
+    @Test("setGesture with nil or an empty gesture unbinds")
+    func setGestureUnbinds() {
+        var settings = GestoSettings()
+        settings.setGesture(Gesture(.up), for: .toggleMute)
+        settings.setGesture(nil, for: .toggleMute)
+        #expect(settings.systemFunctionGestures.isEmpty)
+        settings.setGesture(Gesture(.up), for: .toggleMute)
+        settings.setGesture(.empty, for: .toggleMute)
+        #expect(settings.systemFunctionGestures.isEmpty)
+    }
+
+    @Test("stored data without system function gestures keeps the other fields")
+    func missingSystemFunctionGesturesKeepsSiblings() {
+        let settings = GestoSettings.decoded(from: Data(#"{"gesturesEnabled":false,"disabledActions":["undo"]}"#.utf8))
+        #expect(settings.systemFunctionGestures.isEmpty)
+        #expect(!settings.gesturesEnabled)
+        #expect(settings.disabledActions == [.undo])
+    }
+
+    @Test("invalid system function gestures are dropped one by one", arguments: [
+        #"{"volumeUp":"up"}"#,
+        #"{"volumeUp":[]}"#,
+        #"{"volumeUp":["up","up"]}"#,
+        #"{"volumeUp":["sideways"]}"#,
+        #"{"volumeUp":[1,2]}"#,
+        #"{"volumeUp":["up","down","up","down","up","down","up","down","up"]}"#,
+        #"{"volumeUp":null}"#,
+        #"{"playPause":["up"]}"#,
+    ])
+    func invalidSystemFunctionGesturesAreDropped(entries: String) {
+        // One valid entry next to the invalid one (`entries` is a JSON object; its braces are replaced).
+        let invalid = entries.dropFirst().dropLast()
+        let json = #"{"systemFunctionGestures":{"volumeDown":["left","up"],"# + invalid + "}}"
+        let settings = GestoSettings.decoded(from: Data(json.utf8))
+        #expect(settings.systemFunctionGestures == [.volumeDown: Gesture(.left, .up)])
+    }
+
+    @Test("eight directions are still valid")
+    func eightDirectionsAreValid() {
+        let json = #"{"systemFunctionGestures":{"volumeUp":["up","down","up","down","up","down","up","down"]}}"#
+        let settings = GestoSettings.decoded(from: Data(json.utf8))
+        #expect(settings.systemFunctionGestures[.volumeUp]?.directions.count == 8)
+    }
+
+    @Test("mistyped system function gestures take the default and keep siblings", arguments: ["[]", #""x""#, "3", "null", "true"])
+    func mistypedSystemFunctionGestures(value: String) {
+        let settings = GestoSettings.decoded(from: Data(#"{"gesturesEnabled":false,"systemFunctionGestures":\#(value)}"#.utf8))
+        #expect(settings.systemFunctionGestures.isEmpty)
+        #expect(!settings.gesturesEnabled)
     }
 }
