@@ -6,7 +6,7 @@
 
 System-wide mouse gestures for macOS. Draw a gesture with your mouse and trigger an action in any app, without the keyboard.
 
-> **Status:** Early development. The core and a first macOS app work: you can draw gestures with the right mouse button and trigger the global core actions. App profiles for VS Code and Finder ship with the app, and so does an app menu that launches your favorite apps (↓); the help bar is not built yet.
+> **Status:** Early development. The core and a first macOS app work: you can draw gestures with the right mouse button and trigger the global core actions. App profiles for VS Code and Finder ship with the app, and so does an app menu that launches your favorite apps (↓); the help bar overlay is available in Debug builds (automatic display on app activation follows).
 
 ## Features
 
@@ -24,7 +24,7 @@ Available now:
 
 Planned:
 
-- Shortcut help bar when Gesto is activated
+- Shortcut help bar overlay: available now via the Debug menu item "Hilfeleiste zeigen" (duration 1–15 s configurable in the General tab of settings, default 4 s); automatic display when Gesto or an app is activated follows in #29
 
 See [`gesto_features.md`](gesto_features.md) (German) for the full scope and the planned order of work.
 
