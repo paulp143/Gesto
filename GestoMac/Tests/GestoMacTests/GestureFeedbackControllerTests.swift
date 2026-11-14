@@ -120,6 +120,62 @@ struct GestureFeedbackControllerTests {
         #expect(surface.calls.last == .setHUDText("↓"))
     }
 
+    @Test func endLingerHidesTheLingeringHUD() {
+        let (controller, surface, timer) = makeController()
+        controller.present(update(isFirst: true, point: point(20), direction: .right))
+        controller.present(.end(.recognized(Gesture(.right))))
+        surface.calls.removeAll()
+        controller.endLinger()
+        #expect(surface.calls == [.hideHUD])
+        #expect(timer.pendingDelay == nil)
+        #expect(timer.cancelCount >= 1)
+    }
+
+    @Test func endLingerWhileIdleDoesNothing() {
+        let (controller, surface, timer) = makeController()
+        controller.endLinger()
+        #expect(surface.calls.isEmpty)
+        #expect(timer.cancelCount == 0)
+    }
+
+    @Test func endLingerDuringAStrokeDoesNothing() {
+        let (controller, surface, _) = makeController()
+        controller.present(update(isFirst: true, point: point(20), direction: .right))
+        surface.calls.removeAll()
+        controller.endLinger()
+        #expect(!surface.calls.contains(.hideHUD))
+        #expect(controller.isStrokeVisible)
+    }
+
+    @Test func endLingerAfterTheLingerFiredDoesNothing() {
+        let (controller, surface, timer) = makeController()
+        controller.present(update(isFirst: true, point: point(20), direction: .right))
+        controller.present(.end(.recognized(Gesture(.right))))
+        timer.fire()
+        surface.calls.removeAll()
+        controller.endLinger()
+        #expect(surface.calls.isEmpty)
+    }
+
+    @Test func endLingerAfterADiscardedEndDoesNothing() {
+        let (controller, surface, _) = makeController()
+        controller.present(update(isFirst: true, point: point(20), direction: .right))
+        controller.present(.end(.discarded))
+        surface.calls.removeAll()
+        controller.endLinger()
+        #expect(surface.calls.isEmpty)
+    }
+
+    @Test func endLingerTwiceHidesOnce() {
+        let (controller, surface, _) = makeController()
+        controller.present(update(isFirst: true, point: point(20), direction: .right))
+        controller.present(.end(.recognized(Gesture(.right))))
+        surface.calls.removeAll()
+        controller.endLinger()
+        controller.endLinger()
+        #expect(surface.calls == [.hideHUD])
+    }
+
     @Test func updateWithoutFirstFlagStartsStrokeWhenIdle() {
         let (controller, surface, _) = makeController()
         controller.present(update(point: point(20), direction: .right))

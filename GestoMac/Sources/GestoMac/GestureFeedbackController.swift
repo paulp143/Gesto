@@ -38,6 +38,8 @@ final class GestureFeedbackController: GestureFeedbackPresenter {
     private var isOverflowShown = false
     /// `true` while a stroke is visible (trail and HUD may be on screen).
     private(set) var isStrokeVisible = false
+    /// `true` between a recognized end and the linger timer (the HUD shows the final gesture).
+    private var isLingering = false
 
     init(
         surface: any GestureFeedbackSurface,
@@ -75,6 +77,7 @@ final class GestureFeedbackController: GestureFeedbackPresenter {
     private func present(_ update: StrokeFeedbackUpdate) {
         if update.isFirst || !isStrokeVisible {
             timer.cancel()
+            isLingering = false
             trail.reset()
             trail.append(update.origin)
             directions.removeAll(keepingCapacity: true)
@@ -97,6 +100,15 @@ final class GestureFeedbackController: GestureFeedbackPresenter {
         }
     }
 
+    /// Ends the HUD linger after a recognized gesture right away (issue #29: the help bar takes the
+    /// bottom of the screen). No-op unless lingering; never touches a visible stroke.
+    func endLinger() {
+        guard isLingering else { return }
+        isLingering = false
+        timer.cancel()
+        surface.hideHUD()
+    }
+
     private func finish(_ end: StrokeFeedbackEnd) {
         guard isStrokeVisible else { return }
         isStrokeVisible = false
@@ -105,10 +117,13 @@ final class GestureFeedbackController: GestureFeedbackPresenter {
         switch end {
         case .recognized(let gesture):
             surface.setHUDText(hudText(for: gesture), hints: [])
-            timer.schedule(after: Self.lingerDuration) { [surface] in
+            isLingering = true
+            timer.schedule(after: Self.lingerDuration) { [weak self, surface] in
+                self?.isLingering = false
                 surface.hideHUD()
             }
         case .discarded:
+            isLingering = false
             timer.cancel()
             surface.hideHUD()
         }
