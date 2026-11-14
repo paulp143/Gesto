@@ -39,6 +39,9 @@ final class RecordingAppMenuPanelSurface: AppMenuPanelSurface {
 final class FakeApplicationPicker: ApplicationPicker {
     var result: ApplicationPickResult
     private(set) var requests = 0
+    /// `true`: keep the completion until `finish()`, like a dialog that is still open.
+    var defersCompletion = false
+    private var pending: (@MainActor (ApplicationPickResult) -> Void)?
 
     init(result: ApplicationPickResult = .cancelled) {
         self.result = result
@@ -46,7 +49,17 @@ final class FakeApplicationPicker: ApplicationPicker {
 
     func pickApplication(completion: @escaping @MainActor (ApplicationPickResult) -> Void) {
         requests += 1
-        completion(result)
+        if defersCompletion {
+            pending = completion
+        } else {
+            completion(result)
+        }
+    }
+
+    /// Answers a deferred request with `result`.
+    func finish() {
+        pending?(result)
+        pending = nil
     }
 }
 

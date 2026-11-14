@@ -23,16 +23,17 @@ final class AppMenuSettingsModel {
     /// Opens the picker and stores the chosen app in the slot of `direction`. Cancelling changes
     /// nothing; an invalid item sets `errorMessage` and stores nothing.
     func chooseApp(for direction: MenuDirection) {
-        picker.pickApplication { [weak self] result in
-            guard let self else { return }
+        // Strong capture on purpose: the pick must not get lost if the pane re-renders while the
+        // dialog is open. The picker drops the closure when it is done, so no cycle remains.
+        picker.pickApplication { result in
             switch result {
             case .cancelled:
                 break
             case .picked(let app):
-                errorMessage = nil
-                settings.setLauncherApp(app, for: direction)
+                self.errorMessage = nil
+                self.settings.setLauncherApp(app, for: direction)
             case .invalid:
-                errorMessage = Self.invalidAppMessage
+                self.errorMessage = Self.invalidAppMessage
             }
         }
     }
@@ -49,7 +50,8 @@ final class AppMenuSettingsModel {
 struct AppMenuSettingsPane: View {
     let settings: SettingsModel
     let icons: LauncherIconCache
-    let model: AppMenuSettingsModel
+    /// Kept in `@State`: the model must survive re-evaluations of the parent while a dialog is open.
+    @State private var model: AppMenuSettingsModel
 
     static let intro = "Das App-Menü öffnet sich mit der Geste ↓ am Mauszeiger. Klicke eine App an, um sie zu starten."
     static let disabledHint = "„App-Menü öffnen“ ist im Tab „Gesten“ ausgeschaltet. Das Menü öffnet sich erst wieder, wenn der Schalter an ist."
@@ -61,7 +63,7 @@ struct AppMenuSettingsPane: View {
     init(settings: SettingsModel, icons: LauncherIconCache, picker: any ApplicationPicker) {
         self.settings = settings
         self.icons = icons
-        self.model = AppMenuSettingsModel(settings: settings, picker: picker)
+        _model = State(initialValue: AppMenuSettingsModel(settings: settings, picker: picker))
     }
 
     /// The hint shows while the "App-Menü öffnen" switch is off.
