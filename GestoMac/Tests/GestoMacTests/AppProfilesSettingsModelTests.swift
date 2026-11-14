@@ -151,13 +151,13 @@ struct AppProfilesSettingsModelTests {
         #expect(f.settings.appProfiles.isEmpty)
     }
 
-    @Test("read-only rows of a bundled profile follow hint order with titles")
-    func readOnlyRowsInOrder() {
+    @Test("rows of a bundled profile follow hint order with titles")
+    func bundledRowsInOrder() {
         let f = makeFixture(bundled: [finderProfile])
         f.model.select("com.apple.finder")
         let expected = [Gesture(.left), Gesture(.down)].sorted { Gesture.precedesInHints($0, $1) }
-        #expect(f.model.readOnlyRows.map(\.gesture) == expected)
-        #expect(f.model.readOnlyRows.first { $0.gesture == Gesture(.down) }?.actionTitle == "Get Info")
+        #expect(f.model.rows.map(\.gesture) == expected)
+        #expect(f.model.rows.first { $0.gesture == Gesture(.down) }?.actionTitle == "Get Info")
     }
 
     @Test("an override caption names the global action of the gesture")
