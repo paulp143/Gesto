@@ -25,4 +25,5 @@ Branch `feat/23-25-app-menu`, PR nach `feat/21-app-menu`. Vor dem ersten Commit:
 - [x] Task D5: Alten Core-Tracker löschen
 - [x] Task D6: Alte Core-Typen löschen
 - [x] Task X1: Dokumentation, Memory, Rest-Referenzen
+- [x] Ship-Befunde (Blocker und Recommended) umgesetzt: Tap-Fehlerfall, Seam für den Hilfs-Tap, `@State`-Modell, Bildschirmgrenze, Icon-Cache, Start-Fehlerton, Tests, Plan-Text
 - [ ] Manuell am signierten Build: Checkliste im Abschnitt „Risiken“ von `tasks/plan.md` (Nutzer)
