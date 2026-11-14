@@ -2,7 +2,7 @@
 
 Branch `feat/25-system-functions` (neu von `origin/feat/21-app-menu`), PR nach `feat/21-app-menu`. Vor dem ersten Commit: `git config user.email` = noreply-Adresse. Dateien einzeln adden, `Signing.xcconfig` und `Gesto.xcscheme` nie committen, `CLAUDE.md` nicht ändern.
 
-- [ ] Task S1: `SystemFunction`
+- [x] Task S1: `SystemFunction`
 - [ ] Task S2: `BoundAction.system` und Mac-Switches
 - [ ] Task S3: `GestureCapture`
 - [ ] Task S4: Globale Belegung und Konfliktprüfung
