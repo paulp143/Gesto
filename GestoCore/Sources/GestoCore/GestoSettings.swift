@@ -172,7 +172,11 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         showsHelpBarOnActivation = (try? container.decodeIfPresent(Bool.self, forKey: .showsHelpBarOnActivation))
             ?? defaults.showsHelpBarOnActivation
         if let entries = try? container.decodeIfPresent([LossyBindingOverrideEntry].self, forKey: .globalBindingOverrides) {
-            globalBindingOverrides = BindingOverrideCoding.decode(entries)
+            let decoded = BindingOverrideCoding.decode(entries)
+            globalBindingOverrides = decoded.filter {
+                if case .bound(.profileShortcut) = $0.value { return false }
+                return true
+            }
         } else {
             globalBindingOverrides = defaults.globalBindingOverrides
         }

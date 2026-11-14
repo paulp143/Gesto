@@ -61,6 +61,7 @@ struct ActionPresentationTests {
         #expect(ActionPresentation.title(for: .system(.volumeUp), userShortcuts: shortcuts) == "Lautstärke erhöhen")
         #expect(ActionPresentation.title(for: .userShortcut(id: "custom-1"), userShortcuts: shortcuts) == "Reload Tab")
         #expect(ActionPresentation.title(for: .userShortcut(id: "unknown"), userShortcuts: shortcuts) == ActionPresentation.missingShortcutTitle)
+        #expect(ActionPresentation.title(for: .profileShortcut(title: "Go Back"), userShortcuts: []) == "Go Back")
         #expect(ActionPresentation.missingShortcutTitle == "Unbekanntes Kürzel")
     }
 

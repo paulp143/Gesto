@@ -54,6 +54,8 @@ enum ActionPresentation {
             return title(for: function)
         case .userShortcut(let id):
             return userShortcuts.first(where: { $0.id == id })?.title ?? missingShortcutTitle
+        case .profileShortcut(let title):
+            return title
         }
     }
 
