@@ -1,8 +1,8 @@
 import GestoCore
 import SwiftUI
 
-/// "Gesten" tab (issues #52, #53, #56, #25, #72): the global list where every gesture's action is
-/// chosen (#72), with on/off switch per action (#53), plus planned actions without gesture.
+/// "Gesten" tab (issues #52, #53, #56, #25, #72, #75): the global list where every gesture's action is
+/// chosen (#72), with on/off switch per action (#53), the own shortcuts (#75), plus planned actions without gesture.
 /// Layout only; content comes from `GestureOverview` and `GlobalBindingsSettingsModel`.
 /// No animation, no timers.
 struct GesturesSettingsPane: View {
@@ -10,6 +10,8 @@ struct GesturesSettingsPane: View {
     let plannedSection: GestureOverviewSection?
     /// Kept in `@State`: a recording must survive re-evaluations of the parent.
     @State private var globalBindings: GlobalBindingsSettingsModel
+    /// Own shortcuts of issue #75; kept in `@State` like the recording above.
+    @State private var userShortcuts: UserShortcutsSettingsModel
 
     static let pausedHint = "Gesten sind unter „Allgemein“ ausgeschaltet. Die Schalter hier gelten, sobald Gesten wieder erkannt werden."
 
@@ -17,6 +19,7 @@ struct GesturesSettingsPane: View {
         settings: SettingsModel,
         actionMap: ActionMap,
         capture: GestureCaptureController,
+        bundledBundleIdentifiers: [String] = [],
         planned: [PlannedAction] = PlannedAction.catalog
     ) {
         self.settings = settings
@@ -25,6 +28,10 @@ struct GesturesSettingsPane: View {
             settings: settings,
             defaults: actionMap,
             capture: capture
+        ))
+        _userShortcuts = State(initialValue: UserShortcutsSettingsModel(
+            settings: settings,
+            bundledBundleIdentifiers: bundledBundleIdentifiers
         ))
     }
 
@@ -43,6 +50,7 @@ struct GesturesSettingsPane: View {
                 }
             }
             GlobalBindingsSection(model: globalBindings, settings: settings)
+            UserShortcutsSection(model: userShortcuts)
             if let plannedSection {
                 sectionView(plannedSection)
             }
@@ -51,6 +59,8 @@ struct GesturesSettingsPane: View {
         .onDisappear {
             globalBindings.cancelRecording()
             globalBindings.cancelDuplicate()
+            userShortcuts.cancelRecording()
+            userShortcuts.cancelDelete()
         }
     }
 
