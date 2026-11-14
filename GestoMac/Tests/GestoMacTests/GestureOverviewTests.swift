@@ -85,6 +85,12 @@ struct GestureOverviewTests {
         #expect(GestureOverview.sections(global: .globalDefaults, planned: []).map(\.id) == ["global"])
     }
 
+    @Test("plannedSection returns nil for empty and the planned section otherwise")
+    func plannedSection() {
+        #expect(GestureOverview.plannedSection([]) == nil)
+        #expect(GestureOverview.plannedSection(PlannedAction.catalog) == defaultSections[1])
+    }
+
     @Test("planned rows have no gesture and no switch")
     func plannedRowsHaveNoGestureAndNoSwitch() {
         let rows = defaultSections[1].rows

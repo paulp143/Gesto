@@ -1,0 +1,201 @@
+import Foundation
+import Testing
+@testable import GestoCore
+
+@Suite("Global bindings")
+struct GlobalBindingsTests {
+    let defaults = ActionMap.globalDefaults
+
+    @Test("Without overrides, globalBindings matches defaults")
+    func withoutOverridesMatchesDefaults() {
+        let settings = GestoSettings()
+        #expect(settings.globalBindings(defaults: defaults) == ActionBindings(defaults))
+    }
+
+    @Test(".bound replaces default and adds to new gesture")
+    func boundReplacesDefaultAndAddsNew() {
+        var settings = GestoSettings()
+        let gUpLeft = Gesture(.up, .left)
+        let gDownLeft = Gesture(.down, .left)
+
+        settings.setGlobalBinding(.builtIn(.redo), for: gUpLeft, defaults: defaults)
+        settings.setGlobalBinding(.builtIn(.undo), for: gDownLeft, defaults: defaults)
+
+        let bindings = settings.globalBindings(defaults: defaults)
+        #expect(bindings.action(for: gUpLeft) == .builtIn(.redo))
+        #expect(bindings.action(for: gDownLeft) == .builtIn(.undo))
+    }
+
+    @Test(".removed deletes down gesture; globalReference is nil")
+    func removedDeletesGesture() {
+        var settings = GestoSettings()
+        let gDown = Gesture(.down)
+        settings.setGlobalBinding(nil, for: gDown, defaults: defaults)
+
+        #expect(settings.globalReference(for: gDown, defaults: defaults) == nil)
+        #expect(settings.globalBindings(defaults: defaults).action(for: gDown) == nil)
+    }
+
+    @Test("Unknown user shortcut id leaves gesture unbound in globalBindings")
+    func unknownShortcutLeavesGestureUnbound() {
+        var settings = GestoSettings()
+        let gUpLeft = Gesture(.up, .left)
+        settings.globalBindingOverrides[gUpLeft] = .bound(.userShortcut(id: "nonexistent"))
+
+        #expect(settings.globalBindings(defaults: defaults).action(for: gUpLeft) == nil)
+    }
+
+    @Test("userShortcut with known id binds custom action in globalBindings")
+    func knownShortcutBindsCustomAction() {
+        let keys = KeyCombination(key: "t", modifiers: [.command])!
+        let shortcut = UserShortcut(id: "sc-tab", title: "New Tab", keys: keys)!
+        var settings = GestoSettings(userShortcuts: [shortcut])
+        let gDownLeft = Gesture(.down, .left)
+        settings.setGlobalBinding(.userShortcut(id: "sc-tab"), for: gDownLeft, defaults: defaults)
+
+        let bindings = settings.globalBindings(defaults: defaults)
+        #expect(bindings.action(for: gDownLeft) == .custom(CustomAction(title: "New Tab", keys: keys)))
+    }
+
+    @Test("Normalization: setting default gesture back to default removes override; removing added gesture removes entry; removing default sets .removed")
+    func normalization() {
+        var settings = GestoSettings()
+        let gLeft = Gesture(.left) // default is .back
+        let gNew = Gesture(.down, .up) // not a default
+
+        // 1. Changing default to something else sets override
+        settings.setGlobalBinding(.builtIn(.forward), for: gLeft, defaults: defaults)
+        #expect(settings.globalBindingOverrides[gLeft] == .bound(.builtIn(.forward)))
+
+        // 2. Setting it back to its default removes override
+        settings.setGlobalBinding(.builtIn(.back), for: gLeft, defaults: defaults)
+        #expect(settings.globalBindingOverrides[gLeft] == nil)
+
+        // 3. Adding a new gesture and then removing it deletes entry from overrides
+        settings.setGlobalBinding(.builtIn(.redo), for: gNew, defaults: defaults)
+        #expect(settings.globalBindingOverrides[gNew] == .bound(.builtIn(.redo)))
+        settings.setGlobalBinding(nil, for: gNew, defaults: defaults)
+        #expect(settings.globalBindingOverrides[gNew] == nil)
+
+        // 4. Removing a default gesture sets .removed tombstone
+        settings.setGlobalBinding(nil, for: gLeft, defaults: defaults)
+        #expect(settings.globalBindingOverrides[gLeft] == .removed)
+    }
+
+    @Test("Empty gesture and unknown shortcut id cause no changes in setGlobalBinding")
+    func emptyGestureAndUnknownShortcutNoOp() {
+        var settings = GestoSettings()
+        let before = settings
+
+        settings.setGlobalBinding(.builtIn(.redo), for: .empty, defaults: defaults)
+        #expect(settings == before)
+
+        settings.setGlobalBinding(.userShortcut(id: "unknown"), for: Gesture(.down, .up), defaults: defaults)
+        #expect(settings == before)
+    }
+
+    @Test("One action bound to three gestures: all three present, globalGestures sorted")
+    func multipleGesturesForOneAction() {
+        var settings = GestoSettings()
+        let g1 = Gesture(.left) // default .back
+        let g2 = Gesture(.down, .left)
+        let g3 = Gesture(.up, .down, .left)
+
+        settings.setGlobalBinding(.builtIn(.back), for: g2, defaults: defaults)
+        settings.setGlobalBinding(.builtIn(.back), for: g3, defaults: defaults)
+
+        let bindings = settings.globalBindings(defaults: defaults)
+        #expect(bindings.action(for: g1) == .builtIn(.back))
+        #expect(bindings.action(for: g2) == .builtIn(.back))
+        #expect(bindings.action(for: g3) == .builtIn(.back))
+
+        let gestures = settings.globalGestures(for: .builtIn(.back), defaults: defaults)
+        #expect(gestures == [g1, g2, g3].sorted(by: Gesture.precedesInHints))
+    }
+
+    @Test("globalBindingEntries: 7 standard without overrides; changed, added, removed cases, hint sorted")
+    func globalBindingEntries() {
+        let cleanSettings = GestoSettings()
+        let entries = cleanSettings.globalBindingEntries(defaults: defaults)
+        #expect(entries.count == 7)
+        #expect(entries.allSatisfy { $0.origin == .standard })
+
+        var customized = GestoSettings()
+        let gLeft = Gesture(.left)
+        let gDown = Gesture(.down)
+        let gAdded = Gesture(.down, .up)
+
+        customized.setGlobalBinding(.builtIn(.redo), for: gLeft, defaults: defaults) // changed
+        customized.setGlobalBinding(nil, for: gDown, defaults: defaults) // removed
+        customized.setGlobalBinding(.builtIn(.undo), for: gAdded, defaults: defaults) // added
+
+        let customEntries = customized.globalBindingEntries(defaults: defaults)
+        let leftEntry = customEntries.first { $0.gesture == gLeft }
+        #expect(leftEntry?.origin == .changed(default: .back))
+        #expect(leftEntry?.reference == .builtIn(.redo))
+
+        let downEntry = customEntries.first { $0.gesture == gDown }
+        #expect(downEntry?.origin == .removed(default: .openAppMenu))
+        #expect(downEntry?.reference == nil)
+
+        let addedEntry = customEntries.first { $0.gesture == gAdded }
+        #expect(addedEntry?.origin == .added)
+        #expect(addedEntry?.reference == .builtIn(.undo))
+
+        // Check hint ordering
+        for i in 0..<(customEntries.count - 1) {
+            #expect(Gesture.precedesInHints(customEntries[i].gesture, customEntries[i + 1].gesture))
+        }
+    }
+
+    @Test("resetGlobalBinding and resetAllGlobalBindings leave disabledActions and userShortcuts untouched")
+    func resetsLeaveDisabledActionsAndShortcuts() {
+        let keys = KeyCombination(key: "r", modifiers: [.command])!
+        let shortcut = UserShortcut(id: "sc-1", title: "Reload", keys: keys)!
+        var settings = GestoSettings(
+            disabledActions: [.closeWindow],
+            userShortcuts: [shortcut]
+        )
+        settings.setGlobalBinding(.builtIn(.redo), for: Gesture(.left), defaults: defaults)
+        settings.setGlobalBinding(.builtIn(.undo), for: Gesture(.down, .up), defaults: defaults)
+
+        settings.resetGlobalBinding(for: Gesture(.left))
+        #expect(settings.globalBindingOverrides[Gesture(.left)] == nil)
+        #expect(settings.disabledActions == [.closeWindow])
+        #expect(settings.userShortcuts == [shortcut])
+
+        settings.resetAllGlobalBindings()
+        #expect(settings.globalBindingOverrides.isEmpty)
+        #expect(settings.disabledActions == [.closeWindow])
+        #expect(settings.userShortcuts == [shortcut])
+    }
+
+    @Test("openAppMenu mapped to left-down resolves opensMenu")
+    func openAppMenuMappedToOtherGesture() {
+        var settings = GestoSettings()
+        let gLeftDown = Gesture(.left, .down)
+        settings.setGlobalBinding(.builtIn(.openAppMenu), for: gLeftDown, defaults: defaults)
+
+        let resolver = ActionResolver(bindings: settings.globalBindings(defaults: defaults))
+        #expect(resolver.resolve(gLeftDown).opensMenu == true)
+    }
+
+    @Test("Legacy JSON with systemFunctionGestures yields .added entry; override wins over it")
+    func legacySystemFunctionGesturesTransition() {
+        let gDownLeft = Gesture(.down, .left)
+        let json = #"{"systemFunctionGestures":{"volumeUp":["down","left"]}}"#
+        var settings = GestoSettings.decoded(from: Data(json.utf8))
+
+        let entries = settings.globalBindingEntries(defaults: defaults)
+        let entry = entries.first { $0.gesture == gDownLeft }
+        #expect(entry?.origin == .added)
+        #expect(entry?.reference == .system(.volumeUp))
+
+        // Override wins over legacy system function gesture
+        settings.setGlobalBinding(.builtIn(.redo), for: gDownLeft, defaults: defaults)
+        let overriddenEntries = settings.globalBindingEntries(defaults: defaults)
+        let overriddenEntry = overriddenEntries.first { $0.gesture == gDownLeft }
+        #expect(overriddenEntry?.origin == .added)
+        #expect(overriddenEntry?.reference == .builtIn(.redo))
+    }
+}

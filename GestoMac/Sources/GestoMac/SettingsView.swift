@@ -7,14 +7,14 @@ struct SettingsDependencies {
     let status: GestureStatusModel
     let settings: SettingsModel
     let launchAtLogin: LaunchAtLoginModel
-    /// Bindings shown in the gestures tab; the same map drives the hot path.
+    /// Default global bindings; the user's changes come from the settings.
     let actionMap: ActionMap
     let openAccessibilitySettings: @MainActor () -> Void
     /// Icons of the app menu tab. Shared with the menu panel, so both show the same images.
     let launcherIcons: LauncherIconCache
     /// Asks the user for an app in the app menu tab.
     let applicationPicker: any ApplicationPicker
-    /// Records the gesture of a system function in the gestures tab.
+    /// Records gestures in the gestures tab.
     let gestureCapture: GestureCaptureController
 }
 
@@ -67,7 +67,8 @@ struct SettingsView: View {
             AppMenuSettingsPane(
                 settings: dependencies.settings,
                 icons: dependencies.launcherIcons,
-                picker: dependencies.applicationPicker
+                picker: dependencies.applicationPicker,
+                defaults: dependencies.actionMap
             )
         case .permissions:
             PermissionsSettingsPane(

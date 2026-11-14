@@ -67,13 +67,29 @@ final class SettingsModel {
         store.update { $0.setLauncherApp(app, for: direction) }
     }
 
-    /// The own gestures of the system functions (issue #25). Reads the mirror, so SwiftUI tracks it.
-    var systemFunctionGestures: [SystemFunction: Gesture] { settings.systemFunctionGestures }
+    /// Global binding overrides (issue #72). Reads the mirror, so SwiftUI tracks it.
+    var globalBindingOverrides: [GestoGesture: BindingOverride] { settings.globalBindingOverrides }
 
-    /// Binds `function` to `gesture`, or unbinds it for `nil`. Writing persists and reaches the
-    /// profile switcher through `onChange`.
-    func setGesture(_ gesture: Gesture?, for function: SystemFunction) {
-        store.update { $0.setGesture(gesture, for: function) }
+    /// User-defined shortcuts (issue #72/#75). Reads the mirror, so SwiftUI tracks it.
+    var userShortcuts: [UserShortcut] { settings.userShortcuts }
+
+    /// Effective global bindings computed from defaults and overrides (issue #72).
+    func globalBindings(defaults: ActionMap) -> ActionBindings { settings.globalBindings(defaults: defaults) }
+
+    /// Binds `gesture` to `reference` globally, or removes it for `nil` (issue #72).
+    /// Writing persists and reaches the profile switcher through `onChange`.
+    func setGlobalBinding(_ reference: ActionReference?, for gesture: GestoGesture, defaults: ActionMap) {
+        store.update { $0.setGlobalBinding(reference, for: gesture, defaults: defaults) }
+    }
+
+    /// Drops the override of `gesture` (issue #72). Writing persists and reaches the profile switcher through `onChange`.
+    func resetGlobalBinding(for gesture: GestoGesture) {
+        store.update { $0.resetGlobalBinding(for: gesture) }
+    }
+
+    /// Drops all global overrides (issue #72). Writing persists and reaches the profile switcher through `onChange`.
+    func resetAllGlobalBindings() {
+        store.update { $0.resetAllGlobalBindings() }
     }
 
     private func storeDidChange(_ settings: GestoSettings) {
