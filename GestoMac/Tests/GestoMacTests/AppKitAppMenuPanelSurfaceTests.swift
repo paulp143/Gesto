@@ -47,7 +47,15 @@ struct AppKitAppMenuPanelSurfaceTests {
         #expect(panel.animationBehavior == .none)
         #expect(!panel.canBecomeKey)
         #expect(panel.frame.size == CGSize(width: 224, height: 224))
+        // On screen after `show`, gone after `hide`, above full-screen apps and on every Space.
+        #expect(panel.isVisible)
+        #expect(panel.level == .screenSaver)
+        #expect(panel.collectionBehavior.contains(.canJoinAllSpaces))
+        #expect(panel.collectionBehavior.contains(.fullScreenAuxiliary))
+        // The panel is centred on the ring centre, with the y flip against the primary screen.
+        let primaryHeight = NSScreen.screens.first?.frame.height ?? 0
         #expect(abs(panel.frame.midX - 600) <= 1)
+        #expect(abs(panel.frame.midY - (primaryHeight - 400)) <= 1)
         surface.hide()
         #expect(!panel.isVisible)
     }
@@ -106,11 +114,20 @@ struct AppKitAppMenuPanelSurfaceTests {
 
     @Test func centerWithoutAScreenIsTheAnchorAndOtherwiseOnTheScreen() {
         let result = AppKitAppMenuPanelSurface.center(for: center)
-        if NSScreen.screens.isEmpty {
+        #expect(result.timestamp == center.timestamp)
+        guard let primary = NSScreen.screens.first else {
             #expect(result == center)
-        } else {
-            #expect(result.timestamp == center.timestamp)
+            return
         }
+        // The whole ring lies inside the visible area of some screen (AppKit coordinates, y up).
+        let size = AppMenuPanelLayout.panelSize
+        let ring = CGRect(
+            x: result.x - size.width / 2,
+            y: primary.frame.height - result.y - size.height / 2,
+            width: size.width,
+            height: size.height
+        )
+        #expect(NSScreen.screens.contains { $0.visibleFrame.insetBy(dx: -1, dy: -1).contains(ring) })
     }
 
     @Test func aHighlightedIconGrowsAndTheOthersStay() {
