@@ -40,6 +40,7 @@ struct GlobalBindingsSettingsModelTests {
         f.model.newBindingAction = .system(.volumeUp)
         f.model.toggleRecording()
         #expect(f.model.isRecording)
+        #expect(f.model.recordingTarget == .newBinding)
         f.source.deliver(.gesture(Gesture(.up)))
         await settle()
         #expect(!f.model.isRecording)
