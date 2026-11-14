@@ -67,15 +67,6 @@ final class SettingsModel {
         store.update { $0.setLauncherApp(app, for: direction) }
     }
 
-    /// The own gestures of the system functions (issue #25). Reads the mirror, so SwiftUI tracks it.
-    var systemFunctionGestures: [SystemFunction: Gesture] { settings.systemFunctionGestures }
-
-    /// Binds `function` to `gesture`, or unbinds it for `nil`. Writing persists and reaches the
-    /// profile switcher through `onChange`.
-    func setGesture(_ gesture: Gesture?, for function: SystemFunction) {
-        store.update { $0.setGesture(gesture, for: function) }
-    }
-
     /// Global binding overrides (issue #72). Reads the mirror, so SwiftUI tracks it.
     var globalBindingOverrides: [GestoGesture: BindingOverride] { settings.globalBindingOverrides }
 
