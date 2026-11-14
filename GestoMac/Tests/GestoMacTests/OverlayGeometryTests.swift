@@ -143,4 +143,46 @@ struct OverlayGeometryTests {
     @Test func menuCenterWithoutScreensIsTheAnchor() {
         #expect(center(anchor(3, 4), screens: [], visible: []) == anchor(3, 4))
     }
+
+    // MARK: - menuCenter on stacked screens
+
+    /// Primary screen (AppKit y 0..1000) with a second screen above it (AppKit y 1000..2000).
+    private let stackedScreens = [CGRect(x: 0, y: 0, width: 1600, height: 1000), CGRect(x: 0, y: 1000, width: 1600, height: 1000)]
+
+    @Test func theFirstRowOfThePrimaryScreenStaysOnThePrimaryScreen() {
+        // CG y == 0 is the top row of the primary screen, not the screen above it.
+        let result = center(anchor(800, 0), screens: stackedScreens, visible: stackedScreens)
+        #expect(result.y == 112)
+    }
+
+    @Test func theLastRowOfTheScreenAboveStaysOnTheScreenAbove() {
+        // CG y == -1 is the bottom row of the upper screen (CG y -1000..0): it is clamped upwards, into that screen.
+        let result = center(anchor(800, -1), screens: stackedScreens, visible: stackedScreens)
+        #expect(result.y == -112)
+    }
+
+    @Test func aScreenBelowTheFirstRowBelongsToThatScreen() {
+        let below = [CGRect(x: 0, y: 0, width: 1600, height: 1000), CGRect(x: 0, y: -1000, width: 1600, height: 1000)]
+        // CG y == 1000 is the first row of the screen below the primary one.
+        let result = center(anchor(800, 1000), screens: below, visible: below)
+        #expect(result.y == 1000 + 112)
+    }
+
+    @Test func aFractionalAnchorGivesTheCentreOfTheFrameTheSurfaceDraws() {
+        let result = center(anchor(800.4, 500.6), screens: [screen], visible: [screenVisible])
+        let frame = OverlayGeometry.menuFrame(
+            size: ringSize,
+            centeredAt: OverlayGeometry.appKitPoint(anchor(800.4, 500.6), primaryScreenHeight: primaryHeight),
+            in: screenVisible
+        )
+        #expect(result.x == Double(frame.midX))
+        #expect(result.y == Double(primaryHeight - frame.midY))
+        // Idempotent: centring on the returned centre changes nothing.
+        #expect(center(result, screens: [screen], visible: [screenVisible]) == result)
+    }
+
+    @Test func anAnchorOutsideEveryScreenIsClampedToTheNearestOne() {
+        let result = center(anchor(5000, 500), screens: [screen], visible: [screenVisible])
+        #expect(result.x == 1600 - 112)
+    }
 }
