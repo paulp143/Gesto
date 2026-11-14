@@ -9,6 +9,7 @@ struct AppProfilesBundledTests {
     private struct Fixture {
         let storage: InMemorySettingsStorage
         let settings: SettingsModel
+        let source: FakeGestureCaptureSource
         let picker: FakeApplicationPicker
         let model: AppProfilesSettingsModel
     }
@@ -36,7 +37,8 @@ struct AppProfilesBundledTests {
         let storage = InMemorySettingsStorage(data: storageData)
         let settings = SettingsModel(store: SettingsStore(storage: storage))
         let controller = GestureCaptureController()
-        controller.attach(FakeGestureCaptureSource())
+        let source = FakeGestureCaptureSource()
+        controller.attach(source)
         let model = AppProfilesSettingsModel(
             settings: settings,
             defaults: .globalDefaults,
@@ -45,7 +47,7 @@ struct AppProfilesBundledTests {
             bundledProfiles: bundled,
             appName: { $0.lowercased() == "com.microsoft.vscode" ? "Visual Studio Code" : nil }
         )
-        return Fixture(storage: storage, settings: settings, picker: picker, model: model)
+        return Fixture(storage: storage, settings: settings, source: source, picker: picker, model: model)
     }
 
     @Test("selection of VS Code shows standard rows with titles and shortcuts")
@@ -179,5 +181,96 @@ struct AppProfilesBundledTests {
         item = f.model.profiles.first { $0.id == "com.microsoft.vscode" }
         #expect(item?.isEnabled == false)
         #expect(item?.hasChanges == true)
+    }
+
+    @Test("setSelectedProfileEnabled(false) updates isSelectedProfileEnabled, canEditSelectedProfile, drops pending gesture and persists")
+    func setSelectedProfileEnabledFalse() async {
+        let f = makeFixture(bundled: [vscodeProfile])
+        f.model.select("com.microsoft.vscode")
+        f.model.startAddingGesture()
+        f.source.deliver(.gesture(Gesture(.right)))
+        for _ in 0..<5 { await Task.yield() }
+        #expect(f.model.pendingGesture == Gesture(.right))
+
+        f.model.setSelectedProfileEnabled(false)
+        #expect(!f.model.isSelectedProfileEnabled)
+        #expect(!f.model.canEditSelectedProfile)
+        #expect(f.model.pendingGesture == nil)
+
+        // Persists to storage
+        let reloaded = SettingsStore(storage: f.storage).settings
+        let base = BundledProfileBase(vscodeProfile)
+        #expect(!reloaded.isBundledProfileEnabled(base))
+    }
+
+    @Test("setSelectedProfileEnabled is refused while recording")
+    func setSelectedProfileEnabledRefusedWhileRecording() {
+        let f = makeFixture(bundled: [vscodeProfile])
+        f.model.select("com.microsoft.vscode")
+        f.model.startAddingGesture()
+        #expect(f.model.isRecording)
+
+        f.model.setSelectedProfileEnabled(false)
+        #expect(f.model.isSelectedProfileEnabled)
+        #expect(f.model.isRecording)
+    }
+
+    @Test("canResetSelectedProfile is false initially, true after change or disabling")
+    func canResetSelectedProfileChanges() {
+        let f = makeFixture(bundled: [vscodeProfile])
+        f.model.select("com.microsoft.vscode")
+        #expect(!f.model.canResetSelectedProfile)
+
+        f.model.setAction(.builtIn(.undo), for: Gesture(.down, .up))
+        #expect(f.model.canResetSelectedProfile)
+
+        f.model.resetBinding(for: Gesture(.down, .up))
+        #expect(!f.model.canResetSelectedProfile)
+
+        f.model.setSelectedProfileEnabled(false)
+        #expect(f.model.canResetSelectedProfile)
+    }
+
+    @Test("resetSelectedProfileToFactory restores rows, enables profile, removes diff and cancels active recording")
+    func resetSelectedProfileToFactory() {
+        let f = makeFixture(bundled: [vscodeProfile])
+        f.model.select("com.microsoft.vscode")
+        f.model.setAction(.builtIn(.undo), for: Gesture(.down, .up))
+        f.model.setSelectedProfileEnabled(false)
+        #expect(!f.model.isSelectedProfileEnabled)
+        #expect(f.model.rows.first { $0.gesture == Gesture(.down, .up) }?.state == .changed)
+
+        // Start a recording on another profile or row
+        f.model.setSelectedProfileEnabled(true)
+        f.model.startAddingGesture()
+        #expect(f.model.isRecording)
+        let cancelBefore = f.source.cancelCount
+
+        f.model.resetSelectedProfileToFactory()
+        #expect(f.source.cancelCount == cancelBefore + 1)
+        #expect(!f.model.isRecording)
+        #expect(f.model.isSelectedProfileEnabled)
+        #expect(!f.model.canResetSelectedProfile)
+        #expect(f.model.rows.allSatisfy { $0.state == .standard })
+        let base = BundledProfileBase(vscodeProfile)
+        #expect(!f.settings.bundledProfileHasChanges(base))
+    }
+
+    @Test("user profile is unaffected by setSelectedProfileEnabled and resetSelectedProfileToFactory")
+    func userProfileUnaffectedByBundledMethods() {
+        let f = makeFixture(bundled: [vscodeProfile])
+        f.settings.addAppProfile(safari, reservedBundleIdentifiers: ["com.microsoft.vscode"])
+        f.model.select("com.apple.safari")
+
+        #expect(f.model.isSelectedProfileEnabled)
+        #expect(!f.model.canResetSelectedProfile)
+        #expect(f.model.canEditSelectedProfile)
+
+        f.model.setSelectedProfileEnabled(false)
+        #expect(f.model.isSelectedProfileEnabled)
+        #expect(f.model.canEditSelectedProfile)
+
+        f.model.resetSelectedProfileToFactory()
+        #expect(f.model.isSelectedProfileEnabled)
     }
 }

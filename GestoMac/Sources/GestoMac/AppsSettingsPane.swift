@@ -1,10 +1,10 @@
 import GestoCore
 import SwiftUI
 
-/// "Apps" tab (issue #73): the app profiles. The list on the left shows the bundled profiles
-/// (read-only until issue #74) and the user's profiles; the right side shows the selected profile's
-/// gestures with the same rows as the "Global" list. Layout only; state lives in
-/// `AppProfilesSettingsModel`. No animation, no timers.
+/// "Apps" tab (issue #73, #74): the app profiles. The list on the left shows the bundled profiles
+/// and the user's profiles; the right side shows the selected profile's gestures with the same
+/// rows as the "Global" list. Layout only; state lives in `AppProfilesSettingsModel`. No animation,
+/// no timers.
 struct AppsSettingsPane: View {
     let settings: SettingsModel
     /// Own cache: the menu's cache drops icons of apps that are not in a menu slot.
@@ -13,6 +13,7 @@ struct AppsSettingsPane: View {
     @State private var model: AppProfilesSettingsModel
     @State private var draftName = ""
     @State private var showingDeleteConfirmation = false
+    @State private var showingFactoryResetConfirmation = false
     @FocusState private var nameFocused: Bool
 
     init(
@@ -69,6 +70,17 @@ struct AppsSettingsPane: View {
             }
         } message: {
             Text(AppProfilesSettingsModel.deleteConfirmMessage(name: model.selectedProfile?.name ?? ""))
+        }
+        .confirmationDialog(
+            AppProfilesSettingsModel.factoryResetConfirmTitle(name: model.selectedProfile?.name ?? ""),
+            isPresented: $showingFactoryResetConfirmation,
+            titleVisibility: .visible
+        ) {
+            Button(AppProfilesSettingsModel.factoryResetConfirmButton, role: .destructive) {
+                model.resetSelectedProfileToFactory()
+            }
+        } message: {
+            Text(AppProfilesSettingsModel.factoryResetConfirmMessage)
         }
     }
 
@@ -176,32 +188,39 @@ struct AppsSettingsPane: View {
     private func bundledSections(_ profile: AppProfilesSettingsModel.ProfileItem) -> some View {
         Section {
             Text(profile.name)
+            Toggle(
+                AppProfilesSettingsModel.enabledToggle,
+                isOn: Binding(
+                    get: { model.isSelectedProfileEnabled },
+                    set: { model.setSelectedProfileEnabled($0) }
+                )
+            )
+            .disabled(model.isRecording)
+            if !model.isSelectedProfileEnabled {
+                Text(AppProfilesSettingsModel.disabledNote(name: profile.name))
+                    .foregroundStyle(.secondary)
+            }
         }
         Section {
-            ForEach(model.readOnlyRows) { row in
-                HStack(spacing: 10) {
-                    Text(row.gesture.description)
-                        .font(.body.weight(.semibold))
-                        .frame(minWidth: 36)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(.quaternary, in: RoundedRectangle(cornerRadius: 5))
-                        .accessibilityHidden(true)
-                    Text(row.actionTitle)
-                    Spacer()
-                    if let shortcutText = row.shortcutText {
-                        Text(shortcutText)
-                            .foregroundStyle(.secondary)
-                            .monospacedDigit()
-                    }
-                }
-                .accessibilityElement(children: .combine)
-                .accessibilityLabel(row.accessibilityLabel)
+            ForEach(model.rows) { row in
+                BindingRowView(row: row, model: model, settings: settings)
             }
+            .disabled(!model.canEditSelectedProfile)
+            newGestureRow
+                .disabled(!model.canEditSelectedProfile)
         } footer: {
-            Text(AppProfilesSettingsModel.bundledNote)
-                .font(.callout)
-                .foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 8) {
+                Text(AppProfilesSettingsModel.footer)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                Text(AppProfilesSettingsModel.bundledFooter)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                Button(AppProfilesSettingsModel.factoryResetButton) {
+                    showingFactoryResetConfirmation = true
+                }
+                .disabled(!model.canResetSelectedProfile || model.isRecording)
+            }
         }
     }
 
@@ -294,12 +313,22 @@ private struct ProfileListRow: View {
                     .lineLimit(1)
                     .truncationMode(.tail)
                 if item.isBundled {
-                    Text(AppProfilesSettingsModel.bundledCaption)
+                    Text(caption)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
             }
         }
         .accessibilityElement(children: .combine)
+    }
+
+    private var caption: String {
+        if !item.isEnabled {
+            return AppProfilesSettingsModel.bundledOffCaption
+        } else if item.hasChanges {
+            return AppProfilesSettingsModel.bundledChangedCaption
+        } else {
+            return AppProfilesSettingsModel.bundledCaption
+        }
     }
 }
