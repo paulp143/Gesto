@@ -16,6 +16,7 @@ Available now:
 - Global core actions: back, forward, undo, redo, close window, open settings, open app menu (each can be switched off individually)
 - App menu: ↓ opens a ring of up to eight app icons at the pointer; click an icon to start or activate that app. You choose the apps in the settings (see below)
 - Live feedback while drawing: a trail follows the pointer, and a small HUD at the bottom of the screen shows the recognized directions as arrows plus the bound action
+- System functions: volume, mute, brightness and Mission Control, each bound to a gesture you draw yourself in the settings (see below)
 - Menu-bar app with a settings window (General, Gestures, App menu, Permissions), launch at login, and a pause switch
 - Shortcuts resolved for the current keyboard layout (e.g. German QWERTZ)
 - App profiles as JSON files: the profile of the frontmost app adds or overrides gestures (VS Code and Finder so far, see below)
@@ -217,6 +218,33 @@ Open the settings (Gesto menu-bar icon) and go to the **App-Menü** tab. Every d
 - Problems are reported in the log, with bundle identifiers marked private. To read them: `log show --predicate 'subsystem == "com.paulp143.gesto" AND category == "menu"' --last 5m`.
 
 Clicks are matched against the same ring geometry (`AppMenuRing` in `GestoCore`) that the panel draws, and the eight sectors come from `MenuDirectionClassifier`: 45° each, clicks closer than 28 pt to the centre or farther than 112 pt hit nothing.
+
+## System functions
+
+Six system functions can be bound to gestures of your own: **volume up**, **volume down**, **mute**, **brightness up**, **brightness down** and **Mission Control**. They have no default gesture, so nothing changes until you bind one.
+
+### Binding a gesture
+
+Open the settings (Gesto menu-bar icon), go to the **Gesten** tab and find the section **Systemfunktionen**. Press **Aufnehmen** next to a function, then draw the gesture with the right mouse button (trackpad: two-finger click and drag). The directions Gesto recognizes are taken over and stored right away. **Abbrechen** (or Escape, while the settings window is in front) ends a recording, and **Entfernen** removes a gesture.
+
+- While Gesto waits for the stroke, the HUD shows "Aufnahme" and the stroke is not sent to any app and triggers no action. One right-click without a drag is swallowed too, with a hint.
+- A gesture that is already in use is **rejected** and nothing is changed: you get a hint like "← ist bereits belegt mit „Zurück“". This covers the default gestures (including ↓ for the app menu) and the gestures of the other system functions. Only an exact match counts: ←↑ and ← are different gestures.
+- A single direction (for example ↑) is a valid gesture. Up to eight directions are allowed.
+- Recording needs gestures to be running (not paused under "Allgemein") and the Accessibility permission. Otherwise the section says so.
+- App profiles win in their app: if a profile binds the same gesture (see "App profiles"), the profile's action runs there. The section says so under the list.
+- Your gestures are stored in Gesto's settings on your Mac. Nothing leaves the computer.
+
+### How each function is carried out
+
+Volume and brightness do not use the same mechanism, so they behave differently:
+
+| Function | How Gesto triggers it | Limits |
+|---|---|---|
+| Volume up, down, mute | Simulated media keys. macOS shows its own volume HUD. | Acts on the current output device. Devices without software volume (some HDMI and USB audio interfaces) show "not available". One step is 1/16. |
+| Brightness up, down | Simulated media keys. macOS shows its own brightness HUD. | Only the built-in display and Apple displays react. Third-party external monitors (DDC) do not change. One step is 1/16. |
+| Mission Control | Opens the Mission Control app (`/System/Applications/Mission Control.app`). | None. |
+
+Gesto cannot tell whether a media key had an effect, so it logs nothing about it. The simulated keys carry a marker that Gesto's own event tap ignores.
 
 ## Permissions
 
