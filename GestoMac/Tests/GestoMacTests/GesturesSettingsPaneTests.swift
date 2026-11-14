@@ -139,4 +139,22 @@ struct GesturesSettingsPaneTests {
         let size = layOutSize(pane)
         #expect(size.height > 0)
     }
+
+    @Test("lays out with own shortcuts in the list")
+    func laysOutWithUserShortcuts() {
+        let settings = makeSettings()
+        settings.addUserShortcut(
+            title: "Neu laden",
+            keys: KeyCombination(key: "r", modifiers: [.command, .shift])!,
+            id: "s1"
+        )
+        let pane = GesturesSettingsPane(settings: settings, actionMap: .globalDefaults, capture: GestureCaptureController())
+        #expect(layOutSize(pane).height > 0)
+    }
+
+    @Test("lays out with an empty own shortcut list")
+    func laysOutWithoutUserShortcuts() {
+        let pane = GesturesSettingsPane(settings: makeSettings(), actionMap: .globalDefaults, capture: GestureCaptureController())
+        #expect(layOutSize(pane).height > 0)
+    }
 }

@@ -67,7 +67,8 @@ struct SettingsView: View {
             GesturesSettingsPane(
                 settings: dependencies.settings,
                 actionMap: dependencies.actionMap,
-                capture: dependencies.gestureCapture
+                capture: dependencies.gestureCapture,
+                bundledBundleIdentifiers: dependencies.bundledProfiles().map(\.bundleIdentifier)
             )
         case .apps:
             AppsSettingsPane(
