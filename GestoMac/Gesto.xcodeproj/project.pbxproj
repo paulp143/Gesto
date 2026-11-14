@@ -161,6 +161,7 @@
 		F1C4E2118500432701219B32 /* AppKitAppMenuPanelSurfaceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5BF84C4673BA1BE1A643A125 /* AppKitAppMenuPanelSurfaceTests.swift */; };
 		F21A3A38149DA513A955A33D /* MacGestureEventTap.swift in Sources */ = {isa = PBXBuildFile; fileRef = C25BCA735B725FBD0B9BD89A /* MacGestureEventTap.swift */; };
 		F234858D299DC0611E053ECD /* StatusMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA42A1EAB54E551B0FE31213 /* StatusMenu.swift */; };
+		F41CB2EE4D53FB92E8CAB322 /* GeneralSettingsPaneTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCF55BBC5A648EEFD28E874B /* GeneralSettingsPaneTests.swift */; };
 		F422C6D9E3867252A5E9F627 /* SettingsTestDoubles.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2523D0EE6E0A9A3C52BA1A96 /* SettingsTestDoubles.swift */; };
 		F44BFE1897861E7D40ED0F62 /* AppKitHelpBarSurface.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF8ED97470D8EE3014D7C8CA /* AppKitHelpBarSurface.swift */; };
 		F481909D00FC63322C966BF1 /* LoginItemService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A70913356558CF6188E4AF54 /* LoginItemService.swift */; };
@@ -256,6 +257,7 @@
 		B9B60F1210781F93CCC952CA /* PermissionOnboardingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PermissionOnboardingTests.swift; sourceTree = "<group>"; };
 		BA2E1AF61DCB5BF06606031B /* HelpBarLayoutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HelpBarLayoutTests.swift; sourceTree = "<group>"; };
 		BC36E41ED245135B0C498027 /* SettingsWindowController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsWindowController.swift; sourceTree = "<group>"; };
+		BCF55BBC5A648EEFD28E874B /* GeneralSettingsPaneTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GeneralSettingsPaneTests.swift; sourceTree = "<group>"; };
 		BD2AB5F0DC276196DF97CBF3 /* MacGestureEventTapFeedbackTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacGestureEventTapFeedbackTests.swift; sourceTree = "<group>"; };
 		BD82C3AA7479066F57C9B83B /* LaunchAtLoginModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaunchAtLoginModel.swift; sourceTree = "<group>"; };
 		BEC54A3281C192EAE0C1A944 /* MacGestureEventTapRecordingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacGestureEventTapRecordingTests.swift; sourceTree = "<group>"; };
@@ -350,6 +352,7 @@
 				5AEE403C1584C086CAB2D12D /* FinderProfileBehaviorTests.swift */,
 				668833DCE61425B2E9ECEA9E /* FinderProfileTests.swift */,
 				F4DC6BD404C066526D6DF23C /* FixtureDirectoryWriterTests.swift */,
+				BCF55BBC5A648EEFD28E874B /* GeneralSettingsPaneTests.swift */,
 				107257F7541510B3BF14F8C8 /* GestureCaptureControllerTests.swift */,
 				10ABA3119E8BEAF2A64B562B /* GestureFeedbackControllerTests.swift */,
 				B5934E2200B2300422BDCBFB /* GestureOverviewTests.swift */,
@@ -630,6 +633,7 @@
 				3A2805F6FE5F6BCFDB0A0693 /* FixtureDirectoryWriter.swift in Sources */,
 				48D6F68B0EF112076D357FC5 /* FixtureDirectoryWriterTests.swift in Sources */,
 				0AF569F183EACF0989769A39 /* GeneralSettingsPane.swift in Sources */,
+				F41CB2EE4D53FB92E8CAB322 /* GeneralSettingsPaneTests.swift in Sources */,
 				597954155E610E17B2856CD0 /* GestureCaptureController.swift in Sources */,
 				907164F81F1A615622E9013B /* GestureCaptureControllerTests.swift in Sources */,
 				D8B0E9B66B8A592D2CCB87B7 /* GestureFeedbackController.swift in Sources */,
