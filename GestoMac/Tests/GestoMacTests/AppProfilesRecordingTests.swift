@@ -155,3 +155,90 @@ struct AppProfilesRecordingTests {
         #expect(f.settings.settings.appProfile(forBundleIdentifier: "com.apple.Safari")?.bindingOverrides.isEmpty == true)
     }
 }
+
+@MainActor
+@Suite("App profiles stale pending gesture")
+struct AppProfilesStalePendingTests {
+    private let safari = LauncherApp(bundleIdentifier: "com.apple.Safari", name: "Safari")!
+
+    private func settle() async {
+        for _ in 0..<5 { await Task.yield() }
+    }
+
+    @Test("starting a row recording drops a pending gesture")
+    func rowRecordingDropsPending() async {
+        let settings = SettingsModel(store: SettingsStore(storage: InMemorySettingsStorage()))
+        settings.addAppProfile(safari, reservedBundleIdentifiers: [])
+        settings.setAppProfileBinding(.builtIn(.undo), for: Gesture(.down, .up), bundleIdentifier: "com.apple.Safari")
+        let source = FakeGestureCaptureSource()
+        let controller = GestureCaptureController()
+        controller.attach(source)
+        let model = AppProfilesSettingsModel(
+            settings: settings, defaults: .globalDefaults, capture: controller,
+            picker: FakeApplicationPicker(), bundledProfiles: [], appName: { _ in nil }
+        )
+        model.select("com.apple.safari")
+        model.startAddingGesture()
+        source.deliver(.gesture(Gesture(.down)))
+        await settle()
+        #expect(model.pendingGesture == Gesture(.down))
+        model.toggleRecording(for: .row(Gesture(.down, .up)))
+        #expect(model.pendingGesture == nil)
+    }
+
+    @Test("a pending gesture that became occupied is refused at the action choice")
+    func occupiedPendingRefused() async {
+        let settings = SettingsModel(store: SettingsStore(storage: InMemorySettingsStorage()))
+        settings.addAppProfile(safari, reservedBundleIdentifiers: [])
+        let source = FakeGestureCaptureSource()
+        let controller = GestureCaptureController()
+        controller.attach(source)
+        let model = AppProfilesSettingsModel(
+            settings: settings, defaults: .globalDefaults, capture: controller,
+            picker: FakeApplicationPicker(), bundledProfiles: [], appName: { _ in nil }
+        )
+        model.select("com.apple.safari")
+        model.startAddingGesture()
+        source.deliver(.gesture(Gesture(.down)))
+        await settle()
+        // Another action takes the same gesture while it waits.
+        settings.setAppProfileBinding(.builtIn(.undo), for: Gesture(.down), bundleIdentifier: "com.apple.Safari")
+        model.choosePendingAction(.builtIn(.redo))
+        #expect(model.pendingGesture == nil)
+        #expect(model.hint?.isError == true)
+        #expect(settings.settings.appProfileReference(for: Gesture(.down), bundleIdentifier: "com.apple.Safari") == .builtIn(.undo))
+    }
+}
+
+@MainActor
+@Suite("App profiles late capture result")
+struct AppProfilesLateResultTests {
+    private let safari = LauncherApp(bundleIdentifier: "com.apple.Safari", name: "Safari")!
+
+    private func settle() async {
+        for _ in 0..<5 { await Task.yield() }
+    }
+
+    @Test("a result queued before a profile switch is ignored by the session guard")
+    func queuedResultIgnoredAfterSelect() async {
+        let settings = SettingsModel(store: SettingsStore(storage: InMemorySettingsStorage()))
+        settings.addAppProfile(safari, reservedBundleIdentifiers: [])
+        settings.addAppProfile(LauncherApp(bundleIdentifier: "com.apple.Mail", name: "Mail")!, reservedBundleIdentifiers: [])
+        let source = FakeGestureCaptureSource()
+        let controller = GestureCaptureController()
+        controller.attach(source)
+        let model = AppProfilesSettingsModel(
+            settings: settings, defaults: .globalDefaults, capture: controller,
+            picker: FakeApplicationPicker(), bundledProfiles: [], appName: { _ in nil }
+        )
+        model.select("com.apple.safari")
+        model.startAddingGesture()
+        // The stroke ends and its result is queued on the main actor; the user switches profile first.
+        source.deliver(.gesture(Gesture(.down)))
+        model.select("com.apple.mail")
+        await settle()
+        #expect(model.pendingGesture == nil)
+        #expect(settings.settings.appProfile(forBundleIdentifier: "com.apple.Mail")?.bindingOverrides.isEmpty == true)
+        #expect(settings.settings.appProfile(forBundleIdentifier: "com.apple.Safari")?.bindingOverrides.isEmpty == true)
+    }
+}

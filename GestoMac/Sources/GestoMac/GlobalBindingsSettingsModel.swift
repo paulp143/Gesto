@@ -99,6 +99,23 @@ final class GlobalBindingsSettingsModel {
         "\(gesture) löst „\(actionTitle)“ schon aus. Nichts wurde geändert."
     }
 
+    /// The hint for a refused or interrupted assignment; `nil` for `.accepted`. Shared by the global
+    /// list and the app profiles (issue #73), so both explain a refusal the same way.
+    static func refusalHint(_ assignment: GestureAssignment, target: Hint.Target) -> Hint? {
+        switch assignment {
+        case .accepted:
+            nil
+        case .noGesture:
+            Hint(target: target, text: noGestureHint, isError: true)
+        case .tooManyDirections:
+            Hint(target: target, text: tooManyHint, isError: true)
+        case .interrupted:
+            Hint(target: target, text: interruptedHint, isError: true)
+        case .conflict(let gesture, let existing):
+            Hint(target: target, text: conflictHint(gesture: gesture.description, actionTitle: ActionPresentation.title(for: existing)), isError: true)
+        }
+    }
+
     static func savedHint(gesture: String, actionTitle: String) -> String {
         "Gespeichert: \(gesture) für „\(actionTitle)“."
     }

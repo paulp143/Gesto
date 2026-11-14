@@ -75,7 +75,14 @@ struct AppsSettingsPane: View {
     // MARK: - List
 
     private var profileList: some View {
-        List(selection: Binding(get: { model.selectedID }, set: { model.select($0) })) {
+        List(selection: Binding(
+            get: { model.selectedID },
+            set: { newID in
+                // Write the name of the profile being left before the selection changes.
+                commitName()
+                model.select(newID)
+            }
+        )) {
             ForEach(model.profiles) { item in
                 ProfileListRow(item: item, icons: icons)
                     .tag(item.id)
