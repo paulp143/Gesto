@@ -1,0 +1,51 @@
+import Foundation
+
+/// Factory state of a bundled profile: the base its stored diff applies to (issue #74).
+/// Built once per load; never per gesture.
+public struct BundledProfileBase: Sendable, Equatable {
+    public let profile: ActionProfile
+    /// Default reference per gesture: `.custom(c)` → `.profileShortcut(title: c.title)`.
+    public let references: [Gesture: ActionReference]
+    /// The profile's shortcuts by title. On a repeated title the first gesture in hint order wins.
+    public let shortcuts: [String: CustomAction]
+    /// Distinct shortcut titles in hint order of their first gesture (action picker).
+    public let shortcutTitles: [String]
+    public var bundleIdentifier: String { profile.bundleIdentifier }
+    /// Lowercased bundle identifier.
+    public var key: String { profile.bundleIdentifier.lowercased() }
+
+    public init(_ profile: ActionProfile) {
+        self.profile = profile
+        let sortedGestures = profile.bindings.actions.keys.sorted { Gesture.precedesInHints($0, $1) }
+        var refs: [Gesture: ActionReference] = [:]
+        var scs: [String: CustomAction] = [:]
+        var titles: [String] = []
+
+        for gesture in sortedGestures {
+            guard let action = profile.bindings.action(for: gesture) else { continue }
+            refs[gesture] = Self.reference(for: action)
+            if case .custom(let custom) = action {
+                if scs[custom.title] == nil {
+                    scs[custom.title] = custom
+                    titles.append(custom.title)
+                }
+            }
+        }
+
+        self.references = refs
+        self.shortcuts = scs
+        self.shortcutTitles = titles
+    }
+
+    /// `.builtIn(a)` → `.builtIn(a)`, `.system(f)` → `.system(f)`, `.custom(c)` → `.profileShortcut(title: c.title)`.
+    public static func reference(for action: BoundAction) -> ActionReference {
+        switch action {
+        case .builtIn(let a):
+            return .builtIn(a)
+        case .system(let f):
+            return .system(f)
+        case .custom(let c):
+            return .profileShortcut(title: c.title)
+        }
+    }
+}
