@@ -86,4 +86,44 @@ struct ActionResolverTests {
         #expect(!enabled.resolve(Gesture(.up)).opensMenu)
         #expect(!enabled.resolve(Gesture(.up, .left)).opensMenu)
     }
+
+    // MARK: - The app menu gesture (↓)
+
+    private var reload: CustomAction {
+        CustomAction(title: "Reload Window", keys: KeyCombination(key: "r", modifiers: [.control, .option, .command])!)
+    }
+
+    @Test func downOpensTheMenuByDefault() {
+        let resolver = ActionResolver(map: .globalDefaults)
+        #expect(resolver.resolve(Gesture(.down)).opensMenu)
+    }
+
+    @Test func aProfileBindingOfDownReplacesTheMenu() {
+        let bindings = ActionBindings(.globalDefaults).overlaid(with: ActionBindings([Gesture(.down): .custom(reload)]))
+        let resolution = ActionResolver(bindings: bindings).resolve(Gesture(.down))
+        #expect(resolution == .enabled(.custom(reload)))
+        #expect(!resolution.opensMenu)
+        #expect(resolution.actionToPerform == .custom(reload))
+    }
+
+    @Test func aProfileBindingOfDownBeatsASwitchedOffMenu() {
+        let bindings = ActionBindings(.globalDefaults).overlaid(with: ActionBindings([Gesture(.down): .custom(reload)]))
+        let resolver = ActionResolver(bindings: bindings, disabledActions: [.openAppMenu])
+        #expect(resolver.resolve(Gesture(.down)) == .enabled(.custom(reload)))
+        #expect(!resolver.resolve(Gesture(.down)).opensMenu)
+    }
+
+    @Test func switchingTheMenuOffStopsItFromOpening() {
+        let resolver = ActionResolver(map: .globalDefaults, disabledActions: [.openAppMenu])
+        let resolution = resolver.resolve(Gesture(.down))
+        #expect(resolution == .disabled(.openAppMenu))
+        #expect(!resolution.opensMenu)
+        #expect(resolution.actionToPerform == nil)
+    }
+
+    @Test func aBindingOfOtherGesturesToTheMenuActionOnlyOpensItWhenEnabled() {
+        let bindings = ActionBindings([Gesture(.up): .builtIn(.openAppMenu)])
+        #expect(ActionResolver(bindings: bindings).resolve(Gesture(.up)).opensMenu)
+        #expect(!ActionResolver(bindings: bindings, disabledActions: [.openAppMenu]).resolve(Gesture(.up)).opensMenu)
+    }
 }
