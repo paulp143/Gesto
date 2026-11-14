@@ -45,18 +45,25 @@ public struct GestoSettings: Codable, Sendable, Equatable {
     /// value takes the default, an out-of-range value is clamped.
     public var helpBarDurationSeconds: Int
 
+    /// `true`: the help bar appears whenever another app is activated (issue #29). `false`: it
+    /// appears only on manual request. Default: `true`. A missing, `null` or non-boolean value
+    /// takes the default.
+    public var showsHelpBarOnActivation: Bool
+
     public init(
         gesturesEnabled: Bool = true,
         disabledActions: Set<GestureAction> = [],
         launcherApps: MenuSlots<LauncherApp> = .empty,
         systemFunctionGestures: [SystemFunction: Gesture] = [:],
-        helpBarDurationSeconds: Int = GestoSettings.defaultHelpBarDurationSeconds
+        helpBarDurationSeconds: Int = GestoSettings.defaultHelpBarDurationSeconds,
+        showsHelpBarOnActivation: Bool = true
     ) {
         self.gesturesEnabled = gesturesEnabled
         self.disabledActions = disabledActions
         self.launcherApps = launcherApps
         self.systemFunctionGestures = systemFunctionGestures.filter { !$0.value.isEmpty }
         self.helpBarDurationSeconds = Self.clampedHelpBarDuration(helpBarDurationSeconds)
+        self.showsHelpBarOnActivation = showsHelpBarOnActivation
     }
 
     /// Sets the help bar duration, clamped to `helpBarDurationRange`.
@@ -102,6 +109,7 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         case launcherApps
         case systemFunctionGestures
         case helpBarDurationSeconds
+        case showsHelpBarOnActivation
     }
 
     public init(from decoder: any Decoder) throws {
@@ -143,6 +151,8 @@ public struct GestoSettings: Codable, Sendable, Equatable {
             .flatMap { $0 }
             .map(Self.clampedHelpBarDuration)
             ?? defaults.helpBarDurationSeconds
+        showsHelpBarOnActivation = (try? container.decodeIfPresent(Bool.self, forKey: .showsHelpBarOnActivation))
+            ?? defaults.showsHelpBarOnActivation
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -151,6 +161,7 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         // Sorted, because `Set` order is not deterministic.
         try container.encode(disabledActions.map(\.rawValue).sorted(), forKey: .disabledActions)
         try container.encode(helpBarDurationSeconds, forKey: .helpBarDurationSeconds)
+        try container.encode(showsHelpBarOnActivation, forKey: .showsHelpBarOnActivation)
         var apps: [String: LauncherApp] = [:]
         for direction in MenuDirection.allCases {
             if let app = launcherApps[direction] { apps[direction.rawValue] = app }
