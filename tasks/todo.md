@@ -4,7 +4,7 @@ Branch `feat/25-system-functions` (neu von `origin/feat/21-app-menu`), PR nach `
 
 - [x] Task S1: `SystemFunction`
 - [x] Task S2: `BoundAction.system` und Mac-Switches
-- [ ] Task S3: `GestureCapture`
+- [x] Task S3: `GestureCapture`
 - [ ] Task S4: Globale Belegung und Konfliktprüfung
 - [ ] Task S5: Katalog und Switcher neu aufbauen
 - [ ] Task S6: Einstellungsfeld `systemFunctionGestures`
