@@ -142,4 +142,42 @@ struct StoredAppProfileTests {
         #expect(settings.helpBarDurationSeconds == 7)
         #expect(settings.gesturesEnabled == false)
     }
+
+    @Test("isEnabled defaults to true")
+    func isEnabledDefaultsToTrue() {
+        let p = StoredAppProfile(bundleIdentifier: "com.a", name: "A")!
+        #expect(p.isEnabled == true)
+    }
+
+    @Test("isEnabled: false survives round trip")
+    func isEnabledFalseRoundTrip() throws {
+        let p = StoredAppProfile(bundleIdentifier: "com.a", name: "A", isEnabled: false)!
+        let settings = GestoSettings(appProfiles: [p])
+        let data = try settings.encodedData()
+        let decoded = GestoSettings.decoded(from: data)
+        #expect(decoded.appProfiles.first?.isEnabled == false)
+    }
+
+    @Test("encoded JSON omits isEnabled when true, and includes isEnabled: false when false")
+    func encodedJSONIncludesIsEnabledFalseOnly() throws {
+        let trueSettings = GestoSettings(appProfiles: [StoredAppProfile(bundleIdentifier: "com.a", name: "A", isEnabled: true)!])
+        let trueJSON = String(decoding: try trueSettings.encodedData(), as: UTF8.self)
+        #expect(!trueJSON.contains("isEnabled"))
+
+        let falseSettings = GestoSettings(appProfiles: [StoredAppProfile(bundleIdentifier: "com.a", name: "A", isEnabled: false)!])
+        let falseJSON = String(decoding: try falseSettings.encodedData(), as: UTF8.self)
+        #expect(falseJSON.contains(#""isEnabled":false"#))
+    }
+
+    @Test("isEnabled falls back to true for missing, null or non-bool values")
+    func isEnabledFallback() {
+        let missing = decode(#"{"appProfiles":[{"bundleIdentifier":"com.a","name":"A"}]}"#)
+        #expect(missing.appProfiles.first?.isEnabled == true)
+
+        let nullValue = decode(#"{"appProfiles":[{"bundleIdentifier":"com.a","name":"A","isEnabled":null}]}"#)
+        #expect(nullValue.appProfiles.first?.isEnabled == true)
+
+        let stringValue = decode(#"{"appProfiles":[{"bundleIdentifier":"com.a","name":"A","isEnabled":"no"}]}"#)
+        #expect(stringValue.appProfiles.first?.isEnabled == true)
+    }
 }
