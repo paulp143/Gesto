@@ -89,4 +89,26 @@ struct AppKitHelpBarSurfaceTests {
         }
         surface.hide()
     }
+
+    @Test("show sizes labels to fit their cell padding without truncation")
+    func showSizesLabelsToFitWithoutTruncation() {
+        guard !NSScreen.screens.isEmpty else { return }
+        let surface = AppKitHelpBarSurface()
+        surface.show(["↓↑ Lautstärke erhöhen", "↑← Rückgängig"])
+        let unconstrained = CGSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
+        let neededWidth = surface.entryLabels[0].sizeThatFits(unconstrained).width
+        #expect(surface.entryLabels[0].frame.width >= neededWidth)
+        surface.hide()
+    }
+
+    @Test("show ignores lines beyond the twelve label slots")
+    func showIgnoresLinesBeyondMaximumEntries() {
+        let surface = AppKitHelpBarSurface()
+        surface.show(Array(repeating: "↑ Test", count: 15))
+        if !NSScreen.screens.isEmpty {
+            #expect(surface.entryLabels.count == 12)
+            #expect(surface.entryLabels.allSatisfy { !$0.isHidden })
+        }
+        surface.hide()
+    }
 }

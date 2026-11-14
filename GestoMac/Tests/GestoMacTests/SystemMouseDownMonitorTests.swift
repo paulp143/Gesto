@@ -118,8 +118,8 @@ struct SystemMouseDownMonitorTests {
         }
         monitor.process(type: .leftMouseDown)
         #expect(fake.removes == 0)
-        await Task.yield()
-        await Task.yield()
+        // Drain the MainActor task queued inside stop() deterministically.
+        await Task { @MainActor in }.value
         #expect(fake.removes == 1)
     }
 
@@ -133,8 +133,7 @@ struct SystemMouseDownMonitorTests {
         }
         monitor.process(type: .leftMouseDown)
         #expect(fake.removes == 0)
-        await Task.yield()
-        await Task.yield()
+        await Task { @MainActor in }.value
         #expect(fake.removes == 0)
         #expect(fake.installs == 1)
     }

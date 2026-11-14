@@ -25,16 +25,20 @@ final class AppKitHelpBarSurface: HelpBarSurface {
 
         let panel = self.panel ?? makePanel()
 
+        let visibleLines = lines.prefix(entryLabels.count)
         for i in entryLabels.indices {
-            if i < lines.count {
-                entryLabels[i].stringValue = lines[i]
+            if i < visibleLines.count {
+                entryLabels[i].stringValue = visibleLines[i]
                 entryLabels[i].isHidden = false
             } else {
                 entryLabels[i].isHidden = true
             }
         }
 
-        let entrySizes = lines.indices.map { entryLabels[$0].intrinsicContentSize }
+        // sizeThatFits includes NSTextFieldCell's horizontal padding; intrinsicContentSize omits it
+        // and would make the label frame ~4 pt too narrow, causing tail truncation ("…").
+        let unconstrained = CGSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
+        let entrySizes = visibleLines.indices.map { entryLabels[$0].sizeThatFits(unconstrained) }
         let layout = HelpBarLayout.make(
             entrySizes: entrySizes,
             paddingX: Self.paddingX,
