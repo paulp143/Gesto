@@ -200,3 +200,25 @@ struct AppProfileBindingsTests {
         #expect(s.appProfile(forBundleIdentifier: "com.apple.Safari")?.bindingOverrides == [Gesture(.up): .bound(.userShortcut(id: "reload"))])
     }
 }
+
+@Suite("Dangling profile shortcuts")
+struct DanglingProfileShortcutTests {
+    @Test("an unresolvable shortcut blocks the global gesture in that app")
+    func danglingBlocksGlobal() {
+        let s = GestoSettings(
+            globalBindingOverrides: [:],
+            appProfiles: [
+                StoredAppProfile(bundleIdentifier: "com.apple.Safari", name: "Safari", bindingOverrides: [
+                    Gesture(.left): .bound(.userShortcut(id: "gone")),
+                ])!,
+            ]
+        )
+        let catalog = ProfileCatalog(
+            global: ActionBindings(.globalDefaults),
+            bundled: [],
+            user: s.appProfileActionProfiles()
+        )
+        #expect(catalog.bindings(forBundleIdentifier: "com.apple.Safari").action(for: Gesture(.left)) == nil)
+        #expect(catalog.bindings(forBundleIdentifier: "com.apple.Mail").action(for: Gesture(.left)) == .builtIn(.back))
+    }
+}
