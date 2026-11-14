@@ -116,6 +116,7 @@ struct BindingRowView<Model: BindingListModel>: View {
                     Text(shortcutText)
                         .foregroundStyle(.secondary)
                         .monospacedDigit()
+                        .fixedSize()
                 }
 
                 if row.isRecordable {
