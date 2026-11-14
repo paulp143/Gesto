@@ -105,4 +105,36 @@ struct AppKitAppMenuPanelSurfaceTests {
             #expect(result.timestamp == center.timestamp)
         }
     }
+
+    @Test func aHighlightedIconGrowsAndTheOthersStay() {
+        let surface = AppKitAppMenuPanelSurface(icons: cache())
+        surface.show(MenuSlots([.up: safari, .right: mail]), at: center)
+        surface.setHighlight(.up)
+        #expect(surface.iconViews[MenuDirection.up.slotIndex].frame == AppMenuPanelLayout.iconFrame(for: .up, highlighted: true))
+        #expect(surface.iconViews[MenuDirection.right.slotIndex].frame == AppMenuPanelLayout.iconFrame(for: .right))
+        surface.setHighlight(.right)
+        #expect(surface.iconViews[MenuDirection.up.slotIndex].frame == AppMenuPanelLayout.iconFrame(for: .up))
+        #expect(surface.iconViews[MenuDirection.right.slotIndex].frame == AppMenuPanelLayout.iconFrame(for: .right, highlighted: true))
+        surface.setHighlight(nil)
+        #expect(surface.iconViews[MenuDirection.right.slotIndex].frame == AppMenuPanelLayout.iconFrame(for: .right))
+        surface.hide()
+    }
+
+    @Test func hidingAndShowingAgainRestoresNormalSize() {
+        let surface = AppKitAppMenuPanelSurface(icons: cache())
+        let apps = MenuSlots([.up: safari])
+        surface.show(apps, at: center)
+        surface.setHighlight(.up)
+        surface.hide()
+        surface.show(apps, at: center)
+        #expect(surface.iconViews[MenuDirection.up.slotIndex].frame == AppMenuPanelLayout.iconFrame(for: .up))
+        surface.hide()
+    }
+
+    @Test func highlightingWhileIdleIsSafe() {
+        let surface = AppKitAppMenuPanelSurface(icons: cache())
+        surface.setHighlight(.up)
+        surface.setHighlight(nil)
+        #expect(surface.panel == nil)
+    }
 }

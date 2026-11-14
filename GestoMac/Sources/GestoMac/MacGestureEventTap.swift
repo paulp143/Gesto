@@ -222,6 +222,12 @@ final class MacGestureEventTap: GestureInputSource {
         syncMenuTap()
     }
 
+    /// Routes a pointer move through the menu for the hover highlight. Moves are never swallowed.
+    func processHover(at point: GesturePoint) {
+        guard menu.isOpen else { return }
+        presentMenu(menu.hover(at: point))
+    }
+
     /// `true` while the menu panel is open.
     var isMenuOpen: Bool { menu.isOpen }
 
@@ -308,7 +314,7 @@ final class MacGestureEventTap: GestureInputSource {
 
     /// Called from the auxiliary tap's callback with plain values taken from the event. `true`
     /// means the event must be swallowed.
-    fileprivate func processMenuTapEvent(
+    func processMenuTapEvent(
         type: CGEventType,
         keyCode: Int64,
         flags: CGEventFlags,
@@ -318,6 +324,10 @@ final class MacGestureEventTap: GestureInputSource {
         isInMenuTapCallback = true
         defer { isInMenuTapCallback = false }
         switch type {
+        case .mouseMoved:
+            let seconds = Double(timestamp) * CGEventBridge.secondsPerTick
+            processHover(at: GesturePoint(x: Double(location.x), y: Double(location.y), timestamp: seconds))
+            return false
         case .keyDown, .keyUp:
             guard let isDown = CGEventBridge.cancelKeyPhase(type: type, keyCode: keyCode, flags: flags) else {
                 return false

@@ -203,7 +203,7 @@ No setup is needed: all three are Finder's default shortcuts. The gestures act o
 
 ## App menu
 
-Draw **↓** (down) to open the menu at the pointer. It shows up to eight app icons on a ring, one per direction (↑ ↗ → ↘ ↓ ↙ ← ↖). **Click an icon** with the left mouse button to start that app, or to bring it to the front if it is already running. Clicking an empty slot, the middle of the ring or anywhere outside it only closes the menu.
+Draw **↓** (down) to open the menu at the pointer. It shows up to eight app icons on a ring, one per direction (↑ ↗ → ↘ ↓ ↙ ← ↖). The icon under the pointer grows by 30 %. **Click an icon** with the left mouse button to start that app, or to bring it to the front if it is already running. Clicking an empty slot, the middle of the ring or anywhere outside it only closes the menu.
 
 The menu also closes when you press **Escape**, click with another mouse button (including a right-click), or switch to another app. Escape and the closing click are swallowed while the menu is open, so the app below never sees them. Escape together with ⌘, ⌥ or ⌃ (for example ⌥⌘⎋, Force Quit) always passes through. Near a screen edge the ring is moved so that it stays fully on screen.
 
@@ -213,7 +213,7 @@ Open the settings (Gesto menu-bar icon) and go to the **App-Menü** tab. Every d
 
 - Gesto stores only the bundle identifier and the name of each app, in its settings on your Mac. It resolves the app by its bundle identifier when you click, so an app that was moved or updated still starts.
 - An app that is no longer installed is shown dimmed ("nicht gefunden"). Clicking it logs a warning and plays the system beep.
-- The icons are loaded when you change the apps and when Gesto starts, never while you move the mouse. The ring has no hover highlight, so Gesto does not need to watch mouse movement.
+- The icons are loaded when you change the apps and when Gesto starts, never while you move the mouse. While the menu is open, Gesto also receives pointer moves for the hover enlargement (one cheap hit-test per move, redrawn only when the icon under the pointer changes). When the menu is closed Gesto sees no mouse movement at all.
 - Problems are reported in the log, with bundle identifiers marked private. To read them: `log show --predicate 'subsystem == "com.paulp143.gesto" AND category == "menu"' --last 5m`.
 
 Clicks are matched against the same ring geometry (`AppMenuRing` in `GestoCore`) that the panel draws, and the eight sectors come from `MenuDirectionClassifier`: 45° each, clicks closer than 28 pt to the centre or farther than 112 pt hit nothing.
