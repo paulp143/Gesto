@@ -67,6 +67,8 @@ private struct GlobalBindingRowView: View {
     let model: GlobalBindingsSettingsModel
     @Bindable var settings: SettingsModel
 
+    private var isRecordingThisRow: Bool { model.recordingTarget == .row(row.gesture) }
+
     var body: some View {
         if row.state == .removed {
             removedRowView
@@ -157,6 +159,24 @@ private struct GlobalBindingRowView: View {
                         .monospacedDigit()
                 }
 
+                if row.isRecordable {
+                    if isRecordingThisRow {
+                        Button(GlobalBindingsSettingsModel.cancelButton) {
+                            model.toggleRecording(for: .row(row.gesture))
+                        }
+                        .controlSize(.small)
+                        .keyboardShortcut(.cancelAction)
+                        .accessibilityLabel(GlobalBindingsSettingsModel.cancelRecordingAccessibilityLabel)
+                    } else {
+                        Button(GlobalBindingsSettingsModel.recordButton) {
+                            model.toggleRecording(for: .row(row.gesture))
+                        }
+                        .controlSize(.small)
+                        .disabled(model.isRecording)
+                        .accessibilityLabel(GlobalBindingsSettingsModel.recordAccessibilityLabel(gesture: row.gesture))
+                    }
+                }
+
                 if let action = row.switchableAction {
                     Toggle("", isOn: $settings[isActionEnabled: action])
                         .toggleStyle(.switch)
@@ -184,6 +204,12 @@ private struct GlobalBindingRowView: View {
             .accessibilityElement(children: .contain)
             .accessibilityLabel(row.accessibilityLabel)
 
+            if isRecordingThisRow {
+                Text(GlobalBindingsSettingsModel.recordingHint)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+
             if let hint = model.hint, hint.target == .row(row.gesture) {
                 Text(hint.text)
                     .font(.caption)
@@ -195,6 +221,8 @@ private struct GlobalBindingRowView: View {
 
 private struct NewBindingRowView: View {
     @Bindable var model: GlobalBindingsSettingsModel
+
+    private var isRecordingNewBinding: Bool { model.recordingTarget == .newBinding }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -219,7 +247,7 @@ private struct NewBindingRowView: View {
 
                 Spacer()
 
-                if model.isRecording {
+                if isRecordingNewBinding {
                     Button(GlobalBindingsSettingsModel.cancelButton) {
                         model.toggleRecording()
                     }
@@ -228,10 +256,11 @@ private struct NewBindingRowView: View {
                     Button(GlobalBindingsSettingsModel.recordButton) {
                         model.toggleRecording()
                     }
+                    .disabled(model.isRecording && !isRecordingNewBinding)
                 }
             }
 
-            if model.isRecording {
+            if isRecordingNewBinding {
                 Text(GlobalBindingsSettingsModel.recordingHint)
                     .font(.caption)
                     .foregroundStyle(.secondary)
