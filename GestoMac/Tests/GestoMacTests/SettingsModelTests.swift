@@ -341,4 +341,50 @@ struct SettingsDispatcherWiringTests {
         #expect(model.globalBindings(defaults: defaults).actions[gLeft] == .builtIn(.back))
         #expect(recorder.values.count == 1)
     }
+
+    // MARK: - Global binding move (issue #71)
+
+    @Test("moveGlobalBinding persists, mirrors, and fires onChange once; survives restart")
+    func moveGlobalBindingPersistsAndFiresOnChange() {
+        let storage = InMemorySettingsStorage()
+        let model = SettingsModel(store: SettingsStore(storage: storage))
+        let defaults = ActionMap.globalDefaults
+        let gLeft = Gesture(.left)
+        let gLeftDown = Gesture(.left, .down)
+
+        let recorder = ModelChangeRecorder()
+        model.onChange = { recorder.values.append($0) }
+
+        model.moveGlobalBinding(from: gLeft, to: gLeftDown, defaults: defaults)
+
+        #expect(recorder.values.count == 1)
+        #expect(model.globalBindingOverrides == [gLeft: .removed, gLeftDown: .bound(.builtIn(.back))])
+        #expect(model.globalBindings(defaults: defaults).action(for: gLeftDown) == .builtIn(.back))
+        #expect(model.globalBindings(defaults: defaults).action(for: gLeft) == nil)
+
+        // Restart survival: new SettingsStore + SettingsModel reads the state
+        let restartedStore = SettingsStore(storage: storage)
+        let restartedModel = SettingsModel(store: restartedStore)
+        #expect(restartedModel.globalBindingOverrides == [gLeft: .removed, gLeftDown: .bound(.builtIn(.back))])
+        #expect(restartedModel.globalBindings(defaults: defaults).action(for: gLeftDown) == .builtIn(.back))
+    }
+
+    @Test("moveGlobalBinding refused by core fires no onChange and leaves mirror unchanged")
+    func moveGlobalBindingRefusedChangesNothing() {
+        let storage = InMemorySettingsStorage()
+        let model = SettingsModel(store: SettingsStore(storage: storage))
+        let defaults = ActionMap.globalDefaults
+        let gLeft = Gesture(.left)
+        let gRight = Gesture(.right)
+
+        let beforeSettings = model.settings
+        let recorder = ModelChangeRecorder()
+        model.onChange = { recorder.values.append($0) }
+
+        model.moveGlobalBinding(from: gLeft, to: gRight, defaults: defaults)
+
+        #expect(recorder.values.isEmpty)
+        #expect(model.settings == beforeSettings)
+        #expect(GestoSettings.decoded(from: storage.data) == beforeSettings)
+    }
 }
