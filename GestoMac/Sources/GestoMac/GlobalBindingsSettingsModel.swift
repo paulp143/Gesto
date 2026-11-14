@@ -227,7 +227,11 @@ final class GlobalBindingsSettingsModel {
         }
     }
 
-    var choiceGroups: [ChoiceGroup] {
+    var choiceGroups: [ChoiceGroup] { Self.choiceGroups(userShortcuts: settings.userShortcuts) }
+
+    /// The action picker's choices: built-in actions, app menu, system functions and the given user
+    /// shortcuts. Shared with the app profiles (issue #73).
+    static func choiceGroups(userShortcuts: [UserShortcut]) -> [ChoiceGroup] {
         var groups: [ChoiceGroup] = []
 
         // 1. Actions (built-in without openAppMenu)
@@ -249,8 +253,8 @@ final class GlobalBindingsSettingsModel {
         groups.append(ChoiceGroup(id: "system", title: Self.groupSystem, choices: systemChoices))
 
         // 4. User shortcuts (if any)
-        if !settings.userShortcuts.isEmpty {
-            let shortcutChoices = settings.userShortcuts.map {
+        if !userShortcuts.isEmpty {
+            let shortcutChoices = userShortcuts.map {
                 Choice(reference: .userShortcut(id: $0.id), title: $0.title)
             }
             groups.append(ChoiceGroup(id: "userShortcuts", title: Self.groupUserShortcuts, choices: shortcutChoices))
