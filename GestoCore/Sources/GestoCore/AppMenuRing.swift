@@ -9,6 +9,9 @@ public struct AppMenuRing: Sendable, Equatable {
     /// lies inside its 45° sector, so any click on an icon selects that icon.
     public static let standard = AppMenuRing(iconSize: 44, iconRadius: 80, innerRadius: 28, outerRadius: 112)
 
+    /// Factor by which the icon under the pointer grows.
+    public static let highlightScale = 1.3
+
     /// Icon edge length.
     public let iconSize: Double
     /// Distance from the ring centre to an icon centre.
