@@ -1,509 +1,349 @@
-# Plan: Issue #27 – Mögliche nächste Gesten in der Anzeige am unteren Rand
+# Plan: Issue #29 – Hilfeleiste bei App-Aktivierung einblenden
+
+> **Status:** Aktiv. Plan für /build (Tasks 1–7). #28-Plan liegt in `tasks/archive/28-help-bar-overlay-plan.md`.
 
 ## Ziel
 
-Während des Zeichnens zeigt die Anzeige am unteren Bildschirmrand wie bisher die Pfeile und den Aktionsnamen (z. B. `→ · Vorwärts`). **Zusätzlich** stehen darunter bis zu **drei mögliche nächste Gesten** mit ihrer Aktion. Das sind die Gesten der gerade wirksamen Belegung (aktives App-Profil über den globalen Gesten samt Systemfunktionen), die mit den bisher gezeichneten Richtungen beginnen und länger sind. Ausgewählt wird nicht nach Häufigkeit, sondern nach Nähe: kürzeste Fortsetzung zuerst.
+Bei jeder App-Aktivierung (⌘Tab, Dock, Klick, App-Menü-Starter) erscheint die Hilfeleiste aus #28 mit den Gesten der neuen App. Auslöser ist `NSWorkspace.didActivateApplicationNotification`, kein Timer und keine Abfrageschleife. Nur solange Gesten laufen (`GestureInputStatus.running`). Abschaltbar im Tab „Allgemein“, Standard an.
 
-Beispiel VS Code, nach `→`:
+## Abhängigkeit
 
-```
-      → · Go Forward
-  →↑ Duplicate Workspace
-  →↓ Run in Terminal
-```
+Setzt #28 Tasks 3–9 voraus (`HelpBarController`, `AppDelegate.helpBar`, `AppDelegate.showHelpBar(for:)`, Hilfeleisten-Section in `GeneralSettingsPane`, `GeneralSettingsPaneTests.swift`, Debug-Menüpunkt). Spezifikation dazu: `tasks/plan.md` (Task 9 ab Zeile ~522). Tasks 2–4 hier hängen nicht von #28-Code ab, laufen aber erst nach Task 0, damit keine Konflikte mit offenen #28-Änderungen entstehen (`GestoSettingsTests.swift` ist aktuell im #28-Branch uncommitted geändert).
 
-Beispiel global, nach `↑`:
+## Nutzerentscheidungen (2026-11-14)
 
-```
-         ↑
-  ↑↓ Einstellungen öffnen
-  ↑← Rückgängig
-  ↑→ Wiederholen
-```
+| Punkt | Entscheidung |
+|---|---|
+| Auslöser | Jede App-Aktivierung, nicht nur durch Gesto |
+| Häufigkeit | Bei jeder Aktivierung, keine Deduplizierung |
+| Schalter | Toggle „Hilfeleiste beim App-Wechsel zeigen“ in „Allgemein“, Standard an |
+| „Gesto-Gestenmodus“ | = Status `.running`. Pausiert, keine Berechtigung, nicht verfügbar → keine Leiste |
 
-Akzeptanzkriterien aus dem Issue sind damit erfüllt: Die Logik „Profil → Liste aus Geste und Aktion“ liegt rein in `GestoCore` (`ActionResolver.continuations(of:limit:)`). Ohne Profil liefert der Resolver die globalen Gesten, weil `ProfileSwitcher` dann `catalog.globalBindings` einsetzt ([ProfileSwitcher.swift:33](../GestoCore/Sources/GestoCore/ProfileSwitcher.swift)).
-
-## Entschiedene Regeln
+## Architekturentscheidungen
 
 | Punkt | Entscheidung | Begründung |
 |---|---|---|
-| Kandidaten | Gesten mit `directions.count > prefix.count` und gleichem Anfang | Die aktuelle Geste steht schon in der Hauptzeile |
-| Abgeschaltete Aktionen | ausgeschlossen (nur `.builtIn` kann aus sein) | Ein Vorschlag, der nichts tut, führt in die Irre |
-| Reihenfolge | 1. weniger Richtungen zuerst, 2. lexikografisch nach ↑ < ↓ < ← < → | Total und deterministisch. `ActionBindings.actions` ist ein Dictionary, die JSON-Reihenfolge ist verloren |
-| Anzahl | höchstens 3 (`GestureFeedbackController.maximumHints`) | Vorgabe des Nutzers |
-| Ungebundene aktuelle Geste (z. B. `↑`) | Hinweise werden trotzdem gezeigt | Gerade dort sind sie am nützlichsten |
-| Zu viele Richtungen | nur `Zu viele Richtungen`, keine Hinweise | Es gibt keine Fortsetzung |
-| Nach dem Loslassen (0,6 s) | nur Pfeile und Name, keine Hinweise | Die Geste ist fertig |
-| Verworfen | sofort ausblenden (wie bisher) | unverändert |
-| Aufnahme in den Einstellungen (`gestureCapture.isCapturing`) | keine Hinweise, Hauptzeile bleibt „Aufnahme“ | Es wird keine Aktion ausgelöst |
-| Hinweistext | `"<Pfeile> <Titel>"`, z. B. `→↓ Run in Terminal` | Profiltitel bleiben wie im JSON (englisch), eingebaute Aktionen deutsch über `ActionPresentation` |
-| Layout | Hauptzeile oben zentriert (28 pt), darunter die Hinweise (15 pt, monospaced, sekundäre Farbe), gemeinsam linksbündig, im selben HUD-Panel | Keine neuen Fenster, kein Timer, keine Animation |
-
-Vom Beispiel des Nutzers weicht nur die Reihenfolge ab: In VS Code steht `→↑` vor `→↓` (feste Richtungsreihenfolge statt JSON-Reihenfolge).
+| Beobachter | Den vorhandenen `WorkspaceActivationObserver` weiterverwenden ([AppDelegate.swift:225-227](../GestoMac/Sources/GestoMac/AppDelegate.swift)); seine Closure ruft neu `handleAppActivation(bundleIdentifier:)` | Ein zweiter Beobachter garantiert keine Reihenfolge zu `dismissMenu()` |
+| Reihenfolge | Erst `activateProfile(for:)` (schließt das App-Menü, [AppDelegate.swift:231-236](../GestoMac/Sources/GestoMac/AppDelegate.swift)), dann Entscheidung zur Leiste | `showHelpBar` verweigert bei offenem Menü (tasks/plan.md:542-546) |
+| Entscheidungslogik | Reine Funktion `HelpBarActivationPolicy.decision(...)` in **GestoCore** → `.show` / `.hide` / `.ignore` | Testbar mit `swift test`, nutzt nur `GestureInputStatus` (Core); Windows braucht dieselbe Regel |
+| Gesto selbst wird aktiv (Einstellungsfenster) | `.hide` | Leiste würde sonst die vorherige App beschreiben; bei ⌘Tab gibt es keinen Klick, der sie schließt |
+| `nil`-Bundle-ID | `.show` (globale Gesten) | `showHelpBar(for: nil)` liefert die globalen |
+| HUD-Nachanzeige (0,6 s) nach einer Geste, die die App wechselt | Leiste gewinnt: `GestureFeedbackController.endLinger()` blendet die Nachanzeige sofort aus | Warten bräuchte Timer und Zustand |
+| Strich sichtbar | #28-Guard bleibt, Aktivierung wird verworfen | Selten, kein Aufschub-Zustand |
+| Leiste schon sichtbar | Erneut `show` → neuer Inhalt, Zeit beginnt neu | Verhalten von `HelpBarController.show` aus #28 (tasks/plan.md:274-286) |
+| App-Start | Keine Leiste (nur spätere Aktivierungen melden sich) | Kein Rauschen bei Anmeldung |
+| Toggle aus bei sichtbarer Leiste | Leiste läuft normal aus | Kein zusätzlicher Pfad |
+| Toggle-Prüfung | In `handleAppActivation`, **nicht** in `showHelpBar` | Debug-Menüpunkt soll auch bei abgeschaltetem Toggle funktionieren |
+| Stepper „Hilfeleiste: N Sekunden“ | `.disabled(!settings.showsHelpBarOnActivation)` | Im Release erscheint die Leiste nur über Aktivierung |
+| Debug-Menüpunkt „Hilfeleiste zeigen“ | Bleibt, nur Doc-Kommentar anpassen | Manueller Test ohne App-Wechsel |
+| Einstellung lesen | Bei jeder Aktivierung aus `settingsModel.settings`; `onChange` unverändert | Wie die Dauer in `showHelpBar` |
+| Bundle-ID-Vergleich | Exaktes `==`, Gesto-ID einmal aus `Bundle.main.bundleIdentifier` (`com.paulp143.gesto`, project.yml:42) | Keine Allokation pro Aktivierung |
 
 ## Performance
 
-- Die Hinweise werden nur berechnet, **wenn eine Richtung hinzukommt** (höchstens 8 pro Strich), nicht bei jedem Mausereignis und nicht am Strichende.
-- Pro Aufruf läuft eine lineare Suche über etwa 7 bis 15 Belegungen mit Präfixvergleich, danach wird eine Handvoll Treffer sortiert. Das kostet so viel wie die bestehende Erzeugung von `Gesture(directions)` und Label-String.
-- AppKit: Die drei Hinweis-Labels entstehen einmal mit dem Panel. Pro neuer Richtung kommen höchstens 3 `stringValue`- und `intrinsicContentSize`-Aufrufe dazu.
-- Es gibt keinen Cache. Der Resolver wird live gelesen, deshalb wirken Profilwechsel und Schalter sofort.
-- Kein Logging der Hinweise, keine Koordinaten. Der Datenschutz ist nicht berührt.
+- Pro Aktivierung: ein Struct-Lesen, ein Enum-Vergleich, höchstens ein String-`==`, bevor Bindungen berechnet werden. Bindungen nur bei `.show` (gleiche Kosten wie #28 pro Einblenden).
+- Kein neuer Timer, nichts pro Mausbewegung. `endLinger()` bricht nur einen vorhandenen Timer ab.
+- Keine Logs der Bundle-ID in diesem Pfad, kein Netzwerk.
 
-## Abgelehnte Alternativen
+## Gemeinsame Befehle
 
-- **Index Präfix → Hinweise im `ProfileSwitcher`:** Er müsste auch bei Schalteränderungen neu gebaut werden. Bei rund 15 Einträgen ist die lineare Suche billiger als die Pflege.
-- **Logik auf `ActionBindings`:** Dort fehlt `disabledActions`.
-- **Surface-API mit `HUDContent`-Struct:** bringt mehr Umbau in den Tests als ein zusätzlicher Parameter.
-- **Hinweise auch während des Nachlaufs:** Die Geste ist dann schon abgeschlossen.
+- Core: `cd /Users/paul/projects/Gesto/GestoCore && swift build && swift test`
+- Mac-Tests: `cd /Users/paul/projects/Gesto/GestoMac && xcodegen generate && xcodebuild -project Gesto.xcodeproj -scheme Gesto -configuration Debug -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO test`
+- Mac-Build: `cd /Users/paul/projects/Gesto/GestoMac && xcodebuild -project Gesto.xcodeproj -scheme Gesto -configuration Debug -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO build`
 
-## Branch und Konventionen
+`project.yml` ändert sich nicht (keine neue Mac-Quelldatei; neue Dateien nur in GestoCore, das SwiftPM selbst findet).
 
-- Neuer Branch `feat/27-gesture-hints` von `origin/feat/21-app-menu` (PR #81 ist dort gemerged, `main` noch nicht). PR nach `feat/21-app-menu`, Text mit `Closes #27`.
-- Vor dem ersten Commit prüfen: `git config user.email` ist die GitHub-noreply-Adresse.
-- Dateien einzeln adden. `GestoMac/Signing.xcconfig`, `Gesto.xcscheme` sowie die unversionierten Dateien `Gestura-settings.json`, `gesten-auswahl.md` und `gesten-standard-vorschlag.md` nie committen. `CLAUDE.md` nicht ändern.
-- Ein Commit pro Task, Nachricht im Imperativ auf Englisch, Abschluss mit der Co-Authored-By-Zeile.
-- Code, Kommentare und Tests auf Englisch, Einrückung 4 Leerzeichen, Swift Testing.
-- Der alte Plan für #25 liegt in `tasks/archive/`.
+## Git-Regeln
 
-## Verifikationsbefehle
-
-```bash
-# Core
-cd /Users/paul/projects/Gesto/GestoCore && swift build && swift test
-
-# Mac (Tests, ohne Signierung)
-cd /Users/paul/projects/Gesto/GestoMac && xcodegen generate && xcodebuild -project Gesto.xcodeproj -scheme Gesto -configuration Debug -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO test
-
-# Mac (Build)
-cd /Users/paul/projects/Gesto/GestoMac && xcodebuild -project Gesto.xcodeproj -scheme Gesto -configuration Debug -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO build
-```
-
-`project.yml` muss nicht geändert werden. Alle geänderten Mac-Quelldateien außer `AppDelegate.swift` stehen bereits im Test-Target ([project.yml:83-103](../GestoMac/project.yml)), und es entsteht keine neue Mac-Datei. Die neue Core-Datei wird von SwiftPM automatisch erfasst.
+Dateien einzeln adden. `Signing.xcconfig`, `Gesto.xcscheme`, `tasks/*` und unversionierte Notizdateien nie committen, `CLAUDE.md` nicht ändern. Vor dem ersten Commit `git config user.email` = noreply-Adresse prüfen. Jede Commit-Nachricht endet mit der Zeile `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
 
 ---
 
-### Task 1: Fortsetzungen im Core (`ActionResolver.continuations`) [erledigt]
+### Task 0: Plan aktivieren und Branch anlegen (nach Abschluss von #28)
 
-- **Zweck & Ziel:** Aus der wirksamen Belegung die aktiven Gesten liefern, die einen Präfix verlängern, sortiert und begrenzt.
-- **Betroffene Dateien:**
-  - Erstellen: `GestoCore/Sources/GestoCore/GestureContinuations.swift`
-  - Testdatei: `GestoCore/Tests/GestoCoreTests/GestureContinuationsTests.swift`
-- **Imports & Abhängigkeiten:** Quelle ohne Import (nur Swift-Standardbibliothek). Test: `import Testing` und `@testable import GestoCore`.
-- **Exakte Schnittstellen (vollständiger Dateiinhalt):**
-
-```swift
-/// One gesture with the action it triggers, for hint and help lists (issue #27).
-public struct GestureBinding: Sendable, Equatable {
-    public let gesture: Gesture
-    public let action: BoundAction
-
-    public init(gesture: Gesture, action: BoundAction) {
-        self.gesture = gesture
-        self.action = action
-    }
-}
-
-extension ActionResolver {
-    /// Enabled bindings whose gesture strictly extends `prefix`: more directions and the same
-    /// leading directions. `prefix` itself and bindings of disabled built-in actions are left
-    /// out. Ordered by direction count, then lexicographically with ↑ < ↓ < ← < →; at most
-    /// `limit` entries. `prefix == .empty` lists every enabled binding. `limit <= 0` returns `[]`.
-    ///
-    /// Linear in the number of bindings plus a sort of the matches. The platform layer calls it
-    /// at most once per added direction, never per pointer event.
-    public func continuations(of prefix: Gesture, limit: Int) -> [GestureBinding] {
-        guard limit > 0 else { return [] }
-        let prefixDirections = prefix.directions
-        var matches: [GestureBinding] = []
-        for (gesture, action) in bindings.actions {
-            guard gesture.directions.count > prefixDirections.count,
-                  gesture.directions.starts(with: prefixDirections) else { continue }
-            if case .builtIn(let builtIn) = action, disabledActions.contains(builtIn) { continue }
-            matches.append(GestureBinding(gesture: gesture, action: action))
-        }
-        matches.sort { Gesture.precedesInHints($0.gesture, $1.gesture) }
-        return Array(matches.prefix(limit))
-    }
-}
-
-extension Gesture {
-    /// Fixed order of hint lists: fewer directions first, then lexicographically by
-    /// `Direction.hintRank`. Total for distinct gestures, so dictionary order never leaks.
-    static func precedesInHints(_ lhs: Gesture, _ rhs: Gesture) -> Bool {
-        if lhs.directions.count != rhs.directions.count {
-            return lhs.directions.count < rhs.directions.count
-        }
-        return lhs.directions.lexicographicallyPrecedes(rhs.directions) { $0.hintRank < $1.hintRank }
-    }
-}
-
-extension Direction {
-    /// Position in hint lists: up 0, down 1, left 2, right 3.
-    var hintRank: Int {
-        switch self {
-        case .up: 0
-        case .down: 1
-        case .left: 2
-        case .right: 3
-        }
-    }
-}
-```
-
-- **Schritt-für-Schritt-Implementierungslogik:**
-  1. Zuerst die Testdatei schreiben (Red), `swift test` muss mit Kompilierfehler scheitern.
-  2. Quelldatei mit exakt obigem Inhalt anlegen (Green).
-  3. `swift build && swift test`, alles grün.
-- **Zu behandelnde Randfälle:** `limit <= 0` → `[]`. Leerer Präfix → alle aktiven Belegungen. `Gesture.empty` kommt in `ActionBindings` nie vor ([ActionBindings.swift:4-10](../GestoCore/Sources/GestoCore/ActionBindings.swift)). `.custom` und `.system` sind nie abgeschaltet.
-- **Konkrete Test-Spezifikation** (`@Suite("Gesture continuations") struct GestureContinuationsTests`). Hilfsfunktion in der Datei:
-
-```swift
-private func custom(_ title: String) -> BoundAction {
-    .custom(CustomAction(title: title, keys: KeyCombination(/* siehe unten */)))
-}
-```
-
-  Vorher in `GestoCore/Sources/GestoCore/KeyCombination.swift` den öffentlichen Initializer nachlesen und eine gültige Kombination verwenden (z. B. wie in `CustomBindingResolutionTests.swift`). Nichts an `KeyCombination` ändern. Testfälle:
-  1. `globalRightHasNoContinuations`: `ActionResolver(map: .globalDefaults).continuations(of: Gesture(.right), limit: 3) == []`.
-  2. `globalUpListsSettingsUndoRedo`: Präfix `Gesture(.up)`, limit 3 → `[GestureBinding(gesture: Gesture(.up, .down), action: .builtIn(.openSettings)), GestureBinding(gesture: Gesture(.up, .left), action: .builtIn(.undo)), GestureBinding(gesture: Gesture(.up, .right), action: .builtIn(.redo))]`.
-  3. `globalDownListsCloseWindow`: Präfix `Gesture(.down)` → `[GestureBinding(gesture: Gesture(.down, .right), action: .builtIn(.closeWindow))]`. Das eigene ↓ (`openAppMenu`) ist nicht enthalten.
-  4. `exactGestureIsExcluded`: Präfix `Gesture(.up, .left)` → `[]`.
-  5. `disabledBuiltInIsExcluded`: `ActionResolver(map: .globalDefaults, disabledActions: [.undo])`, Präfix `↑` → Gesten `[↑↓, ↑→]`.
-  6. `customAndSystemAreIncludedShortestFirst`: `ActionResolver(bindings: ActionBindings([Gesture(.right): custom("Go Forward"), Gesture(.right, .down): custom("Run in Terminal"), Gesture(.right, .up): custom("Duplicate Workspace"), Gesture(.right, .down, .left): .system(.volumeUp)]))`, Präfix `→`, limit 3 → Gesten `[→↑, →↓, →↓←]` mit den passenden Aktionen.
-  7. `limitCapsResult`: Belegungen `↑↓, ↑←, ↑→, ↑↓←, ↑←↓` (alle `.builtIn(.undo)`, Aktion egal), Präfix `↑`, limit 3 → `[↑↓, ↑←, ↑→]`. Zusätzlich `limit: 0` → `[]` und `limit: -1` → `[]`.
-  8. `orderIsIndependentOfInsertionOrder`: Dieselben 5 Einträge aus Fall 7 einmal vorwärts und einmal rückwärts in ein Dictionary einfügen (Schleife über 20 Durchläufe, jedes Mal neu bauen). Jedes Ergebnis mit `limit: 5` ist identisch.
-  9. `emptyPrefixListsAllEnabledInOrder`: `ActionResolver(map: .globalDefaults).continuations(of: .empty, limit: .max).map(\.gesture) == [↓, ←, →, ↑↓, ↑←, ↑→, ↓→]`.
-  10. `nonPrefixMatchIsExcluded`: Belegung `[Gesture(.down, .right): custom("X")]`, Präfix `→` → `[]`.
-  11. `profileOverlayIsUsed`: `let profile = ActionProfile(bundleIdentifier: "com.example.app", source: "test.json", bindings: ActionBindings([Gesture(.right, .down): custom("Run")]))`, `let catalog = ProfileCatalog(global: .globalDefaults, profiles: [profile])`. `ActionResolver(bindings: catalog.bindings(forBundleIdentifier: "com.example.app")).continuations(of: Gesture(.right), limit: 3)` enthält `→↓ custom("Run")`. Mit `forBundleIdentifier: nil` ergibt sich `[]`.
-  12. `precedesInHintsRanksDirections` (parametrisiert oder als Einzeltest): `Gesture.precedesInHints(Gesture(.up), Gesture(.down))`, `(.down, .left)`, `(.left, .right)` sind `true`, umgekehrt `false`. `Gesture(.right)` vor `Gesture(.up, .down)`.
-- **Verifikationsbefehl:** `cd /Users/paul/projects/Gesto/GestoCore && swift build && swift test`
-- **Commit:** `Add gesture continuations to ActionResolver`
+- **Zweck & Ziel:** #28-Plan archivieren, diesen Plan für `/build` aktivieren, Branch erzeugen.
+- **Vorbedingung:** Alle Tasks 1–10 in `tasks/todo.md` (#28) sind `[x]`, der Arbeitsbaum ist sauber (`git status --porcelain` zeigt höchstens `tasks/*`). Sonst **stoppen und nachfragen**.
+- **Schritte:**
+  1. `cd /Users/paul/projects/Gesto`
+  2. `mv tasks/plan.md tasks/archive/28-help-bar-overlay-plan.md && mv tasks/todo.md tasks/archive/28-help-bar-overlay-todo.md` (Namensschema wie `tasks/archive/25-system-functions-*.md`)
+  3. `mv tasks/plan-29.md tasks/plan.md && mv tasks/todo-29.md tasks/todo.md`
+  4. Prüfen, dass der #28-PR-Stand gepusht ist; dann `git switch -c feat/29-help-bar-on-activation feat/28-help-bar-overlay`
+  5. PR-Ziel später: `feat/28-help-bar-overlay` (bzw. `feat/26-help-bar`, falls #28 schon gemergt ist), Text mit `Closes #29`.
+- **Kein Commit** (nur `tasks/*`).
 - **Akzeptanzkriterien:**
-  - [ ] Signatur `continuations(of:limit:) -> [GestureBinding]` exakt wie oben
-  - [ ] Alle 12 Testfälle existieren und sind grün, bestehende Tests grün
-  - [ ] Kein Import von AppKit/SwiftUI (`PlatformPurityTests` grün), keine Warnungen
+  - [ ] `tasks/plan.md` beginnt mit „# Plan: Issue #29“
+  - [ ] `tasks/archive/28-help-bar-overlay-plan.md` existiert
+  - [ ] Branch `feat/29-help-bar-on-activation` ist ausgecheckt
 
 ---
 
-### Task 2: Controller reicht Hinweise an die Surface weiter
+### Task 1: Einstellung `showsHelpBarOnActivation` in `GestoSettings`
 
-- **Zweck & Ziel:** `GestureFeedbackController` fragt bei jeder neuen Richtung die Hinweise ab und übergibt sie, höchstens 3, an die Surface. Bei Überlauf und Strichende übergibt er keine Hinweise.
+- **Zweck & Ziel:** Neue persistierte Bool-Einstellung, Standard `true`, tolerant dekodiert.
+- **Betroffene Dateien:**
+  - Ändern: `GestoCore/Sources/GestoCore/GestoSettings.swift`
+  - Testdatei: `GestoCore/Tests/GestoCoreTests/GestoSettingsTests.swift`
+- **Imports:** keine neuen.
+- **Schnittstelle:**
+
+```swift
+/// `true`: the help bar appears whenever another app is activated (issue #29). `false`: it
+/// appears only on manual request. Default: `true`. A missing, `null` or non-boolean value
+/// takes the default.
+public var showsHelpBarOnActivation: Bool
+
+public init(
+    gesturesEnabled: Bool = true,
+    disabledActions: Set<GestureAction> = [],
+    launcherApps: MenuSlots<LauncherApp> = .empty,
+    systemFunctionGestures: [SystemFunction: Gesture] = [:],
+    helpBarDurationSeconds: Int = GestoSettings.defaultHelpBarDurationSeconds,
+    showsHelpBarOnActivation: Bool = true
+)
+```
+
+- **Implementierungslogik:**
+  1. Property mit obigem Doc-Kommentar direkt nach `helpBarDurationSeconds` (nach Zeile ~46) einfügen.
+  2. Init-Parameter als letzten Parameter ergänzen, im Rumpf `self.showsHelpBarOnActivation = showsHelpBarOnActivation` nach der Dauer-Zuweisung.
+  3. `CodingKeys`: `case showsHelpBarOnActivation` nach `case helpBarDurationSeconds` (Zeile ~104).
+  4. `init(from:)` nach der Dauer (Zeile ~145): `showsHelpBarOnActivation = (try? container.decodeIfPresent(Bool.self, forKey: .showsHelpBarOnActivation)) ?? defaults.showsHelpBarOnActivation` – gleiches Muster wie `gesturesEnabled`.
+  5. `encode(to:)` nach Zeile ~153: `try container.encode(showsHelpBarOnActivation, forKey: .showsHelpBarOnActivation)`.
+  6. Vorhandene Kommentare nicht kürzen.
+- **Randfälle:** fehlender Schlüssel, `null`, Zahl, String, Array, Objekt → `true`; Geschwisterfelder bleiben erhalten.
+- **Tests (zuerst schreiben, RED):**
+  - `defaultsAreDocumented`: Zeile `#expect(GestoSettings.default.showsHelpBarOnActivation == true)` ergänzen.
+  - `encodedJSONIsStable`: Erwartung ersetzen durch `#"{"disabledActions":[],"gesturesEnabled":true,"helpBarDurationSeconds":4,"launcherApps":{},"showsHelpBarOnActivation":true,"systemFunctionGestures":{}}"#`. Name und Kommentar unverändert.
+  - `@Test("help bar on activation round-trips") func helpBarOnActivationRoundTrips() throws`: `let settings = GestoSettings(showsHelpBarOnActivation: false)`; `#expect(GestoSettings.decoded(from: try settings.encodedData()) == settings)`; `#expect(settings.showsHelpBarOnActivation == false)`.
+  - `@Test("stored data without showsHelpBarOnActivation keeps it on and the other fields") func missingHelpBarOnActivationTakesDefault()`: Daten `{"gesturesEnabled":false}` → `showsHelpBarOnActivation == true`, `gesturesEnabled == false`.
+  - `@Test("non-boolean showsHelpBarOnActivation takes the default and keeps siblings", arguments: ["0", "1", #""false""#, "null", "[]", "{}"]) func nonBooleanHelpBarOnActivationTakesDefault(_ raw: String)`: JSON `{"helpBarDurationSeconds":9,"showsHelpBarOnActivation":\(raw)}` → `showsHelpBarOnActivation == true`, `helpBarDurationSeconds == 9`.
+  - Dekodieren über `GestoSettings.decoded(from: Data(json.utf8))` wie in den bestehenden Tests.
+- **Verifikation:** Core-Befehl.
+- **Commit:** `Add help bar on activation setting`
+- **Akzeptanzkriterien:**
+  - [ ] Signatur wie oben
+  - [ ] 3 neue Tests + 2 angepasste grün
+  - [ ] Keine Warnungen
+
+---
+
+### Task 2: `HelpBarActivationPolicy` in GestoCore
+
+- **Zweck & Ziel:** Reine O(1)-Entscheidung, was eine App-Aktivierung mit der Leiste macht.
+- **Betroffene Dateien:**
+  - Erstellen: `GestoCore/Sources/GestoCore/HelpBarActivationPolicy.swift`
+  - Testdatei (neu): `GestoCore/Tests/GestoCoreTests/HelpBarActivationPolicyTests.swift`
+- **Imports:** Quelle: keine (kein `import Foundation` nötig). Test: `import Testing` und `@testable import GestoCore` (wie die übrigen Core-Tests; prüfen).
+- **Schnittstelle (vollständige Datei):**
+
+```swift
+/// What an app activation does with the help bar (issue #29).
+public enum HelpBarActivationDecision: Sendable, Equatable {
+    /// Show the help bar for the activated app. A visible bar gets the new content and a fresh timer.
+    case show
+    /// Hide a visible bar: Gesto itself became active, so the bar would describe the previous app.
+    case hide
+    /// Leave the bar alone: automatic showing is off or gestures are not running.
+    case ignore
+}
+
+/// Pure rule for the automatic help bar (issue #29). O(1), no allocation; called once per app
+/// activation, before any bindings are computed.
+public enum HelpBarActivationPolicy {
+    /// `.ignore` if `showsOnActivation` is off or `status` is not `.running`; otherwise `.hide` if
+    /// `bundleIdentifier` equals `ownBundleIdentifier` (both non-nil, exact match, as both come from
+    /// the system); otherwise `.show` (also for a `nil` identifier: the globals apply there).
+    public static func decision(
+        forActivatedBundleIdentifier bundleIdentifier: String?,
+        ownBundleIdentifier: String?,
+        showsOnActivation: Bool,
+        status: GestureInputStatus
+    ) -> HelpBarActivationDecision {
+        guard showsOnActivation, status == .running else { return .ignore }
+        if let bundleIdentifier, bundleIdentifier == ownBundleIdentifier { return .hide }
+        return .show
+    }
+}
+```
+
+- **Randfälle:** beide IDs `nil` → `.show`; eigene App bei Toggle aus oder Status ≠ running → `.ignore` (nicht `.hide`; die Leiste ist dann ohnehin aus bzw. läuft aus).
+- **Tests** (`@Suite("Help bar activation policy") struct HelpBarActivationPolicyTests`, `private let own = "com.paulp143.gesto"`, `private let finder = "com.apple.finder"`):
+  - `showsForAnotherAppWhileRunning`: Finder, on, `.running` → `.show`
+  - `showsForANilBundleIdentifier`: `nil`, own, on, `.running` → `.show`
+  - `hidesWhenGestoItselfIsActivated`: own, own, on, `.running` → `.hide`
+  - `nilOwnIdentifierNeverHides`: `nil`, `nil`, on, `.running` → `.show`
+  - `ignoresWhenTheToggleIsOff`: Finder → `.ignore`; own → `.ignore` (beide mit `showsOnActivation: false`, `.running`)
+  - `@Test(arguments: [GestureInputStatus.inactive, .paused, .permissionMissing, .unavailable]) func ignoresUnlessRunning(_ status: GestureInputStatus)`: Finder → `.ignore`; own → `.ignore`. Vorher in [GestureInputStatus.swift](../GestoCore/Sources/GestoCore/GestureInputStatus.swift) die exakten Case-Namen prüfen und ggf. alle Nicht-`.running`-Cases aufnehmen.
+- **Verifikation:** Core-Befehl (inkl. `PlatformPurityTests`).
+- **Commit:** `Add the help bar activation policy`
+- **Akzeptanzkriterien:**
+  - [ ] Datei exakt wie oben
+  - [ ] Alle 6 Tests grün, Purity-Test grün
+
+---
+
+### Task 3: `GestureFeedbackController.endLinger()`
+
+- **Zweck & Ziel:** Die 0,6-s-Nachanzeige des HUD sofort beenden können, ohne einen sichtbaren Strich zu berühren.
 - **Betroffene Dateien:**
   - Ändern: `GestoMac/Sources/GestoMac/GestureFeedbackController.swift`
-  - Ändern (nur Signatur): `GestoMac/Sources/GestoMac/AppKitGestureFeedbackSurface.swift`
-  - Ändern: `GestoMac/Tests/GestoMacTests/FeedbackTestDoubles.swift`
-  - Ändern: `GestoMac/Tests/GestoMacTests/OverlayPanelTests.swift`
   - Testdatei: `GestoMac/Tests/GestoMacTests/GestureFeedbackControllerTests.swift`
-  - Die Protokolländerung erzwingt alle fünf Dateien in einem Commit.
-- **Imports:** unverändert (`import GestoCore`, `import Testing`).
-- **Exakte Änderungen:**
-  1. Protokoll `GestureFeedbackSurface`: Die Zeile `func setHUDText(_ text: String)` samt Doc-Kommentar wird ersetzt durch:
-     ```swift
-     /// Shows the HUD at the bottom of the stroke's screen: `text` on top and below it up to
-     /// `GestureFeedbackController.maximumHints` hint lines (possible next gestures, issue #27).
-     /// `hints == []` shows `text` alone.
-     func setHUDText(_ text: String, hints: [String])
-     ```
-  2. In `GestureFeedbackController` nach `overflowText`:
-     ```swift
-     /// Most hint lines shown below the arrows (issue #27).
-     static let maximumHints = 3
-     ```
-  3. Neue Property nach `label`:
-     ```swift
-     /// Lines for the possible next gestures below the arrows (issue #27). Called only when a
-     /// direction is added, never per pointer event and not at the end of a stroke.
-     private let hints: @MainActor (Gesture) -> [String]
-     ```
-  4. `init` bekommt nach `label` den Parameter `hints: @escaping @MainActor (Gesture) -> [String] = { _ in [] }` und setzt `self.hints = hints`.
-  5. Überlauf (bisher `surface.setHUDText(Self.overflowText)`): `surface.setHUDText(Self.overflowText, hints: [])`.
-  6. Neue Richtung (bisher `directions.append(direction)` und `surface.setHUDText(hudText(for: Gesture(directions)))`):
-     ```swift
-     directions.append(direction)
-     let gesture = Gesture(directions)
-     surface.setHUDText(hudText(for: gesture), hints: Array(hints(gesture).prefix(Self.maximumHints)))
-     ```
-  7. `.recognized` in `finish`: `surface.setHUDText(hudText(for: gesture), hints: [])`.
-  8. `AppKitGestureFeedbackSurface.setHUDText(_ text: String)` wird umbenannt in `func setHUDText(_ text: String, hints: [String])`. Der Rumpf bleibt in diesem Task unverändert, `hints` wird noch ignoriert (Task 3 baut sie ein).
-  9. `FeedbackTestDoubles.swift`: `case setHUDText(String)` wird zu `case setHUDText(String, hints: [String] = [])`. Die Methode wird zu `func setHUDText(_ text: String, hints: [String]) { calls.append(.setHUDText(text, hints: hints)) }`. Durch den Default-Wert kompilieren alle bestehenden Erwartungen `.setHUDText("→")` unverändert und bedeuten „ohne Hinweise“. Das ist korrekt, denn der Standard-Closure liefert `[]`.
-  10. `OverlayPanelTests.swift`, Test `hidingAndDrawingIdleSurfaceIsSafe`: `surface.setHUDText("→")` wird zu `surface.setHUDText("→", hints: ["→↓ Test"])`. Die Erwartungen (`hudPanel == nil`) bleiben.
-- **Randfälle:** Liefert der Closure mehr als 3 Zeilen, wird gekürzt. Bei Überlauf wird der Closure nicht aufgerufen. Bei Updates ohne neue Richtung wird er ebenfalls nicht aufgerufen.
-- **Konkrete Test-Spezifikation** (neue Tests in `GestureFeedbackControllerTests`, im Suite-Struct `GestureFeedbackControllerTests`. Nicht in `TaskOneShotTimerTests` einfügen, dort stehen die Label-Tests. Bestehende Tests nicht ändern). Für die Aufrufzählung eine kleine Klasse in der Testdatei:
-  ```swift
-  @MainActor
-  private final class HintRecorder {
-      private(set) var queried: [Gesture] = []
-      var lines: [String] = []
-      func hints(for gesture: Gesture) -> [String] {
-          queried.append(gesture)
-          return lines
-      }
-  }
-  ```
-  Controller bauen mit `GestureFeedbackController(surface: surface, timer: ManualOneShotTimer(), hints: { recorder.hints(for: $0) })`.
-  1. `addedDirectionShowsHints`: `recorder.lines = ["→↓ A"]`, erstes Update `→` → `surface.calls.last == .setHUDText("→", hints: ["→↓ A"])`.
-  2. `hintsAreCappedAtMaximum`: `lines = ["a", "b", "c", "d", "e"]` → letzter Aufruf hat `hints: ["a", "b", "c"]`.
-  3. `hintsReceiveMergedGesture`: Updates `→` (isFirst) und `↓` → `recorder.queried == [Gesture(.right), Gesture(.right, .down)]`.
-  4. `hintsNotQueriedWithoutAddedDirection`: nach dem ersten Update ein Update ohne Richtung → `recorder.queried.count == 1`.
-  5. `overflowShowsNoHints`: `lines = ["x"]`, Update `→`, dann Überlauf-Update → `surface.calls` enthält `.setHUDText(GestureFeedbackController.overflowText, hints: [])`, und `recorder.queried.count == 1`.
-  6. `recognizedEndDropsHints`: `lines = ["x"]`, Update `→`, `calls.removeAll()`, `.end(.recognized(Gesture(.right)))` → `surface.calls == [.hideTrail, .setHUDText("→", hints: [])]` und `recorder.queried.count == 1`.
-- **Verifikationsbefehl:** Mac-Test-Befehl (siehe oben), danach Core `swift test` (unverändert grün).
-- **Commit:** `Pass gesture hints from the feedback controller to the HUD`
-- **Akzeptanzkriterien:**
-  - [ ] Protokoll und Controller-Init exakt wie spezifiziert
-  - [ ] 6 neue Tests grün, alle bestehenden Feedback-Tests unverändert grün
-  - [ ] Build ohne Warnungen
-
----
-
-### Task 3: HUD-Layout mit Hinweiszeilen
-
-- **Zweck & Ziel:** Eine reine Layoutfunktion berechnet Panelgröße und Labelrahmen. Die AppKit-Surface zeigt die Hinweise unter den Pfeilen an.
-- **Betroffene Dateien:**
-  - Ändern: `GestoMac/Sources/GestoMac/OverlayGeometry.swift`
-  - Ändern: `GestoMac/Sources/GestoMac/AppKitGestureFeedbackSurface.swift`
-  - Testdatei: `GestoMac/Tests/GestoMacTests/OverlayGeometryTests.swift`
-- **Imports:** unverändert (`CoreGraphics` bzw. `AppKit`).
-- **Exakte Schnittstellen**, in `OverlayGeometry.swift`: Das Struct steht auf Dateiebene vor `enum OverlayGeometry`, die Funktion im Enum direkt nach `hudFrame`.
+- **Schnittstelle:**
 
 ```swift
-/// Panel-local frames (AppKit, y up) of the bottom HUD: the title on top and the hint lines
-/// below it (issue #27). All values are whole points.
-struct HUDLayout: Equatable {
-    let contentSize: CGSize
-    let titleFrame: CGRect
-    /// One frame per hint size, top to bottom.
-    let hintFrames: [CGRect]
+/// `true` between a recognized end and the linger timer (the HUD shows the final gesture).
+private var isLingering = false
+
+/// Ends the HUD linger after a recognized gesture right away (issue #29: the help bar takes the
+/// bottom of the screen). No-op unless lingering; never touches a visible stroke.
+func endLinger() {
+    guard isLingering else { return }
+    isLingering = false
+    timer.cancel()
+    surface.hideHUD()
 }
 ```
 
+- **Implementierungslogik:**
+  1. `isLingering` bei den übrigen privaten Zustandsvariablen einfügen.
+  2. `present(_:)`, im Zweig `if update.isFirst || !isStrokeVisible {` direkt nach `timer.cancel()`: `isLingering = false`.
+  3. `finish(_:)`, Fall `.recognized`: vor `timer.schedule` `isLingering = true`; Closure ändern zu `{ [weak self, surface] in self?.isLingering = false; surface.hideHUD() }` (HUD wird auch ohne `self` ausgeblendet). Mehrzeilig formatieren.
+  4. `finish(_:)`, Fall `.discarded`: vor `timer.cancel()` `isLingering = false`.
+  5. `endLinger()` als internal Methode nach `finish` bzw. bei den öffentlichen Methoden einfügen.
+  6. Bestehende Kommentare unverändert lassen.
+- **Concurrency:** Klasse ist `@MainActor`; der Timer-Closure-Typ von `OneShotTimer.schedule` vorher prüfen (`@MainActor`-Closure?). Falls die Closure nicht main-actor-isoliert ist, `self?.isLingering` nicht direkt setzen, sondern stattdessen in `endLinger()`/neuem Strich ausreichend: dann **stoppen und nachfragen**, keine `@unchecked`-Lösung.
+- **Tests** (bestehende Helfer `makeController()`, `update(...)`, `point(...)`, Doubles `RecordingFeedbackSurface`, `ManualOneShotTimer` mit `pendingDelay`, `cancelCount`, `fire()`; Aufruf-Liste leeren wie in den vorhandenen Linger-Tests, ca. Zeilen 81–120):
+  - `endLingerHidesTheLingeringHUD`: Strich, `.end(.recognized(Gesture(.right)))`, Aufrufe leeren, `endLinger()` → `surface.calls == [.hideHUD]`, `timer.pendingDelay == nil`, `timer.cancelCount >= 1`
+  - `endLingerWhileIdleDoesNothing`: frischer Controller → `surface.calls.isEmpty`, `timer.cancelCount == 0`
+  - `endLingerDuringAStrokeDoesNothing`: Strich sichtbar, Aufrufe leeren, `endLinger()` → kein `.hideHUD` in `surface.calls`, `controller.isStrokeVisible == true`
+  - `endLingerAfterTheLingerFiredDoesNothing`: recognized, `timer.fire()`, leeren, `endLinger()` → `surface.calls.isEmpty`
+  - `endLingerAfterADiscardedEndDoesNothing`: discarded, leeren, `endLinger()` → `surface.calls.isEmpty`
+  - `endLingerTwiceHidesOnce`: recognized, leeren, `endLinger()` zweimal → `surface.calls == [.hideHUD]`
+  - Bestehende Tests (`recognizedEndShowsGestureAndLingers`, `newStrokeDuringLingerCancelsItAndRestartsText`) bleiben grün.
+- **Verifikation:** Mac-Tests-Befehl.
+- **Commit:** `Let the help bar end the HUD linger`
+- **Akzeptanzkriterien:**
+  - [ ] 6 neue Tests grün, alte unverändert grün
+  - [ ] Keine Concurrency-Warnungen
+
+---
+
+### Task 4: Toggle im Tab „Allgemein“
+
+- **Zweck & Ziel:** Nutzer kann das automatische Einblenden abschalten.
+- **Betroffene Dateien:**
+  - Ändern: `GestoMac/Sources/GestoMac/SettingsModel.swift`, `GestoMac/Sources/GestoMac/GeneralSettingsPane.swift`
+  - Testdateien: `GestoMac/Tests/GestoMacTests/SettingsModelTests.swift`, `GestoMac/Tests/GestoMacTests/GeneralSettingsPaneTests.swift` (von #28 angelegt)
+- **SettingsModel** (nach `helpBarDurationSeconds` aus #28, Muster wie `gesturesEnabled`, [SettingsModel.swift:26-30](../GestoMac/Sources/GestoMac/SettingsModel.swift)):
+
 ```swift
-    /// Layout of the HUD content. Label sizes and paddings are rounded up, `maximumWidth` down.
-    /// Width: the widest label plus `2 * paddingX`, at least `minimumWidth`, at most
-    /// `maximumWidth`. Labels wider than the inner width are clamped (they truncate). The title
-    /// is centered at the top; the hints follow below, `hintSpacing` apart, sharing one left edge
-    /// so their monospaced arrows line up, the block centered but never left of `paddingX`.
-    static func hudLayout(
-        titleSize: CGSize,
-        hintSizes: [CGSize],
-        paddingX: CGFloat,
-        paddingY: CGFloat,
-        hintSpacing: CGFloat,
-        minimumWidth: CGFloat,
-        maximumWidth: CGFloat
-    ) -> HUDLayout {
-        let padX = paddingX.rounded(.up)
-        let padY = paddingY.rounded(.up)
-        let spacing = hintSpacing.rounded(.up)
-        let titleWidth = titleSize.width.rounded(.up)
-        let titleHeight = titleSize.height.rounded(.up)
-        let hintWidths = hintSizes.map { $0.width.rounded(.up) }
-        let hintHeights = hintSizes.map { $0.height.rounded(.up) }
-        let widestHint = hintWidths.max() ?? 0
-
-        let naturalWidth = max(minimumWidth.rounded(.up), max(titleWidth, widestHint) + 2 * padX)
-        let width = max(0, min(naturalWidth, maximumWidth.rounded(.down)))
-        let innerWidth = max(0, width - 2 * padX)
-        let height = 2 * padY + titleHeight + hintHeights.reduce(0) { $0 + spacing + $1 }
-
-        let clampedTitleWidth = min(titleWidth, innerWidth)
-        let titleY = height - padY - titleHeight
-        let titleFrame = CGRect(
-            x: ((width - clampedTitleWidth) / 2).rounded(.down),
-            y: titleY,
-            width: clampedTitleWidth,
-            height: titleHeight
-        )
-
-        let blockWidth = min(widestHint, innerWidth)
-        let hintX = max(padX, ((width - blockWidth) / 2).rounded(.down))
-        var y = titleY
-        var hintFrames: [CGRect] = []
-        hintFrames.reserveCapacity(hintSizes.count)
-        for index in hintSizes.indices {
-            y -= spacing + hintHeights[index]
-            hintFrames.append(CGRect(x: hintX, y: y, width: min(hintWidths[index], innerWidth), height: hintHeights[index]))
-        }
-        return HUDLayout(
-            contentSize: CGSize(width: width, height: height),
-            titleFrame: titleFrame,
-            hintFrames: hintFrames
-        )
-    }
+/// Binding target for "Hilfeleiste beim App-Wechsel zeigen" (issue #29). Writing persists; the
+/// app delegate reads the value on every app activation.
+var showsHelpBarOnActivation: Bool {
+    get { settings.showsHelpBarOnActivation }
+    set { store.update { $0.showsHelpBarOnActivation = newValue } }
+}
 ```
 
-- **Änderungen in `AppKitGestureFeedbackSurface.swift`:**
-  1. Neue Konstanten bei den anderen `hud…`-Konstanten:
-     ```swift
-     private static let hudHintFontSize: CGFloat = 15
-     private static let hudHintSpacing: CGFloat = 4
-     ```
-  2. Neue Property nach `hudLabel`:
-     ```swift
-     /// Hint lines below the arrows (issue #27), created once with the HUD panel.
-     private var hudHintLabels: [NSTextField] = []
-     ```
-  3. In `makeHUDPanel()`: Nach `label.setAccessibilityElement(false)` die Zeile `label.lineBreakMode = .byTruncatingTail` ergänzen. Nach `effect.addSubview(label)` folgt:
-     ```swift
-     var hintLabels: [NSTextField] = []
-     for _ in 0..<GestureFeedbackController.maximumHints {
-         let hint = NSTextField(labelWithString: "")
-         hint.font = .monospacedSystemFont(ofSize: Self.hudHintFontSize, weight: .regular)
-         hint.textColor = .secondaryLabelColor
-         hint.lineBreakMode = .byTruncatingTail
-         hint.setAccessibilityElement(false)
-         hint.isHidden = true
-         effect.addSubview(hint)
-         hintLabels.append(hint)
-     }
-     ```
-     Danach, neben `hudLabel = label`, die Zeile `hudHintLabels = hintLabels`.
-  4. Der Rumpf von `setHUDText(_ text: String, hints: [String])` wird komplett ersetzt:
-     ```swift
-     func setHUDText(_ text: String, hints: [String]) {
-         guard hudVisibleFrame != .zero else { return }
-         let panel = hudPanel ?? makeHUDPanel()
-         guard let label = hudLabel else { return }
-         label.stringValue = text
-         var hintSizes: [CGSize] = []
-         hintSizes.reserveCapacity(hudHintLabels.count)
-         for (index, hintLabel) in hudHintLabels.enumerated() {
-             if index < hints.count {
-                 hintLabel.stringValue = hints[index]
-                 hintLabel.isHidden = false
-                 hintSizes.append(hintLabel.intrinsicContentSize)
-             } else {
-                 hintLabel.isHidden = true
-             }
-         }
-         let layout = OverlayGeometry.hudLayout(
-             titleSize: label.intrinsicContentSize,
-             hintSizes: hintSizes,
-             paddingX: Self.hudPaddingX,
-             paddingY: Self.hudPaddingY,
-             hintSpacing: Self.hudHintSpacing,
-             minimumWidth: Self.hudMinimumWidth,
-             maximumWidth: hudVisibleFrame.width
-         )
-         label.frame = layout.titleFrame
-         for (index, frame) in layout.hintFrames.enumerated() {
-             hudHintLabels[index].frame = frame
-         }
-         panel.setFrame(
-             OverlayGeometry.hudFrame(contentSize: layout.contentSize, in: hudVisibleFrame, bottomMargin: Self.hudBottomMargin),
-             display: true
-         )
-         if !panel.isVisible {
-             panel.orderFrontRegardless()
-         }
-     }
-     ```
-     `hintFrames.count == hintSizes.count <= hudHintLabels.count`, der Indexzugriff ist also sicher.
-  5. `hudFrame(contentSize:in:bottomMargin:)` bleibt unverändert.
-- **Randfälle:** Mehr Hinweise als Labels → der Rest wird ignoriert. Ist der sichtbare Bereich schmaler als der Inhalt, wird gekürzt (Label mit Ellipse). Ohne Hinweise ist das Layout identisch mit dem bisherigen.
-- **Konkrete Test-Spezifikation** (in `OverlayGeometryTests`, neuer Abschnitt `// MARK: - hudLayout`). Gemeinsame Parameter: `paddingX: 16, paddingY: 10, hintSpacing: 4, minimumWidth: 64`.
-  1. `hudLayoutWithoutHintsMatchesSingleLine`: title 100×34, keine Hinweise, max 1000 → `contentSize == 132×54`, `titleFrame == (16, 10, 100, 34)`, `hintFrames == []`.
-  2. `hudLayoutStacksHintsBelowTitle`: title 60×34, hints [200×18, 150×18], max 1000 → `contentSize == 232×98`, `titleFrame == (86, 54, 60, 34)`, `hintFrames == [(16, 32, 200, 18), (16, 10, 150, 18)]`.
-  3. `hudLayoutClampsToMaximumWidth`: title 60×34, hints [200×18], max 120 → `contentSize == 120×76`, `hintFrames[0] == (16, 10, 88, 18)`, `titleFrame.minX == 30`.
-  4. `hudLayoutAppliesMinimumWidth`: title 20×34, keine Hinweise, max 1000 → `contentSize == 64×54`, `titleFrame == (22, 10, 20, 34)`.
-  5. `hudLayoutIsWholePoints`: title 60.4×33.2, hints [150.6×17.5], max 999.7 → `contentSize == 183×76`, `titleFrame == titleFrame.integral`, jeder Hinweisrahmen `== .integral`, `titleFrame == (61, 32, 61, 34)`, `hintFrames == [(16, 10, 151, 18)]`.
-  6. `hudLayoutCentersNarrowHintBlock`: title 300×34, hints [100×18], max 1000 → `contentSize.width == 332`, `hintFrames[0].minX == 116`.
-- **Verifikationsbefehl:** Mac-Test-Befehl, dazu der Build-Befehl.
-- **Commit:** `Lay out gesture hints below the HUD arrows`
+- **GeneralSettingsPane:**
+  1. Bei den anderen `static let`-Texten: `static let helpBarOnActivationTitle = "Hilfeleiste beim App-Wechsel zeigen"`
+  2. In der #28-Hilfeleisten-Section als erste Zeile: `Toggle(Self.helpBarOnActivationTitle, isOn: $settings.showsHelpBarOnActivation)`
+  3. An den #28-`Stepper(...)` anhängen: `.disabled(!settings.showsHelpBarOnActivation)`
+  4. Hinweistext der Section unverändert.
+  5. Doc-Kommentar des Structs um „, help bar on app activation (issue #29)“ ergänzen, nichts kürzen.
+  6. Name der Binding-Variable (`settings`) an die tatsächliche Pane anpassen (vorher lesen).
+- **Tests:**
+  - `@Test("help bar on activation defaults to on") func helpBarOnActivationDefaultsToOn()`: `model.showsHelpBarOnActivation == true`
+  - `@Test("writing help bar on activation persists and mirrors") func writingHelpBarOnActivationPersists()`: auf `false` setzen → `model.settings.showsHelpBarOnActivation == false` und `GestoSettings.decoded(from: storage.data).showsHelpBarOnActivation == false`
+  - `@Test("help bar on activation change is forwarded once") func helpBarOnActivationChangeIsForwardedOnce()`: zweimal `false` setzen → `recorder.values == [GestoSettings(showsHelpBarOnActivation: false)]`
+  - In `GeneralSettingsPaneTests`: `@Test func activationToggleTitleIsGerman()`: `GeneralSettingsPane.helpBarOnActivationTitle == "Hilfeleiste beim App-Wechsel zeigen"`
+  - Setup (`InMemorySettingsStorage`, `ModelChangeRecorder`) wie in den bestehenden Tests ([SettingsModelTests.swift:5-38](../GestoMac/Tests/GestoMacTests/SettingsModelTests.swift)); Namen der Recorder-Eigenschaft vorher prüfen.
+- **Verifikation:** Mac-Tests-Befehl.
+- **Commit:** `Add the help bar on activation toggle to the General tab`
 - **Akzeptanzkriterien:**
-  - [ ] `HUDLayout` und `hudLayout(...)` exakt wie spezifiziert
-  - [ ] 6 Layout-Tests grün, `OverlayPanelTests` grün (kein Panel auf leerer Surface)
-  - [ ] Bestehende `hudFrame`-Tests unverändert grün
+  - [ ] 4 neue Tests grün
+  - [ ] Stepper ist bei ausgeschaltetem Toggle deaktiviert
 
 ---
 
-### Task 4: Hinweistext und Verdrahtung im AppDelegate
+### Task 5: Verdrahtung im AppDelegate
 
-- **Zweck & Ziel:** Die Hinweiszeilen aus `ActionResolver.continuations` formatieren und an den Feedback-Controller anschließen.
+- **Zweck & Ziel:** App-Aktivierung → Profilwechsel → Policy → Leiste zeigen/ausblenden.
 - **Betroffene Dateien:**
-  - Ändern: `GestoMac/Sources/GestoMac/ActionPresentation.swift`
-  - Ändern: `GestoMac/Sources/GestoMac/AppDelegate.swift`
-  - Testdatei: `GestoMac/Tests/GestoMacTests/ActionPresentationTests.swift`
-- **Imports:** unverändert.
-- **Exakte Schnittstellen:**
-  1. In `ActionPresentation`, nach `title(for action: BoundAction)`:
-     ```swift
-     /// One hint line of the bottom HUD (issue #27): the arrows, a space, the action title,
-     /// e.g. "→↓ Run in Terminal" or "↑← Rückgängig".
-     static func hintText(for binding: GestureBinding) -> String {
-         "\(binding.gesture.description) \(title(for: binding.action))"
-     }
-     ```
-  2. In `AppDelegate`, im `lazy var gestureFeedback` nach `label:`:
-     ```swift
-     label: { [weak self] gesture in self?.feedbackLabel(for: gesture) },
-     hints: { [weak self] gesture in self?.feedbackHints(for: gesture) ?? [] }
-     ```
-     Den Doc-Kommentar der Property um „and up to three possible next gestures (issue #27)“ ergänzen, nichts löschen.
-  3. Neue Methode direkt nach `feedbackLabel(for:)`:
-     ```swift
-     /// Possible next gestures for the bottom HUD (issue #27): enabled bindings of the active
-     /// profile, or of the globals without a profile, that extend `gesture`. Empty while the
-     /// settings wait for a gesture to record.
-     private func feedbackHints(for gesture: Gesture) -> [String] {
-         if gestureCapture.isCapturing { return [] }
-         guard let resolver = actionDispatcher?.resolver else { return [] }
-         return resolver.continuations(of: gesture, limit: GestureFeedbackController.maximumHints)
-             .map(ActionPresentation.hintText(for:))
-     }
-     ```
-- **Randfälle:** Vor `applicationDidFinishLaunching` gibt es keinen Dispatcher, das Ergebnis ist dann `[]`. Während einer Aufnahme ist es ebenfalls `[]`.
-- **Konkrete Test-Spezifikation** (`ActionPresentationTests`): Test `hintTextJoinsArrowsAndTitle`.
-  - `GestureBinding(gesture: Gesture(.up, .left), action: .builtIn(.undo))` ergibt `"↑← Rückgängig"`.
-  - `GestureBinding(gesture: Gesture(.down, .up), action: .system(.volumeUp))` ergibt `"↓↑ Lautstärke erhöhen"`.
-  - Ein Custom-Binding mit Titel `"Run in Terminal"` auf `→↓` ergibt `"→↓ Run in Terminal"`. Die `CustomAction` wird so gebaut wie im bestehenden Test `boundActionTitles` derselben Datei.
+  - Ändern: `GestoMac/Sources/GestoMac/AppDelegate.swift`, `GestoMac/Sources/GestoMac/StatusMenu.swift`
+- **Imports:** keine neuen (`GestoCore` ist in AppDelegate bereits importiert; prüfen).
+- **AppDelegate:**
+  1. Neue Property bei den übrigen privaten Properties:
 
-  `AppDelegate` ist nicht im Test-Target. Seine Logik besteht nur aus den getesteten Bausteinen und wird manuell geprüft (Task 6).
-- **Verifikationsbefehl:** Mac-Test-Befehl und Mac-Build-Befehl.
-- **Commit:** `Show possible next gestures in the feedback HUD`
+```swift
+/// Gesto's own bundle identifier, read once. Activating Gesto hides the help bar (issue #29).
+private let ownBundleIdentifier = Bundle.main.bundleIdentifier
+```
+
+  2. Neue Methode direkt vor `activateProfile(for:)`:
+
+```swift
+/// One app activation (issues #12, #29). The profile switch runs first because it closes the app
+/// menu, which `showHelpBar` would otherwise refuse; then the help bar is shown or hidden.
+private func handleAppActivation(bundleIdentifier: String?) {
+    activateProfile(for: bundleIdentifier)
+    switch HelpBarActivationPolicy.decision(
+        forActivatedBundleIdentifier: bundleIdentifier,
+        ownBundleIdentifier: ownBundleIdentifier,
+        showsOnActivation: settingsModel.settings.showsHelpBarOnActivation,
+        status: statusModel.status
+    ) {
+    case .show: showHelpBar(for: bundleIdentifier)
+    case .hide: helpBar.hide()
+    case .ignore: break
+    }
+}
+```
+
+  3. Beobachter-Closure (Zeile ~225-227): `self?.activateProfile(for: bundleIdentifier)` → `self?.handleAppActivation(bundleIdentifier: bundleIdentifier)`.
+  4. Doc-Kommentar über `workspaceActivationObserver` (Zeile ~64) ändern zu: `/// App activation notifications for the profile switch and the help bar (issue #29).` (Vorhandenen Text ergänzen, nicht kürzen, falls er mehr enthält.)
+  5. In `showHelpBar(for:)` (aus #28) direkt vor `helpBar.show(...)`:
+
+```swift
+// The help bar and the HUD share the bottom of the screen: a lingering HUD after the gesture
+// that switched apps ends now.
+gestureFeedback.endLinger()
+```
+
+  6. Doc-Kommentar von `showHelpBar(for:)`: „Entry point for #29.“ ersetzen durch „Called on app activation (#29) and from the Debug menu.“ Rest unverändert.
+  7. Falls der Name der Feedback-Property nicht `gestureFeedback` ist, den tatsächlichen Namen aus `showHelpBar` übernehmen.
+- **StatusMenu:** Doc-Kommentar von `showHelpBar` in `StatusMenuContent`: „(issue #28, manual test until #29)“ → „(issue #28; manual trigger, works with automatic showing off)“. `GestoApp.swift` bleibt unverändert.
+- **Tests:** keine neuen (Logik in Task 2/3 abgedeckt, AppDelegate hat keine Unit-Tests).
+- **Verifikation:** Mac-Tests-Befehl **und** Mac-Build-Befehl.
+- **Commit:** `Show the help bar on app activation`
 - **Akzeptanzkriterien:**
-  - [ ] `hintText(for:)` und `feedbackHints(for:)` exakt wie spezifiziert
-  - [ ] Test grün, Build ohne Warnungen
+  - [ ] Genau ein Beobachter für `didActivateApplicationNotification`
+  - [ ] `activateProfile` läuft vor der Policy
+  - [ ] Build und Tests grün, keine Warnungen
 
 ---
 
-### Task 5: Dokumentation
+### Task 6: Dokumentation
 
-- **Zweck & Ziel:** Produktumfang und README beschreiben die Hinweise.
-- **Betroffene Dateien:**
-  - Ändern: `gesto_features.md` (Deutsch)
-  - Ändern: `README.md` (der Abschnitt ist englisch, also englisch bleiben)
-- **Exakte Änderungen:**
-  1. `gesto_features.md`, Abschnitt `## Design`: Direkt nach dem Punkt „Live-Rückmeldung beim Zeichnen: …“ einen neuen Punkt einfügen:
-     „- Mögliche nächste Gesten (Issue #27): Während des Zeichnens stehen unter den Pfeilen bis zu drei Gesten, die die bisherige Richtungsfolge fortsetzen, jeweils mit ihrer Aktion. Quelle ist die wirksame Belegung (aktives App-Profil über den globalen Gesten samt Systemfunktionen, ohne Profil nur die globalen). Kürzeste Fortsetzung zuerst, bei gleicher Länge in der Reihenfolge ↑, ↓, ←, →. Abgeschaltete Aktionen erscheinen nicht. Nach dem Loslassen, bei zu vielen Richtungen und während einer Aufnahme in den Einstellungen gibt es keine Vorschläge. Berechnet wird nur, wenn eine Richtung hinzukommt.“
-     Den Punkt „Hilfeleiste am unteren Bildschirmrand, sobald die App aktiviert wird …“ nicht ändern. Er gehört zu #29 und bleibt eine eigene, spätere Leiste.
-  2. `README.md:18`: An den Satz „…shows the recognized directions as arrows plus the bound action“ wird „, and below it up to three possible next gestures from the active profile“ angehängt. Die Zeilen 27 und 230 bleiben unverändert.
-- **Verifikationsbefehl:** `cd /Users/paul/projects/Gesto && git diff --stat` (nur die zwei Doku-Dateien). Danach noch einmal Core `swift test` und Mac `test`, als Gesamtlauf vor der Übergabe.
-- **Commit:** `Document the gesture hints`
-- **Akzeptanzkriterien:**
-  - [ ] Beide Dateien geändert, nichts gelöscht
-  - [ ] Gesamtlauf Core und Mac grün
+- **Betroffene Dateien:** `gesto_features.md` (Deutsch), `README.md` (Englisch, wie bisher).
+- **`gesto_features.md`, Abschnitt „Design“:**
+  1. Im #28-Punkt den Satz „Das automatische Einblenden kommt mit #29.“ ersetzen durch „Automatisch erscheint sie beim App-Wechsel (#29).“
+  2. Direkt danach neuer Punkt:
+     „Automatisches Einblenden (Issue #29): Bei jeder Aktivierung einer App (⌘Tab, Dock, Klick, App-Menü) zeigt Gesto die Hilfeleiste mit den Gesten dieser App. Auslöser ist die Aktivierungsmeldung von macOS, ohne Timer und ohne Abfrageschleife. Das gilt nur, solange Gesten erkannt werden; pausiert oder ohne Bedienungshilfen-Berechtigung erscheint keine Leiste. Eine sichtbare Leiste zeigt dann die neue App, und ihre Zeit beginnt neu. Wird Gesto selbst aktiv (Einstellungsfenster), blendet sie sich aus. Folgt die Aktivierung auf eine Geste, endet deren 0,6-s-Nachanzeige sofort, damit sich Anzeige und Leiste am unteren Rand nicht überlappen. Abschaltbar im Tab „Allgemein“ („Hilfeleiste beim App-Wechsel zeigen“, Standard an).“
+  3. Zeile 105 („Hilfeleiste am unteren Bildschirmrand, sobald die App aktiviert wird …“) bleibt.
+- **`README.md`:** Den Eintrag „Shortcut help bar when Gesto is activated“ (bzw. die von #28 angepasste Fassung) aus „Planned“ in die Liste der vorhandenen Funktionen verschieben und korrigieren: „Shortcut help bar at the bottom of the screen whenever an app is activated (can be turned off in General settings)“. Wo #28 „automatic showing follows (#29)“ schreibt, auf „shows automatically on app switch“ ändern. Ist „Planned“ danach leer, die Überschrift samt Leerzeile entfernen. Sonst nichts kürzen.
+- **Verifikation:** Core- und Mac-Tests-Befehl erneut grün.
+- **Commit:** `Document the help bar on app activation`
 
 ---
 
-### Task 6: Manuelle Prüfung am signierten Build (Nutzer)
+### Task 7: Manuelle Prüfung am signierten Build (Nutzer)
 
-Mit Xcode signiert bauen und starten, Accessibility-Berechtigung muss aktiv sein:
+Pflicht laut CLAUDE.md. In Xcode signiert starten, Accessibility erteilt:
 
-- [X] In VS Code `→` zeichnen und halten: Unter `→ · Go Forward` stehen `→↑ Duplicate Workspace` und `→↓ Run in Terminal`.
-- [X] In einer App ohne Profil (z. B. TextEdit) `↑` zeichnen: drei Hinweise `↑↓ Einstellungen öffnen`, `↑← Rückgängig`, `↑→ Wiederholen`.
-- [X] Im Tab „Gesten“ „Rückgängig“ abschalten: `↑←` verschwindet aus den Hinweisen.
-- [X] Eine Systemfunktion auf eine Geste mit drei Richtungen legen und deren erste Richtungen zeichnen: Der Hinweis erscheint.
-- [X] Während „Aufnehmen“ in den Einstellungen: Es erscheint nur „Aufnahme“, keine Hinweise.
-- [X] Mehr als 8 Richtungen kritzeln: nur „Zu viele Richtungen“.
-- [X] Nach dem Loslassen: 0,6 s nur eine Zeile, danach verschwindet die Anzeige.
-- [X] Kein spürbarer Verzug beim Zeichnen. In der Aktivitätsanzeige keine erhöhte CPU im Leerlauf.
-
-## Risiken
-
-- Das Panel ändert mitten im Strich seine Größe (z. B. von 3 auf 0 Hinweise). Es gibt keine Animation (`animationBehavior == .none`), das Springen ist nur optisch. Bei Störung kann später eine feste Höhe nachgezogen werden.
-- `↓` öffnet beim Loslassen das App-Menü. Ein aktives `openAppMenu` erscheint auch dann als Hinweis, wenn keine App im Menü liegt. Das entspricht der Auflösung des Resolvers und wird bewusst nicht gesondert behandelt.
-
-## Rollback
-
-Jeder Task ist ein eigener Commit. `git revert` von Task 4 entfernt die Hinweise aus der App. Die Tasks 1 bis 3 sind ohne Verdrahtung wirkungslos (der Standard-Closure liefert `[]`).
+- [X] ⌘Tab, Dock-Klick, Fensterklick und App-Menü-Starter zeigen jeweils die Leiste mit dem Inhalt der richtigen App.
+- [X] Erneutes ⌘Tab bei sichtbarer Leiste: neuer Inhalt, volle Dauer.
+- [X] ⌘Tab zu Gestos Einstellungsfenster: Leiste verschwindet. Fenster schließen: Leiste für die vorherige App.
+- [X] Geste, die die App wechselt (z. B. ⌘W auf letztem Fenster): HUD verschwindet sofort, Leiste ohne Überlappung.
+- [X] Pausiert / ohne Berechtigung: keine Leiste.
+- [X] Toggle aus: keine Leiste, Stepper deaktiviert, Debug-Menüpunkt funktioniert weiterhin.
+- [X] Aktivitätsanzeige: im Leerlauf keine CPU-Last.
