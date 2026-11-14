@@ -2,7 +2,7 @@
 
 Branch `feat/27-gesture-hints` (neu von `origin/feat/21-app-menu`), PR nach `feat/21-app-menu` mit `Closes #27`. Vor dem ersten Commit: `git config user.email` = noreply-Adresse. Dateien einzeln adden, `Signing.xcconfig`, `Gesto.xcscheme` und unversionierte Notizdateien nie committen, `CLAUDE.md` nicht ändern. Details: `tasks/plan.md`.
 
-- [ ] Task 1: Fortsetzungen im Core (`ActionResolver.continuations`, `GestureBinding`)
+- [x] Task 1: Fortsetzungen im Core (`ActionResolver.continuations`, `GestureBinding`)
 - [ ] Task 2: Controller reicht Hinweise an die Surface weiter (`setHUDText(_:hints:)`, `maximumHints`)
 - [ ] Task 3: HUD-Layout mit Hinweiszeilen (`OverlayGeometry.hudLayout`, AppKit-Labels)
 - [ ] Task 4: Hinweistext und Verdrahtung im AppDelegate (`hintText`, `feedbackHints`)

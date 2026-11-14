@@ -82,7 +82,7 @@ cd /Users/paul/projects/Gesto/GestoMac && xcodebuild -project Gesto.xcodeproj -s
 
 ---
 
-### Task 1: Fortsetzungen im Core (`ActionResolver.continuations`)
+### Task 1: Fortsetzungen im Core (`ActionResolver.continuations`) [erledigt]
 
 - **Zweck & Ziel:** Aus der wirksamen Belegung die aktiven Gesten liefern, die einen Präfix verlängern, sortiert und begrenzt.
 - **Betroffene Dateien:**
