@@ -14,6 +14,9 @@ public struct ShortcutModifiers: OptionSet, Hashable, Sendable {
     /// JSON names in documentation order.
     public static let knownNames: [String] = ["command", "shift", "option", "control"]
 
+    /// JSON names of the contained modifiers, in `knownNames` order.
+    public var names: [String] { Self.knownNames.filter { Self.named($0).map(contains) ?? false } }
+
     /// Modifier for a JSON name; case-sensitive. `nil` for unknown names such as "cmd" or "Command".
     public static func named(_ name: String) -> ShortcutModifiers? {
         switch name {
