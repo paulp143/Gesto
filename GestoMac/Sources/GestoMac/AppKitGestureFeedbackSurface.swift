@@ -180,16 +180,5 @@ final class AppKitGestureFeedbackSurface: GestureFeedbackSurface {
     }
 
     /// Rounded mask for the HUD background, built once. Stretchable through cap insets.
-    private static let hudMaskImage: NSImage = {
-        let radius = hudCornerRadius
-        let size = NSSize(width: radius * 2 + 1, height: radius * 2 + 1)
-        let image = NSImage(size: size, flipped: false) { rect in
-            NSColor.black.setFill()
-            NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius).fill()
-            return true
-        }
-        image.capInsets = NSEdgeInsets(top: radius, left: radius, bottom: radius, right: radius)
-        image.resizingMode = .stretch
-        return image
-    }()
+    private static let hudMaskImage: NSImage = OverlayPanel.roundedMaskImage(cornerRadius: hudCornerRadius)
 }
