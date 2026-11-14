@@ -83,6 +83,7 @@ targets:
       - path: Sources/GestoMac/WorkspaceActivationObserver.swift
       - path: Sources/GestoMac/KeyboardLayoutResolver.swift
       - path: Sources/GestoMac/ShortcutKeyMonitor.swift
+      - path: Sources/GestoMac/UserShortcutsSettingsModel.swift
       - path: Sources/GestoMac/FixtureDirectoryWriter.swift
       - path: Sources/GestoMac/MacGestureEventTap.swift
       - path: Sources/GestoMac/GestureFeedbackPresenter.swift
