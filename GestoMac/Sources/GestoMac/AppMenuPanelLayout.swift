@@ -13,10 +13,11 @@ enum AppMenuPanelLayout {
 
     /// Frame of the icon for `direction` inside the panel, in AppKit view coordinates (origin
     /// bottom-left, y up). The ring offsets use y down, so the vertical sign flips.
-    static func iconFrame(for direction: MenuDirection) -> CGRect {
+    /// With `highlighted`, the frame is `AppMenuRing.highlightScale` times larger around the same centre.
+    static func iconFrame(for direction: MenuDirection, highlighted: Bool = false) -> CGRect {
         let offset = ring.iconCenterOffset(for: direction)
         let side = ring.diameter
-        let size = ring.iconSize
+        let size = highlighted ? ring.iconSize * AppMenuRing.highlightScale : ring.iconSize
         return CGRect(
             x: side / 2 + offset.dx - size / 2,
             y: side / 2 - offset.dy - size / 2,

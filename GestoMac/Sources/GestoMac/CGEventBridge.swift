@@ -79,11 +79,13 @@ enum CGEventBridge {
     }
 
     /// Event types of the auxiliary tap that runs only while the menu is engaged: left and other
-    /// mouse buttons (down, dragged, up) and keys. No right-button events: the main tap has those.
+    /// mouse buttons (down, dragged, up), pointer moves (for the hover highlight) and keys. No
+    /// right-button events: the main tap has those.
     static let menuEventMask: CGEventMask = {
         let types: [CGEventType] = [
             .leftMouseDown, .leftMouseDragged, .leftMouseUp,
             .otherMouseDown, .otherMouseDragged, .otherMouseUp,
+            .mouseMoved,
             .keyDown, .keyUp,
         ]
         return types.reduce(CGEventMask(0)) { $0 | (CGEventMask(1) << $1.rawValue) }

@@ -13,6 +13,7 @@ final class AppKitAppMenuPanelSurface: AppMenuPanelSurface {
     /// How often the icon views were reassigned. Tests use it to check that an unchanged menu is not redrawn.
     private(set) var iconUpdateCount = 0
     private var lastApps: MenuSlots<LauncherApp>?
+    private var highlightedDirection: MenuDirection?
     private let icons: LauncherIconCache
 
     /// Alpha of an icon whose app could not be found.
@@ -25,6 +26,7 @@ final class AppKitAppMenuPanelSurface: AppMenuPanelSurface {
     func show(_ apps: MenuSlots<LauncherApp>, at center: GesturePoint) {
         let panel = panel ?? makePanel()
         panel.setFrame(Self.frame(centeredOn: center), display: false)
+        setHighlight(nil)
         if apps != lastApps {
             updateIcons(apps)
             lastApps = apps
@@ -32,7 +34,20 @@ final class AppKitAppMenuPanelSurface: AppMenuPanelSurface {
         panel.orderFrontRegardless()
     }
 
+    /// Draws the icon of `direction` larger. Frames only change when the highlight changes.
+    func setHighlight(_ direction: MenuDirection?) {
+        guard direction != highlightedDirection else { return }
+        if let old = highlightedDirection, iconViews.indices.contains(old.slotIndex) {
+            iconViews[old.slotIndex].frame = AppMenuPanelLayout.iconFrame(for: old)
+        }
+        if let direction, iconViews.indices.contains(direction.slotIndex) {
+            iconViews[direction.slotIndex].frame = AppMenuPanelLayout.iconFrame(for: direction, highlighted: true)
+        }
+        highlightedDirection = direction
+    }
+
     func hide() {
+        setHighlight(nil)
         panel?.orderOut(nil)
     }
 

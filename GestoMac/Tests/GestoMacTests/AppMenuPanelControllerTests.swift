@@ -45,4 +45,24 @@ struct AppMenuPanelControllerTests {
         #expect(surface.calls == [.show(apps, center), .show(other, center)])
         #expect(controller.isVisible)
     }
+
+    @Test func highlightIsPassedOnWhileVisible() {
+        let surface = RecordingAppMenuPanelSurface()
+        let controller = AppMenuPanelController(surface: surface)
+        controller.present(.highlight(.up))
+        #expect(surface.calls.isEmpty)
+        controller.present(.show(apps, center: center))
+        controller.present(.highlight(.up))
+        controller.present(.highlight(nil))
+        #expect(surface.calls == [.show(apps, center), .setHighlight(.up), .setHighlight(nil)])
+    }
+
+    @Test func highlightAfterHideIsIgnored() {
+        let surface = RecordingAppMenuPanelSurface()
+        let controller = AppMenuPanelController(surface: surface)
+        controller.present(.show(apps, center: center))
+        controller.present(.hide)
+        controller.present(.highlight(.up))
+        #expect(surface.calls == [.show(apps, center), .hide])
+    }
 }

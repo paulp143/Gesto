@@ -15,6 +15,7 @@ final class RecordingAppMenuPresenter: AppMenuPresenter {
 final class RecordingAppMenuPanelSurface: AppMenuPanelSurface {
     enum Call: Equatable {
         case show(MenuSlots<LauncherApp>, GesturePoint)
+        case setHighlight(MenuDirection?)
         case hide
     }
 
@@ -22,6 +23,10 @@ final class RecordingAppMenuPanelSurface: AppMenuPanelSurface {
 
     func show(_ apps: MenuSlots<LauncherApp>, at center: GesturePoint) {
         calls.append(.show(apps, center))
+    }
+
+    func setHighlight(_ direction: MenuDirection?) {
+        calls.append(.setHighlight(direction))
     }
 
     func hide() {

@@ -28,4 +28,19 @@ struct AppMenuPanelLayoutTests {
         #expect(AppMenuPanelLayout.iconFrame(for: .up).midY > AppMenuPanelLayout.iconFrame(for: .down).midY)
         #expect(AppMenuPanelLayout.iconFrame(for: .right).midX > AppMenuPanelLayout.iconFrame(for: .left).midX)
     }
+
+    @Test(arguments: MenuDirection.allCases)
+    func aHighlightedIconGrowsAroundTheSameCentre(direction: MenuDirection) {
+        let normal = AppMenuPanelLayout.iconFrame(for: direction)
+        let big = AppMenuPanelLayout.iconFrame(for: direction, highlighted: true)
+        #expect(abs(big.midX - normal.midX) < 1e-9)
+        #expect(abs(big.midY - normal.midY) < 1e-9)
+        #expect(abs(Double(big.width) - Double(normal.width) * AppMenuRing.highlightScale) < 1e-9)
+    }
+
+    @Test(arguments: MenuDirection.allCases)
+    func aHighlightedIconStaysInsideThePanel(direction: MenuDirection) {
+        let panel = CGRect(origin: .zero, size: AppMenuPanelLayout.panelSize)
+        #expect(panel.contains(AppMenuPanelLayout.iconFrame(for: direction, highlighted: true)))
+    }
 }

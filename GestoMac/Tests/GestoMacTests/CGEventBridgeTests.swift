@@ -59,17 +59,18 @@ struct CGEventBridgeTests {
         #expect(CGEventBridge.cancelKeyPhase(type: .flagsChanged, keyCode: 53, flags: []) == nil)
     }
 
-    @Test func menuMaskCoversLeftOtherAndKeyEventsButNoRightButton() {
+    @Test func menuMaskCoversLeftOtherMoveAndKeyEventsButNoRightButton() {
         func isSet(_ type: CGEventType) -> Bool {
             CGEventBridge.menuEventMask & (CGEventMask(1) << type.rawValue) != 0
         }
         let wanted: [CGEventType] = [
             .leftMouseDown, .leftMouseDragged, .leftMouseUp,
             .otherMouseDown, .otherMouseDragged, .otherMouseUp,
+            .mouseMoved,
             .keyDown, .keyUp,
         ]
         #expect(wanted.allSatisfy(isSet))
-        #expect(![CGEventType.rightMouseDown, .rightMouseDragged, .rightMouseUp, .mouseMoved, .flagsChanged].contains(where: isSet))
+        #expect(![CGEventType.rightMouseDown, .rightMouseDragged, .rightMouseUp, .flagsChanged].contains(where: isSet))
     }
 }
 

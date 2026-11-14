@@ -109,7 +109,7 @@ Systemweite Mausgesten-App für macOS. Zeichne eine Geste mit der Maus und führ
 ### App-Menü
 
 - Starter für bis zu 8 Apps: Das Menü zeigt App-Icons im Kreis am Zeiger. Ein Klick auf ein Icon startet die App oder holt sie nach vorn, wenn sie schon läuft.
-- Bedienung: ↓ öffnet das Menü am Zeiger (abschaltbar). Linksklick auf ein Icon startet die App. Klick auf einen leeren Slot, die Mitte oder außerhalb, Klick mit anderer Taste, Escape oder ein App-Wechsel schließt. Kein Hover (kein Tap auf Mausbewegungen, Performance). Am Bildschirmrand wird der Ring verschoben, damit er ganz sichtbar bleibt.
+- Bedienung: ↓ öffnet das Menü am Zeiger (abschaltbar). Linksklick auf ein Icon startet die App. Klick auf einen leeren Slot, die Mitte oder außerhalb, Klick mit anderer Taste, Escape oder ein App-Wechsel schließt. Das Icon unter dem Zeiger wird 1,3× größer (Hover). Mausbewegungen sieht Gesto nur, solange das Menü offen ist (ein O(1)-Treffertest pro Bewegung, Neuzeichnen nur bei Wechsel des Icons, kein Timer, keine Animation). Am Bildschirmrand wird der Ring verschoben, damit er ganz sichtbar bleibt.
 - Einstellung: Tab „App-Menü“ mit einer Zeile pro Richtung. „Auswählen…“ öffnet einen Dateidialog für `.app`, „Entfernen“ leert den Slot. Gespeichert werden Bundle-ID und Name in den Einstellungen (UserDefaults), die App wird beim Klick über die Bundle-ID gefunden. Ohne App öffnet ↓ kein Menü.
 - Nicht mehr installierte Apps erscheinen abgedunkelt („nicht gefunden“); ein Klick darauf loggt eine Warnung und gibt den Systemton aus.
 

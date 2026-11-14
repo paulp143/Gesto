@@ -1,3 +1,4 @@
+import CoreGraphics
 import GestoCore
 import Testing
 
@@ -290,4 +291,45 @@ struct MacGestureEventTapMenuTests {
         _ = tap.stopRecording()
     }
     #endif
+
+    // MARK: - Hover
+
+    private func iconPoint(_ direction: MenuDirection) -> GesturePoint {
+        let offset = AppMenuRing.standard.iconCenterOffset(for: direction)
+        return GesturePoint(x: ringCenter.x + offset.dx, y: ringCenter.y + offset.dy, timestamp: 0)
+    }
+
+    @Test func hoveringAnIconHighlightsItOnce() {
+        let presenter = RecordingAppMenuPresenter()
+        let tap = makeTap(presenter: presenter, log: DeliveryLog())
+        openMenu(tap)
+        tap.processHover(at: iconPoint(.up))
+        tap.processHover(at: iconPoint(.up))
+        #expect(presenter.feedback == [.show(apps, center: ringCenter), .highlight(.up)])
+    }
+
+    @Test func movingOffTheIconRemovesTheHighlight() {
+        let presenter = RecordingAppMenuPresenter()
+        let tap = makeTap(presenter: presenter, log: DeliveryLog())
+        openMenu(tap)
+        tap.processHover(at: iconPoint(.up))
+        tap.processHover(at: iconPoint(.left))
+        #expect(presenter.feedback.last == .highlight(nil))
+    }
+
+    @Test func hoveringWhileClosedSendsNothing() {
+        let presenter = RecordingAppMenuPresenter()
+        let tap = makeTap(presenter: presenter, log: DeliveryLog())
+        tap.processHover(at: iconPoint(.up))
+        #expect(presenter.feedback.isEmpty)
+    }
+
+    @Test func aMoveIsNeverSwallowedByTheMenuTapCallback() {
+        let tap = makeTap(presenter: RecordingAppMenuPresenter(), log: DeliveryLog())
+        openMenu(tap)
+        let location = CGPoint(x: ringCenter.x, y: ringCenter.y - 80)
+        let swallowed = tap.processMenuTapEvent(type: .mouseMoved, keyCode: 0, flags: [], location: location, timestamp: 0)
+        #expect(!swallowed)
+        #expect(tap.isMenuOpen)
+    }
 }
