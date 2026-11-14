@@ -20,7 +20,7 @@ struct StatusMenuContent: View {
     @Bindable var settings: SettingsModel
     #if DEBUG
     let recording: StrokeRecordingController
-    /// Shows the help bar for the frontmost app (issue #28, manual test until #29).
+    /// Shows the help bar for the frontmost app (issue #28; manual trigger, works with automatic showing off).
     let showHelpBar: () -> Void
     #endif
     /// Opens the Accessibility pane in System Settings.

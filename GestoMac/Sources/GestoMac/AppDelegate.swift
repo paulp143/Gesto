@@ -68,8 +68,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var actionDispatcher: GestureActionDispatcher?
     /// Selects the profile of the active app (issue #12). Created at launch.
     private var profileSwitcher: ProfileSwitcher?
-    /// App activation notifications for the profile switch.
+    /// App activation notifications for the profile switch and the help bar (issue #29).
     private var workspaceActivationObserver: WorkspaceActivationObserver?
+    /// Gesto's own bundle identifier, read once. Activating Gesto hides the help bar (issue #29).
+    private let ownBundleIdentifier = Bundle.main.bundleIdentifier
     private var menuTrackingObserver: (any NSObjectProtocol)?
     private var appActivationObserver: (any NSObjectProtocol)?
 
@@ -98,8 +100,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .map(ActionPresentation.hintText(for:))
     }
 
-    /// Shows the effective gestures of `bundleIdentifier` in the help bar. Entry point for #29.
-    /// Does nothing while gestures are not running, a stroke is visible or the app menu is open.
+    /// Shows the effective gestures of `bundleIdentifier` in the help bar. Called on app activation (#29)
+    /// and from the Debug menu. Does nothing while gestures are not running, a stroke is visible or the app menu is open.
     func showHelpBar(for bundleIdentifier: String?) {
         guard statusModel.status == .running,
               !gestureFeedback.isStrokeVisible,
@@ -107,6 +109,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
               let catalog = profileSwitcher?.catalog else { return }
         let settings = settingsModel.settings
         helpBar.displayDuration = .seconds(settings.helpBarDurationSeconds)
+        // The help bar and the HUD share the bottom of the screen: a lingering HUD after the gesture
+        // that switched apps ends now.
+        gestureFeedback.endLinger()
         helpBar.show(catalog.helpBarBindings(
             forBundleIdentifier: bundleIdentifier,
             disabledActions: settings.disabledActions,
@@ -257,7 +262,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         switcher.activate(bundleIdentifier: NSWorkspace.shared.frontmostApplication?.bundleIdentifier)
         profileSwitcher = switcher
         workspaceActivationObserver = WorkspaceActivationObserver { [weak self] bundleIdentifier in
-            self?.activateProfile(for: bundleIdentifier)
+            self?.handleAppActivation(bundleIdentifier: bundleIdentifier)
+        }
+    }
+
+    /// One app activation (issues #12, #29). The profile switch runs first because it closes the app
+    /// menu, which `showHelpBar` would otherwise refuse; then the help bar is shown or hidden.
+    private func handleAppActivation(bundleIdentifier: String?) {
+        activateProfile(for: bundleIdentifier)
+        switch HelpBarActivationPolicy.decision(
+            forActivatedBundleIdentifier: bundleIdentifier,
+            ownBundleIdentifier: ownBundleIdentifier,
+            showsOnActivation: settingsModel.settings.showsHelpBarOnActivation,
+            status: statusModel.status
+        ) {
+        case .show: showHelpBar(for: bundleIdentifier)
+        case .hide: helpBar.hide()
+        case .ignore: break
         }
     }
 
