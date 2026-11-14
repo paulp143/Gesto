@@ -7,7 +7,7 @@ Branch `feat/25-system-functions` (neu von `origin/feat/21-app-menu`), PR nach `
 - [x] Task S3: `GestureCapture`
 - [x] Task S4: Globale Belegung und Konfliktprüfung
 - [x] Task S5: Katalog und Switcher neu aufbauen
-- [ ] Task S6: Einstellungsfeld `systemFunctionGestures`
+- [x] Task S6: Einstellungsfeld `systemFunctionGestures`
 - [ ] Task S7: Performer (`MacSystemFunctionPerformer`, `RoutingActionPerformer`)
 - [ ] Task S8: Aufnahme im Event-Tap
 - [ ] Task S9: `GestureCaptureController`
