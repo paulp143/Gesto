@@ -13,6 +13,8 @@ public enum AppMenuFeedback: Sendable, Equatable {
     case none
     /// Show the ring with `apps`, centered on `center` (already clamped to the screen by the platform layer).
     case show(MenuSlots<LauncherApp>, center: GesturePoint)
+    /// The icon under the pointer changed (`nil` = none). Only occupied slots are highlighted.
+    case highlight(MenuDirection?)
     case hide
 }
 

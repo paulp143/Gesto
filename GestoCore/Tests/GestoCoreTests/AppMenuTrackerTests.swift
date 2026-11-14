@@ -199,3 +199,83 @@ struct AppMenuTrackerTests {
         #expect(tracker.open(at: center) == .show(apps, center: center))
     }
 }
+
+@Suite("AppMenuTracker hover")
+struct AppMenuTrackerHoverTests {
+    private let center = GesturePoint(x: 500, y: 500, timestamp: 0)
+    private let safari = LauncherApp(bundleIdentifier: "com.apple.Safari", name: "Safari")!
+    private let mail = LauncherApp(bundleIdentifier: "com.apple.mail", name: "Mail")!
+
+    private func openTracker() -> AppMenuTracker {
+        var tracker = AppMenuTracker(apps: MenuSlots([.up: safari, .right: mail]))
+        _ = tracker.open(at: center)
+        return tracker
+    }
+
+    private func point(_ direction: MenuDirection) -> GesturePoint {
+        let offset = AppMenuRing.standard.iconCenterOffset(for: direction)
+        return GesturePoint(x: center.x + offset.dx, y: center.y + offset.dy, timestamp: 0)
+    }
+
+    @Test func hoveringAnOccupiedIconHighlightsIt() {
+        var tracker = openTracker()
+        #expect(tracker.hover(at: point(.up)) == .highlight(.up))
+        #expect(tracker.highlightedDirection == .up)
+    }
+
+    @Test func hoveringTheSameIconAgainReportsNothing() {
+        var tracker = openTracker()
+        _ = tracker.hover(at: point(.up))
+        #expect(tracker.hover(at: point(.up)) == .none)
+    }
+
+    @Test func movingToAnotherIconSwitchesTheHighlight() {
+        var tracker = openTracker()
+        _ = tracker.hover(at: point(.up))
+        #expect(tracker.hover(at: point(.right)) == .highlight(.right))
+    }
+
+    @Test func emptySlotsDeadZoneAndOutsideHighlightNothing() {
+        var tracker = openTracker()
+        _ = tracker.hover(at: point(.up))
+        #expect(tracker.hover(at: point(.left)) == .highlight(nil))
+        #expect(tracker.hover(at: point(.up)) == .highlight(.up))
+        #expect(tracker.hover(at: center) == .highlight(nil))
+        #expect(tracker.hover(at: GesturePoint(x: 5000, y: 5000, timestamp: 0)) == .none)
+    }
+
+    @Test func hoveringWhileClosedDoesNothing() {
+        var tracker = AppMenuTracker(apps: MenuSlots([.up: safari]))
+        #expect(tracker.hover(at: point(.up)) == .none)
+        #expect(tracker.highlightedDirection == nil)
+    }
+
+    @Test func closingAndReopeningClearsTheHighlight() {
+        var tracker = openTracker()
+        _ = tracker.hover(at: point(.up))
+        _ = tracker.dismiss()
+        #expect(tracker.highlightedDirection == nil)
+        _ = tracker.open(at: center)
+        #expect(tracker.highlightedDirection == nil)
+        // The first hover after reopening reports again.
+        #expect(tracker.hover(at: point(.up)) == .highlight(.up))
+    }
+
+    @Test func aClickClearsTheHighlight() {
+        var tracker = openTracker()
+        _ = tracker.hover(at: point(.up))
+        _ = tracker.handle(PointerEvent(.down, button: .primary, at: point(.up)))
+        #expect(tracker.highlightedDirection == nil)
+    }
+
+    @Test func escapeAndCancelClearTheHighlight() {
+        var tracker = openTracker()
+        _ = tracker.hover(at: point(.up))
+        _ = tracker.handleCancelKey(isDown: true)
+        #expect(tracker.highlightedDirection == nil)
+        tracker = openTracker()
+        _ = tracker.hover(at: point(.up))
+        _ = tracker.cancel()
+        #expect(tracker.highlightedDirection == nil)
+    }
+}
