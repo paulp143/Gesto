@@ -120,4 +120,47 @@ struct ProfileSwitcherTests {
         switcher.activate(bundleIdentifier: "com.apple.finder")
         #expect(switcher.activeProfile == nil)
     }
+
+    // MARK: - replaceGlobalBindings (system function gestures, issue #25)
+
+    @Test func replacingTheGlobalBindingsRewritesTheBindingsOfTheActiveProfile() throws {
+        let (switcher, dispatcher, performer) = try makeSwitcher()
+        switcher.activate(bundleIdentifier: editor)
+        let global = ActionBindings.global(defaults: .globalDefaults, systemFunctions: [.volumeUp: Gesture(.up)])
+        switcher.replaceGlobalBindings(global)
+        dispatcher.dispatch(Gesture(.up))
+        // The profile still wins where it binds the gesture.
+        dispatcher.dispatch(Gesture(.down))
+        #expect(performer.performed == [.system(.volumeUp), .builtIn(.undo)])
+    }
+
+    @Test func replacingTheGlobalBindingsWithoutAProfileRewritesTheGlobalBindings() throws {
+        let (switcher, dispatcher, performer) = try makeSwitcher()
+        switcher.activate(bundleIdentifier: nil)
+        switcher.replaceGlobalBindings(.global(defaults: .globalDefaults, systemFunctions: [.toggleMute: Gesture(.up)]))
+        dispatcher.dispatch(Gesture(.up))
+        #expect(performer.performed == [.system(.toggleMute)])
+    }
+
+    @Test func beforeTheFirstActivationOnlyTheCatalogChanges() throws {
+        let (switcher, dispatcher, _) = try makeSwitcher()
+        let before = dispatcher.resolver.bindings
+        let global = ActionBindings.global(defaults: .globalDefaults, systemFunctions: [.volumeUp: Gesture(.up)])
+        switcher.replaceGlobalBindings(global)
+        #expect(dispatcher.resolver.bindings == before)
+        #expect(switcher.catalog.globalBindings == global)
+        // The first activation then uses the new global bindings.
+        switcher.activate(bundleIdentifier: nil)
+        #expect(dispatcher.resolver.bindings == global)
+    }
+
+    @Test func replacingTheGlobalBindingsKeepsTheSwitches() throws {
+        let (switcher, dispatcher, performer) = try makeSwitcher()
+        dispatcher.resolver.disabledActions = [.undo]
+        switcher.activate(bundleIdentifier: nil)
+        switcher.replaceGlobalBindings(.global(defaults: .globalDefaults, systemFunctions: [:]))
+        #expect(dispatcher.resolver.disabledActions == [.undo])
+        dispatcher.dispatch(Gesture(.up, .left))
+        #expect(performer.performed.isEmpty)
+    }
 }
