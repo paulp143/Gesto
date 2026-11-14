@@ -464,4 +464,75 @@ struct SettingsModelAppProfileTests {
         #expect(model.removeAppProfile(bundleIdentifier: "com.apple.Safari") == true)
         #expect(makeModel(storage).appProfiles.isEmpty)
     }
+
+    private func vsCodeBase() -> BundledProfileBase {
+        let bindings = ActionBindings([
+            Gesture(.down, .up): .custom(CustomAction(title: "Reload Window", keys: KeyCombination(key: "r", modifiers: [.control, .option, .command])!)),
+            Gesture(.left, .right): .custom(CustomAction(title: "Close Tab", keys: KeyCombination(key: "w", modifiers: [.command])!)),
+        ])
+        return BundledProfileBase(ActionProfile(
+            bundleIdentifier: "com.microsoft.VSCode",
+            source: "com.microsoft.VSCode.json",
+            bindings: bindings
+        ))
+    }
+
+    @Test("bundled profile forwarders persist, each firing onChange once")
+    func bundledProfileForwardersPersist() {
+        let storage = InMemorySettingsStorage()
+        let model = makeModel(storage)
+        let base = vsCodeBase()
+
+        #expect(model.isBundledProfileEnabled(base) == true)
+        #expect(model.bundledProfileHasChanges(base) == false)
+
+        let recorder = ModelChangeRecorder()
+        model.onChange = { recorder.values.append($0) }
+
+        // 1. setBundledProfileBinding
+        #expect(model.setBundledProfileBinding(.builtIn(.undo), for: Gesture(.down, .up), base: base) == true)
+        #expect(recorder.values.count == 1)
+        #expect(model.bundledProfileHasChanges(base) == true)
+        #expect(makeModel(storage).settings.appProfiles.count == 1)
+
+        // 2. resetBundledProfileBinding
+        model.resetBundledProfileBinding(for: Gesture(.down, .up), base: base)
+        #expect(recorder.values.count == 2)
+        #expect(makeModel(storage).settings.appProfiles.isEmpty)
+
+        // 3. moveBundledProfileBinding
+        #expect(model.moveBundledProfileBinding(from: Gesture(.down, .up), to: Gesture(.up, .down), base: base) == true)
+        #expect(recorder.values.count == 3)
+        #expect(makeModel(storage).settings.appProfiles.first?.bindingOverrides[Gesture(.up, .down)] == .bound(.profileShortcut(title: "Reload Window")))
+
+        // 4. setBundledProfileEnabled
+        model.setBundledProfileEnabled(false, base: base)
+        #expect(recorder.values.count == 4)
+        #expect(model.isBundledProfileEnabled(base) == false)
+        #expect(makeModel(storage).settings.appProfiles.first?.isEnabled == false)
+
+        // 5. resetBundledProfile
+        model.resetBundledProfile(base)
+        #expect(recorder.values.count == 5)
+        #expect(model.isBundledProfileEnabled(base) == true)
+        #expect(makeModel(storage).settings.appProfiles.isEmpty)
+    }
+
+    @Test("refused bundled profile set or move returns false and does not fire onChange")
+    func refusedBundledSetAndMoveDoNotFire() {
+        let storage = InMemorySettingsStorage()
+        let model = makeModel(storage)
+        let base = vsCodeBase()
+
+        let recorder = ModelChangeRecorder()
+        model.onChange = { recorder.values.append($0) }
+
+        // Refused set
+        #expect(model.setBundledProfileBinding(.builtIn(.undo), for: Gesture([]), base: base) == false)
+        #expect(recorder.values.isEmpty)
+
+        // Refused move (unbound source)
+        #expect(model.moveBundledProfileBinding(from: Gesture(.up), to: Gesture(.down), base: base) == false)
+        #expect(recorder.values.isEmpty)
+    }
 }

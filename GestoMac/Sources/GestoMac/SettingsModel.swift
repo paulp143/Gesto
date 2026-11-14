@@ -145,6 +145,35 @@ final class SettingsModel {
         return success
     }
 
+    func isBundledProfileEnabled(_ base: BundledProfileBase) -> Bool { settings.isBundledProfileEnabled(base) }
+    func bundledProfileHasChanges(_ base: BundledProfileBase) -> Bool { settings.bundledProfileHasChanges(base) }
+
+    @discardableResult
+    func setBundledProfileBinding(_ reference: ActionReference?, for gesture: GestoGesture, base: BundledProfileBase) -> Bool {
+        var success = false
+        store.update { success = $0.setBundledProfileBinding(reference, for: gesture, base: base) }
+        return success
+    }
+
+    func resetBundledProfileBinding(for gesture: GestoGesture, base: BundledProfileBase) {
+        store.update { $0.resetBundledProfileBinding(for: gesture, base: base) }
+    }
+
+    @discardableResult
+    func moveBundledProfileBinding(from source: GestoGesture, to target: GestoGesture, base: BundledProfileBase) -> Bool {
+        var success = false
+        store.update { success = $0.moveBundledProfileBinding(from: source, to: target, base: base) }
+        return success
+    }
+
+    func setBundledProfileEnabled(_ enabled: Bool, base: BundledProfileBase) {
+        store.update { $0.setBundledProfileEnabled(enabled, base: base) }
+    }
+
+    func resetBundledProfile(_ base: BundledProfileBase) {
+        store.update { $0.resetBundledProfile(base) }
+    }
+
     private func storeDidChange(_ settings: GestoSettings) {
         self.settings = settings
         onChange?(settings)
