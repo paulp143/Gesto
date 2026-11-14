@@ -105,4 +105,9 @@ struct ActionShortcutTests {
         #expect(ActionShortcut(characters: [], fallbackKeyCode: 0, modifiers: .maskCommand).displayText == "")
         #expect(ActionShortcut(characters: [0x7A], fallbackKeyCode: 6, modifiers: []).displayText == "Z")
     }
+
+    @Test("system functions have no shortcut", arguments: SystemFunction.allCases)
+    func systemFunctionsHaveNoShortcut(_ function: SystemFunction) {
+        #expect(ActionShortcut.shortcut(for: BoundAction.system(function)) == nil)
+    }
 }

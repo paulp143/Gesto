@@ -93,4 +93,18 @@ struct GestureActionDispatcherTests {
         #expect(dispatcher.dispatch(Gesture(.down)) == .enabled(.builtIn(.openAppMenu)))
         #expect(performer.performed.isEmpty)
     }
+
+    @Test func aSystemFunctionReachesThePerformerEvenWithEveryActionSwitchedOff() {
+        let performer = RecordingPerformer()
+        let bindings = ActionBindings([Gesture(.up): .system(.volumeUp)])
+        let resolver = ActionResolver(bindings: bindings, disabledActions: Set(GestureAction.allCases))
+        let dispatcher = GestureActionDispatcher(resolver: resolver, performer: performer)
+        #expect(dispatcher.dispatch(Gesture(.up)) == .enabled(.system(.volumeUp)))
+        #expect(performer.performed == [.system(.volumeUp)])
+    }
+
+    @Test func aSystemFunctionDescriptionNamesTheFunction() {
+        #expect(BoundAction.system(.volumeUp).description == "system(volumeUp)")
+        #expect(ActionResolution.enabled(.system(.missionControl)).description == "system(missionControl)")
+    }
 }
