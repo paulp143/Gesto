@@ -257,6 +257,21 @@ struct HUDLayoutTests {
         }
     }
 
+    @Test func unboundedWidthKeepsFullLabelWidths() {
+        let result = OverlayGeometry.hudLayout(
+            titleSize: CGSize(width: 400, height: 34),
+            hintSizes: [CGSize(width: 300, height: 18)],
+            paddingX: 16,
+            paddingY: 10,
+            hintSpacing: 4,
+            minimumWidth: 64,
+            maximumWidth: .greatestFiniteMagnitude
+        )
+        #expect(result.contentSize.width == 432)
+        #expect(result.titleFrame.width == 400)
+        #expect(result.hintFrames[0].width == 300)
+    }
+
     @Test func narrowHintBlockIsCentered() {
         let result = layout(
             title: CGSize(width: 300, height: 34),
