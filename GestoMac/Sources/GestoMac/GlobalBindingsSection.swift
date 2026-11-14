@@ -168,7 +168,7 @@ private struct GlobalBindingRowView: View {
                     Button(GlobalBindingsSettingsModel.removeButton) {
                         model.removeBinding(for: row.gesture)
                     }
-                    if row.state == .changed {
+                    if row.canResetToDefault {
                         Button(GlobalBindingsSettingsModel.resetButton) {
                             model.resetBinding(for: row.gesture)
                         }

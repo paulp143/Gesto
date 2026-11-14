@@ -324,4 +324,21 @@ struct SettingsDispatcherWiringTests {
         #expect(GestoSettings.decoded(from: storage.data).globalBindingOverrides.isEmpty)
         #expect(recorder.values.count == 1)
     }
+
+    @Test("resetGlobalBinding restores single gesture and fires onChange")
+    func resetGlobalBindingRestoresAndFiresOnChange() {
+        let storage = InMemorySettingsStorage()
+        let model = SettingsModel(store: SettingsStore(storage: storage))
+        let defaults = ActionMap.globalDefaults
+        let gLeft = Gesture(.left)
+        model.setGlobalBinding(.builtIn(.redo), for: gLeft, defaults: defaults)
+
+        let recorder = ModelChangeRecorder()
+        model.onChange = { recorder.values.append($0) }
+        model.resetGlobalBinding(for: gLeft)
+
+        #expect(model.globalBindingOverrides.isEmpty)
+        #expect(model.globalBindings(defaults: defaults).actions[gLeft] == .builtIn(.back))
+        #expect(recorder.values.count == 1)
+    }
 }

@@ -10,6 +10,7 @@ final class GlobalBindingsSettingsModel {
         let gesture: GestoGesture
         let reference: ActionReference?
         let state: State
+        let canResetToDefault: Bool
         let actionTitle: String
         let shortcutText: String?
         let caption: String?
@@ -189,10 +190,18 @@ final class GlobalBindingsSettingsModel {
                 label += ", \(caption)"
             }
 
+            let canResetToDefault: Bool
+            if case .changed = entry.origin {
+                canResetToDefault = true
+            } else {
+                canResetToDefault = false
+            }
+
             return Row(
                 gesture: g,
                 reference: ref,
                 state: state,
+                canResetToDefault: canResetToDefault,
                 actionTitle: actionTitle,
                 shortcutText: shortcutText,
                 caption: caption,

@@ -58,6 +58,14 @@ struct UserShortcutTests {
         #expect(jsonString == #"{"id":"A","shortcut":{"key":"r","modifiers":["command","shift"]},"title":"Neu laden"}"#)
     }
 
+    @Test("Control characters in id or title return nil")
+    func controlCharactersRejected() throws {
+        let keys = KeyCombination(key: "r", modifiers: [.command])!
+        #expect(UserShortcut(id: "a\nb", title: "Reload", keys: keys) == nil)
+        #expect(UserShortcut(id: "a", title: "Reload\u{001B}", keys: keys) == nil)
+        #expect(UserShortcut(id: "a\0b", title: "Reload", keys: keys) == nil)
+    }
+
     @Test("Invalid payloads decode to nil")
     func invalidPayloadsDecodeToNil() {
         let invalidCases = [

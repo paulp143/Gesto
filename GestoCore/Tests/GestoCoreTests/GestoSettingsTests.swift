@@ -298,6 +298,14 @@ struct GestoSettingsTests {
         #expect(settings.globalBindingOverrides[gesture] == .bound(.builtIn(.redo)))
     }
 
+    @Test("existing removed override wins over legacy system function gesture")
+    func existingRemovedOverrideWinsOverLegacy() {
+        let json = #"{"globalBindingOverrides":[{"gesture":["down","left"],"removed":true}],"systemFunctionGestures":{"volumeUp":["down","left"]}}"#
+        let settings = GestoSettings.decoded(from: Data(json.utf8))
+        let gesture = Gesture(.down, .left)
+        #expect(settings.globalBindingOverrides[gesture] == .removed)
+    }
+
     @Test("legacy systemFunctionGestures key is not re-encoded")
     func legacyKeyIsNotReEncoded() throws {
         let json = #"{"systemFunctionGestures":{"volumeUp":["down","left"]}}"#

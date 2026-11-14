@@ -52,7 +52,7 @@ extension GestoSettings {
         case .removed:
             return nil
         case nil:
-            return baseReferences(defaults: defaults)[gesture]
+            return defaults.bindings[gesture].map { .builtIn($0) }
         }
     }
 
@@ -71,9 +71,7 @@ extension GestoSettings {
 
     /// Every default gesture (removed ones included) plus every added gesture, sorted by hint order.
     public func globalBindingEntries(defaults: ActionMap) -> [GlobalBindingEntry] {
-        let base = baseReferences(defaults: defaults)
         var allGestures = Set(defaults.bindings.keys)
-        allGestures.formUnion(base.keys)
         for (g, override) in globalBindingOverrides {
             if case .bound = override {
                 allGestures.insert(g)
@@ -83,7 +81,11 @@ extension GestoSettings {
         var entries: [GlobalBindingEntry] = []
         for g in allGestures {
             let def = defaults.bindings[g]
-            let ref = globalReference(for: g, defaults: defaults)
+            let ref: ActionReference? = switch globalBindingOverrides[g] {
+            case .bound(let r): r
+            case .removed: nil
+            case nil: def.map { .builtIn($0) }
+            }
             let origin: GlobalBindingEntry.Origin
             if let def {
                 if ref == nil {
@@ -117,7 +119,7 @@ extension GestoSettings {
         if case .userShortcut(let id) = reference, !userShortcuts.contains(where: { $0.id == id }) {
             return
         }
-        let base = baseReferences(defaults: defaults)[gesture]
+        let base = defaults.bindings[gesture].map { ActionReference.builtIn($0) }
         if let reference {
             if reference == base {
                 globalBindingOverrides[gesture] = nil
