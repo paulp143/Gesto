@@ -15,7 +15,7 @@ Available now:
 - Four-direction gesture recognition with fixed angle sectors and a minimum stroke length
 - Global core actions: back, forward, undo, redo, close window, open settings, open app menu (each can be switched off individually)
 - App menu: ↓ opens a ring of up to eight app icons at the pointer; click an icon to start or activate that app. You choose the apps in the settings (see below)
-- Live feedback while drawing: a trail follows the pointer, and a small HUD at the bottom of the screen shows the recognized directions as arrows plus the bound action
+- Live feedback while drawing: a trail follows the pointer, and a small HUD at the bottom of the screen shows the recognized directions as arrows plus the bound action, and below it up to three possible next gestures from the active profile
 - System functions: volume, mute, brightness and Mission Control, each bound to a gesture you draw yourself in the settings (see below)
 - Menu-bar app with a settings window (General, Gestures, App menu, Permissions), launch at login, and a pause switch
 - Shortcuts resolved for the current keyboard layout (e.g. German QWERTZ)
