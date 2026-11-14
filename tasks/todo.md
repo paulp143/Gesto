@@ -1,18 +1,10 @@
-# Todo: Gesto – Issue #25 Systemfunktionen mit eigenen Gesten
+# Todo: Gesto – Issue #27 Mögliche nächste Gesten in der Anzeige am unteren Rand
 
-Branch `feat/25-system-functions` (neu von `origin/feat/21-app-menu`), PR nach `feat/21-app-menu`. Vor dem ersten Commit: `git config user.email` = noreply-Adresse. Dateien einzeln adden, `Signing.xcconfig` und `Gesto.xcscheme` nie committen, `CLAUDE.md` nicht ändern.
+Branch `feat/27-gesture-hints` (neu von `origin/feat/21-app-menu`), PR nach `feat/21-app-menu` mit `Closes #27`. Vor dem ersten Commit: `git config user.email` = noreply-Adresse. Dateien einzeln adden, `Signing.xcconfig`, `Gesto.xcscheme` und unversionierte Notizdateien nie committen, `CLAUDE.md` nicht ändern. Details: `tasks/plan.md`.
 
-- [x] Task S1: `SystemFunction`
-- [x] Task S2: `BoundAction.system` und Mac-Switches
-- [x] Task S3: `GestureCapture`
-- [x] Task S4: Globale Belegung und Konfliktprüfung
-- [x] Task S5: Katalog und Switcher neu aufbauen
-- [x] Task S6: Einstellungsfeld `systemFunctionGestures`
-- [x] Task S7: Performer (`MacSystemFunctionPerformer`, `RoutingActionPerformer`)
-- [x] Task S8: Aufnahme im Event-Tap
-- [x] Task S9: `GestureCaptureController`
-- [x] Task S10: Einstellungsmodell (`SystemFunctionSettingsModel`)
-- [x] Task S11: Section in den Gesten-Tab einbauen
-- [x] Task S12: `AppDelegate` verdrahten
-- [x] Task S13: Dokumentation (README, gesto_features.md; Issue #25 noch umbenennen)
-- [ ] Manuell am signierten Build: Checkliste im Abschnitt „Risiken“ von `tasks/plan.md` (Nutzer)
+- [ ] Task 1: Fortsetzungen im Core (`ActionResolver.continuations`, `GestureBinding`)
+- [ ] Task 2: Controller reicht Hinweise an die Surface weiter (`setHUDText(_:hints:)`, `maximumHints`)
+- [ ] Task 3: HUD-Layout mit Hinweiszeilen (`OverlayGeometry.hudLayout`, AppKit-Labels)
+- [ ] Task 4: Hinweistext und Verdrahtung im AppDelegate (`hintText`, `feedbackHints`)
+- [ ] Task 5: Dokumentation (`gesto_features.md`, `README.md`)
+- [ ] Task 6: Manuelle Prüfung am signierten Build (Nutzer)
