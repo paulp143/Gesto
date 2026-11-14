@@ -76,6 +76,31 @@ struct SettingsModelTests {
         #expect(GestoSettings.decoded(from: storage.data).disabledActions.isEmpty)
     }
 
+    @Test("help bar on activation defaults to on")
+    func helpBarOnActivationDefaultsToOn() {
+        let model = SettingsModel(store: SettingsStore(storage: InMemorySettingsStorage()))
+        #expect(model.showsHelpBarOnActivation == true)
+    }
+
+    @Test("writing help bar on activation persists and mirrors")
+    func writingHelpBarOnActivationPersists() {
+        let storage = InMemorySettingsStorage()
+        let model = SettingsModel(store: SettingsStore(storage: storage))
+        model.showsHelpBarOnActivation = false
+        #expect(model.settings.showsHelpBarOnActivation == false)
+        #expect(GestoSettings.decoded(from: storage.data).showsHelpBarOnActivation == false)
+    }
+
+    @Test("help bar on activation change is forwarded once")
+    func helpBarOnActivationChangeIsForwardedOnce() {
+        let model = SettingsModel(store: SettingsStore(storage: InMemorySettingsStorage()))
+        let recorder = ModelChangeRecorder()
+        model.onChange = { recorder.values.append($0) }
+        model.showsHelpBarOnActivation = false
+        model.showsHelpBarOnActivation = false
+        #expect(recorder.values == [GestoSettings(showsHelpBarOnActivation: false)])
+    }
+
     @Test("mirrors stored disabled actions")
     func mirrorsStoredDisabledActions() {
         let storage = InMemorySettingsStorage(data: Data(#"{"disabledActions":["undo"]}"#.utf8))
