@@ -72,5 +72,20 @@ struct CGEventBridgeTests {
         #expect(wanted.allSatisfy(isSet))
         #expect(![CGEventType.rightMouseDown, .rightMouseDragged, .rightMouseUp, .flagsChanged].contains(where: isSet))
     }
+
+    @Test func helpBarMaskHasOnlyLeftAndOtherDown() {
+        func isSet(_ type: CGEventType) -> Bool {
+            CGEventBridge.helpBarDismissEventMask & (CGEventMask(1) << type.rawValue) != 0
+        }
+        #expect(isSet(.leftMouseDown))
+        #expect(isSet(.otherMouseDown))
+        let notSet: [CGEventType] = [
+            .rightMouseDown, .rightMouseUp,
+            .leftMouseUp, .leftMouseDragged,
+            .otherMouseUp, .mouseMoved,
+            .keyDown, .keyUp,
+        ]
+        #expect(notSet.allSatisfy { !isSet($0) })
+    }
 }
 
