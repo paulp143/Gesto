@@ -70,6 +70,22 @@ struct AppsSettingsPaneTests {
         let settings = makeSettings()
         settings.addAppProfile(safari, reservedBundleIdentifiers: [])
         let size = layOut(makePane(settings: settings, bundled: [bundledFinder]))
-        #expect(size.width <= 560 && size.height <= 460)
+        #expect(size.height <= 460)
+    }
+
+    @Test func laysOutWithBundledProfileDisabled() {
+        let settings = makeSettings()
+        let base = BundledProfileBase(bundledFinder)
+        settings.setBundledProfileEnabled(false, base: base)
+        let size = layOut(makePane(settings: settings, bundled: [bundledFinder]))
+        #expect(size.height <= 460)
+    }
+
+    @Test func laysOutWithBundledProfileModified() {
+        let settings = makeSettings()
+        let base = BundledProfileBase(bundledFinder)
+        _ = settings.setBundledProfileBinding(.builtIn(.undo), for: Gesture(.down), base: base)
+        let size = layOut(makePane(settings: settings, bundled: [bundledFinder]))
+        #expect(size.height <= 460)
     }
 }

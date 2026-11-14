@@ -22,15 +22,6 @@ final class AppProfilesSettingsModel: BindingListModel {
         var app: LauncherApp? { LauncherApp(bundleIdentifier: bundleIdentifier, name: name) }
     }
 
-    /// Kept for AppsSettingsPane compatibility during Task 7; removed in Task 8.
-    struct ReadOnlyRow: Identifiable, Equatable {
-        let gesture: GestoGesture
-        let actionTitle: String
-        let shortcutText: String?
-        let accessibilityLabel: String
-        var id: String { "bundled." + gesture.directions.map(\.rawValue).joined(separator: "-") }
-    }
-
     private enum Selection {
         case user(String)
         case bundled(BundledProfileBase)
@@ -77,7 +68,6 @@ final class AppProfilesSettingsModel: BindingListModel {
     static func existingProfileMessage(name: String) -> String {
         "Für \(name) gibt es schon ein Profil. Es ist ausgewählt."
     }
-    static let bundledNote = "Mitgeliefertes Profil. Bearbeiten folgt später."
     static let bundledCaption = "mitgeliefert"
     static let bundledChangedCaption = "mitgeliefert, geändert"
     static let bundledOffCaption = "mitgeliefert, aus"
@@ -229,19 +219,6 @@ final class AppProfilesSettingsModel: BindingListModel {
             return bundledRows(base)
         case nil:
             return []
-        }
-    }
-
-    /// Kept for AppsSettingsPane compatibility during Task 7; removed in Task 8.
-    var readOnlyRows: [ReadOnlyRow] {
-        guard let base = selectedBundledProfileBase else { return [] }
-        return bundledRows(base).map { row in
-            ReadOnlyRow(
-                gesture: row.gesture,
-                actionTitle: row.actionTitle,
-                shortcutText: row.shortcutText,
-                accessibilityLabel: row.accessibilityLabel
-            )
         }
     }
 
