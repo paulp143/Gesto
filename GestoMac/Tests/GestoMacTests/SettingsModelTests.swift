@@ -282,4 +282,46 @@ struct SettingsDispatcherWiringTests {
         #expect(recorder.values.count == 1)
         #expect(recorder.values.first?.helpBarDurationSeconds == 7)
     }
+
+    // MARK: - Global binding edits (issue #72)
+
+    @Test("setGlobalBinding persists, mirrors, and fires onChange once; duplicate does not fire")
+    func setGlobalBindingPersistsAndFiresOnChange() {
+        let storage = InMemorySettingsStorage()
+        let model = SettingsModel(store: SettingsStore(storage: storage))
+        let recorder = ModelChangeRecorder()
+        model.onChange = { recorder.values.append($0) }
+
+        let defaults = ActionMap.globalDefaults
+        let gLeft = Gesture(.left)
+        model.setGlobalBinding(.builtIn(.redo), for: gLeft, defaults: defaults)
+
+        #expect(model.globalBindingOverrides[gLeft] == .bound(.builtIn(.redo)))
+        #expect(GestoSettings.decoded(from: storage.data).globalBindingOverrides[gLeft] == .bound(.builtIn(.redo)))
+        #expect(recorder.values.count == 1)
+
+        // Setting same value again does not trigger onChange
+        model.setGlobalBinding(.builtIn(.redo), for: gLeft, defaults: defaults)
+        #expect(recorder.values.count == 1)
+
+        // Restart survival: new SettingsStore reads the persisted value
+        let newStore = SettingsStore(storage: storage)
+        #expect(newStore.settings.globalBindingOverrides[gLeft] == .bound(.builtIn(.redo)))
+    }
+
+    @Test("resetAllGlobalBindings clears overrides and fires onChange once")
+    func resetAllGlobalBindingsFiresOnChange() {
+        let storage = InMemorySettingsStorage()
+        let model = SettingsModel(store: SettingsStore(storage: storage))
+        let defaults = ActionMap.globalDefaults
+        model.setGlobalBinding(.builtIn(.redo), for: Gesture(.left), defaults: defaults)
+
+        let recorder = ModelChangeRecorder()
+        model.onChange = { recorder.values.append($0) }
+        model.resetAllGlobalBindings()
+
+        #expect(model.globalBindingOverrides.isEmpty)
+        #expect(GestoSettings.decoded(from: storage.data).globalBindingOverrides.isEmpty)
+        #expect(recorder.values.count == 1)
+    }
 }

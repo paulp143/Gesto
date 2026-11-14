@@ -50,6 +50,28 @@ struct ActionPresentationTests {
         #expect(Set(system).count == system.count)
         #expect(Set(system).isDisjoint(with: actions))
     }
+
+    @Test("ActionReference title and missingShortcutTitle")
+    func actionReferenceTitles() {
+        let keys = KeyCombination(key: "r", modifiers: [.command])!
+        let userShortcut = UserShortcut(id: "custom-1", title: "Reload Tab", keys: keys)!
+        let shortcuts = [userShortcut]
+
+        #expect(ActionPresentation.title(for: .builtIn(.back), userShortcuts: shortcuts) == "Zurück")
+        #expect(ActionPresentation.title(for: .system(.volumeUp), userShortcuts: shortcuts) == "Lautstärke erhöhen")
+        #expect(ActionPresentation.title(for: .userShortcut(id: "custom-1"), userShortcuts: shortcuts) == "Reload Tab")
+        #expect(ActionPresentation.title(for: .userShortcut(id: "unknown"), userShortcuts: shortcuts) == ActionPresentation.missingShortcutTitle)
+        #expect(ActionPresentation.missingShortcutTitle == "Unbekanntes Kürzel")
+    }
+
+    @Test("shortcutText for BoundAction")
+    func shortcutTextForBoundAction() {
+        #expect(ActionPresentation.shortcutText(for: .builtIn(.undo)) == "⌘Z")
+        let keys = KeyCombination(key: "r", modifiers: [.control, .option, .command])!
+        let custom = CustomAction(title: "Reload", keys: keys)
+        #expect(ActionPresentation.shortcutText(for: .custom(custom)) == "⌃⌥⌘R")
+        #expect(ActionPresentation.shortcutText(for: .system(.volumeUp)) == nil)
+    }
 }
 
 @Suite("Hint text")
