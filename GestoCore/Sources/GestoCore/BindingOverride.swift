@@ -60,7 +60,9 @@ struct LossyBindingOverrideEntry: Decodable {
         }
 
         let decodedGesture: Gesture?
-        if let gestureValue = fields["gesture"], case .array(let elements) = gestureValue {
+        if let gestureValue = fields["gesture"],
+           case .array(let elements) = gestureValue,
+           elements.count <= RecognizerConfiguration.defaultMaximumDirections {
             var names: [String] = []
             var allStrings = true
             for element in elements {
@@ -100,8 +102,10 @@ struct LossyBindingOverrideEntry: Decodable {
                 decodedOverride = nil
             }
         case "userShortcut":
-            if case .string(let s) = fields["userShortcut"], !s.trimmingCharacters(in: .whitespaces).isEmpty {
-                decodedOverride = .bound(.userShortcut(id: s))
+            if case .string(let s) = fields["userShortcut"] {
+                let trimmed = s.trimmingCharacters(in: .whitespacesAndNewlines)
+                let hasControl = trimmed.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains)
+                decodedOverride = (trimmed.isEmpty || hasControl) ? nil : .bound(.userShortcut(id: trimmed))
             } else {
                 decodedOverride = nil
             }

@@ -312,10 +312,9 @@ struct GlobalBindingsSettingsModelTests {
 
     @Test func missingUserShortcutInOverrideShowsMissingShortcutState() {
         let f = makeFixture()
-        let gUpLeft = Gesture(.up, .left)
-        f.settings.setGlobalBinding(.userShortcut(id: "missing-id"), for: gUpLeft, defaults: .globalDefaults)
-        // Directly inject into settings storage to simulate a dangling ID:
-        let danglingOverrides = [gUpLeft: BindingOverride.bound(.userShortcut(id: "missing-id"))]
+        let gLeft = Gesture(.left)
+        // Directly inject into settings storage to simulate a dangling ID on a default gesture:
+        let danglingOverrides = [gLeft: BindingOverride.bound(.userShortcut(id: "missing-id"))]
         f.storage.data = try! GestoSettings(globalBindingOverrides: danglingOverrides).encodedData()
         let model = GlobalBindingsSettingsModel(
             settings: SettingsModel(store: SettingsStore(storage: f.storage)),
@@ -323,8 +322,9 @@ struct GlobalBindingsSettingsModelTests {
             capture: f.controller
         )
 
-        let row = model.rows.first { $0.gesture == gUpLeft }
+        let row = model.rows.first { $0.gesture == gLeft }
         #expect(row?.state == .missingShortcut)
+        #expect(row?.canResetToDefault == true)
         #expect(row?.actionTitle == ActionPresentation.missingShortcutTitle)
         #expect(row?.caption == GlobalBindingsSettingsModel.missingShortcutCaption)
     }
@@ -340,5 +340,40 @@ struct GlobalBindingsSettingsModelTests {
         let row = newBindingsModel.rows.first { $0.gesture == Gesture(.left) }
         #expect(row?.state == .changed)
         #expect(row?.reference == .builtIn(.undo))
+    }
+
+    @Test func recordingGuardsIgnoreEditsAndToggleClearsPendingDuplicate() async {
+        let f = makeFixture()
+        // Trigger pending duplicate first
+        f.model.setAction(.builtIn(.forward), for: Gesture(.left))
+        #expect(f.model.pendingDuplicate != nil)
+
+        // Starting recording clears pendingDuplicate
+        f.model.toggleRecording()
+        #expect(f.model.isRecording)
+        #expect(f.model.pendingDuplicate == nil)
+
+        // Edits while recording are ignored
+        f.model.setAction(.system(.volumeUp), for: Gesture(.left))
+        f.model.removeBinding(for: Gesture(.left))
+        f.model.resetBinding(for: Gesture(.left))
+        f.model.resetAll()
+        #expect(f.settings.globalBindingOverrides.isEmpty)
+
+        f.model.cancelRecording()
+    }
+
+    @Test func cancelDuplicateOnNewBindingLeavesBindingsUnchanged() async {
+        let f = makeFixture()
+        f.model.newBindingAction = .builtIn(.undo)
+        f.model.toggleRecording()
+        let gNew = Gesture(.down, .up)
+        f.source.deliver(.gesture(gNew))
+        await settle()
+
+        #expect(f.model.pendingDuplicate?.target == .newBinding)
+        f.model.cancelDuplicate()
+        #expect(f.model.pendingDuplicate == nil)
+        #expect(f.settings.globalBindingOverrides[gNew] == nil)
     }
 }

@@ -61,9 +61,11 @@ struct GesturesSettingsPaneTests {
         #expect(pane.plannedSection == GestureOverview.plannedSection(PlannedAction.catalog))
     }
 
-    @Test("lays out with rows in every state: standard, changed, added, removed")
+    @Test("lays out with rows in every state: standard, changed, added, removed, missingShortcut")
     func laysOutWithRowsInEveryState() {
-        let settings = makeSettings()
+        let storage = InMemorySettingsStorage()
+        storage.data = Data(#"{"globalBindingOverrides":[{"gesture":["up","right","down"],"userShortcut":"missing-id"}]}"#.utf8)
+        let settings = SettingsModel(store: SettingsStore(storage: storage))
         let defaults = ActionMap.globalDefaults
         settings.setGlobalBinding(.builtIn(.redo), for: Gesture(.left), defaults: defaults) // changed
         settings.setGlobalBinding(nil, for: Gesture(.down), defaults: defaults) // removed
@@ -78,22 +80,33 @@ struct GesturesSettingsPaneTests {
         let source = FakeGestureCaptureSource()
         let capture = GestureCaptureController()
         capture.attach(source)
-        let pane = GesturesSettingsPane(settings: makeSettings(), actionMap: .globalDefaults, capture: capture)
-        let size = layOutSize(pane)
-        #expect(size.height > 0)
-        #expect(!source.isCapturing)
+        let settings = makeSettings()
+        let model = GlobalBindingsSettingsModel(settings: settings, defaults: .globalDefaults, capture: capture)
+        model.toggleRecording()
+        #expect(model.isRecording)
+        #expect(source.isCapturing)
+
+        let view = Form { GlobalBindingsSection(model: model, settings: settings) }.formStyle(.grouped)
+        let hosting = NSHostingController(rootView: view)
+        hosting.view.frame = CGRect(x: 0, y: 0, width: 560, height: 460)
+        hosting.view.layoutSubtreeIfNeeded()
+        #expect(hosting.view.fittingSize.height > 0)
+        model.cancelRecording()
     }
 
     @Test("lays out with pending duplicate confirmation")
     func laysOutWithPendingDuplicate() {
-        let source = FakeGestureCaptureSource()
         let capture = GestureCaptureController()
-        capture.attach(source)
         let settings = makeSettings()
-        let pane = GesturesSettingsPane(settings: settings, actionMap: .globalDefaults, capture: capture)
-        let hosting = NSHostingController(rootView: pane)
+        let model = GlobalBindingsSettingsModel(settings: settings, defaults: .globalDefaults, capture: capture)
+        model.setAction(.builtIn(.forward), for: Gesture(.left))
+        #expect(model.pendingDuplicate != nil)
+
+        let view = Form { GlobalBindingsSection(model: model, settings: settings) }.formStyle(.grouped)
+        let hosting = NSHostingController(rootView: view)
         hosting.view.frame = CGRect(x: 0, y: 0, width: 560, height: 460)
         hosting.view.layoutSubtreeIfNeeded()
         #expect(hosting.view.fittingSize.height > 0)
+        model.cancelDuplicate()
     }
 }

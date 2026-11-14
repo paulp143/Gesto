@@ -87,16 +87,19 @@ struct BindingOverrideTests {
         #expect(result.isEmpty)
     }
 
-    @Test("Discards empty and whitespace-only userShortcut")
+    @Test("Discards empty and whitespace/newline-only userShortcut and trims valid IDs")
     func emptyOrWhitespaceUserShortcutDiscarded() {
         let json = """
         [
           {"gesture": ["up"], "userShortcut": ""},
-          {"gesture": ["down"], "userShortcut": "   "}
+          {"gesture": ["down"], "userShortcut": "   "},
+          {"gesture": ["left"], "userShortcut": "\\n\\t"},
+          {"gesture": ["up", "down"], "userShortcut": "sc\\n1"},
+          {"gesture": ["right"], "userShortcut": "  sc-1 \\n"}
         ]
         """
         let result = decode(json)
-        #expect(result.isEmpty)
+        #expect(result == [Gesture([.right]): .bound(.userShortcut(id: "sc-1"))])
     }
 
     @Test("Discards non-object elements while retaining neighbors")

@@ -8,11 +8,16 @@ public struct UserShortcut: Hashable, Sendable, Identifiable {
     public let title: String
     public let keys: KeyCombination
 
-    /// `nil` if `id` or `title` is empty after trimming whitespace and newlines. Stores the trimmed values.
+    /// `nil` if `id` or `title` is empty after trimming whitespace/newlines or contains control characters.
     public init?(id: String, title: String, keys: KeyCombination) {
         let trimmedId = id.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmedId.isEmpty, !trimmedTitle.isEmpty else { return nil }
+        guard !trimmedId.isEmpty,
+              !trimmedTitle.isEmpty,
+              !trimmedId.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains),
+              !trimmedTitle.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains) else {
+            return nil
+        }
         self.id = trimmedId
         self.title = trimmedTitle
         self.keys = keys
