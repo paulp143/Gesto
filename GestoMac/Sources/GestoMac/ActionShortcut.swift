@@ -97,11 +97,13 @@ extension ActionShortcut {
     }
 
     /// Shortcut of a bound action: built-ins use `shortcut(for: GestureAction)`, profile
-    /// shortcuts their key combination.
+    /// shortcuts their key combination. System functions have none: `SystemFunctionPerformer`
+    /// carries them out.
     static func shortcut(for action: BoundAction) -> ActionShortcut? {
         switch action {
         case .builtIn(let builtIn): shortcut(for: builtIn)
         case .custom(let custom): ActionShortcut(keys: custom.keys)
+        case .system: nil
         }
     }
 

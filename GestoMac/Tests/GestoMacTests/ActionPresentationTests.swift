@@ -29,4 +29,25 @@ struct ActionPresentationTests {
         #expect(titles.allSatisfy { !$0.isEmpty })
         #expect(Set(titles).count == titles.count)
     }
+
+    @Test("German titles of the system functions", arguments: [
+        (SystemFunction.volumeUp, "Lautstärke erhöhen"),
+        (SystemFunction.volumeDown, "Lautstärke verringern"),
+        (SystemFunction.toggleMute, "Ton aus/ein"),
+        (SystemFunction.brightnessUp, "Helligkeit erhöhen"),
+        (SystemFunction.brightnessDown, "Helligkeit verringern"),
+        (SystemFunction.missionControl, "Mission Control"),
+    ])
+    func systemFunctionTitles(_ function: SystemFunction, _ title: String) {
+        #expect(ActionPresentation.title(for: function) == title)
+        #expect(ActionPresentation.title(for: BoundAction.system(function)) == title)
+    }
+
+    @Test("system function titles are unique and differ from the action titles")
+    func systemFunctionTitlesAreDistinct() {
+        let system = SystemFunction.allCases.map { ActionPresentation.title(for: $0) }
+        let actions = GestureAction.allCases.map { ActionPresentation.title(for: $0) }
+        #expect(Set(system).count == system.count)
+        #expect(Set(system).isDisjoint(with: actions))
+    }
 }

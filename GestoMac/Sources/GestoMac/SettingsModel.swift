@@ -1,6 +1,10 @@
 import GestoCore
 import Observation
 
+/// `GestoCore.Gesture`, under a name SwiftUI files can use: SwiftUI has its own `Gesture`, which makes
+/// the plain name ambiguous there.
+typealias GestoGesture = Gesture
+
 /// Main-actor UI mirror of `SettingsStore`, bindable from the menu and the settings window.
 /// The only subscriber of `store.onChange`; forwards changes through `onChange`.
 @MainActor
@@ -48,6 +52,15 @@ final class SettingsModel {
     /// reaches the event tap through `onChange`.
     func setLauncherApp(_ app: LauncherApp?, for direction: MenuDirection) {
         store.update { $0.setLauncherApp(app, for: direction) }
+    }
+
+    /// The own gestures of the system functions (issue #25). Reads the mirror, so SwiftUI tracks it.
+    var systemFunctionGestures: [SystemFunction: Gesture] { settings.systemFunctionGestures }
+
+    /// Binds `function` to `gesture`, or unbinds it for `nil`. Writing persists and reaches the
+    /// profile switcher through `onChange`.
+    func setGesture(_ gesture: Gesture?, for function: SystemFunction) {
+        store.update { $0.setGesture(gesture, for: function) }
     }
 
     private func storeDidChange(_ settings: GestoSettings) {

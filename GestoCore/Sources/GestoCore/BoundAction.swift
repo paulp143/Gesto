@@ -10,16 +10,19 @@ public struct CustomAction: Hashable, Sendable {
     }
 }
 
-/// What a gesture triggers: a built-in action or a profile-defined shortcut.
+/// What a gesture triggers: a built-in action, a profile-defined shortcut or a system function
+/// the user bound to an own gesture in the settings (issue #25).
 public enum BoundAction: Hashable, Sendable, CustomStringConvertible {
     case builtIn(GestureAction)
     case custom(CustomAction)
+    case system(SystemFunction)
 
-    /// Log text: "undo" or "custom(Reload Window)". Contains no coordinates.
+    /// Log text: "undo", "custom(Reload Window)" or "system(volumeUp)". Contains no coordinates.
     public var description: String {
         switch self {
         case .builtIn(let action): action.rawValue
         case .custom(let action): "custom(\(action.title))"
+        case .system(let function): "system(\(function.rawValue))"
         }
     }
 }
