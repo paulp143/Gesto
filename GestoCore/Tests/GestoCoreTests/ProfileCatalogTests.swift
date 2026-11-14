@@ -150,3 +150,32 @@ struct ProfileCatalogTests {
         #expect(fromMap == fromBindings)
     }
 }
+
+@Suite("ProfileCatalog bundled and user profiles")
+struct ProfileCatalogBundledUserTests {
+    private func profile(_ id: String, source: String, _ bindings: [Gesture: BoundAction]) -> ActionProfile {
+        ActionProfile(bundleIdentifier: id, source: source, bindings: ActionBindings(bindings))
+    }
+
+    @Test func bundledWinsOverUserForSameIdentifier() {
+        let bundled = profile("com.apple.finder", source: "com.apple.finder.json", [Gesture(.down): .builtIn(.undo)])
+        let user = profile("com.apple.FINDER", source: "settings", [Gesture(.down): .builtIn(.redo)])
+        let catalog = ProfileCatalog(global: ActionBindings(.globalDefaults), bundled: [bundled], user: [user])
+        #expect(catalog.profile(forBundleIdentifier: "com.apple.finder")?.source == "com.apple.finder.json")
+    }
+
+    @Test func userProfileIsOverlaidOnGlobals() {
+        let user = profile("com.apple.Safari", source: "settings", [Gesture(.down, .up): .builtIn(.undo)])
+        let catalog = ProfileCatalog(global: ActionBindings(.globalDefaults), bundled: [], user: [user])
+        let bindings = catalog.bindings(forBundleIdentifier: "com.apple.Safari")
+        #expect(bindings.action(for: Gesture(.down, .up)) == .builtIn(.undo))
+        #expect(bindings.action(for: Gesture(.left)) == .builtIn(.back))
+    }
+
+    @Test func bundledComeBeforeUser() {
+        let bundled = profile("com.microsoft.VSCode", source: "vscode.json", [:])
+        let user = profile("com.apple.Safari", source: "settings", [:])
+        let catalog = ProfileCatalog(global: ActionBindings(.globalDefaults), bundled: [bundled], user: [user])
+        #expect(catalog.profiles.map(\.bundleIdentifier) == ["com.microsoft.VSCode", "com.apple.Safari"])
+    }
+}

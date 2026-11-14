@@ -60,3 +60,39 @@ struct GestureAssignmentTests {
         #expect(result == .accepted(Gesture(.down, .up)))
     }
 }
+
+@Suite("Gesture assignment for free gestures")
+struct GestureAssignmentFreeTests {
+    let bindings = ActionBindings(ActionMap.globalDefaults)
+
+    @Test("a click gives noGesture")
+    func clickGivesNoGesture() {
+        #expect(GestureAssignment.evaluate(.click, freeIn: bindings) == .noGesture)
+    }
+
+    @Test("too many directions give tooManyDirections")
+    func overflowGivesTooMany() {
+        #expect(GestureAssignment.evaluate(.overflow, freeIn: bindings) == .tooManyDirections)
+    }
+
+    @Test("interrupted input gives interrupted")
+    func interruptedGivesInterrupted() {
+        #expect(GestureAssignment.evaluate(.interrupted, freeIn: bindings) == .interrupted)
+    }
+
+    @Test("an empty gesture gives noGesture")
+    func emptyGestureGivesNoGesture() {
+        #expect(GestureAssignment.evaluate(.gesture(Gesture([])), freeIn: bindings) == .noGesture)
+    }
+
+    @Test("a free gesture is accepted")
+    func freeAccepted() {
+        #expect(GestureAssignment.evaluate(.gesture(Gesture(.down, .up)), freeIn: bindings) == .accepted(Gesture(.down, .up)))
+    }
+
+    @Test("an occupied gesture is a conflict with its current binding")
+    func occupiedConflicts() {
+        #expect(GestureAssignment.evaluate(.gesture(Gesture(.left)), freeIn: bindings)
+            == .conflict(gesture: Gesture(.left), with: .builtIn(.back)))
+    }
+}
