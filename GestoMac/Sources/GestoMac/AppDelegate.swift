@@ -63,6 +63,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var appliedLauncherApps = MenuSlots<LauncherApp>.empty
     /// The global bindings the profile switcher currently uses, to react only to real changes.
     private var appliedGlobalBindings = ActionBindings()
+    /// Profiles shipped in the app bundle, loaded once (issue #73).
+    private var bundledProfiles: [ActionProfile] = []
+    /// User profiles as last handed to the profile switcher (issue #73).
+    private var appliedUserProfiles: [ActionProfile] = []
     private var eventTap: MacGestureEventTap?
     private var inputController: GestureInputController?
     private var actionDispatcher: GestureActionDispatcher?
@@ -194,7 +198,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.inputController?.isEnabled = settings.gesturesEnabled
             self?.actionDispatcher?.apply(settings)
             self?.applyLauncherApps(settings.launcherApps)
-            self?.applyGlobalBindings(settings)
+            self?.applyProfiles(settings)
         }
         inputController = controller
         // Fallback for a missed or lagging permission notification: re-check when the user opens
@@ -234,13 +238,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         eventTap?.setLauncherApps(apps)
     }
 
-    /// Hands changed global bindings (defaults plus the user's changes, issue #72) to the profile
-    /// switcher, which overlays every profile on them. Settings changes only, never per event.
-    private func applyGlobalBindings(_ settings: GestoSettings) {
+    /// Hands changed global bindings (defaults plus the user's changes, issue #72) and changed user
+    /// app profiles (issue #73) to the profile switcher, which overlays every profile on the globals.
+    /// Settings changes only, never per event.
+    private func applyProfiles(_ settings: GestoSettings) {
+        guard let switcher = profileSwitcher else { return }
         let bindings = settings.globalBindings(defaults: actionMap)
-        guard bindings != appliedGlobalBindings else { return }
+        let userProfiles = settings.appProfileActionProfiles()
+        guard bindings != appliedGlobalBindings || userProfiles != appliedUserProfiles else { return }
         appliedGlobalBindings = bindings
-        profileSwitcher?.replaceGlobalBindings(bindings)
+        appliedUserProfiles = userProfiles
+        switcher.replaceCatalog(ProfileCatalog(global: bindings, bundled: bundledProfiles, user: userProfiles))
     }
 
     /// Loads the bundled profiles once, reports every problem, selects the profile of the
@@ -251,9 +259,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Self.profileLogger.error("\(error.description, privacy: .public)")
         }
         Self.profileLogger.info("Loaded \(result.catalog.profiles.count, privacy: .public) profiles")
-        // The user's global bindings are what every profile is overlaid on.
+        // The user's global bindings are what every profile is overlaid on; user profiles come from
+        // the settings (issue #73) and are applied in the same catalog.
+        bundledProfiles = result.catalog.profiles
         appliedGlobalBindings = settingsModel.settings.globalBindings(defaults: actionMap)
-        let catalog = result.catalog.replacingGlobal(appliedGlobalBindings)
+        appliedUserProfiles = settingsModel.settings.appProfileActionProfiles()
+        let catalog = ProfileCatalog(global: appliedGlobalBindings, bundled: bundledProfiles, user: appliedUserProfiles)
         let switcher = ProfileSwitcher(catalog: catalog, dispatcher: dispatcher)
         switcher.activate(bundleIdentifier: NSWorkspace.shared.frontmostApplication?.bundleIdentifier)
         profileSwitcher = switcher

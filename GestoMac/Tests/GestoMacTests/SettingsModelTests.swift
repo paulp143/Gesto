@@ -388,3 +388,80 @@ struct SettingsDispatcherWiringTests {
         #expect(GestoSettings.decoded(from: storage.data) == beforeSettings)
     }
 }
+
+@MainActor
+@Suite("SettingsModel app profiles")
+struct SettingsModelAppProfileTests {
+    private let safari = LauncherApp(bundleIdentifier: "com.apple.Safari", name: "Safari")!
+    private let reserved = ["com.apple.finder"]
+
+    private func makeModel(_ storage: InMemorySettingsStorage) -> SettingsModel {
+        SettingsModel(store: SettingsStore(storage: storage))
+    }
+
+    @Test("adding a profile persists and forwards once")
+    func addPersistsOnce() {
+        let storage = InMemorySettingsStorage()
+        let model = makeModel(storage)
+        let recorder = ModelChangeRecorder()
+        model.onChange = { recorder.values.append($0) }
+        let added = model.addAppProfile(safari, reservedBundleIdentifiers: reserved)
+        #expect(added == true)
+        #expect(recorder.values.count == 1)
+        #expect(makeModel(storage).appProfiles.map(\.bundleIdentifier) == ["com.apple.Safari"])
+    }
+
+    @Test("adding the same app again is refused without a change")
+    func refusedAddDoesNotForward() {
+        let model = makeModel(InMemorySettingsStorage())
+        model.addAppProfile(safari, reservedBundleIdentifiers: reserved)
+        let recorder = ModelChangeRecorder()
+        model.onChange = { recorder.values.append($0) }
+        let added = model.addAppProfile(safari, reservedBundleIdentifiers: reserved)
+        #expect(added == false)
+        #expect(recorder.values.isEmpty)
+    }
+
+    @Test("renaming persists")
+    func renamePersists() {
+        let storage = InMemorySettingsStorage()
+        let model = makeModel(storage)
+        model.addAppProfile(safari, reservedBundleIdentifiers: reserved)
+        let renamed = model.renameAppProfile(bundleIdentifier: "com.apple.Safari", to: "Browser")
+        #expect(renamed == true)
+        #expect(makeModel(storage).appProfiles.first?.name == "Browser")
+    }
+
+    @Test("setting and moving a profile binding persist, one forward each")
+    func bindingsPersist() {
+        let storage = InMemorySettingsStorage()
+        let model = makeModel(storage)
+        model.addAppProfile(safari, reservedBundleIdentifiers: reserved)
+        let recorder = ModelChangeRecorder()
+        model.onChange = { recorder.values.append($0) }
+        #expect(model.setAppProfileBinding(.builtIn(.undo), for: Gesture(.down, .up), bundleIdentifier: "com.apple.Safari"))
+        #expect(model.moveAppProfileBinding(from: Gesture(.down, .up), to: Gesture(.up, .down), bundleIdentifier: "com.apple.Safari"))
+        #expect(recorder.values.count == 2)
+        let reloaded = makeModel(storage).appProfiles.first?.bindingOverrides
+        #expect(reloaded == [Gesture(.up, .down): .bound(.builtIn(.undo))])
+    }
+
+    @Test("a refused move forwards nothing")
+    func refusedMoveDoesNotForward() {
+        let model = makeModel(InMemorySettingsStorage())
+        model.addAppProfile(safari, reservedBundleIdentifiers: reserved)
+        let recorder = ModelChangeRecorder()
+        model.onChange = { recorder.values.append($0) }
+        #expect(model.moveAppProfileBinding(from: Gesture(.down), to: Gesture(.up), bundleIdentifier: "com.apple.Safari") == false)
+        #expect(recorder.values.isEmpty)
+    }
+
+    @Test("removing persists")
+    func removePersists() {
+        let storage = InMemorySettingsStorage()
+        let model = makeModel(storage)
+        model.addAppProfile(safari, reservedBundleIdentifiers: reserved)
+        #expect(model.removeAppProfile(bundleIdentifier: "com.apple.Safari") == true)
+        #expect(makeModel(storage).appProfiles.isEmpty)
+    }
+}

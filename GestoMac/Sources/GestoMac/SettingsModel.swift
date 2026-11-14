@@ -101,6 +101,50 @@ final class SettingsModel {
         return success
     }
 
+    /// App profiles created in the settings (issue #73). Reads the mirror, so SwiftUI tracks it.
+    var appProfiles: [StoredAppProfile] { settings.appProfiles }
+
+    /// Adds an empty profile for `app` (issue #73). Writing persists and reaches the profile switcher
+    /// through `onChange`; nothing changes if the core refuses the app.
+    @discardableResult
+    func addAppProfile(_ app: LauncherApp, reservedBundleIdentifiers: [String]) -> Bool {
+        var success = false
+        store.update { success = $0.addAppProfile(app, reservedBundleIdentifiers: reservedBundleIdentifiers) }
+        return success
+    }
+
+    /// Renames the profile of `bundleIdentifier` (issue #73).
+    @discardableResult
+    func renameAppProfile(bundleIdentifier: String, to name: String) -> Bool {
+        var success = false
+        store.update { success = $0.renameAppProfile(bundleIdentifier: bundleIdentifier, to: name) }
+        return success
+    }
+
+    /// Deletes the profile of `bundleIdentifier` (issue #73).
+    @discardableResult
+    func removeAppProfile(bundleIdentifier: String) -> Bool {
+        var success = false
+        store.update { success = $0.removeAppProfile(bundleIdentifier: bundleIdentifier) }
+        return success
+    }
+
+    /// Binds `gesture` in the profile of `bundleIdentifier`, or removes it for `nil` (issue #73).
+    @discardableResult
+    func setAppProfileBinding(_ reference: ActionReference?, for gesture: GestoGesture, bundleIdentifier: String) -> Bool {
+        var success = false
+        store.update { success = $0.setAppProfileBinding(reference, for: gesture, bundleIdentifier: bundleIdentifier) }
+        return success
+    }
+
+    /// Moves the profile binding of `source` to `target` (issue #73) in one write.
+    @discardableResult
+    func moveAppProfileBinding(from source: GestoGesture, to target: GestoGesture, bundleIdentifier: String) -> Bool {
+        var success = false
+        store.update { success = $0.moveAppProfileBinding(from: source, to: target, bundleIdentifier: bundleIdentifier) }
+        return success
+    }
+
     private func storeDidChange(_ settings: GestoSettings) {
         self.settings = settings
         onChange?(settings)
