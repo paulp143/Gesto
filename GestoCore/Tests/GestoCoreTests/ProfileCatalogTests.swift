@@ -116,4 +116,37 @@ struct ProfileCatalogTests {
         #expect(result.errors.dropFirst().allSatisfy { $0.source == "invalid_entries.json" })
         #expect(result.catalog.profile(forBundleIdentifier: "com.example.broken") != nil)
     }
+
+    // MARK: - replacingGlobal (system function gestures, issue #25)
+
+    private let editor = "com.example.editor"
+
+    @Test func replacingGlobalKeepsTheProfilesAndAddsTheNewGlobalGesture() throws {
+        let result = ProfileCatalog.load([try file("valid_full.json")], global: .globalDefaults)
+        let global = ActionBindings.global(defaults: .globalDefaults, systemFunctions: [.volumeUp: Gesture(.up)])
+        let replaced = result.catalog.replacingGlobal(global)
+        #expect(replaced.profiles == result.catalog.profiles)
+        #expect(replaced.bindings(forBundleIdentifier: nil).action(for: Gesture(.up)) == .system(.volumeUp))
+        // The profile's app gets the system gesture too, as long as the profile does not bind it.
+        #expect(replaced.bindings(forBundleIdentifier: editor).action(for: Gesture(.up)) == .system(.volumeUp))
+        #expect(replaced.bindings(forBundleIdentifier: editor).action(for: Gesture(.down)) == .builtIn(.undo))
+    }
+
+    @Test func aProfileStillOverridesASystemGestureWithTheSameKey() throws {
+        let result = ProfileCatalog.load([try file("valid_full.json")], global: .globalDefaults)
+        // valid_full.json binds ↓↑ to a custom shortcut.
+        let global = ActionBindings.global(defaults: .globalDefaults, systemFunctions: [.missionControl: Gesture(.down, .up)])
+        let replaced = result.catalog.replacingGlobal(global)
+        #expect(replaced.bindings(forBundleIdentifier: nil).action(for: Gesture(.down, .up)) == .system(.missionControl))
+        if case .custom? = replaced.bindings(forBundleIdentifier: editor).action(for: Gesture(.down, .up)) {
+        } else {
+            Issue.record("the profile binding must win in its app")
+        }
+    }
+
+    @Test func buildingFromGlobalBindingsEqualsBuildingFromTheMap() throws {
+        let fromMap = ProfileCatalog(global: ActionMap.globalDefaults)
+        let fromBindings = ProfileCatalog(global: ActionBindings(.globalDefaults))
+        #expect(fromMap == fromBindings)
+    }
 }

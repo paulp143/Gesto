@@ -15,11 +15,25 @@ enum ActionPresentation {
         }
     }
 
-    /// Title of a bound action: the German name for built-ins, the profile's title for shortcuts.
+    /// German display names of the system functions (issue #25).
+    static func title(for function: SystemFunction) -> String {
+        switch function {
+        case .volumeUp: "Lautstärke erhöhen"
+        case .volumeDown: "Lautstärke verringern"
+        case .toggleMute: "Ton aus/ein"
+        case .brightnessUp: "Helligkeit erhöhen"
+        case .brightnessDown: "Helligkeit verringern"
+        case .missionControl: "Mission Control"
+        }
+    }
+
+    /// Title of a bound action: the German name for built-ins and system functions, the
+    /// profile's title for shortcuts.
     static func title(for action: BoundAction) -> String {
         switch action {
         case .builtIn(let builtIn): title(for: builtIn)
         case .custom(let custom): custom.title
+        case .system(let function): title(for: function)
         }
     }
 }

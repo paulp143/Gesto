@@ -35,6 +35,9 @@ final class MacGestureEventTap: GestureInputSource {
     private let feedback: (any GestureFeedbackPresenter)?
     private var machPort: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
+    /// One-shot gesture capture for the settings (issue #25). While set, the next stroke that ends
+    /// goes to this handler instead of `onGesture`, and no app sees it. `nil` costs one check per event.
+    private var captureHandler: (@MainActor (GestureCapture) -> Void)?
     /// Keeps `self` alive while the tap holds a raw pointer to it. Released in `stop()`.
     private var retainedSelf: Unmanaged<MacGestureEventTap>?
 
@@ -56,6 +59,8 @@ final class MacGestureEventTap: GestureInputSource {
         onProgress: @escaping @MainActor (_ strokeCount: Int, _ isFull: Bool) -> Void
     ) {
         guard recorder == nil else { return }
+        // A fixture recording and a gesture capture cannot run together.
+        interruptCapture()
         recorder = StrokeRecorder(limits: limits)
         onRecordingProgress = onProgress
     }
@@ -147,6 +152,8 @@ final class MacGestureEventTap: GestureInputSource {
         // The menu goes first: its auxiliary tap holds an unretained pointer to `self`.
         presentMenu(menu.cancel())
         removeMenuTap()
+        // A pending capture ends here: nothing will complete its stroke any more.
+        interruptCapture()
         guard let port = machPort else { return }
         CGEvent.tapEnable(tap: port, enable: false)
         if let source = runLoopSource {
@@ -188,6 +195,13 @@ final class MacGestureEventTap: GestureInputSource {
             return decision
         }
         #endif
+        if captureHandler != nil, let capture = GestureCapture(stroke: outcome, phase: event.phase) {
+            let handler = captureHandler
+            captureHandler = nil
+            handler?(capture)
+            // A captured stroke reaches no app: no action, no menu, and a click is not replayed.
+            return .suppress
+        }
         if case .deliver(let gesture) = decision {
             if opensMenu(gesture) {
                 let opened = menu.open(at: menuCenter(event.point))
@@ -201,6 +215,40 @@ final class MacGestureEventTap: GestureInputSource {
             }
         }
         return decision
+    }
+
+    // MARK: - Gesture capture (issue #25)
+
+    /// `true` while the tap runs and (in Debug builds) no fixture recording is active.
+    var canCapture: Bool {
+        #if DEBUG
+        return isRunning && !isRecording
+        #else
+        return isRunning
+        #endif
+    }
+
+    /// `true` while a capture waits for its stroke.
+    var isCapturing: Bool { captureHandler != nil }
+
+    /// Arms a one-shot capture: the next stroke that ends (gesture, click or overflow) goes to
+    /// `completion`, synchronously inside the tap callback, and is swallowed. An open app menu
+    /// closes first. A pending capture is replaced without being completed.
+    func beginCapture(_ completion: @escaping @MainActor (GestureCapture) -> Void) {
+        dismissMenu()
+        captureHandler = completion
+    }
+
+    /// Drops a pending capture without completing it.
+    func cancelCapture() {
+        captureHandler = nil
+    }
+
+    /// Ends a pending capture with `.interrupted`.
+    private func interruptCapture() {
+        guard let handler = captureHandler else { return }
+        captureHandler = nil
+        handler(.interrupted)
     }
 
     /// Routes a left or other button event of the auxiliary tap through the menu. Returns
