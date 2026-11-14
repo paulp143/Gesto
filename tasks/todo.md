@@ -10,7 +10,7 @@ Branch `feat/25-system-functions` (neu von `origin/feat/21-app-menu`), PR nach `
 - [x] Task S6: Einstellungsfeld `systemFunctionGestures`
 - [x] Task S7: Performer (`MacSystemFunctionPerformer`, `RoutingActionPerformer`)
 - [x] Task S8: Aufnahme im Event-Tap
-- [ ] Task S9: `GestureCaptureController`
+- [x] Task S9: `GestureCaptureController`
 - [ ] Task S10: Einstellungsmodell (`SystemFunctionSettingsModel`)
 - [ ] Task S11: Section in den Gesten-Tab einbauen
 - [ ] Task S12: `AppDelegate` verdrahten
