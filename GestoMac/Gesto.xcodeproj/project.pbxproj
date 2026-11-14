@@ -10,6 +10,7 @@
 		0018B5984671751DC29B4FB3 /* AppMenuPanelLayoutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E28553206BF7765292FBE30 /* AppMenuPanelLayoutTests.swift */; };
 		0092B7A03CD1F93A7E01FF71 /* OverlayGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9C7DCE715A4634C5C79F98E /* OverlayGeometry.swift */; };
 		047122B6909F6DF499AAAC69 /* GestureOverview.swift in Sources */ = {isa = PBXBuildFile; fileRef = B59CA9F3BDD138C957DDFA52 /* GestureOverview.swift */; };
+		06C4E3C84443F73039CCA541 /* GestureCaptureController.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC1D1874C4467145FB40C5BB /* GestureCaptureController.swift */; };
 		0AF569F183EACF0989769A39 /* GeneralSettingsPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6D95761F44655751B7D751F /* GeneralSettingsPane.swift */; };
 		0B060ECF1AD11F732B2F08FF /* MacSystemFunctionPerformer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 514A6BBC50CB8AB99292C583 /* MacSystemFunctionPerformer.swift */; };
 		0B9D3D9D2FC5BD609714B8A9 /* SettingsModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0DC5E5D0A0C5CBAD6E723A35 /* SettingsModelTests.swift */; };
@@ -59,6 +60,7 @@
 		55D8EC08C4FF8B9BF4B904B5 /* WorkspaceActivationObserver.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA9509CA66AF61960AEDC28F /* WorkspaceActivationObserver.swift */; };
 		565BE7E279B04D09CBDE62C3 /* BundleProfileStorage.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6120DDF8230D61BE0B2E391 /* BundleProfileStorage.swift */; };
 		56B01AF7927D2BE1181FF41A /* SettingsWindowControllerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3DF3A373AC1441004B084A7 /* SettingsWindowControllerTests.swift */; };
+		597954155E610E17B2856CD0 /* GestureCaptureController.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC1D1874C4467145FB40C5BB /* GestureCaptureController.swift */; };
 		5B6165D446EB111255BD6D53 /* RoutingActionPerformer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E589153BF5D1A47F6AF7FBD /* RoutingActionPerformer.swift */; };
 		5BCAD3382AC0E3728784ACF2 /* VSCodeProfileBehaviorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65A85C2238C1636E66A90ACB /* VSCodeProfileBehaviorTests.swift */; };
 		5C49A8E0723AEA92E02B4D6D /* ShippedProfilesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76091E6084E8959AC210FDC8 /* ShippedProfilesTests.swift */; };
@@ -91,6 +93,7 @@
 		899E3EBC245B05C76D9665F6 /* AppMenuTestDoubles.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23CE4218C4F75054AF72BF69 /* AppMenuTestDoubles.swift */; };
 		8C41D057569ADDE9F3D055CA /* BundleProfileStorageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B69519D53BA5B7B77E87E2F /* BundleProfileStorageTests.swift */; };
 		8D7662FAA940D496871E3BEF /* AppLauncher.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBD3C6F054843830425769A6 /* AppLauncher.swift */; };
+		907164F81F1A615622E9013B /* GestureCaptureControllerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 107257F7541510B3BF14F8C8 /* GestureCaptureControllerTests.swift */; };
 		93786A66BAF2D4D3250E3E8B /* PermissionOnboardingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9B60F1210781F93CCC952CA /* PermissionOnboardingTests.swift */; };
 		93B5473393878892A3BBCC75 /* ApplicationPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0706FCA268827393D66CDAC5 /* ApplicationPicker.swift */; };
 		96596F89A30D5D671EF2FD85 /* ActionPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = C52B4FA19FAA23ADBF4D4B4D /* ActionPresentation.swift */; };
@@ -160,6 +163,7 @@
 		0C269E2B9F9BC3CD4B89DD3F /* ActionPresentationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActionPresentationTests.swift; sourceTree = "<group>"; };
 		0CB4645B9DA4703E59DEEACF /* Gesto.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Gesto.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		0DC5E5D0A0C5CBAD6E723A35 /* SettingsModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsModelTests.swift; sourceTree = "<group>"; };
+		107257F7541510B3BF14F8C8 /* GestureCaptureControllerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GestureCaptureControllerTests.swift; sourceTree = "<group>"; };
 		10ABA3119E8BEAF2A64B562B /* GestureFeedbackControllerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GestureFeedbackControllerTests.swift; sourceTree = "<group>"; };
 		13370813D3CC197F69A371A9 /* SettingsModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsModel.swift; sourceTree = "<group>"; };
 		17BC06F0520622B0FEB130A7 /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
@@ -257,6 +261,7 @@
 		F73BE9F5476995FFC58DA34E /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		F75F2173F2B1B623E7B3503F /* GestureFeedbackPresenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GestureFeedbackPresenter.swift; sourceTree = "<group>"; };
 		FA42A1EAB54E551B0FE31213 /* StatusMenu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusMenu.swift; sourceTree = "<group>"; };
+		FC1D1874C4467145FB40C5BB /* GestureCaptureController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GestureCaptureController.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -315,6 +320,7 @@
 				5AEE403C1584C086CAB2D12D /* FinderProfileBehaviorTests.swift */,
 				668833DCE61425B2E9ECEA9E /* FinderProfileTests.swift */,
 				F4DC6BD404C066526D6DF23C /* FixtureDirectoryWriterTests.swift */,
+				107257F7541510B3BF14F8C8 /* GestureCaptureControllerTests.swift */,
 				10ABA3119E8BEAF2A64B562B /* GestureFeedbackControllerTests.swift */,
 				B5934E2200B2300422BDCBFB /* GestureOverviewTests.swift */,
 				72C9D93A5AD5F6E852FBB9EF /* GesturePresentationTests.swift */,
@@ -374,6 +380,7 @@
 				A5CD6EC33A1AE305B62E332F /* FixtureDirectoryWriter.swift */,
 				F6D95761F44655751B7D751F /* GeneralSettingsPane.swift */,
 				ACDF24A6932D0A938381676B /* GestoApp.swift */,
+				FC1D1874C4467145FB40C5BB /* GestureCaptureController.swift */,
 				048D7C2EEB2E9E6DF482D22F /* GestureFeedbackController.swift */,
 				F75F2173F2B1B623E7B3503F /* GestureFeedbackPresenter.swift */,
 				B59CA9F3BDD138C957DDFA52 /* GestureOverview.swift */,
@@ -580,6 +587,8 @@
 				3A2805F6FE5F6BCFDB0A0693 /* FixtureDirectoryWriter.swift in Sources */,
 				48D6F68B0EF112076D357FC5 /* FixtureDirectoryWriterTests.swift in Sources */,
 				0AF569F183EACF0989769A39 /* GeneralSettingsPane.swift in Sources */,
+				597954155E610E17B2856CD0 /* GestureCaptureController.swift in Sources */,
+				907164F81F1A615622E9013B /* GestureCaptureControllerTests.swift in Sources */,
 				D8B0E9B66B8A592D2CCB87B7 /* GestureFeedbackController.swift in Sources */,
 				E1498EBE24B9C08519323AC1 /* GestureFeedbackControllerTests.swift in Sources */,
 				96CA7ADD36ABBEA200127EF1 /* GestureFeedbackPresenter.swift in Sources */,
@@ -665,6 +674,7 @@
 				551222E54E55209ED42F4F45 /* FixtureDirectoryWriter.swift in Sources */,
 				AC535BDBEBC92D0EAEC04035 /* GeneralSettingsPane.swift in Sources */,
 				E4956E8AD3F35E3F52287C89 /* GestoApp.swift in Sources */,
+				06C4E3C84443F73039CCA541 /* GestureCaptureController.swift in Sources */,
 				193A84343680C8C25B0EBCE5 /* GestureFeedbackController.swift in Sources */,
 				D9FBDD8C3D2163A7861313AC /* GestureFeedbackPresenter.swift in Sources */,
 				047122B6909F6DF499AAAC69 /* GestureOverview.swift in Sources */,

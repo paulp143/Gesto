@@ -78,3 +78,33 @@ func makeTestSettingsDependencies() -> SettingsDependencies {
         applicationPicker: FakeApplicationPicker()
     )
 }
+
+/// A capture source that records what the controller asks for and delivers results on demand.
+@MainActor
+final class FakeGestureCaptureSource: GestureCaptureSource {
+    var canCapture = true
+    private(set) var isCapturing = false
+    private(set) var beginCount = 0
+    private(set) var cancelCount = 0
+    private var handler: (@MainActor (GestureCapture) -> Void)?
+
+    func beginCapture(_ completion: @escaping @MainActor (GestureCapture) -> Void) {
+        beginCount += 1
+        isCapturing = true
+        handler = completion
+    }
+
+    func cancelCapture() {
+        cancelCount += 1
+        isCapturing = false
+        handler = nil
+    }
+
+    /// Delivers `capture` to the pending handler, like the tap does at the end of a stroke.
+    func deliver(_ capture: GestureCapture) {
+        let pending = handler
+        handler = nil
+        isCapturing = false
+        pending?(capture)
+    }
+}
