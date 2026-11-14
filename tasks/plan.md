@@ -1,259 +1,297 @@
-# Plan: Achtrichtungs-Erkennung im Menü (Issue #22, Teil von #21)
+# Plan: Phase 4 neu – App-Menü als App-Starter (ersetzt Aktionsmenü #23–#25; Parent #21)
 
-Branch: `feat/22-eight-direction-menu` (von `main`). Vor dem ersten Commit: `git config user.email` muss `283554802+paulp143@users.noreply.github.com` sein. `GestoMac/Signing.xcconfig` nie committen, nie `git add -A`, Dateien einzeln adden. `Gesto.xcscheme` nie stagen. `CLAUDE.md` nicht ändern.
-Commit-Trailer: `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`.
-Alle Quelltexte, Tests und Kommentare auf Englisch. `gesto_features.md` auf Deutsch.
+Branch: `feat/23-25-app-menu` (bestehend, enthält das alte Aktionsmenü, das ersetzt wird). PR-Ziel: `feat/21-app-menu`.
+Vor dem ersten Commit: `git config user.email` = `283554802+paulp143@users.noreply.github.com`. `GestoMac/Signing.xcconfig` und `Gesto.xcscheme` nie committen, nie `git add -A`, Dateien einzeln adden, `CLAUDE.md` nicht ändern.
+Commit-Trailer: `Co-Authored-By: <aktives Modell> <noreply@anthropic.com>`.
+Code, Tests, Kommentare auf Englisch; UI-Texte Deutsch; `gesto_features.md` Deutsch; `README.md` englisch.
+Core: `cd GestoCore && swift build && swift test`.
+Mac: `cd GestoMac && xcodegen generate && xcodebuild -project Gesto.xcodeproj -scheme Gesto -configuration Debug -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO test` (nach jedem Hinzufügen/Löschen von Dateien zuerst `xcodegen generate`; neue Quellen für Tests in `project.yml` unter `GestoMacTests.sources` eintragen, gelöschte entfernen).
 
-## Ziel
+## Entscheidungen des Nutzers (fest, 2026-11-13)
 
-`GestoCore` erkennt für das App-Menü einen Vektor (Menümitte → Zeiger) in einem von acht 45°-Sektoren mit Toleranzband. Die vier Hauptrichtungen im normalen Modus bleiben unverändert.
+1. Das bisherige Aktionsmenü (Kürzel, Systemfunktionen, Untermenüs, `menu.json`, Medientasten) wird **ersetzt**.
+2. Das Menü zeigt bis zu **8 App-Icons im Kreis** am Zeiger, geöffnet mit **↓** (Aktion `openAppMenu`, umschaltbar wie bisher).
+3. Auswahl per **Klick** (linke Taste) auf das Icon; die App wird gestartet bzw. aktiviert.
+4. Einstellungen: pro Slot (8 Richtungen) ein Button mit **Dateidialog für .app**, Slot leerbar; Speicherung in den Einstellungen (UserDefaults) mit Bundle-ID.
 
-Akzeptanzkriterien aus #22:
-- Acht Sektoren à 45° mit Toleranzband, wie bei vier Richtungen.
-- Die vier Hauptrichtungen bleiben im normalen Modus unverändert.
-- Testpfade für alle acht Richtungen und Ecken.
+Vom Architekten festgelegt (bei Einwand ändern): Start bei Mouse-Down; Klick auf Lücke/Mitte/außen schließt nur; nur Icons ohne Beschriftung im Ring; neuer Einstellungs-Tab „App-Menü“; Aktionsname „App-Menü öffnen“ bleibt; Hover-Vergrößerung 1,3× des Icons unter dem Zeiger (nachträglich entschieden am 2026-11-14; Mouse-Moved nur im Hilfs-Tap, solange das Menü offen ist).
 
-Nicht Teil dieses Issues: Menü-Oberfläche (#24), Slot-Konfiguration (#23), Haltung der Auswahl über Zeit (Ursprung, Abwählen im Totbereich, gehört zu #24).
+## Architektur
 
-## Architekturentscheidung
+- **Klick-Hit-Test im reinen Core-Tracker.** Ringgeometrie (`AppMenuRing`) ist die einzige Quelle für Zeichnen (Mac) und Treffer (Core). Das Panel bleibt click-through (`OverlayPanel.ignoresMouseEvents = true`, `OverlayPanel.swift:21`) und bekommt keine Mausereignisse. Der Hilfs-Tap (nur solange das Menü „engaged“ ist) liefert den Linksklick.
+- **Ring-Mittelpunkt:** Die Mac-Schicht berechnet einmal pro Öffnen den auf den sichtbaren Bildschirmbereich geklemmten Mittelpunkt (`menuCenter`), und `open(at:)` bekommt genau diesen. Gezeichneter und getesteter Ring sind damit identisch.
+- **Speicherung:** `GestoSettings.launcherApps: MenuSlots<LauncherApp>`; `LauncherApp` = Bundle-ID + Anzeigename. URL wird beim Start per `NSWorkspace` aufgelöst, nie gespeichert (keine Sandbox, keine Bookmarks nötig).
+- **Icons:** `LauncherIconCache` lädt beim Start und bei Änderung der Slots, nie pro Ereignis; Fallback lazy beim Öffnen. Panel setzt Bilder nur neu, wenn sich die Slots seit dem letzten Öffnen geändert haben.
+- **Start:** `NSWorkspace.openApplication(at:configuration:)`, `activates = true`, aus dem Tap-Callback per `Task { @MainActor }` entkoppelt.
+- **Migration ohne rote Zwischenstände:** neue Typen mit Endnamen (`AppMenu*`, `LauncherApp`) neben den alten bauen, in einem Schalt-Slice (M7) umstellen, dann den alten Code in eigenen Slices löschen.
+- **Bleibt unverändert:** `MenuDirection`, `MenuDirectionClassifier`, `MenuDirectionConfiguration` (+Tests), `GestureAction.openAppMenu` (Rohwert `openAppMenu` steht in gespeicherten `disabledActions`, nicht umbenennen), `ActionResolution.opensMenu`, Dispatcher-Skip, `OverlayPanel`, `CGEventBridge` (inkl. Escape-Up-Fix), Hilfs-Tap-Logik in `MacGestureEventTap`, `dismissMenu` beim App-Wechsel, `JSONValue`, `ProfileFile`.
 
-**Option B: getrenntes Typ-Trio, keine bestehende Datei ändert sich.** Neu: `MenuDirection` (Enum, 8 Cases), `MenuDirectionConfiguration`, `MenuDirectionClassifier` (zustandslos, `previous` für Hysterese vom Aufrufer).
+## Schnittstellen (Referenz für alle Tasks)
 
-Begründung gegen Option A (Diagonalen als Cases in `Direction`):
-- `ProfileDecoder.swift:111` würde `"upRight"` in App-Profilen akzeptieren und tote Bindungen erzeugen. `ProfileLoadError.swift:54` würde acht „bekannte“ Richtungen nennen.
-- `GestureTests.swift:35` nagelt die vier Rohwerte fest. Ein Ändern widerspräche AK 2.
-- `Gesture` und die Action-Map könnten Diagonalen enthalten, die Invariante „4 Richtungen im Normalmodus“ ginge im Typsystem verloren.
-- Exhaustive Switches im Mac-Target brechen: `GesturePresentation.swift:6-11`, `GestureFeedbackController.swift:30,84-86`, `StrokeFeedback.swift:20`.
-- Ein Modus-Zweig in `GestureRecognizer.swift:47-52,98` ändert genau den Hot Path, den AK 2 unverändert lassen will.
+Core (`GestoCore/Sources/GestoCore`, kein AppKit):
 
-Weitere Entscheidungen:
-- **D1** `MenuDirection` ohne `Codable`. Das Slot-Format legt #23 fest. Rohwerte sind trotzdem per Test festgenagelt.
-- **D2** Case-Reihenfolge = Slot-Index, im Uhrzeigersinn ab `up`: `allCases[i].slotIndex == i`.
-- **D3** Standard-Toleranz **5°** (Band/Halbsektor = 10/45 = 5/22,5, also proportional zu 4 Richtungen), Maximum **22°**. Mindestlänge 20 pt (eigene Konstante, nicht an `RecognizerConfiguration` gekoppelt).
-- **D4** Exakter Gleichstand auf einer 22,5°-Grenze geht an die Hauptrichtung (analog zu `GestureRecognizer.swift:107`, dort horizontal).
-- **D5** Keine Trigonometrie im Hot Path: `tan` nur in `MenuDirectionConfiguration.init`, Vergleich per vorberechneten Verhältnissen und Multiplikation.
-- **D6** Testpfade werden deterministisch im Testcode erzeugt, keine JSON-Fixtures. Grund: `GestureFixture.expected` ist `[Direction]` (`GestureFixture.swift:8`), echte Menü-Aufnahmen gibt es erst mit #24. Abweichung von der CLAUDE.md-Regel „Fixtures mit aufgezeichneten Mausbahnen“ ist bewusst und im Abschlussbericht zu nennen. Ein `MenuFixture`-Typ wäre eine Scope-Erweiterung.
-- **D7** `PlatformPurityTests.swift:52-70` prüft neue Dateien automatisch, kein neuer Reinheitstest nötig. GestoMac bindet GestoCore lokal ein (`project.yml:11-13`), kein `xcodegen generate` nötig.
-- Verworfen: `atan2` mit Sektor-Index (Trigonometrie im Hot Path, ±π-Grenzfälle), generisches N-Richtungen-Enum, zustandsbehafteter Tracker (gehört zu #24).
+```swift
+// MenuSlots.swift (aus MenuLayout.swift:1-25 verschoben; Setter neu, storage wird var)
+public struct MenuSlots<Element: Sendable & Equatable>: Sendable, Equatable {
+    public static var empty: MenuSlots<Element> { get }
+    public init(_ elements: [MenuDirection: Element])
+    public subscript(direction: MenuDirection) -> Element? { get set }
+    public var isEmpty: Bool { get }
+    public var occupiedCount: Int { get }
+}
 
-## Algorithmus (verbindlich)
+// LauncherApp.swift
+public struct LauncherApp: Sendable, Hashable, Codable {
+    public static let maximumLength = 255
+    public let bundleIdentifier: String
+    public let name: String
+    /// Trims both. nil if the id is empty, longer than maximumLength or has whitespace/control characters.
+    /// Empty name -> id; longer name is truncated to maximumLength characters.
+    public init?(bundleIdentifier: String, name: String)
+    // Codable: keys bundleIdentifier, name; init(from:) goes through init?, throws .dataCorrupted on nil;
+    // missing/non-string name counts as "".
+}
 
-Statischer Kern, `a = |dx|`, `b = |dy|`:
+// GestoSettings.swift (ändern)
+//   public var launcherApps: MenuSlots<LauncherApp>        // default .empty
+//   init(..., launcherApps: MenuSlots<LauncherApp> = .empty)
+//   public mutating func setLauncherApp(_ app: LauncherApp?, for direction: MenuDirection)
+//   JSON: "launcherApps": object keyed by MenuDirection.rawValue, only occupied slots, {} if empty.
+//   Decoding is lossy like `LossyAction` (GestoSettings.swift:89-96): missing/null/non-object -> .empty and other
+//   fields keep their values; unknown direction keys and invalid entries are dropped (private LossyLauncherApp that never throws).
+//   Update the doc comment at lines 9-10.
 
+// AppMenuRing.swift
+public struct AppMenuRing: Sendable, Equatable {
+    public static let standard = AppMenuRing(iconSize: 44, iconRadius: 80, innerRadius: 28, outerRadius: 112)
+    public let iconSize, iconRadius, innerRadius, outerRadius: Double
+    public var diameter: Double { 2 * outerRadius }   // 224
+    public init(iconSize: Double, iconRadius: Double, innerRadius: Double, outerRadius: Double)
+    /// Offset of the icon centre from the ring centre (y down); diagonals use sqrt(1/2).
+    public func iconCenterOffset(for direction: MenuDirection) -> (dx: Double, dy: Double)
+    /// nil inside innerRadius, beyond outerRadius, or for non-finite input. O(1), no sqrt/trig.
+    public func direction(at point: GesturePoint, center: GesturePoint) -> MenuDirection?
+    // internally MenuDirectionClassifier(configuration: .init(minimumLength: innerRadius, boundaryTolerance: 0)),
+    // classify(from:to:previous: nil), outerRadiusSquared
+}
+
+// AppMenuFeedback.swift
+public enum AppMenuFeedback: Sendable, Equatable { case none; case show(MenuSlots<LauncherApp>, center: GesturePoint); case hide }
+public struct AppMenuOutcome: Sendable, Equatable {
+    public let disposition: MenuEventDisposition; public let feedback: AppMenuFeedback; public let selection: LauncherApp?
+    public static let notHandled: AppMenuOutcome
+    public init(disposition: MenuEventDisposition, feedback: AppMenuFeedback = .none, selection: LauncherApp? = nil)
+}
+// MenuEventDisposition wird in D5 hierher verschoben (heute MenuFeedback.swift:2).
+
+// AppMenuTracker.swift (State-Maschine aus MenuTracker.swift portiert)
+public struct AppMenuTracker: Sendable {
+    public let ring: AppMenuRing
+    public private(set) var apps: MenuSlots<LauncherApp>
+    public private(set) var center: GesturePoint?           // nil while closed
+    public init(apps: MenuSlots<LauncherApp> = .empty, ring: AppMenuRing = .standard)
+    public var isOpen: Bool { get }; public var isEngaged: Bool { get }   // open || heldButtons != 0 || isCancelKeyHeld
+    public mutating func open(at center: GesturePoint) -> AppMenuFeedback  // .none+closed if apps empty or center not finite; clears stale Escape hold
+    public mutating func setApps(_ apps: MenuSlots<LauncherApp>) -> AppMenuFeedback  // closes open menu keeping holds -> .hide, else .none
+    public mutating func handle(_ event: PointerEvent) -> AppMenuOutcome
+    public mutating func handleCancelKey(isDown: Bool) -> AppMenuOutcome  // wörtlich portiert (MenuTracker.swift:88-99)
+    public mutating func dismiss() -> AppMenuFeedback                     // portiert (:103-107)
+    public mutating func cancel() -> AppMenuFeedback                      // portiert (:111-117)
+}
+// handle(): down+closed -> clearHold(button), .notHandled. down+open -> if button == .primary
+//   selection = ring.direction(at: event.point, center: center).flatMap { apps[$0] }; close; setHold(button);
+//   return (.suppress, .hide, selection). dragged: held -> .suppress; else open ? .passThrough : .notHandled.
+//   up: held -> clear hold, .suppress; else open ? .passThrough : .notHandled.
 ```
-h = dx >= 0 ? .right : .left
-v = dy >= 0 ? .down  : .up
-d = diagonal(h, v)                        // upRight, downRight, downLeft, upLeft per switch
-if b <= a * cardinalRatio { return h }
-if a <= b * cardinalRatio { return v }
-if b >= a * diagonalRatio && a >= b * diagonalRatio { return d }
-// Band um 22,5° (b < a) oder 67,5° (b >= a); Kandidaten (main, d)
-let main = b < a ? h : v
-if let previous, previous == main || previous == d { return previous }
-return b < a ? (b <= a * boundaryRatio ? h : d)
-             : (a <= b * boundaryRatio ? v : d)
+
+Mac (`GestoMac/Sources/GestoMac`, alles `@MainActor`, Logger `Logger(subsystem: "com.paulp143.gesto", category: "menu")`, Bundle-IDs/Namen nur `privacy: .private`):
+
+```swift
+// ApplicationPicker.swift
+enum ApplicationPickResult: Equatable { case cancelled, picked(LauncherApp), invalid }
+@MainActor protocol ApplicationPicker: AnyObject { func pickApplication(completion: @escaping @MainActor (ApplicationPickResult) -> Void) }
+enum LauncherAppReader { static func launcherApp(atBundleURL url: URL) -> LauncherApp? } // Bundle(url:)?.bundleIdentifier + FileManager.displayName without ".app"; nil without bundle id
+@MainActor final class OpenPanelApplicationPicker: ApplicationPicker
+// NSOpenPanel: allowedContentTypes [.application], canChooseFiles true, canChooseDirectories false, allowsMultipleSelection false,
+// directoryURL /Applications, prompt "Auswählen", message "App für das App-Menü auswählen", non-blocking begin {}
+
+// AppLauncher.swift
+@MainActor protocol AppLauncher: AnyObject { func launch(_ app: LauncherApp) }
+@MainActor final class WorkspaceAppLauncher: AppLauncher {
+    init(resolveURL: @escaping @MainActor (String) -> URL? = { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) },
+         openApplication: @escaping @MainActor (URL) -> Void = WorkspaceAppLauncher.openApplication,
+         onUnavailable: @escaping @MainActor () -> Void = { NSSound.beep() })
+    func launch(_ app: LauncherApp)   // URL nil -> warning log + onUnavailable
+    static func openApplication(_ url: URL) // OpenConfiguration.activates = true; completion only logs errors (nonisolated logger)
+}
+
+// LauncherIconCache.swift
+struct LauncherIcon { let image: NSImage; let isAvailable: Bool }
+@MainActor final class LauncherIconCache {
+    init(loadIcon: @escaping @MainActor (String) -> NSImage? = LauncherIconCache.workspaceIcon(bundleIdentifier:),
+         fallbackIcon: @escaping @MainActor () -> NSImage = LauncherIconCache.genericAppIcon)
+    func update(for apps: MenuSlots<LauncherApp>)      // loads new ids, drops unused, O(8)
+    func icon(for app: LauncherApp) -> LauncherIcon     // miss -> lazy load once; unresolvable -> fallback, isAvailable false
+    static func workspaceIcon(bundleIdentifier: String) -> NSImage?  // urlForApplication + icon(forFile:), size = ring.iconSize
+    static func genericAppIcon() -> NSImage
+}
+
+// OverlayGeometry.swift (ergänzen)
+static func menuCenter(for anchor: GesturePoint, size: CGSize, primaryScreenHeight: CGFloat,
+                       screenFrames: [CGRect], visibleFrames: [CGRect]) -> GesturePoint
+// reuses appKitPoint, indexOfScreen, menuFrame; back-conversion y = primaryScreenHeight - frame.midY; keeps anchor timestamp; no screens -> anchor
+
+// AppMenuPanelLayout.swift
+enum AppMenuPanelLayout {
+    static let ring = AppMenuRing.standard
+    static var panelSize: CGSize { get }                         // diameter x diameter
+    static func iconFrame(for direction: MenuDirection) -> CGRect // AppKit y up: centre (side/2 + dx, side/2 - dy), size iconSize
+}
+
+// AppMenuPresenter.swift
+@MainActor protocol AppMenuPresenter: AnyObject { func present(_ feedback: AppMenuFeedback) }
+
+// AppMenuPanelController.swift
+@MainActor protocol AppMenuPanelSurface: AnyObject { func show(_ apps: MenuSlots<LauncherApp>, at center: GesturePoint); func hide() }
+@MainActor final class AppMenuPanelController: AppMenuPresenter {
+    init(surface: any AppMenuPanelSurface); private(set) var isVisible: Bool
+    func present(_ feedback: AppMenuFeedback)  // .show -> surface.show; .hide only when visible; .none nothing
+}
+
+// AppKitAppMenuPanelSurface.swift
+@MainActor final class AppKitAppMenuPanelSurface: AppMenuPanelSurface {
+    init(icons: LauncherIconCache); private(set) var panel: OverlayPanel?
+    func show(_ apps: MenuSlots<LauncherApp>, at center: GesturePoint); func hide()
+    static func center(for anchor: GesturePoint) -> GesturePoint   // NSScreen wrapper around OverlayGeometry.menuCenter
+}
+// Draw: lazy panel + clamped frame ported from AppKitMenuPanelSurface.swift:20-96; NSVisualEffectView(.hudWindow) with circular
+// mask image built once; 8 NSImageViews (.scaleProportionallyUpOrDown, accessibility off) with frames set once from iconFrame(for:);
+// per show: reassign images only if apps != lastApps; empty slot -> image nil/hidden; unavailable icon alpha 0.45; no animations, no timers.
+
+// AppMenuSettingsPane.swift: see Task M9a
+// SettingsModel: var launcherApps: MenuSlots<LauncherApp> { get }; func setLauncherApp(_ app: LauncherApp?, for direction: MenuDirection)
+// SettingsTab: new case .appMenu (title "App-Menü", SF Symbol "circle.grid.cross"), order general, gestures, appMenu, permissions
+// SettingsDependencies (SettingsView.swift:6-13): + launcherIcons: LauncherIconCache, applicationPicker: any ApplicationPicker
+// MacGestureEventTap: menu: AppMenuTracker, menuPresenter: (any AppMenuPresenter)?, onMenuSelection: (LauncherApp) -> Void,
+//   new init param menuCenter: @MainActor (GesturePoint) -> GesturePoint = { $0 }; open at :181 -> menu.open(at: menuCenter(event.point));
+//   warning text "App menu gesture recognized, but no app is configured or the position is invalid";
+//   func setLauncherApps(_ apps: MenuSlots<LauncherApp>) { presentMenu(menu.setApps(apps)); syncMenuTap() }
 ```
 
-Öffentlich vorgeschaltet: `guard dx.isFinite, dy.isFinite else { return nil }`, dann `guard dx*dx + dy*dy >= minimumLengthSquared else { return nil }` (positiv formuliert). Unter der Mindestlänge ist das Ergebnis `nil`, `previous` wird ignoriert.
+## Tasks
 
-Konstanten: `cardinalRatio = tan(22.5° − tol)`, `diagonalRatio = tan(22.5° + tol)`, `boundaryRatio = 2.0.squareRoot() - 1`. Für tol ≤ 22 ist `diagonalRatio < 1`, die Bänder liegen immer in einem Quadranten. Bei tol = 0 sind beide Verhältnisse gleich `boundaryRatio`, `previous` wirkt nicht.
+Jeder Task endet grün (Core- bzw. Mac-Befehl), Test zuerst (Red-Green), ein atomarer Commit je Task.
 
-## Befehle
+### Task C1: `MenuSlots` extrahieren und Setter ergänzen
+- **Dateien:** erstellen `GestoCore/Sources/GestoCore/MenuSlots.swift`, `GestoCore/Tests/GestoCoreTests/MenuSlotsTests.swift` (Tests aus `MenuLayoutTests.swift:10-41` verschieben); kürzen `MenuLayout.swift`, `MenuLayoutTests.swift`.
+- **Logik:** `storage` wird `private var`; Subscript bekommt `set { storage[direction.slotIndex] = newValue }`.
+- **Tests:** Setter schreibt und leert einen Slot; `occupiedCount` folgt dem Setter; Gleichheit nach Setzen.
+- **Verifikation:** Core + Mac.
 
-- **CORE:** `cd /Users/paul/projects/Gesto/GestoCore && swift build && swift test 2>&1 | tail -15`
-- **Filter:** `cd /Users/paul/projects/Gesto/GestoCore && swift test --filter MenuDirection 2>&1 | tail -15`
-- **MAC:** `cd /Users/paul/projects/Gesto/GestoMac && xcodebuild -project Gesto.xcodeproj -scheme Gesto -configuration Debug -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO build 2>&1 | tail -5`
+### Task C2: `LauncherApp`
+- **Dateien:** `LauncherApp.swift`, `LauncherAppTests.swift`.
+- **Tests:** trimmt; leere/whitespace-ID → nil; ID mit innerem Whitespace/Steuerzeichen → nil; ID mit 256 Zeichen → nil; leerer Name → ID; langer Name gekürzt; Codable-Round-Trip; fehlender Name beim Decodieren; ungültige ID beim Decodieren wirft.
+- **Verifikation:** Core.
 
-Tests mit Swift Testing (`import Testing`, `@Suite`, `@Test`, `#expect`, `@testable import GestoCore`). Der Performance-Test ist XCTest wie `RecognizerPerformanceTests.swift`. Winkelkonvention in Tests: θ mathematisch gegen den Uhrzeigersinn ab „rechts“, `dx = 100·cos θ`, `dy = −100·sin θ`. Tests dürfen `import Foundation`.
+### Task C3: `GestoSettings.launcherApps`
+- **Dateien:** `GestoSettings.swift`, `GestoSettingsTests.swift` (bestehenden Stable-JSON-Test auf `{"disabledActions":[],"gesturesEnabled":true,"launcherApps":{}}` anpassen).
+- **Tests:** Default leer; Altdaten ohne Schlüssel behalten andere Felder; Round-Trip aller 8 Slots; stabiles JSON mit sortierten Schlüsseln; `[]`, `"x"`, `3`, `null` → Default, andere Felder bleiben; unbekannte Richtungsschlüssel verworfen; Eintrag mit leerer ID verworfen, übrige bleiben; `setLauncherApp` setzt/leert.
+- **Verifikation:** Core + Mac.
 
----
+### Task C4: `AppMenuRing`
+- **Dateien:** `AppMenuRing.swift`, `AppMenuRingTests.swift`.
+- **Tests:** `direction(at: center + iconCenterOffset(d)) == d` für alle 8; alle vier Ecken jedes Icon-Quadrats liefern dieselbe Richtung (beweist Übereinstimmung Zeichnen/Treffer); Icons überlappen nicht; innerhalb `innerRadius` und jenseits `outerRadius` → nil; nicht-endliche Eingabe → nil; Punkt exakt auf 22,5° → Hauptrichtung; `diameter == 224`.
+- **Verifikation:** Core.
 
-### Task 1: Typ `MenuDirection`
+### Task C5: `AppMenuFeedback` und `AppMenuTracker`
+- **Dateien:** `AppMenuFeedback.swift`, `AppMenuTracker.swift`, `AppMenuTrackerTests.swift` (aus `MenuTrackerTests` :38-61, :218-253, :289-352 portiert und angepasst).
+- **Tests:** Öffnen mit leeren Apps/nicht-endlichem Zentrum bleibt zu; `open` zeigt Apps am Zentrum; geschlossener Tracker ignoriert Ereignisse; Primärklick auf belegten Slot wählt, schließt, schluckt Down und Up; Klick auf Lücke/Mitte/außen schließt ohne Auswahl und wird geschluckt; Rechts-/Mittelklick schließt und schluckt den ganzen Klick; Up ohne Down läuft durch, solange offen; Escape schließt und schluckt Down/Repeat/Up; verlorenes Escape-Up blockiert nächstes Öffnen nicht; `setApps` offen → `.hide`, Holds bleiben; `setApps` leer → nächstes `open` scheitert; `dismiss` behält Hold, `cancel` verwirft alles; veralteter Hold wird beim nächsten Down im geschlossenen Zustand gelöscht.
+- **Verifikation:** Core.
 
-- **Zweck & Ziel:** Enum der acht Menürichtungen in Slot-Reihenfolge.
-- **Betroffene Dateien:**
-  - Erstellen: `GestoCore/Sources/GestoCore/MenuDirection.swift`
-  - Testdatei: `GestoCore/Tests/GestoCoreTests/MenuDirectionTests.swift`
-- **Imports & Abhängigkeiten:** keine Imports in der Quelldatei. Tests: `import Testing`, `@testable import GestoCore`.
-- **Exakte Schnittstellen:**
-  ```swift
-  /// One of the eight menu directions (45° sectors). Screen coordinates, `y` grows downward.
-  /// Case order equals slot order: clockwise starting at `up`.
-  public enum MenuDirection: String, Sendable, CaseIterable {
-      case up, upRight, right, downRight, down, downLeft, left, upLeft
-      /// Slot position 0...7, clockwise from `up`. Equals the index in `allCases`.
-      public var slotIndex: Int
-      /// Arrow symbol: ↑ ↗ → ↘ ↓ ↙ ← ↖
-      public var symbol: Character
-      /// `true` for the four in-between directions.
-      public var isDiagonal: Bool
-      /// The main direction with the same name.
-      public init(_ direction: Direction)
-  }
-  ```
-- **Implementierungslogik:**
-  1. Cases exakt in der angegebenen Reihenfolge.
-  2. `slotIndex`, `symbol`, `isDiagonal` je als exhaustiver `switch` ohne `default`.
-  3. `init(_ direction: Direction)`: exhaustiver `switch` über `Direction` (`.up → .up`, `.down → .down`, `.left → .left`, `.right → .right`).
-- **Randfälle:** keine Arrays, kein Zugriff per Index. Kein `Codable` (D1).
-- **Tests:**
-  - `allCases.map(\.rawValue) == ["up","upRight","right","downRight","down","downLeft","left","upLeft"]`.
-  - Für alle i: `allCases[i].slotIndex == i`.
-  - Symbole `String(allCases.map(\.symbol)) == "↑↗→↘↓↙←↖"`.
-  - `isDiagonal` genau für `upRight`, `downRight`, `downLeft`, `upLeft`.
-  - Für jedes `d` in `Direction.allCases`: `MenuDirection(d).rawValue == d.rawValue` und `!MenuDirection(d).isDiagonal`.
-- **Verifikationsbefehl:** Filter, dann CORE.
-- **Akzeptanzkriterien:**
-  - [ ] Signaturen exakt wie oben
-  - [ ] Alle Testfälle existieren und sind grün
-  - [ ] Keine Warnungen, `Direction.swift` unverändert
+### Task C6: Performance-Budget `AppMenuTracker`
+- **Datei:** `AppMenuTrackerPerformanceTests.swift` (XCTest, Muster `MenuTrackerPerformanceTests.swift:1-7`).
+- **Test:** `open` + Primär-Down/Up, 10 000 Durchläufe, Mittel < 1 µs (Budget 0,01 ms).
+- **Verifikation:** Core.
 
-### Task 2: `MenuDirectionConfiguration`
+### Task M1: `ApplicationPicker` und `LauncherAppReader`
+- **Dateien:** `ApplicationPicker.swift`, `LauncherAppReaderTests.swift`, `project.yml` (Quelle eintragen).
+- **Tests:** temporäres `X.app/Contents/Info.plist` mit ID → `LauncherApp(id, "X")`; ohne ID → nil; Nicht-Bundle → nil.
+- **Verifikation:** Mac.
 
-- **Zweck & Ziel:** Parameter Mindestlänge und Toleranzband mit vorberechneten Verhältnissen.
-- **Betroffene Dateien:**
-  - Erstellen: `GestoCore/Sources/GestoCore/MenuDirectionConfiguration.swift`
-  - Testdatei: `GestoCore/Tests/GestoCoreTests/MenuDirectionConfigurationTests.swift`
-- **Imports:** Quelle: `import Foundation // \`tan\` only. Available on all platforms via swift-corelibs-foundation.` (Wortlaut wie `RecognizerConfiguration.swift:1`). Tests: `import Foundation`, `import Testing`, `@testable import GestoCore`.
-- **Exakte Schnittstellen:**
-  ```swift
-  public struct MenuDirectionConfiguration: Sendable, Equatable {
-      public static let defaultMinimumLength: Double = 20
-      public static let defaultBoundaryTolerance: Double = 5
-      /// Largest accepted tolerance. 22.5° would shrink the main-direction core to the axis itself.
-      public static let maximumBoundaryTolerance: Double = 22
-      public static let `default` = MenuDirectionConfiguration()
+### Task M2: `AppLauncher`
+- **Dateien:** `AppLauncher.swift`, `AppLauncherTests.swift`, `project.yml`.
+- **Tests:** aufgelöste URL → `openApplication` genau einmal mit dieser URL; URL nil → `onUnavailable`, kein Open.
+- **Verifikation:** Mac.
 
-      public let minimumLength: Double
-      public let boundaryTolerance: Double
-      let minimumLengthSquared: Double
-      let cardinalRatio: Double      // tan(22.5° − tol)
-      let diagonalRatio: Double      // tan(22.5° + tol)
-      static let boundaryRatio: Double = 2.0.squareRoot() - 1   // tan(22.5°)
+### Task M3: `LauncherIconCache`
+- **Dateien:** `LauncherIconCache.swift`, `LauncherIconCacheTests.swift`, `project.yml`.
+- **Tests:** `update` lädt jede neue ID einmal; wiederholtes `update` lädt nicht neu; entfernte ID fällt raus und lädt beim Wiederhinzufügen neu; unauflösbare ID → Fallback mit `isAvailable == false`; Miss in `icon(for:)` lädt lazy einmal.
+- **Verifikation:** Mac.
 
-      public init(minimumLength: Double = MenuDirectionConfiguration.defaultMinimumLength,
-                  boundaryTolerance: Double = MenuDirectionConfiguration.defaultBoundaryTolerance)
-  }
-  ```
-- **Implementierungslogik:** Muster von `RecognizerConfiguration.swift:41-51`.
-  1. `minimumLength` nicht endlich → 20, sonst `max(1, value)`.
-  2. `boundaryTolerance` nicht endlich → 5, sonst auf `0...22` begrenzt.
-  3. `minimumLengthSquared = length * length`.
-  4. `cardinalRatio = tan((22.5 - tol) * .pi / 180)`, `diagonalRatio = tan((22.5 + tol) * .pi / 180)`.
-- **Randfälle:** NaN, ±∞, negative Werte, 0.
-- **Tests:**
-  - Standardwerte: 20, 5, `minimumLengthSquared == 400`.
-  - `cardinalRatio` ≈ 0,3152987888789835, `diagonalRatio` ≈ 0,5205670505517462, `boundaryRatio` ≈ 0,4142135623730951, jeweils Differenz `< 1e-12`.
-  - Toleranz −1 → 0, 30 → 22, NaN und ∞ → 5.
-  - Länge 0 → 1, −5 → 1, NaN und ∞ → 20.
-  - Toleranz 0: beide Verhältnisse ≈ `boundaryRatio`.
-  - `.default == MenuDirectionConfiguration()`.
-- **Verifikationsbefehl:** Filter, dann CORE.
-- **Akzeptanzkriterien:**
-  - [ ] Signaturen exakt wie oben
-  - [ ] Alle Testfälle grün
-  - [ ] Keine Warnungen
+### Task M4: `OverlayGeometry.menuCenter` und `AppMenuPanelLayout`
+- **Dateien:** `OverlayGeometry.swift`, `AppMenuPanelLayout.swift`, `OverlayGeometryTests.swift`, `AppMenuPanelLayoutTests.swift`, `project.yml`.
+- **Tests:** Zentrum unverändert, wenn das Panel passt; Klemmung an jeder Kante; zweiter Bildschirm mit negativem Ursprung; keine Bildschirme → Anker; Panelgröße 224×224; jeder `iconFrame` liegt im Panel und passt zu `ring.iconCenterOffset` mit y-Flip (oben über unten).
+- **Verifikation:** Mac.
 
-### Task 3: `MenuDirectionClassifier`
+### Task M5: `AppMenuPresenter`, `AppMenuPanelController`, Test-Doubles
+- **Dateien:** `AppMenuPresenter.swift`, `AppMenuPanelController.swift`, `AppMenuPanelControllerTests.swift`, `AppMenuTestDoubles.swift` (`RecordingAppMenuPresenter`, `RecordingAppMenuPanelSurface`, `FakeApplicationPicker`, `RecordingAppLauncher`), `project.yml`.
+- **Tests:** show wird weitergereicht; hide nur wenn sichtbar; `.none` ruft nichts; zweites show ersetzt das erste.
+- **Verifikation:** Mac.
 
-- **Zweck & Ziel:** Zustandslose Klassifikation eines Vektors in acht Sektoren mit Hysterese über `previous`.
-- **Betroffene Dateien:**
-  - Erstellen: `GestoCore/Sources/GestoCore/MenuDirectionClassifier.swift`
-  - Testdatei: `GestoCore/Tests/GestoCoreTests/MenuDirectionClassificationTests.swift`
-- **Imports:** Quelle keine. Tests: `import Foundation`, `import Testing`, `@testable import GestoCore`.
-- **Exakte Schnittstellen:**
-  ```swift
-  public struct MenuDirectionClassifier: Sendable, Equatable {
-      public let configuration: MenuDirectionConfiguration
-      public init(configuration: MenuDirectionConfiguration = .default)
-      /// `nil` if a component is non-finite or the vector is shorter than `minimumLength`.
-      public func classify(dx: Double, dy: Double, previous: MenuDirection?) -> MenuDirection?
-      /// Vector from `origin` to `point` (e.g. menu center to pointer).
-      public func classify(from origin: GesturePoint, to point: GesturePoint, previous: MenuDirection?) -> MenuDirection?
-      static func classify(dx: Double, dy: Double, previous: MenuDirection?,
-                           cardinalRatio: Double, diagonalRatio: Double) -> MenuDirection
-  }
-  ```
-- **Implementierungslogik:** Algorithmus aus Abschnitt „Algorithmus“. `from:to:` ruft `classify(dx: point.x - origin.x, dy: point.y - origin.y, previous:)`. Kein `sqrt`, kein `tan`, keine Allokation, kein Import.
-- **Randfälle:** NaN, ±∞, Nullvektor, `-0.0`, sehr große endliche Werte (Überlauf `dx*dx → ∞` besteht die positive Längenprüfung korrekt), `previous` ignoriert unter Mindestlänge.
-- **Tests (Standardkonfiguration, `previous = nil`, sofern nicht anders genannt):**
+### Task M6: `AppKitAppMenuPanelSurface`
+- **Dateien:** `AppKitAppMenuPanelSurface.swift`, `AppKitAppMenuPanelSurfaceTests.swift`, `project.yml`.
+- **Tests:** vor erstem show kein Panel; hide im Leerlauf sicher; show erzeugt click-through Panel 224×224; Panel wird wiederverwendet; leere Slots haben versteckte ImageViews, belegte sichtbare; nicht verfügbare Icons Alpha 0,45; gleiche Slots zweimal fragen den Cache nicht erneut (zählender Stub-Loader).
+- **Verifikation:** Mac.
 
-  | Fall | Eingabe | Erwartet |
-  |---|---|---|
-  | 8 Richtungen | (0,−100) (100,−100) (100,0) (100,100) (0,100) (−100,100) (−100,0) (−100,−100) | up upRight right downRight down downLeft left upLeft |
-  | Sektormitten | θ = 0,45,…,315 | right upRight up upLeft left downLeft down downRight |
-  | Band 22,5° | θ=20 bei prev nil/right/upRight/up/downRight | right/right/upRight/right/right |
-  | | θ=25 bei prev nil/right/upRight/up/downRight | upRight/right/upRight/upRight/upRight |
-  | Band 67,5° | θ=65 bei prev nil/right/upRight/up/downRight | upRight/upRight/upRight/up/upRight |
-  | | θ=70 bei prev nil/right/upRight/up/downRight | up/up/upRight/up/up |
-  | Alle 8 Grenzen (parametrisiert; A = Sektor bei c, B = bei c+45, g = c+22,5) | g−2 / g+2 ohne prev | A / B |
-  | | g−2 prev B; g+2 prev A | B; A |
-  | | g−6 prev B; g+6 prev A | A; B |
-  | Exakte Grenze 22,5° | dx=100, dy=−(100·boundaryRatio) | right |
-  | Exakte Grenze 67,5° | dx=100·boundaryRatio, dy=−100 | up |
-  | Bandkante inklusiv | dx=100, dy=−(100·cardinalRatio), prev upRight | right |
-  | | dx=100, dy=−(100·diagonalRatio), prev right | upRight |
-  | Achsennähe | (1,−100) (−1,−100) (100,1e−4) (100,−1e−4) (−0.0,50) (50,−0.0) | up up right right down right |
-  | prev kein Kandidat | (100,30) prev upRight / (100,40) prev upRight | right / right |
-  | Mindestlänge | (19.99,0) (20,0) (12,16) (12,15.99) (15,−15) (14,−14) | nil right downRight nil upRight nil |
-  | | Konfiguration minimumLength 50: (40,0) (50,0) | nil right |
-  | Länge schlägt prev | (5,0) prev right | nil |
-  | Null/NaN/∞ | (0,0) (.nan,0) (0,.nan) (.nan,.nan) (.infinity,0) (0,−.infinity) (.infinity,.infinity) (−.infinity,.nan) | jeweils nil |
-  | Groß, endlich | (1e200,−1e200) (.greatestFiniteMagnitude,0) | upRight right |
-  | Toleranz 0 | (100,−41) prev upRight / (100,−42) prev right / (41,−100) prev upRight / (42,−100) prev up | right / upRight / up / upRight |
-  | `from:to:` | origin (10,10), point (110,−90) | upRight |
-  | AK 2 | θ ∈ {−17,−10,0,10,17}+k·90, k=0…3, prev nil | gleich `MenuDirection(GestureRecognizer.classify(dx:dy:previous:nil, unambiguousRatio: RecognizerConfiguration.default.unambiguousRatio))` |
+### Task M7: Umschalten im Event-Tap und `AppDelegate`
+- **Dateien:** `MacGestureEventTap.swift`, `AppDelegate.swift`, `MacGestureEventTapMenuTests.swift` (aus der alten Liste :72-251 neu geschrieben).
+- **Logik:** siehe Referenz oben. `AppDelegate`: `launcherIcons = LauncherIconCache()`; `menuPanel = AppMenuPanelController(surface: AppKitAppMenuPanelSurface(icons:))`; `applicationPicker`; beim Start `launcherIcons.update(for:)`, Tracker aus `settingsModel.settings.launcherApps`, `menuCenter: { AppKitAppMenuPanelSurface.center(for: $0) }`, `onMenuSelection` loggt (`privacy: .private`) und ruft `Task { @MainActor in launcher.launch(app) }`; `settingsModel.onChange` vergleicht mit `appliedLauncherApps` und ruft bei Änderung `launcherIcons.update` + `eventTap?.setLauncherApps`. Entfernen: `loadMenu()` (:151-166), `MacMenuActionPerformer` (:78), altes `onMenuSelection` (:86-89); Kommentar :69 anpassen.
+- **Tests:** Öffnungsgeste zeigt bei `menuCenter(anchor)` und wird nicht an `onGesture` geliefert; keine Apps → öffnet nie; Profil-Bindung von ↓ wird geliefert; Linksklick auf Icon über `menuDecision` ruft `onMenuSelection` einmal und schluckt Down und Up; Klick außerhalb schließt ohne Auswahl; Escape, Recovery, `stop`, `dismiss`, Recording wie bisher; `setLauncherApps` im offenen Zustand blendet aus; Escape-Up-ohne-Down wird nicht geschluckt.
+- **Verifikation:** Mac; danach **manuell auf echtem Mac** (CLAUDE.md).
 
-  Hinweis zur Tabelle „Toleranz 0“: Konfiguration `MenuDirectionConfiguration(boundaryTolerance: 0)`.
-- **Verifikationsbefehl:** Filter, dann CORE.
-- **Akzeptanzkriterien:**
-  - [ ] Signaturen exakt wie oben, kein `import` in der Quelldatei
-  - [ ] Alle Tabellenfälle als Tests, grün
-  - [ ] Keine Warnungen
+### Task M8: `SettingsModel`-API
+- **Dateien:** `SettingsModel.swift`, `SettingsModelTests.swift`.
+- **Tests:** `setLauncherApp` persistiert im Storage, spiegelt, feuert `onChange`; Leeren funktioniert.
+- **Verifikation:** Mac.
 
-### Task 4: Pfadtests für alle acht Richtungen und Ecken
+### Task M9a: `AppMenuSettingsPane`
+- **Dateien:** `AppMenuSettingsPane.swift`, `AppMenuSettingsPaneTests.swift`, `project.yml`.
+- **UI (Deutsch):** gruppiertes Form wie `GesturesSettingsPane.swift:23-53`. Kopfzeile: „Das App-Menü öffnet sich mit der Geste ↓ am Mauszeiger. Klicke eine App an, um sie zu starten.“; Hinweis, wenn „App-Menü öffnen“ deaktiviert ist (Verweis auf Tab „Gesten“). Pro Richtung eine Zeile (Pfeil-Badge wie `GesturesSettingsPane.swift:78-86`, Richtungsname z. B. „Oben“, „Oben rechts“): Icon (aus `LauncherIconCache`) + App-Name oder „Leer“; bei nicht gefundener App Zusatz „nicht gefunden“; Buttons „Auswählen…“ und „Entfernen“ (nur wenn belegt). `.invalid` → rote Meldung „Diese App hat keine Bundle-ID und kann nicht verwendet werden.“, nichts wird gespeichert. `static let` für Texte (Muster `GeneralSettingsPane.swift:8-9`), `directionTitle(_:)` für alle 8 Richtungen.
+- **Tests:** layoutet ohne Apps, mit 8 Apps und mit deaktiviertem `openAppMenu` (NSHostingController, Muster `GesturesSettingsPaneTests.swift:9-22`); `directionTitle` deckt alle 8; `.picked` speichert in den Slot (FakeApplicationPicker); `.invalid` setzt die Meldung und speichert nichts; `.cancelled` ändert nichts.
+- **Verifikation:** Mac.
 
-- **Zweck & Ziel:** AK 3: deterministische Pfade (D6) über Sektorwechsel, Ecken und Wackeln.
-- **Betroffene Dateien:**
-  - Erstellen: `GestoCore/Tests/GestoCoreTests/MenuDirectionPathTests.swift`
-- **Imports:** `import Foundation`, `import Testing`, `@testable import GestoCore`.
-- **Hilfsfunktion im Test:** `func selections(along points: [GesturePoint], classifier: MenuDirectionClassifier = MenuDirectionClassifier()) -> [MenuDirection?]`. Der erste Punkt ist der Ursprung, für jeden weiteren Punkt wird `classify(from: origin, to: point, previous: letztes nicht-nil-Ergebnis)` aufgerufen. Hinweis: „previous“ ist das zuletzt zurückgegebene Ergebnis (auch `nil`), so wie es ein Aufrufer hält. Verwende das letzte Ergebnis unverändert.
-- **Tests (Radius 100, Punkte in 1°-Schritten, Timestamp = Index · 0,008):**
-  1. **Sweep gegen den Uhrzeigersinn**, θ = 0…360: Wechselpunkte (θ, neue Richtung): (0,right) (28,upRight) (73,up) (118,upLeft) (163,left) (208,downLeft) (253,down) (298,downRight) (343,right).
-  2. **Sweep im Uhrzeigersinn**, θ = 0…−360: (0,right) (−28,downRight) (−73,down) (−118,downLeft) (−163,left) (−208,upLeft) (−253,up) (−298,upRight) (−343,right).
-  3. **Pendeln:** 0→25→0 bleibt durchgehend `right`. 0→30→0: (0,right), (28,upRight), auf dem Rückweg (17,right), `upRight` hält bis 18°.
-  4. **Ecke rechts, dann runter** (Ursprung (0,0), 10-pt-Schritte): x = 10 → nil (Länge 10), ab x = 20 `right` bis (100,50) (Winkel 26,6° im Band, Hysterese hält), ab (100,60) `downRight`, Endpunkt `downRight`.
-  5. **Ecke links, dann hoch:** gespiegelt, `left` bis (−100,−50), ab (−100,−60) `upLeft`.
-  6. **Strahlen mit Wackeln für alle 8 Richtungen:** r = 5…150 in Schritten von 5, senkrecht ±3 pt im Wechsel (gerade Indizes +3, ungerade −3). Unter r = 20 nil, danach immer die Zielrichtung, kein einziger Wechsel.
-- **Randfälle:** Die Wechselpunkte in 1 und 2 liegen bei Grenze + Toleranz in Laufrichtung. Tests prüfen die Folge der Sektorwechsel (zusammengefasste Liste) und die θ des ersten Auftretens.
-- **Verifikationsbefehl:** Filter `MenuDirectionPath`, dann CORE. Weicht ein Erwartungswert ab, ist zuerst der Test auf Rundungsfehler zu prüfen (z. B. Grenzen mit ±0,5° Spielraum), nie der Algorithmus ohne Rücksprache.
-- **Akzeptanzkriterien:**
-  - [ ] Alle sechs Pfadtests existieren und sind grün
-  - [ ] Alle acht Richtungen und mindestens zwei Ecken sind abgedeckt
+### Task M9b: Tab verdrahten
+- **Dateien:** `SettingsTab.swift`, `SettingsView.swift`, `SettingsTestDoubles.swift` (`makeTestSettingsDependencies()` mit `LauncherIconCache(loadIcon: { _ in nil }, fallbackIcon: { NSImage() })` und `FakeApplicationPicker()`), `AppDelegate.swift`, `SettingsTabTests.swift`.
+- **Tests:** Tab-Reihenfolge; deutscher Titel „App-Menü“; SF Symbol existiert; Symbole eindeutig; bestehende Fenster-Tests grün.
+- **Verifikation:** Mac.
 
-### Task 5: Performance-Test und Doku
+### Task D1: Menü-Dateiladen löschen
+- `Menus/default.json` (und Verzeichnis), `MenuFileStorage.swift`, `MenuFileStorageTests.swift`, `ShippedMenuTests.swift`; `project.yml`: Resource `../Menus` entfernen, Post-Build-Schleife auf `for path in Profiles; do`, Quellen entfernen. **Verifikation:** Mac.
 
-- **Zweck & Ziel:** Budget < 1 ms pro 200-Punkte-Pfad, Doku der Parameter.
-- **Betroffene Dateien:**
-  - Erstellen: `GestoCore/Tests/GestoCoreTests/MenuDirectionPerformanceTests.swift`
-  - Ändern: `gesto_features.md` (Abschnitt „Erkennung“, Deutsch)
-- **Imports:** `import XCTest`, `@testable import GestoCore`.
-- **Logik Performance-Test (Muster `RecognizerPerformanceTests.swift:34-45`):** `final class MenuDirectionPerformanceTests: XCTestCase`. Kreis-Sweep mit 200 Punkten (vorberechnet, Radius 100, θ von 0 bis 360), `previous` durchgereicht. Test 1: Endergebnis stimmt (`right` bei θ ≈ 360 und `previous`-Kette), Punktzahl 200. Test 2: 1.000 Durchläufe, `ContinuousClock().measure`, `XCTAssertLessThan(elapsed / iterations, .milliseconds(1))`. Kein `measure`-Baseline-Test.
-- **Doku:** In `gesto_features.md` unter „### Erkennung“ nach der Zeile „8 Richtungen im Menü.“ eine Zeile einfügen: „  - Menü: 8 Sektoren à 45°, Toleranzband ±5° (proportional zu ±10° bei 4 Richtungen), Mindestlänge 20 pt, Gleichstand an der Grenze geht an die Hauptrichtung. Umsetzung: `MenuDirectionClassifier` im Core (Issue #22).“ Keine anderen Zeilen ändern.
-- **Verifikationsbefehl:** Filter `MenuDirectionPerformance`, dann CORE.
-- **Akzeptanzkriterien:**
-  - [ ] Beide Performance-Tests grün
-  - [ ] Genau eine Zeile in `gesto_features.md` ergänzt
+### Task D2: Aktions-Performer löschen
+- `MacMenuActionPerformer(+Tests)`, `MacSystemFunctionPerformer(+Tests)`, nur von ihnen genutzte Doubles in `MenuTestDoubles.swift`; `project.yml`. **Verifikation:** Mac.
 
-### Task 6: Abschlussprüfung
+### Task D3: Altes Panel löschen
+- `MenuPresentation`, `MenuPresenter`, `MenuPanelController`, `AppKitMenuPanelSurface`, `MenuPanelLayout` samt Tests, `MenuTestDoubles.swift`; `project.yml`. **Verifikation:** Mac.
 
-- **Zweck & Ziel:** Nachweis AK 2 und grüne Gesamtläufe.
-- **Schritte:**
-  1. CORE: `swift build` ohne Warnungen, `swift test` komplett grün (vorher 298 Tests, jetzt mehr).
-  2. Nachweis AK 2: `cd /Users/paul/projects/Gesto && git diff --stat main -- GestoCore/Sources/GestoCore/Direction.swift GestoCore/Sources/GestoCore/GestureRecognizer.swift GestoCore/Sources/GestoCore/RecognizerConfiguration.swift GestoMac` muss leer sein. Bestehende Testdateien dürfen nicht verändert sein: `git diff --stat main -- GestoCore/Tests` zeigt nur die neuen `MenuDirection*`-Dateien.
-  3. MAC-Build grün ohne Warnungen.
-  4. Bericht: Testanzahl, D6-Abweichung (synthetische statt aufgezeichnete Pfade) und die Übergabe an #24 (Haltung der Auswahl, ggf. größerer Totbereich über `MenuDirectionConfiguration(minimumLength:)`) nennen.
-- **Akzeptanzkriterien:**
-  - [ ] Core- und Mac-Build ohne Warnungen, alle Tests grün
-  - [ ] Diff-Nachweis AK 2 leer bzw. nur neue Dateien
-  - [ ] Nur committen, wenn darum gebeten
+### Task D4: Core-Decoder löschen
+- `MenuDecoder`, `MenuLoader`, `MenuLoadError` samt Tests, `MenuFixtures/`, `Package.swift` (`.copy("MenuFixtures")` entfernen), `Scripts/generate_fixtures.swift` prüfen, Kommentar `JSONValue.swift:3` → „Used by `ProfileDecoder`“. **Verifikation:** Core + Mac.
+
+### Task D5: Alten Core-Tracker löschen
+- `MenuTracker(+Tests, +PerformanceTests)`; `MenuEventDisposition` nach `AppMenuFeedback.swift` verschieben; `MenuFeedback.swift` löschen. **Verifikation:** Core + Mac.
+
+### Task D6: Alte Core-Typen löschen
+- `MenuLayout.swift`, `MenuLayoutTests.swift`, `MenuAction.swift`, `SystemFunction.swift`. **Verifikation:** Core + Mac.
+
+### Task X1: Dokumentation
+- `README.md` (englisch): Tabs Allgemein, Gesten, App-Menü, Berechtigungen (:9, :16-17, :19); `Menus/` entfernen (:50); :100; Abschnitt „App menu“ (:205-251) neu: Öffnen mit ↓, Klick, Schließen (Escape, Klick daneben, andere Taste), leere Slots, Einstellungen, nicht installierte Apps, Datenschutz (nur Bundle-ID und Name lokal gespeichert, kein Netzwerk).
+- `gesto_features.md` (deutsch): :109-114, :126, :139 neu.
+- Rest-Referenzen: `grep -rn "menu.json\|Menus/\|SystemFunction\|MenuLoader" /Users/paul/projects/Gesto --include='*.swift' --include='*.md' --include='*.yml'` findet außerhalb `tasks/` nichts.
+- Memory `phase4-menu-decisions.md` auf App-Starter aktualisieren.
+- **Verifikation:** Core + Mac + grep.
+
+## Risiken / Prüfung auf echtem Mac (blockiert GO, nicht den Plan)
+
+- `openApplication(activates: true)` aus dem nie aktiven LSUIElement-Prozess holt eine bereits laufende App unter macOS 14+ eventuell nicht nach vorn. Fallback in `WorkspaceAppLauncher.openApplication`: im Completion-Handler (auf Main Actor) `runningApp.activate()`; Seam bleibt gleich.
+- Rechtsklick bei offenem Menü wird geschluckt (schließt nur); eine neue Geste startet erst danach.
+- Manuelle Checkliste: ↓ öffnet Ring am Zeiger (auch am Bildschirmrand und auf zweitem Display); Klick auf jedes der 8 Icons startet/aktiviert die App (laufende, nicht laufende, versteckte); Klick auf Lücke/Mitte/außen schließt; Escape, Escape mit ⌘, andere Maustaste; App-Wechsel schließt; Einstellungen: App wählen/entfernen, nicht installierte App; Schalter „App-Menü öffnen“ aus → ↓ tut nichts; keine Apps → ↓ öffnet nichts (Log-Warnung).

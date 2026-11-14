@@ -6,8 +6,9 @@ import Foundation // JSONEncoder/JSONDecoder and Data; available on Linux via sw
 /// Decoding is field-wise tolerant: a missing, `null` or mistyped field takes its documented
 /// default, other fields keep their stored values and unknown keys are ignored. This keeps
 /// stored values readable across versions that add or remove fields.
-/// Fields are limited to types that always encode (Bool, Int, String, enums and arrays of
-/// them), so encoding cannot fail; floating-point fields would need a finite check.
+/// Fields are limited to types that always encode (Bool, Int, String, enums, structs made only
+/// of such types, and arrays or string-keyed dictionaries of them), so encoding cannot fail;
+/// floating-point fields would need a finite check.
 public struct GestoSettings: Codable, Sendable, Equatable {
     /// Documented defaults, used for every missing or invalid field.
     public static let `default` = GestoSettings()
@@ -22,9 +23,24 @@ public struct GestoSettings: Codable, Sendable, Equatable {
     /// Stored as a sorted array of raw values; unknown or invalid entries are dropped on decode.
     public var disabledActions: Set<GestureAction>
 
-    public init(gesturesEnabled: Bool = true, disabledActions: Set<GestureAction> = []) {
+    /// Apps of the app menu, one per direction (gaps allowed). Default: empty, so the menu does
+    /// not open. Stored as an object keyed by the direction's raw value; only occupied slots are
+    /// written. Unknown directions and invalid entries are dropped on decode.
+    public var launcherApps: MenuSlots<LauncherApp>
+
+    public init(
+        gesturesEnabled: Bool = true,
+        disabledActions: Set<GestureAction> = [],
+        launcherApps: MenuSlots<LauncherApp> = .empty
+    ) {
         self.gesturesEnabled = gesturesEnabled
         self.disabledActions = disabledActions
+        self.launcherApps = launcherApps
+    }
+
+    /// Puts `app` into the slot of `direction`, or clears the slot for `nil`.
+    public mutating func setLauncherApp(_ app: LauncherApp?, for direction: MenuDirection) {
+        launcherApps[direction] = app
     }
 
     /// `true` unless the user switched `action` off.
@@ -44,6 +60,7 @@ public struct GestoSettings: Codable, Sendable, Equatable {
     private enum CodingKeys: String, CodingKey {
         case gesturesEnabled
         case disabledActions
+        case launcherApps
     }
 
     public init(from decoder: any Decoder) throws {
@@ -57,6 +74,18 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         } else {
             disabledActions = defaults.disabledActions
         }
+        // A non-object or `null` takes the default; inside the object only invalid entries drop.
+        if let entries = try? container.decodeIfPresent([String: LossyLauncherApp].self, forKey: .launcherApps) {
+            var apps: [MenuDirection: LauncherApp] = [:]
+            for (name, entry) in entries {
+                if let direction = MenuDirection(rawValue: name), let app = entry.app {
+                    apps[direction] = app
+                }
+            }
+            launcherApps = MenuSlots(apps)
+        } else {
+            launcherApps = defaults.launcherApps
+        }
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -64,6 +93,11 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         try container.encode(gesturesEnabled, forKey: .gesturesEnabled)
         // Sorted, because `Set` order is not deterministic.
         try container.encode(disabledActions.map(\.rawValue).sorted(), forKey: .disabledActions)
+        var apps: [String: LauncherApp] = [:]
+        for direction in MenuDirection.allCases {
+            if let app = launcherApps[direction] { apps[direction.rawValue] = app }
+        }
+        try container.encode(apps, forKey: .launcherApps)
     }
 
     /// Decodes stored data. `nil`, invalid JSON or a non-object top level give `.default`. Never throws.
@@ -92,5 +126,15 @@ private struct LossyAction: Decodable {
     init(from decoder: any Decoder) throws {
         let rawValue = try? decoder.singleValueContainer().decode(String.self)
         action = rawValue.flatMap(GestureAction.init(rawValue:))
+    }
+}
+
+/// One dictionary value that never fails to decode: anything that is not a valid `LauncherApp`
+/// gives `nil` and is dropped by the caller.
+private struct LossyLauncherApp: Decodable {
+    let app: LauncherApp?
+
+    init(from decoder: any Decoder) throws {
+        app = try? LauncherApp(from: decoder)
     }
 }

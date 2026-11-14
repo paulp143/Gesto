@@ -41,6 +41,15 @@ final class SettingsModel {
         set { setAction(action, enabled: newValue) }
     }
 
+    /// The apps of the app menu, one per direction. Reads the mirror, so SwiftUI tracks it.
+    var launcherApps: MenuSlots<LauncherApp> { settings.launcherApps }
+
+    /// Puts `app` into the slot of `direction`, or clears the slot for `nil`. Writing persists and
+    /// reaches the event tap through `onChange`.
+    func setLauncherApp(_ app: LauncherApp?, for direction: MenuDirection) {
+        store.update { $0.setLauncherApp(app, for: direction) }
+    }
+
     private func storeDidChange(_ settings: GestoSettings) {
         self.settings = settings
         onChange?(settings)
