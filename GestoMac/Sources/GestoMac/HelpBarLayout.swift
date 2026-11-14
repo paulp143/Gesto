@@ -24,6 +24,8 @@ struct HelpBarLayout: Equatable {
     ) -> HelpBarLayout {
         let padX = ceil(paddingX)
         let padY = ceil(paddingY)
+        let colSpace = ceil(columnSpacing)
+        let rowSpace = ceil(rowSpacing)
         let rows = max(1, rowsPerColumn)
         let count = entrySizes.count
         guard count > 0 else {
@@ -46,14 +48,14 @@ struct HelpBarLayout: Equatable {
             columnWidths.append(ceil(colMaxWidth))
         }
 
-        var cap = floor((maximumWidth - 2 * padX - CGFloat(columns - 1) * columnSpacing) / CGFloat(columns))
+        var cap = floor((maximumWidth - 2 * padX - CGFloat(columns - 1) * colSpace) / CGFloat(columns))
         cap = max(cap, 0)
         for c in 0..<columns {
             columnWidths[c] = min(columnWidths[c], cap)
         }
 
-        let height = 2 * padY + CGFloat(usedRows) * rowHeight + CGFloat(usedRows - 1) * rowSpacing
-        let width = 2 * padX + columnWidths.reduce(0, +) + CGFloat(columns - 1) * columnSpacing
+        let height = 2 * padY + CGFloat(usedRows) * rowHeight + CGFloat(usedRows - 1) * rowSpace
+        let width = 2 * padX + columnWidths.reduce(0, +) + CGFloat(columns - 1) * colSpace
 
         var frames: [CGRect] = []
         frames.reserveCapacity(count)
@@ -61,8 +63,8 @@ struct HelpBarLayout: Equatable {
             let c = i / rows
             let r = i % rows
             let precedingWidth = columnWidths[0..<c].reduce(0, +)
-            let x = padX + precedingWidth + CGFloat(c) * columnSpacing
-            let y = height - padY - CGFloat(r + 1) * rowHeight - CGFloat(r) * rowSpacing
+            let x = padX + precedingWidth + CGFloat(c) * colSpace
+            let y = height - padY - CGFloat(r + 1) * rowHeight - CGFloat(r) * rowSpace
             frames.append(CGRect(x: x, y: y, width: columnWidths[c], height: rowHeight))
         }
 

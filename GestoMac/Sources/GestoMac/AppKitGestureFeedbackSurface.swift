@@ -75,19 +75,22 @@ final class AppKitGestureFeedbackSurface: GestureFeedbackSurface {
         let panel = hudPanel ?? makeHUDPanel()
         guard let label = hudLabel else { return }
         label.stringValue = text
+        // sizeThatFits includes NSTextFieldCell's horizontal padding; intrinsicContentSize omits it
+        // and would make label frames ~4 pt too narrow, causing tail truncation ("…").
+        let unconstrained = CGSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
         var hintSizes: [CGSize] = []
         hintSizes.reserveCapacity(hudHintLabels.count)
         for (index, hintLabel) in hudHintLabels.enumerated() {
             if index < hints.count {
                 hintLabel.stringValue = hints[index]
                 hintLabel.isHidden = false
-                hintSizes.append(hintLabel.intrinsicContentSize)
+                hintSizes.append(hintLabel.sizeThatFits(unconstrained))
             } else {
                 hintLabel.isHidden = true
             }
         }
         let layout = OverlayGeometry.hudLayout(
-            titleSize: label.intrinsicContentSize,
+            titleSize: label.sizeThatFits(unconstrained),
             hintSizes: hintSizes,
             paddingX: Self.hudPaddingX,
             paddingY: Self.hudPaddingY,
