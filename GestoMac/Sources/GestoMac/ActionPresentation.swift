@@ -27,6 +27,12 @@ enum ActionPresentation {
         }
     }
 
+    /// One hint line of the bottom HUD (issue #27): the arrows, a space, the action title,
+    /// e.g. "→↓ Run in Terminal" or "↑← Rückgängig".
+    static func hintText(for binding: GestureBinding) -> String {
+        "\(binding.gesture.description) \(title(for: binding.action))"
+    }
+
     /// Title of a bound action: the German name for built-ins and system functions, the
     /// profile's title for shortcuts.
     static func title(for action: BoundAction) -> String {

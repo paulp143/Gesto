@@ -41,7 +41,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var gestureFeedback = GestureFeedbackController(
         surface: AppKitGestureFeedbackSurface(),
         timer: TaskOneShotTimer(),
-        label: { [weak self] gesture in self?.feedbackLabel(for: gesture) }
+        label: { [weak self] gesture in self?.feedbackLabel(for: gesture) },
+        hints: { [weak self] gesture in self?.feedbackHints(for: gesture) ?? [] }
     )
     /// Icons of the app menu (issue #24). Loaded at launch and when the apps change, never per event.
     private let launcherIcons = LauncherIconCache()
@@ -78,6 +79,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .disabled(let action):
             return "\(ActionPresentation.title(for: action)) (aus)"
         }
+    }
+
+    /// Possible next gestures for the bottom HUD (issue #27): enabled bindings of the active
+    /// profile, or of the globals without a profile, that extend `gesture`. Empty while the
+    /// settings wait for a gesture to record.
+    private func feedbackHints(for gesture: Gesture) -> [String] {
+        if gestureCapture.isCapturing { return [] }
+        guard let resolver = actionDispatcher?.resolver else { return [] }
+        return resolver.continuations(of: gesture, limit: GestureFeedbackController.maximumHints)
+            .map(ActionPresentation.hintText(for:))
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
