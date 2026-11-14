@@ -22,31 +22,40 @@ struct AppMenuSettingsPaneTests {
         LauncherIconCache(loadIcon: { _ in NSImage(size: NSSize(width: 1, height: 1)) }, fallbackIcon: { NSImage() })
     }
 
-    private func layOut(_ pane: AppMenuSettingsPane) {
+    /// Lays the pane out in a hosting view and returns the size it asks for.
+    @discardableResult
+    private func layOut(_ pane: AppMenuSettingsPane) -> CGSize {
         let hosting = NSHostingController(rootView: pane)
         hosting.view.frame = CGRect(x: 0, y: 0, width: 560, height: 460)
         hosting.view.layoutSubtreeIfNeeded()
+        return hosting.view.fittingSize
     }
 
     @Test func laysOutWithoutApps() {
         let pane = AppMenuSettingsPane(settings: makeSettings(), icons: makeIcons(), picker: FakeApplicationPicker())
-        layOut(pane)
+        let size = layOut(pane)
         #expect(!pane.showsDisabledHint)
+        #expect(size.height > 0)
     }
 
     @Test func laysOutWithAllEightApps() {
         let settings = makeSettings()
         for direction in MenuDirection.allCases { settings.setLauncherApp(safari, for: direction) }
         let pane = AppMenuSettingsPane(settings: settings, icons: makeIcons(), picker: FakeApplicationPicker())
-        layOut(pane)
+        let size = layOut(pane)
         #expect(settings.launcherApps.occupiedCount == 8)
+        // Eight rows need more room than an empty menu.
+        let emptySize = layOut(AppMenuSettingsPane(settings: makeSettings(), icons: makeIcons(), picker: FakeApplicationPicker()))
+        #expect(size.height >= emptySize.height)
     }
 
     @Test func laysOutWithAnUnavailableApp() {
         let settings = makeSettings()
         settings.setLauncherApp(safari, for: .up)
         let icons = LauncherIconCache(loadIcon: { _ in nil }, fallbackIcon: { NSImage() })
-        layOut(AppMenuSettingsPane(settings: settings, icons: icons, picker: FakeApplicationPicker()))
+        let size = layOut(AppMenuSettingsPane(settings: settings, icons: icons, picker: FakeApplicationPicker()))
+        #expect(size.height > 0)
+        #expect(!icons.icon(for: safari).isAvailable)
     }
 
     @Test func theHintShowsWhileTheMenuActionIsOff() {

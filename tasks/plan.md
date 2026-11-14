@@ -14,7 +14,7 @@ Mac: `cd GestoMac && xcodegen generate && xcodebuild -project Gesto.xcodeproj -s
 3. Auswahl per **Klick** (linke Taste) auf das Icon; die App wird gestartet bzw. aktiviert.
 4. Einstellungen: pro Slot (8 Richtungen) ein Button mit **Dateidialog für .app**, Slot leerbar; Speicherung in den Einstellungen (UserDefaults) mit Bundle-ID.
 
-Vom Architekten festgelegt (bei Einwand ändern): Start bei Mouse-Down; Klick auf Lücke/Mitte/außen schließt nur; nur Icons ohne Beschriftung im Ring; neuer Einstellungs-Tab „App-Menü“; Aktionsname „App-Menü öffnen“ bleibt; kein Hover (kein Mouse-Moved-Tap, Performance).
+Vom Architekten festgelegt (bei Einwand ändern): Start bei Mouse-Down; Klick auf Lücke/Mitte/außen schließt nur; nur Icons ohne Beschriftung im Ring; neuer Einstellungs-Tab „App-Menü“; Aktionsname „App-Menü öffnen“ bleibt; Hover-Vergrößerung 1,3× des Icons unter dem Zeiger (nachträglich entschieden am 2026-11-14; Mouse-Moved nur im Hilfs-Tap, solange das Menü offen ist).
 
 ## Architektur
 
