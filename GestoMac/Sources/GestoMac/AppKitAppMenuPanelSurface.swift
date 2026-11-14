@@ -13,6 +13,9 @@ final class AppKitAppMenuPanelSurface: AppMenuPanelSurface {
     /// How often the icon views were reassigned. Tests use it to check that an unchanged menu is not redrawn.
     private(set) var iconUpdateCount = 0
     private var lastApps: MenuSlots<LauncherApp>?
+    /// `true` if the last redraw showed an icon of an app that could not be found. The next show
+    /// then redraws even for unchanged apps: the app may be installed by now.
+    private var showsUnavailableIcon = false
     private var highlightedDirection: MenuDirection?
     private let icons: LauncherIconCache
 
@@ -27,7 +30,7 @@ final class AppKitAppMenuPanelSurface: AppMenuPanelSurface {
         let panel = panel ?? makePanel()
         panel.setFrame(Self.frame(centeredOn: center), display: false)
         setHighlight(nil)
-        if apps != lastApps {
+        if apps != lastApps || showsUnavailableIcon {
             updateIcons(apps)
             lastApps = apps
         }
@@ -79,12 +82,14 @@ final class AppKitAppMenuPanelSurface: AppMenuPanelSurface {
 
     private func updateIcons(_ apps: MenuSlots<LauncherApp>) {
         iconUpdateCount += 1
+        showsUnavailableIcon = false
         for direction in MenuDirection.allCases {
             let view = iconViews[direction.slotIndex]
             if let app = apps[direction] {
                 let icon = icons.icon(for: app)
                 view.image = icon.image
                 view.alphaValue = icon.isAvailable ? 1 : Self.unavailableAlpha
+                if !icon.isAvailable { showsUnavailableIcon = true }
                 view.isHidden = false
             } else {
                 view.image = nil

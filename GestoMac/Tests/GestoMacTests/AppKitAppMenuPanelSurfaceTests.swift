@@ -2,6 +2,13 @@ import AppKit
 import GestoCore
 import Testing
 
+/// Identifiers of apps that cannot be found; a test removes them to "install" the app.
+@MainActor
+private final class MissingApps {
+    var ids: Set<String>
+    init(_ ids: Set<String>) { self.ids = ids }
+}
+
 @MainActor
 @Suite("AppKit app menu panel surface")
 struct AppKitAppMenuPanelSurfaceTests {
@@ -136,5 +143,29 @@ struct AppKitAppMenuPanelSurfaceTests {
         surface.setHighlight(.up)
         surface.setHighlight(nil)
         #expect(surface.panel == nil)
+    }
+
+    @Test func anUnavailableIconIsRedrawnOnTheNextShowAndAFoundOneIsNot() {
+        let missing = MissingApps(["gone"])
+        let icons = LauncherIconCache(
+            loadIcon: { missing.ids.contains($0) ? nil : NSImage(size: NSSize(width: 1, height: 1)) },
+            fallbackIcon: { NSImage(size: NSSize(width: 2, height: 2)) }
+        )
+        let gone = LauncherApp(bundleIdentifier: "gone", name: "Gone")!
+        let surface = AppKitAppMenuPanelSurface(icons: icons)
+        let apps = MenuSlots([.up: gone])
+        surface.show(apps, at: center)
+        surface.hide()
+        #expect(surface.iconViews[MenuDirection.up.slotIndex].alphaValue == AppKitAppMenuPanelSurface.unavailableAlpha)
+        // The app gets installed: the next show picks it up although the slots did not change.
+        missing.ids.removeAll()
+        surface.show(apps, at: center)
+        #expect(surface.iconViews[MenuDirection.up.slotIndex].alphaValue == 1)
+        #expect(surface.iconUpdateCount == 2)
+        surface.hide()
+        // Everything found now: no further redraw.
+        surface.show(apps, at: center)
+        #expect(surface.iconUpdateCount == 2)
+        surface.hide()
     }
 }
