@@ -35,16 +35,37 @@ public struct GestoSettings: Codable, Sendable, Equatable {
     /// (empty, repeated neighbors, longer than the recognizer allows) are dropped on decode.
     public var systemFunctionGestures: [SystemFunction: Gesture]
 
+    /// Default seconds the help bar stays visible (issue #28).
+    public static let defaultHelpBarDurationSeconds = 4
+    /// Allowed seconds for the help bar duration. Values outside are clamped.
+    public static let helpBarDurationRange: ClosedRange<Int> = 1...15
+
+    /// Seconds the help bar at the bottom of the screen stays visible (issue #28). Default 4,
+    /// clamped to `helpBarDurationRange`. Stored as an integer; a missing, `null` or non-integer
+    /// value takes the default, an out-of-range value is clamped.
+    public var helpBarDurationSeconds: Int
+
     public init(
         gesturesEnabled: Bool = true,
         disabledActions: Set<GestureAction> = [],
         launcherApps: MenuSlots<LauncherApp> = .empty,
-        systemFunctionGestures: [SystemFunction: Gesture] = [:]
+        systemFunctionGestures: [SystemFunction: Gesture] = [:],
+        helpBarDurationSeconds: Int = GestoSettings.defaultHelpBarDurationSeconds
     ) {
         self.gesturesEnabled = gesturesEnabled
         self.disabledActions = disabledActions
         self.launcherApps = launcherApps
         self.systemFunctionGestures = systemFunctionGestures.filter { !$0.value.isEmpty }
+        self.helpBarDurationSeconds = Self.clampedHelpBarDuration(helpBarDurationSeconds)
+    }
+
+    /// Sets the help bar duration, clamped to `helpBarDurationRange`.
+    public mutating func setHelpBarDuration(seconds: Int) {
+        helpBarDurationSeconds = Self.clampedHelpBarDuration(seconds)
+    }
+
+    private static func clampedHelpBarDuration(_ seconds: Int) -> Int {
+        min(max(seconds, helpBarDurationRange.lowerBound), helpBarDurationRange.upperBound)
     }
 
     /// Binds `function` to `gesture`, or unbinds it for `nil` or an empty gesture.
@@ -80,6 +101,7 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         case disabledActions
         case launcherApps
         case systemFunctionGestures
+        case helpBarDurationSeconds
     }
 
     public init(from decoder: any Decoder) throws {
@@ -117,6 +139,10 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         } else {
             systemFunctionGestures = defaults.systemFunctionGestures
         }
+        helpBarDurationSeconds = (try? container.decodeIfPresent(Int.self, forKey: .helpBarDurationSeconds))
+            .flatMap { $0 }
+            .map(Self.clampedHelpBarDuration)
+            ?? defaults.helpBarDurationSeconds
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -124,6 +150,7 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         try container.encode(gesturesEnabled, forKey: .gesturesEnabled)
         // Sorted, because `Set` order is not deterministic.
         try container.encode(disabledActions.map(\.rawValue).sorted(), forKey: .disabledActions)
+        try container.encode(helpBarDurationSeconds, forKey: .helpBarDurationSeconds)
         var apps: [String: LauncherApp] = [:]
         for direction in MenuDirection.allCases {
             if let app = launcherApps[direction] { apps[direction.rawValue] = app }
