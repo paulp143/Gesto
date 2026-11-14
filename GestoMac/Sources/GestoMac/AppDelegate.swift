@@ -61,8 +61,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let appLauncher = WorkspaceAppLauncher()
     /// The apps the menu and the icon cache currently use, to react only to real changes.
     private var appliedLauncherApps = MenuSlots<LauncherApp>.empty
-    /// The system function gestures the profile switcher currently uses, to react only to real changes.
-    private var appliedSystemFunctionGestures: [SystemFunction: Gesture] = [:]
+    /// The global bindings the profile switcher currently uses, to react only to real changes.
+    private var appliedGlobalBindings = ActionBindings()
     private var eventTap: MacGestureEventTap?
     private var inputController: GestureInputController?
     private var actionDispatcher: GestureActionDispatcher?
@@ -134,7 +134,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             systemFunctions: MacSystemFunctionPerformer()
         )
         let dispatcher = GestureActionDispatcher(
-            resolver: ActionResolver(map: actionMap),
+            resolver: ActionResolver(bindings: settingsModel.settings.globalBindings(defaults: actionMap)),
             performer: performer
         )
         dispatcher.apply(settingsModel.settings)
@@ -194,7 +194,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.inputController?.isEnabled = settings.gesturesEnabled
             self?.actionDispatcher?.apply(settings)
             self?.applyLauncherApps(settings.launcherApps)
-            self?.applySystemFunctionGestures(settings.systemFunctionGestures)
+            self?.applyGlobalBindings(settings)
         }
         inputController = controller
         // Fallback for a missed or lagging permission notification: re-check when the user opens
@@ -234,17 +234,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         eventTap?.setLauncherApps(apps)
     }
 
-    /// The global bindings: the defaults plus the user's system function gestures (issue #25).
-    private func globalBindings(systemFunctions: [SystemFunction: Gesture]) -> ActionBindings {
-        ActionBindings.global(defaults: actionMap, systemFunctions: systemFunctions)
-    }
-
-    /// Hands changed system function gestures to the profile switcher, which overlays every profile
-    /// on the new global bindings. Settings changes only, never per event.
-    private func applySystemFunctionGestures(_ gestures: [SystemFunction: Gesture]) {
-        guard gestures != appliedSystemFunctionGestures else { return }
-        appliedSystemFunctionGestures = gestures
-        profileSwitcher?.replaceGlobalBindings(globalBindings(systemFunctions: gestures))
+    /// Hands changed global bindings (defaults plus the user's changes, issue #72) to the profile
+    /// switcher, which overlays every profile on them. Settings changes only, never per event.
+    private func applyGlobalBindings(_ settings: GestoSettings) {
+        let bindings = settings.globalBindings(defaults: actionMap)
+        guard bindings != appliedGlobalBindings else { return }
+        appliedGlobalBindings = bindings
+        profileSwitcher?.replaceGlobalBindings(bindings)
     }
 
     /// Loads the bundled profiles once, reports every problem, selects the profile of the
@@ -255,9 +251,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Self.profileLogger.error("\(error.description, privacy: .public)")
         }
         Self.profileLogger.info("Loaded \(result.catalog.profiles.count, privacy: .public) profiles")
-        // The system function gestures belong to the global bindings every profile is overlaid on.
-        appliedSystemFunctionGestures = settingsModel.settings.systemFunctionGestures
-        let catalog = result.catalog.replacingGlobal(globalBindings(systemFunctions: appliedSystemFunctionGestures))
+        // The user's global bindings are what every profile is overlaid on.
+        appliedGlobalBindings = settingsModel.settings.globalBindings(defaults: actionMap)
+        let catalog = result.catalog.replacingGlobal(appliedGlobalBindings)
         let switcher = ProfileSwitcher(catalog: catalog, dispatcher: dispatcher)
         switcher.activate(bundleIdentifier: NSWorkspace.shared.frontmostApplication?.bundleIdentifier)
         profileSwitcher = switcher
