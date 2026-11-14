@@ -25,8 +25,9 @@ final class MacGestureEventTap: GestureInputSource {
     private let onMenuSelection: @MainActor (LauncherApp) -> Void
     /// Auxiliary tap for Escape, left and other buttons. It exists only while the menu is engaged,
     /// so an idle Gesto never sees keystrokes or left clicks.
-    private var menuPort: CFMachPort?
-    private var menuRunLoopSource: CFRunLoopSource?
+    private let menuTapDriver: MenuTapDriver?
+    /// The installed auxiliary tap (opaque to this class), `nil` if none.
+    private var menuTap: AnyObject?
     /// `true` while the auxiliary tap's callback runs. The tap is then not removed synchronously.
     private var isInMenuTapCallback = false
     /// Receives live feedback (trail and direction HUD). `nil` disables it; the hot path then
@@ -82,6 +83,8 @@ final class MacGestureEventTap: GestureInputSource {
     ///     recognized gesture, never per pointer event.
     ///   - menuCenter: Maps the point where the opening gesture ended to the ring centre. The
     ///     tracker hit-tests with this centre, so it must match what the panel draws.
+    ///   - menuTapDriver: Creates and removes the auxiliary tap. `nil` uses the system tap, which
+    ///     only exists while this tap is started. Tests pass a fake.
     ///   - onMenuSelection: Called for the app the user clicked in the menu.
     ///   - onGesture: Called synchronously on the main actor for every recognized
     ///     gesture that does not open the menu. Must return quickly; it runs inside the
@@ -94,6 +97,7 @@ final class MacGestureEventTap: GestureInputSource {
         menuPresenter: (any AppMenuPresenter)? = nil,
         opensMenu: @escaping @MainActor (Gesture) -> Bool = { _ in false },
         menuCenter: @escaping @MainActor (GesturePoint) -> GesturePoint = { $0 },
+        menuTapDriver: MenuTapDriver? = nil,
         onMenuSelection: @escaping @MainActor (LauncherApp) -> Void = { _ in },
         onGesture: @escaping @MainActor (Gesture) -> Void
     ) {
@@ -103,6 +107,7 @@ final class MacGestureEventTap: GestureInputSource {
         self.menuPresenter = menuPresenter
         self.opensMenu = opensMenu
         self.menuCenter = menuCenter
+        self.menuTapDriver = menuTapDriver
         self.onMenuSelection = onMenuSelection
         self.onGesture = onGesture
     }
@@ -232,7 +237,7 @@ final class MacGestureEventTap: GestureInputSource {
     var isMenuOpen: Bool { menu.isOpen }
 
     /// `true` while the auxiliary tap exists. Only a started tap installs it.
-    var isMenuTapInstalled: Bool { menuPort != nil }
+    var isMenuTapInstalled: Bool { menuTap != nil }
 
     /// Closes the menu, e.g. on an app switch. Held buttons and keys stay swallowed until released.
     func dismissMenu() {
@@ -260,10 +265,15 @@ final class MacGestureEventTap: GestureInputSource {
         }
     }
 
-    /// Installs the auxiliary tap while the menu is engaged and removes it afterwards.
+    /// Installs the auxiliary tap while the menu is engaged and removes it afterwards. If the tap
+    /// cannot be created, the menu closes right away: a ring that no click or Escape can reach
+    /// would stay on screen.
     private func syncMenuTap() {
         if menu.isEngaged {
-            installMenuTap()
+            if !installMenuTap() {
+                Self.logger.error("Menu event tap could not be created; the menu is closed")
+                presentMenu(menu.dismiss())
+            }
         } else if isInMenuTapCallback {
             // Never invalidate a tap from inside its own callback: remove it right after.
             Task { [weak self] in self?.removeMenuTapIfIdle() }
@@ -276,40 +286,26 @@ final class MacGestureEventTap: GestureInputSource {
         if !menu.isEngaged { removeMenuTap() }
     }
 
-    private func installMenuTap() {
-        guard menuPort == nil, machPort != nil else { return }
-        guard let port = CGEvent.tapCreate(
-            tap: .cgSessionEventTap,
-            place: .headInsertEventTap,
-            options: .defaultTap,
-            eventsOfInterest: CGEventBridge.menuEventMask,
-            callback: menuEventTapCallback,
-            // `retainedSelf` keeps `self` alive from `start()` to `stop()`, which removes this tap first.
-            userInfo: Unmanaged.passUnretained(self).toOpaque()
-        ) else {
-            Self.logger.error("Menu event tap could not be created; Escape and clicks will not close the menu")
-            return
+    /// `true` if the auxiliary tap exists afterwards. The system tap needs a started main tap.
+    private func installMenuTap() -> Bool {
+        if menuTap != nil { return true }
+        let driver: MenuTapDriver
+        if let menuTapDriver {
+            driver = menuTapDriver
+        } else if machPort != nil {
+            driver = .system
+        } else {
+            return true
         }
-        guard let source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, port, 0) else {
-            CFMachPortInvalidate(port)
-            Self.logger.error("Run loop source for the menu event tap could not be created")
-            return
-        }
-        CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
-        CGEvent.tapEnable(tap: port, enable: true)
-        menuPort = port
-        menuRunLoopSource = source
+        // `retainedSelf` keeps `self` alive from `start()` to `stop()`, which removes this tap first.
+        menuTap = driver.install(Unmanaged.passUnretained(self).toOpaque())
+        return menuTap != nil
     }
 
     private func removeMenuTap() {
-        guard let port = menuPort else { return }
-        CGEvent.tapEnable(tap: port, enable: false)
-        if let source = menuRunLoopSource {
-            CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes)
-        }
-        CFMachPortInvalidate(port)
-        menuPort = nil
-        menuRunLoopSource = nil
+        guard let tap = menuTap else { return }
+        menuTap = nil
+        (menuTapDriver ?? .system).remove(tap)
     }
 
     /// Called from the auxiliary tap's callback with plain values taken from the event. `true`
@@ -370,6 +366,15 @@ final class MacGestureEventTap: GestureInputSource {
         Self.logger.warning("Event tap was disabled (\(timedOut ? "timeout" : "user input", privacy: .public)) and re-enabled")
     }
 
+    /// macOS disabled the auxiliary tap (timeout or secure input). Only the menu is dropped, with
+    /// everything it swallowed; the tap goes away right after. The main tap and its stroke state
+    /// are not involved.
+    func recoverFromDisabledMenuTap(timedOut: Bool) {
+        presentMenu(menu.cancel())
+        Task { [weak self] in self?.removeMenuTapIfIdle() }
+        Self.logger.warning("Menu event tap was disabled (\(timedOut ? "timeout" : "user input", privacy: .public)) and removed")
+    }
+
     /// Event types the tap listens to for `trigger`. Everything else never reaches Gesto.
     private static func eventMask(for trigger: GestureTrigger) -> CGEventMask {
         switch trigger {
@@ -428,7 +433,7 @@ private func menuEventTapCallback(
 
     if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
         let timedOut = type == .tapDisabledByTimeout
-        MainActor.assumeIsolated { tap.recoverFromDisabledTap(timedOut: timedOut) }
+        MainActor.assumeIsolated { tap.recoverFromDisabledMenuTap(timedOut: timedOut) }
         return Unmanaged.passUnretained(event)
     }
     if CGEventBridge.isSynthetic(event) {
@@ -443,4 +448,51 @@ private func menuEventTapCallback(
         tap.processMenuTapEvent(type: type, keyCode: keyCode, flags: flags, location: location, timestamp: timestamp)
     }
     return swallow ? nil : Unmanaged.passUnretained(event)
+}
+
+/// Creates and removes the auxiliary menu tap. A seam so the tap lifecycle can be tested without
+/// a real event tap. The token returned by `install` is opaque to the caller.
+struct MenuTapDriver {
+    /// Creates and enables the tap; `userInfo` goes to its callback. `nil` if it could not be created.
+    let install: @MainActor (_ userInfo: UnsafeMutableRawPointer) -> AnyObject?
+    let remove: @MainActor (AnyObject) -> Void
+
+    /// The real tap: a session event tap for the menu event mask on the main run loop.
+    static let system = MenuTapDriver(
+        install: { userInfo in
+            guard let port = CGEvent.tapCreate(
+                tap: .cgSessionEventTap,
+                place: .headInsertEventTap,
+                options: .defaultTap,
+                eventsOfInterest: CGEventBridge.menuEventMask,
+                callback: menuEventTapCallback,
+                userInfo: userInfo
+            ) else { return nil }
+            guard let source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, port, 0) else {
+                CFMachPortInvalidate(port)
+                return nil
+            }
+            CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
+            CGEvent.tapEnable(tap: port, enable: true)
+            return SystemMenuTap(port: port, source: source)
+        },
+        remove: { token in
+            guard let tap = token as? SystemMenuTap else { return }
+            CGEvent.tapEnable(tap: tap.port, enable: false)
+            CFRunLoopRemoveSource(CFRunLoopGetMain(), tap.source, .commonModes)
+            CFMachPortInvalidate(tap.port)
+        }
+    )
+}
+
+/// The Mach port and run-loop source of the system menu tap. Only used on the main actor.
+@MainActor
+private final class SystemMenuTap {
+    let port: CFMachPort
+    let source: CFRunLoopSource
+
+    init(port: CFMachPort, source: CFRunLoopSource) {
+        self.port = port
+        self.source = source
+    }
 }

@@ -325,11 +325,13 @@ struct MacGestureEventTapMenuTests {
     }
 
     @Test func aMoveIsNeverSwallowedByTheMenuTapCallback() {
-        let tap = makeTap(presenter: RecordingAppMenuPresenter(), log: DeliveryLog())
+        let presenter = RecordingAppMenuPresenter()
+        let tap = makeTap(presenter: presenter, log: DeliveryLog())
         openMenu(tap)
         let location = CGPoint(x: ringCenter.x, y: ringCenter.y - 80)
         let swallowed = tap.processMenuTapEvent(type: .mouseMoved, keyCode: 0, flags: [], location: location, timestamp: 0)
         #expect(!swallowed)
         #expect(tap.isMenuOpen)
+        #expect(presenter.feedback.last == .highlight(.up))
     }
 }
