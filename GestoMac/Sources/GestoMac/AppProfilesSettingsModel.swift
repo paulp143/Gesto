@@ -341,7 +341,7 @@ final class AppProfilesSettingsModel: BindingListModel {
 
     var choiceGroups: [GlobalBindingsSettingsModel.ChoiceGroup] {
         let globalGroups = GlobalBindingsSettingsModel.choiceGroups(userShortcuts: settings.userShortcuts)
-        if case .bundled(let base) = selection {
+        if case .bundled(let base) = selection, !base.shortcutTitles.isEmpty {
             let profileGroup = GlobalBindingsSettingsModel.ChoiceGroup(
                 id: "profileShortcuts",
                 title: Self.groupProfileShortcuts,
@@ -453,44 +453,22 @@ final class AppProfilesSettingsModel: BindingListModel {
 
     /// Gives the pending gesture its action. Asks first if the profile already uses the action.
     func choosePendingAction(_ reference: ActionReference) {
-        guard let gesture = pendingGesture, canEditSelectedProfile else { return }
-        switch selection {
-        case .user(let id):
-            let assignment = GestureAssignment.evaluate(.gesture(gesture), freeIn: settings.settings.appProfileBindings(bundleIdentifier: id))
-            if case .accepted = assignment, settings.settings.appProfileReference(for: gesture, bundleIdentifier: id) == nil {
-                // Free: continue below.
-            } else {
-                pendingGesture = nil
-                hint = occupiedHint(for: gesture, target: .newBinding)
-                return
-            }
-            let others = settings.settings.appProfileGestures(for: reference, bundleIdentifier: id).filter { $0 != gesture }
-            if others.isEmpty {
-                commit(reference, gesture, target: .newBinding)
-            } else {
-                pendingDuplicate = GlobalBindingsSettingsModel.PendingDuplicate(
-                    gesture: gesture, reference: reference, otherGestures: others, target: .newBinding
-                )
-            }
-        case .bundled(let base):
-            let assignment = GestureAssignment.evaluate(.gesture(gesture), freeIn: settings.settings.bundledProfileBindings(base))
-            if case .accepted = assignment, settings.settings.bundledProfileReference(for: gesture, base: base) == nil {
-                // Free: continue below.
-            } else {
-                pendingGesture = nil
-                hint = occupiedHint(for: gesture, target: .newBinding)
-                return
-            }
-            let others = settings.settings.bundledProfileGestures(for: reference, base: base).filter { $0 != gesture }
-            if others.isEmpty {
-                commit(reference, gesture, target: .newBinding)
-            } else {
-                pendingDuplicate = GlobalBindingsSettingsModel.PendingDuplicate(
-                    gesture: gesture, reference: reference, otherGestures: others, target: .newBinding
-                )
-            }
-        case nil:
+        guard let gesture = pendingGesture, canEditSelectedProfile, let selection else { return }
+        let assignment = GestureAssignment.evaluate(.gesture(gesture), freeIn: profileBindings(for: selection))
+        if case .accepted = assignment, profileReference(for: gesture, in: selection) == nil {
+            // Free: continue below.
+        } else {
+            pendingGesture = nil
+            hint = occupiedHint(for: gesture, target: .newBinding)
             return
+        }
+        let others = profileGestures(for: reference, in: selection).filter { $0 != gesture }
+        if others.isEmpty {
+            commit(reference, gesture, target: .newBinding)
+        } else {
+            pendingDuplicate = GlobalBindingsSettingsModel.PendingDuplicate(
+                gesture: gesture, reference: reference, otherGestures: others, target: .newBinding
+            )
         }
     }
 
@@ -510,30 +488,15 @@ final class AppProfilesSettingsModel: BindingListModel {
     // MARK: - BindingListModel
 
     func setAction(_ reference: ActionReference, for gesture: GestoGesture) {
-        guard !isRecording, canEditSelectedProfile else { return }
-        switch selection {
-        case .user(let id):
-            guard reference != settings.settings.appProfileReference(for: gesture, bundleIdentifier: id) else { return }
-            let others = settings.settings.appProfileGestures(for: reference, bundleIdentifier: id).filter { $0 != gesture }
-            if others.isEmpty {
-                commit(reference, gesture, target: .row(gesture))
-            } else {
-                pendingDuplicate = GlobalBindingsSettingsModel.PendingDuplicate(
-                    gesture: gesture, reference: reference, otherGestures: others, target: .row(gesture)
-                )
-            }
-        case .bundled(let base):
-            guard reference != settings.settings.bundledProfileReference(for: gesture, base: base) else { return }
-            let others = settings.settings.bundledProfileGestures(for: reference, base: base).filter { $0 != gesture }
-            if others.isEmpty {
-                commit(reference, gesture, target: .row(gesture))
-            } else {
-                pendingDuplicate = GlobalBindingsSettingsModel.PendingDuplicate(
-                    gesture: gesture, reference: reference, otherGestures: others, target: .row(gesture)
-                )
-            }
-        case nil:
-            return
+        guard !isRecording, canEditSelectedProfile, let selection else { return }
+        guard reference != profileReference(for: gesture, in: selection) else { return }
+        let others = profileGestures(for: reference, in: selection).filter { $0 != gesture }
+        if others.isEmpty {
+            commit(reference, gesture, target: .row(gesture))
+        } else {
+            pendingDuplicate = GlobalBindingsSettingsModel.PendingDuplicate(
+                gesture: gesture, reference: reference, otherGestures: others, target: .row(gesture)
+            )
         }
     }
 
@@ -616,18 +579,54 @@ final class AppProfilesSettingsModel: BindingListModel {
 
     // MARK: - Private
 
-    private func occupiedHint(for gesture: GestoGesture, target: Target) -> GlobalBindingsSettingsModel.Hint {
-        let title: String
+    private func profileBindings(for selection: Selection) -> ActionBindings {
         switch selection {
         case .user(let id):
-            title = settings.settings.appProfileBindings(bundleIdentifier: id).action(for: gesture)
-                .map { ActionPresentation.title(for: $0) } ?? GlobalBindingsSettingsModel.missingShortcutCaption
+            settings.settings.appProfileBindings(bundleIdentifier: id)
         case .bundled(let base):
-            title = settings.settings.bundledProfileBindings(base).action(for: gesture)
-                .map { ActionPresentation.title(for: $0) } ?? GlobalBindingsSettingsModel.missingShortcutCaption
-        case nil:
-            title = GlobalBindingsSettingsModel.missingShortcutCaption
+            settings.settings.bundledProfileBindings(base)
         }
+    }
+
+    private func profileReference(for gesture: GestoGesture, in selection: Selection) -> ActionReference? {
+        switch selection {
+        case .user(let id):
+            settings.settings.appProfileReference(for: gesture, bundleIdentifier: id)
+        case .bundled(let base):
+            settings.settings.bundledProfileReference(for: gesture, base: base)
+        }
+    }
+
+    private func profileGestures(for reference: ActionReference, in selection: Selection) -> [GestoGesture] {
+        switch selection {
+        case .user(let id):
+            settings.settings.appProfileGestures(for: reference, bundleIdentifier: id)
+        case .bundled(let base):
+            settings.settings.bundledProfileGestures(for: reference, base: base)
+        }
+    }
+
+    private func boundAction(for reference: ActionReference, in selection: Selection) -> BoundAction? {
+        switch selection {
+        case .user:
+            settings.settings.boundAction(for: reference)
+        case .bundled(let base):
+            settings.settings.boundAction(for: reference, base: base)
+        }
+    }
+
+    private func moveBinding(from source: GestoGesture, to target: GestoGesture, in selection: Selection) -> Bool {
+        switch selection {
+        case .user(let id):
+            settings.moveAppProfileBinding(from: source, to: target, bundleIdentifier: id)
+        case .bundled(let base):
+            settings.moveBundledProfileBinding(from: source, to: target, base: base)
+        }
+    }
+
+    private func occupiedHint(for gesture: GestoGesture, target: Target) -> GlobalBindingsSettingsModel.Hint {
+        let title = selection.flatMap { profileBindings(for: $0).action(for: gesture) }
+            .map { ActionPresentation.title(for: $0) } ?? GlobalBindingsSettingsModel.missingShortcutCaption
         return GlobalBindingsSettingsModel.Hint(
             target: target,
             text: GlobalBindingsSettingsModel.conflictHint(gesture: gesture.description, actionTitle: title),
@@ -636,16 +635,9 @@ final class AppProfilesSettingsModel: BindingListModel {
     }
 
     private func canRecord(_ gesture: GestoGesture) -> Bool {
-        switch selection {
-        case .user(let id):
-            guard let reference = settings.settings.appProfileReference(for: gesture, bundleIdentifier: id) else { return false }
-            return settings.settings.boundAction(for: reference) != nil
-        case .bundled(let base):
-            guard let reference = settings.settings.bundledProfileReference(for: gesture, base: base) else { return false }
-            return settings.settings.boundAction(for: reference, base: base) != nil
-        case nil:
-            return false
-        }
+        guard let selection,
+              let reference = profileReference(for: gesture, in: selection) else { return false }
+        return boundAction(for: reference, in: selection) != nil
     }
 
     private func commit(_ reference: ActionReference, _ gesture: GestoGesture, target: Target) {
@@ -683,132 +675,69 @@ final class AppProfilesSettingsModel: BindingListModel {
     }
 
     private func finishNewBinding(_ result: GestureCapture) {
-        switch selection {
-        case .user(let id):
-            let assignment = GestureAssignment.evaluate(result, freeIn: settings.settings.appProfileBindings(bundleIdentifier: id))
-            switch assignment {
-            case .accepted(let gesture):
-                if settings.settings.appProfileReference(for: gesture, bundleIdentifier: id) != nil {
-                    hint = GlobalBindingsSettingsModel.Hint(
-                        target: .newBinding,
-                        text: GlobalBindingsSettingsModel.conflictHint(
-                            gesture: gesture.description,
-                            actionTitle: GlobalBindingsSettingsModel.missingShortcutCaption
-                        ),
-                        isError: true
-                    )
-                } else {
-                    pendingGesture = gesture
-                    hint = nil
-                }
-            case .conflict, .noGesture, .tooManyDirections, .interrupted:
-                hint = GlobalBindingsSettingsModel.refusalHint(assignment, target: .newBinding)
-            }
-        case .bundled(let base):
-            let assignment = GestureAssignment.evaluate(result, freeIn: settings.settings.bundledProfileBindings(base))
-            switch assignment {
-            case .accepted(let gesture):
-                if settings.settings.bundledProfileReference(for: gesture, base: base) != nil {
-                    hint = GlobalBindingsSettingsModel.Hint(
-                        target: .newBinding,
-                        text: GlobalBindingsSettingsModel.conflictHint(
-                            gesture: gesture.description,
-                            actionTitle: GlobalBindingsSettingsModel.missingShortcutCaption
-                        ),
-                        isError: true
-                    )
-                } else {
-                    pendingGesture = gesture
-                    hint = nil
-                }
-            case .conflict, .noGesture, .tooManyDirections, .interrupted:
-                hint = GlobalBindingsSettingsModel.refusalHint(assignment, target: .newBinding)
-            }
-        case nil:
+        guard let selection else {
             hint = GlobalBindingsSettingsModel.Hint(
                 target: .newBinding, text: GlobalBindingsSettingsModel.interruptedHint, isError: true
             )
+            return
+        }
+        let assignment = GestureAssignment.evaluate(result, freeIn: profileBindings(for: selection))
+        switch assignment {
+        case .accepted(let gesture):
+            if profileReference(for: gesture, in: selection) != nil {
+                hint = GlobalBindingsSettingsModel.Hint(
+                    target: .newBinding,
+                    text: GlobalBindingsSettingsModel.conflictHint(
+                        gesture: gesture.description,
+                        actionTitle: GlobalBindingsSettingsModel.missingShortcutCaption
+                    ),
+                    isError: true
+                )
+            } else {
+                pendingGesture = gesture
+                hint = nil
+            }
+        case .conflict, .noGesture, .tooManyDirections, .interrupted:
+            hint = GlobalBindingsSettingsModel.refusalHint(assignment, target: .newBinding)
         }
     }
 
     private func finishReRecording(_ result: GestureCapture, source: GestoGesture) {
-        switch selection {
-        case .user(let id):
-            guard let reference = settings.settings.appProfileReference(for: source, bundleIdentifier: id),
-                  let action = settings.settings.boundAction(for: reference) else {
-                hint = GlobalBindingsSettingsModel.Hint(target: .row(source), text: GlobalBindingsSettingsModel.interruptedHint, isError: true)
-                return
-            }
-            let title = ActionPresentation.title(for: reference, userShortcuts: settings.userShortcuts)
-            let assignment = GestureAssignment.evaluate(
-                result,
-                for: action,
-                replacing: source,
-                globalBindings: settings.settings.appProfileBindings(bundleIdentifier: id)
-            )
-            switch assignment {
-            case .accepted(let gesture) where gesture == source:
-                hint = GlobalBindingsSettingsModel.Hint(
-                    target: .row(source),
-                    text: GlobalBindingsSettingsModel.savedHint(gesture: gesture.description, actionTitle: title),
-                    isError: false
-                )
-            case .accepted(let gesture):
-                if settings.settings.appProfileReference(for: gesture, bundleIdentifier: id) != nil {
-                    hint = occupiedHint(for: gesture, target: .row(source))
-                } else if settings.moveAppProfileBinding(from: source, to: gesture, bundleIdentifier: id) {
-                    hint = GlobalBindingsSettingsModel.Hint(
-                        target: .row(gesture),
-                        text: GlobalBindingsSettingsModel.savedHint(gesture: gesture.description, actionTitle: title),
-                        isError: false
-                    )
-                    Self.logger.info("Re-recorded \(source.description, privacy: .private) in an app profile")
-                } else {
-                    hint = GlobalBindingsSettingsModel.Hint(target: .row(source), text: GlobalBindingsSettingsModel.interruptedHint, isError: true)
-                }
-            case .conflict, .noGesture, .tooManyDirections, .interrupted:
-                hint = GlobalBindingsSettingsModel.refusalHint(assignment, target: .row(source))
-            }
-
-        case .bundled(let base):
-            guard let reference = settings.settings.bundledProfileReference(for: source, base: base),
-                  let action = settings.settings.boundAction(for: reference, base: base) else {
-                hint = GlobalBindingsSettingsModel.Hint(target: .row(source), text: GlobalBindingsSettingsModel.interruptedHint, isError: true)
-                return
-            }
-            let title = ActionPresentation.title(for: reference, userShortcuts: settings.userShortcuts)
-            let assignment = GestureAssignment.evaluate(
-                result,
-                for: action,
-                replacing: source,
-                globalBindings: settings.settings.bundledProfileBindings(base)
-            )
-            switch assignment {
-            case .accepted(let gesture) where gesture == source:
-                hint = GlobalBindingsSettingsModel.Hint(
-                    target: .row(source),
-                    text: GlobalBindingsSettingsModel.savedHint(gesture: gesture.description, actionTitle: title),
-                    isError: false
-                )
-            case .accepted(let gesture):
-                if settings.settings.bundledProfileReference(for: gesture, base: base) != nil {
-                    hint = occupiedHint(for: gesture, target: .row(source))
-                } else if settings.moveBundledProfileBinding(from: source, to: gesture, base: base) {
-                    hint = GlobalBindingsSettingsModel.Hint(
-                        target: .row(gesture),
-                        text: GlobalBindingsSettingsModel.savedHint(gesture: gesture.description, actionTitle: title),
-                        isError: false
-                    )
-                    Self.logger.info("Re-recorded \(source.description, privacy: .private) in an app profile")
-                } else {
-                    hint = GlobalBindingsSettingsModel.Hint(target: .row(source), text: GlobalBindingsSettingsModel.interruptedHint, isError: true)
-                }
-            case .conflict, .noGesture, .tooManyDirections, .interrupted:
-                hint = GlobalBindingsSettingsModel.refusalHint(assignment, target: .row(source))
-            }
-
-        case nil:
+        guard let selection,
+              let reference = profileReference(for: source, in: selection),
+              let action = boundAction(for: reference, in: selection) else {
             hint = GlobalBindingsSettingsModel.Hint(target: .row(source), text: GlobalBindingsSettingsModel.interruptedHint, isError: true)
+            return
+        }
+        let title = ActionPresentation.title(for: reference, userShortcuts: settings.userShortcuts)
+        let assignment = GestureAssignment.evaluate(
+            result,
+            for: action,
+            replacing: source,
+            globalBindings: profileBindings(for: selection)
+        )
+        switch assignment {
+        case .accepted(let gesture) where gesture == source:
+            hint = GlobalBindingsSettingsModel.Hint(
+                target: .row(source),
+                text: GlobalBindingsSettingsModel.savedHint(gesture: gesture.description, actionTitle: title),
+                isError: false
+            )
+        case .accepted(let gesture):
+            if profileReference(for: gesture, in: selection) != nil {
+                hint = occupiedHint(for: gesture, target: .row(source))
+            } else if moveBinding(from: source, to: gesture, in: selection) {
+                hint = GlobalBindingsSettingsModel.Hint(
+                    target: .row(gesture),
+                    text: GlobalBindingsSettingsModel.savedHint(gesture: gesture.description, actionTitle: title),
+                    isError: false
+                )
+                Self.logger.info("Re-recorded \(source.description, privacy: .private) in an app profile")
+            } else {
+                hint = GlobalBindingsSettingsModel.Hint(target: .row(source), text: GlobalBindingsSettingsModel.interruptedHint, isError: true)
+            }
+        case .conflict, .noGesture, .tooManyDirections, .interrupted:
+            hint = GlobalBindingsSettingsModel.refusalHint(assignment, target: .row(source))
         }
     }
 }

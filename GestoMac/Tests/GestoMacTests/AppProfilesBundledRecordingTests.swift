@@ -156,4 +156,32 @@ struct AppProfilesBundledRecordingTests {
         #expect(f.source.beginCount == initialBeginCount)
         #expect(!f.model.isRecording)
     }
+
+    @Test("without a capture source recording does not start and shows unavailable hint")
+    func unavailableCapture() {
+        let f = makeFixture(canCapture: false)
+        f.model.startAddingGesture()
+        #expect(f.model.recordingTarget == nil)
+        #expect(f.model.hint?.text == GlobalBindingsSettingsModel.unavailableHint)
+        #expect(f.model.hint?.isError == true)
+    }
+
+    @Test("click, overflow and interruption give their refusal hints")
+    func refusalHints() async {
+        let f = makeFixture()
+        f.model.startAddingGesture()
+        f.source.deliver(.click)
+        await settle()
+        #expect(f.model.hint?.text == GlobalBindingsSettingsModel.noGestureHint)
+
+        f.model.startAddingGesture()
+        f.source.deliver(.overflow)
+        await settle()
+        #expect(f.model.hint?.text == GlobalBindingsSettingsModel.tooManyHint)
+
+        f.model.startAddingGesture()
+        f.source.deliver(.interrupted)
+        await settle()
+        #expect(f.model.hint?.text == GlobalBindingsSettingsModel.interruptedHint)
+    }
 }

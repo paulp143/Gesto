@@ -138,6 +138,15 @@ struct AppProfilesBundledTests {
 
         f.model.cancelDuplicate()
         #expect(f.model.pendingDuplicate == nil)
+        #expect(f.model.hint?.text == GlobalBindingsSettingsModel.duplicateCancelledHint)
+
+        // Confirming duplicate commits the binding on the second gesture too.
+        f.model.setAction(.profileShortcut(title: "Reload Window"), for: Gesture(.up, .down))
+        #expect(f.model.pendingDuplicate != nil)
+        f.model.confirmDuplicate()
+        #expect(f.model.pendingDuplicate == nil)
+        #expect(f.model.rows.first { $0.gesture == Gesture(.up, .down) }?.actionTitle == "Reload Window")
+        #expect(f.model.rows.first { $0.gesture == Gesture(.up, .down) }?.state == .changed)
 
         // Setting an unused action (.builtIn(.undo)) does not trigger duplicate.
         f.model.setAction(.builtIn(.undo), for: Gesture(.up, .down))
@@ -272,5 +281,52 @@ struct AppProfilesBundledTests {
 
         f.model.resetSelectedProfileToFactory()
         #expect(f.model.isSelectedProfileEnabled)
+    }
+
+    @Test("choiceGroups omits profile shortcuts section when bundled profile has no custom shortcuts")
+    func choiceGroupsOmitsEmptyProfileShortcuts() {
+        let builtInOnly = ActionProfile(
+            bundleIdentifier: "com.apple.TextEdit",
+            source: "com.apple.TextEdit.json",
+            bindings: ActionBindings([Gesture(.down, .up): .builtIn(.undo)])
+        )
+        let f = makeFixture(bundled: [builtInOnly])
+        f.model.select("com.apple.textedit")
+
+        #expect(!f.model.choiceGroups.contains { $0.id == "profileShortcuts" })
+    }
+
+    @Test("editing methods are refused when bundled profile is disabled")
+    func disabledProfileRefusesEdits() {
+        let f = makeFixture(bundled: [vscodeProfile])
+        f.model.select("com.microsoft.vscode")
+        f.model.setAction(.builtIn(.undo), for: Gesture(.down, .up))
+        f.model.setSelectedProfileEnabled(false)
+
+        f.model.setAction(.builtIn(.redo), for: Gesture(.up, .down))
+        #expect(f.model.rows.first { $0.gesture == Gesture(.up, .down) }?.state == .standard)
+
+        f.model.removeBinding(for: Gesture(.up, .down))
+        #expect(f.model.rows.first { $0.gesture == Gesture(.up, .down) }?.state == .standard)
+
+        f.model.resetBinding(for: Gesture(.down, .up))
+        #expect(f.model.rows.first { $0.gesture == Gesture(.down, .up) }?.state == .changed)
+    }
+
+    @Test("resetSelectedProfileToFactory works while disabled and re-enables profile")
+    func resetSelectedProfileToFactoryWhileDisabled() {
+        let f = makeFixture(bundled: [vscodeProfile])
+        f.model.select("com.microsoft.vscode")
+        f.model.setAction(.builtIn(.undo), for: Gesture(.down, .up))
+        f.model.setSelectedProfileEnabled(false)
+        #expect(!f.model.isSelectedProfileEnabled)
+
+        f.model.resetSelectedProfileToFactory()
+        #expect(f.model.isSelectedProfileEnabled)
+        #expect(!f.model.canResetSelectedProfile)
+        #expect(f.model.rows.allSatisfy { $0.state == .standard })
+        let reloaded = SettingsStore(storage: f.storage).settings
+        #expect(reloaded.isBundledProfileEnabled(BundledProfileBase(vscodeProfile)))
+        #expect(!reloaded.bundledProfileHasChanges(BundledProfileBase(vscodeProfile)))
     }
 }
