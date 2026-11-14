@@ -20,11 +20,8 @@ Available now:
 - Menu-bar app with a settings window (General, Gestures, App menu, Permissions), launch at login, and a pause switch
 - Shortcuts resolved for the current keyboard layout (e.g. German QWERTZ)
 - App profiles as JSON files: the profile of the frontmost app adds or overrides gestures (VS Code and Finder so far, see below)
+- Shortcut help bar at the bottom of the screen: shown whenever another app is activated and hidden when Gesto itself is activated (can be switched off in the General tab; duration 1–15 s, default 4 s)
 - Low resource usage as a top priority
-
-Planned:
-
-- Shortcut help bar overlay: available now via the Debug menu item "Hilfeleiste zeigen" (duration 1–15 s configurable in the General tab of settings, default 4 s); automatic display when Gesto or an app is activated follows in #29
 
 See [`gesto_features.md`](gesto_features.md) (German) for the full scope and the planned order of work.
 
