@@ -1,0 +1,224 @@
+import Foundation
+
+/// One row of a bundled profile (issue #74), like the global entries but with reference defaults.
+public struct BundledProfileBindingEntry: Equatable, Sendable {
+    public enum Origin: Equatable, Sendable {
+        case standard
+        case changed(default: ActionReference)
+        case added
+        case removed(default: ActionReference)
+    }
+
+    public let gesture: Gesture
+    /// Effective reference; `nil` for `.removed`.
+    public let reference: ActionReference?
+    public let origin: Origin
+
+    public init(gesture: Gesture, reference: ActionReference?, origin: Origin) {
+        self.gesture = gesture
+        self.reference = reference
+        self.origin = origin
+    }
+}
+
+extension GestoSettings {
+    /// Resolves `.profileShortcut` via `base.shortcuts`, everything else via `boundAction(for:)`.
+    public func boundAction(for reference: ActionReference, base: BundledProfileBase) -> BoundAction? {
+        if case .profileShortcut(let title) = reference {
+            return base.shortcuts[title].map(BoundAction.custom)
+        }
+        return boundAction(for: reference)
+    }
+
+    /// `false` only if a stored entry for `base` has `isEnabled == false`.
+    public func isBundledProfileEnabled(_ base: BundledProfileBase) -> Bool {
+        bundledDiff(base)?.isEnabled ?? true
+    }
+
+    /// `true` if a diff entry is stored (any override or switched off).
+    public func bundledProfileHasChanges(_ base: BundledProfileBase) -> Bool {
+        bundledDiff(base) != nil
+    }
+
+    /// Override, else base; `nil` if removed or unbound.
+    public func bundledProfileReference(for gesture: Gesture, base: BundledProfileBase) -> ActionReference? {
+        switch bundledDiff(base)?.bindingOverrides[gesture] {
+        case .bound(let ref):
+            return ref
+        case .removed:
+            return nil
+        case nil:
+            return base.references[gesture]
+        }
+    }
+
+    /// Every base gesture (removed included) plus every `.bound` override on a non-base gesture,
+    /// in hint order. A tombstone on a non-base gesture is skipped.
+    public func bundledProfileEntries(_ base: BundledProfileBase) -> [BundledProfileBindingEntry] {
+        var gestures = Set(base.references.keys)
+        if let overrides = bundledDiff(base)?.bindingOverrides {
+            for (g, override) in overrides {
+                if case .bound = override {
+                    gestures.insert(g)
+                }
+            }
+        }
+
+        let sorted = gestures.sorted { Gesture.precedesInHints($0, $1) }
+        let overrides = bundledDiff(base)?.bindingOverrides ?? [:]
+
+        return sorted.compactMap { gesture in
+            let def = base.references[gesture]
+            let override = overrides[gesture]
+
+            switch (def, override) {
+            case (.some(let d), .none):
+                return BundledProfileBindingEntry(gesture: gesture, reference: d, origin: .standard)
+            case (.some(let d), .some(.bound(let r))):
+                let origin: BundledProfileBindingEntry.Origin = (r == d) ? .standard : .changed(default: d)
+                return BundledProfileBindingEntry(gesture: gesture, reference: r, origin: origin)
+            case (.some(let d), .some(.removed)):
+                return BundledProfileBindingEntry(gesture: gesture, reference: nil, origin: .removed(default: d))
+            case (.none, .some(.bound(let r))):
+                return BundledProfileBindingEntry(gesture: gesture, reference: r, origin: .added)
+            case (.none, .some(.removed)):
+                return nil
+            case (.none, .none):
+                return nil
+            }
+        }
+    }
+
+    /// Base + diff, unresolvable references dropped, ignoring `isEnabled`. For conflict checks.
+    public func bundledProfileBindings(_ base: BundledProfileBase) -> ActionBindings {
+        let entries = bundledProfileEntries(base)
+        let pairs = entries.compactMap { entry -> (Gesture, BoundAction)? in
+            guard let ref = entry.reference, let action = boundAction(for: ref, base: base) else { return nil }
+            return (entry.gesture, action)
+        }
+        return ActionBindings(Dictionary(pairs, uniquingKeysWith: { first, _ in first }))
+    }
+
+    /// Gestures whose effective reference equals `reference`, hint order.
+    public func bundledProfileGestures(for reference: ActionReference, base: BundledProfileBase) -> [Gesture] {
+        bundledProfileEntries(base)
+            .filter { $0.reference == reference }
+            .map(\.gesture)
+    }
+
+    /// Effective profile for the catalog (`source` = `base.profile.source`); `nil` while switched off.
+    public func bundledActionProfile(_ base: BundledProfileBase) -> ActionProfile? {
+        guard isBundledProfileEnabled(base) else { return nil }
+        return ActionProfile(
+            bundleIdentifier: base.bundleIdentifier,
+            source: base.profile.source,
+            bindings: bundledProfileBindings(base)
+        )
+    }
+
+    /// Binds/removes like `setGlobalBinding`, normalized against `base`. `false` and no change for an
+    /// empty gesture or a non-nil reference for which `boundAction(for:base:)` is `nil`.
+    @discardableResult
+    public mutating func setBundledProfileBinding(
+        _ reference: ActionReference?,
+        for gesture: Gesture,
+        base: BundledProfileBase
+    ) -> Bool {
+        guard !gesture.isEmpty else { return false }
+        if let reference {
+            guard boundAction(for: reference, base: base) != nil else { return false }
+        }
+
+        var overrides = bundledDiff(base)?.bindingOverrides ?? [:]
+        if let reference {
+            overrides[gesture] = .bound(reference)
+        } else {
+            overrides[gesture] = base.references[gesture] != nil ? .removed : nil
+        }
+
+        writeBundledDiff(overrides, isEnabled: isBundledProfileEnabled(base), base: base)
+        return true
+    }
+
+    /// Drops the override of `gesture`: a default returns, an added gesture disappears.
+    public mutating func resetBundledProfileBinding(for gesture: Gesture, base: BundledProfileBase) {
+        var overrides = bundledDiff(base)?.bindingOverrides ?? [:]
+        overrides[gesture] = nil
+        writeBundledDiff(overrides, isEnabled: isBundledProfileEnabled(base), base: base)
+    }
+
+    /// Same rules as `moveGlobalBinding` against `bundledProfileReference`. `false` and no change for
+    /// an empty target, target == source, a source without a resolvable reference, or a target with
+    /// any profile reference (same action included). A global binding on the target does not block.
+    @discardableResult
+    public mutating func moveBundledProfileBinding(
+        from source: Gesture,
+        to target: Gesture,
+        base: BundledProfileBase
+    ) -> Bool {
+        guard !target.isEmpty, source != target else { return false }
+        guard let ref = bundledProfileReference(for: source, base: base),
+              boundAction(for: ref, base: base) != nil else { return false }
+        guard bundledProfileReference(for: target, base: base) == nil else { return false }
+
+        setBundledProfileBinding(nil, for: source, base: base)
+        setBundledProfileBinding(ref, for: target, base: base)
+        return true
+    }
+
+    /// Switches the bundled profile on or off; overrides stay.
+    public mutating func setBundledProfileEnabled(_ enabled: Bool, base: BundledProfileBase) {
+        let current = bundledDiff(base)?.bindingOverrides ?? [:]
+        writeBundledDiff(current, isEnabled: enabled, base: base)
+    }
+
+    /// Factory reset: removes the stored entry (all gesture changes gone, switched on).
+    public mutating func resetBundledProfile(_ base: BundledProfileBase) {
+        appProfiles.removeAll { $0.key == base.key }
+    }
+
+    private func bundledDiff(_ base: BundledProfileBase) -> StoredAppProfile? {
+        appProfile(forBundleIdentifier: base.bundleIdentifier)
+    }
+
+    private mutating func writeBundledDiff(
+        _ overrides: [Gesture: BindingOverride],
+        isEnabled: Bool,
+        base: BundledProfileBase
+    ) {
+        var normalized: [Gesture: BindingOverride] = [:]
+        for (gesture, override) in overrides where !gesture.isEmpty {
+            switch override {
+            case .bound(let ref):
+                if ref != base.references[gesture] {
+                    normalized[gesture] = override
+                }
+            case .removed:
+                if base.references[gesture] != nil {
+                    normalized[gesture] = .removed
+                }
+            }
+        }
+
+        let index = appProfiles.firstIndex { $0.key == base.key }
+        if normalized.isEmpty && isEnabled {
+            if let index {
+                appProfiles.remove(at: index)
+            }
+            return
+        }
+
+        if let index {
+            appProfiles[index].bindingOverrides = normalized
+            appProfiles[index].isEnabled = isEnabled
+        } else {
+            guard let profile = StoredAppProfile(
+                bundleIdentifier: base.bundleIdentifier,
+                name: base.bundleIdentifier,
+                bindingOverrides: normalized,
+                isEnabled: isEnabled
+            ) else { return }
+            appProfiles.append(profile)
+        }
+    }
+}
