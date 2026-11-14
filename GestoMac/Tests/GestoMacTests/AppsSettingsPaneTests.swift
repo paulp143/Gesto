@@ -33,7 +33,7 @@ struct AppsSettingsPaneTests {
     @discardableResult
     private func layOut(_ pane: AppsSettingsPane) -> CGSize {
         let hosting = NSHostingController(rootView: pane)
-        hosting.view.frame = CGRect(x: 0, y: 0, width: 560, height: 460)
+        hosting.view.frame = CGRect(x: 0, y: 0, width: SettingsView.windowWidth, height: SettingsView.windowHeight)
         hosting.view.layoutSubtreeIfNeeded()
         return hosting.view.fittingSize
     }
@@ -52,7 +52,7 @@ struct AppsSettingsPaneTests {
 
     @Test func laysOutWithoutProfiles() {
         let size = layOut(makePane(settings: makeSettings()))
-        #expect(size.width <= 560 && size.height <= 460)
+        #expect(size.width <= SettingsView.windowWidth && size.height <= SettingsView.windowHeight)
     }
 
     @Test func laysOutWithUserProfileAndBindings() {
@@ -60,9 +60,7 @@ struct AppsSettingsPaneTests {
         settings.addAppProfile(safari, reservedBundleIdentifiers: [])
         settings.setAppProfileBinding(.builtIn(.undo), for: Gesture(.down, .up), bundleIdentifier: "com.apple.Safari")
         let size = layOut(makePane(settings: settings))
-        // Only the height is checked: at its ideal size the populated row is wider than the 560 pt
-        // window, so the width needs a layout decision first (see the open point in issue #73, Task 8).
-        #expect(size.height <= 460)
+        #expect(size.height <= SettingsView.windowHeight)
     }
 
     @Test func laysOutWithBundledProfileSelected() {
@@ -70,7 +68,7 @@ struct AppsSettingsPaneTests {
         let settings = makeSettings()
         settings.addAppProfile(safari, reservedBundleIdentifiers: [])
         let size = layOut(makePane(settings: settings, bundled: [bundledFinder]))
-        #expect(size.height <= 460)
+        #expect(size.height <= SettingsView.windowHeight)
     }
 
     @Test func laysOutWithBundledProfileDisabled() {
@@ -78,7 +76,7 @@ struct AppsSettingsPaneTests {
         let base = BundledProfileBase(bundledFinder)
         settings.setBundledProfileEnabled(false, base: base)
         let size = layOut(makePane(settings: settings, bundled: [bundledFinder]))
-        #expect(size.height <= 460)
+        #expect(size.height <= SettingsView.windowHeight)
     }
 
     @Test func laysOutWithBundledProfileModified() {
@@ -86,6 +84,6 @@ struct AppsSettingsPaneTests {
         let base = BundledProfileBase(bundledFinder)
         _ = settings.setBundledProfileBinding(.builtIn(.undo), for: Gesture(.down), base: base)
         let size = layOut(makePane(settings: settings, bundled: [bundledFinder]))
-        #expect(size.height <= 460)
+        #expect(size.height <= SettingsView.windowHeight)
     }
 }

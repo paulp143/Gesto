@@ -29,11 +29,13 @@ struct SettingsView: View {
 
     /// VoiceOver name of the tab switcher.
     static let tabPickerLabel = "Bereich"
+    static let windowWidth: CGFloat = 760
+    static let windowHeight: CGFloat = 540
 
     var body: some View {
         pane(for: selection.tab)
             .padding()
-            .frame(width: 560, height: 460)
+            .frame(width: Self.windowWidth, height: Self.windowHeight)
             .toolbar {
                 // Native segmented control in the window toolbar: on macOS 26 and later the
                 // system draws it as a Liquid Glass capsule with a draggable thumb. Animation,
