@@ -38,4 +38,46 @@ final class AppMenuTrackerPerformanceTests: XCTestCase {
         let perIteration = elapsed / iterations
         XCTAssertLessThan(perIteration, .microseconds(10), "average \(perIteration)")
     }
+
+    /// Points over every icon, every gap, the dead zone and the outside, in turn.
+    private static func hoverPoints(_ tracker: AppMenuTracker) -> [GesturePoint] {
+        var points = MenuDirection.allCases.map { direction -> GesturePoint in
+            let offset = tracker.ring.iconCenterOffset(for: direction)
+            return GesturePoint(x: center.x + offset.dx, y: center.y + offset.dy, timestamp: 0)
+        }
+        points.append(center)
+        points.append(GesturePoint(x: center.x + 900, y: center.y + 900, timestamp: 0))
+        return points
+    }
+
+    func testHoverHighlightsTheOccupiedIconsAndNothingElse() {
+        var tracker = AppMenuTracker(apps: MenuSlots([.up: Self.app, .right: Self.app]))
+        _ = tracker.open(at: Self.center)
+        var highlighted: [MenuDirection?] = []
+        for point in Self.hoverPoints(tracker) {
+            if case .highlight(let direction) = tracker.hover(at: point) { highlighted.append(direction) }
+        }
+        // Only occupied slots are highlighted: up and right yes, the empty left slot no; the last
+        // points (dead zone, outside) end without a highlight.
+        XCTAssertTrue(highlighted.contains(.up))
+        XCTAssertTrue(highlighted.contains(.right))
+        XCTAssertFalse(highlighted.contains(.left))
+        XCTAssertEqual(tracker.highlightedDirection, nil)
+    }
+
+    func testHoverStaysBelowTenMicrosecondsOnAverage() {
+        let iterations = 100_000
+        var tracker = AppMenuTracker(apps: MenuSlots([.up: Self.app, .right: Self.app, .down: Self.app]))
+        _ = tracker.open(at: Self.center)
+        let points = Self.hoverPoints(tracker)
+        var changes = 0
+        let elapsed = ContinuousClock().measure {
+            for index in 0..<iterations {
+                if tracker.hover(at: points[index % points.count]) != .none { changes += 1 }
+            }
+        }
+        XCTAssertGreaterThan(changes, 0)
+        let perMove = elapsed / iterations
+        XCTAssertLessThan(perMove, .microseconds(10), "average \(perMove)")
+    }
 }

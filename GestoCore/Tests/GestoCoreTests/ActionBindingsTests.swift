@@ -44,4 +44,11 @@ struct ActionBindingsTests {
         let global = ActionBindings(.globalDefaults)
         #expect(global.overlaid(with: ActionBindings()) == global)
     }
+
+    @Test func anOverlayReplacesTheDefaultDownGesture() {
+        let overlay = ActionBindings([Gesture(.down): .custom(reload)])
+        let merged = ActionBindings(.globalDefaults).overlaid(with: overlay)
+        #expect(merged.action(for: Gesture(.down)) == .custom(reload))
+        #expect(merged.actions.count == 7)
+    }
 }
