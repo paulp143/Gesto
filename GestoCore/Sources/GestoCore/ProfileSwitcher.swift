@@ -34,7 +34,7 @@ public final class ProfileSwitcher {
         return true
     }
 
-    /// Replaces the global bindings of the catalog (the user changed a system function gesture):
+    /// Replaces the global bindings of the catalog (the user changed the global bindings):
     /// every profile is overlaid on `global` again, and the dispatcher gets the bindings of the
     /// active profile. Before the first `activate` only the catalog changes. Switches
     /// (`disabledActions`) stay. Called on settings changes, never per event.

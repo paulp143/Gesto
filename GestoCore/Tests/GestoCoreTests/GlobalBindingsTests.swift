@@ -180,10 +180,11 @@ struct GlobalBindingsTests {
         #expect(resolver.resolve(gLeftDown).opensMenu == true)
     }
 
-    @Test("Transition: systemFunctionGestures yields .added entry; override wins over it")
+    @Test("Legacy JSON with systemFunctionGestures yields .added entry; override wins over it")
     func legacySystemFunctionGesturesTransition() {
         let gDownLeft = Gesture(.down, .left)
-        var settings = GestoSettings(systemFunctionGestures: [.volumeUp: gDownLeft])
+        let json = #"{"systemFunctionGestures":{"volumeUp":["down","left"]}}"#
+        var settings = GestoSettings.decoded(from: Data(json.utf8))
 
         let entries = settings.globalBindingEntries(defaults: defaults)
         let entry = entries.first { $0.gesture == gDownLeft }

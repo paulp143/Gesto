@@ -28,13 +28,6 @@ public struct GestoSettings: Codable, Sendable, Equatable {
     /// written. Unknown directions and invalid entries are dropped on decode.
     public var launcherApps: MenuSlots<LauncherApp>
 
-    /// Own gestures of the system functions (issue #25), recorded by the user in the settings.
-    /// Default: empty, the functions are unbound. Stored as an object keyed by the function's raw
-    /// value with the gesture as an array of direction raw values (the format of profile JSON,
-    /// for example `{"volumeUp":["up","right"]}`). Unknown functions and invalid gestures
-    /// (empty, repeated neighbors, longer than the recognizer allows) are dropped on decode.
-    public var systemFunctionGestures: [SystemFunction: Gesture]
-
     /// Default seconds the help bar stays visible (issue #28).
     public static let defaultHelpBarDurationSeconds = 4
     /// Allowed seconds for the help bar duration. Values outside are clamped.
@@ -64,7 +57,6 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         gesturesEnabled: Bool = true,
         disabledActions: Set<GestureAction> = [],
         launcherApps: MenuSlots<LauncherApp> = .empty,
-        systemFunctionGestures: [SystemFunction: Gesture] = [:],
         helpBarDurationSeconds: Int = GestoSettings.defaultHelpBarDurationSeconds,
         showsHelpBarOnActivation: Bool = true,
         globalBindingOverrides: [Gesture: BindingOverride] = [:],
@@ -73,7 +65,6 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         self.gesturesEnabled = gesturesEnabled
         self.disabledActions = disabledActions
         self.launcherApps = launcherApps
-        self.systemFunctionGestures = systemFunctionGestures.filter { !$0.value.isEmpty }
         self.helpBarDurationSeconds = Self.clampedHelpBarDuration(helpBarDurationSeconds)
         self.showsHelpBarOnActivation = showsHelpBarOnActivation
         self.globalBindingOverrides = globalBindingOverrides.filter { !$0.key.isEmpty }
@@ -98,15 +89,6 @@ public struct GestoSettings: Codable, Sendable, Equatable {
 
     private static func clampedHelpBarDuration(_ seconds: Int) -> Int {
         min(max(seconds, helpBarDurationRange.lowerBound), helpBarDurationRange.upperBound)
-    }
-
-    /// Binds `function` to `gesture`, or unbinds it for `nil` or an empty gesture.
-    public mutating func setGesture(_ gesture: Gesture?, for function: SystemFunction) {
-        if let gesture, !gesture.isEmpty {
-            systemFunctionGestures[function] = gesture
-        } else {
-            systemFunctionGestures[function] = nil
-        }
     }
 
     /// Puts `app` into the slot of `direction`, or clears the slot for `nil`.
@@ -162,18 +144,6 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         } else {
             launcherApps = defaults.launcherApps
         }
-        // A non-object or `null` takes the default; inside the object only invalid entries drop.
-        if let entries = try? container.decodeIfPresent([String: LossyGesture].self, forKey: .systemFunctionGestures) {
-            var gestures: [SystemFunction: Gesture] = [:]
-            for (name, entry) in entries {
-                if let function = SystemFunction(rawValue: name), let gesture = entry.gesture {
-                    gestures[function] = gesture
-                }
-            }
-            systemFunctionGestures = gestures
-        } else {
-            systemFunctionGestures = defaults.systemFunctionGestures
-        }
         helpBarDurationSeconds = (try? container.decodeIfPresent(Int.self, forKey: .helpBarDurationSeconds))
             .flatMap { $0 }
             .map(Self.clampedHelpBarDuration)
@@ -190,6 +160,22 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         } else {
             userShortcuts = defaults.userShortcuts
         }
+
+        // Legacy field (issue #25), folded into `globalBindingOverrides` on decode and never written again (issue #72).
+        if let entries = try? container.decodeIfPresent([String: LossyGesture].self, forKey: .systemFunctionGestures) {
+            var legacy: [SystemFunction: Gesture] = [:]
+            for (name, entry) in entries {
+                if let function = SystemFunction(rawValue: name), let gesture = entry.gesture {
+                    legacy[function] = gesture
+                }
+            }
+            let folded = ActionBindings.global(defaults: .globalDefaults, systemFunctions: legacy)
+            for (g, bound) in folded.actions {
+                if case .system(let f) = bound, globalBindingOverrides[g] == nil {
+                    globalBindingOverrides[g] = .bound(.system(f))
+                }
+            }
+        }
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -204,11 +190,6 @@ public struct GestoSettings: Codable, Sendable, Equatable {
             if let app = launcherApps[direction] { apps[direction.rawValue] = app }
         }
         try container.encode(apps, forKey: .launcherApps)
-        var gestures: [String: [String]] = [:]
-        for (function, gesture) in systemFunctionGestures where !gesture.isEmpty {
-            gestures[function.rawValue] = gesture.directions.map(\.rawValue)
-        }
-        try container.encode(gestures, forKey: .systemFunctionGestures)
         try container.encode(BindingOverrideCoding.encodedEntries(globalBindingOverrides), forKey: .globalBindingOverrides)
         try container.encode(userShortcuts.map(EncodedUserShortcut.init), forKey: .userShortcuts)
     }
