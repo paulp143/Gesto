@@ -31,7 +31,7 @@ struct GestoSettingsTests {
     @Test("encoded JSON is stable")
     func encodedJSONIsStable() throws {
         let json = String(decoding: try GestoSettings.default.encodedData(), as: UTF8.self)
-        #expect(json == #"{"disabledActions":[],"gesturesEnabled":true,"helpBarDurationSeconds":4,"launcherApps":{},"showsHelpBarOnActivation":true,"systemFunctionGestures":{}}"#)
+        #expect(json == #"{"disabledActions":[],"gesturesEnabled":true,"globalBindingOverrides":[],"helpBarDurationSeconds":4,"launcherApps":{},"showsHelpBarOnActivation":true,"systemFunctionGestures":{},"userShortcuts":[]}"#)
     }
 
     @Test("help bar on activation round-trips")
@@ -112,7 +112,7 @@ struct GestoSettingsTests {
     func disabledActionsEncodeSorted() throws {
         let settings = GestoSettings(disabledActions: [.undo, .closeWindow, .back])
         let json = String(decoding: try settings.encodedData(), as: UTF8.self)
-        #expect(json == #"{"disabledActions":["back","closeWindow","undo"],"gesturesEnabled":true,"helpBarDurationSeconds":4,"launcherApps":{},"showsHelpBarOnActivation":true,"systemFunctionGestures":{}}"#)
+        #expect(json == #"{"disabledActions":["back","closeWindow","undo"],"gesturesEnabled":true,"globalBindingOverrides":[],"helpBarDurationSeconds":4,"launcherApps":{},"showsHelpBarOnActivation":true,"systemFunctionGestures":{},"userShortcuts":[]}"#)
     }
 
     @Test("stored data from before forward keeps forward on")
@@ -126,7 +126,7 @@ struct GestoSettingsTests {
     func forwardRoundTrips() throws {
         let settings = GestoSettings(disabledActions: [.forward, .back])
         let data = try settings.encodedData()
-        #expect(String(decoding: data, as: UTF8.self) == #"{"disabledActions":["back","forward"],"gesturesEnabled":true,"helpBarDurationSeconds":4,"launcherApps":{},"showsHelpBarOnActivation":true,"systemFunctionGestures":{}}"#)
+        #expect(String(decoding: data, as: UTF8.self) == #"{"disabledActions":["back","forward"],"gesturesEnabled":true,"globalBindingOverrides":[],"helpBarDurationSeconds":4,"launcherApps":{},"showsHelpBarOnActivation":true,"systemFunctionGestures":{},"userShortcuts":[]}"#)
         #expect(GestoSettings.decoded(from: data) == settings)
     }
 
@@ -157,7 +157,7 @@ struct GestoSettingsTests {
         let settings = decode(#"{"disabledActions":["undo","undo"]}"#)
         #expect(settings.disabledActions == [.undo])
         let json = String(decoding: try settings.encodedData(), as: UTF8.self)
-        #expect(json == #"{"disabledActions":["undo"],"gesturesEnabled":true,"helpBarDurationSeconds":4,"launcherApps":{},"showsHelpBarOnActivation":true,"systemFunctionGestures":{}}"#)
+        #expect(json == #"{"disabledActions":["undo"],"gesturesEnabled":true,"globalBindingOverrides":[],"helpBarDurationSeconds":4,"launcherApps":{},"showsHelpBarOnActivation":true,"systemFunctionGestures":{},"userShortcuts":[]}"#)
     }
 
     @Test("mistyped disabledActions takes the default and keeps siblings", arguments: [#""undo""#, "3", "{}", "null", "true"])
@@ -172,7 +172,7 @@ struct GestoSettingsTests {
         var settings = decode(#"{"disabledActions":["teleport"]}"#)
         settings.setAction(.redo, enabled: false)
         let json = String(decoding: try settings.encodedData(), as: UTF8.self)
-        #expect(json == #"{"disabledActions":["redo"],"gesturesEnabled":true,"helpBarDurationSeconds":4,"launcherApps":{},"showsHelpBarOnActivation":true,"systemFunctionGestures":{}}"#)
+        #expect(json == #"{"disabledActions":["redo"],"gesturesEnabled":true,"globalBindingOverrides":[],"helpBarDurationSeconds":4,"launcherApps":{},"showsHelpBarOnActivation":true,"systemFunctionGestures":{},"userShortcuts":[]}"#)
     }
 
     @Test("every action is enabled by default", arguments: GestureAction.allCases)
@@ -228,7 +228,7 @@ struct GestoSettingsTests {
         settings.setLauncherApp(try app("com.b", "B"), for: .right)
         settings.setLauncherApp(try app("com.a", "A"), for: .up)
         let json = String(decoding: try settings.encodedData(), as: UTF8.self)
-        #expect(json == #"{"disabledActions":[],"gesturesEnabled":true,"helpBarDurationSeconds":4,"launcherApps":{"right":{"bundleIdentifier":"com.b","name":"B"},"up":{"bundleIdentifier":"com.a","name":"A"}},"showsHelpBarOnActivation":true,"systemFunctionGestures":{}}"#)
+        #expect(json == #"{"disabledActions":[],"gesturesEnabled":true,"globalBindingOverrides":[],"helpBarDurationSeconds":4,"launcherApps":{"right":{"bundleIdentifier":"com.b","name":"B"},"up":{"bundleIdentifier":"com.a","name":"A"}},"showsHelpBarOnActivation":true,"systemFunctionGestures":{},"userShortcuts":[]}"#)
     }
 
     @Test("mistyped launcherApps takes the default and keeps siblings", arguments: ["[]", #""x""#, "3", "null", "true"])
@@ -284,7 +284,7 @@ struct GestoSettingsTests {
         settings.setGesture(Gesture(.up), for: .volumeUp)
         settings.setGesture(Gesture(.up, .down, .up), for: .missionControl)
         let json = String(decoding: try settings.encodedData(), as: UTF8.self)
-        #expect(json.hasSuffix(#""systemFunctionGestures":{"missionControl":["up","down","up"],"volumeUp":["up"]}}"#))
+        #expect(json.hasSuffix(#""systemFunctionGestures":{"missionControl":["up","down","up"],"volumeUp":["up"]},"userShortcuts":[]}"#))
     }
 
     @Test("setGesture with nil or an empty gesture unbinds")
@@ -377,5 +377,73 @@ struct GestoSettingsTests {
     func initClampsHelpBarDuration() {
         let settings = GestoSettings(helpBarDurationSeconds: 99)
         #expect(settings.helpBarDurationSeconds == 15)
+    }
+
+    // MARK: - globalBindingOverrides & userShortcuts (issue #72)
+
+    @Test("overrides and user shortcuts default to empty")
+    func overridesAndUserShortcutsDefaultToEmpty() {
+        #expect(GestoSettings.default.globalBindingOverrides.isEmpty)
+        #expect(GestoSettings.default.userShortcuts.isEmpty)
+    }
+
+    @Test("overrides and user shortcuts round-trip")
+    func overridesAndUserShortcutsRoundTrip() throws {
+        let keys = KeyCombination(key: "r", modifiers: [.command])!
+        let shortcut = UserShortcut(id: "custom-1", title: "Reload", keys: keys)!
+        let overrides: [Gesture: BindingOverride] = [
+            Gesture([.up]): .bound(.builtIn(.undo)),
+            Gesture([.down]): .bound(.system(.volumeDown)),
+            Gesture([.left]): .bound(.userShortcut(id: "custom-1")),
+            Gesture([.right]): .removed
+        ]
+        let settings = GestoSettings(globalBindingOverrides: overrides, userShortcuts: [shortcut])
+        let roundTripped = GestoSettings.decoded(from: try settings.encodedData())
+        #expect(roundTripped == settings)
+        #expect(roundTripped.globalBindingOverrides == overrides)
+        #expect(roundTripped.userShortcuts == [shortcut])
+    }
+
+    @Test("missing, null, or wrong type takes default and keeps siblings", arguments: ["null", #""x""#, "3", "{}"])
+    func missingNullOrWrongTypeOverridesAndShortcuts(_ value: String) {
+        let json = #"{"gesturesEnabled":false,"globalBindingOverrides":\#(value),"userShortcuts":\#(value)}"#
+        let settings = decode(json)
+        #expect(settings.gesturesEnabled == false)
+        #expect(settings.globalBindingOverrides.isEmpty)
+        #expect(settings.userShortcuts.isEmpty)
+    }
+
+    @Test("duplicate shortcut ids: first entry wins in decode and init")
+    func duplicateShortcutIDsFirstWins() {
+        let keys1 = KeyCombination(key: "r", modifiers: [.command])!
+        let keys2 = KeyCombination(key: "t", modifiers: [.command])!
+        let s1 = UserShortcut(id: "dup", title: "First", keys: keys1)!
+        let s2 = UserShortcut(id: "dup", title: "Second", keys: keys2)!
+
+        let settingsFromInit = GestoSettings(userShortcuts: [s1, s2])
+        #expect(settingsFromInit.userShortcuts.count == 1)
+        #expect(settingsFromInit.userShortcuts.first?.title == "First")
+
+        let json = """
+        {
+          "userShortcuts": [
+            {"id": "dup", "title": "First", "shortcut": {"key": "r", "modifiers": ["command"]}},
+            {"id": "dup", "title": "Second", "shortcut": {"key": "t", "modifiers": ["command"]}}
+          ]
+        }
+        """
+        let settingsFromDecode = decode(json)
+        #expect(settingsFromDecode.userShortcuts.count == 1)
+        #expect(settingsFromDecode.userShortcuts.first?.title == "First")
+    }
+
+    @Test("init discards empty gesture in globalBindingOverrides")
+    func initDiscardsEmptyGestureInOverrides() {
+        let overrides: [Gesture: BindingOverride] = [
+            .empty: .removed,
+            Gesture([.up]): .bound(.builtIn(.redo))
+        ]
+        let settings = GestoSettings(globalBindingOverrides: overrides)
+        #expect(settings.globalBindingOverrides == [Gesture([.up]): .bound(.builtIn(.redo))])
     }
 }
