@@ -16,13 +16,16 @@ final class WorkspaceAppLauncher: AppLauncher {
     nonisolated private static let logger = Logger(subsystem: "com.paulp143.gesto", category: "menu")
 
     private let resolveURL: @MainActor (String) -> URL?
-    private let openApplication: @MainActor (URL) -> Void
+    /// Opens the app at the URL; calls `onFailure` if the system could not open it.
+    private let openApplication: @MainActor (URL, _ onFailure: @escaping @MainActor () -> Void) -> Void
     private let onUnavailable: @MainActor () -> Void
 
     /// The defaults use LaunchServices and `NSWorkspace`; tests pass recording closures.
     init(
         resolveURL: @escaping @MainActor (String) -> URL? = { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) },
-        openApplication: @escaping @MainActor (URL) -> Void = { WorkspaceAppLauncher.openApplication($0) },
+        openApplication: @escaping @MainActor (URL, _ onFailure: @escaping @MainActor () -> Void) -> Void = {
+            WorkspaceAppLauncher.openApplication($0, onFailure: $1)
+        },
         onUnavailable: @escaping @MainActor () -> Void = { NSSound.beep() }
     ) {
         self.resolveURL = resolveURL
@@ -30,23 +33,26 @@ final class WorkspaceAppLauncher: AppLauncher {
         self.onUnavailable = onUnavailable
     }
 
-    /// Opens the app. If it is not installed (any more): a warning in the log and a beep.
+    /// Opens the app. If it is not installed (any more), or the system cannot open it (damaged or
+    /// blocked app): a warning in the log and a beep.
     func launch(_ app: LauncherApp) {
         guard let url = resolveURL(app.bundleIdentifier) else {
             Self.logger.warning("App \(app.bundleIdentifier, privacy: .private) is not installed")
             onUnavailable()
             return
         }
-        openApplication(url)
+        openApplication(url, onUnavailable)
     }
 
-    /// Starts or activates the app at `url`. Errors are only logged.
-    static func openApplication(_ url: URL) {
+    /// Starts or activates the app at `url`. An error is logged and reported through `onFailure`,
+    /// on the main actor.
+    static func openApplication(_ url: URL, onFailure: @escaping @MainActor () -> Void) {
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.activates = true
         NSWorkspace.shared.openApplication(at: url, configuration: configuration) { _, error in
             if let error {
                 logger.error("Could not open an app: \(error.localizedDescription, privacy: .private)")
+                Task { @MainActor in onFailure() }
             }
         }
     }

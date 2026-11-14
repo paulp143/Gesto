@@ -12,12 +12,16 @@ struct AppLauncherTests {
         var resolved: [String] = []
         var opened: [URL] = []
         var unavailable = 0
+        var failsToOpen = false
     }
 
     private func launcher(_ recorder: Recorder, url: URL?) -> WorkspaceAppLauncher {
         WorkspaceAppLauncher(
             resolveURL: { recorder.resolved.append($0); return url },
-            openApplication: { recorder.opened.append($0) },
+            openApplication: { url, onFailure in
+                recorder.opened.append(url)
+                if recorder.failsToOpen { onFailure() }
+            },
             onUnavailable: { recorder.unavailable += 1 }
         )
     }
@@ -36,5 +40,35 @@ struct AppLauncherTests {
         launcher(recorder, url: nil).launch(safari)
         #expect(recorder.opened.isEmpty)
         #expect(recorder.unavailable == 1)
+    }
+
+    @Test func aFailedOpenGivesTheSameFeedbackAsAMissingApp() {
+        let recorder = Recorder()
+        recorder.failsToOpen = true
+        launcher(recorder, url: URL(fileURLWithPath: "/Applications/Broken.app")).launch(safari)
+        #expect(recorder.opened.count == 1)
+        #expect(recorder.unavailable == 1)
+    }
+
+    @Test func theRealLauncherReportsABogusBundleIdentifierAsUnavailable() {
+        let recorder = Recorder()
+        let launcher = WorkspaceAppLauncher(
+            openApplication: { url, _ in recorder.opened.append(url) },
+            onUnavailable: { recorder.unavailable += 1 }
+        )
+        launcher.launch(LauncherApp(bundleIdentifier: "com.invalid.gesto.nonexistent", name: "Nope")!)
+        #expect(recorder.opened.isEmpty)
+        #expect(recorder.unavailable == 1)
+    }
+
+    @Test func theRealLauncherResolvesTheFinder() {
+        let recorder = Recorder()
+        let launcher = WorkspaceAppLauncher(
+            openApplication: { url, _ in recorder.opened.append(url) },
+            onUnavailable: { recorder.unavailable += 1 }
+        )
+        launcher.launch(LauncherApp(bundleIdentifier: "com.apple.finder", name: "Finder")!)
+        #expect(recorder.opened.count == 1)
+        #expect(recorder.unavailable == 0)
     }
 }
