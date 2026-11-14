@@ -93,7 +93,8 @@ final class AppKitGestureFeedbackSurface: GestureFeedbackSurface {
             paddingY: Self.hudPaddingY,
             hintSpacing: Self.hudHintSpacing,
             minimumWidth: Self.hudMinimumWidth,
-            maximumWidth: hudVisibleFrame.width
+            // Unbounded: labels keep their full width. The panel frame below is still limited to the screen.
+            maximumWidth: .greatestFiniteMagnitude
         )
         label.frame = layout.titleFrame
         for (index, frame) in layout.hintFrames.enumerated() {
@@ -155,7 +156,8 @@ final class AppKitGestureFeedbackSurface: GestureFeedbackSurface {
         let label = NSTextField(labelWithString: "")
         label.font = .monospacedSystemFont(ofSize: Self.hudFontSize, weight: .semibold)
         label.textColor = .labelColor
-        label.lineBreakMode = .byTruncatingTail
+        // Never truncate: the HUD is sized to the full text, so no "…" is needed.
+        label.lineBreakMode = .byClipping
         label.setAccessibilityElement(false)
         effect.addSubview(label)
 
@@ -164,7 +166,7 @@ final class AppKitGestureFeedbackSurface: GestureFeedbackSurface {
             let hint = NSTextField(labelWithString: "")
             hint.font = .monospacedSystemFont(ofSize: Self.hudHintFontSize, weight: .regular)
             hint.textColor = .secondaryLabelColor
-            hint.lineBreakMode = .byTruncatingTail
+            hint.lineBreakMode = .byClipping
             hint.setAccessibilityElement(false)
             hint.isHidden = true
             effect.addSubview(hint)
