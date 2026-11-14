@@ -99,6 +99,7 @@
 		87E711971F68F8A8B6A0BE97 /* UserDefaultsSettingsStorageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C69A6D0C758D59B5E17EA02F /* UserDefaultsSettingsStorageTests.swift */; };
 		885D2F40C4C6ADC82D7DED99 /* LaunchAtLoginModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD82C3AA7479066F57C9B83B /* LaunchAtLoginModel.swift */; };
 		899E3EBC245B05C76D9665F6 /* AppMenuTestDoubles.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23CE4218C4F75054AF72BF69 /* AppMenuTestDoubles.swift */; };
+		8B2289889F7FB18DEDAD0308 /* GlobalBindingsReRecordingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16A576765641D0AD756E3323 /* GlobalBindingsReRecordingTests.swift */; };
 		8C41D057569ADDE9F3D055CA /* BundleProfileStorageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B69519D53BA5B7B77E87E2F /* BundleProfileStorageTests.swift */; };
 		8CBFF3FADB2209AF246BEF6C /* GlobalBindingsSettingsModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 977899F5C5C197730AAA61E4 /* GlobalBindingsSettingsModel.swift */; };
 		8D7662FAA940D496871E3BEF /* AppLauncher.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBD3C6F054843830425769A6 /* AppLauncher.swift */; };
@@ -190,6 +191,7 @@
 		107257F7541510B3BF14F8C8 /* GestureCaptureControllerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GestureCaptureControllerTests.swift; sourceTree = "<group>"; };
 		10ABA3119E8BEAF2A64B562B /* GestureFeedbackControllerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GestureFeedbackControllerTests.swift; sourceTree = "<group>"; };
 		13370813D3CC197F69A371A9 /* SettingsModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsModel.swift; sourceTree = "<group>"; };
+		16A576765641D0AD756E3323 /* GlobalBindingsReRecordingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlobalBindingsReRecordingTests.swift; sourceTree = "<group>"; };
 		17BC06F0520622B0FEB130A7 /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
 		1B5A6E6C9306417B916845DB /* CGEventBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CGEventBridge.swift; sourceTree = "<group>"; };
 		1CD12959B03AE6342C7D5A58 /* AppMenuPanelLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppMenuPanelLayout.swift; sourceTree = "<group>"; };
@@ -368,6 +370,7 @@
 				72C9D93A5AD5F6E852FBB9EF /* GesturePresentationTests.swift */,
 				218B53B9894E1932981D022B /* GesturesSettingsPaneTests.swift */,
 				5386323A1E8E6582A448E306 /* GestureStatusPresentationTests.swift */,
+				16A576765641D0AD756E3323 /* GlobalBindingsReRecordingTests.swift */,
 				DF32219DEBBAAF715CE1538C /* GlobalBindingsSettingsModelTests.swift */,
 				CF11C49FB722F6D8BE40FB1C /* HelpBarControllerTests.swift */,
 				BA2E1AF61DCB5BF06606031B /* HelpBarLayoutTests.swift */,
@@ -661,6 +664,7 @@
 				73963D65D37C45E487F8468A /* GestureStatusPresentationTests.swift in Sources */,
 				1EBE6A58CA61B4EDE30A40A4 /* GesturesSettingsPane.swift in Sources */,
 				D2D3753A06B047CF5E2CE48B /* GesturesSettingsPaneTests.swift in Sources */,
+				8B2289889F7FB18DEDAD0308 /* GlobalBindingsReRecordingTests.swift in Sources */,
 				DC80D0FCA345EB64DCCC5596 /* GlobalBindingsSection.swift in Sources */,
 				8CBFF3FADB2209AF246BEF6C /* GlobalBindingsSettingsModel.swift in Sources */,
 				C0635BE047486A9247F86C89 /* GlobalBindingsSettingsModelTests.swift in Sources */,

@@ -17,6 +17,8 @@ final class GlobalBindingsSettingsModel {
         let switchableAction: GestureAction?
         let accessibilityLabel: String
         var id: String { "global." + gesture.directions.map(\.rawValue).joined(separator: "-") }
+        /// Rows the user can re-draw (issue #71). Removed rows are restored first.
+        var isRecordable: Bool { state == .standard || state == .changed || state == .added }
     }
 
     struct Choice: Identifiable, Equatable {
@@ -46,7 +48,11 @@ final class GlobalBindingsSettingsModel {
         let target: Hint.Target
     }
 
-    private(set) var isRecording = false
+    /// What the running recording assigns its result to: a row's gesture (issue #71) or the
+    /// "Neue Geste für" row (issue #72). `nil` if no recording runs.
+    private(set) var recordingTarget: Hint.Target?
+    /// `true` while a recording runs. Every edit control is disabled meanwhile.
+    var isRecording: Bool { recordingTarget != nil }
     private(set) var hint: Hint?
     private(set) var pendingDuplicate: PendingDuplicate?
     /// Action of the "Neue Geste für" row.
@@ -89,9 +95,19 @@ final class GlobalBindingsSettingsModel {
         "\(gesture) ist bereits belegt mit „\(actionTitle)“. Nichts wurde geändert."
     }
 
+    static func sameActionHint(gesture: String, actionTitle: String) -> String {
+        "\(gesture) löst „\(actionTitle)“ schon aus. Nichts wurde geändert."
+    }
+
     static func savedHint(gesture: String, actionTitle: String) -> String {
         "Gespeichert: \(gesture) für „\(actionTitle)“."
     }
+
+    static func recordAccessibilityLabel(gesture: GestoGesture) -> String {
+        "Geste \(GesturePresentation.accessibilityLabel(for: gesture)) neu aufnehmen"
+    }
+
+    static let cancelRecordingAccessibilityLabel = "Aufnahme abbrechen"
 
     static func duplicateTitle(actionTitle: String) -> String {
         "„\(actionTitle)“ hat schon eine Geste"
@@ -113,7 +129,7 @@ final class GlobalBindingsSettingsModel {
     }
     static let missingShortcutCaption = "Kürzel nicht gefunden"
 
-    static let footer = "Wähle für jede Geste eine Aktion. Eine bereits belegte Geste wird abgelehnt. In Apps mit eigenem Profil (z. B. VS Code, Finder) gilt dort die Geste des Profils."
+    static let footer = "Wähle für jede Geste eine Aktion oder zeichne sie mit „Aufnehmen“ neu. Eine bereits belegte Geste wird abgelehnt. In Apps mit eigenem Profil (z. B. VS Code, Finder) gilt dort die Geste des Profils."
 
     static let groupActions = "Aktionen"
     static let groupAppMenu = "App-Menü"
@@ -304,9 +320,17 @@ final class GlobalBindingsSettingsModel {
 
     // MARK: - Recording
 
-    func toggleRecording() {
-        if isRecording {
+    /// Records a new gesture for `newBindingAction`, or cancels that recording (issue #72).
+    func toggleRecording() { toggleRecording(for: .newBinding) }
+
+    /// Starts recording for `target`, or cancels if `target` is the one recording. A row whose
+    /// gesture cannot be re-drawn (removed, unknown shortcut, no binding) starts nothing.
+    func toggleRecording(for target: Hint.Target) {
+        if recordingTarget == target {
             cancelRecording()
+            return
+        }
+        if case .row(let g) = target, !canRecord(g) {
             return
         }
         session += 1
@@ -314,27 +338,42 @@ final class GlobalBindingsSettingsModel {
         hint = nil
         pendingDuplicate = nil
         let started = capture.beginCapture { [weak self] result in
-            self?.finish(result, session: current)
+            self?.finish(result, target: target, session: current)
         }
         guard started else {
-            isRecording = false
-            hint = Hint(target: .newBinding, text: Self.unavailableHint, isError: true)
+            recordingTarget = nil
+            hint = Hint(target: target, text: Self.unavailableHint, isError: true)
             return
         }
-        isRecording = true
+        recordingTarget = target
     }
 
     func cancelRecording() {
         session += 1
-        guard isRecording else { return }
+        guard recordingTarget != nil else { return }
         capture.cancelCapture()
-        isRecording = false
+        recordingTarget = nil
         hint = nil
     }
 
-    private func finish(_ result: GestureCapture, session current: Int) {
-        guard current == session, isRecording else { return }
-        isRecording = false
+    /// `true` if the row of `gesture` can be re-drawn: it has an effective reference with a bound action.
+    func canRecord(_ gesture: GestoGesture) -> Bool {
+        guard let ref = settings.settings.globalReference(for: gesture, defaults: defaults) else { return false }
+        return settings.settings.boundAction(for: ref) != nil
+    }
+
+    private func finish(_ result: GestureCapture, target: Hint.Target, session current: Int) {
+        guard current == session, recordingTarget == target else { return }
+        recordingTarget = nil
+        switch target {
+        case .newBinding:
+            finishNewBinding(result)
+        case .row(let source):
+            finishReRecording(result, source: source)
+        }
+    }
+
+    private func finishNewBinding(_ result: GestureCapture) {
         let ref = newBindingAction
         guard let action = settings.settings.boundAction(for: ref) else {
             hint = Hint(target: .newBinding, text: Self.interruptedHint, isError: true)
@@ -370,6 +409,40 @@ final class GlobalBindingsSettingsModel {
             hint = Hint(target: .newBinding, text: Self.tooManyHint, isError: true)
         case .interrupted:
             hint = Hint(target: .newBinding, text: Self.interruptedHint, isError: true)
+        }
+    }
+
+    private func finishReRecording(_ result: GestureCapture, source: GestoGesture) {
+        guard let reference = settings.settings.globalReference(for: source, defaults: defaults),
+              let action = settings.settings.boundAction(for: reference) else {
+            hint = Hint(target: .row(source), text: Self.interruptedHint, isError: true)
+            return
+        }
+        let title = ActionPresentation.title(for: reference, userShortcuts: settings.userShortcuts)
+        switch GestureAssignment.evaluate(result, for: action, replacing: source, globalBindings: settings.globalBindings(defaults: defaults)) {
+        case .accepted(let g) where g == source:
+            hint = Hint(target: .row(source), text: Self.savedHint(gesture: g.description, actionTitle: title), isError: false)
+        case .accepted(let g):
+            if let occupied = settings.settings.globalReference(for: g, defaults: defaults) {
+                if occupied == reference {
+                    hint = Hint(target: .row(source), text: Self.sameActionHint(gesture: g.description, actionTitle: title), isError: true)
+                } else {
+                    let occupiedTitle = ActionPresentation.title(for: occupied, userShortcuts: settings.userShortcuts)
+                    hint = Hint(target: .row(source), text: Self.conflictHint(gesture: g.description, actionTitle: occupiedTitle), isError: true)
+                }
+            } else {
+                settings.moveGlobalBinding(from: source, to: g, defaults: defaults)
+                hint = Hint(target: .row(g), text: Self.savedHint(gesture: g.description, actionTitle: title), isError: false)
+                Self.logger.info("Re-recorded \(source.description, privacy: .private) as \(g.description, privacy: .private)")
+            }
+        case .conflict(let g, let existing):
+            hint = Hint(target: .row(source), text: Self.conflictHint(gesture: g.description, actionTitle: ActionPresentation.title(for: existing)), isError: true)
+        case .noGesture:
+            hint = Hint(target: .row(source), text: Self.noGestureHint, isError: true)
+        case .tooManyDirections:
+            hint = Hint(target: .row(source), text: Self.tooManyHint, isError: true)
+        case .interrupted:
+            hint = Hint(target: .row(source), text: Self.interruptedHint, isError: true)
         }
     }
 }
