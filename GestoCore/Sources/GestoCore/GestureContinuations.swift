@@ -35,7 +35,7 @@ extension ActionResolver {
 extension Gesture {
     /// Fixed order of hint lists: fewer directions first, then lexicographically by
     /// `Direction.hintRank`. Total for distinct gestures, so dictionary order never leaks.
-    static func precedesInHints(_ lhs: Gesture, _ rhs: Gesture) -> Bool {
+    public static func precedesInHints(_ lhs: Gesture, _ rhs: Gesture) -> Bool {
         if lhs.directions.count != rhs.directions.count {
             return lhs.directions.count < rhs.directions.count
         }
