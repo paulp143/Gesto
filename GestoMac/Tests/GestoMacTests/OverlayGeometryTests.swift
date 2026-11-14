@@ -280,4 +280,15 @@ struct HUDLayoutTests {
         #expect(result.contentSize.width == 332)
         #expect(result.hintFrames[0].minX == 116)
     }
+
+    @Test func clampsToMaximumWidthAndTruncatesTitle() {
+        let result = layout(
+            title: CGSize(width: 200, height: 34),
+            hints: [CGSize(width: 40, height: 18)],
+            maximumWidth: 120
+        )
+        #expect(result.contentSize == CGSize(width: 120, height: 76))
+        #expect(result.titleFrame == CGRect(x: 16, y: 32, width: 88, height: 34))
+        #expect(result.hintFrames == [CGRect(x: 40, y: 10, width: 40, height: 18)])
+    }
 }
