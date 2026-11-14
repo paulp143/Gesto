@@ -200,6 +200,15 @@ No setup is needed: all three are Finder's default shortcuts. The gestures act o
 - Mix-ups are harmless: →↓ is the mirror image of ↓→ (close window), ↓↑ of ↑↓ (Finder settings).
 - Open and save dialogs in other apps belong to those apps and keep their gestures. The Gestures tab in the settings lists only the global gestures.
 
+### Changing the bundled profiles
+
+Bundled profiles (VS Code, Finder) can be customized or turned off in the **Apps** tab of the settings:
+
+- **Enable/disable switch:** Turning a bundled profile off keeps the profile in the list, but disables all of its app-specific gestures. While off, only global gestures apply in that app.
+- **Customizations:** Every gesture in a bundled profile can be changed, removed, supplemented with new gestures, or re-recorded just like global bindings. Changes are stored as an overlay diff over the bundled defaults, referencing profile shortcuts by their title.
+- **Factory reset:** The "Auf Werkseinstellung zurücksetzen …" button restores the profile to its bundled defaults and turns it back on after confirmation.
+- **Updates:** App updates preserve your customizations. New default gestures added in an update appear automatically alongside your existing modifications. If an update changes key combinations for a shortcut title, your modified gestures using that title automatically use the updated keys. Titles in shipped profiles are identifiers: renaming one detaches user changes that use it.
+
 ## App menu
 
 By default, draw **↓** (down) to open the menu at the pointer (this gesture can be remapped or augmented in the **Gesten** tab). It shows up to eight app icons on a ring, one per direction (↑ ↗ → ↘ ↓ ↙ ← ↖). The icon under the pointer grows by 30 %. **Click an icon** with the left mouse button to start that app, or to bring it to the front if it is already running. Clicking an empty slot, the middle of the ring or anywhere outside it only closes the menu.
