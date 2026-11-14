@@ -1,14 +1,15 @@
 import GestoCore
 import SwiftUI
 
-/// "Gesten" tab (issues #52, #53, #56, #25): bound gestures with action, shortcut and an on/off
-/// switch per action, the system functions the user binds to own gestures, plus planned actions
-/// without gesture. Layout only; content comes from `GestureOverview`. No animation, no timers.
+/// "Gesten" tab (issues #52, #53, #56, #25, #72): the global list where every gesture's action is
+/// chosen (#72), with on/off switch per action (#53), plus planned actions without gesture.
+/// Layout only; content comes from `GestureOverview` and `GlobalBindingsSettingsModel`.
+/// No animation, no timers.
 struct GesturesSettingsPane: View {
     let settings: SettingsModel
-    let sections: [GestureOverviewSection]
+    let plannedSection: GestureOverviewSection?
     /// Kept in `@State`: a recording must survive re-evaluations of the parent.
-    @State private var systemFunctions: SystemFunctionSettingsModel
+    @State private var globalBindings: GlobalBindingsSettingsModel
 
     static let pausedHint = "Gesten sind unter „Allgemein“ ausgeschaltet. Die Schalter hier gelten, sobald Gesten wieder erkannt werden."
 
@@ -19,8 +20,8 @@ struct GesturesSettingsPane: View {
         planned: [PlannedAction] = PlannedAction.catalog
     ) {
         self.settings = settings
-        self.sections = GestureOverview.sections(global: actionMap, planned: planned)
-        _systemFunctions = State(initialValue: SystemFunctionSettingsModel(
+        self.plannedSection = GestureOverview.plannedSection(planned)
+        _globalBindings = State(initialValue: GlobalBindingsSettingsModel(
             settings: settings,
             defaults: actionMap,
             capture: capture
@@ -41,17 +42,16 @@ struct GesturesSettingsPane: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            // "Global" first, then the system functions (also global), then the planned actions.
-            ForEach(sections.prefix(1)) { section in
-                sectionView(section)
-            }
-            SystemFunctionsSection(model: systemFunctions)
-            ForEach(sections.dropFirst()) { section in
-                sectionView(section)
+            GlobalBindingsSection(model: globalBindings, settings: settings)
+            if let plannedSection {
+                sectionView(plannedSection)
             }
         }
         .formStyle(.grouped)
-        .onDisappear { systemFunctions.cancelRecording() }
+        .onDisappear {
+            globalBindings.cancelRecording()
+            globalBindings.cancelDuplicate()
+        }
     }
 
     @ViewBuilder
