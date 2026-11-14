@@ -431,9 +431,13 @@ final class GlobalBindingsSettingsModel {
                     hint = Hint(target: .row(source), text: Self.conflictHint(gesture: g.description, actionTitle: occupiedTitle), isError: true)
                 }
             } else {
-                settings.moveGlobalBinding(from: source, to: g, defaults: defaults)
-                hint = Hint(target: .row(g), text: Self.savedHint(gesture: g.description, actionTitle: title), isError: false)
-                Self.logger.info("Re-recorded \(source.description, privacy: .private) as \(g.description, privacy: .private)")
+                let moved = settings.moveGlobalBinding(from: source, to: g, defaults: defaults)
+                if moved {
+                    hint = Hint(target: .row(g), text: Self.savedHint(gesture: g.description, actionTitle: title), isError: false)
+                    Self.logger.info("Re-recorded \(source.description, privacy: .private) as \(g.description, privacy: .private)")
+                } else {
+                    hint = Hint(target: .row(source), text: Self.interruptedHint, isError: true)
+                }
             }
         case .conflict(let g, let existing):
             hint = Hint(target: .row(source), text: Self.conflictHint(gesture: g.description, actionTitle: ActionPresentation.title(for: existing)), isError: true)

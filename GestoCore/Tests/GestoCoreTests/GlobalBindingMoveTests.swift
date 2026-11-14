@@ -170,4 +170,44 @@ struct GlobalBindingMoveTests {
         let decoded = GestoSettings.decoded(from: data)
         #expect(decoded == s)
     }
+
+    @Test("15. Empty source returns false and changes nothing")
+    func emptySourceReturnsFalse() {
+        var s = GestoSettings()
+        let before = s
+        let result = s.moveGlobalBinding(from: Gesture([]), to: leftDown, defaults: defaults)
+        #expect(result == false)
+        #expect(s == before)
+    }
+
+    @Test("16. Moving different action to removed default gesture creates changed override")
+    func moveDifferentActionToRemovedDefault() {
+        var s = GestoSettings()
+        s.setGlobalBinding(nil, for: down, defaults: defaults)
+        #expect(s.globalBindingOverrides[down] == .removed)
+
+        let result = s.moveGlobalBinding(from: left, to: down, defaults: defaults)
+        #expect(result == true)
+        #expect(s.globalBindingOverrides[left] == .removed)
+        #expect(s.globalBindingOverrides[down] == .bound(.builtIn(.back)))
+
+        let entries = s.globalBindingEntries(defaults: defaults)
+        let downEntry = entries.first { $0.gesture == down }
+        #expect(downEntry?.origin == .changed(default: .openAppMenu))
+    }
+
+    @Test("17. Moving row bound to valid user shortcut preserves shortcut ID")
+    func moveValidUserShortcut() {
+        var s = GestoSettings()
+        let keys = KeyCombination(key: "k", modifiers: [.command])!
+        let shortcut = UserShortcut(id: "search", title: "Search", keys: keys)!
+        s.userShortcuts = [shortcut]
+        s.setGlobalBinding(.userShortcut(id: "search"), for: leftDown, defaults: defaults)
+
+        let result = s.moveGlobalBinding(from: leftDown, to: upDownUp, defaults: defaults)
+        #expect(result == true)
+        #expect(s.globalBindingOverrides[leftDown] == nil)
+        #expect(s.globalBindingOverrides[upDownUp] == .bound(.userShortcut(id: "search")))
+        #expect(s.globalBindings(defaults: defaults).action(for: upDownUp) == .custom(CustomAction(title: "Search", keys: keys)))
+    }
 }

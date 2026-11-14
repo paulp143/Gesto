@@ -94,8 +94,11 @@ final class SettingsModel {
 
     /// Moves the binding of `source` to `target` (issue #71) in one write. Writing persists and
     /// reaches the profile switcher through `onChange`; nothing changes if the core refuses the move.
-    func moveGlobalBinding(from source: GestoGesture, to target: GestoGesture, defaults: ActionMap) {
-        store.update { $0.moveGlobalBinding(from: source, to: target, defaults: defaults) }
+    @discardableResult
+    func moveGlobalBinding(from source: GestoGesture, to target: GestoGesture, defaults: ActionMap) -> Bool {
+        var success = false
+        store.update { success = $0.moveGlobalBinding(from: source, to: target, defaults: defaults) }
+        return success
     }
 
     private func storeDidChange(_ settings: GestoSettings) {

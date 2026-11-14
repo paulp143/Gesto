@@ -204,14 +204,16 @@ struct GlobalBindingsReRecordingTests {
     @Test("9. Older session is ignored")
     func olderSessionIsIgnored() async {
         let f = makeFixture()
-        f.model.toggleRecording(for: .row(left))
-        f.model.cancelRecording()
-        f.model.toggleRecording() // starts .newBinding
+        f.model.toggleRecording(for: .row(left)) // session 1
+        f.source.deliver(.gesture(leftDown)) // enqueues session 1 callback
+        f.model.cancelRecording() // advances to session 2
+        f.model.toggleRecording(for: .row(right)) // advances to session 3
+        #expect(f.model.recordingTarget == .row(right))
 
-        f.source.deliver(.gesture(leftDown))
-        await settle()
-        #expect(f.model.recordingTarget == .newBinding || f.model.recordingTarget == nil)
+        await settle() // session 1 callback runs, discarded because current (1) != session (3)
+        #expect(f.model.recordingTarget == .row(right))
         #expect(f.settings.globalBindingOverrides[left] == nil)
+        #expect(f.model.hint == nil)
     }
 
     @Test("10. Removed rows and missing shortcut rows cannot be recorded")
@@ -300,5 +302,48 @@ struct GlobalBindingsReRecordingTests {
         let rows = newModel.rows
         #expect(rows.first { $0.gesture == left }?.state == .removed)
         #expect(rows.first { $0.gesture == leftDown }?.state == .added)
+    }
+
+    @Test("15. Re-recording an added gesture removes old gesture and adds new")
+    func reRecordAddedGesture() async {
+        let f = makeFixture()
+        f.settings.setGlobalBinding(.system(.volumeUp), for: downLeft, defaults: defaults)
+        let upDownUp = Gesture(.up, .down, .up)
+
+        f.model.toggleRecording(for: .row(downLeft))
+        f.source.deliver(.gesture(upDownUp))
+        await settle()
+
+        #expect(f.settings.globalBindingOverrides[downLeft] == nil)
+        #expect(f.settings.globalBindingOverrides[upDownUp] == .bound(.system(.volumeUp)))
+        let rows = f.model.rows
+        #expect(rows.contains { $0.gesture == downLeft } == false)
+        #expect(rows.first { $0.gesture == upDownUp }?.state == .added)
+    }
+
+    @Test("16. Re-recording valid user shortcut formats hint with shortcut title")
+    func reRecordValidUserShortcut() async {
+        let keys = KeyCombination(key: "k", modifiers: [.command])!
+        let shortcut = UserShortcut(id: "search", title: "Search", keys: keys)!
+        let f = makeFixture(userShortcuts: [shortcut])
+        f.settings.setGlobalBinding(.userShortcut(id: "search"), for: downLeft, defaults: defaults)
+        let upDownUp = Gesture(.up, .down, .up)
+
+        f.model.toggleRecording(for: .row(downLeft))
+        f.source.deliver(.gesture(upDownUp))
+        await settle()
+
+        #expect(f.model.hint == .init(
+            target: .row(upDownUp),
+            text: "Gespeichert: ↑↓↑ für „Search“.",
+            isError: false
+        ))
+    }
+
+    @Test("17. Accessibility labels for record and cancel buttons")
+    func recordButtonAccessibilityLabels() {
+        let label = GlobalBindingsSettingsModel.recordAccessibilityLabel(gesture: left)
+        #expect(label == "Geste nach links neu aufnehmen")
+        #expect(GlobalBindingsSettingsModel.cancelRecordingAccessibilityLabel == "Aufnahme abbrechen")
     }
 }
