@@ -230,4 +230,31 @@ struct SettingsDispatcherWiringTests {
         let reopened = SettingsModel(store: SettingsStore(storage: storage))
         #expect(reopened.launcherApps[.down] == safari)
     }
+
+    // MARK: - Help bar duration (issue #28)
+
+    @Test("help bar duration defaults to four")
+    func helpBarDurationDefaultsToFour() {
+        let model = SettingsModel(store: SettingsStore(storage: InMemorySettingsStorage()))
+        #expect(model.helpBarDurationSeconds == 4)
+    }
+
+    @Test("writing help bar duration persists and clamps")
+    func writingHelpBarDurationPersistsAndClamps() {
+        let storage = InMemorySettingsStorage()
+        let model = SettingsModel(store: SettingsStore(storage: storage))
+        model.helpBarDurationSeconds = 20
+        #expect(model.helpBarDurationSeconds == 15)
+        #expect(GestoSettings.decoded(from: storage.data).helpBarDurationSeconds == 15)
+    }
+
+    @Test("help bar duration change is forwarded once")
+    func helpBarDurationChangeIsForwardedOnce() {
+        let model = SettingsModel(store: SettingsStore(storage: InMemorySettingsStorage()))
+        let recorder = ModelChangeRecorder()
+        model.onChange = { recorder.values.append($0) }
+        model.helpBarDurationSeconds = 7
+        #expect(recorder.values.count == 1)
+        #expect(recorder.values.first?.helpBarDurationSeconds == 7)
+    }
 }

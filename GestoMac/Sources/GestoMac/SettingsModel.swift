@@ -29,6 +29,12 @@ final class SettingsModel {
         set { store.update { $0.gesturesEnabled = newValue } }
     }
 
+    /// Binding target for the help bar duration in seconds (issue #28). Writing clamps and persists.
+    var helpBarDurationSeconds: Int {
+        get { settings.helpBarDurationSeconds }
+        set { store.update { $0.setHelpBarDuration(seconds: newValue) } }
+    }
+
     /// Whether `action` may fire (issue #53). Reads the mirror, so SwiftUI tracks it.
     func isActionEnabled(_ action: GestureAction) -> Bool {
         settings.isActionEnabled(action)
