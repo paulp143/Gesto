@@ -62,9 +62,13 @@ struct AppMenuRingTests {
         #expect(ring.direction(at: point(40, 0), center: GesturePoint(x: .infinity, y: 0, timestamp: 0)) == nil)
     }
 
-    @Test func aPointExactlyOnTheBoundaryGoesToTheMainDirection() {
+    /// The sector boundary is tan(22.5°). A point on it exactly is a floating-point tie whose
+    /// result may differ in the last bit between platforms, so the test uses points a hair on
+    /// either side. (The tie rule of the classifier itself is tested in `MenuDirectionClassificationTests`.)
+    @Test func pointsJustOnEitherSideOfTheBoundaryGoToTheirSector() {
         let slope = 2.0.squareRoot() - 1
-        #expect(ring.direction(at: point(60, -60 * slope), center: center) == .right)
+        #expect(ring.direction(at: point(60, -60 * slope * 0.999), center: center) == .right)
+        #expect(ring.direction(at: point(60, -60 * slope * 1.001), center: center) == .upRight)
     }
 
     @Test func diameterIsTwiceTheOuterRadius() {
