@@ -6,6 +6,9 @@ public enum ActionReference: Hashable, Sendable {
     case system(SystemFunction)
     /// A user shortcut from `GestoSettings.userShortcuts`, by its id.
     case userShortcut(id: String)
+    /// A shortcut of a bundled profile by its title (issue #74). Resolves only against that
+    /// profile's `BundledProfileBase`; elsewhere it is unknown, like a missing user shortcut.
+    case profileShortcut(title: String)
 }
 
 /// One user change of a global gesture relative to the defaults (issue #72).
@@ -78,7 +81,7 @@ struct LossyBindingOverrideEntry: Decodable {
             decodedGesture = nil
         }
 
-        let candidateKeys = ["action", "system", "userShortcut", "removed"]
+        let candidateKeys = ["action", "system", "userShortcut", "profileShortcut", "removed"]
         let presentKeys = candidateKeys.filter { fields[$0] != nil }
 
         guard presentKeys.count == 1, let key = presentKeys.first else {
@@ -109,6 +112,14 @@ struct LossyBindingOverrideEntry: Decodable {
             } else {
                 decodedOverride = nil
             }
+        case "profileShortcut":
+            if case .string(let s) = fields["profileShortcut"] {
+                let trimmed = s.trimmingCharacters(in: .whitespacesAndNewlines)
+                let hasControl = trimmed.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains)
+                decodedOverride = (trimmed.isEmpty || hasControl) ? nil : .bound(.profileShortcut(title: trimmed))
+            } else {
+                decodedOverride = nil
+            }
         case "removed":
             if case .bool(true) = fields["removed"] {
                 decodedOverride = .removed
@@ -130,6 +141,7 @@ struct EncodedOverrideEntry: Encodable, Equatable {
     let action: String?
     let system: String?
     let userShortcut: String?
+    let profileShortcut: String?
     let removed: Bool?
 }
 
@@ -154,13 +166,15 @@ enum BindingOverrideCoding {
                 let names = gesture.directions.map(\.rawValue)
                 switch override {
                 case .bound(.builtIn(let action)):
-                    return EncodedOverrideEntry(gesture: names, action: action.rawValue, system: nil, userShortcut: nil, removed: nil)
+                    return EncodedOverrideEntry(gesture: names, action: action.rawValue, system: nil, userShortcut: nil, profileShortcut: nil, removed: nil)
                 case .bound(.system(let function)):
-                    return EncodedOverrideEntry(gesture: names, action: nil, system: function.rawValue, userShortcut: nil, removed: nil)
+                    return EncodedOverrideEntry(gesture: names, action: nil, system: function.rawValue, userShortcut: nil, profileShortcut: nil, removed: nil)
                 case .bound(.userShortcut(let id)):
-                    return EncodedOverrideEntry(gesture: names, action: nil, system: nil, userShortcut: id, removed: nil)
+                    return EncodedOverrideEntry(gesture: names, action: nil, system: nil, userShortcut: id, profileShortcut: nil, removed: nil)
+                case .bound(.profileShortcut(let title)):
+                    return EncodedOverrideEntry(gesture: names, action: nil, system: nil, userShortcut: nil, profileShortcut: title, removed: nil)
                 case .removed:
-                    return EncodedOverrideEntry(gesture: names, action: nil, system: nil, userShortcut: nil, removed: true)
+                    return EncodedOverrideEntry(gesture: names, action: nil, system: nil, userShortcut: nil, profileShortcut: nil, removed: true)
                 }
             }
     }

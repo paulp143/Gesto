@@ -66,6 +66,8 @@ extension GestoSettings {
         case .userShortcut(let id):
             guard let shortcut = userShortcuts.first(where: { $0.id == id }) else { return nil }
             return .custom(shortcut.customAction)
+        case .profileShortcut:
+            return nil
         }
     }
 
@@ -116,6 +118,7 @@ extension GestoSettings {
     /// empty gesture or an unknown user shortcut id.
     public mutating func setGlobalBinding(_ reference: ActionReference?, for gesture: Gesture, defaults: ActionMap) {
         guard !gesture.isEmpty else { return }
+        if case .profileShortcut? = reference { return }
         if case .userShortcut(let id) = reference, !userShortcuts.contains(where: { $0.id == id }) {
             return
         }

@@ -136,7 +136,7 @@ struct AppProfileBindingsTests {
 
     @Test("profile bindings drop unknown shortcuts and ignore removed entries")
     func effectiveBindingsFilter() {
-        var s = GestoSettings(appProfiles: [
+        let s = GestoSettings(appProfiles: [
             StoredAppProfile(bundleIdentifier: "com.a", name: "A", bindingOverrides: [
                 Gesture(.up): .bound(.userShortcut(id: "gone")),
                 Gesture(.down): .removed,
@@ -198,6 +198,14 @@ struct AppProfileBindingsTests {
         #expect(s.userShortcuts == shortcutsBefore)
         #expect(s.disabledActions == disabledBefore)
         #expect(s.appProfile(forBundleIdentifier: "com.apple.Safari")?.bindingOverrides == [Gesture(.up): .bound(.userShortcut(id: "reload"))])
+    }
+
+    @Test("setAppProfileBinding rejects profileShortcut")
+    func rejectsProfileShortcut() {
+        var s = settingsWithSafari()
+        let ok = s.setAppProfileBinding(.profileShortcut(title: "Reload"), for: Gesture(.down), bundleIdentifier: "com.apple.Safari")
+        #expect(!ok)
+        #expect(s.appProfile(forBundleIdentifier: "com.apple.Safari")?.bindingOverrides.isEmpty == true)
     }
 }
 
