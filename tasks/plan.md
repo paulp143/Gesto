@@ -490,14 +490,14 @@ struct HUDLayout: Equatable {
 
 Mit Xcode signiert bauen und starten, Accessibility-Berechtigung muss aktiv sein:
 
-- [ ] In VS Code `→` zeichnen und halten: Unter `→ · Go Forward` stehen `→↑ Duplicate Workspace` und `→↓ Run in Terminal`.
-- [ ] In einer App ohne Profil (z. B. TextEdit) `↑` zeichnen: drei Hinweise `↑↓ Einstellungen öffnen`, `↑← Rückgängig`, `↑→ Wiederholen`.
-- [ ] Im Tab „Gesten“ „Rückgängig“ abschalten: `↑←` verschwindet aus den Hinweisen.
-- [ ] Eine Systemfunktion auf eine Geste mit drei Richtungen legen und deren erste Richtungen zeichnen: Der Hinweis erscheint.
-- [ ] Während „Aufnehmen“ in den Einstellungen: Es erscheint nur „Aufnahme“, keine Hinweise.
-- [ ] Mehr als 8 Richtungen kritzeln: nur „Zu viele Richtungen“.
-- [ ] Nach dem Loslassen: 0,6 s nur eine Zeile, danach verschwindet die Anzeige.
-- [ ] Kein spürbarer Verzug beim Zeichnen. In der Aktivitätsanzeige keine erhöhte CPU im Leerlauf.
+- [X] In VS Code `→` zeichnen und halten: Unter `→ · Go Forward` stehen `→↑ Duplicate Workspace` und `→↓ Run in Terminal`.
+- [X] In einer App ohne Profil (z. B. TextEdit) `↑` zeichnen: drei Hinweise `↑↓ Einstellungen öffnen`, `↑← Rückgängig`, `↑→ Wiederholen`.
+- [X] Im Tab „Gesten“ „Rückgängig“ abschalten: `↑←` verschwindet aus den Hinweisen.
+- [X] Eine Systemfunktion auf eine Geste mit drei Richtungen legen und deren erste Richtungen zeichnen: Der Hinweis erscheint.
+- [X] Während „Aufnehmen“ in den Einstellungen: Es erscheint nur „Aufnahme“, keine Hinweise.
+- [X] Mehr als 8 Richtungen kritzeln: nur „Zu viele Richtungen“.
+- [X] Nach dem Loslassen: 0,6 s nur eine Zeile, danach verschwindet die Anzeige.
+- [X] Kein spürbarer Verzug beim Zeichnen. In der Aktivitätsanzeige keine erhöhte CPU im Leerlauf.
 
 ## Risiken
 
