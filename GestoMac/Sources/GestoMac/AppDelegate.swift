@@ -33,7 +33,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             openAccessibilitySettings: { [weak self] in self?.openAccessibilitySettings() },
             launcherIcons: launcherIcons,
             applicationPicker: OpenPanelApplicationPicker(),
-            gestureCapture: gestureCapture
+            gestureCapture: gestureCapture,
+            profileApplicationPicker: OpenPanelApplicationPicker(message: AppProfilesSettingsModel.pickerMessage),
+            bundledProfiles: { [weak self] in self?.bundledProfiles ?? [] }
         )
     ))
     /// Live stroke feedback: trail and direction HUD. Its windows are created on the first

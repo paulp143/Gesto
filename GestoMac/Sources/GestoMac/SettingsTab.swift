@@ -4,6 +4,7 @@ import Observation
 enum SettingsTab: String, CaseIterable, Identifiable, Sendable {
     case general
     case gestures
+    case apps
     case appMenu
     case permissions
 
@@ -14,6 +15,7 @@ enum SettingsTab: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .general: "Allgemein"
         case .gestures: "Gesten"
+        case .apps: "Apps"
         case .appMenu: "App-Menü"
         case .permissions: "Berechtigungen"
         }
@@ -24,6 +26,7 @@ enum SettingsTab: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .general: "gearshape"
         case .gestures: "hand.draw"
+        case .apps: "square.grid.2x2"
         case .appMenu: "circle.grid.cross"
         case .permissions: "lock.shield"
         }
