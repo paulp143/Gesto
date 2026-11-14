@@ -213,28 +213,4 @@ private struct LossyLauncherApp: Decodable {
     }
 }
 
-/// One dictionary value that never fails to decode: anything that is not a valid gesture gives
-/// `nil` and is dropped by the caller. Valid means a non-empty array of known direction names
-/// without equal neighbors and with at most `RecognizerConfiguration.defaultMaximumDirections`
-/// entries, the same rules as in profile JSON.
-private struct LossyGesture: Decodable {
-    let gesture: Gesture?
 
-    init(from decoder: any Decoder) throws {
-        guard let names = try? decoder.singleValueContainer().decode([String].self),
-              !names.isEmpty,
-              names.count <= RecognizerConfiguration.defaultMaximumDirections else {
-            gesture = nil
-            return
-        }
-        var directions: [Direction] = []
-        for name in names {
-            guard let direction = Direction(rawValue: name), directions.last != direction else {
-                gesture = nil
-                return
-            }
-            directions.append(direction)
-        }
-        gesture = Gesture(directions)
-    }
-}
