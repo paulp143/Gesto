@@ -231,10 +231,22 @@ Every row in the global gesture list has an action picker:
 Multiple gestures can be mapped to the same action. When choosing an action that is already assigned to another gesture, a confirmation dialog appears: **Zusätzlich belegen** assigns the action to the new gesture as well, while **Abbrechen** reverts the picker.
 
 Rows support context-specific actions:
+- **Aufnehmen:** Re-records the gesture by drawing with the right mouse button while keeping its assigned action.
 - **Entfernen:** Removes the gesture from active recognition. For default gestures, this marks them as removed.
 - **Wiederherstellen:** Restores a previously removed default gesture.
 - **Auf Standard zurücksetzen:** Resets a modified gesture back to its original factory action.
 - **Alle Gesten auf Standard zurücksetzen…:** Reverts all global gesture customizations back to the default mappings after confirmation.
+
+### Re-recording a gesture
+
+Every active row in the global gesture list has an **Aufnehmen** button:
+- Clicking **Aufnehmen** prompts to draw the replacement gesture with the right mouse button held down.
+- Drawing replaces the row's gesture while keeping its assigned action intact.
+- Conflicting gestures are rejected with a hint ("... ist bereits belegt mit ..."), even if already assigned to the same action. Nothing is silently overwritten or merged.
+- Re-recording does not require a duplicate confirmation since the total number of gestures mapped to the action stays the same.
+- Removed rows or rows with missing shortcuts cannot be recorded directly (restore them first).
+- Pressing **Escape** or clicking **Abbrechen** cancels the recording.
+- Re-recorded gestures take effect immediately upon saving and persist across app restarts.
 
 Previously recorded system function gestures from earlier versions are automatically migrated into the unified global bindings list on update.
 
