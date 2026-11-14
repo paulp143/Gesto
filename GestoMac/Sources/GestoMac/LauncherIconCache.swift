@@ -15,8 +15,10 @@ struct LauncherIcon {
 final class LauncherIconCache {
     private let loadIcon: @MainActor (String) -> NSImage?
     private let fallbackIcon: @MainActor () -> NSImage
-    /// `nil` value: the app could not be resolved (cached too, so a missing app is looked up once).
-    private var icons: [String: NSImage?] = [:]
+    /// Only icons that were found. An app that cannot be resolved is looked up again on the next
+    /// request, so an app that gets installed (or a volume that gets mounted) later shows up
+    /// without a restart. Requests happen on settings changes and when the menu opens, never per event.
+    private var icons: [String: NSImage] = [:]
     private var cachedFallback: NSImage?
 
     init(
@@ -35,18 +37,18 @@ final class LauncherIconCache {
         }
         icons = icons.filter { wanted.contains($0.key) }
         for identifier in wanted where icons[identifier] == nil {
-            icons[identifier] = .some(loadIcon(identifier))
+            icons[identifier] = loadIcon(identifier)
         }
     }
 
-    /// The cached icon. A miss loads once and caches; an app that cannot be found gives the
-    /// generic icon with `isAvailable == false`.
+    /// The cached icon. A miss loads and caches it; an app that cannot be found gives the generic
+    /// icon with `isAvailable == false` and is looked up again next time.
     func icon(for app: LauncherApp) -> LauncherIcon {
         let identifier = app.bundleIdentifier
         if icons[identifier] == nil {
-            icons[identifier] = .some(loadIcon(identifier))
+            icons[identifier] = loadIcon(identifier)
         }
-        if let image = icons[identifier] ?? nil {
+        if let image = icons[identifier] {
             return LauncherIcon(image: image, isAvailable: true)
         }
         if cachedFallback == nil { cachedFallback = fallbackIcon() }

@@ -12,7 +12,7 @@ struct LauncherIconCacheTests {
     private final class Loader {
         var loads: [String] = []
         var fallbackLoads = 0
-        let missing: Set<String>
+        var missing: Set<String>
         let known = NSImage(size: NSSize(width: 1, height: 1))
         let fallback = NSImage(size: NSSize(width: 2, height: 2))
         init(missing: Set<String> = []) { self.missing = missing }
@@ -59,7 +59,7 @@ struct LauncherIconCacheTests {
         #expect(loader.loads == ["a"])
     }
 
-    @Test func anUnresolvableAppGetsTheFallbackAndIsLookedUpOnce() {
+    @Test func anUnresolvableAppGetsTheFallbackAndIsLookedUpAgainNextTime() {
         let loader = Loader(missing: ["gone"])
         let cache = loader.cache()
         cache.update(for: MenuSlots([.up: app("gone")]))
@@ -68,8 +68,23 @@ struct LauncherIconCacheTests {
         #expect(!first.isAvailable)
         #expect(first.image === loader.fallback)
         #expect(second.image === loader.fallback)
-        #expect(loader.loads == ["gone"])
+        // Not cached: an app installed later must show up without a restart.
+        #expect(loader.loads == ["gone", "gone", "gone"])
+        // The generic icon itself is loaded once.
         #expect(loader.fallbackLoads == 1)
+    }
+
+    @Test func anAppInstalledLaterIsFoundWithoutRestart() {
+        let loader = Loader(missing: ["late"])
+        let cache = loader.cache()
+        #expect(!cache.icon(for: app("late")).isAvailable)
+        loader.missing.removeAll()
+        let icon = cache.icon(for: app("late"))
+        #expect(icon.isAvailable)
+        #expect(icon.image === loader.known)
+        // Found once, then cached.
+        _ = cache.icon(for: app("late"))
+        #expect(loader.loads == ["late", "late"])
     }
 
     @Test func aMissLoadsLazilyOnceAndCaches() {
