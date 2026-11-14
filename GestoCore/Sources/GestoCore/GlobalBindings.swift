@@ -144,4 +144,22 @@ extension GestoSettings {
     public mutating func resetAllGlobalBindings() {
         globalBindingOverrides = [:]
     }
+
+    /// Moves the binding of `source` to `target` (issue #71): the row of `source` is re-drawn as
+    /// `target`. Normalizes like `setGlobalBinding`: a default `source` becomes a `.removed`
+    /// tombstone, an added `source` disappears, and a `target` whose default is the same action is
+    /// restored to its default (no override). Never overwrites or merges: returns `false` and changes
+    /// nothing if `target` is empty or equal to `source`, if `source` has no effective binding or only
+    /// an unknown user shortcut, or if `target` already has any effective binding (same action
+    /// included). Settings changes only, never per gesture.
+    @discardableResult
+    public mutating func moveGlobalBinding(from source: Gesture, to target: Gesture, defaults: ActionMap) -> Bool {
+        guard !target.isEmpty, source != target,
+              let reference = globalReference(for: source, defaults: defaults),
+              boundAction(for: reference) != nil,
+              globalReference(for: target, defaults: defaults) == nil else { return false }
+        setGlobalBinding(nil, for: source, defaults: defaults)
+        setGlobalBinding(reference, for: target, defaults: defaults)
+        return true
+    }
 }
