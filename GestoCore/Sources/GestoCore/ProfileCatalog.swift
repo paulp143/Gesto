@@ -45,8 +45,9 @@ public struct ProfileCatalog: Sendable, Equatable {
         self.entries = entries
     }
 
-    /// Bundled profiles first, then the user's (issue #73). On a repeated bundle identifier the
-    /// first wins, so a user entry for a bundled app is ignored until #74 applies it as a diff.
+    /// Bundled profiles first, then the user's (issue #73). `bundled` = effective bundled profiles
+    /// (diff applied, switched-off ones absent, issue #74); `user` never contains bundled ids. First wins
+    /// stays as a safety net.
     public init(global globalBindings: ActionBindings, bundled: [ActionProfile], user: [ActionProfile]) {
         self.init(global: globalBindings, profiles: bundled + user)
     }
