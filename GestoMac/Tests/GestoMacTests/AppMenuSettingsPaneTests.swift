@@ -114,4 +114,28 @@ struct AppMenuSettingsPaneTests {
         #expect(settings.launcherApps.isEmpty)
         #expect(model.errorMessage == nil)
     }
+
+    @Test func aPickIsNotLostWhenTheModelIsReleasedWhileTheDialogIsOpen() {
+        let settings = makeSettings()
+        let picker = FakeApplicationPicker(result: .picked(mail))
+        picker.defersCompletion = true
+        var model: AppMenuSettingsModel? = AppMenuSettingsModel(settings: settings, picker: picker)
+        model?.chooseApp(for: .right)
+        // The pane was re-created and the old model dropped while the dialog was open.
+        model = nil
+        picker.finish()
+        #expect(settings.launcherApps[.right] == mail)
+    }
+
+    @Test func theModelOfAMountedPaneSurvivesAParentRerender() {
+        let settings = makeSettings()
+        let picker = FakeApplicationPicker(result: .invalid)
+        let hosting = NSHostingController(rootView: AppMenuSettingsPane(settings: settings, icons: makeIcons(), picker: picker))
+        hosting.view.frame = CGRect(x: 0, y: 0, width: 560, height: 460)
+        hosting.view.layoutSubtreeIfNeeded()
+        // Re-render with an equal pane: `@State` keeps its model, so nothing breaks and it still lays out.
+        hosting.rootView = AppMenuSettingsPane(settings: settings, icons: makeIcons(), picker: picker)
+        hosting.view.layoutSubtreeIfNeeded()
+        #expect(settings.launcherApps.isEmpty)
+    }
 }

@@ -94,4 +94,19 @@ struct LauncherIconCacheTests {
         _ = cache.icon(for: app("lazy"))
         #expect(loader.loads == ["lazy"])
     }
+
+    @Test func theWorkspaceLoaderFindsTheFinderAtRingSize() throws {
+        let image = try #require(LauncherIconCache.workspaceIcon(bundleIdentifier: "com.apple.finder"))
+        #expect(Double(image.size.width) == AppMenuRing.standard.iconSize)
+        #expect(Double(image.size.height) == AppMenuRing.standard.iconSize)
+    }
+
+    @Test func theWorkspaceLoaderReturnsNilForABogusIdentifier() {
+        #expect(LauncherIconCache.workspaceIcon(bundleIdentifier: "com.invalid.gesto.nonexistent") == nil)
+    }
+
+    @Test func theGenericIconHasRingSize() {
+        let image = LauncherIconCache.genericAppIcon()
+        #expect(Double(image.size.width) == AppMenuRing.standard.iconSize)
+    }
 }
