@@ -164,6 +164,14 @@ struct BundledProfileUpdateTests {
         #expect(s.boundAction(for: .profileShortcut(title: "Reload Window"), base: base2) == nil)
         #expect(s.bundledProfileBindings(base2).action(for: gTarget) == nil)
 
+        // Entry remains in bundledProfileEntries so UI surfaces .missingShortcut, and catalog blocks global fallback.
+        let entry = s.bundledProfileEntries(base2).first { $0.gesture == gTarget }
+        #expect(entry?.origin == .added)
+        #expect(entry?.reference == .profileShortcut(title: "Reload Window"))
+        let global = ActionBindings([gTarget: .builtIn(.back)])
+        let catalog = s.profileCatalog(global: global, bundled: [base2])
+        #expect(catalog.bindings(forBundleIdentifier: "com.microsoft.VSCode").action(for: gTarget) == nil)
+
         s.resetBundledProfileBinding(for: gTarget, base: base2)
         #expect(s.bundledProfileEntries(base2).first { $0.gesture == gTarget } == nil)
     }

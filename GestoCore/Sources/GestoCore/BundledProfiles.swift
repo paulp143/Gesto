@@ -107,12 +107,19 @@ extension GestoSettings {
     }
 
     /// Effective profile for the catalog (`source` = `base.profile.source`); `nil` while switched off.
+    /// Unresolvable bound references (e.g. a renamed shortcut title or deleted user shortcut) stay
+    /// unbound so they block any global fallback rather than triggering the global action.
     public func bundledActionProfile(_ base: BundledProfileBase) -> ActionProfile? {
         guard isBundledProfileEnabled(base) else { return nil }
+        let unbound = Set(bundledProfileEntries(base).compactMap { entry -> Gesture? in
+            guard let ref = entry.reference, boundAction(for: ref, base: base) == nil else { return nil }
+            return entry.gesture
+        })
         return ActionProfile(
             bundleIdentifier: base.bundleIdentifier,
             source: base.profile.source,
-            bindings: bundledProfileBindings(base)
+            bindings: bundledProfileBindings(base),
+            unbound: unbound
         )
     }
 
