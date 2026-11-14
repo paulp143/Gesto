@@ -116,6 +116,16 @@ extension GestoSettings {
         )
     }
 
+    /// Effective bundled profiles (diff applied, switched-off ones absent), then user profiles
+    /// without bundled ids (issue #74). Settings changes only, never per gesture.
+    public func profileCatalog(global: ActionBindings, bundled: [BundledProfileBase]) -> ProfileCatalog {
+        ProfileCatalog(
+            global: global,
+            bundled: bundled.compactMap { bundledActionProfile($0) },
+            user: appProfileActionProfiles(excludingBundleIdentifiers: bundled.map(\.bundleIdentifier))
+        )
+    }
+
     /// Binds/removes like `setGlobalBinding`, normalized against `base`. `false` and no change for an
     /// empty gesture or a non-nil reference for which `boundAction(for:base:)` is `nil`.
     @discardableResult

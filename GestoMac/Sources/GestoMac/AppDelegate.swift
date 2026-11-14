@@ -246,7 +246,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func applyProfiles(_ settings: GestoSettings) {
         guard let switcher = profileSwitcher else { return }
         let bindings = settings.globalBindings(defaults: actionMap)
-        let userProfiles = settings.appProfileActionProfiles()
+        let userProfiles = settings.appProfileActionProfiles(excludingBundleIdentifiers: bundledProfiles.map(\.bundleIdentifier))
         guard bindings != appliedGlobalBindings || userProfiles != appliedUserProfiles else { return }
         appliedGlobalBindings = bindings
         appliedUserProfiles = userProfiles
@@ -265,7 +265,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // the settings (issue #73) and are applied in the same catalog.
         bundledProfiles = result.catalog.profiles
         appliedGlobalBindings = settingsModel.settings.globalBindings(defaults: actionMap)
-        appliedUserProfiles = settingsModel.settings.appProfileActionProfiles()
+        appliedUserProfiles = settingsModel.settings.appProfileActionProfiles(excludingBundleIdentifiers: bundledProfiles.map(\.bundleIdentifier))
         let catalog = ProfileCatalog(global: appliedGlobalBindings, bundled: bundledProfiles, user: appliedUserProfiles)
         let switcher = ProfileSwitcher(catalog: catalog, dispatcher: dispatcher)
         switcher.activate(bundleIdentifier: NSWorkspace.shared.frontmostApplication?.bundleIdentifier)

@@ -42,7 +42,7 @@ extension GestoSettings {
         return true
     }
 
-    /// Deletes the profile. `false` for an unknown profile. User profiles only (issue #73).
+    /// Deletes the profile. `false` for an unknown profile. User profiles only; bundled diffs use `BundledProfiles.swift` (issue #74).
     @discardableResult
     public mutating func removeAppProfile(bundleIdentifier: String) -> Bool {
         guard let index = appProfileIndex(bundleIdentifier) else { return false }
@@ -90,6 +90,7 @@ extension GestoSettings {
     /// Binds `reference` to `gesture` in the profile, or deletes the entry for `nil` (never writes
     /// `.removed`). `false` and no change for an empty gesture, an unknown profile or a reference
     /// that does not resolve. A gesture bound globally is allowed: profiles override globals.
+    /// User profiles only; bundled diffs use `BundledProfiles.swift` (issue #74).
     @discardableResult
     public mutating func setAppProfileBinding(
         _ reference: ActionReference?,
@@ -109,7 +110,7 @@ extension GestoSettings {
     /// Moves the profile binding of `source` to `target`. `false` and no change for an unknown
     /// profile, an empty target, `target == source`, a source without a resolvable reference, or a
     /// target that is already bound in the profile (same action included). A global binding on the
-    /// target does not block.
+    /// target does not block. User profiles only; bundled diffs use `BundledProfiles.swift` (issue #74).
     @discardableResult
     public mutating func moveAppProfileBinding(from source: Gesture, to target: Gesture, bundleIdentifier: String) -> Bool {
         guard let index = appProfileIndex(bundleIdentifier),
@@ -122,21 +123,24 @@ extension GestoSettings {
         return true
     }
 
-    /// Catalog input: one `ActionProfile` per stored profile in stored order, with the profile's
-    /// effective bindings and `StoredAppProfile.source`.
-    public func appProfileActionProfiles() -> [ActionProfile] {
-        appProfiles.map { profile in
-            let unbound = Set(profile.bindingOverrides.compactMap { gesture, override -> Gesture? in
-                guard case .bound(let reference) = override, boundAction(for: reference) == nil else { return nil }
-                return gesture
-            })
-            return ActionProfile(
-                bundleIdentifier: profile.bundleIdentifier,
-                source: StoredAppProfile.source,
-                bindings: appProfileBindings(bundleIdentifier: profile.bundleIdentifier),
-                unbound: unbound
-            )
-        }
+    /// Catalog input for user profiles, skipping entries whose bundle id (case-insensitive) is in
+    /// `bundled`: those are diffs of bundled profiles (issue #74).
+    public func appProfileActionProfiles(excludingBundleIdentifiers bundled: [String] = []) -> [ActionProfile] {
+        let excluded = Set(bundled.map { $0.lowercased() })
+        return appProfiles
+            .filter { !excluded.contains($0.key) }
+            .map { profile in
+                let unbound = Set(profile.bindingOverrides.compactMap { gesture, override -> Gesture? in
+                    guard case .bound(let reference) = override, boundAction(for: reference) == nil else { return nil }
+                    return gesture
+                })
+                return ActionProfile(
+                    bundleIdentifier: profile.bundleIdentifier,
+                    source: StoredAppProfile.source,
+                    bindings: appProfileBindings(bundleIdentifier: profile.bundleIdentifier),
+                    unbound: unbound
+                )
+            }
     }
 
     private func appProfileIndex(_ bundleIdentifier: String) -> Int? {
