@@ -186,3 +186,109 @@ struct OverlayGeometryTests {
         #expect(result.x == 1600 - 112)
     }
 }
+
+@Suite("HUD layout")
+struct HUDLayoutTests {
+    private func layout(
+        title: CGSize,
+        hints: [CGSize] = [],
+        maximumWidth: CGFloat = 1000
+    ) -> HUDLayout {
+        OverlayGeometry.hudLayout(
+            titleSize: title,
+            hintSizes: hints,
+            paddingX: 16,
+            paddingY: 10,
+            hintSpacing: 4,
+            minimumWidth: 64,
+            maximumWidth: maximumWidth
+        )
+    }
+
+    @Test func withoutHintsMatchesSingleLine() {
+        let result = layout(title: CGSize(width: 100, height: 34))
+        #expect(result.contentSize == CGSize(width: 132, height: 54))
+        #expect(result.titleFrame == CGRect(x: 16, y: 10, width: 100, height: 34))
+        #expect(result.hintFrames.isEmpty)
+    }
+
+    @Test func hintsStackBelowTitle() {
+        let result = layout(
+            title: CGSize(width: 60, height: 34),
+            hints: [CGSize(width: 200, height: 18), CGSize(width: 150, height: 18)]
+        )
+        #expect(result.contentSize == CGSize(width: 232, height: 98))
+        #expect(result.titleFrame == CGRect(x: 86, y: 54, width: 60, height: 34))
+        #expect(result.hintFrames == [
+            CGRect(x: 16, y: 32, width: 200, height: 18),
+            CGRect(x: 16, y: 10, width: 150, height: 18),
+        ])
+    }
+
+    @Test func clampsToMaximumWidthAndTruncatesHints() {
+        let result = layout(
+            title: CGSize(width: 60, height: 34),
+            hints: [CGSize(width: 200, height: 18)],
+            maximumWidth: 120
+        )
+        #expect(result.contentSize == CGSize(width: 120, height: 76))
+        #expect(result.titleFrame.minX == 30)
+        #expect(result.hintFrames == [CGRect(x: 16, y: 10, width: 88, height: 18)])
+    }
+
+    @Test func appliesMinimumWidth() {
+        let result = layout(title: CGSize(width: 20, height: 34))
+        #expect(result.contentSize == CGSize(width: 64, height: 54))
+        #expect(result.titleFrame == CGRect(x: 22, y: 10, width: 20, height: 34))
+    }
+
+    @Test func framesAreWholePoints() {
+        let result = layout(
+            title: CGSize(width: 60.4, height: 33.2),
+            hints: [CGSize(width: 150.6, height: 17.5)],
+            maximumWidth: 999.7
+        )
+        #expect(result.contentSize == CGSize(width: 183, height: 76))
+        #expect(result.titleFrame == CGRect(x: 61, y: 32, width: 61, height: 34))
+        #expect(result.hintFrames == [CGRect(x: 16, y: 10, width: 151, height: 18)])
+        #expect(result.titleFrame == result.titleFrame.integral)
+        for frame in result.hintFrames {
+            #expect(frame == frame.integral)
+        }
+    }
+
+    @Test func unboundedWidthKeepsFullLabelWidths() {
+        let result = OverlayGeometry.hudLayout(
+            titleSize: CGSize(width: 400, height: 34),
+            hintSizes: [CGSize(width: 300, height: 18)],
+            paddingX: 16,
+            paddingY: 10,
+            hintSpacing: 4,
+            minimumWidth: 64,
+            maximumWidth: .greatestFiniteMagnitude
+        )
+        #expect(result.contentSize.width == 432)
+        #expect(result.titleFrame.width == 400)
+        #expect(result.hintFrames[0].width == 300)
+    }
+
+    @Test func narrowHintBlockIsCentered() {
+        let result = layout(
+            title: CGSize(width: 300, height: 34),
+            hints: [CGSize(width: 100, height: 18)]
+        )
+        #expect(result.contentSize.width == 332)
+        #expect(result.hintFrames[0].minX == 116)
+    }
+
+    @Test func clampsToMaximumWidthAndTruncatesTitle() {
+        let result = layout(
+            title: CGSize(width: 200, height: 34),
+            hints: [CGSize(width: 40, height: 18)],
+            maximumWidth: 120
+        )
+        #expect(result.contentSize == CGSize(width: 120, height: 76))
+        #expect(result.titleFrame == CGRect(x: 16, y: 32, width: 88, height: 34))
+        #expect(result.hintFrames == [CGRect(x: 40, y: 10, width: 40, height: 18)])
+    }
+}

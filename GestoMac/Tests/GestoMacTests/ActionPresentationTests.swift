@@ -51,3 +51,19 @@ struct ActionPresentationTests {
         #expect(Set(system).isDisjoint(with: actions))
     }
 }
+
+@Suite("Hint text")
+struct HintTextTests {
+    @Test("hint lines join arrows and title")
+    func hintTextJoinsArrowsAndTitle() {
+        let undo = GestureBinding(gesture: Gesture(.up, .left), action: .builtIn(.undo))
+        #expect(ActionPresentation.hintText(for: undo) == "↑← Rückgängig")
+
+        let volume = GestureBinding(gesture: Gesture(.down, .up), action: .system(.volumeUp))
+        #expect(ActionPresentation.hintText(for: volume) == "↓↑ Lautstärke erhöhen")
+
+        let keys = KeyCombination(key: "t", modifiers: [.control, .option, .command])!
+        let run = GestureBinding(gesture: Gesture(.right, .down), action: .custom(CustomAction(title: "Run in Terminal", keys: keys)))
+        #expect(ActionPresentation.hintText(for: run) == "→↓ Run in Terminal")
+    }
+}

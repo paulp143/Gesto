@@ -199,3 +199,81 @@ struct TaskOneShotTimerTests {
         #expect(surface.calls.contains(.setHUDText("→ · Vorwärts")))
     }
 }
+
+@MainActor
+private final class HintRecorder {
+    private(set) var queried: [Gesture] = []
+    var lines: [String] = []
+
+    func hints(for gesture: Gesture) -> [String] {
+        queried.append(gesture)
+        return lines
+    }
+}
+
+@MainActor
+@Suite("Gesture feedback hints")
+struct GestureFeedbackHintTests {
+    private func makeController(_ recorder: HintRecorder) -> (GestureFeedbackController, RecordingFeedbackSurface) {
+        let surface = RecordingFeedbackSurface()
+        let controller = GestureFeedbackController(
+            surface: surface,
+            timer: ManualOneShotTimer(),
+            hints: { recorder.hints(for: $0) }
+        )
+        return (controller, surface)
+    }
+
+    @Test func addedDirectionShowsHints() {
+        let recorder = HintRecorder()
+        recorder.lines = ["→↓ A"]
+        let (controller, surface) = makeController(recorder)
+        controller.present(update(isFirst: true, point: point(20), direction: .right))
+        #expect(surface.calls.last == .setHUDText("→", hints: ["→↓ A"]))
+    }
+
+    @Test func hintsAreCappedAtMaximum() {
+        let recorder = HintRecorder()
+        recorder.lines = ["a", "b", "c", "d", "e"]
+        let (controller, surface) = makeController(recorder)
+        controller.present(update(isFirst: true, point: point(20), direction: .right))
+        #expect(surface.calls.last == .setHUDText("→", hints: ["a", "b", "c"]))
+    }
+
+    @Test func hintsReceiveMergedGesture() {
+        let recorder = HintRecorder()
+        let (controller, _) = makeController(recorder)
+        controller.present(update(isFirst: true, point: point(20), direction: .right))
+        controller.present(update(point: point(20, 20), direction: .down))
+        #expect(recorder.queried == [Gesture(.right), Gesture(.right, .down)])
+    }
+
+    @Test func hintsNotQueriedWithoutAddedDirection() {
+        let recorder = HintRecorder()
+        let (controller, _) = makeController(recorder)
+        controller.present(update(isFirst: true, point: point(20), direction: .right))
+        controller.present(update(point: point(21)))
+        #expect(recorder.queried.count == 1)
+    }
+
+    @Test func overflowShowsNoHints() {
+        let recorder = HintRecorder()
+        recorder.lines = ["x"]
+        let (controller, surface) = makeController(recorder)
+        controller.present(update(isFirst: true, point: point(20), direction: .right))
+        controller.present(update(point: point(20, 20), overflowed: true))
+        #expect(surface.calls.contains(.setHUDText(GestureFeedbackController.overflowText, hints: [])))
+        #expect(recorder.queried.count == 1)
+    }
+
+    @Test func recognizedEndDropsHints() {
+        let recorder = HintRecorder()
+        recorder.lines = ["x"]
+        let (controller, surface) = makeController(recorder)
+        controller.present(update(isFirst: true, point: point(20), direction: .right))
+        surface.calls.removeAll()
+        controller.present(.end(.recognized(Gesture(.right))))
+        #expect(surface.calls == [.hideTrail, .setHUDText("→", hints: [])])
+        #expect(recorder.queried.count == 1)
+    }
+}

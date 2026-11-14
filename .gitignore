@@ -76,3 +76,8 @@ Mouse_recordings/
 
 # macOS folder metadata
 .DS_Store
+
+# Local scratch notes and imported browser extension settings
+Gestura-settings.json
+gesten-auswahl.md
+gesten-standard-vorschlag.md
