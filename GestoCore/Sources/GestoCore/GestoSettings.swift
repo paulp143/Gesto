@@ -28,13 +28,6 @@ public struct GestoSettings: Codable, Sendable, Equatable {
     /// written. Unknown directions and invalid entries are dropped on decode.
     public var launcherApps: MenuSlots<LauncherApp>
 
-    /// Own gestures of the system functions (issue #25), recorded by the user in the settings.
-    /// Default: empty, the functions are unbound. Stored as an object keyed by the function's raw
-    /// value with the gesture as an array of direction raw values (the format of profile JSON,
-    /// for example `{"volumeUp":["up","right"]}`). Unknown functions and invalid gestures
-    /// (empty, repeated neighbors, longer than the recognizer allows) are dropped on decode.
-    public var systemFunctionGestures: [SystemFunction: Gesture]
-
     /// Default seconds the help bar stays visible (issue #28).
     public static let defaultHelpBarDurationSeconds = 4
     /// Allowed seconds for the help bar duration. Values outside are clamped.
@@ -50,20 +43,43 @@ public struct GestoSettings: Codable, Sendable, Equatable {
     /// takes the default.
     public var showsHelpBarOnActivation: Bool
 
+    /// User changes of the global gestures relative to `ActionMap.globalDefaults` (issue #72).
+    /// Default: empty. Stored as an array of entries sorted by hint order, each with the gesture as
+    /// an array of direction raw values and exactly one of "action", "system", "userShortcut" or
+    /// "removed": true. Invalid entries are dropped on decode; for a repeated gesture the first wins.
+    public var globalBindingOverrides: [Gesture: BindingOverride]
+
+    /// Shortcuts the user defined (issue #75), referenced by id from `globalBindingOverrides`.
+    /// Default: empty. Invalid entries and repeated ids (first wins) are dropped on decode.
+    public var userShortcuts: [UserShortcut]
+
     public init(
         gesturesEnabled: Bool = true,
         disabledActions: Set<GestureAction> = [],
         launcherApps: MenuSlots<LauncherApp> = .empty,
-        systemFunctionGestures: [SystemFunction: Gesture] = [:],
         helpBarDurationSeconds: Int = GestoSettings.defaultHelpBarDurationSeconds,
-        showsHelpBarOnActivation: Bool = true
+        showsHelpBarOnActivation: Bool = true,
+        globalBindingOverrides: [Gesture: BindingOverride] = [:],
+        userShortcuts: [UserShortcut] = []
     ) {
         self.gesturesEnabled = gesturesEnabled
         self.disabledActions = disabledActions
         self.launcherApps = launcherApps
-        self.systemFunctionGestures = systemFunctionGestures.filter { !$0.value.isEmpty }
         self.helpBarDurationSeconds = Self.clampedHelpBarDuration(helpBarDurationSeconds)
         self.showsHelpBarOnActivation = showsHelpBarOnActivation
+        self.globalBindingOverrides = globalBindingOverrides.filter { !$0.key.isEmpty }
+        self.userShortcuts = Self.uniqueByID(userShortcuts)
+    }
+
+    private static func uniqueByID(_ shortcuts: [UserShortcut]) -> [UserShortcut] {
+        var seen: Set<String> = []
+        var unique: [UserShortcut] = []
+        for shortcut in shortcuts {
+            if seen.insert(shortcut.id).inserted {
+                unique.append(shortcut)
+            }
+        }
+        return unique
     }
 
     /// Sets the help bar duration, clamped to `helpBarDurationRange`.
@@ -73,15 +89,6 @@ public struct GestoSettings: Codable, Sendable, Equatable {
 
     private static func clampedHelpBarDuration(_ seconds: Int) -> Int {
         min(max(seconds, helpBarDurationRange.lowerBound), helpBarDurationRange.upperBound)
-    }
-
-    /// Binds `function` to `gesture`, or unbinds it for `nil` or an empty gesture.
-    public mutating func setGesture(_ gesture: Gesture?, for function: SystemFunction) {
-        if let gesture, !gesture.isEmpty {
-            systemFunctionGestures[function] = gesture
-        } else {
-            systemFunctionGestures[function] = nil
-        }
     }
 
     /// Puts `app` into the slot of `direction`, or clears the slot for `nil`.
@@ -110,6 +117,8 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         case systemFunctionGestures
         case helpBarDurationSeconds
         case showsHelpBarOnActivation
+        case globalBindingOverrides
+        case userShortcuts
     }
 
     public init(from decoder: any Decoder) throws {
@@ -135,24 +144,38 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         } else {
             launcherApps = defaults.launcherApps
         }
-        // A non-object or `null` takes the default; inside the object only invalid entries drop.
-        if let entries = try? container.decodeIfPresent([String: LossyGesture].self, forKey: .systemFunctionGestures) {
-            var gestures: [SystemFunction: Gesture] = [:]
-            for (name, entry) in entries {
-                if let function = SystemFunction(rawValue: name), let gesture = entry.gesture {
-                    gestures[function] = gesture
-                }
-            }
-            systemFunctionGestures = gestures
-        } else {
-            systemFunctionGestures = defaults.systemFunctionGestures
-        }
         helpBarDurationSeconds = (try? container.decodeIfPresent(Int.self, forKey: .helpBarDurationSeconds))
             .flatMap { $0 }
             .map(Self.clampedHelpBarDuration)
             ?? defaults.helpBarDurationSeconds
         showsHelpBarOnActivation = (try? container.decodeIfPresent(Bool.self, forKey: .showsHelpBarOnActivation))
             ?? defaults.showsHelpBarOnActivation
+        if let entries = try? container.decodeIfPresent([LossyBindingOverrideEntry].self, forKey: .globalBindingOverrides) {
+            globalBindingOverrides = BindingOverrideCoding.decode(entries)
+        } else {
+            globalBindingOverrides = defaults.globalBindingOverrides
+        }
+        if let entries = try? container.decodeIfPresent([LossyUserShortcut].self, forKey: .userShortcuts) {
+            userShortcuts = Self.uniqueByID(entries.compactMap(\.shortcut))
+        } else {
+            userShortcuts = defaults.userShortcuts
+        }
+
+        // Legacy field (issue #25), folded into `globalBindingOverrides` on decode and never written again (issue #72).
+        if let entries = try? container.decodeIfPresent([String: LossyGesture].self, forKey: .systemFunctionGestures) {
+            var legacy: [SystemFunction: Gesture] = [:]
+            for (name, entry) in entries {
+                if let function = SystemFunction(rawValue: name), let gesture = entry.gesture {
+                    legacy[function] = gesture
+                }
+            }
+            let folded = ActionBindings.global(defaults: .globalDefaults, systemFunctions: legacy)
+            for (g, bound) in folded.actions {
+                if case .system(let f) = bound, globalBindingOverrides[g] == nil {
+                    globalBindingOverrides[g] = .bound(.system(f))
+                }
+            }
+        }
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -167,11 +190,8 @@ public struct GestoSettings: Codable, Sendable, Equatable {
             if let app = launcherApps[direction] { apps[direction.rawValue] = app }
         }
         try container.encode(apps, forKey: .launcherApps)
-        var gestures: [String: [String]] = [:]
-        for (function, gesture) in systemFunctionGestures where !gesture.isEmpty {
-            gestures[function.rawValue] = gesture.directions.map(\.rawValue)
-        }
-        try container.encode(gestures, forKey: .systemFunctionGestures)
+        try container.encode(BindingOverrideCoding.encodedEntries(globalBindingOverrides), forKey: .globalBindingOverrides)
+        try container.encode(userShortcuts.map(EncodedUserShortcut.init), forKey: .userShortcuts)
     }
 
     /// Decodes stored data. `nil`, invalid JSON or a non-object top level give `.default`. Never throws.
@@ -213,28 +233,4 @@ private struct LossyLauncherApp: Decodable {
     }
 }
 
-/// One dictionary value that never fails to decode: anything that is not a valid gesture gives
-/// `nil` and is dropped by the caller. Valid means a non-empty array of known direction names
-/// without equal neighbors and with at most `RecognizerConfiguration.defaultMaximumDirections`
-/// entries, the same rules as in profile JSON.
-private struct LossyGesture: Decodable {
-    let gesture: Gesture?
 
-    init(from decoder: any Decoder) throws {
-        guard let names = try? decoder.singleValueContainer().decode([String].self),
-              !names.isEmpty,
-              names.count <= RecognizerConfiguration.defaultMaximumDirections else {
-            gesture = nil
-            return
-        }
-        var directions: [Direction] = []
-        for name in names {
-            guard let direction = Direction(rawValue: name), directions.last != direction else {
-                gesture = nil
-                return
-            }
-            directions.append(direction)
-        }
-        gesture = Gesture(directions)
-    }
-}

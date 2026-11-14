@@ -68,7 +68,8 @@ targets:
       - path: Sources/GestoMac/MacSystemFunctionPerformer.swift
       - path: Sources/GestoMac/RoutingActionPerformer.swift
       - path: Sources/GestoMac/GestureCaptureController.swift
-      - path: Sources/GestoMac/SystemFunctionsSettingsSection.swift
+      - path: Sources/GestoMac/GlobalBindingsSettingsModel.swift
+      - path: Sources/GestoMac/GlobalBindingsSection.swift
       - path: Sources/GestoMac/AppLauncher.swift
       - path: Sources/GestoMac/LauncherIconCache.swift
       - path: Sources/GestoMac/AppMenuPanelLayout.swift

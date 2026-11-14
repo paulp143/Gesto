@@ -13,10 +13,11 @@ System-wide mouse gestures for macOS. Draw a gesture with your mouse and trigger
 Available now:
 
 - Four-direction gesture recognition with fixed angle sectors and a minimum stroke length
+- Configurable global gestures: map any gesture to built-in actions, the app menu, system functions, or custom shortcuts. Multiple gestures can trigger the same action
 - Global core actions: back, forward, undo, redo, close window, open settings, open app menu (each can be switched off individually)
-- App menu: ↓ opens a ring of up to eight app icons at the pointer; click an icon to start or activate that app. You choose the apps in the settings (see below)
+- App menu: opens at the pointer (default: ↓, configurable); click an icon to start or activate that app. You choose the apps in the settings (see below)
 - Live feedback while drawing: a trail follows the pointer, and a small HUD at the bottom of the screen shows the recognized directions as arrows plus the bound action, and below it up to three possible next gestures from the active profile (or global gestures)
-- System functions: volume, mute, brightness and Mission Control, each bound to a gesture you draw yourself in the settings (see below)
+- System functions: volume, mute, brightness and Mission Control can be bound to any gesture in the unified global gestures list
 - Menu-bar app with a settings window (General, Gestures, App menu, Permissions), launch at login, and a pause switch
 - Shortcuts resolved for the current keyboard layout (e.g. German QWERTZ)
 - App profiles as JSON files: the profile of the frontmost app adds or overrides gestures (VS Code and Finder so far, see below)
@@ -201,13 +202,13 @@ No setup is needed: all three are Finder's default shortcuts. The gestures act o
 
 ## App menu
 
-Draw **↓** (down) to open the menu at the pointer. It shows up to eight app icons on a ring, one per direction (↑ ↗ → ↘ ↓ ↙ ← ↖). The icon under the pointer grows by 30 %. **Click an icon** with the left mouse button to start that app, or to bring it to the front if it is already running. Clicking an empty slot, the middle of the ring or anywhere outside it only closes the menu.
+By default, draw **↓** (down) to open the menu at the pointer (this gesture can be remapped or augmented in the **Gesten** tab). It shows up to eight app icons on a ring, one per direction (↑ ↗ → ↘ ↓ ↙ ← ↖). The icon under the pointer grows by 30 %. **Click an icon** with the left mouse button to start that app, or to bring it to the front if it is already running. Clicking an empty slot, the middle of the ring or anywhere outside it only closes the menu.
 
 The menu also closes when you press **Escape**, click with another mouse button (including a right-click), or switch to another app. Escape and the closing click are swallowed while the menu is open, so the app below never sees them. Escape together with ⌘, ⌥ or ⌃ (for example ⌥⌘⎋, Force Quit) always passes through. Near a screen edge the ring is moved so that it stays fully on screen.
 
 ### Choosing the apps
 
-Open the settings (Gesto menu-bar icon) and go to the **App-Menü** tab. Every direction has a row with a button to choose an app (a file dialog for `.app` bundles) and a button to remove it. The choice is stored right away. With no app chosen, ↓ does not open a menu. The switch "App-Menü öffnen" in the Gestures tab turns the menu off completely, and a profile can bind ↓ to something else.
+Open the settings (Gesto menu-bar icon) and go to the **App-Menü** tab. The intro text dynamically lists all gestures currently mapped to opening the app menu. Every direction has a row with a button to choose an app (a file dialog for `.app` bundles) and a button to remove it. The choice is stored right away. With no app chosen, the gesture does not open a menu. The switch "App-Menü öffnen" in the Gestures tab turns the menu off completely, and you can map any gesture to it or remove its gesture entirely.
 
 - Gesto stores only the bundle identifier and the name of each app, in its settings on your Mac. It resolves the app by its bundle identifier when you click, so an app that was moved or updated still starts.
 - An app that is no longer installed is shown dimmed ("nicht gefunden"). Clicking it logs a warning and plays the system beep.
@@ -216,22 +217,28 @@ Open the settings (Gesto menu-bar icon) and go to the **App-Menü** tab. Every d
 
 Clicks are matched against the same ring geometry (`AppMenuRing` in `GestoCore`) that the panel draws, and the eight sectors come from `MenuDirectionClassifier`: 45° each, clicks closer than 28 pt to the centre or farther than 112 pt hit nothing.
 
-## System functions
+## Global gestures and actions
 
-Six system functions can be bound to gestures of your own: **volume up**, **volume down**, **mute**, **brightness up**, **brightness down** and **Mission Control**. They have no default gesture, so nothing changes until you bind one.
+All global gestures are listed and configured in the **Gesten** tab of the settings.
 
-### Binding a gesture
+### Action per gesture
 
-Open the settings (Gesto menu-bar icon), go to the **Gesten** tab and find the section **Systemfunktionen**. Press **Aufnehmen** next to a function, then draw the gesture with the right mouse button (trackpad: two-finger click and drag). The directions Gesto recognizes are taken over and stored right away. **Abbrechen** (or Escape, while the settings window is in front) ends a recording, and **Entfernen** removes a gesture.
+Every row in the global gesture list has an action picker:
+- **Built-in actions:** Back, Forward, Undo, Redo, Close Window, Open Settings, and Open App Menu.
+- **System functions:** Volume Up, Volume Down, Mute, Brightness Up, Brightness Down, and Mission Control.
+- **User shortcuts:** Custom key combinations (supported once created in settings).
 
-- While Gesto waits for the stroke, the HUD shows "Aufnahme" and the stroke is not sent to any app and triggers no action. One right-click without a drag is swallowed too, with a hint.
-- A gesture that is already in use is **rejected** and nothing is changed: you get a hint like "← ist bereits belegt mit „Zurück“". This covers the default gestures (including ↓ for the app menu) and the gestures of the other system functions. Only an exact match counts: ←↑ and ← are different gestures.
-- A single direction (for example ↑) is a valid gesture. Up to eight directions are allowed.
-- Recording needs gestures to be running (not paused under "Allgemein") and the Accessibility permission. Otherwise the section says so.
-- App profiles win in their app: if a profile binds the same gesture (see "App profiles"), the profile's action runs there. The section says so under the list.
-- Your gestures are stored in Gesto's settings on your Mac. Nothing leaves the computer.
+Multiple gestures can be mapped to the same action. When choosing an action that is already assigned to another gesture, a confirmation dialog appears: **Zusätzlich belegen** assigns the action to the new gesture as well, while **Abbrechen** reverts the picker.
 
-### How each function is carried out
+Rows support context-specific actions:
+- **Entfernen:** Removes the gesture from active recognition. For default gestures, this marks them as removed.
+- **Wiederherstellen:** Restores a previously removed default gesture.
+- **Auf Standard zurücksetzen:** Resets a modified gesture back to its original factory action.
+- **Alle Gesten auf Standard zurücksetzen…:** Reverts all global gesture customizations back to the default mappings after confirmation.
+
+Previously recorded system function gestures from earlier versions are automatically migrated into the unified global bindings list on update.
+
+### How each system function is carried out
 
 Volume and brightness do not use the same mechanism, so they behave differently:
 
