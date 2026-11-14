@@ -14,6 +14,8 @@ struct SettingsDependencies {
     let launcherIcons: LauncherIconCache
     /// Asks the user for an app in the app menu tab.
     let applicationPicker: any ApplicationPicker
+    /// Records the gesture of a system function in the gestures tab.
+    let gestureCapture: GestureCaptureController
 }
 
 /// Root of the settings window: one tab per `SettingsTab`.
@@ -56,7 +58,11 @@ struct SettingsView: View {
         case .general:
             GeneralSettingsPane(settings: dependencies.settings, launchAtLogin: dependencies.launchAtLogin)
         case .gestures:
-            GesturesSettingsPane(settings: dependencies.settings, actionMap: dependencies.actionMap)
+            GesturesSettingsPane(
+                settings: dependencies.settings,
+                actionMap: dependencies.actionMap,
+                capture: dependencies.gestureCapture
+            )
         case .appMenu:
             AppMenuSettingsPane(
                 settings: dependencies.settings,
