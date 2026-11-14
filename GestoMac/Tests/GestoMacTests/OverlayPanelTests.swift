@@ -41,7 +41,7 @@ struct OverlayPanelTests {
         surface.hideTrail()
         surface.hideHUD()
         surface.setTrail([GesturePoint(x: 0, y: 0, timestamp: 0)])
-        surface.setHUDText("→")
+        surface.setHUDText("→", hints: ["→↓ Test"])
         #expect(surface.trailPanel == nil)
         #expect(surface.hudPanel == nil)
     }

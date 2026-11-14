@@ -106,6 +106,7 @@ Systemweite Mausgesten-App für macOS. Zeichne eine Geste mit der Maus und führ
 - Liquid Glass optional, abschaltbar in den Einstellungen.
 - Einfache, schnelle Darstellung. Keine aufwendigen Animationen, die Ressourcen kosten.
 - Live-Rückmeldung beim Zeichnen: Eine Spur folgt dem Zeiger, eine kleine Anzeige am unteren Bildschirmrand zeigt die erkannten Richtungen als Pfeile und bleibt nach dem Loslassen kurz (0,6 s) stehen. Ein reiner Rechtsklick zeigt nichts.
+- Mögliche nächste Gesten (Issue #27): Während des Zeichnens stehen unter den Pfeilen bis zu drei Gesten, die die bisherige Richtungsfolge fortsetzen, jeweils mit ihrer Aktion. Quelle ist die wirksame Belegung (aktives App-Profil über den globalen Gesten samt Systemfunktionen, ohne Profil nur die globalen). Kürzeste Fortsetzung zuerst, bei gleicher Länge in der Reihenfolge ↑, ↓, ←, →. Abgeschaltete Aktionen erscheinen nicht. Nach dem Loslassen, bei zu vielen Richtungen und während einer Aufnahme in den Einstellungen gibt es keine Vorschläge. Berechnet wird nur, wenn eine Richtung hinzukommt.
 
 ### App-Menü
 
