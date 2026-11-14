@@ -40,6 +40,8 @@ final class MacGestureEventTap: GestureInputSource {
     private var captureHandler: (@MainActor (GestureCapture) -> Void)?
     /// Keeps `self` alive while the tap holds a raw pointer to it. Released in `stop()`.
     private var retainedSelf: Unmanaged<MacGestureEventTap>?
+    /// Called for every trigger-button down, before the menu and the tracker see it. Must return quickly.
+    private let onTriggerPress: @MainActor () -> Void
 
     #if DEBUG
     /// Active fixture recording (issue #8). `nil` when not recording, which is the only cost on
@@ -104,6 +106,7 @@ final class MacGestureEventTap: GestureInputSource {
         menuCenter: @escaping @MainActor (GesturePoint) -> GesturePoint = { $0 },
         menuTapDriver: MenuTapDriver? = nil,
         onMenuSelection: @escaping @MainActor (LauncherApp) -> Void = { _ in },
+        onTriggerPress: @escaping @MainActor () -> Void = {},
         onGesture: @escaping @MainActor (Gesture) -> Void
     ) {
         self.tracker = StrokeTracker(trigger: trigger, configuration: configuration)
@@ -114,6 +117,7 @@ final class MacGestureEventTap: GestureInputSource {
         self.menuCenter = menuCenter
         self.menuTapDriver = menuTapDriver
         self.onMenuSelection = onMenuSelection
+        self.onTriggerPress = onTriggerPress
         self.onGesture = onGesture
     }
 
@@ -175,6 +179,9 @@ final class MacGestureEventTap: GestureInputSource {
     /// `onGesture` for a recognized gesture. Feedback goes to the presenter first, also while a
     /// fixture recording runs. In Debug builds, delivery is skipped while a fixture recording runs.
     func process(_ event: PointerEvent) -> StrokeDecision {
+        if event.phase == .down, tracker.trigger.matches(event) {
+            onTriggerPress()
+        }
         // While the menu is engaged it sees the event first; an event it does not care about
         // continues to the stroke tracker.
         if menu.isEngaged {
