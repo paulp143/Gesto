@@ -75,7 +75,8 @@ func makeTestSettingsDependencies() -> SettingsDependencies {
         actionMap: .globalDefaults,
         openAccessibilitySettings: {},
         launcherIcons: LauncherIconCache(loadIcon: { _ in nil }, fallbackIcon: { NSImage() }),
-        applicationPicker: FakeApplicationPicker()
+        applicationPicker: FakeApplicationPicker(),
+        gestureCapture: GestureCaptureController()
     )
 }
 

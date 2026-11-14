@@ -32,7 +32,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             actionMap: actionMap,
             openAccessibilitySettings: { [weak self] in self?.openAccessibilitySettings() },
             launcherIcons: launcherIcons,
-            applicationPicker: OpenPanelApplicationPicker()
+            applicationPicker: OpenPanelApplicationPicker(),
+            gestureCapture: gestureCapture
         )
     ))
     /// Live stroke feedback: trail and direction HUD. Its windows are created on the first
@@ -44,6 +45,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     )
     /// Icons of the app menu (issue #24). Loaded at launch and when the apps change, never per event.
     private let launcherIcons = LauncherIconCache()
+    /// Records the gesture of a system function for the settings (issue #25). Attached to the tap at launch.
+    private let gestureCapture = GestureCaptureController()
     /// App menu panel. Its window is created when the menu opens for the first time.
     private lazy var menuPanel = AppMenuPanelController(surface: AppKitAppMenuPanelSurface(icons: launcherIcons))
     /// Starts or activates the app the user clicked in the menu.
