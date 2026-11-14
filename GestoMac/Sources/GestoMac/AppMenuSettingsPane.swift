@@ -50,19 +50,29 @@ final class AppMenuSettingsModel {
 struct AppMenuSettingsPane: View {
     let settings: SettingsModel
     let icons: LauncherIconCache
+    let defaults: ActionMap
     /// Kept in `@State`: the model must survive re-evaluations of the parent while a dialog is open.
     @State private var model: AppMenuSettingsModel
 
     static let intro = "Das App-Menü öffnet sich mit der Geste ↓ am Mauszeiger. Klicke eine App an, um sie zu starten."
+    static let unboundIntro = "Dem App-Menü ist keine Geste zugeordnet. Lege sie im Tab „Gesten“ fest."
     static let disabledHint = "„App-Menü öffnen“ ist im Tab „Gesten“ ausgeschaltet. Das Menü öffnet sich erst wieder, wenn der Schalter an ist."
     static let emptySlot = "Leer"
     static let notFound = "nicht gefunden"
     static let chooseButton = "Auswählen…"
     static let clearButton = "Entfernen"
 
-    init(settings: SettingsModel, icons: LauncherIconCache, picker: any ApplicationPicker) {
+    /// "↓", "↓ oder ←↓", or the unbound text. Gestures in hint order.
+    static func intro(gestures: [GestoGesture]) -> String {
+        guard !gestures.isEmpty else { return unboundIntro }
+        let list = gestures.map(\.description).joined(separator: " oder ")
+        return "Das App-Menü öffnet sich mit der Geste \(list) am Mauszeiger. Klicke eine App an, um sie zu starten."
+    }
+
+    init(settings: SettingsModel, icons: LauncherIconCache, picker: any ApplicationPicker, defaults: ActionMap) {
         self.settings = settings
         self.icons = icons
+        self.defaults = defaults
         _model = State(initialValue: AppMenuSettingsModel(settings: settings, picker: picker))
     }
 
@@ -88,7 +98,7 @@ struct AppMenuSettingsPane: View {
     var body: some View {
         Form {
             Section {
-                Text(Self.intro)
+                Text(Self.intro(gestures: settings.settings.globalGestures(for: .builtIn(.openAppMenu), defaults: defaults)))
                     .font(.callout)
                     .foregroundStyle(.secondary)
                 if showsDisabledHint {
