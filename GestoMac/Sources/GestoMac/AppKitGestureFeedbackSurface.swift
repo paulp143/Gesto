@@ -9,6 +9,8 @@ final class AppKitGestureFeedbackSurface: GestureFeedbackSurface {
     private(set) var hudPanel: OverlayPanel?
     private var trailLayer: CAShapeLayer?
     private var hudLabel: NSTextField?
+    /// Hint lines below the arrows (issue #27), created once with the HUD panel.
+    private var hudHintLabels: [NSTextField] = []
     /// Height of the primary screen, the reference for the y-flip. Set on each stroke.
     private var primaryScreenHeight: CGFloat = 0
     /// Visible frame of the stroke's screen, minus Dock and menu bar. `.zero` before a stroke.
@@ -20,6 +22,8 @@ final class AppKitGestureFeedbackSurface: GestureFeedbackSurface {
     private static let hudMinimumWidth: CGFloat = 64
     private static let hudBottomMargin: CGFloat = 24
     private static let hudCornerRadius: CGFloat = 12
+    private static let hudHintFontSize: CGFloat = 15
+    private static let hudHintSpacing: CGFloat = 4
 
     func beginStroke(at origin: GesturePoint) {
         let screens = NSScreen.screens
@@ -66,26 +70,38 @@ final class AppKitGestureFeedbackSurface: GestureFeedbackSurface {
         CATransaction.commit()
     }
 
-    // Hint lines are drawn in a later slice; until then `hints` is accepted and ignored.
     func setHUDText(_ text: String, hints: [String]) {
         guard hudVisibleFrame != .zero else { return }
         let panel = hudPanel ?? makeHUDPanel()
         guard let label = hudLabel else { return }
         label.stringValue = text
-        let textSize = label.intrinsicContentSize
-        let contentSize = CGSize(
-            width: max(Self.hudMinimumWidth, textSize.width + 2 * Self.hudPaddingX),
-            height: textSize.height + 2 * Self.hudPaddingY
+        var hintSizes: [CGSize] = []
+        hintSizes.reserveCapacity(hudHintLabels.count)
+        for (index, hintLabel) in hudHintLabels.enumerated() {
+            if index < hints.count {
+                hintLabel.stringValue = hints[index]
+                hintLabel.isHidden = false
+                hintSizes.append(hintLabel.intrinsicContentSize)
+            } else {
+                hintLabel.isHidden = true
+            }
+        }
+        let layout = OverlayGeometry.hudLayout(
+            titleSize: label.intrinsicContentSize,
+            hintSizes: hintSizes,
+            paddingX: Self.hudPaddingX,
+            paddingY: Self.hudPaddingY,
+            hintSpacing: Self.hudHintSpacing,
+            minimumWidth: Self.hudMinimumWidth,
+            maximumWidth: hudVisibleFrame.width
         )
+        label.frame = layout.titleFrame
+        for (index, frame) in layout.hintFrames.enumerated() {
+            hudHintLabels[index].frame = frame
+        }
         panel.setFrame(
-            OverlayGeometry.hudFrame(contentSize: contentSize, in: hudVisibleFrame, bottomMargin: Self.hudBottomMargin),
+            OverlayGeometry.hudFrame(contentSize: layout.contentSize, in: hudVisibleFrame, bottomMargin: Self.hudBottomMargin),
             display: true
-        )
-        label.frame = CGRect(
-            x: (panel.frame.width - textSize.width) / 2,
-            y: (panel.frame.height - textSize.height) / 2,
-            width: textSize.width,
-            height: textSize.height
         )
         if !panel.isVisible {
             panel.orderFrontRegardless()
@@ -139,12 +155,26 @@ final class AppKitGestureFeedbackSurface: GestureFeedbackSurface {
         let label = NSTextField(labelWithString: "")
         label.font = .monospacedSystemFont(ofSize: Self.hudFontSize, weight: .semibold)
         label.textColor = .labelColor
+        label.lineBreakMode = .byTruncatingTail
         label.setAccessibilityElement(false)
         effect.addSubview(label)
+
+        var hintLabels: [NSTextField] = []
+        for _ in 0..<GestureFeedbackController.maximumHints {
+            let hint = NSTextField(labelWithString: "")
+            hint.font = .monospacedSystemFont(ofSize: Self.hudHintFontSize, weight: .regular)
+            hint.textColor = .secondaryLabelColor
+            hint.lineBreakMode = .byTruncatingTail
+            hint.setAccessibilityElement(false)
+            hint.isHidden = true
+            effect.addSubview(hint)
+            hintLabels.append(hint)
+        }
 
         panel.contentView = effect
         hudPanel = panel
         hudLabel = label
+        hudHintLabels = hintLabels
         return panel
     }
 

@@ -4,7 +4,7 @@ Branch `feat/27-gesture-hints` (neu von `origin/feat/21-app-menu`), PR nach `fea
 
 - [x] Task 1: Fortsetzungen im Core (`ActionResolver.continuations`, `GestureBinding`)
 - [x] Task 2: Controller reicht Hinweise an die Surface weiter (`setHUDText(_:hints:)`, `maximumHints`)
-- [ ] Task 3: HUD-Layout mit Hinweiszeilen (`OverlayGeometry.hudLayout`, AppKit-Labels)
+- [x] Task 3: HUD-Layout mit Hinweiszeilen (`OverlayGeometry.hudLayout`, AppKit-Labels)
 - [ ] Task 4: Hinweistext und Verdrahtung im AppDelegate (`hintText`, `feedbackHints`)
 - [ ] Task 5: Dokumentation (`gesto_features.md`, `README.md`)
 - [ ] Task 6: Manuelle Prüfung am signierten Build (Nutzer)
