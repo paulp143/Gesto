@@ -25,16 +25,9 @@ public struct GlobalBindingEntry: Equatable, Sendable {
 }
 
 extension GestoSettings {
-    /// Base bindings before overrides. Transitional (Task 4–10): defaults plus legacy system
-    /// gestures. From Task 11 on: the defaults only.
+    /// Base bindings before overrides: the defaults mapped to built-in actions.
     func baseReferences(defaults: ActionMap) -> [Gesture: ActionReference] {
-        ActionBindings.global(defaults: defaults, systemFunctions: systemFunctionGestures).actions.compactMapValues { bound in
-            switch bound {
-            case .builtIn(let a): .builtIn(a)
-            case .system(let f): .system(f)
-            case .custom: nil
-            }
-        }
+        defaults.bindings.mapValues { .builtIn($0) }
     }
 
     /// Effective global bindings. Computed on settings changes only, never per gesture.
