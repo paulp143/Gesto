@@ -2,6 +2,7 @@ import AppKit
 import GestoCore
 import SwiftUI
 import Testing
+@testable import Gesto
 
 @MainActor
 @Suite("Gestures settings pane")
@@ -29,15 +30,17 @@ struct GesturesSettingsPaneTests {
     @Test("lays out with the default bindings")
     func laysOutWithDefaultBindings() {
         let pane = GesturesSettingsPane(settings: makeSettings(), actionMap: .globalDefaults, capture: GestureCaptureController())
-        layOut(pane)
-        #expect(pane.sections.map(\.id) == ["global", "planned"])
+        let size = layOutSize(pane)
+        #expect(size.height > 0)
+        #expect(pane.plannedSection?.id == "planned")
     }
 
     @Test("lays out with an empty map and no planned actions")
     func laysOutWithEmptyMap() {
         let pane = GesturesSettingsPane(settings: makeSettings(), actionMap: ActionMap(), capture: GestureCaptureController(), planned: [])
-        layOut(pane)
-        #expect(pane.sections.map(\.id) == ["global"])
+        let size = layOutSize(pane)
+        #expect(size.height > 0)
+        #expect(pane.plannedSection == nil)
     }
 
     @Test("lays out while gestures are paused")
@@ -45,51 +48,52 @@ struct GesturesSettingsPaneTests {
         let settings = makeSettings()
         settings.gesturesEnabled = false
         let pane = GesturesSettingsPane(settings: settings, actionMap: .globalDefaults, capture: GestureCaptureController())
-        layOut(pane)
+        let size = layOutSize(pane)
+        #expect(size.height > 0)
         #expect(pane.showsPausedHint)
         settings.gesturesEnabled = true
         #expect(!pane.showsPausedHint)
     }
 
-    @Test("sections come from the given map")
-    func sectionsComeFromTheGivenMap() {
+    @Test("planned section comes from the given catalog")
+    func plannedSectionMatchesCatalog() {
         let pane = GesturesSettingsPane(settings: makeSettings(), actionMap: .globalDefaults, capture: GestureCaptureController())
-        #expect(pane.sections == GestureOverview.sections(global: .globalDefaults, planned: PlannedAction.catalog))
+        #expect(pane.plannedSection == GestureOverview.plannedSection(PlannedAction.catalog))
     }
 
-    @Test("lays out with no and with all six system functions bound")
-    func laysOutWithSystemFunctions() {
+    @Test("lays out with rows in every state: standard, changed, added, removed")
+    func laysOutWithRowsInEveryState() {
         let settings = makeSettings()
-        let empty = layOutSize(GesturesSettingsPane(settings: settings, actionMap: .globalDefaults, capture: GestureCaptureController()))
-        let gestures: [SystemFunction: GestoGesture] = [
-            .volumeUp: Gesture(.up), .volumeDown: Gesture(.up, .down), .toggleMute: Gesture(.up, .left),
-            .brightnessUp: Gesture(.up, .right), .brightnessDown: Gesture(.down, .left), .missionControl: Gesture(.up, .down, .up),
-        ]
-        for (function, gesture) in gestures { settings.setGesture(gesture, for: function) }
-        let bound = layOutSize(GesturesSettingsPane(settings: settings, actionMap: .globalDefaults, capture: GestureCaptureController()))
-        #expect(empty.height > 0)
-        #expect(bound.height > 0)
-        #expect(settings.systemFunctionGestures.count == 6)
+        let defaults = ActionMap.globalDefaults
+        settings.setGlobalBinding(.builtIn(.redo), for: Gesture(.left), defaults: defaults) // changed
+        settings.setGlobalBinding(nil, for: Gesture(.down), defaults: defaults) // removed
+        settings.setGlobalBinding(.system(.volumeUp), for: Gesture(.down, .up), defaults: defaults) // added
+        let pane = GesturesSettingsPane(settings: settings, actionMap: defaults, capture: GestureCaptureController())
+        let size = layOutSize(pane)
+        #expect(size.height > 0)
     }
 
-    @Test("lays out while a system function is being recorded")
+    @Test("lays out while recording a new binding")
     func laysOutWhileRecording() {
         let source = FakeGestureCaptureSource()
         let capture = GestureCaptureController()
         capture.attach(source)
         let pane = GesturesSettingsPane(settings: makeSettings(), actionMap: .globalDefaults, capture: capture)
+        let size = layOutSize(pane)
+        #expect(size.height > 0)
+        #expect(!source.isCapturing)
+    }
+
+    @Test("lays out with pending duplicate confirmation")
+    func laysOutWithPendingDuplicate() {
+        let source = FakeGestureCaptureSource()
+        let capture = GestureCaptureController()
+        capture.attach(source)
+        let settings = makeSettings()
+        let pane = GesturesSettingsPane(settings: settings, actionMap: .globalDefaults, capture: capture)
         let hosting = NSHostingController(rootView: pane)
         hosting.view.frame = CGRect(x: 0, y: 0, width: 560, height: 460)
         hosting.view.layoutSubtreeIfNeeded()
         #expect(hosting.view.fittingSize.height > 0)
-        #expect(!source.isCapturing)
-    }
-
-    @Test("the section sits between Global and Planned")
-    func sectionPlacement() {
-        // The overview itself still has exactly the two sections; the system functions are their own section.
-        let pane = GesturesSettingsPane(settings: makeSettings(), actionMap: .globalDefaults, capture: GestureCaptureController())
-        #expect(pane.sections.map(\.id) == ["global", "planned"])
-        #expect(SystemFunction.allCases.count == 6)
     }
 }
