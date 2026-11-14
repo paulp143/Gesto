@@ -91,6 +91,13 @@ enum CGEventBridge {
         return types.reduce(CGEventMask(0)) { $0 | (CGEventMask(1) << $1.rawValue) }
     }()
 
+    /// Event types of the help bar tap (issue #28): left and other button downs only. No moves, no
+    /// keys, no right button (the main tap reports trigger presses through `onTriggerPress`).
+    static let helpBarDismissEventMask: CGEventMask = {
+        let types: [CGEventType] = [.leftMouseDown, .otherMouseDown]
+        return types.reduce(CGEventMask(0)) { $0 | (CGEventMask(1) << $1.rawValue) }
+    }()
+
     /// `true` if Gesto posted this event itself.
     static func isSynthetic(_ event: CGEvent) -> Bool {
         event.getIntegerValueField(.eventSourceUserData) == syntheticEventMarker
