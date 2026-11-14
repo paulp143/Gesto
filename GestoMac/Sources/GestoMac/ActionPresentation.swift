@@ -42,4 +42,23 @@ enum ActionPresentation {
         case .system(let function): title(for: function)
         }
     }
+
+    static let missingShortcutTitle = "Unbekanntes Kürzel"
+
+    /// German title of a reference; a user shortcut shows its own title, an unknown id `missingShortcutTitle`.
+    static func title(for reference: ActionReference, userShortcuts: [UserShortcut]) -> String {
+        switch reference {
+        case .builtIn(let action):
+            return title(for: action)
+        case .system(let function):
+            return title(for: function)
+        case .userShortcut(let id):
+            return userShortcuts.first(where: { $0.id == id })?.title ?? missingShortcutTitle
+        }
+    }
+
+    /// Shortcut text for the list, e.g. "⌘Z"; `nil` for system functions.
+    static func shortcutText(for action: BoundAction) -> String? {
+        ActionShortcut.shortcut(for: action)?.displayText
+    }
 }
