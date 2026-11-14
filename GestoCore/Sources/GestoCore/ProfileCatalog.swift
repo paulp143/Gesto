@@ -42,6 +42,12 @@ public struct ProfileCatalog: Sendable, Equatable {
         self.entries = entries
     }
 
+    /// Bundled profiles first, then the user's (issue #73). On a repeated bundle identifier the
+    /// first wins, so a user entry for a bundled app is ignored until #74 applies it as a diff.
+    public init(global globalBindings: ActionBindings, bundled: [ActionProfile], user: [ActionProfile]) {
+        self.init(global: globalBindings, profiles: bundled + user)
+    }
+
     /// The same profiles overlaid on new global bindings, e.g. after the user changed a system
     /// function gesture. Rebuilds every profile once; call it on settings changes, never per event.
     public func replacingGlobal(_ global: ActionBindings) -> ProfileCatalog {

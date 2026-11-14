@@ -164,3 +164,65 @@ struct ProfileSwitcherTests {
         #expect(performer.performed.isEmpty)
     }
 }
+
+@MainActor
+@Suite("ProfileSwitcher catalog replacement")
+struct ProfileSwitcherCatalogTests {
+    private let safari = "com.apple.Safari"
+
+    private func safariProfile(_ bindings: [Gesture: BoundAction]) -> ActionProfile {
+        ActionProfile(bundleIdentifier: "com.apple.Safari", source: "settings", bindings: ActionBindings(bindings))
+    }
+
+    private func makeSwitcher(_ catalog: ProfileCatalog) -> (ProfileSwitcher, GestureActionDispatcher) {
+        let dispatcher = GestureActionDispatcher(
+            resolver: ActionResolver(bindings: ActionBindings()),
+            performer: SwitcherCatalogPerformer()
+        )
+        return (ProfileSwitcher(catalog: catalog, dispatcher: dispatcher), dispatcher)
+    }
+
+    @Test func newProfileForActiveAppTakesEffectAtOnce() {
+        let global = ActionBindings(.globalDefaults)
+        let (switcher, dispatcher) = makeSwitcher(ProfileCatalog(global: global, bundled: [], user: []))
+        switcher.activate(bundleIdentifier: safari)
+        let profile = safariProfile([Gesture(.down): .builtIn(.redo)])
+        switcher.replaceCatalog(ProfileCatalog(global: global, bundled: [], user: [profile]))
+        #expect(dispatcher.resolver.bindings == global.overlaid(with: profile.bindings))
+        #expect(switcher.activeProfile == profile)
+    }
+
+    @Test func deletingActiveProfileRestoresGlobals() {
+        let global = ActionBindings(.globalDefaults)
+        let profile = safariProfile([Gesture(.down): .builtIn(.redo)])
+        let (switcher, dispatcher) = makeSwitcher(ProfileCatalog(global: global, bundled: [], user: [profile]))
+        switcher.activate(bundleIdentifier: safari)
+        switcher.replaceCatalog(ProfileCatalog(global: global, bundled: [], user: []))
+        #expect(dispatcher.resolver.bindings == global)
+        #expect(switcher.activeProfile == nil)
+    }
+
+    @Test func beforeFirstActivateOnlyTheCatalogChanges() {
+        let global = ActionBindings(.globalDefaults)
+        let (switcher, dispatcher) = makeSwitcher(ProfileCatalog(global: global, bundled: [], user: []))
+        let profile = safariProfile([Gesture(.down): .builtIn(.redo)])
+        switcher.replaceCatalog(ProfileCatalog(global: global, bundled: [], user: [profile]))
+        #expect(dispatcher.resolver.bindings == ActionBindings())
+        #expect(switcher.catalog.profile(forBundleIdentifier: safari) == profile)
+    }
+
+    @Test func repeatedActivateWithoutProfileStillUsesNewestIdentifier() {
+        let global = ActionBindings(.globalDefaults)
+        let (switcher, dispatcher) = makeSwitcher(ProfileCatalog(global: global, bundled: [], user: []))
+        switcher.activate(bundleIdentifier: safari)
+        switcher.activate(bundleIdentifier: safari)
+        let profile = safariProfile([Gesture(.down): .builtIn(.redo)])
+        switcher.replaceCatalog(ProfileCatalog(global: global, bundled: [], user: [profile]))
+        #expect(dispatcher.resolver.bindings == global.overlaid(with: profile.bindings))
+    }
+}
+
+@MainActor
+private final class SwitcherCatalogPerformer: GestureActionPerformer {
+    func perform(_ action: BoundAction) {}
+}
