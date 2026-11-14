@@ -16,7 +16,8 @@ final class RecordingFeedbackSurface: GestureFeedbackSurface {
     enum Call: Equatable {
         case beginStroke(GesturePoint)
         case setTrail([GesturePoint])
-        case setHUDText(String)
+        /// `hints` defaults to `[]`, so expectations without hints mean "no hint lines".
+        case setHUDText(String, hints: [String] = [])
         case hideTrail
         case hideHUD
     }
@@ -25,7 +26,7 @@ final class RecordingFeedbackSurface: GestureFeedbackSurface {
 
     func beginStroke(at origin: GesturePoint) { calls.append(.beginStroke(origin)) }
     func setTrail(_ points: [GesturePoint]) { calls.append(.setTrail(points)) }
-    func setHUDText(_ text: String) { calls.append(.setHUDText(text)) }
+    func setHUDText(_ text: String, hints: [String]) { calls.append(.setHUDText(text, hints: hints)) }
     func hideTrail() { calls.append(.hideTrail) }
     func hideHUD() { calls.append(.hideHUD) }
 }

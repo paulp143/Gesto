@@ -66,7 +66,8 @@ final class AppKitGestureFeedbackSurface: GestureFeedbackSurface {
         CATransaction.commit()
     }
 
-    func setHUDText(_ text: String) {
+    // Hint lines are drawn in a later slice; until then `hints` is accepted and ignored.
+    func setHUDText(_ text: String, hints: [String]) {
         guard hudVisibleFrame != .zero else { return }
         let panel = hudPanel ?? makeHUDPanel()
         guard let label = hudLabel else { return }

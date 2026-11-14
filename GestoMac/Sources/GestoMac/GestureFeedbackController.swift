@@ -7,8 +7,10 @@ protocol GestureFeedbackSurface: AnyObject {
     func beginStroke(at origin: GesturePoint)
     /// Redraws the trail. Implementations must not keep `points` (copy-on-write on the next append).
     func setTrail(_ points: [GesturePoint])
-    /// Shows the HUD with `text` at the bottom of the stroke's screen.
-    func setHUDText(_ text: String)
+    /// Shows the HUD at the bottom of the stroke's screen: `text` on top and below it up to
+    /// `GestureFeedbackController.maximumHints` hint lines (possible next gestures, issue #27).
+    /// `hints == []` shows `text` alone.
+    func setHUDText(_ text: String, hints: [String])
     func hideTrail()
     func hideHUD()
 }
@@ -19,12 +21,17 @@ protocol GestureFeedbackSurface: AnyObject {
 final class GestureFeedbackController: GestureFeedbackPresenter {
     static let lingerDuration: Duration = .milliseconds(600)
     static let overflowText = "Zu viele Richtungen"
+    /// Most hint lines shown below the arrows (issue #27).
+    static let maximumHints = 3
 
     private let surface: any GestureFeedbackSurface
     private let timer: any OneShotTimer
     /// Name shown after the arrows, `nil` for an unbound gesture. Called only when a direction is
     /// added and once at the end of a stroke, never per pointer event.
     private let label: @MainActor (Gesture) -> String?
+    /// Lines for the possible next gestures below the arrows (issue #27). Called only when a
+    /// direction is added, never per pointer event and not at the end of a stroke.
+    private let hints: @MainActor (Gesture) -> [String]
     private var trail: StrokeTrail
     /// Merged directions of the current stroke. Capacity is reserved once; cleared per stroke.
     private var directions: [Direction]
@@ -36,11 +43,13 @@ final class GestureFeedbackController: GestureFeedbackPresenter {
         surface: any GestureFeedbackSurface,
         timer: any OneShotTimer,
         trail: StrokeTrail = StrokeTrail(),
-        label: @escaping @MainActor (Gesture) -> String? = { _ in nil }
+        label: @escaping @MainActor (Gesture) -> String? = { _ in nil },
+        hints: @escaping @MainActor (Gesture) -> [String] = { _ in [] }
     ) {
         self.surface = surface
         self.timer = timer
         self.label = label
+        self.hints = hints
         self.trail = trail
         self.directions = []
         self.directions.reserveCapacity(8)
@@ -79,11 +88,12 @@ final class GestureFeedbackController: GestureFeedbackPresenter {
         if update.isOverflowed {
             if !isOverflowShown {
                 isOverflowShown = true
-                surface.setHUDText(Self.overflowText)
+                surface.setHUDText(Self.overflowText, hints: [])
             }
         } else if let direction = update.addedDirection {
             directions.append(direction)
-            surface.setHUDText(hudText(for: Gesture(directions)))
+            let gesture = Gesture(directions)
+            surface.setHUDText(hudText(for: gesture), hints: Array(hints(gesture).prefix(Self.maximumHints)))
         }
     }
 
@@ -94,7 +104,7 @@ final class GestureFeedbackController: GestureFeedbackPresenter {
         surface.hideTrail()
         switch end {
         case .recognized(let gesture):
-            surface.setHUDText(hudText(for: gesture))
+            surface.setHUDText(hudText(for: gesture), hints: [])
             timer.schedule(after: Self.lingerDuration) { [surface] in
                 surface.hideHUD()
             }
