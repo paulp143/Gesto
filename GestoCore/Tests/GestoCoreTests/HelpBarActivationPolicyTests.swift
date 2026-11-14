@@ -16,9 +16,10 @@ struct HelpBarActivationPolicyTests {
         #expect(decision(nil) == .show)
     }
 
-    @Test("activating Gesto itself hides the help bar")
+    @Test("activating Gesto itself hides the help bar regardless of case")
     func hidesWhenGestoItselfIsActivated() {
         #expect(decision(own) == .hide)
+        #expect(decision("COM.PAULP143.GESTO") == .hide)
     }
 
     @Test("a missing own identifier never hides for a nil activation")

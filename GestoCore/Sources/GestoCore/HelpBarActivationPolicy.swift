@@ -12,8 +12,8 @@ public enum HelpBarActivationDecision: Sendable, Equatable {
 /// activation, before any bindings are computed.
 public enum HelpBarActivationPolicy {
     /// `.ignore` if `showsOnActivation` is off or `status` is not `.running`; otherwise `.hide` if
-    /// `bundleIdentifier` equals `ownBundleIdentifier` (both non-nil, exact match, as both come from
-    /// the system); otherwise `.show` (also for a `nil` identifier: the globals apply there).
+    /// `bundleIdentifier` matches `ownBundleIdentifier` case-insensitively (both non-nil, matching
+    /// `ProfileCatalog`); otherwise `.show` (also for a `nil` identifier: the globals apply there).
     public static func decision(
         forActivatedBundleIdentifier bundleIdentifier: String?,
         ownBundleIdentifier: String?,
@@ -21,7 +21,10 @@ public enum HelpBarActivationPolicy {
         status: GestureInputStatus
     ) -> HelpBarActivationDecision {
         guard showsOnActivation, status == .running else { return .ignore }
-        if let bundleIdentifier, bundleIdentifier == ownBundleIdentifier { return .hide }
+        if let bundleIdentifier, let ownBundleIdentifier,
+           bundleIdentifier.caseInsensitiveCompare(ownBundleIdentifier) == .orderedSame {
+            return .hide
+        }
         return .show
     }
 }
