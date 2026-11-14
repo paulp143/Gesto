@@ -9,4 +9,6 @@ public enum GestureAction: String, Sendable, Codable, CaseIterable {
     case redo
     case closeWindow
     case openSettings
+    /// Opens the app menu at the pointer (issue #21). Handled by the input source, never by a performer.
+    case openAppMenu
 }

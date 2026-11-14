@@ -58,4 +58,131 @@ struct OverlayGeometryTests {
         let frame = OverlayGeometry.hudFrame(contentSize: CGSize(width: 201.4, height: 60.6), in: visible, bottomMargin: 24.3)
         #expect(frame == frame.integral)
     }
+
+    // MARK: - menuFrame
+
+    private let panel = CGSize(width: 482, height: 140)
+    private let visible = CGRect(x: 0, y: 80, width: 1000, height: 820)
+
+    @Test func menuFrameIsCenteredWhenItFits() {
+        let frame = OverlayGeometry.menuFrame(size: panel, centeredAt: CGPoint(x: 500, y: 400), in: visible)
+        #expect(frame == CGRect(x: 259, y: 330, width: 482, height: 140))
+    }
+
+    @Test func menuFrameIsClampedAtEveryEdge() {
+        let left = OverlayGeometry.menuFrame(size: panel, centeredAt: CGPoint(x: 10, y: 400), in: visible)
+        #expect(left.minX == visible.minX)
+        let right = OverlayGeometry.menuFrame(size: panel, centeredAt: CGPoint(x: 995, y: 400), in: visible)
+        #expect(right.maxX == visible.maxX)
+        let bottom = OverlayGeometry.menuFrame(size: panel, centeredAt: CGPoint(x: 500, y: 85), in: visible)
+        #expect(bottom.minY == visible.minY)
+        let top = OverlayGeometry.menuFrame(size: panel, centeredAt: CGPoint(x: 500, y: 895), in: visible)
+        #expect(top.maxY == visible.maxY)
+    }
+
+    @Test func menuFrameIsWholePoints() {
+        let frame = OverlayGeometry.menuFrame(size: panel, centeredAt: CGPoint(x: 500.4, y: 400.6), in: visible)
+        #expect(frame == frame.integral)
+    }
+
+    @Test func menuFrameStaysOnTheScreenAnchoredAtItsOriginWhenTooLarge() {
+        let small = CGRect(x: 100, y: 100, width: 300, height: 100)
+        let frame = OverlayGeometry.menuFrame(size: panel, centeredAt: CGPoint(x: 250, y: 150), in: small)
+        #expect(frame.minX == small.minX)
+        #expect(frame.minY == small.minY)
+    }
+
+    @Test func menuFrameKeepsASecondScreenToTheLeftIntact() {
+        let left = CGRect(x: -1920, y: 0, width: 1920, height: 1080)
+        let frame = OverlayGeometry.menuFrame(size: panel, centeredAt: CGPoint(x: -1900, y: 500), in: left)
+        #expect(frame.minX == -1920)
+        #expect(frame.maxX <= 0)
+    }
+
+    // MARK: - menuCenter
+
+    private let ringSize = CGSize(width: 224, height: 224)
+    private let primaryHeight: CGFloat = 1000
+    private func anchor(_ x: Double, _ y: Double) -> GesturePoint { GesturePoint(x: x, y: y, timestamp: 7) }
+
+    private func center(_ point: GesturePoint, screens: [CGRect], visible: [CGRect]) -> GesturePoint {
+        OverlayGeometry.menuCenter(
+            for: point, size: ringSize, primaryScreenHeight: primaryHeight, screenFrames: screens, visibleFrames: visible
+        )
+    }
+
+    private let screen = CGRect(x: 0, y: 0, width: 1600, height: 1000)
+    private let screenVisible = CGRect(x: 0, y: 0, width: 1600, height: 975)
+
+    @Test func menuCenterIsTheAnchorWhenTheRingFits() {
+        let result = center(anchor(800, 500), screens: [screen], visible: [screenVisible])
+        #expect(result == anchor(800, 500))
+    }
+
+    @Test func menuCenterIsClampedAtEveryEdge() {
+        // Left and right edge.
+        #expect(center(anchor(10, 500), screens: [screen], visible: [screenVisible]).x == 112)
+        #expect(center(anchor(1595, 500), screens: [screen], visible: [screenVisible]).x == 1600 - 112)
+        // Top of the screen (y small, y down): the visible frame ends at AppKit y 975.
+        #expect(center(anchor(800, 5), screens: [screen], visible: [screenVisible]).y == 25 + 112)
+        // Bottom edge.
+        #expect(center(anchor(800, 995), screens: [screen], visible: [screenVisible]).y == 1000 - 112)
+    }
+
+    @Test func menuCenterKeepsTheAnchorsTimestamp() {
+        #expect(center(anchor(10, 5), screens: [screen], visible: [screenVisible]).timestamp == 7)
+    }
+
+    @Test func menuCenterOnASecondScreenWithNegativeOrigin() {
+        let left = CGRect(x: -1920, y: 0, width: 1920, height: 1000)
+        let result = center(anchor(-1915, 500), screens: [screen, left], visible: [screenVisible, left])
+        #expect(result.x == -1920 + 112)
+        #expect(result.y == 500)
+    }
+
+    @Test func menuCenterWithoutScreensIsTheAnchor() {
+        #expect(center(anchor(3, 4), screens: [], visible: []) == anchor(3, 4))
+    }
+
+    // MARK: - menuCenter on stacked screens
+
+    /// Primary screen (AppKit y 0..1000) with a second screen above it (AppKit y 1000..2000).
+    private let stackedScreens = [CGRect(x: 0, y: 0, width: 1600, height: 1000), CGRect(x: 0, y: 1000, width: 1600, height: 1000)]
+
+    @Test func theFirstRowOfThePrimaryScreenStaysOnThePrimaryScreen() {
+        // CG y == 0 is the top row of the primary screen, not the screen above it.
+        let result = center(anchor(800, 0), screens: stackedScreens, visible: stackedScreens)
+        #expect(result.y == 112)
+    }
+
+    @Test func theLastRowOfTheScreenAboveStaysOnTheScreenAbove() {
+        // CG y == -1 is the bottom row of the upper screen (CG y -1000..0): it is clamped upwards, into that screen.
+        let result = center(anchor(800, -1), screens: stackedScreens, visible: stackedScreens)
+        #expect(result.y == -112)
+    }
+
+    @Test func aScreenBelowTheFirstRowBelongsToThatScreen() {
+        let below = [CGRect(x: 0, y: 0, width: 1600, height: 1000), CGRect(x: 0, y: -1000, width: 1600, height: 1000)]
+        // CG y == 1000 is the first row of the screen below the primary one.
+        let result = center(anchor(800, 1000), screens: below, visible: below)
+        #expect(result.y == 1000 + 112)
+    }
+
+    @Test func aFractionalAnchorGivesTheCentreOfTheFrameTheSurfaceDraws() {
+        let result = center(anchor(800.4, 500.6), screens: [screen], visible: [screenVisible])
+        let frame = OverlayGeometry.menuFrame(
+            size: ringSize,
+            centeredAt: OverlayGeometry.appKitPoint(anchor(800.4, 500.6), primaryScreenHeight: primaryHeight),
+            in: screenVisible
+        )
+        #expect(result.x == Double(frame.midX))
+        #expect(result.y == Double(primaryHeight - frame.midY))
+        // Idempotent: centring on the returned centre changes nothing.
+        #expect(center(result, screens: [screen], visible: [screenVisible]) == result)
+    }
+
+    @Test func anAnchorOutsideEveryScreenIsClampedToTheNearestOne() {
+        let result = center(anchor(5000, 500), screens: [screen], visible: [screenVisible])
+        #expect(result.x == 1600 - 112)
+    }
 }

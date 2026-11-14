@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import GestoCore
 
@@ -72,6 +73,8 @@ func makeTestSettingsDependencies() -> SettingsDependencies {
         settings: SettingsModel(store: SettingsStore(storage: InMemorySettingsStorage())),
         launchAtLogin: LaunchAtLoginModel(service: FakeLoginItemService()),
         actionMap: .globalDefaults,
-        openAccessibilitySettings: {}
+        openAccessibilitySettings: {},
+        launcherIcons: LauncherIconCache(loadIcon: { _ in nil }, fallbackIcon: { NSImage() }),
+        applicationPicker: FakeApplicationPicker()
     )
 }

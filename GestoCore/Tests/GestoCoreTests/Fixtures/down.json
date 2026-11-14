@@ -2,6 +2,7 @@
   "expected" : [
     "down"
   ],
+  "expectedAction" : "openAppMenu",
   "name" : "down",
   "points" : [
     {

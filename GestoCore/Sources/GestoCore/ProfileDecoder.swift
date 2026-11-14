@@ -71,12 +71,6 @@ public enum ProfileDecoder {
         case rejected(ProfileLoadError.Reason)
     }
 
-    /// A value or the reason it is invalid. Not `Result`, because the reason is not an `Error`.
-    private enum Checked<Value> {
-        case value(Value)
-        case failure(ProfileLoadError.Reason)
-    }
-
     /// Checks one entry in schema order and stops at the first problem.
     private static func decodeEntry(_ entry: JSONValue, maximumDirections: Int) -> EntryResult {
         guard case .object(let fields) = entry else {
@@ -136,18 +130,9 @@ public enum ProfileDecoder {
 
     /// Builds a validated custom action, or `nil` if any field is invalid.
     private static func customAction(title rawTitle: String, shortcut: [String: JSONValue]) -> CustomAction? {
-        guard case .string(let keyString)? = shortcut["key"], keyString.count == 1,
-              let key = keyString.first, KeyCombination.isSupportedKey(key),
-              case .array(let items)? = shortcut["modifiers"] else {
-            return nil
-        }
-        var modifiers = ShortcutModifiers()
-        for item in items {
-            guard case .string(let name) = item, let modifier = ShortcutModifiers.named(name) else { return nil }
-            modifiers.insert(modifier)
-        }
+        guard case .value(let keys) = ShortcutFieldDecoder.decode(.object(shortcut)) else { return nil }
         let title = rawTitle.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !title.isEmpty, let keys = KeyCombination(key: key, modifiers: modifiers) else { return nil }
+        guard !title.isEmpty else { return nil }
         return CustomAction(title: title, keys: keys)
     }
 
@@ -176,62 +161,13 @@ public enum ProfileDecoder {
     }
 
     private static func shortcutFieldError(_ fields: [String: JSONValue]) -> ProfileLoadError.Reason {
-        guard case .object(let shortcut)? = fields["shortcut"] else {
-            return .wrongType(field: "shortcut", expected: "an object")
-        }
-        guard let keyValue = shortcut["key"] else { return .missingField("shortcut.key") }
-        guard case .string(let keyString) = keyValue else {
-            return .wrongType(field: "shortcut.key", expected: "a string")
-        }
-        guard keyString.count == 1, let key = keyString.first, KeyCombination.isSupportedKey(key) else {
-            return .unsupportedKey(keyString)
-        }
-        guard let modifiersValue = shortcut["modifiers"] else { return .missingField("shortcut.modifiers") }
-        let wrongModifiers = ProfileLoadError.Reason.wrongType(
-            field: "shortcut.modifiers",
-            expected: "an array of modifier names"
-        )
-        guard case .array(let items) = modifiersValue else { return wrongModifiers }
-        var modifiers = ShortcutModifiers()
-        for item in items {
-            guard case .string(let name) = item else { return wrongModifiers }
-            guard let modifier = ShortcutModifiers.named(name) else { return .unknownModifier(name) }
-            modifiers.insert(modifier)
-        }
-        guard KeyCombination(key: key, modifiers: modifiers) != nil else { return .missingCommandModifier }
+        if case .failure(let reason) = ShortcutFieldDecoder.decode(fields["shortcut"]) { return reason }
         // Every other shortcut field is valid here, so only the title can still be wrong.
         switch fields["title"] {
         case nil, .string(_)?:
             return .missingTitle
         default:
             return .wrongType(field: "title", expected: "a string")
-        }
-    }
-}
-
-/// Untyped JSON tree, decoded with `JSONDecoder`. Private to this file.
-private enum JSONValue: Decodable {
-    case null
-    case bool(Bool)
-    case number(Double)
-    case string(String)
-    case array([JSONValue])
-    case object([String: JSONValue])
-
-    init(from decoder: any Decoder) throws {
-        let container = try decoder.singleValueContainer()
-        if container.decodeNil() {
-            self = .null
-        } else if let value = try? container.decode(Bool.self) {
-            self = .bool(value)
-        } else if let value = try? container.decode(Double.self) {
-            self = .number(value)
-        } else if let value = try? container.decode(String.self) {
-            self = .string(value)
-        } else if let value = try? container.decode([JSONValue].self) {
-            self = .array(value)
-        } else {
-            self = .object(try container.decode([String: JSONValue].self))
         }
     }
 }

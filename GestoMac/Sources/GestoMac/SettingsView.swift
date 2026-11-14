@@ -10,6 +10,10 @@ struct SettingsDependencies {
     /// Bindings shown in the gestures tab; the same map drives the hot path.
     let actionMap: ActionMap
     let openAccessibilitySettings: @MainActor () -> Void
+    /// Icons of the app menu tab. Shared with the menu panel, so both show the same images.
+    let launcherIcons: LauncherIconCache
+    /// Asks the user for an app in the app menu tab.
+    let applicationPicker: any ApplicationPicker
 }
 
 /// Root of the settings window: one tab per `SettingsTab`.
@@ -45,7 +49,7 @@ struct SettingsView: View {
             }
     }
 
-    /// Plug-in point for the panes: #50 (general), #51 (permissions) and #52/#53/#56 (gestures).
+    /// Plug-in point for the panes: #50 (general), #51 (permissions), #52/#53/#56 (gestures) and #24 (app menu).
     @ViewBuilder
     private func pane(for tab: SettingsTab) -> some View {
         switch tab {
@@ -53,6 +57,12 @@ struct SettingsView: View {
             GeneralSettingsPane(settings: dependencies.settings, launchAtLogin: dependencies.launchAtLogin)
         case .gestures:
             GesturesSettingsPane(settings: dependencies.settings, actionMap: dependencies.actionMap)
+        case .appMenu:
+            AppMenuSettingsPane(
+                settings: dependencies.settings,
+                icons: dependencies.launcherIcons,
+                picker: dependencies.applicationPicker
+            )
         case .permissions:
             PermissionsSettingsPane(
                 status: dependencies.status,

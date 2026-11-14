@@ -37,12 +37,17 @@ struct ActionShortcutTests {
         #expect(back.characters == Array("[ö".utf16))
     }
 
-    @Test func everyActionHasAShortcut() {
-        #expect(GestureAction.allCases.allSatisfy { ActionShortcut.shortcut(for: $0) != nil })
+    @Test func everyActionExceptTheMenuHasAShortcut() {
+        let withShortcut = GestureAction.allCases.filter { $0 != .openAppMenu }
+        #expect(withShortcut.allSatisfy { ActionShortcut.shortcut(for: $0) != nil })
+    }
+
+    @Test func openAppMenuHasNoShortcut() {
+        #expect(ActionShortcut.shortcut(for: .openAppMenu) == nil)
     }
 
     @Test func everyGlobalDefaultBindingHasAShortcut() {
-        let actions = ActionMap.globalDefaults.bindings.values
+        let actions = ActionMap.globalDefaults.bindings.values.filter { $0 != .openAppMenu }
         #expect(!actions.isEmpty)
         #expect(actions.allSatisfy { ActionShortcut.shortcut(for: $0) != nil })
     }
@@ -50,8 +55,8 @@ struct ActionShortcutTests {
     @Test func noShortcutUsesOptionControlOrFn() {
         let forbidden: CGEventFlags = [.maskAlternate, .maskControl, .maskSecondaryFn]
         for action in GestureAction.allCases {
-            let shortcut = ActionShortcut.shortcut(for: action)
-            #expect(shortcut?.modifiers.isDisjoint(with: forbidden) == true, "\(action)")
+            guard let shortcut = ActionShortcut.shortcut(for: action) else { continue }
+            #expect(shortcut.modifiers.isDisjoint(with: forbidden), "\(action)")
         }
     }
 

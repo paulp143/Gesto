@@ -6,23 +6,23 @@
 
 System-wide mouse gestures for macOS. Draw a gesture with your mouse and trigger an action in any app, without the keyboard.
 
-> **Status:** Early development. The core and a first macOS app work: you can draw gestures with the right mouse button and trigger the global core actions. App profiles for VS Code and Finder ship with the app; the app menu and the help bar are not built yet.
+> **Status:** Early development. The core and a first macOS app work: you can draw gestures with the right mouse button and trigger the global core actions. App profiles for VS Code and Finder ship with the app, and so does an app menu that launches your favorite apps (↓); the help bar is not built yet.
 
 ## Features
 
 Available now:
 
 - Four-direction gesture recognition with fixed angle sectors and a minimum stroke length
-- Global core actions: back, forward, undo, redo, close window, open settings (each can be switched off individually)
+- Global core actions: back, forward, undo, redo, close window, open settings, open app menu (each can be switched off individually)
+- App menu: ↓ opens a ring of up to eight app icons at the pointer; click an icon to start or activate that app. You choose the apps in the settings (see below)
 - Live feedback while drawing: a trail follows the pointer, and a small HUD at the bottom of the screen shows the recognized directions as arrows plus the bound action
-- Menu-bar app with a settings window (General, Gestures, Permissions), launch at login, and a pause switch
+- Menu-bar app with a settings window (General, Gestures, App menu, Permissions), launch at login, and a pause switch
 - Shortcuts resolved for the current keyboard layout (e.g. German QWERTZ)
 - App profiles as JSON files: the profile of the frontmost app adds or overrides gestures (VS Code and Finder so far, see below)
 - Low resource usage as a top priority
 
 Planned:
 
-- App menu with 8 customizable slots (8 directions)
 - Shortcut help bar when Gesto is activated
 
 See [`gesto_features.md`](gesto_features.md) (German) for the full scope and the planned order of work.
@@ -80,7 +80,7 @@ xcodebuild -project Gesto.xcodeproj -scheme Gesto -configuration Debug \
 
 ## Gesture recognition
 
-`GestoCore` turns a stroke of mouse points into a sequence of the directions ↑ ↓ ← → and resolves it to an abstract action (`back`, `forward`, `undo`, `redo`, `closeWindow`, `openSettings`). Recognition happens when the stroke ends.
+`GestoCore` turns a stroke of mouse points into a sequence of the directions ↑ ↓ ← → and resolves it to an abstract action (`back`, `forward`, `undo`, `redo`, `closeWindow`, `openSettings`, `openAppMenu`). Recognition happens when the stroke ends.
 
 Coordinates use the screen convention: origin top-left, `y` grows downward.
 
@@ -96,7 +96,7 @@ Non-finite parameter values fall back to the defaults.
 
 If macOS disables the event tap during a stroke (timeout or secure input), or a mouse-up gets lost, the stroke is discarded and triggers no action. The next right-button press starts a new stroke.
 
-Default bindings (`ActionMap.globalDefaults`) and the shortcuts GestoMac sends to the frontmost app: ← back (⌘[), → forward (⌘]), ↑← undo (⌘Z), ↑→ redo (⌘⇧Z), ↓→ close window (⌘W), ↑↓ open settings (⌘,). Unbound gestures do nothing.
+Default bindings (`ActionMap.globalDefaults`) and the shortcuts GestoMac sends to the frontmost app: ← back (⌘[), → forward (⌘]), ↑← undo (⌘Z), ↑→ redo (⌘⇧Z), ↓→ close window (⌘W), ↑↓ open settings (⌘,), ↓ open the app menu (no shortcut, see "App menu"). Unbound gestures do nothing.
 
 **Side effects of ← and →:** they send ⌘[ and ⌘] to the frontmost app, also where these shortcuts edit instead of navigating: in Xcode and many other text editors they indent or outdent the current line. A slightly sloppy right or left drag is enough to trigger them. Undo (↑←) reverts it. Both can be switched off individually in the settings ("Vorwärts" and "Zurück"), and profiles can override them (VS Code does).
 
@@ -131,7 +131,7 @@ A profile is one JSON file per app in `Profiles/`. When an app becomes active, G
 
 - **Matching:** by bundle identifier, case-insensitive.
 - **Overlay:** a profile entry replaces only its own gesture. All other global gestures keep working.
-- **Actions:** either a known action name (`back`, `forward`, `undo`, `redo`, `closeWindow`, `openSettings`) or a custom shortcut with a title. Custom shortcuts need a key from `a–z`, `0–9` or one of `- = [ ] \ ; ' , . /` or a backtick (`` ` ``), plus `command` or `control` as a modifier.
+- **Actions:** either a known action name (`back`, `forward`, `undo`, `redo`, `closeWindow`, `openSettings`, `openAppMenu`) or a custom shortcut with a title. Custom shortcuts need a key from `a–z`, `0–9` or one of `- = [ ] \ ; ' , . /` or a backtick (`` ` ``), plus `command` or `control` as a modifier.
 - **Errors:** a broken entry is skipped, a broken file is ignored. Both are logged under the category `profile` in Console.app (subsystem `com.paulp143.gesto`). The app keeps running.
 - **Duplicates:** if two files name the same bundle identifier, the first file in name order wins.
 
@@ -200,6 +200,23 @@ No setup is needed: all three are Finder's default shortcuts. The gestures act o
 - **Move (cut and paste):** Finder has no cut for files, so moving takes two gestures. Select the items and draw ←↓ (Copy), then open the target folder and draw →↓ (Move Item Here). Gesto keeps no state between the two gestures and never pastes on its own. Finder removes the items from their old place only as part of the move. If the clipboard holds no Finder items or the move fails, nothing happens and the originals stay where they were. Gesto deletes nothing. If an item with the same name exists in the target, Finder asks before replacing it. ↑← (Undo, ⌘Z) undoes the move in Finder. Gesto adds no confirmation of its own here, because Finder asks on name conflicts, undo is available and Gesto keeps no state.
 - Mix-ups are harmless: →↓ is the mirror image of ↓→ (close window), ↓↑ of ↑↓ (Finder settings).
 - Open and save dialogs in other apps belong to those apps and keep their gestures. The Gestures tab in the settings lists only the global gestures.
+
+## App menu
+
+Draw **↓** (down) to open the menu at the pointer. It shows up to eight app icons on a ring, one per direction (↑ ↗ → ↘ ↓ ↙ ← ↖). The icon under the pointer grows by 30 %. **Click an icon** with the left mouse button to start that app, or to bring it to the front if it is already running. Clicking an empty slot, the middle of the ring or anywhere outside it only closes the menu.
+
+The menu also closes when you press **Escape**, click with another mouse button (including a right-click), or switch to another app. Escape and the closing click are swallowed while the menu is open, so the app below never sees them. Escape together with ⌘, ⌥ or ⌃ (for example ⌥⌘⎋, Force Quit) always passes through. Near a screen edge the ring is moved so that it stays fully on screen.
+
+### Choosing the apps
+
+Open the settings (Gesto menu-bar icon) and go to the **App-Menü** tab. Every direction has a row with a button to choose an app (a file dialog for `.app` bundles) and a button to remove it. The choice is stored right away. With no app chosen, ↓ does not open a menu. The switch "App-Menü öffnen" in the Gestures tab turns the menu off completely, and a profile can bind ↓ to something else.
+
+- Gesto stores only the bundle identifier and the name of each app, in its settings on your Mac. It resolves the app by its bundle identifier when you click, so an app that was moved or updated still starts.
+- An app that is no longer installed is shown dimmed ("nicht gefunden"). Clicking it logs a warning and plays the system beep.
+- The icons are loaded when you change the apps and when Gesto starts, never while you move the mouse. While the menu is open, Gesto also receives pointer moves for the hover enlargement (one cheap hit-test per move, redrawn only when the icon under the pointer changes). When the menu is closed Gesto sees no mouse movement at all.
+- Problems are reported in the log, with bundle identifiers marked private. To read them: `log show --predicate 'subsystem == "com.paulp143.gesto" AND category == "menu"' --last 5m`.
+
+Clicks are matched against the same ring geometry (`AppMenuRing` in `GestoCore`) that the panel draws, and the eight sectors come from `MenuDirectionClassifier`: 45° each, clicks closer than 28 pt to the centre or farther than 112 pt hit nothing.
 
 ## Permissions
 
