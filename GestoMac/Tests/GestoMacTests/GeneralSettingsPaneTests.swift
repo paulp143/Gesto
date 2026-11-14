@@ -11,4 +11,9 @@ struct GeneralSettingsPaneTests {
     func durationTextUsesPluralOtherwise(seconds: Int) {
         #expect(GeneralSettingsPane.durationText(seconds: seconds) == "Hilfeleiste: \(seconds) Sekunden")
     }
+
+    @Test("activation toggle title is German")
+    func activationToggleTitleIsGerman() {
+        #expect(GeneralSettingsPane.helpBarOnActivationTitle == "Hilfeleiste beim App-Wechsel zeigen")
+    }
 }

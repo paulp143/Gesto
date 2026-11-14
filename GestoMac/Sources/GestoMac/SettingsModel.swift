@@ -35,6 +35,13 @@ final class SettingsModel {
         set { store.update { $0.setHelpBarDuration(seconds: newValue) } }
     }
 
+    /// Binding target for "Hilfeleiste beim App-Wechsel zeigen" (issue #29). Writing persists; the
+    /// app delegate reads the value on every app activation.
+    var showsHelpBarOnActivation: Bool {
+        get { settings.showsHelpBarOnActivation }
+        set { store.update { $0.showsHelpBarOnActivation = newValue } }
+    }
+
     /// Whether `action` may fire (issue #53). Reads the mirror, so SwiftUI tracks it.
     func isActionEnabled(_ action: GestureAction) -> Bool {
         settings.isActionEnabled(action)
