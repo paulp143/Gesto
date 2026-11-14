@@ -12,6 +12,7 @@ struct GestoSettingsTests {
     func defaultsAreDocumented() {
         #expect(GestoSettings.default.gesturesEnabled == true)
         #expect(GestoSettings.default.disabledActions.isEmpty)
+        #expect(GestoSettings.default.helpBarDurationSeconds == 4)
         #expect(GestoSettings() == .default)
     }
 
@@ -29,7 +30,7 @@ struct GestoSettingsTests {
     @Test("encoded JSON is stable")
     func encodedJSONIsStable() throws {
         let json = String(decoding: try GestoSettings.default.encodedData(), as: UTF8.self)
-        #expect(json == #"{"disabledActions":[],"gesturesEnabled":true,"launcherApps":{},"systemFunctionGestures":{}}"#)
+        #expect(json == #"{"disabledActions":[],"gesturesEnabled":true,"helpBarDurationSeconds":4,"launcherApps":{},"systemFunctionGestures":{}}"#)
     }
 
     @Test("invalid data gives defaults", arguments: ["", "not json", "[]", "null", "42", "{"])
@@ -86,7 +87,7 @@ struct GestoSettingsTests {
     func disabledActionsEncodeSorted() throws {
         let settings = GestoSettings(disabledActions: [.undo, .closeWindow, .back])
         let json = String(decoding: try settings.encodedData(), as: UTF8.self)
-        #expect(json == #"{"disabledActions":["back","closeWindow","undo"],"gesturesEnabled":true,"launcherApps":{},"systemFunctionGestures":{}}"#)
+        #expect(json == #"{"disabledActions":["back","closeWindow","undo"],"gesturesEnabled":true,"helpBarDurationSeconds":4,"launcherApps":{},"systemFunctionGestures":{}}"#)
     }
 
     @Test("stored data from before forward keeps forward on")
@@ -100,7 +101,7 @@ struct GestoSettingsTests {
     func forwardRoundTrips() throws {
         let settings = GestoSettings(disabledActions: [.forward, .back])
         let data = try settings.encodedData()
-        #expect(String(decoding: data, as: UTF8.self) == #"{"disabledActions":["back","forward"],"gesturesEnabled":true,"launcherApps":{},"systemFunctionGestures":{}}"#)
+        #expect(String(decoding: data, as: UTF8.self) == #"{"disabledActions":["back","forward"],"gesturesEnabled":true,"helpBarDurationSeconds":4,"launcherApps":{},"systemFunctionGestures":{}}"#)
         #expect(GestoSettings.decoded(from: data) == settings)
     }
 
@@ -131,7 +132,7 @@ struct GestoSettingsTests {
         let settings = decode(#"{"disabledActions":["undo","undo"]}"#)
         #expect(settings.disabledActions == [.undo])
         let json = String(decoding: try settings.encodedData(), as: UTF8.self)
-        #expect(json == #"{"disabledActions":["undo"],"gesturesEnabled":true,"launcherApps":{},"systemFunctionGestures":{}}"#)
+        #expect(json == #"{"disabledActions":["undo"],"gesturesEnabled":true,"helpBarDurationSeconds":4,"launcherApps":{},"systemFunctionGestures":{}}"#)
     }
 
     @Test("mistyped disabledActions takes the default and keeps siblings", arguments: [#""undo""#, "3", "{}", "null", "true"])
@@ -146,7 +147,7 @@ struct GestoSettingsTests {
         var settings = decode(#"{"disabledActions":["teleport"]}"#)
         settings.setAction(.redo, enabled: false)
         let json = String(decoding: try settings.encodedData(), as: UTF8.self)
-        #expect(json == #"{"disabledActions":["redo"],"gesturesEnabled":true,"launcherApps":{},"systemFunctionGestures":{}}"#)
+        #expect(json == #"{"disabledActions":["redo"],"gesturesEnabled":true,"helpBarDurationSeconds":4,"launcherApps":{},"systemFunctionGestures":{}}"#)
     }
 
     @Test("every action is enabled by default", arguments: GestureAction.allCases)
@@ -202,7 +203,7 @@ struct GestoSettingsTests {
         settings.setLauncherApp(try app("com.b", "B"), for: .right)
         settings.setLauncherApp(try app("com.a", "A"), for: .up)
         let json = String(decoding: try settings.encodedData(), as: UTF8.self)
-        #expect(json == #"{"disabledActions":[],"gesturesEnabled":true,"launcherApps":{"right":{"bundleIdentifier":"com.b","name":"B"},"up":{"bundleIdentifier":"com.a","name":"A"}},"systemFunctionGestures":{}}"#)
+        #expect(json == #"{"disabledActions":[],"gesturesEnabled":true,"helpBarDurationSeconds":4,"launcherApps":{"right":{"bundleIdentifier":"com.b","name":"B"},"up":{"bundleIdentifier":"com.a","name":"A"}},"systemFunctionGestures":{}}"#)
     }
 
     @Test("mistyped launcherApps takes the default and keeps siblings", arguments: ["[]", #""x""#, "3", "null", "true"])
@@ -310,5 +311,46 @@ struct GestoSettingsTests {
         let settings = GestoSettings.decoded(from: Data(#"{"gesturesEnabled":false,"systemFunctionGestures":\#(value)}"#.utf8))
         #expect(settings.systemFunctionGestures.isEmpty)
         #expect(!settings.gesturesEnabled)
+    }
+
+    // MARK: - Help bar duration (issue #28)
+
+    @Test("help bar duration round-trips")
+    func helpBarDurationRoundTrips() throws {
+        let settings = GestoSettings(helpBarDurationSeconds: 9)
+        #expect(GestoSettings.decoded(from: try settings.encodedData()) == settings)
+    }
+
+    @Test("out-of-range help bar duration is clamped on decode", arguments: [(0, 1), (-3, 1), (16, 15), (1000, 15)])
+    func outOfRangeHelpBarDurationIsClampedOnDecode(_ stored: Int, _ expected: Int) {
+        let settings = decode(#"{"helpBarDurationSeconds":\#(stored)}"#)
+        #expect(settings.helpBarDurationSeconds == expected)
+    }
+
+    @Test("mistyped help bar duration takes the default and keeps siblings", arguments: [#""4""#, "4.5", "null", "true", "[]"])
+    func mistypedHelpBarDurationTakesDefault(_ value: String) {
+        let settings = decode(#"{"gesturesEnabled":false,"helpBarDurationSeconds":\#(value)}"#)
+        #expect(settings.helpBarDurationSeconds == 4)
+        #expect(!settings.gesturesEnabled)
+    }
+
+    @Test("stored data without help bar duration keeps the other fields")
+    func storedDataWithoutHelpBarDurationKeepsOtherFields() {
+        let settings = decode(#"{"gesturesEnabled":false}"#)
+        #expect(settings.helpBarDurationSeconds == 4)
+        #expect(!settings.gesturesEnabled)
+    }
+
+    @Test("setHelpBarDuration clamps", arguments: [(0, 1), (20, 15), (7, 7)])
+    func setHelpBarDurationClamps(_ seconds: Int, _ expected: Int) {
+        var settings = GestoSettings()
+        settings.setHelpBarDuration(seconds: seconds)
+        #expect(settings.helpBarDurationSeconds == expected)
+    }
+
+    @Test("init clamps help bar duration")
+    func initClampsHelpBarDuration() {
+        let settings = GestoSettings(helpBarDurationSeconds: 99)
+        #expect(settings.helpBarDurationSeconds == 15)
     }
 }
