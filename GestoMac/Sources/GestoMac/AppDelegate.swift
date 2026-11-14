@@ -50,6 +50,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let gestureCapture = GestureCaptureController()
     /// App menu panel. Its window is created when the menu opens for the first time.
     private lazy var menuPanel = AppMenuPanelController(surface: AppKitAppMenuPanelSurface(icons: launcherIcons))
+    /// Help bar at the bottom of the screen (issue #28). Its window is created on the first show;
+    /// while hidden it has no timer and no event tap.
+    private lazy var helpBar = HelpBarController(
+        surface: AppKitHelpBarSurface(),
+        timer: TaskOneShotTimer(),
+        mouseDownMonitor: SystemMouseDownMonitor()
+    )
     /// Starts or activates the app the user clicked in the menu.
     private let appLauncher = WorkspaceAppLauncher()
     /// The apps the menu and the icon cache currently use, to react only to real changes.
@@ -91,6 +98,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .map(ActionPresentation.hintText(for:))
     }
 
+    /// Shows the effective gestures of `bundleIdentifier` in the help bar. Entry point for #29.
+    /// Does nothing while gestures are not running, a stroke is visible or the app menu is open.
+    func showHelpBar(for bundleIdentifier: String?) {
+        guard statusModel.status == .running,
+              !gestureFeedback.isStrokeVisible,
+              eventTap?.isMenuOpen != true,
+              let catalog = profileSwitcher?.catalog else { return }
+        let settings = settingsModel.settings
+        helpBar.displayDuration = .seconds(settings.helpBarDurationSeconds)
+        helpBar.show(catalog.helpBarBindings(
+            forBundleIdentifier: bundleIdentifier,
+            disabledActions: settings.disabledActions,
+            limit: HelpBarController.maximumEntries
+        ).map(ActionPresentation.hintText(for:)))
+    }
+
+    /// Manual trigger (Debug status menu): on the next main-actor turn, after the menu closed,
+    /// for the frontmost app.
+    func showHelpBarForFrontmostApp() {
+        Task { @MainActor [weak self] in
+            self?.showHelpBar(for: NSWorkspace.shared.frontmostApplication?.bundleIdentifier)
+        }
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Shortcuts for gestures, media keys and Mission Control for the system functions (issue #25).
         let performer = RoutingActionPerformer(
@@ -121,6 +152,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 // Deferred: LaunchServices never runs inside the event-tap callback.
                 Task { @MainActor in launcher.launch(app) }
             },
+            // Any right-button press (gesture, capture, app menu, context menu) closes the help bar.
+            onTriggerPress: { [weak self] in self?.helpBar.hide() },
             onGesture: { gesture in
                 // Unknown and disabled gestures produce no output (issue #53). Only symbols and
                 // action names are logged, never coordinates.
@@ -137,6 +170,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let controller = GestureInputController(source: source, permission: permission)
         controller.onStatusChange = { [weak self] status in
             self?.statusModel.status = status
+            if status != .running { self?.helpBar.hide() }
             Self.logger.info("Gesture input status: \(String(describing: status), privacy: .public)")
         }
         controller.onPermissionChange = { [weak self] granted in
