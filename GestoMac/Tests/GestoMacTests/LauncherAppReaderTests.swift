@@ -42,3 +42,20 @@ struct LauncherAppReaderTests {
         #expect(LauncherAppReader.launcherApp(atBundleURL: URL(fileURLWithPath: "/nonexistent/X.app")) == nil)
     }
 }
+
+@Suite("Installed app lookup and picker message")
+struct InstalledAppAndPickerMessageTests {
+    @Test func findsAnInstalledAppByIdentifier() {
+        #expect(LauncherAppReader.installedApp(bundleIdentifier: "com.apple.finder")?.name == "Finder")
+    }
+
+    @Test func unknownIdentifierGivesNil() {
+        #expect(LauncherAppReader.installedApp(bundleIdentifier: "com.example.gesto-does-not-exist") == nil)
+    }
+
+    @MainActor
+    @Test func pickerKeepsItsMessage() {
+        #expect(OpenPanelApplicationPicker(message: "Test message").message == "Test message")
+        #expect(OpenPanelApplicationPicker().message == "App für das App-Menü auswählen")
+    }
+}

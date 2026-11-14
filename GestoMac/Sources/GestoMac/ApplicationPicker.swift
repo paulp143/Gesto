@@ -19,6 +19,15 @@ protocol ApplicationPicker: AnyObject {
 
 /// Reads the bundle identifier and display name of an app bundle.
 enum LauncherAppReader {
+    /// The installed app for `bundleIdentifier` via NSWorkspace, or `nil` if none is installed.
+    /// Used for the names of bundled profiles, once at startup (issue #73).
+    static func installedApp(bundleIdentifier: String) -> LauncherApp? {
+        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleIdentifier) else {
+            return nil
+        }
+        return launcherApp(atBundleURL: url)
+    }
+
     /// `nil` if `url` is not a bundle or has no valid bundle identifier. The name is the file
     /// name without `.app`, like the Finder shows it.
     static func launcherApp(atBundleURL url: URL) -> LauncherApp? {
@@ -32,6 +41,13 @@ enum LauncherAppReader {
 /// macOS implementation: the standard open panel, limited to applications.
 @MainActor
 final class OpenPanelApplicationPicker: ApplicationPicker {
+    /// Shown at the top of the open panel, e.g. for the app menu or an app profile (issue #73).
+    let message: String
+
+    init(message: String = "App für das App-Menü auswählen") {
+        self.message = message
+    }
+
     func pickApplication(completion: @escaping @MainActor (ApplicationPickResult) -> Void) {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.application]
@@ -40,7 +56,7 @@ final class OpenPanelApplicationPicker: ApplicationPicker {
         panel.allowsMultipleSelection = false
         panel.directoryURL = URL(fileURLWithPath: "/Applications", isDirectory: true)
         panel.prompt = "Auswählen"
-        panel.message = "App für das App-Menü auswählen"
+        panel.message = message
         panel.begin { response in
             guard response == .OK, let url = panel.url else {
                 completion(.cancelled)
