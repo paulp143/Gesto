@@ -13,6 +13,6 @@ Branch `feat/25-system-functions` (neu von `origin/feat/21-app-menu`), PR nach `
 - [x] Task S9: `GestureCaptureController`
 - [x] Task S10: Einstellungsmodell (`SystemFunctionSettingsModel`)
 - [x] Task S11: Section in den Gesten-Tab einbauen
-- [ ] Task S12: `AppDelegate` verdrahten
+- [x] Task S12: `AppDelegate` verdrahten
 - [ ] Task S13: Dokumentation (README, gesto_features.md, #25 aktualisieren)
 - [ ] Manuell am signierten Build: Checkliste im Abschnitt „Risiken“ von `tasks/plan.md` (Nutzer)

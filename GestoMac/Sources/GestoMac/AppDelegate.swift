@@ -53,6 +53,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let appLauncher = WorkspaceAppLauncher()
     /// The apps the menu and the icon cache currently use, to react only to real changes.
     private var appliedLauncherApps = MenuSlots<LauncherApp>.empty
+    /// The system function gestures the profile switcher currently uses, to react only to real changes.
+    private var appliedSystemFunctionGestures: [SystemFunction: Gesture] = [:]
     private var eventTap: MacGestureEventTap?
     private var inputController: GestureInputController?
     private var actionDispatcher: GestureActionDispatcher?
@@ -65,6 +67,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Name of the action for the bottom HUD, with a note if its switch is off. `nil` if unbound.
     private func feedbackLabel(for gesture: Gesture) -> String? {
+        // While the settings wait for a gesture to record, the HUD names the recording, not an action.
+        if gestureCapture.isCapturing { return GestureCaptureController.hudLabel }
         guard let resolution = actionDispatcher?.resolver.resolve(gesture) else { return nil }
         switch resolution {
         case .unbound:
@@ -77,10 +81,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        let shortcutPerformer = MacShortcutActionPerformer()
+        // Shortcuts for gestures, media keys and Mission Control for the system functions (issue #25).
+        let performer = RoutingActionPerformer(
+            shortcuts: MacShortcutActionPerformer(),
+            systemFunctions: MacSystemFunctionPerformer()
+        )
         let dispatcher = GestureActionDispatcher(
             resolver: ActionResolver(map: actionMap),
-            performer: shortcutPerformer
+            performer: performer
         )
         dispatcher.apply(settingsModel.settings)
         actionDispatcher = dispatcher
@@ -110,6 +118,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         )
         eventTap = source
+        gestureCapture.attach(source)
         #if DEBUG
         strokeRecording.attach(source)
         #endif
@@ -126,6 +135,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // While the settings window is open Gesto therefore behaves like a normal app.
         settingsWindow.onWindowPresenceChange = { [weak self] isOpen in
             self?.setRegularAppPresence(isOpen)
+            // A recording that waits for its stroke ends with the window.
+            if !isOpen { self?.gestureCapture.cancelCapture() }
         }
         // Restore pause before the first refresh, so a paused launch never installs the tap.
         controller.isEnabled = settingsModel.gesturesEnabled
@@ -133,6 +144,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.inputController?.isEnabled = settings.gesturesEnabled
             self?.actionDispatcher?.apply(settings)
             self?.applyLauncherApps(settings.launcherApps)
+            self?.applySystemFunctionGestures(settings.systemFunctionGestures)
         }
         inputController = controller
         // Fallback for a missed or lagging permission notification: re-check when the user opens
@@ -172,6 +184,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         eventTap?.setLauncherApps(apps)
     }
 
+    /// The global bindings: the defaults plus the user's system function gestures (issue #25).
+    private func globalBindings(systemFunctions: [SystemFunction: Gesture]) -> ActionBindings {
+        ActionBindings.global(defaults: actionMap, systemFunctions: systemFunctions)
+    }
+
+    /// Hands changed system function gestures to the profile switcher, which overlays every profile
+    /// on the new global bindings. Settings changes only, never per event.
+    private func applySystemFunctionGestures(_ gestures: [SystemFunction: Gesture]) {
+        guard gestures != appliedSystemFunctionGestures else { return }
+        appliedSystemFunctionGestures = gestures
+        profileSwitcher?.replaceGlobalBindings(globalBindings(systemFunctions: gestures))
+    }
+
     /// Loads the bundled profiles once, reports every problem, selects the profile of the
     /// frontmost app and follows app activations (issues #11, #12).
     private func startProfiles(dispatcher: GestureActionDispatcher) {
@@ -180,7 +205,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Self.profileLogger.error("\(error.description, privacy: .public)")
         }
         Self.profileLogger.info("Loaded \(result.catalog.profiles.count, privacy: .public) profiles")
-        let switcher = ProfileSwitcher(catalog: result.catalog, dispatcher: dispatcher)
+        // The system function gestures belong to the global bindings every profile is overlaid on.
+        appliedSystemFunctionGestures = settingsModel.settings.systemFunctionGestures
+        let catalog = result.catalog.replacingGlobal(globalBindings(systemFunctions: appliedSystemFunctionGestures))
+        let switcher = ProfileSwitcher(catalog: catalog, dispatcher: dispatcher)
         switcher.activate(bundleIdentifier: NSWorkspace.shared.frontmostApplication?.bundleIdentifier)
         profileSwitcher = switcher
         workspaceActivationObserver = WorkspaceActivationObserver { [weak self] bundleIdentifier in
