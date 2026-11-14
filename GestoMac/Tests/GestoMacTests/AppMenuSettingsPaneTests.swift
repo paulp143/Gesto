@@ -32,7 +32,7 @@ struct AppMenuSettingsPaneTests {
     }
 
     @Test func laysOutWithoutApps() {
-        let pane = AppMenuSettingsPane(settings: makeSettings(), icons: makeIcons(), picker: FakeApplicationPicker())
+        let pane = AppMenuSettingsPane(settings: makeSettings(), icons: makeIcons(), picker: FakeApplicationPicker(), defaults: .globalDefaults)
         let size = layOut(pane)
         #expect(!pane.showsDisabledHint)
         #expect(size.height > 0)
@@ -41,11 +41,11 @@ struct AppMenuSettingsPaneTests {
     @Test func laysOutWithAllEightApps() {
         let settings = makeSettings()
         for direction in MenuDirection.allCases { settings.setLauncherApp(safari, for: direction) }
-        let pane = AppMenuSettingsPane(settings: settings, icons: makeIcons(), picker: FakeApplicationPicker())
+        let pane = AppMenuSettingsPane(settings: settings, icons: makeIcons(), picker: FakeApplicationPicker(), defaults: .globalDefaults)
         let size = layOut(pane)
         #expect(settings.launcherApps.occupiedCount == 8)
         // Eight rows need more room than an empty menu.
-        let emptySize = layOut(AppMenuSettingsPane(settings: makeSettings(), icons: makeIcons(), picker: FakeApplicationPicker()))
+        let emptySize = layOut(AppMenuSettingsPane(settings: makeSettings(), icons: makeIcons(), picker: FakeApplicationPicker(), defaults: .globalDefaults))
         #expect(size.height >= emptySize.height)
     }
 
@@ -53,7 +53,7 @@ struct AppMenuSettingsPaneTests {
         let settings = makeSettings()
         settings.setLauncherApp(safari, for: .up)
         let icons = LauncherIconCache(loadIcon: { _ in nil }, fallbackIcon: { NSImage() })
-        let size = layOut(AppMenuSettingsPane(settings: settings, icons: icons, picker: FakeApplicationPicker()))
+        let size = layOut(AppMenuSettingsPane(settings: settings, icons: icons, picker: FakeApplicationPicker(), defaults: .globalDefaults))
         #expect(size.height > 0)
         #expect(!icons.icon(for: safari).isAvailable)
     }
@@ -61,7 +61,7 @@ struct AppMenuSettingsPaneTests {
     @Test func theHintShowsWhileTheMenuActionIsOff() {
         let settings = makeSettings()
         settings.setAction(.openAppMenu, enabled: false)
-        let pane = AppMenuSettingsPane(settings: settings, icons: makeIcons(), picker: FakeApplicationPicker())
+        let pane = AppMenuSettingsPane(settings: settings, icons: makeIcons(), picker: FakeApplicationPicker(), defaults: .globalDefaults)
         layOut(pane)
         #expect(pane.showsDisabledHint)
     }
@@ -72,6 +72,23 @@ struct AppMenuSettingsPaneTests {
         #expect(titles.allSatisfy { !$0.isEmpty })
         #expect(AppMenuSettingsPane.directionTitle(.up) == "Oben")
         #expect(AppMenuSettingsPane.directionTitle(.downLeft) == "Unten links")
+    }
+
+    // MARK: - Intro
+
+    @Test func introSingleGesture() {
+        let text = AppMenuSettingsPane.intro(gestures: [Gesture(.down)])
+        #expect(text == AppMenuSettingsPane.intro)
+    }
+
+    @Test func introMultipleGestures() {
+        let text = AppMenuSettingsPane.intro(gestures: [Gesture(.down), Gesture(.left, .down)])
+        #expect(text.contains("↓ oder ←↓"))
+    }
+
+    @Test func introEmptyGestures() {
+        let text = AppMenuSettingsPane.intro(gestures: [])
+        #expect(text == AppMenuSettingsPane.unboundIntro)
     }
 
     // MARK: - Model
@@ -139,11 +156,11 @@ struct AppMenuSettingsPaneTests {
     @Test func theModelOfAMountedPaneSurvivesAParentRerender() {
         let settings = makeSettings()
         let picker = FakeApplicationPicker(result: .invalid)
-        let hosting = NSHostingController(rootView: AppMenuSettingsPane(settings: settings, icons: makeIcons(), picker: picker))
+        let hosting = NSHostingController(rootView: AppMenuSettingsPane(settings: settings, icons: makeIcons(), picker: picker, defaults: .globalDefaults))
         hosting.view.frame = CGRect(x: 0, y: 0, width: 560, height: 460)
         hosting.view.layoutSubtreeIfNeeded()
         // Re-render with an equal pane: `@State` keeps its model, so nothing breaks and it still lays out.
-        hosting.rootView = AppMenuSettingsPane(settings: settings, icons: makeIcons(), picker: picker)
+        hosting.rootView = AppMenuSettingsPane(settings: settings, icons: makeIcons(), picker: picker, defaults: .globalDefaults)
         hosting.view.layoutSubtreeIfNeeded()
         #expect(settings.launcherApps.isEmpty)
     }

@@ -67,7 +67,8 @@ struct SettingsView: View {
             AppMenuSettingsPane(
                 settings: dependencies.settings,
                 icons: dependencies.launcherIcons,
-                picker: dependencies.applicationPicker
+                picker: dependencies.applicationPicker,
+                defaults: dependencies.actionMap
             )
         case .permissions:
             PermissionsSettingsPane(
