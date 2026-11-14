@@ -235,7 +235,7 @@ All global gestures are listed and configured in the **Gesten** tab of the setti
 Every row in the global gesture list has an action picker:
 - **Built-in actions:** Back, Forward, Undo, Redo, Close Window, Open Settings, and Open App Menu.
 - **System functions:** Volume Up, Volume Down, Mute, Brightness Up, Brightness Down, and Mission Control.
-- **User shortcuts:** Custom key combinations (supported once created in settings).
+- **User shortcuts:** Custom key combinations created in the **Eigene Tastenkürzel** section (see below).
 
 Multiple gestures can be mapped to the same action. When choosing an action that is already assigned to another gesture, a confirmation dialog appears: **Zusätzlich belegen** assigns the action to the new gesture as well, while **Abbrechen** reverts the picker.
 
@@ -245,6 +245,17 @@ Rows support context-specific actions:
 - **Wiederherstellen:** Restores a previously removed default gesture.
 - **Auf Standard zurücksetzen:** Resets a modified gesture back to its original factory action.
 - **Alle Gesten auf Standard zurücksetzen…:** Reverts all global gesture customizations back to the default mappings after confirmation.
+
+### Own shortcuts
+
+The **Eigene Tastenkürzel** section below the global list creates custom key combinations:
+- **Record the keys by pressing them**, as in macOS keyboard settings. The key is read through your current keyboard layout, so the letter you see on the key is the one that is recorded. Press **Escape** to cancel.
+- **Name the shortcut.** The name appears in the bottom help bar. Names may be up to 40 characters; an empty name is refused.
+- **Refused combinations:** a key needs ⌘ or ⌃; arrow, Tab, Space, Escape and keypad keys are not supported yet; and the macOS system shortcuts ⌘Q, ⇧⌘Q, ⌥⇧⌘Q, ⌃⌘Q, ⇧⌘3, ⇧⌘4, ⇧⌘5, ⌃⇧⌘3, ⌃⇧⌘4 and ⌥⌘D are reserved. The hint explains the refusal and recording continues.
+- **Duplicates are allowed:** two shortcuts may use the same keys or the same name.
+- **Deleting** a shortcut that is still used asks first and reports how many gestures use it. After confirmation, those bindings are removed; default gestures return to their default action.
+
+Shortcuts are saved in the settings and need no file. Assign one to a gesture in the action picker under **Eigene Kürzel**.
 
 ### Re-recording a gesture
 
