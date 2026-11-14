@@ -108,6 +108,7 @@ targets:
       - path: Sources/GestoMac/HelpBarLayout.swift
       - path: Sources/GestoMac/HelpBarController.swift
       - path: Sources/GestoMac/SystemMouseDownMonitor.swift
+      - path: Sources/GestoMac/AppKitHelpBarSurface.swift
     dependencies:
       - package: GestoCore
     settings:

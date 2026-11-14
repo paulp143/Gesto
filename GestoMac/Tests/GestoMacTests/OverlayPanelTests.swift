@@ -45,4 +45,13 @@ struct OverlayPanelTests {
         #expect(surface.trailPanel == nil)
         #expect(surface.hudPanel == nil)
     }
+
+    @Test func roundedMaskStretchesWithCapInsets() {
+        let image = OverlayPanel.roundedMaskImage(cornerRadius: 12)
+        #expect(image.capInsets.top == 12)
+        #expect(image.capInsets.left == 12)
+        #expect(image.capInsets.bottom == 12)
+        #expect(image.capInsets.right == 12)
+        #expect(image.resizingMode == .stretch)
+    }
 }
