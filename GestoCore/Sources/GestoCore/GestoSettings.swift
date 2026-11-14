@@ -50,13 +50,25 @@ public struct GestoSettings: Codable, Sendable, Equatable {
     /// takes the default.
     public var showsHelpBarOnActivation: Bool
 
+    /// User changes of the global gestures relative to `ActionMap.globalDefaults` (issue #72).
+    /// Default: empty. Stored as an array of entries sorted by hint order, each with the gesture as
+    /// an array of direction raw values and exactly one of "action", "system", "userShortcut" or
+    /// "removed": true. Invalid entries are dropped on decode; for a repeated gesture the first wins.
+    public var globalBindingOverrides: [Gesture: BindingOverride]
+
+    /// Shortcuts the user defined (issue #75), referenced by id from `globalBindingOverrides`.
+    /// Default: empty. Invalid entries and repeated ids (first wins) are dropped on decode.
+    public var userShortcuts: [UserShortcut]
+
     public init(
         gesturesEnabled: Bool = true,
         disabledActions: Set<GestureAction> = [],
         launcherApps: MenuSlots<LauncherApp> = .empty,
         systemFunctionGestures: [SystemFunction: Gesture] = [:],
         helpBarDurationSeconds: Int = GestoSettings.defaultHelpBarDurationSeconds,
-        showsHelpBarOnActivation: Bool = true
+        showsHelpBarOnActivation: Bool = true,
+        globalBindingOverrides: [Gesture: BindingOverride] = [:],
+        userShortcuts: [UserShortcut] = []
     ) {
         self.gesturesEnabled = gesturesEnabled
         self.disabledActions = disabledActions
@@ -64,6 +76,19 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         self.systemFunctionGestures = systemFunctionGestures.filter { !$0.value.isEmpty }
         self.helpBarDurationSeconds = Self.clampedHelpBarDuration(helpBarDurationSeconds)
         self.showsHelpBarOnActivation = showsHelpBarOnActivation
+        self.globalBindingOverrides = globalBindingOverrides.filter { !$0.key.isEmpty }
+        self.userShortcuts = Self.uniqueByID(userShortcuts)
+    }
+
+    private static func uniqueByID(_ shortcuts: [UserShortcut]) -> [UserShortcut] {
+        var seen: Set<String> = []
+        var unique: [UserShortcut] = []
+        for shortcut in shortcuts {
+            if seen.insert(shortcut.id).inserted {
+                unique.append(shortcut)
+            }
+        }
+        return unique
     }
 
     /// Sets the help bar duration, clamped to `helpBarDurationRange`.
@@ -110,6 +135,8 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         case systemFunctionGestures
         case helpBarDurationSeconds
         case showsHelpBarOnActivation
+        case globalBindingOverrides
+        case userShortcuts
     }
 
     public init(from decoder: any Decoder) throws {
@@ -153,6 +180,16 @@ public struct GestoSettings: Codable, Sendable, Equatable {
             ?? defaults.helpBarDurationSeconds
         showsHelpBarOnActivation = (try? container.decodeIfPresent(Bool.self, forKey: .showsHelpBarOnActivation))
             ?? defaults.showsHelpBarOnActivation
+        if let entries = try? container.decodeIfPresent([LossyBindingOverrideEntry].self, forKey: .globalBindingOverrides) {
+            globalBindingOverrides = BindingOverrideCoding.decode(entries)
+        } else {
+            globalBindingOverrides = defaults.globalBindingOverrides
+        }
+        if let entries = try? container.decodeIfPresent([LossyUserShortcut].self, forKey: .userShortcuts) {
+            userShortcuts = Self.uniqueByID(entries.compactMap(\.shortcut))
+        } else {
+            userShortcuts = defaults.userShortcuts
+        }
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -172,6 +209,8 @@ public struct GestoSettings: Codable, Sendable, Equatable {
             gestures[function.rawValue] = gesture.directions.map(\.rawValue)
         }
         try container.encode(gestures, forKey: .systemFunctionGestures)
+        try container.encode(BindingOverrideCoding.encodedEntries(globalBindingOverrides), forKey: .globalBindingOverrides)
+        try container.encode(userShortcuts.map(EncodedUserShortcut.init), forKey: .userShortcuts)
     }
 
     /// Decodes stored data. `nil`, invalid JSON or a non-object top level give `.default`. Never throws.
