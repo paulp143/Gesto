@@ -126,10 +126,15 @@ extension GestoSettings {
     /// effective bindings and `StoredAppProfile.source`.
     public func appProfileActionProfiles() -> [ActionProfile] {
         appProfiles.map { profile in
-            ActionProfile(
+            let unbound = Set(profile.bindingOverrides.compactMap { gesture, override -> Gesture? in
+                guard case .bound(let reference) = override, boundAction(for: reference) == nil else { return nil }
+                return gesture
+            })
+            return ActionProfile(
                 bundleIdentifier: profile.bundleIdentifier,
                 source: StoredAppProfile.source,
-                bindings: appProfileBindings(bundleIdentifier: profile.bundleIdentifier)
+                bindings: appProfileBindings(bundleIdentifier: profile.bundleIdentifier),
+                unbound: unbound
             )
         }
     }

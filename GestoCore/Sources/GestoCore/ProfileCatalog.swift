@@ -34,7 +34,10 @@ public struct ProfileCatalog: Sendable, Equatable {
         for profile in profiles {
             let key = profile.bundleIdentifier.lowercased()
             guard entries[key] == nil else { continue }
-            entries[key] = Entry(profile: profile, bindings: globalBindings.overlaid(with: profile.bindings))
+            entries[key] = Entry(
+                profile: profile,
+                bindings: globalBindings.overlaid(with: profile.bindings).removing(profile.unbound)
+            )
             accepted.append(profile)
         }
         self.globalBindings = globalBindings
