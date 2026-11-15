@@ -7,15 +7,17 @@ struct GlobalBindingsSection: View {
     @State private var showingResetAllConfirmation = false
 
     var body: some View {
+        let rows = model.rows
+        let quitAnchor = rows.first { $0.reference == .builtIn(.quitApp) }?.gesture
         Section {
-            ForEach(model.rows) { row in
+            ForEach(rows) { row in
                 BindingRowView(row: row, model: model, settings: settings)
                 // Directly under the row of "App beenden" (issue #77).
-                if row.gesture == model.quitConfirmationAnchor {
+                if row.gesture == quitAnchor {
                     QuitConfirmationRowView(model: model)
                 }
             }
-            if model.quitConfirmationAnchor == nil {
+            if quitAnchor == nil {
                 QuitConfirmationRowView(model: model)
             }
             NewBindingRowView(model: model)

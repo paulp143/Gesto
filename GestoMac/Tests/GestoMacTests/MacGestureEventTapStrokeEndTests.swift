@@ -112,4 +112,32 @@ struct MacGestureEventTapStrokeEndTests {
         _ = tap.process(pointerEvent(.dragged, y: 140, t: 0.01))
         #expect(counter.count == 0)
     }
+
+    @Test("recoverFromDisabledTap reports stroke end")
+    func recoverFromDisabledTapReportsStrokeEnd() {
+        let counter = StrokeEndCounter()
+        let tap = MacGestureEventTap(onStrokeWithoutGesture: { counter.count += 1 }, onGesture: { _ in })
+        _ = tap.process(pointerEvent(.down))
+        _ = tap.process(pointerEvent(.dragged, y: 140, t: 0.01))
+        tap.recoverFromDisabledTap(timedOut: false)
+        #expect(counter.count == 1)
+    }
+
+    @Test("stop without an active tap is a no-op")
+    func stopWithoutActiveTapDoesNotReport() {
+        let counter = StrokeEndCounter()
+        let tap = MacGestureEventTap(onStrokeWithoutGesture: { counter.count += 1 }, onGesture: { _ in })
+        tap.stop()
+        #expect(counter.count == 0)
+    }
+
+    @Test("a captured plain click reports once")
+    func capturedPlainClickReportsOnce() {
+        let counter = StrokeEndCounter()
+        let tap = MacGestureEventTap(onStrokeWithoutGesture: { counter.count += 1 }, onGesture: { _ in })
+        tap.beginCapture { _ in }
+        _ = tap.process(pointerEvent(.down))
+        _ = tap.process(pointerEvent(.up, t: 0.01))
+        #expect(counter.count == 1)
+    }
 }

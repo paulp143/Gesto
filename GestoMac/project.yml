@@ -67,6 +67,7 @@ targets:
       - path: Sources/GestoMac/BundleProfileStorage.swift
       - path: Sources/GestoMac/ApplicationPicker.swift
       - path: Sources/GestoMac/MacSystemFunctionPerformer.swift
+      - path: Sources/GestoMac/MacShortcutActionPerformer.swift
       - path: Sources/GestoMac/RoutingActionPerformer.swift
       - path: Sources/GestoMac/GestureCaptureController.swift
       - path: Sources/GestoMac/GlobalBindingsSettingsModel.swift

@@ -250,7 +250,41 @@ struct GestureActionDispatcherTests {
         let dispatcher = quitDispatcher(performer: performer)
         #expect(dispatcher.preview(quit) == .awaitingConfirmation(confirmation))
         #expect(dispatcher.pendingConfirmation == nil)
+        #expect(!dispatcher.isAwaitingConfirmation)
         #expect(performer.performed.isEmpty)
+    }
+
+    @Test func quitTwiceWhilePendingCancelsOnSecondStroke() {
+        let performer = RecordingPerformer()
+        let dispatcher = quitDispatcher(performer: performer)
+        #expect(dispatcher.dispatch(quit) == .awaitingConfirmation(confirmation))
+        #expect(dispatcher.dispatch(quit) == .confirmationCancelled)
+        #expect(dispatcher.pendingConfirmation == nil)
+        #expect(performer.performed.isEmpty)
+    }
+
+    @Test func previewWhilePendingDoesNotClearState() {
+        let performer = RecordingPerformer()
+        let dispatcher = quitDispatcher(performer: performer)
+        dispatcher.dispatch(quit)
+        #expect(dispatcher.isAwaitingConfirmation)
+        #expect(dispatcher.preview(confirmation) == .enabled(.builtIn(.quitApp)))
+        #expect(dispatcher.preview(Gesture(.left)) == .confirmationCancelled)
+        #expect(dispatcher.pendingConfirmation == confirmation)
+        #expect(performer.performed.isEmpty)
+    }
+
+    @Test func changeCallbackFiresOnConfirmCancelAndDisable() {
+        let dispatcher = quitDispatcher(performer: RecordingPerformer())
+        let changes = ChangeRecorder()
+        dispatcher.onPendingConfirmationChange = { changes.record($0) }
+        dispatcher.dispatch(quit)
+        dispatcher.dispatch(confirmation)
+        dispatcher.dispatch(quit)
+        dispatcher.dispatch(Gesture(.left))
+        dispatcher.dispatch(quit)
+        dispatcher.apply(GestoSettings(quitConfirmation: QuitConfirmation(isEnabled: false)))
+        #expect(changes.values == [confirmation, nil, confirmation, nil, confirmation, nil])
     }
 
     @Test func quitGestureEqualToConfirmationQuitsOnSecondStroke() {

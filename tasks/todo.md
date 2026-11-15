@@ -1,12 +1,25 @@
-# Todo: Gesto – Issue #29 Hilfeleiste bei App-Aktivierung einblenden
+# Todo: Gesto – Issue #76 Sondertasten, Issue #77 Bestätigungsgeste „App beenden“
 
-Aktiv seit #28-Abschluss (Tasks 1–10 erledigt). Branch `feat/29-help-bar-on-activation` lokal von `feat/28-help-bar-overlay`; #28 ist noch nicht gepusht. PR mit `Closes #29`. Vor dem ersten Commit: `git config user.email` = noreply-Adresse. Dateien einzeln adden, `Signing.xcconfig`, `Gesto.xcscheme`, `tasks/*` nie committen, `CLAUDE.md` nicht ändern.
+Branches: `feat/76-special-keys` von `feat/75-record-shortcuts`, danach `feat/77-quit-confirmation` von `feat/76-special-keys`. Zwei PRs (`Closes #76`, `Closes #77`). `tasks/*`, `Signing.xcconfig`, `*.xcscheme` nie committen, `CLAUDE.md` nicht ändern. Details in `tasks/plan.md`.
 
-- [x] Task 0: Plan aktivieren und Branch anlegen (nach Abschluss von #28)
-- [x] Task 1: Einstellung `showsHelpBarOnActivation` in `GestoSettings` (Standard an)
-- [x] Task 2: `HelpBarActivationPolicy` in GestoCore (`.show` / `.hide` / `.ignore`)
-- [x] Task 3: `GestureFeedbackController.endLinger()`
-- [x] Task 4: Toggle „Hilfeleiste beim App-Wechsel zeigen“ im Tab „Allgemein“
-- [x] Task 5: Verdrahtung im AppDelegate (`handleAppActivation`)
-- [x] Task 6: Dokumentation (`gesto_features.md`, `README.md`)
-- [ ] Task 7: Manuelle Prüfung am signierten Build (Nutzer)
+## #76 Sondertasten
+- [x] Task 0: Branch `feat/76-special-keys` anlegen
+- [x] Task 1: Core – Sondertasten im Tastenmodell (`SpecialKey`, `ShortcutKey`)
+- [x] Task 2: Core – Sondertasten in Profil-JSON dekodieren
+- [x] Task 3: Core – Aufnahmeregel `evaluate(special:modifiers:)`
+- [x] Task 4: Mac – feste Key-Codes (`SpecialKeyCode`)
+- [x] Task 5: Mac – Sondertasten senden und anzeigen (`ActionShortcut`)
+- [x] Task 6: Mac – Sondertasten im Tastendruck-Feld aufnehmen
+- [x] Task 7: Dokumentation #76 (manuelle Prüfung M1–M5 und PR: Nutzer)
+
+## #77 Bestätigungsgeste
+- [x] Task 8: Branch `feat/77-quit-confirmation` anlegen
+- [x] Task 9: Eingebaute Aktion `quitApp` mit Standardgeste ↑↓↑←
+- [x] Task 10: Core – Einstellung `quitConfirmation`
+- [x] Task 11: Core – Zustandsautomat im `GestureActionDispatcher`
+- [x] Task 12: Mac – dauerhafter HUD-Text ohne Timer
+- [x] Task 13: Mac – Abbruchsignale aus Event-Tap und App-Wechsel
+- [x] Task 14: Mac – Verdrahtung im `AppDelegate`
+- [x] Task 15: Mac – Einstellungsmodell für die Bestätigungsgeste
+- [x] Task 16: Mac – Zeile „Bestätigungsgeste“ im Tab „Gesten“
+- [x] Task 17: Dokumentation #77 (manuelle Prüfung M6–M12 und PR: Nutzer)

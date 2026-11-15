@@ -166,6 +166,7 @@
 		C95D03480A069D85DDEA40BE /* GestureOverviewTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5934E2200B2300422BDCBFB /* GestureOverviewTests.swift */; };
 		CA4FD80EAB33FCBE0645710D /* AppProfilesBundledTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1D5B0AE4A8EC39CEEC14D3 /* AppProfilesBundledTests.swift */; };
 		CA9A59663076510B8A507B18 /* SettingsModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13370813D3CC197F69A371A9 /* SettingsModel.swift */; };
+		CB644B188D932BE05DE1219E /* MacShortcutActionPerformer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95E49EFC3C4A5AB52E9B90EF /* MacShortcutActionPerformer.swift */; };
 		CDBECBF930F5AC77537D80F4 /* StrokeRecordingController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D9F61F35A92890C878A586B /* StrokeRecordingController.swift */; };
 		CDD5BB3260613F8FF961FBCD /* PlannedAction.swift in Sources */ = {isa = PBXBuildFile; fileRef = B60AC42749BECEA1A2E0E787 /* PlannedAction.swift */; };
 		D0D9BF265656AD29FD9D9CC9 /* GesturePresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07B9B7C4EF42859C17DC0911 /* GesturePresentation.swift */; };
@@ -761,6 +762,7 @@
 				281B68FABB9B277DDAB8899D /* MacGestureEventTapRecordingTests.swift in Sources */,
 				F7612D741CDB882D71B68B32 /* MacGestureEventTapStrokeEndTests.swift in Sources */,
 				B22E8AADEF3FD29F0784F89B /* MacGestureEventTapTriggerPressTests.swift in Sources */,
+				CB644B188D932BE05DE1219E /* MacShortcutActionPerformer.swift in Sources */,
 				0B060ECF1AD11F732B2F08FF /* MacSystemFunctionPerformer.swift in Sources */,
 				5F10E62061656E8414402E0A /* MacSystemFunctionPerformerTests.swift in Sources */,
 				6371B0800BC7ABFCC191CEEB /* NewUserShortcutSheet.swift in Sources */,

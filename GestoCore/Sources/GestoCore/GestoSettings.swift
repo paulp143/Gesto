@@ -221,6 +221,7 @@ public struct GestoSettings: Codable, Sendable, Equatable {
                 }
             }
         }
+        resolveQuitConfirmationCollision(defaults: .globalDefaults)
     }
 
     public func encode(to encoder: any Encoder) throws {
