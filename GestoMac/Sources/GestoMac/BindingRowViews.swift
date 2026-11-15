@@ -14,9 +14,14 @@ protocol BindingListModel: AnyObject, Observable {
     func setAction(_ reference: ActionReference, for gesture: GestoGesture)
     func removeBinding(for gesture: GestoGesture)
     func resetBinding(for gesture: GestoGesture)
+    func activateTemplate(for gesture: GestoGesture)
     func toggleRecording(for target: GlobalBindingsSettingsModel.Hint.Target)
     func confirmDuplicate()
     func cancelDuplicate()
+}
+
+extension BindingListModel {
+    func activateTemplate(for gesture: GestoGesture) {}
 }
 
 extension GlobalBindingsSettingsModel: BindingListModel {}
@@ -31,7 +36,7 @@ struct BindingRowView<Model: BindingListModel>: View {
     private var isRecordingThisRow: Bool { model.recordingTarget == .row(row.gesture) }
 
     var body: some View {
-        if row.state == .removed {
+        if row.state == .removed || row.state == .template {
             removedRowView
         } else {
             activeRowView
@@ -55,8 +60,12 @@ struct BindingRowView<Model: BindingListModel>: View {
 
                 Spacer()
 
-                Button(GlobalBindingsSettingsModel.restoreButton) {
-                    model.resetBinding(for: row.gesture)
+                Button(row.state == .template ? GlobalBindingsSettingsModel.activateTemplateButton : GlobalBindingsSettingsModel.restoreButton) {
+                    if row.state == .template {
+                        model.activateTemplate(for: row.gesture)
+                    } else {
+                        model.resetBinding(for: row.gesture)
+                    }
                 }
                 .disabled(model.isRecording)
             }
