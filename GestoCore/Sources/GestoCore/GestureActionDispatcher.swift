@@ -8,26 +8,72 @@ public final class GestureActionDispatcher {
     public var resolver: ActionResolver
     private let performer: any GestureActionPerformer
 
+    /// Copied from the settings by `apply(_:)` (issue #77).
+    public private(set) var quitConfirmation: QuitConfirmation = .default
+    /// The confirmation gesture while a quit waits for it (issue #77), else `nil`. No timer:
+    /// only a gesture, `cancelPendingConfirmation()` or a changed `quitConfirmation` ends it.
+    public private(set) var pendingConfirmation: Gesture? {
+        didSet {
+            if pendingConfirmation != oldValue { onPendingConfirmationChange?(pendingConfirmation) }
+        }
+    }
+    /// Fires only on actual changes; the platform shows or hides the hint. Called synchronously
+    /// (possibly inside the input hook), so it must return quickly.
+    public var onPendingConfirmationChange: (@MainActor (Gesture?) -> Void)?
+
+    public var isAwaitingConfirmation: Bool { pendingConfirmation != nil }
+
     public init(resolver: ActionResolver, performer: any GestureActionPerformer) {
         self.resolver = resolver
         self.performer = performer
     }
 
-    /// Applies the action switches of `settings` to the resolver. The platform layer calls this
-    /// at launch and on every settings change; the bindings stay untouched.
+    /// Applies the action switches and the quit confirmation of `settings`. The platform layer
+    /// calls this at launch and on every settings change; the bindings stay untouched. A changed
+    /// confirmation cancels a pending one.
     public func apply(_ settings: GestoSettings) {
         resolver.disabledActions = settings.disabledActions
+        if settings.quitConfirmation != quitConfirmation {
+            quitConfirmation = settings.quitConfirmation
+            pendingConfirmation = nil
+        }
+    }
+
+    /// What `dispatch` would return for `gesture`, without side effects. Cheap: one comparison or
+    /// one resolver lookup. Used for the HUD label and the menu check.
+    public func preview(_ gesture: Gesture) -> ActionResolution {
+        if let confirmation = pendingConfirmation {
+            guard gesture == confirmation else { return .confirmationCancelled }
+            return resolver.disabledActions.contains(.quitApp) ? .disabled(.quitApp) : .enabled(.builtIn(.quitApp))
+        }
+        let resolution = resolver.resolve(gesture)
+        if resolution == .enabled(.builtIn(.quitApp)), quitConfirmation.isEnabled {
+            return .awaitingConfirmation(quitConfirmation.gesture)
+        }
+        return resolution
     }
 
     /// Called synchronously from the input hook for every recognized gesture. Returns the
-    /// resolution for logging. Never throws.
+    /// resolution for logging. Never throws. Any recognized gesture ends a pending confirmation;
+    /// only `.awaitingConfirmation` starts one. A cancelling stroke performs nothing.
     @discardableResult
     public func dispatch(_ gesture: Gesture) -> ActionResolution {
-        let resolution = resolver.resolve(gesture)
+        let resolution = preview(gesture)
+        if case .awaitingConfirmation(let confirmation) = resolution {
+            pendingConfirmation = confirmation
+        } else {
+            pendingConfirmation = nil
+        }
         // The input source opens the menu itself; the performer has no access to it.
         if let action = resolution.actionToPerform, action != .builtIn(.openAppMenu) {
             performer.perform(action)
         }
         return resolution
+    }
+
+    /// Ends a pending confirmation without quitting (plain click, discarded stroke, app switch,
+    /// paused input). Idempotent.
+    public func cancelPendingConfirmation() {
+        pendingConfirmation = nil
     }
 }

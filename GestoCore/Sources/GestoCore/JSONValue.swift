@@ -37,6 +37,7 @@ enum Checked<Value> {
 enum ShortcutFieldDecoder {
     /// Validates a `"shortcut"` value in schema order (object, key, modifiers, command or control
     /// modifier) and stops at the first problem. The title is checked by the caller.
+    /// `key` is one supported character or a `SpecialKey` raw value such as "leftArrow" (issue #76).
     static func decode(_ value: JSONValue?) -> Checked<KeyCombination> {
         guard let value else { return .failure(.missingField("shortcut")) }
         guard case .object(let shortcut) = value else {
@@ -46,7 +47,7 @@ enum ShortcutFieldDecoder {
         guard case .string(let keyString) = keyValue else {
             return .failure(.wrongType(field: "shortcut.key", expected: "a string"))
         }
-        guard keyString.count == 1, let key = keyString.first, KeyCombination.isSupportedKey(key) else {
+        guard let key = ShortcutKey(jsonName: keyString) else {
             return .failure(.unsupportedKey(keyString))
         }
         guard let modifiersValue = shortcut["modifiers"] else { return .failure(.missingField("shortcut.modifiers")) }
@@ -62,6 +63,7 @@ enum ShortcutFieldDecoder {
             modifiers.insert(modifier)
         }
         guard let keys = KeyCombination(key: key, modifiers: modifiers) else {
+            // Also reached by Space or Tab without ⌘ or ⌃ (issue #76).
             return .failure(.missingCommandModifier)
         }
         return .value(keys)

@@ -7,12 +7,18 @@ public enum ActionResolution: Equatable, Sendable, CustomStringConvertible {
     case disabled(GestureAction)
     /// Bound and enabled: a built-in action or a profile shortcut.
     case enabled(BoundAction)
+    /// The quit gesture with confirmation on (issue #77): nothing is performed until
+    /// the associated confirmation gesture follows. Produced only by `GestureActionDispatcher`.
+    case awaitingConfirmation(Gesture)
+    /// A recognized stroke ended a pending quit confirmation without confirming. Nothing is
+    /// performed. Produced only by `GestureActionDispatcher`.
+    case confirmationCancelled
 
-    /// The action to perform, `nil` for `.unbound` and `.disabled`.
+    /// The action to perform, `nil` for `.unbound`, `.disabled` and the pending quit states.
     public var actionToPerform: BoundAction? {
         switch self {
         case .enabled(let action): action
-        case .unbound, .disabled: nil
+        case .unbound, .disabled, .awaitingConfirmation, .confirmationCancelled: nil
         }
     }
 
@@ -25,6 +31,8 @@ public enum ActionResolution: Equatable, Sendable, CustomStringConvertible {
         case .unbound: "none"
         case .disabled(let action): "\(action.rawValue) (disabled)"
         case .enabled(let action): action.description
+        case .awaitingConfirmation: "quitApp (awaiting confirmation)"
+        case .confirmationCancelled: "confirmation cancelled"
         }
     }
 }

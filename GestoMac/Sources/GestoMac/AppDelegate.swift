@@ -83,15 +83,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func feedbackLabel(for gesture: Gesture) -> String? {
         // While the settings wait for a gesture to record, the HUD names the recording, not an action.
         if gestureCapture.isCapturing { return GestureCaptureController.hudLabel }
-        guard let resolution = actionDispatcher?.resolver.resolve(gesture) else { return nil }
-        switch resolution {
-        case .unbound:
-            return nil
-        case .enabled(let action):
-            return ActionPresentation.title(for: action)
-        case .disabled(let action):
-            return "\(ActionPresentation.title(for: action)) (aus)"
-        }
+        guard let dispatcher = actionDispatcher else { return nil }
+        // `preview` shows a pending quit confirmation (issue #77) without performing anything.
+        return ActionPresentation.feedbackLabel(for: dispatcher.preview(gesture))
     }
 
     /// Possible next gestures for the bottom HUD (issue #27): enabled bindings of the active
@@ -99,6 +93,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// settings wait for a gesture to record.
     private func feedbackHints(for gesture: Gesture) -> [String] {
         if gestureCapture.isCapturing { return [] }
+        // No continuation hints while a quit waits for its confirmation (issue #77).
+        if actionDispatcher?.isAwaitingConfirmation == true { return [] }
         guard let resolver = actionDispatcher?.resolver else { return [] }
         return resolver.continuations(of: gesture, limit: GestureFeedbackController.maximumHints)
             .map(ActionPresentation.hintText(for:))
@@ -114,7 +110,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         isMenuOpen: { [weak self] in self?.eventTap?.isMenuOpen ?? false },
         dismissMenu: { [weak self] in self?.eventTap?.dismissMenu() },
         activateProfile: { [weak self] bundleIdentifier in self?.activateProfile(for: bundleIdentifier) },
-        catalog: { [weak self] in self?.profileSwitcher?.catalog }
+        catalog: { [weak self] in self?.profileSwitcher?.catalog },
+        cancelPendingConfirmation: { [weak self] in self?.actionDispatcher?.cancelPendingConfirmation() }
     )
 
     /// Shows the effective gestures of `bundleIdentifier` in the help bar. Called on app activation (#29)
@@ -143,6 +140,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
         dispatcher.apply(settingsModel.settings)
         actionDispatcher = dispatcher
+        // The HUD shows the quit confirmation until the next stroke or a cancel (issue #77).
+        dispatcher.onPendingConfirmationChange = { [weak self] gesture in
+            if let gesture {
+                self?.gestureFeedback.showPersistentText(ActionPresentation.quitConfirmationPrompt(gesture))
+            } else {
+                self?.gestureFeedback.hidePersistentText()
+            }
+        }
         startProfiles(dispatcher: dispatcher)
         appliedLauncherApps = settingsModel.settings.launcherApps
         launcherIcons.update(for: appliedLauncherApps)
@@ -153,7 +158,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             menuPresenter: menuPanel,
             // The same resolver as for every gesture, so the switch "App-Menü öffnen" (issue #53)
             // and profile overrides of ↓ (issue #12) apply without extra code.
-            opensMenu: { gesture in dispatcher.resolver.resolve(gesture).opensMenu },
+            // (and never while a quit waits for confirmation, issue #77).
+            opensMenu: { gesture in dispatcher.preview(gesture).opensMenu },
             // The ring centre is clamped to the screen, so the drawn and the clickable ring match.
             menuCenter: { AppKitAppMenuPanelSurface.center(for: $0) },
             onMenuSelection: { app in
@@ -163,6 +169,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             },
             // Any right-button press (gesture, capture, app menu, context menu) closes the help bar.
             onTriggerPress: { [weak self] in self?.helpBar.hide() },
+            // Any trigger stroke that performs no gesture cancels a pending quit confirmation (issue #77).
+            onStrokeWithoutGesture: { dispatcher.cancelPendingConfirmation() },
             onGesture: { gesture in
                 // Unknown and disabled gestures produce no output (issue #53). Only symbols and
                 // action names are logged, never coordinates.
@@ -179,7 +187,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let controller = GestureInputController(source: source, permission: permission)
         controller.onStatusChange = { [weak self] status in
             self?.statusModel.status = status
-            if status != .running { self?.helpBar.hide() }
+            if status != .running {
+                self?.helpBar.hide()
+                // Paused or lost input ends a pending quit confirmation too (issue #77).
+                self?.actionDispatcher?.cancelPendingConfirmation()
+            }
             Self.logger.info("Gesture input status: \(String(describing: status), privacy: .public)")
         }
         controller.onPermissionChange = { [weak self] granted in

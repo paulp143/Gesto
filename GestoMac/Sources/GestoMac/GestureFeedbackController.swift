@@ -40,6 +40,8 @@ final class GestureFeedbackController: GestureFeedbackPresenter {
     private(set) var isStrokeVisible = false
     /// `true` between a recognized end and the linger timer (the HUD shows the final gesture).
     private var isLingering = false
+    /// `true` while a persistent hint (issue #77) is the HUD content. A finished stroke replaces it.
+    private(set) var isPersistentTextShown = false
 
     init(
         surface: any GestureFeedbackSurface,
@@ -109,9 +111,30 @@ final class GestureFeedbackController: GestureFeedbackPresenter {
         surface.hideHUD()
     }
 
+    /// Shows `text` in the HUD until `hidePersistentText()` (issue #77). Ends a linger without
+    /// scheduling anything, so no timer runs. A following stroke draws over it as usual.
+    func showPersistentText(_ text: String) {
+        timer.cancel()
+        isLingering = false
+        isPersistentTextShown = true
+        surface.setHUDText(text, hints: [])
+    }
+
+    /// Ends the persistent hint. Hides the HUD only when no stroke is visible and no linger runs;
+    /// a finished stroke's linger hides it on its own. No-op without a shown persistent hint.
+    func hidePersistentText() {
+        guard isPersistentTextShown else { return }
+        isPersistentTextShown = false
+        if !isStrokeVisible && !isLingering {
+            surface.hideHUD()
+        }
+    }
+
     private func finish(_ end: StrokeFeedbackEnd) {
         guard isStrokeVisible else { return }
         isStrokeVisible = false
+        // The finished stroke replaces the persistent hint, so it must not hide the HUD a second time.
+        isPersistentTextShown = false
         trail.reset()
         surface.hideTrail()
         switch end {

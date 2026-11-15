@@ -7,8 +7,11 @@ import GestoCore
 enum ShortcutKeyEvent: Equatable, Sendable {
     /// Escape without modifiers: cancels the recording.
     case escape
-    /// Any other key. `character` is `nil` for keys without a supported character (keypad, arrows).
+    /// Any other key. `character` is `nil` for keys without a supported character (keypad, F-keys).
     case key(character: Character?, modifiers: ShortcutModifiers)
+    /// A layout-independent special key (issue #76), detected from the key code before the
+    /// character and keypad paths.
+    case special(SpecialKey, modifiers: ShortcutModifiers)
 }
 
 /// Installs and removes the key capture. A seam like `MouseDownTapDriver`, so the recording
@@ -63,12 +66,16 @@ extension ShortcutModifiers {
 
 enum ShortcutKeyMonitor {
     /// Pure mapping of one key-down event. Escape (`kVK_Escape`) without modifiers → `.escape`.
-    /// Keypad keys (`.numericPad`) → `.key(character: nil, …)`, because they would send the
-    /// main-block key. Otherwise `.key(character: character, modifiers:)`.
+    /// Special key codes (`SpecialKeyCode`) → `.special`, checked before the keypad flag because
+    /// arrow keys carry `.numericPad`. Keypad keys (`.numericPad`) → `.key(character: nil, …)`,
+    /// because they would send the main-block key. Otherwise `.key(character: character, modifiers:)`.
     static func keyEvent(keyCode: UInt16, modifierFlags: NSEvent.ModifierFlags, character: Character?) -> ShortcutKeyEvent {
         let modifiers = ShortcutModifiers(modifierFlags)
         if keyCode == UInt16(kVK_Escape) && modifiers.isEmpty {
             return .escape
+        }
+        if let special = SpecialKeyCode.specialKey(forKeyCode: keyCode) {
+            return .special(special, modifiers: modifiers)
         }
         if modifierFlags.contains(.numericPad) {
             return .key(character: nil, modifiers: modifiers)

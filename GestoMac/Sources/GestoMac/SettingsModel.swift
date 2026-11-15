@@ -92,6 +92,20 @@ final class SettingsModel {
         store.update { $0.resetAllGlobalBindings() }
     }
 
+    /// Quit confirmation (issue #77). Reads the mirror, so SwiftUI tracks it.
+    var quitConfirmation: QuitConfirmation { settings.quitConfirmation }
+
+    func setQuitConfirmationEnabled(_ enabled: Bool) {
+        store.update { $0.setQuitConfirmationEnabled(enabled) }
+    }
+
+    @discardableResult
+    func setQuitConfirmationGesture(_ gesture: GestoGesture, defaults: ActionMap) -> QuitConfirmationRejection? {
+        var rejection: QuitConfirmationRejection?
+        store.update { rejection = $0.setQuitConfirmationGesture(gesture, defaults: defaults) }
+        return rejection
+    }
+
     /// Moves the binding of `source` to `target` (issue #71) in one write. Writing persists and
     /// reaches the profile switcher through `onChange`; nothing changes if the core refuses the move.
     @discardableResult

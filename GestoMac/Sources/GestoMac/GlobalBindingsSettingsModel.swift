@@ -2,6 +2,21 @@ import GestoCore
 import Observation
 import os
 
+/// The "Bestätigungsgeste" row of the gestures tab (issue #77).
+struct QuitConfirmationRow: Equatable {
+    let isEnabled: Bool
+    let gesture: GestoGesture
+    /// Arrows of the confirmation gesture, e.g. "↑↓↑→".
+    let gestureText: String
+    let accessibilityLabel: String
+}
+
+/// Message under the confirmation row (issue #77). `isError` marks refusals in red.
+struct QuitConfirmationHint: Equatable {
+    let text: String
+    let isError: Bool
+}
+
 @MainActor
 @Observable
 final class GlobalBindingsSettingsModel {
@@ -52,7 +67,10 @@ final class GlobalBindingsSettingsModel {
     /// "Neue Geste für" row (issue #72). `nil` if no recording runs.
     private(set) var recordingTarget: Hint.Target?
     /// `true` while a recording runs. Every edit control is disabled meanwhile.
-    var isRecording: Bool { recordingTarget != nil }
+    /// `true` while the confirmation gesture is being recorded (issue #77). Part of `isRecording`.
+    private(set) var isRecordingQuitConfirmation = false
+    private(set) var quitConfirmationHint: QuitConfirmationHint?
+    var isRecording: Bool { recordingTarget != nil || isRecordingQuitConfirmation }
     private(set) var hint: Hint?
     private(set) var pendingDuplicate: PendingDuplicate?
     /// Action of the "Neue Geste für" row.
@@ -90,6 +108,26 @@ final class GlobalBindingsSettingsModel {
     static let tooManyHint = "Zu viele Richtungen (höchstens 8)."
     static let interruptedHint = "Aufnahme abgebrochen, weil die Gestenerkennung gestoppt wurde."
     static let unavailableHint = "Aufnehmen geht nur, während Gesten erkannt werden (Allgemein) und die Berechtigung erteilt ist."
+
+    static let quitConfirmationTitle = "Bestätigungsgeste"
+    static let quitConfirmationCaption = "Nach „App beenden“ beendet erst diese Geste die App. Jeder andere Strich, ein Rechtsklick oder ein App-Wechsel bricht ab."
+    static let quitConfirmationRecordButton = "Neu aufnehmen"
+
+    static func quitConfirmationSameAsQuitHint(gesture: String) -> String {
+        "\(gesture) beendet schon die App. Wähle eine andere Bestätigungsgeste."
+    }
+
+    static func quitGestureSameAsConfirmationHint(gesture: String) -> String {
+        "\(gesture) ist als Bestätigungsgeste für „App beenden“ festgelegt."
+    }
+
+    static func quitConfirmationSavedHint(gesture: String) -> String {
+        "Gespeichert: \(gesture) bestätigt „App beenden“."
+    }
+
+    static func quitConfirmationAccessibilityLabel(gesture: GestoGesture, isEnabled: Bool) -> String {
+        "Bestätigungsgeste \(GesturePresentation.accessibilityLabel(for: gesture)), \(isEnabled ? "an" : "aus")"
+    }
 
     static func conflictHint(gesture: String, actionTitle: String) -> String {
         "\(gesture) ist bereits belegt mit „\(actionTitle)“. Nichts wurde geändert."
@@ -292,6 +330,10 @@ final class GlobalBindingsSettingsModel {
         guard !isRecording else { return }
         let current = settings.settings.globalReference(for: gesture, defaults: defaults)
         guard reference != current else { return }
+        if conflictsWithQuitConfirmation(reference, gesture: gesture) {
+            hint = Hint(target: .row(gesture), text: Self.quitGestureSameAsConfirmationHint(gesture: gesture.description), isError: true)
+            return
+        }
         let others = settings.settings.globalGestures(for: reference, defaults: defaults).filter { $0 != gesture }
         if others.isEmpty {
             commit(reference, gesture, target: .row(gesture))
@@ -353,6 +395,10 @@ final class GlobalBindingsSettingsModel {
             cancelRecording()
             return
         }
+        // One capture at a time: a row recording replaces a running confirmation recording (issue #77).
+        if isRecordingQuitConfirmation {
+            cancelRecording()
+        }
         if case .row(let g) = target, !canRecord(g) {
             return
         }
@@ -360,6 +406,7 @@ final class GlobalBindingsSettingsModel {
         let current = session
         hint = nil
         pendingDuplicate = nil
+        quitConfirmationHint = nil
         let started = capture.beginCapture { [weak self] result in
             self?.finish(result, target: target, session: current)
         }
@@ -373,10 +420,100 @@ final class GlobalBindingsSettingsModel {
 
     func cancelRecording() {
         session += 1
-        guard recordingTarget != nil else { return }
+        guard isRecording else { return }
         capture.cancelCapture()
         recordingTarget = nil
+        isRecordingQuitConfirmation = false
         hint = nil
+        quitConfirmationHint = nil
+    }
+
+    // MARK: - Quit confirmation (issue #77)
+
+    /// The confirmation row, read from the settings so SwiftUI tracks changes.
+    var quitConfirmationRow: QuitConfirmationRow {
+        let confirmation = settings.quitConfirmation
+        return QuitConfirmationRow(
+            isEnabled: confirmation.isEnabled,
+            gesture: confirmation.gesture,
+            gestureText: confirmation.gesture.description,
+            accessibilityLabel: Self.quitConfirmationAccessibilityLabel(
+                gesture: confirmation.gesture,
+                isEnabled: confirmation.isEnabled
+            )
+        )
+    }
+
+    /// The gesture of the "App beenden" row, after which the confirmation row sits. `nil` if the
+    /// quit action has no global gesture; the row then goes to the end of the list.
+    var quitConfirmationAnchor: GestoGesture? {
+        rows.first { $0.reference == .builtIn(.quitApp) }?.gesture
+    }
+
+    func setQuitConfirmationEnabled(_ enabled: Bool) {
+        guard !isRecording else { return }
+        settings.setQuitConfirmationEnabled(enabled)
+        quitConfirmationHint = nil
+    }
+
+    /// Starts or stops recording the confirmation gesture. Shares the capture with the rows, so a
+    /// running row recording is cancelled first. Nothing starts while the confirmation is off.
+    func toggleQuitConfirmationRecording() {
+        if isRecordingQuitConfirmation {
+            cancelRecording()
+            return
+        }
+        if recordingTarget != nil {
+            cancelRecording()
+        }
+        guard settings.quitConfirmation.isEnabled else { return }
+        session += 1
+        let current = session
+        hint = nil
+        pendingDuplicate = nil
+        quitConfirmationHint = nil
+        let started = capture.beginCapture { [weak self] result in
+            self?.finishQuitConfirmation(result, session: current)
+        }
+        guard started else {
+            quitConfirmationHint = QuitConfirmationHint(text: Self.unavailableHint, isError: true)
+            return
+        }
+        isRecordingQuitConfirmation = true
+    }
+
+    private func finishQuitConfirmation(_ result: GestureCapture, session current: Int) {
+        guard current == session, isRecordingQuitConfirmation else { return }
+        isRecordingQuitConfirmation = false
+        switch result {
+        case .click:
+            quitConfirmationHint = QuitConfirmationHint(text: Self.noGestureHint, isError: true)
+        case .overflow:
+            quitConfirmationHint = QuitConfirmationHint(text: Self.tooManyHint, isError: true)
+        case .interrupted:
+            quitConfirmationHint = QuitConfirmationHint(text: Self.interruptedHint, isError: true)
+        case .gesture(let gesture):
+            switch settings.setQuitConfirmationGesture(gesture, defaults: defaults) {
+            case nil:
+                quitConfirmationHint = QuitConfirmationHint(
+                    text: Self.quitConfirmationSavedHint(gesture: gesture.description),
+                    isError: false
+                )
+            case .emptyGesture:
+                quitConfirmationHint = QuitConfirmationHint(text: Self.noGestureHint, isError: true)
+            case .tooManyDirections:
+                quitConfirmationHint = QuitConfirmationHint(text: Self.tooManyHint, isError: true)
+            case .sameAsQuitGesture(let quitGesture):
+                quitConfirmationHint = QuitConfirmationHint(
+                    text: Self.quitConfirmationSameAsQuitHint(gesture: quitGesture.description),
+                    isError: true
+                )
+            }
+        }
+    }
+
+    private func conflictsWithQuitConfirmation(_ reference: ActionReference, gesture: GestoGesture) -> Bool {
+        reference == .builtIn(.quitApp) && gesture == settings.quitConfirmation.gesture
     }
 
     /// `true` if the row of `gesture` can be re-drawn: it has an effective reference with a bound action.
@@ -409,6 +546,10 @@ final class GlobalBindingsSettingsModel {
         )
         switch assignment {
         case .accepted(let gesture):
+            if conflictsWithQuitConfirmation(ref, gesture: gesture) {
+                hint = Hint(target: .newBinding, text: Self.quitGestureSameAsConfirmationHint(gesture: gesture.description), isError: true)
+                return
+            }
             if settings.settings.globalReference(for: gesture, defaults: defaults) == ref {
                 let actionTitle = ActionPresentation.title(for: ref, userShortcuts: settings.userShortcuts)
                 hint = Hint(target: .newBinding, text: Self.savedHint(gesture: gesture.description, actionTitle: actionTitle), isError: false)
@@ -453,6 +594,8 @@ final class GlobalBindingsSettingsModel {
                     let occupiedTitle = ActionPresentation.title(for: occupied, userShortcuts: settings.userShortcuts)
                     hint = Hint(target: .row(source), text: Self.conflictHint(gesture: g.description, actionTitle: occupiedTitle), isError: true)
                 }
+            } else if conflictsWithQuitConfirmation(reference, gesture: g) {
+                hint = Hint(target: .row(source), text: Self.quitGestureSameAsConfirmationHint(gesture: g.description), isError: true)
             } else {
                 let moved = settings.moveGlobalBinding(from: source, to: g, defaults: defaults)
                 if moved {
