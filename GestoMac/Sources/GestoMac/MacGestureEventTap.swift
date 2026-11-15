@@ -42,6 +42,8 @@ final class MacGestureEventTap: GestureInputSource {
     private var retainedSelf: Unmanaged<MacGestureEventTap>?
     /// Called for every trigger-button down, before the menu and the tracker see it. Must return quickly.
     private let onTriggerPress: @MainActor () -> Void
+    /// Called once for every trigger stroke that ends without reaching `onGesture` (issue #77).
+    private let onStrokeWithoutGesture: @MainActor () -> Void
 
     #if DEBUG
     /// Active fixture recording (issue #8). `nil` when not recording, which is the only cost on
@@ -107,6 +109,7 @@ final class MacGestureEventTap: GestureInputSource {
         menuTapDriver: MenuTapDriver? = nil,
         onMenuSelection: @escaping @MainActor (LauncherApp) -> Void = { _ in },
         onTriggerPress: @escaping @MainActor () -> Void = {},
+        onStrokeWithoutGesture: @escaping @MainActor () -> Void = {},
         onGesture: @escaping @MainActor (Gesture) -> Void
     ) {
         self.tracker = StrokeTracker(trigger: trigger, configuration: configuration)
@@ -118,6 +121,7 @@ final class MacGestureEventTap: GestureInputSource {
         self.menuTapDriver = menuTapDriver
         self.onMenuSelection = onMenuSelection
         self.onTriggerPress = onTriggerPress
+        self.onStrokeWithoutGesture = onStrokeWithoutGesture
         self.onGesture = onGesture
     }
 
@@ -206,6 +210,7 @@ final class MacGestureEventTap: GestureInputSource {
             let handler = captureHandler
             captureHandler = nil
             handler?(capture)
+            onStrokeWithoutGesture()
             // A captured stroke reaches no app: no action, no menu, and a click is not replayed.
             return .suppress
         }
@@ -217,9 +222,20 @@ final class MacGestureEventTap: GestureInputSource {
                 }
                 presentMenu(opened)
                 syncMenuTap()
+                onStrokeWithoutGesture()
             } else {
                 onGesture(gesture)
             }
+        }
+        // Strokes that end without a gesture report once (issue #77): a replayed click, or a
+        // discarded (overflowed) stroke on its up event.
+        switch decision {
+        case .replayClick:
+            onStrokeWithoutGesture()
+        case .suppress where event.phase == .up && outcome.feedback == .end(.discarded):
+            onStrokeWithoutGesture()
+        default:
+            break
         }
         return decision
     }
