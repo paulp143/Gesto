@@ -157,4 +157,42 @@ struct GesturesSettingsPaneTests {
         let pane = GesturesSettingsPane(settings: makeSettings(), actionMap: .globalDefaults, capture: GestureCaptureController())
         #expect(layOutSize(pane).height > 0)
     }
+
+    // MARK: Quit confirmation row (issue #77)
+
+    private func layOutGlobalSection(settings: SettingsModel, model: GlobalBindingsSettingsModel) -> CGSize {
+        let view = Form { GlobalBindingsSection(model: model, settings: settings) }.formStyle(.grouped)
+        let hosting = NSHostingController(rootView: view)
+        hosting.view.frame = CGRect(x: 0, y: 0, width: 560, height: 460)
+        hosting.view.layoutSubtreeIfNeeded()
+        return hosting.view.fittingSize
+    }
+
+    private func makeQuitModel(settings: SettingsModel) -> GlobalBindingsSettingsModel {
+        GlobalBindingsSettingsModel(settings: settings, defaults: .globalDefaults, capture: GestureCaptureController())
+    }
+
+    @Test("lays out with the confirmation row")
+    func paneLaysOutWithQuitConfirmation() {
+        let settings = makeSettings()
+        let size = layOutGlobalSection(settings: settings, model: makeQuitModel(settings: settings))
+        #expect(size.height > 0)
+    }
+
+    @Test("lays out with the confirmation row switched off")
+    func paneLaysOutWithQuitConfirmationOff() {
+        let settings = makeSettings()
+        let model = makeQuitModel(settings: settings)
+        model.setQuitConfirmationEnabled(false)
+        #expect(layOutGlobalSection(settings: settings, model: model).height > 0)
+    }
+
+    @Test("lays out when the quit gesture is removed")
+    func paneLaysOutWhenQuitGestureRemoved() {
+        let settings = makeSettings()
+        let model = makeQuitModel(settings: settings)
+        model.removeBinding(for: Gesture(.up, .down, .up, .left))
+        #expect(model.quitConfirmationAnchor == nil)
+        #expect(layOutGlobalSection(settings: settings, model: model).height > 0)
+    }
 }
