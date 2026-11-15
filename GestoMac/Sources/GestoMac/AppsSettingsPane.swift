@@ -251,6 +251,10 @@ struct AppsSettingsPane: View {
                                 }
                             }
                         }
+                        Divider()
+                        Button(GlobalBindingsSettingsModel.activateAppMenuTitle) {
+                            model.pickAppForPendingGesture()
+                        }
                     }
                     .fixedSize()
                     Button(AppProfilesSettingsModel.discardButton) {

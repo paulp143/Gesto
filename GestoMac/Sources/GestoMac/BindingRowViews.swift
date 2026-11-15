@@ -15,6 +15,7 @@ protocol BindingListModel: AnyObject, Observable {
     func removeBinding(for gesture: GestoGesture)
     func resetBinding(for gesture: GestoGesture)
     func activateTemplate(for gesture: GestoGesture)
+    func pickAppToActivate(for gesture: GestoGesture)
     func toggleRecording(for target: GlobalBindingsSettingsModel.Hint.Target)
     func confirmDuplicate()
     func cancelDuplicate()
@@ -108,12 +109,18 @@ struct BindingRowView<Model: BindingListModel>: View {
                         if row.state == .missingShortcut, let ref = row.reference {
                             Text(ActionPresentation.missingShortcutTitle).tag(ref)
                         }
+                        if case .activateApp? = row.reference, let ref = row.reference {
+                            Text(row.actionTitle).tag(ref)
+                        }
                     } label: {
                         EmptyView()
                     }
                     .pickerStyle(.inline)
                     .labelsHidden()
                     Divider()
+                    Button(GlobalBindingsSettingsModel.activateAppMenuTitle) {
+                        model.pickAppToActivate(for: row.gesture)
+                    }
                     Button(GlobalBindingsSettingsModel.newUserShortcutTitle) {
                         isPresentingNewShortcut = true
                     }

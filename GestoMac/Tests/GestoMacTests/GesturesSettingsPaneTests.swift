@@ -213,4 +213,13 @@ struct GesturesSettingsPaneTests {
         #expect(model.hint?.isError == true)
         #expect(layOutGlobalSection(settings: settings, model: model).height > 0)
     }
+
+    @Test("lays out with activate-app binding")
+    func paneLaysOutWithActivateAppBinding() {
+        let settings = makeSettings()
+        let safari = LauncherApp(bundleIdentifier: "com.apple.Safari", name: "Safari")!
+        settings.setGlobalBinding(.activateApp(safari), for: Gesture(.up, .down), defaults: .globalDefaults)
+        let model = makeQuitModel(settings: settings)
+        #expect(layOutGlobalSection(settings: settings, model: model).height > 0)
+    }
 }
