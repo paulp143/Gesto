@@ -20,8 +20,9 @@ public struct LauncherApp: Sendable, Hashable, Codable {
               !identifier.contains(where: { $0.isWhitespace || $0.unicodeScalars.contains { $0.properties.generalCategory == .control } })
         else { return nil }
         let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let hasControl = trimmedName.unicodeScalars.contains { $0.properties.generalCategory == .control }
         self.bundleIdentifier = identifier
-        self.name = trimmedName.isEmpty ? identifier : String(trimmedName.prefix(Self.maximumLength))
+        self.name = (trimmedName.isEmpty || hasControl) ? identifier : String(trimmedName.prefix(Self.maximumLength))
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -41,4 +42,9 @@ public struct LauncherApp: Sendable, Hashable, Codable {
         }
         self = app
     }
+}
+
+extension LauncherApp {
+    /// Finder, the default target of ←→↑ (issue #80). The literal is valid; pinned by LauncherAppTests.
+    public static let finder = LauncherApp(bundleIdentifier: "com.apple.finder", name: "Finder")!
 }

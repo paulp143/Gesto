@@ -21,7 +21,7 @@ struct QuitConfirmationHint: Equatable {
 @Observable
 final class GlobalBindingsSettingsModel {
     struct Row: Identifiable, Equatable {
-        enum State: Equatable { case standard, changed, added, removed, missingShortcut }
+        enum State: Equatable { case standard, changed, added, removed, missingShortcut, template }
         let gesture: GestoGesture
         let reference: ActionReference?
         let state: State
@@ -79,13 +79,20 @@ final class GlobalBindingsSettingsModel {
     @ObservationIgnored private let settings: SettingsModel
     @ObservationIgnored private let defaults: ActionMap
     @ObservationIgnored private let capture: GestureCaptureController
+    @ObservationIgnored private let appPicker: any ApplicationPicker
     @ObservationIgnored private var session = 0
     nonisolated private static let logger = Logger(subsystem: "com.paulp143.gesto", category: "gesture")
 
-    init(settings: SettingsModel, defaults: ActionMap, capture: GestureCaptureController) {
+    init(
+        settings: SettingsModel,
+        defaults: ActionMap,
+        capture: GestureCaptureController,
+        appPicker: any ApplicationPicker = OpenPanelApplicationPicker(message: GlobalBindingsSettingsModel.activateAppPickerMessage)
+    ) {
         self.settings = settings
         self.defaults = defaults
         self.capture = capture
+        self.appPicker = appPicker
     }
 
     // MARK: - German texts
@@ -97,6 +104,7 @@ final class GlobalBindingsSettingsModel {
     static let removeButton = "Entfernen"
     static let resetButton = "Auf Standard zurücksetzen"
     static let restoreButton = "Wiederherstellen"
+    static let activateTemplateButton = "Aktivieren"
     static let moreButton = "Mehr"
     static let resetAllButton = "Alle Gesten auf Standard zurücksetzen …"
     static let resetAllConfirmTitle = "Alle Gesten auf Standard zurücksetzen?"
@@ -182,6 +190,9 @@ final class GlobalBindingsSettingsModel {
     static func removedCaption(defaultTitle: String) -> String {
         "entfernt – Standard: \(defaultTitle)"
     }
+    static func templateCaption(title: String) -> String {
+        "Vorlage: \(title) (aus)"
+    }
     static let missingShortcutCaption = "Kürzel nicht gefunden"
 
     static let footer = "Wähle für jede Geste eine Aktion oder zeichne sie mit „Aufnehmen“ neu. Eine bereits belegte Geste wird abgelehnt. In Apps mit eigenem Profil (z. B. VS Code, Finder) gilt dort die Geste des Profils."
@@ -192,6 +203,10 @@ final class GlobalBindingsSettingsModel {
     static let groupUserShortcuts = "Eigene Kürzel"
     /// Action-menu entry that records a new shortcut and binds it to the gesture (issue #75).
     static let newUserShortcutTitle = "Eigenes Tastenkürzel aufnehmen…"
+    /// Action-menu entry that opens a file dialog to choose an app to activate (issue #80).
+    static let activateAppMenuTitle = "App aktivieren…"
+    /// Prompt shown in the open panel when choosing an app to activate (issue #80).
+    static let activateAppPickerMessage = "App zum Aktivieren auswählen"
 
     // MARK: - Reading
 
@@ -324,12 +339,16 @@ final class GlobalBindingsSettingsModel {
         !settings.globalBindingOverrides.isEmpty
     }
 
+    var newBindingTitle: String {
+        ActionPresentation.title(for: newBindingAction, userShortcuts: settings.userShortcuts)
+    }
+
     // MARK: - Mutating
 
     func setAction(_ reference: ActionReference, for gesture: GestoGesture) {
         guard !isRecording else { return }
         let current = settings.settings.globalReference(for: gesture, defaults: defaults)
-        guard reference != current else { return }
+        guard !reference.matches(current) else { return }
         if conflictsWithQuitConfirmation(reference, gesture: gesture) {
             hint = Hint(target: .row(gesture), text: Self.quitGestureSameAsConfirmationHint(gesture: gesture.description), isError: true)
             return
@@ -339,6 +358,33 @@ final class GlobalBindingsSettingsModel {
             commit(reference, gesture, target: .row(gesture))
         } else {
             pendingDuplicate = PendingDuplicate(gesture: gesture, reference: reference, otherGestures: others, target: .row(gesture))
+        }
+    }
+
+    func pickAppToActivate(for gesture: GestoGesture) {
+        pickApp(target: .row(gesture)) { [weak self] app in
+            self?.setAction(.activateApp(app), for: gesture)
+        }
+    }
+
+    func pickAppForNewBinding() {
+        pickApp(target: .newBinding) { [weak self] app in
+            self?.newBindingAction = .activateApp(app)
+        }
+    }
+
+    private func pickApp(target: Hint.Target, onPicked: @escaping @MainActor (LauncherApp) -> Void) {
+        guard !isRecording else { return }
+        appPicker.pickApplication { [weak self] result in
+            guard let self, !self.isRecording else { return }
+            switch result {
+            case .cancelled:
+                break
+            case .invalid:
+                self.hint = Hint(target: target, text: AppMenuSettingsModel.invalidAppMessage, isError: true)
+            case .picked(let app):
+                onPicked(app)
+            }
         }
     }
 

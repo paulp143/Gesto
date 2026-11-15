@@ -18,7 +18,7 @@ final class WorkspaceAppLauncher: AppLauncher {
     private let resolveURL: @MainActor (String) -> URL?
     /// Opens the app at the URL; calls `onFailure` if the system could not open it.
     private let openApplication: @MainActor (URL, _ onFailure: @escaping @MainActor () -> Void) -> Void
-    private let onUnavailable: @MainActor () -> Void
+    private let onUnavailable: @MainActor (LauncherApp) -> Void
 
     /// The defaults use LaunchServices and `NSWorkspace`; tests pass recording closures.
     init(
@@ -26,7 +26,7 @@ final class WorkspaceAppLauncher: AppLauncher {
         openApplication: @escaping @MainActor (URL, _ onFailure: @escaping @MainActor () -> Void) -> Void = {
             WorkspaceAppLauncher.openApplication($0, onFailure: $1)
         },
-        onUnavailable: @escaping @MainActor () -> Void = { NSSound.beep() }
+        onUnavailable: @escaping @MainActor (LauncherApp) -> Void = { _ in NSSound.beep() }
     ) {
         self.resolveURL = resolveURL
         self.openApplication = openApplication
@@ -34,14 +34,14 @@ final class WorkspaceAppLauncher: AppLauncher {
     }
 
     /// Opens the app. If it is not installed (any more), or the system cannot open it (damaged or
-    /// blocked app): a warning in the log and a beep.
+    /// blocked app): a warning in the log and `onUnavailable(app)`.
     func launch(_ app: LauncherApp) {
         guard let url = resolveURL(app.bundleIdentifier) else {
             Self.logger.warning("App \(app.bundleIdentifier, privacy: .private) is not installed")
-            onUnavailable()
+            onUnavailable(app)
             return
         }
-        openApplication(url, onUnavailable)
+        openApplication(url) { [onUnavailable] in onUnavailable(app) }
     }
 
     /// Starts or activates the app at `url`. An error is logged and reported through `onFailure`,

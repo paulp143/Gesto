@@ -14,9 +14,15 @@ protocol BindingListModel: AnyObject, Observable {
     func setAction(_ reference: ActionReference, for gesture: GestoGesture)
     func removeBinding(for gesture: GestoGesture)
     func resetBinding(for gesture: GestoGesture)
+    func activateTemplate(for gesture: GestoGesture)
+    func pickAppToActivate(for gesture: GestoGesture)
     func toggleRecording(for target: GlobalBindingsSettingsModel.Hint.Target)
     func confirmDuplicate()
     func cancelDuplicate()
+}
+
+extension BindingListModel {
+    func activateTemplate(for gesture: GestoGesture) {}
 }
 
 extension GlobalBindingsSettingsModel: BindingListModel {}
@@ -25,16 +31,24 @@ struct BindingRowView<Model: BindingListModel>: View {
     let row: GlobalBindingsSettingsModel.Row
     let model: Model
     @Bindable var settings: SettingsModel
+    @Environment(\.isSettingsPaneActive) private var isPaneActive
     /// Shows the sheet that records a new shortcut for this gesture (issue #75).
     @State private var isPresentingNewShortcut = false
 
     private var isRecordingThisRow: Bool { model.recordingTarget == .row(row.gesture) }
 
     var body: some View {
-        if row.state == .removed {
-            removedRowView
-        } else {
-            activeRowView
+        Group {
+            if row.state == .removed || row.state == .template {
+                removedRowView
+            } else {
+                activeRowView
+            }
+        }
+        .onChange(of: isPaneActive) { _, active in
+            if !active {
+                isPresentingNewShortcut = false
+            }
         }
     }
 
@@ -55,8 +69,12 @@ struct BindingRowView<Model: BindingListModel>: View {
 
                 Spacer()
 
-                Button(GlobalBindingsSettingsModel.restoreButton) {
-                    model.resetBinding(for: row.gesture)
+                Button(row.state == .template ? GlobalBindingsSettingsModel.activateTemplateButton : GlobalBindingsSettingsModel.restoreButton) {
+                    if row.state == .template {
+                        model.activateTemplate(for: row.gesture)
+                    } else {
+                        model.resetBinding(for: row.gesture)
+                    }
                 }
                 .disabled(model.isRecording)
             }
@@ -99,12 +117,18 @@ struct BindingRowView<Model: BindingListModel>: View {
                         if row.state == .missingShortcut, let ref = row.reference {
                             Text(ActionPresentation.missingShortcutTitle).tag(ref)
                         }
+                        if case .activateApp? = row.reference, let ref = row.reference {
+                            Text(row.actionTitle).tag(ref)
+                        }
                     } label: {
                         EmptyView()
                     }
                     .pickerStyle(.inline)
                     .labelsHidden()
                     Divider()
+                    Button(GlobalBindingsSettingsModel.activateAppMenuTitle) {
+                        model.pickAppToActivate(for: row.gesture)
+                    }
                     Button(GlobalBindingsSettingsModel.newUserShortcutTitle) {
                         isPresentingNewShortcut = true
                     }
@@ -195,7 +219,11 @@ struct BindingRowView<Model: BindingListModel>: View {
 extension View {
     /// The "Zusätzlich belegen" confirmation for an action that already has a gesture (issue #72),
     /// shared by the global list and the app profiles (issue #73).
-    func bindingDuplicateConfirmation<Model: BindingListModel>(model: Model, userShortcuts: [UserShortcut]) -> some View {
+    func bindingDuplicateConfirmation<Model: BindingListModel>(
+        model: Model,
+        userShortcuts: [UserShortcut],
+        isActive: Bool = true
+    ) -> some View {
         confirmationDialog(
             model.pendingDuplicate.map {
                 GlobalBindingsSettingsModel.duplicateTitle(
@@ -203,7 +231,7 @@ extension View {
                 )
             } ?? "",
             isPresented: Binding(
-                get: { model.pendingDuplicate != nil },
+                get: { isActive && model.pendingDuplicate != nil },
                 set: { if !$0 { model.cancelDuplicate() } }
             ),
             presenting: model.pendingDuplicate

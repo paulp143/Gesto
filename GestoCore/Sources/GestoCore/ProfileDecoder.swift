@@ -8,6 +8,8 @@ public struct ProfileDecodingResult: Sendable, Equatable {
 }
 
 /// Decodes profile JSON (format version 1). No file access; never throws (issue #11).
+/// Each entry in `bindings` may include an optional boolean `enabled` field (default `true`;
+/// `false` decodes the entry as an inactive template in `ActionProfile.templates`).
 public enum ProfileDecoder {
     public static let formatVersion = 1
 
@@ -39,13 +41,14 @@ public enum ProfileDecoder {
         }
 
         var accepted: [Gesture: BoundAction] = [:]
+        var templates: [Gesture: BoundAction] = [:]
         var firstIndexOfGesture: [Gesture: Int] = [:]
         var errors: [ProfileLoadError] = []
         for (index, entry) in entries.enumerated() {
             switch decodeEntry(entry, maximumDirections: maximumDirections) {
             case .rejected(let reason):
                 errors.append(ProfileLoadError(source: source, entryIndex: index, reason: reason))
-            case .accepted(let gesture, let action):
+            case .accepted(let gesture, let action, let isEnabled):
                 if let first = firstIndexOfGesture[gesture] {
                     errors.append(ProfileLoadError(
                         source: source,
@@ -54,20 +57,25 @@ public enum ProfileDecoder {
                     ))
                 } else {
                     firstIndexOfGesture[gesture] = index
-                    accepted[gesture] = action
+                    if isEnabled {
+                        accepted[gesture] = action
+                    } else {
+                        templates[gesture] = action
+                    }
                 }
             }
         }
         let profile = ActionProfile(
             bundleIdentifier: identifier,
             source: source,
-            bindings: ActionBindings(accepted)
+            bindings: ActionBindings(accepted),
+            templates: ActionBindings(templates)
         )
         return ProfileDecodingResult(profile: profile, errors: errors)
     }
 
     private enum EntryResult {
-        case accepted(Gesture, BoundAction)
+        case accepted(Gesture, BoundAction, isEnabled: Bool)
         case rejected(ProfileLoadError.Reason)
     }
 
@@ -80,10 +88,17 @@ public enum ProfileDecoder {
         case .failure(let reason):
             return .rejected(reason)
         case .value(let gesture):
-            if let action = decodeAction(fields) {
-                return .accepted(gesture, action)
+            guard let action = decodeAction(fields) else {
+                return .rejected(decodeActionError(fields))
             }
-            return .rejected(decodeActionError(fields))
+            switch fields["enabled"] {
+            case nil:
+                return .accepted(gesture, action, isEnabled: true)
+            case .bool(let enabled)?:
+                return .accepted(gesture, action, isEnabled: enabled)
+            default:
+                return .rejected(.wrongType(field: "enabled", expected: "a boolean"))
+            }
         }
     }
 

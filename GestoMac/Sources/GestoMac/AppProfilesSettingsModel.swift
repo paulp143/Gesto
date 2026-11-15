@@ -44,6 +44,7 @@ final class AppProfilesSettingsModel: BindingListModel {
     @ObservationIgnored private let defaults: ActionMap
     @ObservationIgnored private let capture: GestureCaptureController
     @ObservationIgnored private let picker: any ApplicationPicker
+    @ObservationIgnored private let activateAppPicker: any ApplicationPicker
     @ObservationIgnored private let bundledProfiles: [ActionProfile]
     @ObservationIgnored private let bundledBases: [String: BundledProfileBase]
     /// Display names of the bundled profiles, resolved once in `init`. Key: lowercased identifier.
@@ -90,12 +91,14 @@ final class AppProfilesSettingsModel: BindingListModel {
         capture: GestureCaptureController,
         picker: any ApplicationPicker,
         bundledProfiles: [ActionProfile],
+        activateAppPicker: any ApplicationPicker = OpenPanelApplicationPicker(message: GlobalBindingsSettingsModel.activateAppPickerMessage),
         appName: @MainActor (String) -> String? = { LauncherAppReader.installedApp(bundleIdentifier: $0)?.name }
     ) {
         self.settings = settings
         self.defaults = defaults
         self.capture = capture
         self.picker = picker
+        self.activateAppPicker = activateAppPicker
         self.bundledProfiles = bundledProfiles
 
         var bases: [String: BundledProfileBase] = [:]
@@ -271,7 +274,7 @@ final class AppProfilesSettingsModel: BindingListModel {
             switch entry.origin {
             case .standard, .added:
                 defaultTitle = nil
-            case .changed(let def), .removed(let def):
+            case .changed(let def), .removed(let def), .template(let def):
                 defaultTitle = ActionPresentation.title(for: def, userShortcuts: userShortcuts)
             }
 
@@ -305,6 +308,9 @@ final class AppProfilesSettingsModel: BindingListModel {
                 case .removed:
                     state = .removed
                     caption = defaultTitle.map(GlobalBindingsSettingsModel.removedCaption)
+                case .template:
+                    state = .template
+                    caption = defaultTitle.map(GlobalBindingsSettingsModel.templateCaption(title:))
                 }
             }
 
@@ -489,7 +495,7 @@ final class AppProfilesSettingsModel: BindingListModel {
 
     func setAction(_ reference: ActionReference, for gesture: GestoGesture) {
         guard !isRecording, canEditSelectedProfile, let selection else { return }
-        guard reference != profileReference(for: gesture, in: selection) else { return }
+        guard !reference.matches(profileReference(for: gesture, in: selection)) else { return }
         let others = profileGestures(for: reference, in: selection).filter { $0 != gesture }
         if others.isEmpty {
             commit(reference, gesture, target: .row(gesture))
@@ -497,6 +503,42 @@ final class AppProfilesSettingsModel: BindingListModel {
             pendingDuplicate = GlobalBindingsSettingsModel.PendingDuplicate(
                 gesture: gesture, reference: reference, otherGestures: others, target: .row(gesture)
             )
+        }
+    }
+
+    func pickAppToActivate(for gesture: GestoGesture) {
+        pickApp(target: .row(gesture), isStillValid: { true }) { [weak self] app in
+            self?.setAction(.activateApp(app), for: gesture)
+        }
+    }
+
+    func pickAppForPendingGesture() {
+        guard let gesture = pendingGesture else { return }
+        pickApp(target: .newBinding, isStillValid: { [weak self] in self?.pendingGesture == gesture }) { [weak self] app in
+            self?.choosePendingAction(.activateApp(app))
+        }
+    }
+
+    private func pickApp(
+        target: Target,
+        isStillValid: @escaping @MainActor () -> Bool,
+        onPicked: @escaping @MainActor (LauncherApp) -> Void
+    ) {
+        guard !isRecording, canEditSelectedProfile, let id = selectedID else { return }
+        activateAppPicker.pickApplication { [weak self] result in
+            guard let self, !self.isRecording, self.selectedID == id, isStillValid() else { return }
+            switch result {
+            case .cancelled:
+                break
+            case .invalid:
+                self.hint = GlobalBindingsSettingsModel.Hint(
+                    target: target,
+                    text: AppMenuSettingsModel.invalidAppMessage,
+                    isError: true
+                )
+            case .picked(let app):
+                onPicked(app)
+            }
         }
     }
 
@@ -528,6 +570,20 @@ final class AppProfilesSettingsModel: BindingListModel {
             }
         case nil:
             break
+        }
+    }
+
+    /// "Aktivieren" on a template row (issue #79). Bundled, switched on, not recording only.
+    func activateTemplate(for gesture: GestoGesture) {
+        guard !isRecording, canEditSelectedProfile, case .bundled(let base) = selection else { return }
+        guard let template = base.templateReferences[gesture] else { return }
+        if settings.activateBundledTemplate(for: gesture, base: base) {
+            let title = ActionPresentation.title(for: template, userShortcuts: settings.userShortcuts)
+            hint = GlobalBindingsSettingsModel.Hint(
+                target: .row(gesture),
+                text: GlobalBindingsSettingsModel.savedHint(gesture: gesture.description, actionTitle: title),
+                isError: false
+            )
         }
     }
 

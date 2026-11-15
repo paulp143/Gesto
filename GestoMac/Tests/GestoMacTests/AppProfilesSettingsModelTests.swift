@@ -9,6 +9,7 @@ struct AppProfilesSettingsModelTests {
     private struct Fixture {
         let storage: InMemorySettingsStorage
         let settings: SettingsModel
+        let source: FakeGestureCaptureSource
         let picker: FakeApplicationPicker
         let model: AppProfilesSettingsModel
     }
@@ -31,21 +32,24 @@ struct AppProfilesSettingsModelTests {
     private func makeFixture(
         bundled: [ActionProfile] = [],
         storageData: Data? = nil,
-        picker: FakeApplicationPicker = FakeApplicationPicker()
+        picker: FakeApplicationPicker = FakeApplicationPicker(),
+        activateAppPicker: any ApplicationPicker = FakeApplicationPicker()
     ) -> Fixture {
         let storage = InMemorySettingsStorage(data: storageData)
         let settings = SettingsModel(store: SettingsStore(storage: storage))
+        let source = FakeGestureCaptureSource()
         let controller = GestureCaptureController()
-        controller.attach(FakeGestureCaptureSource())
+        controller.attach(source)
         let model = AppProfilesSettingsModel(
             settings: settings,
             defaults: .globalDefaults,
             capture: controller,
             picker: picker,
             bundledProfiles: bundled,
+            activateAppPicker: activateAppPicker,
             appName: { $0.lowercased() == "com.apple.finder" ? "Finder" : nil }
         )
-        return Fixture(storage: storage, settings: settings, picker: picker, model: model)
+        return Fixture(storage: storage, settings: settings, source: source, picker: picker, model: model)
     }
 
     private func addSafari(_ f: Fixture) {
@@ -206,5 +210,152 @@ struct AppProfilesSettingsModelTests {
         #expect(f.settings.appProfiles.first?.bindingOverrides.count == 1)
         f.model.removeBinding(for: Gesture(.down, .up))
         #expect(f.settings.appProfiles.first?.bindingOverrides.isEmpty == true)
+    }
+
+    @Test("picking an app on a user profile row binds activateApp")
+    func pickAppOnUserProfileRow() {
+        let notes = LauncherApp(bundleIdentifier: "com.apple.Notes", name: "Notes")!
+        let f = makeFixture(activateAppPicker: FakeApplicationPicker(result: .picked(notes)))
+        addSafari(f)
+        let gesture = Gesture(.left)
+        f.settings.setAppProfileBinding(.builtIn(.undo), for: gesture, bundleIdentifier: "com.apple.Safari")
+        f.model.pickAppToActivate(for: gesture)
+        #expect(f.settings.appProfiles.first?.bindingOverrides[gesture] == .bound(.activateApp(notes)))
+        #expect(f.model.rows.first { $0.gesture == gesture }?.actionTitle == "App aktivieren: Notes")
+    }
+
+    @Test("picking an app for a pending gesture commits the new binding")
+    func pickAppForPendingGestureCommits() async {
+        let notes = LauncherApp(bundleIdentifier: "com.apple.Notes", name: "Notes")!
+        let f = makeFixture(activateAppPicker: FakeApplicationPicker(result: .picked(notes)))
+        addSafari(f)
+        let gesture = Gesture(.up, .down)
+        f.model.toggleRecording(for: .newBinding)
+        f.source.deliver(.gesture(gesture))
+        for _ in 0..<5 { await Task.yield() }
+        #expect(f.model.pendingGesture == gesture)
+        f.model.pickAppForPendingGesture()
+        #expect(f.model.pendingGesture == nil)
+        #expect(f.settings.appProfiles.first?.bindingOverrides[gesture] == .bound(.activateApp(notes)))
+    }
+
+    @Test("picking an app is ignored if the selected profile changed while the picker was open")
+    func pickAppIgnoredAfterSelectionChange() {
+        let deferred = DeferredApplicationPicker()
+        let notes = LauncherApp(bundleIdentifier: "com.apple.Notes", name: "Notes")!
+        let f = makeFixture(bundled: [finderProfile], activateAppPicker: deferred)
+        addSafari(f)
+        let gesture = Gesture(.left)
+        f.settings.setAppProfileBinding(.builtIn(.undo), for: gesture, bundleIdentifier: "com.apple.Safari")
+        f.model.pickAppToActivate(for: gesture)
+        f.model.select("com.apple.finder")
+        deferred.complete(with: .picked(notes))
+        #expect(f.settings.appProfiles.first?.bindingOverrides[gesture] == .bound(.builtIn(.undo)))
+        #expect(f.model.rows.first { $0.gesture == gesture }?.state == .standard)
+    }
+
+    @Test("picking an app on a bundled profile row stores a bundled override")
+    func pickAppOnBundledProfileRow() {
+        let notes = LauncherApp(bundleIdentifier: "com.apple.Notes", name: "Notes")!
+        let f = makeFixture(bundled: [finderProfile], activateAppPicker: FakeApplicationPicker(result: .picked(notes)))
+        f.model.select("com.apple.finder")
+        let gesture = Gesture(.left)
+        f.model.pickAppToActivate(for: gesture)
+        let row = f.model.rows.first { $0.gesture == gesture }
+        #expect(row?.state == .changed)
+        #expect(row?.actionTitle == "App aktivieren: Notes")
+    }
+
+    @Test("cancelled and invalid app picks behave safely on row and pending gesture")
+    func pickAppCancelledAndInvalid() async {
+        let picker = FakeApplicationPicker(result: .cancelled)
+        let f = makeFixture(activateAppPicker: picker)
+        addSafari(f)
+        let gesture = Gesture(.left)
+        f.settings.setAppProfileBinding(.builtIn(.undo), for: gesture, bundleIdentifier: "com.apple.Safari")
+
+        f.model.pickAppToActivate(for: gesture)
+        #expect(f.model.hint == nil)
+        #expect(f.settings.appProfiles.first?.bindingOverrides[gesture] == .bound(.builtIn(.undo)))
+
+        picker.result = .invalid
+        f.model.pickAppToActivate(for: gesture)
+        #expect(f.model.hint == .init(target: .row(gesture), text: AppMenuSettingsModel.invalidAppMessage, isError: true))
+
+        let newGesture = Gesture(.up, .down)
+        f.model.toggleRecording(for: .newBinding)
+        f.source.deliver(.gesture(newGesture))
+        for _ in 0..<5 { await Task.yield() }
+        f.model.pickAppForPendingGesture()
+        #expect(f.model.hint == .init(target: .newBinding, text: AppMenuSettingsModel.invalidAppMessage, isError: true))
+        #expect(f.model.pendingGesture == newGesture)
+    }
+
+    @Test("pending gesture app pick is ignored if discarded or recording starts while picker is open")
+    func pickAppForPendingGestureRaceGuards() async {
+        let notes = LauncherApp(bundleIdentifier: "com.apple.Notes", name: "Notes")!
+        let picker = FakeApplicationPicker(result: .picked(notes))
+        picker.defersCompletion = true
+        let f = makeFixture(activateAppPicker: picker)
+        addSafari(f)
+        let gesture = Gesture(.up, .down)
+        f.model.toggleRecording(for: .newBinding)
+        f.source.deliver(.gesture(gesture))
+        for _ in 0..<5 { await Task.yield() }
+
+        f.model.pickAppForPendingGesture()
+        f.model.discardPendingGesture()
+        picker.finish()
+        #expect(f.settings.appProfiles.first?.bindingOverrides[gesture] == nil)
+
+        f.model.toggleRecording(for: .newBinding)
+        f.source.deliver(.gesture(gesture))
+        for _ in 0..<5 { await Task.yield() }
+        f.model.pickAppForPendingGesture()
+        f.model.toggleRecording(for: .newBinding)
+        picker.finish()
+        #expect(f.settings.appProfiles.first?.bindingOverrides[gesture] == nil)
+        f.model.cancelRecording()
+    }
+
+    @Test("picking an app is ignored when a bundled profile is switched off")
+    func pickAppIgnoredWhenBundledDisabled() {
+        let notes = LauncherApp(bundleIdentifier: "com.apple.Notes", name: "Notes")!
+        let picker = FakeApplicationPicker(result: .picked(notes))
+        let f = makeFixture(bundled: [finderProfile], activateAppPicker: picker)
+        f.model.select("com.apple.finder")
+        f.model.setSelectedProfileEnabled(false)
+        f.model.pickAppToActivate(for: Gesture(.left))
+        #expect(picker.requests == 0)
+    }
+
+    @Test("picking the same app on a second profile row opens the duplicate dialog")
+    func pickSameAppOnSecondRowAsksDuplicate() {
+        let notesUpper = LauncherApp(bundleIdentifier: "COM.APPLE.NOTES", name: "Notes App")!
+        let notesLower = LauncherApp(bundleIdentifier: "com.apple.notes", name: "Notes")!
+        let picker = FakeApplicationPicker(result: .picked(notesUpper))
+        let f = makeFixture(activateAppPicker: picker)
+        addSafari(f)
+        f.settings.setAppProfileBinding(.builtIn(.undo), for: Gesture(.left), bundleIdentifier: "com.apple.Safari")
+        f.settings.setAppProfileBinding(.builtIn(.redo), for: Gesture(.right), bundleIdentifier: "com.apple.Safari")
+
+        f.model.pickAppToActivate(for: Gesture(.left))
+        picker.result = .picked(notesLower)
+        f.model.pickAppToActivate(for: Gesture(.right))
+        #expect(f.model.pendingDuplicate?.otherGestures == [Gesture(.left)])
+    }
+}
+
+@MainActor
+private final class DeferredApplicationPicker: ApplicationPicker {
+    private var completion: (@MainActor (ApplicationPickResult) -> Void)?
+
+    func pickApplication(completion: @escaping @MainActor (ApplicationPickResult) -> Void) {
+        self.completion = completion
+    }
+
+    func complete(with result: ApplicationPickResult) {
+        completion?(result)
+        completion = nil
     }
 }

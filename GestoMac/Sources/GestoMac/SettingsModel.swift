@@ -220,6 +220,13 @@ final class SettingsModel {
         store.update { $0.setBundledProfileEnabled(enabled, base: base) }
     }
 
+    @discardableResult
+    func activateBundledTemplate(for gesture: GestoGesture, base: BundledProfileBase) -> Bool {
+        var success = false
+        store.update { success = $0.activateBundledTemplate(for: gesture, base: base) }
+        return success
+    }
+
     func resetBundledProfile(_ base: BundledProfileBase) {
         store.update { $0.resetBundledProfile(base) }
     }
