@@ -42,6 +42,7 @@ struct ActionPresentationTests {
         #expect(ActionPresentation.title(for: BoundAction.activateApp(.finder)) == "App aktivieren: Finder")
         #expect(ActionPresentation.title(for: ActionReference.activateApp(.finder), userShortcuts: []) == "App aktivieren: Finder")
         #expect(ActionPresentation.feedbackLabel(for: .enabled(.activateApp(.finder))) == "App aktivieren: Finder")
+        #expect(ActionPresentation.appUnavailableHint(.finder) == "App nicht verfügbar: Finder")
     }
 
     @Test("titles are distinct and non-empty")

@@ -83,7 +83,7 @@ extension GestoSettings {
     /// Profile gestures bound to `reference`, in hint order.
     public func appProfileGestures(for reference: ActionReference, bundleIdentifier: String) -> [Gesture] {
         appProfileBindingEntries(bundleIdentifier: bundleIdentifier)
-            .filter { $0.reference == reference }
+            .filter { $0.reference.matches(reference) }
             .map(\.gesture)
     }
 

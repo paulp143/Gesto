@@ -449,6 +449,38 @@ struct GlobalBindingsSettingsModelTests {
         #expect(f.settings.globalBindingOverrides.isEmpty)
         f.model.cancelRecording()
     }
+
+    @Test func pickAppIgnoredWhenRecordingStartsWhilePickerIsOpen() {
+        let safari = LauncherApp(bundleIdentifier: "com.apple.Safari", name: "Safari")!
+        let picker = FakeApplicationPicker(result: .picked(safari))
+        picker.defersCompletion = true
+        let f = makeFixture(appPicker: picker)
+        f.model.pickAppToActivate(for: Gesture(.left))
+        f.model.toggleRecording()
+        picker.finish()
+        #expect(f.settings.globalBindingOverrides.isEmpty)
+        f.model.cancelRecording()
+    }
+
+    @Test func pickAppForNewBindingSetsActionAndTitle() {
+        let safari = LauncherApp(bundleIdentifier: "com.apple.Safari", name: "Safari")!
+        let picker = FakeApplicationPicker(result: .picked(safari))
+        let f = makeFixture(appPicker: picker)
+        f.model.pickAppForNewBinding()
+        #expect(f.model.newBindingAction == .activateApp(safari))
+        #expect(f.model.newBindingTitle == "App aktivieren: Safari")
+    }
+
+    @Test func pickSameAppWithDifferentCasingAsksDuplicate() {
+        let safariUpper = LauncherApp(bundleIdentifier: "COM.APPLE.SAFARI", name: "Safari Browser")!
+        let safariLower = LauncherApp(bundleIdentifier: "com.apple.safari", name: "Safari")!
+        let picker = FakeApplicationPicker(result: .picked(safariUpper))
+        let f = makeFixture(appPicker: picker)
+        f.model.pickAppToActivate(for: Gesture(.left))
+        picker.result = .picked(safariLower)
+        f.model.pickAppToActivate(for: Gesture(.right))
+        #expect(f.model.pendingDuplicate?.otherGestures == [Gesture(.left)])
+    }
 }
 
 @MainActor

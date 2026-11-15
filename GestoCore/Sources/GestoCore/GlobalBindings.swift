@@ -94,7 +94,7 @@ extension GestoSettings {
             if let def {
                 if ref == nil {
                     origin = .removed(default: def)
-                } else if ref == def {
+                } else if ref?.matches(def) == true {
                     origin = .standard
                 } else {
                     origin = .changed(default: def)
@@ -109,10 +109,10 @@ extension GestoSettings {
         return entries.sorted { Gesture.precedesInHints($0.gesture, $1.gesture) }
     }
 
-    /// Gestures whose effective reference equals `reference`, sorted by hint order.
+    /// Gestures whose effective reference matches `reference`, sorted by hint order.
     public func globalGestures(for reference: ActionReference, defaults: ActionMap) -> [Gesture] {
         globalBindingEntries(defaults: defaults)
-            .filter { $0.reference == reference }
+            .filter { $0.reference?.matches(reference) == true }
             .map(\.gesture)
     }
 
@@ -127,7 +127,7 @@ extension GestoSettings {
         }
         let base = defaults.reference(for: gesture)
         if let reference {
-            if reference == base || reference.activatesSameApp(as: base) {
+            if reference.matches(base) {
                 globalBindingOverrides[gesture] = nil
             } else {
                 globalBindingOverrides[gesture] = .bound(reference)

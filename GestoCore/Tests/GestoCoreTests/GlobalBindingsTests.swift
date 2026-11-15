@@ -299,4 +299,27 @@ struct GlobalBindingsTests {
         #expect(settings.globalReference(for: target, defaults: defaults) == nil)
         #expect(settings.globalBindingOverrides.isEmpty)
     }
+
+    @Test("Legacy openFinder override decodes into activateApp(.finder) and resolves in GestoSettings")
+    func legacyOpenFinderMigratesInGestoSettings() throws {
+        let json = Data(#"{"globalBindingOverrides":[{"gesture":["up","left","down"],"action":"openFinder"}]}"#.utf8)
+        let settings = try JSONDecoder().decode(GestoSettings.self, from: json)
+        let gesture = Gesture(.up, .left, .down)
+        #expect(settings.globalBindingOverrides[gesture] == .bound(.activateApp(.finder)))
+        let entry = settings.globalBindingEntries(defaults: defaults).first { $0.gesture == gesture }
+        #expect(entry == GlobalBindingEntry(gesture: gesture, reference: .activateApp(.finder), origin: .added))
+
+        let reencoded = try JSONEncoder().encode(settings)
+        let roundtripped = try JSONDecoder().decode(GestoSettings.self, from: reencoded)
+        #expect(roundtripped.globalBindingOverrides[gesture] == .bound(.activateApp(.finder)))
+    }
+
+    @Test("globalGestures matches activateApp by case-insensitive bundle id")
+    func globalGesturesMatchesSameAppCaseInsensitively() throws {
+        var settings = GestoSettings()
+        let safariUpper = try #require(LauncherApp(bundleIdentifier: "COM.APPLE.SAFARI", name: "Safari Browser"))
+        let safariLower = try #require(LauncherApp(bundleIdentifier: "com.apple.safari", name: "Safari"))
+        settings.setGlobalBinding(.activateApp(safariUpper), for: Gesture(.up), defaults: defaults)
+        #expect(settings.globalGestures(for: .activateApp(safariLower), defaults: defaults) == [Gesture(.up)])
+    }
 }

@@ -265,6 +265,85 @@ struct AppProfilesSettingsModelTests {
         #expect(row?.state == .changed)
         #expect(row?.actionTitle == "App aktivieren: Notes")
     }
+
+    @Test("cancelled and invalid app picks behave safely on row and pending gesture")
+    func pickAppCancelledAndInvalid() async {
+        let picker = FakeApplicationPicker(result: .cancelled)
+        let f = makeFixture(activateAppPicker: picker)
+        addSafari(f)
+        let gesture = Gesture(.left)
+        f.settings.setAppProfileBinding(.builtIn(.undo), for: gesture, bundleIdentifier: "com.apple.Safari")
+
+        f.model.pickAppToActivate(for: gesture)
+        #expect(f.model.hint == nil)
+        #expect(f.settings.appProfiles.first?.bindingOverrides[gesture] == .bound(.builtIn(.undo)))
+
+        picker.result = .invalid
+        f.model.pickAppToActivate(for: gesture)
+        #expect(f.model.hint == .init(target: .row(gesture), text: AppMenuSettingsModel.invalidAppMessage, isError: true))
+
+        let newGesture = Gesture(.up, .down)
+        f.model.toggleRecording(for: .newBinding)
+        f.source.deliver(.gesture(newGesture))
+        for _ in 0..<5 { await Task.yield() }
+        f.model.pickAppForPendingGesture()
+        #expect(f.model.hint == .init(target: .newBinding, text: AppMenuSettingsModel.invalidAppMessage, isError: true))
+        #expect(f.model.pendingGesture == newGesture)
+    }
+
+    @Test("pending gesture app pick is ignored if discarded or recording starts while picker is open")
+    func pickAppForPendingGestureRaceGuards() async {
+        let notes = LauncherApp(bundleIdentifier: "com.apple.Notes", name: "Notes")!
+        let picker = FakeApplicationPicker(result: .picked(notes))
+        picker.defersCompletion = true
+        let f = makeFixture(activateAppPicker: picker)
+        addSafari(f)
+        let gesture = Gesture(.up, .down)
+        f.model.toggleRecording(for: .newBinding)
+        f.source.deliver(.gesture(gesture))
+        for _ in 0..<5 { await Task.yield() }
+
+        f.model.pickAppForPendingGesture()
+        f.model.discardPendingGesture()
+        picker.finish()
+        #expect(f.settings.appProfiles.first?.bindingOverrides[gesture] == nil)
+
+        f.model.toggleRecording(for: .newBinding)
+        f.source.deliver(.gesture(gesture))
+        for _ in 0..<5 { await Task.yield() }
+        f.model.pickAppForPendingGesture()
+        f.model.toggleRecording(for: .newBinding)
+        picker.finish()
+        #expect(f.settings.appProfiles.first?.bindingOverrides[gesture] == nil)
+        f.model.cancelRecording()
+    }
+
+    @Test("picking an app is ignored when a bundled profile is switched off")
+    func pickAppIgnoredWhenBundledDisabled() {
+        let notes = LauncherApp(bundleIdentifier: "com.apple.Notes", name: "Notes")!
+        let picker = FakeApplicationPicker(result: .picked(notes))
+        let f = makeFixture(bundled: [finderProfile], activateAppPicker: picker)
+        f.model.select("com.apple.finder")
+        f.model.setSelectedProfileEnabled(false)
+        f.model.pickAppToActivate(for: Gesture(.left))
+        #expect(picker.requests == 0)
+    }
+
+    @Test("picking the same app on a second profile row opens the duplicate dialog")
+    func pickSameAppOnSecondRowAsksDuplicate() {
+        let notesUpper = LauncherApp(bundleIdentifier: "COM.APPLE.NOTES", name: "Notes App")!
+        let notesLower = LauncherApp(bundleIdentifier: "com.apple.notes", name: "Notes")!
+        let picker = FakeApplicationPicker(result: .picked(notesUpper))
+        let f = makeFixture(activateAppPicker: picker)
+        addSafari(f)
+        f.settings.setAppProfileBinding(.builtIn(.undo), for: Gesture(.left), bundleIdentifier: "com.apple.Safari")
+        f.settings.setAppProfileBinding(.builtIn(.redo), for: Gesture(.right), bundleIdentifier: "com.apple.Safari")
+
+        f.model.pickAppToActivate(for: Gesture(.left))
+        picker.result = .picked(notesLower)
+        f.model.pickAppToActivate(for: Gesture(.right))
+        #expect(f.model.pendingDuplicate?.otherGestures == [Gesture(.left)])
+    }
 }
 
 @MainActor

@@ -20,8 +20,9 @@ public struct LauncherApp: Sendable, Hashable, Codable {
               !identifier.contains(where: { $0.isWhitespace || $0.unicodeScalars.contains { $0.properties.generalCategory == .control } })
         else { return nil }
         let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let hasControl = trimmedName.unicodeScalars.contains { $0.properties.generalCategory == .control }
         self.bundleIdentifier = identifier
-        self.name = trimmedName.isEmpty ? identifier : String(trimmedName.prefix(Self.maximumLength))
+        self.name = (trimmedName.isEmpty || hasControl) ? identifier : String(trimmedName.prefix(Self.maximumLength))
     }
 
     private enum CodingKeys: String, CodingKey {
