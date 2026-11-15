@@ -46,8 +46,8 @@ final class UserShortcutsSettingsModel {
     static let addTitle = "Hinzufügen"
     static let deleteTitle = "Löschen"
     static let cancelTitle = "Abbrechen"
-    static let missingModifierHint = "Ein Kürzel braucht ⌘ oder ⌃. Halte eine davon gedrückt."
-    static let unsupportedKeyHint = "Diese Taste geht noch nicht. Erlaubt sind Buchstaben, Ziffern und Satzzeichen. Pfeil-, Tab-, Leer- und Esc-Taste kommen später."
+    static let missingModifierHint = "Ein Kürzel braucht ⌘ oder ⌃ (bei Buchstaben, Ziffern, Satzzeichen, Leertaste und Tab). Halte eine davon gedrückt."
+    static let unsupportedKeyHint = "Diese Taste geht nicht. Erlaubt sind Buchstaben, Ziffern, Satzzeichen, Pfeiltasten, Tab, Leertaste, Esc, Bild auf/ab, Pos1 und Ende."
     static let emptyNameHint = "Gib dem Kürzel einen Namen."
 
     static func reservedHint(_ keysText: String) -> String {
@@ -230,32 +230,40 @@ final class UserShortcutsSettingsModel {
         case .escape:
             cancelRecording()
         case .key(let character, let modifiers):
-            switch ShortcutRecorder.evaluate(character: character, modifiers: modifiers) {
-            case .rejected(.unsupportedKey):
-                hint = Hint(target: target, text: Self.unsupportedKeyHint, isError: true)
-            case .rejected(.missingCommandOrControl):
-                hint = Hint(target: target, text: Self.missingModifierHint, isError: true)
-            case .rejected(.reservedBySystem(let keys)):
-                hint = Hint(target: target, text: Self.reservedHint(Self.keysText(keys)), isError: true)
-            case .accepted(let keys):
-                stopMonitor()
-                recordingTarget = nil
-                switch target {
-                case .draft:
-                    draftKeys = keys
-                    hint = nil
-                case .row(let id):
-                    settings.setUserShortcutKeys(keys, forID: id)
-                    let title = settings.userShortcuts.first { $0.id == id }?.title ?? ""
-                    hint = Hint(
-                        target: target,
-                        text: Self.savedHint(title: title, keysText: Self.keysText(keys)),
-                        isError: false
-                    )
-                }
-            }
+            applyRecordingResult(ShortcutRecorder.evaluate(character: character, modifiers: modifiers), target: target)
+        case .special(let key, let modifiers):
+            applyRecordingResult(ShortcutRecorder.evaluate(special: key, modifiers: modifiers), target: target)
         }
         return true
+    }
+
+    /// Shows the hint for a rejected press, or stores the accepted keys for `target`. Shared by
+    /// printable keys and special keys (issue #76).
+    private func applyRecordingResult(_ result: ShortcutRecordingResult, target: Target) {
+        switch result {
+        case .rejected(.unsupportedKey):
+            hint = Hint(target: target, text: Self.unsupportedKeyHint, isError: true)
+        case .rejected(.missingCommandOrControl):
+            hint = Hint(target: target, text: Self.missingModifierHint, isError: true)
+        case .rejected(.reservedBySystem(let keys)):
+            hint = Hint(target: target, text: Self.reservedHint(Self.keysText(keys)), isError: true)
+        case .accepted(let keys):
+            stopMonitor()
+            recordingTarget = nil
+            switch target {
+            case .draft:
+                draftKeys = keys
+                hint = nil
+            case .row(let id):
+                settings.setUserShortcutKeys(keys, forID: id)
+                let title = settings.userShortcuts.first { $0.id == id }?.title ?? ""
+                hint = Hint(
+                    target: target,
+                    text: Self.savedHint(title: title, keysText: Self.keysText(keys)),
+                    isError: false
+                )
+            }
+        }
     }
 
     private static func keysText(_ keys: KeyCombination) -> String {

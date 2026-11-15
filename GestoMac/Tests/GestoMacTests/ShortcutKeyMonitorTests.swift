@@ -23,12 +23,37 @@ struct ShortcutKeyMonitorTests {
         #expect(ShortcutKeyMonitor.keyEvent(keyCode: 53, modifierFlags: [], character: nil) == .escape)
     }
 
-    @Test("Escape with command is a key, not a cancel")
-    func escapeWithCommandIsAKey() {
+    @Test("Escape with command is the Escape key, not a cancel")
+    func escapeWithCommandIsTheEscapeKey() {
         #expect(
             ShortcutKeyMonitor.keyEvent(keyCode: 53, modifierFlags: [.command], character: nil)
-                == .key(character: nil, modifiers: [.command])
+                == .special(.escape, modifiers: [.command])
         )
+    }
+
+    @Test("Special key codes map to special events")
+    func specialKeyCodesMapToSpecialEvents() {
+        let codes: [(UInt16, SpecialKey)] = [
+            (123, .leftArrow), (124, .rightArrow), (126, .upArrow), (125, .downArrow),
+            (48, .tab), (49, .space), (116, .pageUp), (121, .pageDown), (115, .home), (119, .end),
+        ]
+        for (code, key) in codes {
+            let event = ShortcutKeyMonitor.keyEvent(keyCode: code, modifierFlags: [.command], character: " ")
+            #expect(event == .special(key, modifiers: [.command]), "code \(code) should be \(key)")
+        }
+    }
+
+    @Test("Arrow with the numeric pad and function flags is a special key")
+    func arrowWithNumericPadFlagIsSpecial() {
+        let event = ShortcutKeyMonitor.keyEvent(
+            keyCode: 123, modifierFlags: [.numericPad, .function, .command], character: nil)
+        #expect(event == .special(.leftArrow, modifiers: [.command]))
+    }
+
+    @Test("Unmodified arrow is a special key without modifiers")
+    func unmodifiedArrowIsSpecial() {
+        let event = ShortcutKeyMonitor.keyEvent(keyCode: 124, modifierFlags: [.numericPad, .function], character: nil)
+        #expect(event == .special(.rightArrow, modifiers: []))
     }
 
     @Test("Keypad key drops its character")
