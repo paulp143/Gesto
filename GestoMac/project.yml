@@ -63,6 +63,7 @@ targets:
       - path: Tests/GestoMacTests
       - path: Sources/GestoMac/ActionShortcut.swift
       - path: Sources/GestoMac/USANSIKeyCode.swift
+      - path: Sources/GestoMac/SpecialKeyCode.swift
       - path: Sources/GestoMac/BundleProfileStorage.swift
       - path: Sources/GestoMac/ApplicationPicker.swift
       - path: Sources/GestoMac/MacSystemFunctionPerformer.swift
