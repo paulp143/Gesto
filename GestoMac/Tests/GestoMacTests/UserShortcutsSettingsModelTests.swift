@@ -131,6 +131,56 @@ struct UserShortcutsSettingsModelTests {
         #expect(f.model.draftKeys == nil)
     }
 
+    @Test("an unmodified arrow fills the draft")
+    func unmodifiedArrowFillsDraft() {
+        let f = makeFixture()
+        f.model.toggleRecording(for: .draft)
+        f.fake.send(.special(.rightArrow, modifiers: []))
+        #expect(f.model.draftKeysText == "→")
+        #expect(f.model.isRecording == false)
+    }
+
+    @Test("command-Tab is accepted")
+    func commandTabIsAccepted() {
+        let f = makeFixture()
+        f.model.toggleRecording(for: .draft)
+        f.fake.send(.special(.tab, modifiers: [.command]))
+        #expect(f.model.draftKeysText == "⌘⇥")
+    }
+
+    @Test("command-Space is accepted")
+    func commandSpaceIsAccepted() {
+        let f = makeFixture()
+        f.model.toggleRecording(for: .draft)
+        f.fake.send(.special(.space, modifiers: [.command]))
+        #expect(f.model.draftKeysText == "⌘␣")
+    }
+
+    @Test("an unmodified space shows the missing modifier hint and keeps recording")
+    func unmodifiedSpaceShowsMissingModifierHint() {
+        let f = makeFixture()
+        f.model.toggleRecording(for: .draft)
+        f.fake.send(.special(.space, modifiers: []))
+        #expect(f.model.hint?.text == UserShortcutsSettingsModel.missingModifierHint)
+        #expect(f.model.isRecording)
+        #expect(f.model.draftKeys == nil)
+    }
+
+    @Test("re-recording a row stores a special key shortcut")
+    func rerecordRowWithSpecialKey() throws {
+        let f = makeFixture()
+        addShortcut(f)
+        let id = try #require(f.settings.userShortcuts.first?.id)
+        f.model.toggleRecording(for: .row(id))
+        f.fake.send(.special(.pageDown, modifiers: [.command]))
+        #expect(f.settings.userShortcuts.first?.keys == KeyCombination(special: .pageDown, modifiers: [.command]))
+    }
+
+    @Test("the unsupported key hint names the special keys")
+    func unsupportedKeyHintMentionsSpecialKeys() {
+        #expect(UserShortcutsSettingsModel.unsupportedKeyHint == "Diese Taste geht nicht. Erlaubt sind Buchstaben, Ziffern, Satzzeichen, Pfeiltasten, Tab, Leertaste, Esc, Bild auf/ab, Pos1 und Ende.")
+    }
+
     @Test("cancelling twice removes the monitor once")
     func cancelRecordingIsIdempotent() {
         let f = makeFixture()
