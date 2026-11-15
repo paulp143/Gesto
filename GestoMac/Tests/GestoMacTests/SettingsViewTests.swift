@@ -87,4 +87,59 @@ struct SettingsViewTests {
         RunLoop.main.run(until: .now)
         #expect(weakPicker == nil)
     }
+
+    @Test func switchingBetweenVisitedTabsDoesNotRebuildHostBody() {
+        var bundledProfilesCalls = 0
+        let deps = makeTestSettingsDependencies(bundledProfiles: {
+            bundledProfilesCalls += 1
+            return []
+        })
+        let selection = SettingsTabSelection()
+        selection.tab = .apps
+        let hosting = NSHostingController(rootView: SettingsView(selection: selection, dependencies: deps))
+        hosting.view.frame = CGRect(x: 0, y: 0, width: SettingsView.windowWidth, height: SettingsView.windowHeight)
+        hosting.view.layoutSubtreeIfNeeded()
+        #expect(bundledProfilesCalls == 1)
+
+        selection.tab = .gestures
+        hosting.view.layoutSubtreeIfNeeded()
+        #expect(bundledProfilesCalls == 2)
+
+        // Returning to already-visited tabs must not re-evaluate SettingsPaneHost.body.
+        selection.tab = .apps
+        hosting.view.layoutSubtreeIfNeeded()
+        selection.tab = .gestures
+        hosting.view.layoutSubtreeIfNeeded()
+        #expect(bundledProfilesCalls == 2)
+    }
+
+    @Test func inactivePaneIsHiddenInAppKitHierarchy() {
+        let deps = makeTestSettingsDependencies()
+        let selection = SettingsTabSelection()
+        selection.tab = .general
+        let hosting = NSHostingController(rootView: SettingsView(selection: selection, dependencies: deps))
+        hosting.view.frame = CGRect(x: 0, y: 0, width: SettingsView.windowWidth, height: SettingsView.windowHeight)
+        hosting.view.layoutSubtreeIfNeeded()
+
+        let initialHosts = descendantViews(of: hosting.view).filter {
+            String(describing: type(of: $0)).contains("NSHostingView")
+        }
+        #expect(initialHosts.count == 1)
+        #expect(initialHosts.allSatisfy { !$0.isHidden })
+
+        selection.tab = .permissions
+        hosting.view.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: .now)
+
+        let hostsAfterSwitch = descendantViews(of: hosting.view).filter {
+            String(describing: type(of: $0)).contains("NSHostingView")
+        }
+        #expect(hostsAfterSwitch.count == 2)
+        #expect(hostsAfterSwitch.filter(\.isHidden).count == 1)
+        #expect(hostsAfterSwitch.filter { !$0.isHidden }.count == 1)
+    }
+
+    private func descendantViews(of root: NSView) -> [NSView] {
+        root.subviews + root.subviews.flatMap { descendantViews(of: $0) }
+    }
 }

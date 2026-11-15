@@ -1,3 +1,4 @@
+import AppKit
 import GestoCore
 import SwiftUI
 
@@ -40,11 +41,58 @@ extension EnvironmentValues {
 extension View {
     /// Shows the selected pane; hides an inactive one from drawing, mouse, keyboard focus,
     /// keyboard shortcuts and VoiceOver, and tells it through the environment.
+    ///
+    /// Uses `NSView.isHidden` instead of SwiftUI `.disabled(!isActive)` + `.opacity(0)`:
+    /// `isHidden` removes the entire AppKit subtree from drawing, hit-testing, the key-view
+    /// loop, keyboard equivalents and VoiceOver without triggering SwiftUI's recursive
+    /// disabled-style traversal on tab switches.
     func settingsPaneActivity(_ isActive: Bool) -> some View {
-        opacity(isActive ? 1 : 0)
-            .allowsHitTesting(isActive)
-            .accessibilityHidden(!isActive)
-            .environment(\.isSettingsPaneActive, isActive)
+        SettingsPaneContainer(isActive: isActive) {
+            self
+        }
+    }
+}
+
+/// Hosts one mounted tab inside an `NSHostingView` whose `isHidden` tracks `isActive`.
+private struct SettingsPaneContainer<Content: View>: NSViewRepresentable {
+    let isActive: Bool
+    let content: Content
+
+    init(isActive: Bool, @ViewBuilder content: () -> Content) {
+        self.isActive = isActive
+        self.content = content()
+    }
+
+    func makeNSView(context: Context) -> NSHostingView<PaneRoot> {
+        let host = NSHostingView(rootView: PaneRoot(isActive: isActive, content: content))
+        host.isHidden = !isActive
+        return host
+    }
+
+    func updateNSView(_ nsView: NSHostingView<PaneRoot>, context: Context) {
+        nsView.isHidden = !isActive
+        nsView.rootView = PaneRoot(isActive: isActive, content: content)
+    }
+
+    func sizeThatFits(
+        _ proposal: ProposedViewSize,
+        nsView: NSHostingView<PaneRoot>,
+        context: Context
+    ) -> CGSize? {
+        CGSize(
+            width: proposal.width ?? nsView.fittingSize.width,
+            height: proposal.height ?? nsView.fittingSize.height
+        )
+    }
+
+    struct PaneRoot: View {
+        let isActive: Bool
+        let content: Content
+
+        var body: some View {
+            content
+                .environment(\.isSettingsPaneActive, isActive)
+        }
     }
 }
 

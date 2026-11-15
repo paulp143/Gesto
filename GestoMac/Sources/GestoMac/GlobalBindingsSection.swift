@@ -35,7 +35,10 @@ struct GlobalBindingsSection: View {
                 .disabled(!model.hasChanges || model.isRecording)
                 .confirmationDialog(
                     GlobalBindingsSettingsModel.resetAllConfirmTitle,
-                    isPresented: $showingResetAllConfirmation
+                    isPresented: Binding(
+                        get: { isPaneActive && showingResetAllConfirmation },
+                        set: { showingResetAllConfirmation = $0 }
+                    )
                 ) {
                     Button(GlobalBindingsSettingsModel.resetAllConfirmButton, role: .destructive) {
                         model.resetAll()
