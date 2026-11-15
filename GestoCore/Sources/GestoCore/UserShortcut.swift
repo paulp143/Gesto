@@ -58,6 +58,6 @@ struct EncodedUserShortcut: Encodable, Equatable {
     init(_ shortcut: UserShortcut) {
         self.id = shortcut.id
         self.title = shortcut.title
-        self.shortcut = Keys(key: String(shortcut.keys.key), modifiers: shortcut.keys.modifiers.names)
+        self.shortcut = Keys(key: shortcut.keys.key.jsonName, modifiers: shortcut.keys.modifiers.names)
     }
 }
