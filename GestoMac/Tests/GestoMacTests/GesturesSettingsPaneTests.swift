@@ -285,4 +285,75 @@ struct GesturesSettingsPaneTests {
         #expect(globalBindings.pendingDuplicate == nil)
         #expect(userShortcuts.pendingDeletion == nil)
     }
+
+    @Test("endInteractions does not cancel foreign capture")
+    func endInteractionsDoesNotCancelForeignCapture() {
+        let source = FakeGestureCaptureSource()
+        let capture = GestureCaptureController()
+        capture.attach(source)
+        let settings = makeSettings()
+        let globalBindings = GlobalBindingsSettingsModel(settings: settings, defaults: .globalDefaults, capture: capture)
+        let userShortcuts = UserShortcutsSettingsModel(settings: settings, bundledBundleIdentifiers: [])
+
+        _ = capture.beginCapture { _ in }
+        #expect(source.isCapturing)
+
+        GesturesSettingsPane.endInteractions(globalBindings: globalBindings, userShortcuts: userShortcuts)
+
+        #expect(source.cancelCount == 0)
+        #expect(source.isCapturing)
+    }
+
+    @Test("endInteractions cancels quit confirmation and row recordings")
+    func endInteractionsCancelsQuitConfirmationAndRowRecordings() {
+        let source = FakeGestureCaptureSource()
+        let capture = GestureCaptureController()
+        capture.attach(source)
+        let settings = makeSettings()
+        let globalBindings = GlobalBindingsSettingsModel(settings: settings, defaults: .globalDefaults, capture: capture)
+        globalBindings.toggleQuitConfirmationRecording()
+        #expect(globalBindings.isRecordingQuitConfirmation)
+
+        let fakeDriver = FakeShortcutKeyDriver()
+        var counter = 0
+        let userShortcuts = UserShortcutsSettingsModel(
+            settings: settings,
+            bundledBundleIdentifiers: [],
+            driver: fakeDriver.driver,
+            makeID: {
+                counter += 1
+                return "s\(counter)"
+            }
+        )
+        userShortcuts.draftTitle = "Test"
+        userShortcuts.toggleRecording(for: .draft)
+        fakeDriver.send(.key(character: "t", modifiers: [.command]))
+        userShortcuts.addDraft()
+        userShortcuts.toggleRecording(for: .row("s1"))
+        #expect(userShortcuts.isRecording)
+
+        GesturesSettingsPane.endInteractions(globalBindings: globalBindings, userShortcuts: userShortcuts)
+
+        #expect(!globalBindings.isRecordingQuitConfirmation)
+        #expect(!globalBindings.isRecording)
+        #expect(!userShortcuts.isRecording)
+        #expect(!source.isCapturing)
+        #expect(!fakeDriver.isInstalled)
+    }
+
+    @Test("lays out while inactive")
+    func laysOutWhileInactive() {
+        let settings = makeSettings()
+        let pane = GesturesSettingsPane(
+            settings: settings,
+            actionMap: .globalDefaults,
+            capture: GestureCaptureController(),
+            bundledBundleIdentifiers: []
+        ).environment(\.isSettingsPaneActive, false)
+        let hosting = NSHostingController(rootView: pane)
+        hosting.view.frame = CGRect(x: 0, y: 0, width: 720, height: 500)
+        hosting.view.layoutSubtreeIfNeeded()
+        #expect(hosting.view.fittingSize.width > 0)
+        #expect(hosting.view.fittingSize.height > 0)
+    }
 }

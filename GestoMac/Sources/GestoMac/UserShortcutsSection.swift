@@ -29,7 +29,7 @@ struct UserShortcutsSection: View {
         .confirmationDialog(
             model.pendingDeletion.map { UserShortcutsSettingsModel.deletionTitle($0.title) } ?? "",
             isPresented: Binding(
-                get: { model.pendingDeletion != nil },
+                get: { isPaneActive && model.pendingDeletion != nil },
                 set: { if !$0 { model.cancelDelete() } }
             ),
             titleVisibility: .visible,
@@ -149,6 +149,11 @@ private struct UserShortcutRowView: View {
         .onChange(of: isPaneActive) { _, active in
             if !active {
                 isFocused = false
+            }
+        }
+        .onDisappear {
+            if isFocused {
+                commitTitle()
             }
         }
         .onChange(of: row.title) { _, newValue in

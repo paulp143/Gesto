@@ -68,7 +68,8 @@ final class FakeLoginItemService: LoginItemService {
 /// Dependencies for settings window tests: in-memory settings, fake login item, no-op action.
 @MainActor
 func makeTestSettingsDependencies(
-    profileApplicationPicker: any ApplicationPicker = FakeApplicationPicker()
+    profileApplicationPicker: any ApplicationPicker = FakeApplicationPicker(),
+    bundledProfiles: @escaping @MainActor () -> [ActionProfile] = { [] }
 ) -> SettingsDependencies {
     SettingsDependencies(
         status: GestureStatusModel(),
@@ -80,7 +81,7 @@ func makeTestSettingsDependencies(
         applicationPicker: FakeApplicationPicker(),
         gestureCapture: GestureCaptureController(),
         profileApplicationPicker: profileApplicationPicker,
-        bundledProfiles: { [] }
+        bundledProfiles: bundledProfiles
     )
 }
 

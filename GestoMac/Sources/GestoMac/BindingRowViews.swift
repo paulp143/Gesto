@@ -38,20 +38,17 @@ struct BindingRowView<Model: BindingListModel>: View {
     private var isRecordingThisRow: Bool { model.recordingTarget == .row(row.gesture) }
 
     var body: some View {
-        if row.state == .removed || row.state == .template {
-            removedRowView
-                .onChange(of: isPaneActive) { _, active in
-                    if !active {
-                        isPresentingNewShortcut = false
-                    }
-                }
-        } else {
-            activeRowView
-                .onChange(of: isPaneActive) { _, active in
-                    if !active {
-                        isPresentingNewShortcut = false
-                    }
-                }
+        Group {
+            if row.state == .removed || row.state == .template {
+                removedRowView
+            } else {
+                activeRowView
+            }
+        }
+        .onChange(of: isPaneActive) { _, active in
+            if !active {
+                isPresentingNewShortcut = false
+            }
         }
     }
 

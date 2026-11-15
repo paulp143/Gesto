@@ -64,6 +64,7 @@ struct AppsSettingsPane: View {
         }
         .onDisappear {
             Self.endInteractions(model: model)
+            commitName()
         }
         .onChange(of: isPaneActive) { _, active in
             if active {
@@ -79,7 +80,10 @@ struct AppsSettingsPane: View {
         .bindingDuplicateConfirmation(model: model, userShortcuts: settings.userShortcuts, isActive: isPaneActive)
         .confirmationDialog(
             AppProfilesSettingsModel.deleteConfirmTitle(name: model.selectedProfile?.name ?? ""),
-            isPresented: $showingDeleteConfirmation,
+            isPresented: Binding(
+                get: { isPaneActive && showingDeleteConfirmation },
+                set: { showingDeleteConfirmation = $0 }
+            ),
             titleVisibility: .visible
         ) {
             Button(AppProfilesSettingsModel.deleteConfirmButton, role: .destructive) {
@@ -90,7 +94,10 @@ struct AppsSettingsPane: View {
         }
         .confirmationDialog(
             AppProfilesSettingsModel.factoryResetConfirmTitle(name: model.selectedProfile?.name ?? ""),
-            isPresented: $showingFactoryResetConfirmation,
+            isPresented: Binding(
+                get: { isPaneActive && showingFactoryResetConfirmation },
+                set: { showingFactoryResetConfirmation = $0 }
+            ),
             titleVisibility: .visible
         ) {
             Button(AppProfilesSettingsModel.factoryResetConfirmButton, role: .destructive) {
