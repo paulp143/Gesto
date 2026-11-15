@@ -71,6 +71,7 @@ targets:
       - path: Sources/GestoMac/GlobalBindingsSettingsModel.swift
       - path: Sources/GestoMac/GlobalBindingsSection.swift
       - path: Sources/GestoMac/BindingRowViews.swift
+      - path: Sources/GestoMac/NewUserShortcutSheet.swift
       - path: Sources/GestoMac/AppProfilesSettingsModel.swift
       - path: Sources/GestoMac/AppsSettingsPane.swift
       - path: Sources/GestoMac/AppLauncher.swift
@@ -82,6 +83,8 @@ targets:
       - path: Sources/GestoMac/AppMenuSettingsPane.swift
       - path: Sources/GestoMac/WorkspaceActivationObserver.swift
       - path: Sources/GestoMac/KeyboardLayoutResolver.swift
+      - path: Sources/GestoMac/ShortcutKeyMonitor.swift
+      - path: Sources/GestoMac/UserShortcutsSettingsModel.swift
       - path: Sources/GestoMac/FixtureDirectoryWriter.swift
       - path: Sources/GestoMac/MacGestureEventTap.swift
       - path: Sources/GestoMac/GestureFeedbackPresenter.swift
@@ -109,6 +112,7 @@ targets:
       - path: Sources/GestoMac/PlannedAction.swift
       - path: Sources/GestoMac/GestureOverview.swift
       - path: Sources/GestoMac/GesturesSettingsPane.swift
+      - path: Sources/GestoMac/UserShortcutsSection.swift
       - path: Sources/GestoMac/HelpBarLayout.swift
       - path: Sources/GestoMac/HelpBarController.swift
       - path: Sources/GestoMac/SystemMouseDownMonitor.swift

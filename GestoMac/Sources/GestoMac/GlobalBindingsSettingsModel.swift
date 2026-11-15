@@ -152,6 +152,8 @@ final class GlobalBindingsSettingsModel {
     static let groupAppMenu = "App-Menü"
     static let groupSystem = "Systemfunktionen"
     static let groupUserShortcuts = "Eigene Kürzel"
+    /// Action-menu entry that records a new shortcut and binds it to the gesture (issue #75).
+    static let newUserShortcutTitle = "Eigenes Tastenkürzel aufnehmen…"
 
     // MARK: - Reading
 

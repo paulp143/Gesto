@@ -535,4 +535,23 @@ struct SettingsModelAppProfileTests {
         #expect(model.moveBundledProfileBinding(from: Gesture(.up), to: Gesture(.down), base: base) == false)
         #expect(recorder.values.isEmpty)
     }
+
+    @Test("user shortcut mutations persist and forward")
+    func userShortcutMutationsPersist() {
+        let storage = InMemorySettingsStorage()
+        let model = makeModel(storage)
+        let keys = KeyCombination(key: "r", modifiers: [.command, .shift])!
+
+        #expect(model.addUserShortcut(title: "Neu laden", keys: keys, id: "s1")?.title == "Neu laden")
+        #expect(model.renameUserShortcut(id: "s1", to: "Neu") == true)
+        #expect(model.setUserShortcutKeys(KeyCombination(key: "k", modifiers: [.control])!, forID: "s1") == true)
+
+        let reloaded = makeModel(storage).settings.userShortcuts
+        #expect(reloaded.count == 1)
+        #expect(reloaded.first?.title == "Neu")
+        #expect(reloaded.first?.keys == KeyCombination(key: "k", modifiers: [.control])!)
+
+        #expect(model.removeUserShortcut(id: "s1", bundledBundleIdentifiers: []) == true)
+        #expect(makeModel(storage).settings.userShortcuts.isEmpty)
+    }
 }

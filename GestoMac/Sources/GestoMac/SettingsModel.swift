@@ -101,6 +101,42 @@ final class SettingsModel {
         return success
     }
 
+    /// Adds a user shortcut (issue #75). Writing persists and reaches the profile switcher through `onChange`;
+    /// `nil` and no change if the core refuses the title or the id.
+    @discardableResult
+    func addUserShortcut(title: String, keys: KeyCombination, id: String) -> UserShortcut? {
+        var added: UserShortcut?
+        store.update { added = $0.addUserShortcut(title: title, keys: keys, id: id) }
+        return added
+    }
+
+    /// Renames a user shortcut (issue #75). Bindings keep the id and show the new name.
+    @discardableResult
+    func renameUserShortcut(id: String, to title: String) -> Bool {
+        var success = false
+        store.update { success = $0.renameUserShortcut(id: id, to: title) }
+        return success
+    }
+
+    /// Replaces the keys of a user shortcut (issue #75). Bindings keep the id and use the new keys.
+    @discardableResult
+    func setUserShortcutKeys(_ keys: KeyCombination, forID id: String) -> Bool {
+        var success = false
+        store.update { success = $0.setUserShortcutKeys(keys, forID: id) }
+        return success
+    }
+
+    /// Number of bindings that use a user shortcut (issue #75). Reads the mirror.
+    func userShortcutUsageCount(id: String) -> Int { settings.userShortcutUsageCount(id: id) }
+
+    /// Removes a user shortcut and every binding that uses it (issue #75).
+    @discardableResult
+    func removeUserShortcut(id: String, bundledBundleIdentifiers: [String]) -> Bool {
+        var success = false
+        store.update { success = $0.removeUserShortcut(id: id, bundledBundleIdentifiers: bundledBundleIdentifiers) }
+        return success
+    }
+
     /// App profiles created in the settings (issue #73). Reads the mirror, so SwiftUI tracks it.
     var appProfiles: [StoredAppProfile] { settings.appProfiles }
 
