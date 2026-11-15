@@ -16,6 +16,30 @@ enum ActionPresentation {
         }
     }
 
+    /// Shown in the bottom HUD when a stroke ends a pending quit confirmation (issue #77).
+    static let quitCancelledTitle = "Beenden abgebrochen"
+
+    /// Persistent HUD hint while a quit waits for confirmation (issue #77).
+    static func quitConfirmationPrompt(_ gesture: Gesture) -> String {
+        "Zum Beenden bestätigen: \(gesture.description)"
+    }
+
+    /// Name shown in the bottom HUD for a previewed resolution; `nil` if unbound.
+    static func feedbackLabel(for resolution: ActionResolution) -> String? {
+        switch resolution {
+        case .unbound:
+            nil
+        case .enabled(let action):
+            title(for: action)
+        case .disabled(let action):
+            "\(title(for: action)) (aus)"
+        case .awaitingConfirmation:
+            title(for: GestureAction.quitApp)
+        case .confirmationCancelled:
+            quitCancelledTitle
+        }
+    }
+
     /// German display names of the system functions (issue #25).
     static func title(for function: SystemFunction) -> String {
         switch function {
