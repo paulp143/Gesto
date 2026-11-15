@@ -37,6 +37,7 @@ enum Checked<Value> {
 enum ShortcutFieldDecoder {
     /// Validates a `"shortcut"` value in schema order (object, key, modifiers, command or control
     /// modifier) and stops at the first problem. The title is checked by the caller.
+    /// `key` is one supported character or a `SpecialKey` raw value such as "leftArrow" (issue #76).
     static func decode(_ value: JSONValue?) -> Checked<KeyCombination> {
         guard let value else { return .failure(.missingField("shortcut")) }
         guard case .object(let shortcut) = value else {

@@ -145,6 +145,44 @@ struct ProfileDecoderTests {
         #expect(result.errors == [ProfileLoadError(source: "t.json", entryIndex: 0, reason: reason)])
     }
 
+    @Test func decodesSpecialKeyShortcut() throws {
+        let json = Data(
+            #"{"formatVersion": 1, "bundleIdentifier": "x", "bindings": [{"gesture": ["down"], "title": "Next", "shortcut": {"key": "leftArrow", "modifiers": ["command", "option"]}}]}"#.utf8
+        )
+        let result = ProfileDecoder.decode(json, source: "t.json")
+        let keys = try #require(KeyCombination(special: .leftArrow, modifiers: [.command, .option]))
+        #expect(result.errors.isEmpty)
+        #expect(result.profile?.bindings.action(for: Gesture(.down)) == .custom(CustomAction(title: "Next", keys: keys)))
+    }
+
+    @Test func decodesUnmodifiedEscape() throws {
+        let json = Data(
+            #"{"formatVersion": 1, "bundleIdentifier": "x", "bindings": [{"gesture": ["down"], "title": "Stop", "shortcut": {"key": "escape", "modifiers": []}}]}"#.utf8
+        )
+        let result = ProfileDecoder.decode(json, source: "t.json")
+        let keys = try #require(KeyCombination(special: .escape, modifiers: []))
+        #expect(result.errors.isEmpty)
+        #expect(result.profile?.bindings.action(for: Gesture(.down)) == .custom(CustomAction(title: "Stop", keys: keys)))
+    }
+
+    @Test func unmodifiedSpaceIsMissingCommandModifier() {
+        let json = Data(
+            #"{"formatVersion": 1, "bundleIdentifier": "x", "bindings": [{"gesture": ["down"], "title": "Space", "shortcut": {"key": "space", "modifiers": ["shift"]}}]}"#.utf8
+        )
+        let result = ProfileDecoder.decode(json, source: "t.json")
+        #expect(result.profile?.bindings == ActionBindings())
+        #expect(result.errors == [ProfileLoadError(source: "t.json", entryIndex: 0, reason: .missingCommandModifier)])
+    }
+
+    @Test func unknownKeyNameIsUnsupportedKey() {
+        let json = Data(
+            #"{"formatVersion": 1, "bundleIdentifier": "x", "bindings": [{"gesture": ["down"], "title": "Enter", "shortcut": {"key": "Return", "modifiers": ["command"]}}]}"#.utf8
+        )
+        let result = ProfileDecoder.decode(json, source: "t.json")
+        #expect(result.profile?.bindings == ActionBindings())
+        #expect(result.errors == [ProfileLoadError(source: "t.json", entryIndex: 0, reason: .unsupportedKey("Return"))])
+    }
+
     @Test func emptyDataIsInvalidJSON() {
         let result = ProfileDecoder.decode(Data(), source: "empty.json")
         #expect(result.profile == nil)
