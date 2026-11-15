@@ -11,7 +11,8 @@ struct AppLauncherTests {
     private final class Recorder {
         var resolved: [String] = []
         var opened: [URL] = []
-        var unavailable = 0
+        var unavailableApps: [LauncherApp] = []
+        var unavailable: Int { unavailableApps.count }
         var failsToOpen = false
     }
 
@@ -22,7 +23,7 @@ struct AppLauncherTests {
                 recorder.opened.append(url)
                 if recorder.failsToOpen { onFailure() }
             },
-            onUnavailable: { recorder.unavailable += 1 }
+            onUnavailable: { recorder.unavailableApps.append($0) }
         )
     }
 
@@ -54,7 +55,7 @@ struct AppLauncherTests {
         let recorder = Recorder()
         let launcher = WorkspaceAppLauncher(
             openApplication: { url, _ in recorder.opened.append(url) },
-            onUnavailable: { recorder.unavailable += 1 }
+            onUnavailable: { recorder.unavailableApps.append($0) }
         )
         launcher.launch(LauncherApp(bundleIdentifier: "com.invalid.gesto.nonexistent", name: "Nope")!)
         #expect(recorder.opened.isEmpty)
@@ -65,10 +66,21 @@ struct AppLauncherTests {
         let recorder = Recorder()
         let launcher = WorkspaceAppLauncher(
             openApplication: { url, _ in recorder.opened.append(url) },
-            onUnavailable: { recorder.unavailable += 1 }
+            onUnavailable: { recorder.unavailableApps.append($0) }
         )
         launcher.launch(LauncherApp(bundleIdentifier: "com.apple.finder", name: "Finder")!)
         #expect(recorder.opened.count == 1)
         #expect(recorder.unavailable == 0)
+    }
+
+    @Test func unavailableReportsTheApp() {
+        let missingRecorder = Recorder()
+        launcher(missingRecorder, url: nil).launch(safari)
+        #expect(missingRecorder.unavailableApps == [safari])
+
+        let failedRecorder = Recorder()
+        failedRecorder.failsToOpen = true
+        launcher(failedRecorder, url: URL(fileURLWithPath: "/Applications/Broken.app")).launch(safari)
+        #expect(failedRecorder.unavailableApps == [safari])
     }
 }
