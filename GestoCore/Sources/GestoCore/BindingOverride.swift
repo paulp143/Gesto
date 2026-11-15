@@ -22,6 +22,12 @@ extension ActionReference {
         }
         return a.bundleIdentifier.lowercased() == b.bundleIdentifier.lowercased()
     }
+
+    /// `true` if both represent the same action (using case-insensitive bundle id for `.activateApp`).
+    public func matches(_ other: ActionReference?) -> Bool {
+        guard let other else { return false }
+        return self == other || activatesSameApp(as: other)
+    }
 }
 
 /// One user change of a global gesture relative to the defaults (issue #72).

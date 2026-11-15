@@ -116,10 +116,16 @@ struct ShippedProfileConsistencyTests {
 
     @Test func braveReadmeTableMatchesTheShippedProfile() throws {
         let section = try Self.readmeSection(named: "Brave")
-        let bindings = try Self.shippedBindings(for: BraveProfileTests.bundleIdentifier)
-        let rows = try Self.checkReadmeTable(section, against: bindings)
-        #expect(rows == bindings.actions.count, "README lists \(rows) rows for \(bindings.actions.count) bindings")
+        let profile = try #require(ShippedProfilesTests.loadCatalog().profile(forBundleIdentifier: BraveProfileTests.bundleIdentifier))
+        let rows = try Self.checkReadmeTable(section, against: profile.bindings)
+        #expect(rows == profile.bindings.actions.count, "README lists \(rows) rows for \(profile.bindings.actions.count) bindings")
         #expect(rows == 6)
+        #expect(profile.templates.actions.count == 3)
+        for action in profile.templates.actions.values {
+            if case .custom(let custom) = action {
+                #expect(section.contains(custom.title), "README Brave section missing template \(custom.title)")
+            }
+        }
     }
 
     /// Regression guard: a profile subsection must end at the next one.

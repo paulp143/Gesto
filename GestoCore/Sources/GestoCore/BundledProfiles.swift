@@ -77,7 +77,7 @@ extension GestoSettings {
             case (.some(let d), .none):
                 return BundledProfileBindingEntry(gesture: gesture, reference: d, origin: .standard)
             case (.some(let d), .some(.bound(let r))):
-                let origin: BundledProfileBindingEntry.Origin = (r == d) ? .standard : .changed(default: d)
+                let origin: BundledProfileBindingEntry.Origin = r.matches(d) ? .standard : .changed(default: d)
                 return BundledProfileBindingEntry(gesture: gesture, reference: r, origin: origin)
             case (.some(let d), .some(.removed)):
                 return BundledProfileBindingEntry(gesture: gesture, reference: nil, origin: .removed(default: d))
@@ -102,10 +102,10 @@ extension GestoSettings {
         return ActionBindings(Dictionary(pairs, uniquingKeysWith: { first, _ in first }))
     }
 
-    /// Gestures whose effective reference equals `reference`, hint order.
+    /// Gestures whose effective reference matches `reference`, hint order.
     public func bundledProfileGestures(for reference: ActionReference, base: BundledProfileBase) -> [Gesture] {
         bundledProfileEntries(base)
-            .filter { $0.reference == reference }
+            .filter { $0.reference?.matches(reference) == true }
             .map(\.gesture)
     }
 
@@ -221,7 +221,7 @@ extension GestoSettings {
         for (gesture, override) in overrides where !gesture.isEmpty {
             switch override {
             case .bound(let ref):
-                if ref != base.references[gesture] {
+                if !ref.matches(base.references[gesture]) {
                     normalized[gesture] = override
                 }
             case .removed:

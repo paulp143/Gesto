@@ -339,12 +339,16 @@ final class GlobalBindingsSettingsModel {
         !settings.globalBindingOverrides.isEmpty
     }
 
+    var newBindingTitle: String {
+        ActionPresentation.title(for: newBindingAction, userShortcuts: settings.userShortcuts)
+    }
+
     // MARK: - Mutating
 
     func setAction(_ reference: ActionReference, for gesture: GestoGesture) {
         guard !isRecording else { return }
         let current = settings.settings.globalReference(for: gesture, defaults: defaults)
-        guard reference != current else { return }
+        guard !reference.matches(current) else { return }
         if conflictsWithQuitConfirmation(reference, gesture: gesture) {
             hint = Hint(target: .row(gesture), text: Self.quitGestureSameAsConfirmationHint(gesture: gesture.description), isError: true)
             return
@@ -358,6 +362,18 @@ final class GlobalBindingsSettingsModel {
     }
 
     func pickAppToActivate(for gesture: GestoGesture) {
+        pickApp(target: .row(gesture)) { [weak self] app in
+            self?.setAction(.activateApp(app), for: gesture)
+        }
+    }
+
+    func pickAppForNewBinding() {
+        pickApp(target: .newBinding) { [weak self] app in
+            self?.newBindingAction = .activateApp(app)
+        }
+    }
+
+    private func pickApp(target: Hint.Target, onPicked: @escaping @MainActor (LauncherApp) -> Void) {
         guard !isRecording else { return }
         appPicker.pickApplication { [weak self] result in
             guard let self, !self.isRecording else { return }
@@ -365,9 +381,9 @@ final class GlobalBindingsSettingsModel {
             case .cancelled:
                 break
             case .invalid:
-                self.hint = Hint(target: .row(gesture), text: AppMenuSettingsModel.invalidAppMessage, isError: true)
+                self.hint = Hint(target: target, text: AppMenuSettingsModel.invalidAppMessage, isError: true)
             case .picked(let app):
-                self.setAction(.activateApp(app), for: gesture)
+                onPicked(app)
             }
         }
     }

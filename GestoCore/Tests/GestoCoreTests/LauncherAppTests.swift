@@ -54,4 +54,10 @@ struct LauncherAppTests {
         #expect(LauncherApp.finder.bundleIdentifier == "com.apple.finder")
         #expect(LauncherApp.finder.name == "Finder")
     }
+
+    @Test(arguments: ["Bad\nName", "Bad\u{0007}Name", "Bad\rName"])
+    func controlCharactersInNameFallBackToIdentifier(name: String) throws {
+        let app = try #require(LauncherApp(bundleIdentifier: "com.x.y", name: name))
+        #expect(app.name == "com.x.y")
+    }
 }

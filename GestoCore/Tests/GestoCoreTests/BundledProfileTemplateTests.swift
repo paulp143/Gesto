@@ -196,7 +196,7 @@ struct BundledProfileTemplateTests {
         let entries = settings.bundledProfileEntries(base)
         for (gesture, _, _, defaultTitle, _) in userShortcuts {
             let entry = entries.first { $0.gesture == gesture }
-            let shortcut = try #require(storedUserShortcuts.first { $0.title == entries.first { $0.gesture == gesture }?.reference.flatMap { _ in nil } ?? "" } ?? storedUserShortcuts.first { s in
+            let shortcut = try #require(storedUserShortcuts.first { s in
                 if case .userShortcut(let id) = entry?.reference { return id == s.id }
                 return false
             })
