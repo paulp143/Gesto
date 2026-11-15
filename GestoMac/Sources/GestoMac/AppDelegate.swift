@@ -5,7 +5,7 @@ import os
 /// Owns the system-wide gesture input for the app's lifetime.
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    private static let logger = Logger(subsystem: "com.paulp143.gesto", category: "gesture")
+    nonisolated private static let logger = Logger(subsystem: "com.paulp143.gesto", category: "gesture")
     private static let profileLogger = Logger(subsystem: "com.paulp143.gesto", category: "profile")
     private static let menuLogger = Logger(subsystem: "com.paulp143.gesto", category: "menu")
 
@@ -129,10 +129,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        // Shortcuts for gestures, media keys and Mission Control for the system functions (issue #25).
+        // Shortcuts for gestures, media keys and Mission Control for the system functions (issue #25),
+        // plus Finder activation and Gesto settings (issue #78).
         let performer = RoutingActionPerformer(
             shortcuts: MacShortcutActionPerformer(),
-            systemFunctions: MacSystemFunctionPerformer()
+            systemFunctions: MacSystemFunctionPerformer(),
+            openFinder: { Self.activateFinder() },
+            openGestoSettings: { [weak self] in self?.presentSettingsWindow(tab: nil) }
         )
         let dispatcher = GestureActionDispatcher(
             resolver: ActionResolver(bindings: settingsModel.settings.globalBindings(defaults: actionMap)),
@@ -290,6 +293,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Opens the Accessibility pane in System Settings.
     func openAccessibilitySettings() {
         inputController?.openPermissionSettings()
+    }
+
+    /// Brings Finder to the front (issue #78).
+    private static func activateFinder() {
+        let bundleID = "com.apple.finder"
+        let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID)
+            ?? URL(fileURLWithPath: "/System/Library/CoreServices/Finder.app")
+        NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration()) { _, error in
+            if let error {
+                logger.error("Could not activate Finder: \(error.localizedDescription, privacy: .public)")
+            }
+        }
     }
 
     /// Shows the settings window on the next main-actor turn, after the status menu closed,

@@ -44,7 +44,13 @@ struct ActionMapTests {
     }
 
     @Test func actionRawValuesAreStable() {
-        #expect(GestureAction.allCases.map(\.rawValue) == ["back", "forward", "undo", "redo", "closeWindow", "openSettings", "openAppMenu", "quitApp"])
+        #expect(GestureAction.allCases.map(\.rawValue) == [
+            "back", "forward", "undo", "redo", "closeWindow", "openSettings", "openAppMenu", "quitApp",
+            "newWindow", "save", "saveAs", "newFolder", "rename", "openFinder",
+            "selectAll", "copy", "paste", "cut", "italic",
+            "toggleSidebar", "openHelp", "spotlight", "find", "switchApp",
+            "screenshot", "openGestoSettings",
+        ])
     }
 
     @Test func quitAppDefaultsToUpDownUpLeft() {

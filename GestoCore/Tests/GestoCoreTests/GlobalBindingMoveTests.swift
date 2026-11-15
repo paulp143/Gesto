@@ -9,7 +9,7 @@ struct GlobalBindingMoveTests {
     let right = Gesture(.right)
     let down = Gesture(.down)
     let leftDown = Gesture(.left, .down)
-    let downLeft = Gesture(.down, .left)
+    let downLeft = Gesture(.right, .down, .right)
     let upLeft = Gesture(.up, .left)
     let upDownUp = Gesture(.up, .down, .up)
 
@@ -193,7 +193,7 @@ struct GlobalBindingMoveTests {
 
         let entries = s.globalBindingEntries(defaults: defaults)
         let downEntry = entries.first { $0.gesture == down }
-        #expect(downEntry?.origin == .changed(default: .openAppMenu))
+        #expect(downEntry?.origin == .changed(default: .builtIn(.openAppMenu)))
     }
 
     @Test("17. Moving row bound to valid user shortcut preserves shortcut ID")

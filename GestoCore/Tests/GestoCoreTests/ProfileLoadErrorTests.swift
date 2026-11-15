@@ -19,7 +19,7 @@ struct ProfileLoadErrorTests {
         (.gestureTooLong(count: 9, maximum: 8), "gesture has 9 directions; at most 8 can be recognized"),
         (.missingAction, "entry needs either action or shortcut"),
         (.conflictingAction, "entry has both action and shortcut; use one"),
-        (.unknownAction("undoo"), "unknown action \"undoo\" (known: back, forward, undo, redo, closeWindow, openSettings, openAppMenu, quitApp)"),
+        (.unknownAction("undoo"), "unknown action \"undoo\" (known: \(GestureAction.allCases.map(\.rawValue).joined(separator: ", ")))"),
         (.unexpectedTitle, "title is only allowed together with shortcut"),
         (.missingTitle, "a shortcut needs a non-empty title"),
         (.unsupportedKey("F5"), "key \"F5\" is not supported; use one lowercase character of a-z, 0-9 or -=[]\\;',./`, or one of leftArrow, rightArrow, upArrow, downArrow, tab, space, escape, pageUp, pageDown, home, end"),

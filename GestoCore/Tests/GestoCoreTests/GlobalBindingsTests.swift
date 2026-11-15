@@ -61,7 +61,7 @@ struct GlobalBindingsTests {
     func normalization() {
         var settings = GestoSettings()
         let gLeft = Gesture(.left) // default is .back
-        let gNew = Gesture(.down, .up) // not a default
+        let gNew = Gesture(.right, .down, .right) // not a default
 
         // 1. Changing default to something else sets override
         settings.setGlobalBinding(.builtIn(.forward), for: gLeft, defaults: defaults)
@@ -113,17 +113,17 @@ struct GlobalBindingsTests {
         #expect(gestures == [g1, g2, g3].sorted(by: Gesture.precedesInHints))
     }
 
-    @Test("globalBindingEntries: 8 standard without overrides; changed, added, removed cases, hint sorted")
+    @Test("globalBindingEntries: all defaults standard without overrides; changed, added, removed cases, hint sorted")
     func globalBindingEntries() {
         let cleanSettings = GestoSettings()
         let entries = cleanSettings.globalBindingEntries(defaults: defaults)
-        #expect(entries.count == 8)
+        #expect(entries.count == defaults.allReferences.count)
         #expect(entries.allSatisfy { $0.origin == .standard })
 
         var customized = GestoSettings()
         let gLeft = Gesture(.left)
         let gDown = Gesture(.down)
-        let gAdded = Gesture(.down, .up)
+        let gAdded = Gesture(.right, .down, .right)
 
         customized.setGlobalBinding(.builtIn(.redo), for: gLeft, defaults: defaults) // changed
         customized.setGlobalBinding(nil, for: gDown, defaults: defaults) // removed
@@ -131,11 +131,11 @@ struct GlobalBindingsTests {
 
         let customEntries = customized.globalBindingEntries(defaults: defaults)
         let leftEntry = customEntries.first { $0.gesture == gLeft }
-        #expect(leftEntry?.origin == .changed(default: .back))
+        #expect(leftEntry?.origin == .changed(default: .builtIn(.back)))
         #expect(leftEntry?.reference == .builtIn(.redo))
 
         let downEntry = customEntries.first { $0.gesture == gDown }
-        #expect(downEntry?.origin == .removed(default: .openAppMenu))
+        #expect(downEntry?.origin == .removed(default: .builtIn(.openAppMenu)))
         #expect(downEntry?.reference == nil)
 
         let addedEntry = customEntries.first { $0.gesture == gAdded }
@@ -182,19 +182,19 @@ struct GlobalBindingsTests {
 
     @Test("Legacy JSON with systemFunctionGestures yields .added entry; override wins over it")
     func legacySystemFunctionGesturesTransition() {
-        let gDownLeft = Gesture(.down, .left)
-        let json = #"{"systemFunctionGestures":{"volumeUp":["down","left"]}}"#
+        let gUp = Gesture(.up)
+        let json = #"{"systemFunctionGestures":{"volumeUp":["up"]}}"#
         var settings = GestoSettings.decoded(from: Data(json.utf8))
 
         let entries = settings.globalBindingEntries(defaults: defaults)
-        let entry = entries.first { $0.gesture == gDownLeft }
+        let entry = entries.first { $0.gesture == gUp }
         #expect(entry?.origin == .added)
         #expect(entry?.reference == .system(.volumeUp))
 
         // Override wins over legacy system function gesture
-        settings.setGlobalBinding(.builtIn(.redo), for: gDownLeft, defaults: defaults)
+        settings.setGlobalBinding(.builtIn(.redo), for: gUp, defaults: defaults)
         let overriddenEntries = settings.globalBindingEntries(defaults: defaults)
-        let overriddenEntry = overriddenEntries.first { $0.gesture == gDownLeft }
+        let overriddenEntry = overriddenEntries.first { $0.gesture == gUp }
         #expect(overriddenEntry?.origin == .added)
         #expect(overriddenEntry?.reference == .builtIn(.redo))
     }

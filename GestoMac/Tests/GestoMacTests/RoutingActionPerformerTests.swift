@@ -22,10 +22,27 @@ private final class RecordingSystemPerformer: SystemFunctionPerformer {
 @MainActor
 @Suite("RoutingActionPerformer")
 struct RoutingActionPerformerTests {
-    private func makeRouter() -> (RoutingActionPerformer, RecordingShortcutPerformer, RecordingSystemPerformer) {
+    @MainActor
+    private final class Sinks {
         let shortcuts = RecordingShortcutPerformer()
         let system = RecordingSystemPerformer()
-        return (RoutingActionPerformer(shortcuts: shortcuts, systemFunctions: system), shortcuts, system)
+        var openFinderCount = 0
+        var openGestoSettingsCount = 0
+        lazy var router = RoutingActionPerformer(
+            shortcuts: shortcuts,
+            systemFunctions: system,
+            openFinder: { self.openFinderCount += 1 },
+            openGestoSettings: { self.openGestoSettingsCount += 1 }
+        )
+
+        func settle() async {
+            for _ in 0..<20 { await Task.yield() }
+        }
+    }
+
+    private func makeRouter() -> (RoutingActionPerformer, RecordingShortcutPerformer, RecordingSystemPerformer) {
+        let sinks = Sinks()
+        return (sinks.router, sinks.shortcuts, sinks.system)
     }
 
     @Test(arguments: SystemFunction.allCases)
@@ -57,5 +74,27 @@ struct RoutingActionPerformerTests {
         router.perform(.builtIn(.openAppMenu))
         #expect(shortcuts.performed == [.builtIn(.openAppMenu)])
         #expect(system.performed.isEmpty)
+    }
+
+    @Test func openFinderRoutesOnlyToOpenFinderClosure() async {
+        let sinks = Sinks()
+        sinks.router.perform(.builtIn(.openFinder))
+        #expect(sinks.openFinderCount == 0)
+        await sinks.settle()
+        #expect(sinks.openFinderCount == 1)
+        #expect(sinks.openGestoSettingsCount == 0)
+        #expect(sinks.shortcuts.performed.isEmpty)
+        #expect(sinks.system.performed.isEmpty)
+    }
+
+    @Test func openGestoSettingsRoutesOnlyToOpenGestoSettingsClosure() async {
+        let sinks = Sinks()
+        sinks.router.perform(.builtIn(.openGestoSettings))
+        #expect(sinks.openGestoSettingsCount == 0)
+        await sinks.settle()
+        #expect(sinks.openGestoSettingsCount == 1)
+        #expect(sinks.openFinderCount == 0)
+        #expect(sinks.shortcuts.performed.isEmpty)
+        #expect(sinks.system.performed.isEmpty)
     }
 }
