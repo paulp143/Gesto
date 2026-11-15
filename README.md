@@ -255,6 +255,7 @@ All global gestures are listed and configured in the **Gesten** tab of the setti
 Every row in the global gesture list has an action picker:
 - **Built-in actions:** Back, Forward, Undo, Redo, Close Window, Open Settings, Open App Menu, and Quit App.
 - **System functions:** Volume Up, Volume Down, Mute, Brightness Up, Brightness Down, and Mission Control.
+- **Activate app („App aktivieren…”):** Opens a file dialog to choose any `.app` bundle. Stored as bundle identifier and display name, resolved at perform time so moved or updated apps still open. Launches the app if not running or brings it to the front if running, and shows a transient HUD notice („App nicht verfügbar: \<Name\>“) if the app is missing or cannot be opened. Has no disable toggle; by default **←→↑** activates Finder. Available in both global gestures and app profiles.
 - **User shortcuts:** Custom key combinations created in the **Eigene Tastenkürzel** section (see below).
 
 Multiple gestures can be mapped to the same action. When choosing an action that is already assigned to another gesture, a confirmation dialog appears: **Zusätzlich belegen** assigns the action to the new gesture as well, while **Abbrechen** reverts the picker.
