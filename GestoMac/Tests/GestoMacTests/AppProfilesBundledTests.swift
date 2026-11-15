@@ -106,7 +106,9 @@ struct AppProfilesBundledTests {
         let row = f.model.rows.first { $0.gesture == Gesture(.down, .up) }
         #expect(row?.state == .standard)
         #expect(row?.canResetToDefault == false)
-        #expect(row?.caption == nil)
+        #expect(row?.caption == AppProfilesSettingsModel.overridesCaption(
+            globalTitle: ActionPresentation.title(for: GestureAction.screenshot)
+        ))
     }
 
     @Test("removeBinding marks row removed; resetBinding restores it")

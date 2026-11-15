@@ -26,11 +26,11 @@ struct SystemFunctionBindingsTests {
     @Test func aDefaultGestureIsNeverReplaced() {
         let bindings = global([.volumeUp: Gesture(.left)])
         #expect(bindings.action(for: Gesture(.left)) == .builtIn(.back))
-        #expect(bindings.actions.values.contains(.system(.volumeUp)) == false)
     }
 
     @Test func theFirstFunctionWinsWhenTwoShareAGesture() {
-        let bindings = global([.volumeDown: Gesture(.up), .volumeUp: Gesture(.up)])
+        let customDefaults = ActionMap([Gesture(.left): .back])
+        let bindings = ActionBindings.global(defaults: customDefaults, systemFunctions: [.volumeDown: Gesture(.up), .volumeUp: Gesture(.up)])
         // `volumeUp` comes before `volumeDown` in `SystemFunction.allCases`.
         #expect(bindings.action(for: Gesture(.up)) == .system(.volumeUp))
         #expect(bindings.actions.values.contains(.system(.volumeDown)) == false)
@@ -43,7 +43,7 @@ struct SystemFunctionBindingsTests {
 
     // MARK: - evaluate
 
-    @Test(arguments: [Gesture(.up), Gesture(.left, .up), Gesture(.right, .up)])
+    @Test(arguments: [Gesture(.up), Gesture(.up, .down, .up), Gesture(.right, .down)])
     func aFreeGestureIsAccepted(gesture: Gesture) {
         #expect(GestureAssignment.evaluate(.gesture(gesture), for: .volumeUp, globalBindings: global())
             == .accepted(gesture))
@@ -72,9 +72,9 @@ struct SystemFunctionBindingsTests {
     }
 
     @Test func aPrefixOfABoundGestureIsNoConflict() {
-        // ← is bound (back); ←↑ is a different gesture because recognition happens at the stroke end.
-        #expect(GestureAssignment.evaluate(.gesture(Gesture(.left, .up)), for: .volumeUp, globalBindings: global())
-            == .accepted(Gesture(.left, .up)))
+        // ← is bound (back); ←↑ is a different gesture, and ↑↓↑ is free.
+        #expect(GestureAssignment.evaluate(.gesture(Gesture(.up, .down, .up)), for: .volumeUp, globalBindings: global())
+            == .accepted(Gesture(.up, .down, .up)))
         // And the other way round: ← is a conflict, but a longer bound gesture does not block its prefix.
         let longer = global([.volumeUp: Gesture(.up, .down, .up)])
         #expect(GestureAssignment.evaluate(.gesture(Gesture(.up)), for: .volumeDown, globalBindings: longer)

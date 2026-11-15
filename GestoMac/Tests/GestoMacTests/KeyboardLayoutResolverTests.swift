@@ -78,6 +78,14 @@ struct KeyboardLayoutResolverTests {
         #expect(code == nil)
     }
 
+    @Test func openHelpResolvesToSlashOnUSAndMinusKeyOnGermanLayout() throws {
+        let openHelp = try shortcut(.openHelp)
+        let us = try layout("com.apple.keylayout.US")
+        let german = try layout("com.apple.keylayout.German")
+        #expect(KeyboardLayoutResolver.keyCode(for: openHelp, in: [us], keyboardType: Self.keyboardType) == CGKeyCode(kVK_ANSI_Slash))
+        #expect(KeyboardLayoutResolver.keyCode(for: openHelp, in: [german], keyboardType: Self.keyboardType) == CGKeyCode(kVK_ANSI_Minus))
+    }
+
     private static let specialKeyLayoutIDs = [
         "com.apple.keylayout.US",
         "com.apple.keylayout.German",

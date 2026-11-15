@@ -13,6 +13,24 @@ enum ActionPresentation {
         case .openSettings: "Einstellungen öffnen"
         case .openAppMenu: "App-Menü öffnen"
         case .quitApp: "App beenden"
+        case .newWindow: "Neues Fenster"
+        case .save: "Speichern"
+        case .saveAs: "Speichern unter"
+        case .newFolder: "Neuer Ordner"
+        case .rename: "Umbenennen"
+        case .openFinder: "Finder öffnen"
+        case .selectAll: "Alles auswählen"
+        case .copy: "Kopieren"
+        case .paste: "Einfügen"
+        case .cut: "Ausschneiden"
+        case .italic: "Kursiv"
+        case .toggleSidebar: "Seitenleiste ein/aus"
+        case .openHelp: "Hilfe-Fenster"
+        case .spotlight: "Spotlight"
+        case .find: "Suche in der App"
+        case .switchApp: "App wechseln"
+        case .screenshot: "Screenshot"
+        case .openGestoSettings: "Gesto-Einstellungen öffnen"
         }
     }
 
@@ -49,6 +67,7 @@ enum ActionPresentation {
         case .brightnessUp: "Helligkeit erhöhen"
         case .brightnessDown: "Helligkeit verringern"
         case .missionControl: "Mission Control"
+        case .playPause: "Play/Pause"
         }
     }
 

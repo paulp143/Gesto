@@ -53,6 +53,7 @@ final class MacSystemFunctionPerformer: SystemFunctionPerformer {
         case .brightnessUp: NX_KEYTYPE_BRIGHTNESS_UP
         case .brightnessDown: NX_KEYTYPE_BRIGHTNESS_DOWN
         case .missionControl: nil
+        case .playPause: NX_KEYTYPE_PLAY
         }
     }
 

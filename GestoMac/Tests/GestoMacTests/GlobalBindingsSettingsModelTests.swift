@@ -37,7 +37,7 @@ struct GlobalBindingsSettingsModelTests {
 
     @Test func aFreeGestureIsStoredAndReported() async {
         let f = makeFixture()
-        f.model.newBindingAction = .system(.volumeUp)
+        f.model.newBindingAction = .system(.missionControl)
         f.model.toggleRecording()
         #expect(f.model.isRecording)
         #expect(f.model.recordingTarget == .newBinding)
@@ -45,10 +45,10 @@ struct GlobalBindingsSettingsModelTests {
         await settle()
         #expect(!f.model.isRecording)
         #expect(f.model.pendingDuplicate == nil)
-        #expect(f.settings.globalBindings(defaults: .globalDefaults).action(for: Gesture(.up)) == .system(.volumeUp))
+        #expect(f.settings.globalBindings(defaults: .globalDefaults).action(for: Gesture(.up)) == .system(.missionControl))
         #expect(f.model.hint == .init(
             target: .newBinding,
-            text: "Gespeichert: ↑ für „Lautstärke erhöhen“.",
+            text: "Gespeichert: ↑ für „Mission Control“.",
             isError: false
         ))
     }
@@ -144,14 +144,14 @@ struct GlobalBindingsSettingsModelTests {
 
     @Test func secondStartReplacesFirstSession() async {
         let f = makeFixture()
-        f.model.newBindingAction = .system(.volumeUp)
+        f.model.newBindingAction = .system(.missionControl)
         f.model.toggleRecording()
         f.model.toggleRecording() // cancels
         f.model.toggleRecording() // restarts
         #expect(f.model.isRecording)
         f.source.deliver(.gesture(Gesture(.up)))
         await settle()
-        #expect(f.settings.globalBindings(defaults: .globalDefaults).action(for: Gesture(.up)) == .system(.volumeUp))
+        #expect(f.settings.globalBindings(defaults: .globalDefaults).action(for: Gesture(.up)) == .system(.missionControl))
     }
 
     @Test func cancelRecordingWithoutActiveRecordingIsNoOp() {
@@ -165,7 +165,7 @@ struct GlobalBindingsSettingsModelTests {
     @Test func standardRowsInitialState() {
         let f = makeFixture()
         let rows = f.model.rows
-        #expect(rows.count == 8)
+        #expect(rows.count == ActionMap.globalDefaults.allReferences.count)
         #expect(rows.allSatisfy { $0.state == .standard })
         #expect(rows.contains { $0.id == "global.down" })
 
@@ -209,10 +209,10 @@ struct GlobalBindingsSettingsModelTests {
     @Test func setActionWithoutExistingGestureSavesImmediatelyWithoutDialog() {
         let f = makeFixture()
         let gUpLeft = Gesture(.up, .left)
-        // .volumeUp has no gesture by default
-        f.model.setAction(.system(.volumeUp), for: gUpLeft)
+        // .missionControl has no gesture by default
+        f.model.setAction(.system(.missionControl), for: gUpLeft)
         #expect(f.model.pendingDuplicate == nil)
-        #expect(f.settings.globalBindingOverrides[gUpLeft] == .bound(.system(.volumeUp)))
+        #expect(f.settings.globalBindingOverrides[gUpLeft] == .bound(.system(.missionControl)))
 
         let row = f.model.rows.first { $0.gesture == gUpLeft }
         #expect(row?.state == .changed)
@@ -368,7 +368,7 @@ struct GlobalBindingsSettingsModelTests {
         let f = makeFixture()
         f.model.newBindingAction = .builtIn(.undo)
         f.model.toggleRecording()
-        let gNew = Gesture(.down, .up)
+        let gNew = Gesture(.right, .down, .right)
         f.source.deliver(.gesture(gNew))
         await settle()
 

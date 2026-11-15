@@ -224,15 +224,16 @@ struct GlobalBindingsReRecordingTests {
 
         // Remove down
         f.settings.setGlobalBinding(nil, for: down, defaults: defaults)
+        let free = Gesture(.right, .down, .right)
         // Add a missing shortcut
-        f.settings.setGlobalBinding(.userShortcut(id: "missing"), for: downLeft, defaults: defaults)
+        f.settings.setGlobalBinding(.userShortcut(id: "missing"), for: free, defaults: defaults)
         // Add a changed row
         f.settings.setGlobalBinding(.builtIn(.redo), for: upLeft, defaults: defaults)
         // Add an added row
         f.settings.setGlobalBinding(.builtIn(.undo), for: leftDown, defaults: defaults)
 
         #expect(f.model.canRecord(down) == false)
-        #expect(f.model.canRecord(downLeft) == false)
+        #expect(f.model.canRecord(free) == false)
         #expect(f.model.canRecord(left) == true)
         #expect(f.model.canRecord(upLeft) == true)
         #expect(f.model.canRecord(leftDown) == true)
@@ -307,17 +308,18 @@ struct GlobalBindingsReRecordingTests {
     @Test("15. Re-recording an added gesture removes old gesture and adds new")
     func reRecordAddedGesture() async {
         let f = makeFixture()
-        f.settings.setGlobalBinding(.system(.volumeUp), for: downLeft, defaults: defaults)
+        let free = Gesture(.right, .down, .right)
+        f.settings.setGlobalBinding(.system(.volumeUp), for: free, defaults: defaults)
         let upDownUp = Gesture(.up, .down, .up)
 
-        f.model.toggleRecording(for: .row(downLeft))
+        f.model.toggleRecording(for: .row(free))
         f.source.deliver(.gesture(upDownUp))
         await settle()
 
-        #expect(f.settings.globalBindingOverrides[downLeft] == nil)
+        #expect(f.settings.globalBindingOverrides[free] == nil)
         #expect(f.settings.globalBindingOverrides[upDownUp] == .bound(.system(.volumeUp)))
         let rows = f.model.rows
-        #expect(rows.contains { $0.gesture == downLeft } == false)
+        #expect(rows.contains { $0.gesture == free } == false)
         #expect(rows.first { $0.gesture == upDownUp }?.state == .added)
     }
 

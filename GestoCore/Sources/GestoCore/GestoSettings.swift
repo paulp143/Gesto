@@ -216,7 +216,9 @@ public struct GestoSettings: Codable, Sendable, Equatable {
             }
             let folded = ActionBindings.global(defaults: .globalDefaults, systemFunctions: legacy)
             for (g, bound) in folded.actions {
-                if case .system(let f) = bound, globalBindingOverrides[g] == nil {
+                if case .system(let f) = bound,
+                   globalBindingOverrides[g] == nil,
+                   ActionMap.globalDefaults.systemBindings[g] != f {
                     globalBindingOverrides[g] = .bound(.system(f))
                 }
             }
