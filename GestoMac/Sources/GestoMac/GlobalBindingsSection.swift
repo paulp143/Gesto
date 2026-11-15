@@ -4,6 +4,7 @@ import SwiftUI
 struct GlobalBindingsSection: View {
     let model: GlobalBindingsSettingsModel
     @Bindable var settings: SettingsModel
+    @Environment(\.isSettingsPaneActive) private var isPaneActive
     @State private var showingResetAllConfirmation = false
 
     var body: some View {
@@ -34,7 +35,10 @@ struct GlobalBindingsSection: View {
                 .disabled(!model.hasChanges || model.isRecording)
                 .confirmationDialog(
                     GlobalBindingsSettingsModel.resetAllConfirmTitle,
-                    isPresented: $showingResetAllConfirmation
+                    isPresented: Binding(
+                        get: { isPaneActive && showingResetAllConfirmation },
+                        set: { showingResetAllConfirmation = $0 }
+                    )
                 ) {
                     Button(GlobalBindingsSettingsModel.resetAllConfirmButton, role: .destructive) {
                         model.resetAll()
@@ -44,7 +48,12 @@ struct GlobalBindingsSection: View {
                 }
             }
         }
-        .bindingDuplicateConfirmation(model: model, userShortcuts: settings.userShortcuts)
+        .bindingDuplicateConfirmation(model: model, userShortcuts: settings.userShortcuts, isActive: isPaneActive)
+        .onChange(of: isPaneActive) { _, active in
+            if !active {
+                showingResetAllConfirmation = false
+            }
+        }
     }
 }
 
