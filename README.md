@@ -130,7 +130,7 @@ A profile is one JSON file per app in `Profiles/`. When an app becomes active, G
 
 - **Matching:** by bundle identifier, case-insensitive.
 - **Overlay:** a profile entry replaces only its own gesture. All other global gestures keep working.
-- **Actions:** either a known action name (`back`, `forward`, `undo`, `redo`, `closeWindow`, `openSettings`, `openAppMenu`) or a custom shortcut with a title. Custom shortcuts need a key from `a–z`, `0–9` or one of `- = [ ] \ ; ' , . /` or a backtick (`` ` ``), plus `command` or `control` as a modifier.
+- **Actions:** either a known action name (`back`, `forward`, `undo`, `redo`, `closeWindow`, `openSettings`, `openAppMenu`) or a custom shortcut with a title. Custom shortcuts need a key from `a–z`, `0–9` or one of `- = [ ] \ ; ' , . /` or a backtick (`` ` ``), plus `command` or `control` as a modifier. Special keys are `leftArrow`, `rightArrow`, `upArrow`, `downArrow`, `tab`, `space`, `escape`, `pageUp`, `pageDown`, `home` and `end`. Arrows, `escape`, `pageUp`, `pageDown`, `home` and `end` need no modifier; `tab` and `space` need `command` or `control`, like printable keys. Example: `{ "key": "leftArrow", "modifiers": ["command", "option"] }`.
 - **Errors:** a broken entry is skipped, a broken file is ignored. Both are logged under the category `profile` in Console.app (subsystem `com.paulp143.gesto`). The app keeps running.
 - **Duplicates:** if two files name the same bundle identifier, the first file in name order wins.
 
@@ -249,9 +249,10 @@ Rows support context-specific actions:
 ### Own shortcuts
 
 The **Eigene Tastenkürzel** section below the global list creates custom key combinations:
-- **Record the keys by pressing them**, as in macOS keyboard settings. The key is read through your current keyboard layout, so the letter you see on the key is the one that is recorded. Press **Escape** to cancel.
+- **Record the keys by pressing them**, as in macOS keyboard settings. The key is read through your current keyboard layout, so the letter you see on the key is the one that is recorded. Press **Escape** to cancel. Escape with a modifier (for example ⇧⎋) can be recorded.
 - **Name the shortcut.** The name appears in the bottom help bar. Names may be up to 40 characters; an empty name is refused.
-- **Refused combinations:** a key needs ⌘ or ⌃; arrow, Tab, Space, Escape and keypad keys are not supported yet; and the macOS system shortcuts ⌘Q, ⇧⌘Q, ⌥⇧⌘Q, ⌃⌘Q, ⇧⌘3, ⇧⌘4, ⇧⌘5, ⌃⇧⌘3, ⌃⇧⌘4 and ⌥⌘D are reserved. The hint explains the refusal and recording continues.
+- **Refused combinations:** a printable key needs ⌘ or ⌃, and so do Tab and Space; keypad keys, F-keys and Return are not supported yet; and the macOS system shortcuts ⌘Q, ⇧⌘Q, ⌥⇧⌘Q, ⌃⌘Q, ⇧⌘3, ⇧⌘4, ⇧⌘5, ⌃⇧⌘3, ⌃⇧⌘4 and ⌥⌘D are reserved. The hint explains the refusal and recording continues.
+- **⌘Tab and ⌘Space:** these are accepted, but macOS usually handles them before Gesto sees the key press, so they may not be recordable by pressing them.
 - **Duplicates are allowed:** two shortcuts may use the same keys or the same name.
 - **Deleting** a shortcut that is still used asks first and reports how many gestures use it. After confirmation, those bindings are removed; default gestures return to their default action.
 
