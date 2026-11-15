@@ -8,6 +8,7 @@ import SwiftUI
 struct GesturesSettingsPane: View {
     let settings: SettingsModel
     let plannedSection: GestureOverviewSection?
+    @Environment(\.isSettingsPaneActive) private var isPaneActive
     /// Kept in `@State`: a recording must survive re-evaluations of the parent.
     @State private var globalBindings: GlobalBindingsSettingsModel
     /// Own shortcuts of issue #75; kept in `@State` like the recording above.
@@ -35,6 +36,14 @@ struct GesturesSettingsPane: View {
         ))
     }
 
+    /// Ends recordings and open dialogs of the gestures tab (tab switch or window close).
+    static func endInteractions(globalBindings: GlobalBindingsSettingsModel, userShortcuts: UserShortcutsSettingsModel) {
+        globalBindings.cancelRecording()
+        globalBindings.cancelDuplicate()
+        userShortcuts.cancelRecording()
+        userShortcuts.cancelDelete()
+    }
+
     /// The hint shows while gesture recognition is paused in the general tab.
     var showsPausedHint: Bool {
         !settings.gesturesEnabled
@@ -57,10 +66,12 @@ struct GesturesSettingsPane: View {
         }
         .formStyle(.grouped)
         .onDisappear {
-            globalBindings.cancelRecording()
-            globalBindings.cancelDuplicate()
-            userShortcuts.cancelRecording()
-            userShortcuts.cancelDelete()
+            Self.endInteractions(globalBindings: globalBindings, userShortcuts: userShortcuts)
+        }
+        .onChange(of: isPaneActive) { _, active in
+            if !active {
+                Self.endInteractions(globalBindings: globalBindings, userShortcuts: userShortcuts)
+            }
         }
     }
 
