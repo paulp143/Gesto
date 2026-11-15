@@ -271,7 +271,7 @@ final class AppProfilesSettingsModel: BindingListModel {
             switch entry.origin {
             case .standard, .added:
                 defaultTitle = nil
-            case .changed(let def), .removed(let def):
+            case .changed(let def), .removed(let def), .template(let def):
                 defaultTitle = ActionPresentation.title(for: def, userShortcuts: userShortcuts)
             }
 
@@ -305,6 +305,9 @@ final class AppProfilesSettingsModel: BindingListModel {
                 case .removed:
                     state = .removed
                     caption = defaultTitle.map(GlobalBindingsSettingsModel.removedCaption)
+                case .template:
+                    state = .template
+                    caption = defaultTitle.map(GlobalBindingsSettingsModel.templateCaption(title:))
                 }
             }
 
@@ -528,6 +531,20 @@ final class AppProfilesSettingsModel: BindingListModel {
             }
         case nil:
             break
+        }
+    }
+
+    /// "Aktivieren" on a template row (issue #79). Bundled, switched on, not recording only.
+    func activateTemplate(for gesture: GestoGesture) {
+        guard !isRecording, canEditSelectedProfile, case .bundled(let base) = selection else { return }
+        guard let template = base.templateReferences[gesture] else { return }
+        if settings.activateBundledTemplate(for: gesture, base: base) {
+            let title = ActionPresentation.title(for: template, userShortcuts: settings.userShortcuts)
+            hint = GlobalBindingsSettingsModel.Hint(
+                target: .row(gesture),
+                text: GlobalBindingsSettingsModel.savedHint(gesture: gesture.description, actionTitle: title),
+                isError: false
+            )
         }
     }
 
