@@ -79,13 +79,20 @@ final class GlobalBindingsSettingsModel {
     @ObservationIgnored private let settings: SettingsModel
     @ObservationIgnored private let defaults: ActionMap
     @ObservationIgnored private let capture: GestureCaptureController
+    @ObservationIgnored private let appPicker: any ApplicationPicker
     @ObservationIgnored private var session = 0
     nonisolated private static let logger = Logger(subsystem: "com.paulp143.gesto", category: "gesture")
 
-    init(settings: SettingsModel, defaults: ActionMap, capture: GestureCaptureController) {
+    init(
+        settings: SettingsModel,
+        defaults: ActionMap,
+        capture: GestureCaptureController,
+        appPicker: any ApplicationPicker = OpenPanelApplicationPicker(message: GlobalBindingsSettingsModel.activateAppPickerMessage)
+    ) {
         self.settings = settings
         self.defaults = defaults
         self.capture = capture
+        self.appPicker = appPicker
     }
 
     // MARK: - German texts
@@ -196,6 +203,10 @@ final class GlobalBindingsSettingsModel {
     static let groupUserShortcuts = "Eigene Kürzel"
     /// Action-menu entry that records a new shortcut and binds it to the gesture (issue #75).
     static let newUserShortcutTitle = "Eigenes Tastenkürzel aufnehmen…"
+    /// Action-menu entry that opens a file dialog to choose an app to activate (issue #80).
+    static let activateAppMenuTitle = "App aktivieren…"
+    /// Prompt shown in the open panel when choosing an app to activate (issue #80).
+    static let activateAppPickerMessage = "App zum Aktivieren auswählen"
 
     // MARK: - Reading
 
@@ -343,6 +354,21 @@ final class GlobalBindingsSettingsModel {
             commit(reference, gesture, target: .row(gesture))
         } else {
             pendingDuplicate = PendingDuplicate(gesture: gesture, reference: reference, otherGestures: others, target: .row(gesture))
+        }
+    }
+
+    func pickAppToActivate(for gesture: GestoGesture) {
+        guard !isRecording else { return }
+        appPicker.pickApplication { [weak self] result in
+            guard let self, !self.isRecording else { return }
+            switch result {
+            case .cancelled:
+                break
+            case .invalid:
+                self.hint = Hint(target: .row(gesture), text: AppMenuSettingsModel.invalidAppMessage, isError: true)
+            case .picked(let app):
+                self.setAction(.activateApp(app), for: gesture)
+            }
         }
     }
 

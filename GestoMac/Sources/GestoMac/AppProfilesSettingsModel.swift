@@ -44,6 +44,7 @@ final class AppProfilesSettingsModel: BindingListModel {
     @ObservationIgnored private let defaults: ActionMap
     @ObservationIgnored private let capture: GestureCaptureController
     @ObservationIgnored private let picker: any ApplicationPicker
+    @ObservationIgnored private let activateAppPicker: any ApplicationPicker
     @ObservationIgnored private let bundledProfiles: [ActionProfile]
     @ObservationIgnored private let bundledBases: [String: BundledProfileBase]
     /// Display names of the bundled profiles, resolved once in `init`. Key: lowercased identifier.
@@ -90,12 +91,14 @@ final class AppProfilesSettingsModel: BindingListModel {
         capture: GestureCaptureController,
         picker: any ApplicationPicker,
         bundledProfiles: [ActionProfile],
+        activateAppPicker: any ApplicationPicker = OpenPanelApplicationPicker(message: GlobalBindingsSettingsModel.activateAppPickerMessage),
         appName: @MainActor (String) -> String? = { LauncherAppReader.installedApp(bundleIdentifier: $0)?.name }
     ) {
         self.settings = settings
         self.defaults = defaults
         self.capture = capture
         self.picker = picker
+        self.activateAppPicker = activateAppPicker
         self.bundledProfiles = bundledProfiles
 
         var bases: [String: BundledProfileBase] = [:]
@@ -500,6 +503,44 @@ final class AppProfilesSettingsModel: BindingListModel {
             pendingDuplicate = GlobalBindingsSettingsModel.PendingDuplicate(
                 gesture: gesture, reference: reference, otherGestures: others, target: .row(gesture)
             )
+        }
+    }
+
+    func pickAppToActivate(for gesture: GestoGesture) {
+        guard !isRecording, canEditSelectedProfile, let id = selectedID else { return }
+        activateAppPicker.pickApplication { [weak self] result in
+            guard let self, !self.isRecording, self.selectedID == id else { return }
+            switch result {
+            case .cancelled:
+                break
+            case .invalid:
+                self.hint = GlobalBindingsSettingsModel.Hint(
+                    target: .row(gesture),
+                    text: AppMenuSettingsModel.invalidAppMessage,
+                    isError: true
+                )
+            case .picked(let app):
+                self.setAction(.activateApp(app), for: gesture)
+            }
+        }
+    }
+
+    func pickAppForPendingGesture() {
+        guard !isRecording, canEditSelectedProfile, let id = selectedID, pendingGesture != nil else { return }
+        activateAppPicker.pickApplication { [weak self] result in
+            guard let self, !self.isRecording, self.selectedID == id, self.pendingGesture != nil else { return }
+            switch result {
+            case .cancelled:
+                break
+            case .invalid:
+                self.hint = GlobalBindingsSettingsModel.Hint(
+                    target: .newBinding,
+                    text: AppMenuSettingsModel.invalidAppMessage,
+                    isError: true
+                )
+            case .picked(let app):
+                self.choosePendingAction(.activateApp(app))
+            }
         }
     }
 
