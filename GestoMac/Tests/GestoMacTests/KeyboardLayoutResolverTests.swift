@@ -261,4 +261,57 @@ struct KeyboardLayoutResolverTests {
     @Test func currentLayoutsIsNotEmpty() {
         #expect(!KeyboardLayoutResolver.currentLayouts().isEmpty)
     }
+
+    @Test(
+        arguments: [
+            (CGKeyCode(6), Character("z")),
+            (CGKeyCode(13), Character("w")),
+            (CGKeyCode(15), Character("r")),
+            (CGKeyCode(43), Character(",")),
+            (CGKeyCode(33), Character("[")),
+        ]
+    )
+    func characterForKeyCodeOnUSLayout(keyCode: CGKeyCode, expected: Character) throws {
+        let data = try layout("com.apple.keylayout.US")
+        #expect(KeyboardLayoutResolver.character(forKeyCode: keyCode, in: data, keyboardType: Self.keyboardType) == expected)
+        #expect(KeyboardLayoutResolver.character(forKeyCode: keyCode, in: [data], keyboardType: Self.keyboardType) == expected)
+    }
+
+    @Test func characterForKeyCodeOnGermanLayout() throws {
+        let data = try layout("com.apple.keylayout.German")
+        #expect(KeyboardLayoutResolver.character(forKeyCode: 16, in: data, keyboardType: Self.keyboardType) == "z")
+        #expect(KeyboardLayoutResolver.character(forKeyCode: 16, in: [data], keyboardType: Self.keyboardType) == "z")
+        #expect(KeyboardLayoutResolver.character(forKeyCode: 6, in: data, keyboardType: Self.keyboardType) == "y")
+        #expect(KeyboardLayoutResolver.character(forKeyCode: 6, in: [data], keyboardType: Self.keyboardType) == "y")
+    }
+
+    @Test func germanUmlautKeyIsUnsupported() throws {
+        let data = try layout("com.apple.keylayout.German")
+        #expect(KeyboardLayoutResolver.character(forKeyCode: 33, in: [data], keyboardType: Self.keyboardType) == nil)
+    }
+
+    @Test func fallsBackToNextLayout() throws {
+        let layouts = [try layout("com.apple.keylayout.German"), try layout("com.apple.keylayout.US")]
+        #expect(KeyboardLayoutResolver.character(forKeyCode: 33, in: layouts, keyboardType: Self.keyboardType) == "[")
+    }
+
+    @Test func arrowKeyHasNoCharacter() throws {
+        let data = try layout("com.apple.keylayout.US")
+        #expect(KeyboardLayoutResolver.character(forKeyCode: 123, in: [data], keyboardType: Self.keyboardType) == nil)
+    }
+
+    @Test func emptyLayoutDataHasNoCharacter() {
+        #expect(KeyboardLayoutResolver.character(forKeyCode: 6, in: Data() as CFData, keyboardType: Self.keyboardType) == nil)
+    }
+
+    @Test func roundTripsEverySupportedKeyOnUS() throws {
+        let us = try layout("com.apple.keylayout.US")
+        for key in KeyCombination.supportedKeys {
+            let scalar = try #require(key.unicodeScalars.first)
+            let code = try #require(KeyboardLayoutResolver.keyCode(
+                for: UniChar(scalar.value), in: us, keyboardType: Self.keyboardType))
+            #expect(KeyboardLayoutResolver.character(forKeyCode: code, in: us, keyboardType: Self.keyboardType) == key)
+            #expect(KeyboardLayoutResolver.character(forKeyCode: code, in: [us], keyboardType: Self.keyboardType) == key)
+        }
+    }
 }

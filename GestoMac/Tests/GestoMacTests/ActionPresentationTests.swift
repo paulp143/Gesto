@@ -90,3 +90,18 @@ struct HintTextTests {
         #expect(ActionPresentation.hintText(for: run) == "→↓ Run in Terminal")
     }
 }
+
+@Suite("Own shortcut hint")
+struct OwnShortcutHintTests {
+    @Test("the name of an own shortcut appears in the hint line")
+    func userShortcutNameAppearsInHint() throws {
+        let gesture = Gesture(.up, .down, .up)
+        let keys = KeyCombination(key: "r", modifiers: [.command, .shift])!
+        var settings = GestoSettings()
+        settings.addUserShortcut(title: "Neu laden", keys: keys, id: "s1")
+        settings.setGlobalBinding(.userShortcut(id: "s1"), for: gesture, defaults: .globalDefaults)
+
+        let action = try #require(settings.globalBindings(defaults: .globalDefaults).action(for: gesture))
+        #expect(ActionPresentation.hintText(for: GestureBinding(gesture: gesture, action: action)) == "↑↓↑ Neu laden")
+    }
+}

@@ -25,6 +25,8 @@ struct BindingRowView<Model: BindingListModel>: View {
     let row: GlobalBindingsSettingsModel.Row
     let model: Model
     @Bindable var settings: SettingsModel
+    /// Shows the sheet that records a new shortcut for this gesture (issue #75).
+    @State private var isPresentingNewShortcut = false
 
     private var isRecordingThisRow: Bool { model.recordingTarget == .row(row.gesture) }
 
@@ -80,29 +82,40 @@ struct BindingRowView<Model: BindingListModel>: View {
                     .background(.quaternary, in: RoundedRectangle(cornerRadius: 5))
                     .accessibilityHidden(true)
 
-                Picker(
-                    selection: Binding(
-                        get: { row.reference ?? .builtIn(.back) },
-                        set: { model.setAction($0, for: row.gesture) }
-                    )
-                ) {
-                    ForEach(model.choiceGroups) { group in
-                        Section(group.title) {
-                            ForEach(group.choices) { choice in
-                                Text(choice.title).tag(choice.reference)
+                Menu {
+                    Picker(
+                        selection: Binding(
+                            get: { row.reference ?? .builtIn(.back) },
+                            set: { model.setAction($0, for: row.gesture) }
+                        )
+                    ) {
+                        ForEach(model.choiceGroups) { group in
+                            Section(group.title) {
+                                ForEach(group.choices) { choice in
+                                    Text(choice.title).tag(choice.reference)
+                                }
                             }
                         }
+                        if row.state == .missingShortcut, let ref = row.reference {
+                            Text(ActionPresentation.missingShortcutTitle).tag(ref)
+                        }
+                    } label: {
+                        EmptyView()
                     }
-                    if row.state == .missingShortcut, let ref = row.reference {
-                        Text(ActionPresentation.missingShortcutTitle).tag(ref)
+                    .pickerStyle(.inline)
+                    .labelsHidden()
+                    Divider()
+                    Button(GlobalBindingsSettingsModel.newUserShortcutTitle) {
+                        isPresentingNewShortcut = true
                     }
                 } label: {
-                    EmptyView()
+                    Text(row.actionTitle)
                 }
-                .pickerStyle(.menu)
-                .labelsHidden()
                 .fixedSize()
                 .disabled(model.isRecording)
+                .sheet(isPresented: $isPresentingNewShortcut) {
+                    NewUserShortcutSheet(gesture: row.gesture, listModel: model, settings: settings)
+                }
 
                 if let caption = row.caption {
                     Text(caption)
