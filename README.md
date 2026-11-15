@@ -95,7 +95,7 @@ Non-finite parameter values fall back to the defaults.
 
 If macOS disables the event tap during a stroke (timeout or secure input), or a mouse-up gets lost, the stroke is discarded and triggers no action. The next right-button press starts a new stroke.
 
-Default bindings (`ActionMap.globalDefaults`) and the shortcuts GestoMac sends to the frontmost app: ← back (⌘[), → forward (⌘]), ↑← undo (⌘Z), ↑→ redo (⌘⇧Z), ↓→ close window (⌘W), ↑↓ open settings (⌘,), ↓ open the app menu (no shortcut, see "App menu"). Unbound gestures do nothing.
+Default bindings (`ActionMap.globalDefaults`) and the shortcuts GestoMac sends to the frontmost app: ← back (⌘[), → forward (⌘]), ↑← undo (⌘Z), ↑→ redo (⌘⇧Z), ↓→ close window (⌘W), ↑↓ open settings (⌘,), ↓ open the app menu (no shortcut, see "App menu"), ↑↓↑← quit app (⌘Q, confirmed by ↑↓↑→, see "Quit confirmation"). Unbound gestures do nothing.
 
 **Side effects of ← and →:** they send ⌘[ and ⌘] to the frontmost app, also where these shortcuts edit instead of navigating: in Xcode and many other text editors they indent or outdent the current line. A slightly sloppy right or left drag is enough to trigger them. Undo (↑←) reverts it. Both can be switched off individually in the settings ("Vorwärts" and "Zurück"), and profiles can override them (VS Code does).
 
@@ -233,7 +233,7 @@ All global gestures are listed and configured in the **Gesten** tab of the setti
 ### Action per gesture
 
 Every row in the global gesture list has an action picker:
-- **Built-in actions:** Back, Forward, Undo, Redo, Close Window, Open Settings, and Open App Menu.
+- **Built-in actions:** Back, Forward, Undo, Redo, Close Window, Open Settings, Open App Menu, and Quit App.
 - **System functions:** Volume Up, Volume Down, Mute, Brightness Up, Brightness Down, and Mission Control.
 - **User shortcuts:** Custom key combinations created in the **Eigene Tastenkürzel** section (see below).
 
@@ -245,6 +245,16 @@ Rows support context-specific actions:
 - **Wiederherstellen:** Restores a previously removed default gesture.
 - **Auf Standard zurücksetzen:** Resets a modified gesture back to its original factory action.
 - **Alle Gesten auf Standard zurücksetzen…:** Reverts all global gesture customizations back to the default mappings after confirmation.
+
+### Quit confirmation
+
+**Quit App** (⌘Q) is a built-in action, bound to ↑↓↑← by default. With the confirmation on, the gesture does not quit at once:
+
+- The gesture HUD at the bottom of the screen shows "Zum Beenden bestätigen: ↑↓↑→" and keeps showing it. There is no timer.
+- Only the confirmation gesture (↑↓↑→ by default) sends ⌘Q.
+- Any other recognized stroke cancels the confirmation and performs nothing, not even its own action. A plain right-click cancels too, but the context menu still opens. So do a discarded stroke, switching to another app, and input being paused.
+- In the **Gesten** tab, the row **Bestätigungsgeste** under "App beenden" turns the confirmation on or off and records a new gesture with **Neu aufnehmen**. The confirmation gesture cannot be the same as a global gesture that quits.
+- With the confirmation off, the quit gesture sends ⌘Q immediately.
 
 ### Own shortcuts
 
