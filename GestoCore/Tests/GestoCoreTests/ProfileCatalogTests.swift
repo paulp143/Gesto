@@ -178,4 +178,16 @@ struct ProfileCatalogBundledUserTests {
         let catalog = ProfileCatalog(global: ActionBindings(.globalDefaults), bundled: [bundled], user: [user])
         #expect(catalog.profiles.map(\.bundleIdentifier) == ["com.microsoft.VSCode", "com.apple.Safari"])
     }
+
+    @Test func templatesAreNotOverlaid() {
+        let json = Data("""
+        {"formatVersion": 1, "bundleIdentifier": "com.example.browser", "bindings": [
+          {"gesture": ["left"], "action": "undo", "enabled": false}
+        ]}
+        """.utf8)
+        let result = ProfileCatalog.load([ProfileFile(name: "b.json", data: json)], global: .globalDefaults)
+        #expect(result.errors.isEmpty)
+        let bindings = result.catalog.bindings(forBundleIdentifier: "com.example.browser")
+        #expect(bindings.action(for: Gesture(.left)) == .builtIn(.back))
+    }
 }

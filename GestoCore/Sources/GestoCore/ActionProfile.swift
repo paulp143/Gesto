@@ -10,11 +10,21 @@ public struct ActionProfile: Sendable, Equatable {
     /// exists). They block the global binding of the same gesture in this app, so the gesture does
     /// nothing there instead of falling back to the global action.
     public let unbound: Set<Gesture>
+    /// Inactive template bindings of a bundled profile (issue #79): decoded from entries with
+    /// `"enabled": false`. Never overlaid at runtime; `BundledProfileBase` exposes them.
+    public let templates: ActionBindings
 
-    public init(bundleIdentifier: String, source: String, bindings: ActionBindings, unbound: Set<Gesture> = []) {
+    public init(
+        bundleIdentifier: String,
+        source: String,
+        bindings: ActionBindings,
+        unbound: Set<Gesture> = [],
+        templates: ActionBindings = ActionBindings()
+    ) {
         self.bundleIdentifier = bundleIdentifier
         self.source = source
         self.bindings = bindings
         self.unbound = unbound
+        self.templates = templates
     }
 }
