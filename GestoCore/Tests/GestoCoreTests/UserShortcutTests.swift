@@ -31,6 +31,30 @@ struct UserShortcutTests {
         #expect(empty.names.isEmpty)
     }
 
+    @Test("Special key shortcut round-trips through stored settings")
+    func specialKeyShortcutRoundTripsThroughSettings() throws {
+        let keys = try #require(KeyCombination(special: .rightArrow, modifiers: [.command, .option]))
+        let shortcut = try #require(UserShortcut(id: "s1", title: "Tab rechts", keys: keys))
+        let settings = GestoSettings(userShortcuts: [shortcut])
+        let decoded = GestoSettings.decoded(from: try settings.encodedData())
+        #expect(decoded.userShortcuts == [shortcut])
+    }
+
+    @Test("Stored character shortcut from issue #75 still loads")
+    func storedCharacterShortcutFromIssue75StillLoads() throws {
+        let json = #"{"userShortcuts":[{"id":"s1","title":"A","shortcut":{"key":"r","modifiers":["command","shift"]}}]}"#
+        let decoded = GestoSettings.decoded(from: Data(json.utf8))
+        let shortcut = try #require(decoded.userShortcuts.first)
+        #expect(shortcut.keys == KeyCombination(key: "r", modifiers: [.command, .shift]))
+    }
+
+    @Test("Stored shortcut with an unknown key name is dropped")
+    func storedUnknownKeyNameIsDropped() {
+        let json = #"{"userShortcuts":[{"id":"s1","title":"A","shortcut":{"key":"F5","modifiers":["command"]}}]}"#
+        let decoded = GestoSettings.decoded(from: Data(json.utf8))
+        #expect(decoded.userShortcuts.isEmpty)
+    }
+
     @Test("Round-trip EncodedUserShortcut -> JSON -> LossyUserShortcut")
     func roundTrip() throws {
         let keys = KeyCombination(key: "r", modifiers: [.command, .shift])!

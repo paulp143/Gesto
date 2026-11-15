@@ -54,7 +54,7 @@ struct ShortcutRecorderTests {
     func rejectsEveryReservedCombination() {
         for keys in SystemShortcuts.reserved {
             #expect(
-                ShortcutRecorder.evaluate(character: Character(String(keys.key)), modifiers: keys.modifiers)
+                ShortcutRecorder.evaluate(character: keys.character, modifiers: keys.modifiers)
                     == .rejected(.reservedBySystem(keys))
             )
         }
@@ -77,7 +77,7 @@ struct ShortcutRecorderTests {
     @Test("Every reserved entry is valid")
     func everyReservedEntryIsValid() {
         for keys in SystemShortcuts.reserved {
-            #expect(KeyCombination.isSupportedKey(keys.key))
+            #expect(keys.character.map(KeyCombination.isSupportedKey) == true)
         }
     }
 }

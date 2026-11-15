@@ -88,9 +88,10 @@ extension ActionShortcut {
     /// Shortcut of a profile key combination. `nil` only if the key has no US ANSI key code,
     /// which cannot happen for a validated `KeyCombination`.
     init?(keys: KeyCombination) {
-        guard let fallback = USANSIKeyCode.keyCode(for: keys.key) else { return nil }
+        // Special keys follow in a later step (issue #76).
+        guard let character = keys.character, let fallback = USANSIKeyCode.keyCode(for: character) else { return nil }
         self.init(
-            characters: Array(String(keys.key).utf16),
+            characters: Array(String(character).utf16),
             fallbackKeyCode: fallback,
             modifiers: Self.eventFlags(keys.modifiers)
         )

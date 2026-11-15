@@ -259,6 +259,6 @@ final class UserShortcutsSettingsModel {
     }
 
     private static func keysText(_ keys: KeyCombination) -> String {
-        ActionShortcut(keys: keys)?.displayText ?? String(keys.key).uppercased()
+        ActionShortcut(keys: keys)?.displayText ?? keys.key.jsonName.uppercased()
     }
 }
