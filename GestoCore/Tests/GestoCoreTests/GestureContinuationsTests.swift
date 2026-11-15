@@ -7,13 +7,24 @@ private func custom(_ title: String, _ key: Character = "r") -> BoundAction {
 
 @Suite("Gesture continuations")
 struct GestureContinuationsTests {
+    private static let testDefaults = ActionMap([
+        Gesture(.left): .back,
+        Gesture(.right): .forward,
+        Gesture(.up, .left): .undo,
+        Gesture(.up, .right): .redo,
+        Gesture(.down, .right): .closeWindow,
+        Gesture(.up, .down): .openSettings,
+        Gesture(.down): .openAppMenu,
+        Gesture(.up, .down, .up, .left): .quitApp,
+    ])
+
     @Test func globalRightHasNoContinuations() {
-        let result = ActionResolver(map: .globalDefaults).continuations(of: Gesture(.right), limit: 3)
+        let result = ActionResolver(map: Self.testDefaults).continuations(of: Gesture(.right), limit: 3)
         #expect(result == [])
     }
 
     @Test func globalUpListsSettingsUndoRedoInOrder() {
-        let result = ActionResolver(map: .globalDefaults).continuations(of: Gesture(.up), limit: 3)
+        let result = ActionResolver(map: Self.testDefaults).continuations(of: Gesture(.up), limit: 3)
         #expect(result == [
             GestureBinding(gesture: Gesture(.up, .down), action: .builtIn(.openSettings)),
             GestureBinding(gesture: Gesture(.up, .left), action: .builtIn(.undo)),
@@ -22,19 +33,19 @@ struct GestureContinuationsTests {
     }
 
     @Test func globalDownListsCloseWindowOnly() {
-        let result = ActionResolver(map: .globalDefaults).continuations(of: Gesture(.down), limit: 3)
+        let result = ActionResolver(map: Self.testDefaults).continuations(of: Gesture(.down), limit: 3)
         #expect(result == [
             GestureBinding(gesture: Gesture(.down, .right), action: .builtIn(.closeWindow)),
         ])
     }
 
     @Test func exactGestureIsExcluded() {
-        let result = ActionResolver(map: .globalDefaults).continuations(of: Gesture(.up, .left), limit: 3)
+        let result = ActionResolver(map: Self.testDefaults).continuations(of: Gesture(.up, .left), limit: 3)
         #expect(result == [])
     }
 
     @Test func disabledBuiltInIsExcluded() {
-        let resolver = ActionResolver(map: .globalDefaults, disabledActions: [.undo])
+        let resolver = ActionResolver(map: Self.testDefaults, disabledActions: [.undo])
         let gestures = resolver.continuations(of: Gesture(.up), limit: 3).map(\.gesture)
         #expect(gestures == [Gesture(.up, .down), Gesture(.up, .right), Gesture(.up, .down, .up, .left)])
     }
@@ -87,7 +98,7 @@ struct GestureContinuationsTests {
     }
 
     @Test func emptyPrefixListsAllEnabledInOrder() {
-        let gestures = ActionResolver(map: .globalDefaults)
+        let gestures = ActionResolver(map: Self.testDefaults)
             .continuations(of: .empty, limit: .max)
             .map(\.gesture)
         #expect(gestures == [
@@ -114,7 +125,7 @@ struct GestureContinuationsTests {
             source: "test.json",
             bindings: ActionBindings([Gesture(.right, .down): custom("Run")])
         )
-        let catalog = ProfileCatalog(global: .globalDefaults, profiles: [profile])
+        let catalog = ProfileCatalog(global: Self.testDefaults, profiles: [profile])
 
         let withProfile = ActionResolver(bindings: catalog.bindings(forBundleIdentifier: "com.example.app"))
             .continuations(of: Gesture(.right), limit: 3)

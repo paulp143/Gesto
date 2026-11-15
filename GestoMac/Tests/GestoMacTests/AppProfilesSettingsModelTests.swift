@@ -165,9 +165,9 @@ struct AppProfilesSettingsModelTests {
         let f = makeFixture()
         addSafari(f)
         f.settings.setAppProfileBinding(.builtIn(.redo), for: Gesture(.left), bundleIdentifier: "com.apple.Safari")
-        f.settings.setAppProfileBinding(.builtIn(.undo), for: Gesture(.down, .up), bundleIdentifier: "com.apple.Safari")
+        f.settings.setAppProfileBinding(.builtIn(.undo), for: Gesture(.up), bundleIdentifier: "com.apple.Safari")
         let overrideRow = f.model.rows.first { $0.gesture == Gesture(.left) }
-        let plainRow = f.model.rows.first { $0.gesture == Gesture(.down, .up) }
+        let plainRow = f.model.rows.first { $0.gesture == Gesture(.up) }
         #expect(overrideRow?.caption == AppProfilesSettingsModel.overridesCaption(
             globalTitle: ActionPresentation.title(for: GestureAction.back)
         ))

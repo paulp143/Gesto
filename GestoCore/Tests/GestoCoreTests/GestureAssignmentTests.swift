@@ -8,7 +8,7 @@ struct GestureAssignmentTests {
     @Test("Free gesture is accepted")
     func freeGestureAccepted() {
         let bindings = ActionBindings(defaults)
-        let gFree = Gesture(.down, .up)
+        let gFree = Gesture(.up)
         let result = GestureAssignment.evaluate(.gesture(gFree), for: .builtIn(.redo), globalBindings: bindings)
         #expect(result == .accepted(gFree))
     }
@@ -56,8 +56,8 @@ struct GestureAssignmentTests {
     @Test("Convenience evaluate for SystemFunction forwards correctly")
     func convenienceSystemFunctionEvaluate() {
         let bindings = ActionBindings(defaults)
-        let result = GestureAssignment.evaluate(.gesture(Gesture(.down, .up)), for: .volumeUp, globalBindings: bindings)
-        #expect(result == .accepted(Gesture(.down, .up)))
+        let result = GestureAssignment.evaluate(.gesture(Gesture(.up)), for: .volumeUp, globalBindings: bindings)
+        #expect(result == .accepted(Gesture(.up)))
     }
 }
 
@@ -87,7 +87,7 @@ struct GestureAssignmentFreeTests {
 
     @Test("a free gesture is accepted")
     func freeAccepted() {
-        #expect(GestureAssignment.evaluate(.gesture(Gesture(.down, .up)), freeIn: bindings) == .accepted(Gesture(.down, .up)))
+        #expect(GestureAssignment.evaluate(.gesture(Gesture(.up)), freeIn: bindings) == .accepted(Gesture(.up)))
     }
 
     @Test("an occupied gesture is a conflict with its current binding")

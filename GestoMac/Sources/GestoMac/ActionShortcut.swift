@@ -64,6 +64,58 @@ struct ActionShortcut: Equatable {
             nil
         case .quitApp:
             ActionShortcut(characters: Array("q".utf16), fallbackKeyCode: CGKeyCode(kVK_ANSI_Q), modifiers: [.maskCommand])
+        case .newWindow:
+            ActionShortcut(characters: Array("n".utf16), fallbackKeyCode: CGKeyCode(kVK_ANSI_N), modifiers: [.maskCommand])
+        case .save:
+            ActionShortcut(characters: Array("s".utf16), fallbackKeyCode: CGKeyCode(kVK_ANSI_S), modifiers: [.maskCommand])
+        case .saveAs:
+            ActionShortcut(characters: Array("s".utf16), fallbackKeyCode: CGKeyCode(kVK_ANSI_S), modifiers: [.maskCommand, .maskShift])
+        case .newFolder:
+            ActionShortcut(characters: Array("n".utf16), fallbackKeyCode: CGKeyCode(kVK_ANSI_N), modifiers: [.maskCommand, .maskShift])
+        case .rename:
+            ActionShortcut(characters: [], fallbackKeyCode: CGKeyCode(kVK_Return), modifiers: [], keyGlyph: "⏎")
+        case .openFinder, .openGestoSettings:
+            // Handled directly by Gesto via RoutingActionPerformer; no keyboard shortcut.
+            nil
+        case .selectAll:
+            ActionShortcut(characters: Array("a".utf16), fallbackKeyCode: CGKeyCode(kVK_ANSI_A), modifiers: [.maskCommand])
+        case .copy:
+            ActionShortcut(characters: Array("c".utf16), fallbackKeyCode: CGKeyCode(kVK_ANSI_C), modifiers: [.maskCommand])
+        case .paste:
+            ActionShortcut(characters: Array("v".utf16), fallbackKeyCode: CGKeyCode(kVK_ANSI_V), modifiers: [.maskCommand])
+        case .cut:
+            ActionShortcut(characters: Array("x".utf16), fallbackKeyCode: CGKeyCode(kVK_ANSI_X), modifiers: [.maskCommand])
+        case .italic:
+            ActionShortcut(characters: Array("i".utf16), fallbackKeyCode: CGKeyCode(kVK_ANSI_I), modifiers: [.maskCommand])
+        case .toggleSidebar:
+            ActionShortcut(characters: Array("s".utf16), fallbackKeyCode: CGKeyCode(kVK_ANSI_S), modifiers: [.maskCommand, .maskControl])
+        case .openHelp:
+            ActionShortcut(
+                // macOS Help is ⇧⌘? — on German QWERTZ that key types "ß" with ⌘ (kVK_ANSI_Minus);
+                // on US it types "/" (kVK_ANSI_Slash). Try "ß" first so German doesn't match Keypad "/".
+                characters: Array("ß/".utf16),
+                fallbackKeyCode: CGKeyCode(kVK_ANSI_Slash),
+                modifiers: [.maskCommand, .maskShift],
+                keyGlyph: "?"
+            )
+        case .spotlight:
+            ActionShortcut(
+                characters: [],
+                fallbackKeyCode: SpecialKeyCode.keyCode(for: .space),
+                modifiers: [.maskCommand],
+                keyGlyph: SpecialKeyCode.glyph(for: .space)
+            )
+        case .find:
+            ActionShortcut(characters: Array("f".utf16), fallbackKeyCode: CGKeyCode(kVK_ANSI_F), modifiers: [.maskCommand])
+        case .switchApp:
+            ActionShortcut(
+                characters: [],
+                fallbackKeyCode: SpecialKeyCode.keyCode(for: .tab),
+                modifiers: [.maskCommand],
+                keyGlyph: SpecialKeyCode.glyph(for: .tab)
+            )
+        case .screenshot:
+            ActionShortcut(characters: Array("4".utf16), fallbackKeyCode: CGKeyCode(kVK_ANSI_4), modifiers: [.maskCommand, .maskShift])
         }
     }
 }

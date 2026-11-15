@@ -16,6 +16,7 @@ struct MacSystemFunctionPerformerTests {
         (.toggleMute, 7),
         (.brightnessUp, 2),
         (.brightnessDown, 3),
+        (.playPause, 16),
         (.missionControl, nil),
     ] as [(SystemFunction, Int32?)])
     func mediaKeyTypes(function: SystemFunction, expected: Int32?) {
@@ -75,6 +76,7 @@ struct MacSystemFunctionPerformerTests {
         (.toggleMute, 7),
         (.brightnessUp, 2),
         (.brightnessDown, 3),
+        (.playPause, 16),
     ] as [(SystemFunction, Int32)])
     func performPostsTheMediaKeyOnceAndNeverStartsMissionControl(function: SystemFunction, keyType: Int32) async {
         let sinks = Sinks()

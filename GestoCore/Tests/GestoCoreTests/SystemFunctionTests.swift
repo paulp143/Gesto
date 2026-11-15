@@ -5,17 +5,17 @@ import Testing
 struct SystemFunctionTests {
     @Test func rawValuesAreStable() {
         #expect(SystemFunction.allCases.map(\.rawValue)
-            == ["volumeUp", "volumeDown", "toggleMute", "brightnessUp", "brightnessDown", "missionControl"])
+            == ["volumeUp", "volumeDown", "toggleMute", "brightnessUp", "brightnessDown", "missionControl", "playPause"])
     }
 
-    @Test func thereAreSixFunctions() {
-        #expect(SystemFunction.allCases.count == 6)
+    @Test func thereAreSevenFunctions() {
+        #expect(SystemFunction.allCases.count == 7)
     }
 
     @Test func rawValuesRoundTrip() {
         for function in SystemFunction.allCases {
             #expect(SystemFunction(rawValue: function.rawValue) == function)
         }
-        #expect(SystemFunction(rawValue: "playPause") == nil)
+        #expect(SystemFunction(rawValue: "mediaNext") == nil)
     }
 }

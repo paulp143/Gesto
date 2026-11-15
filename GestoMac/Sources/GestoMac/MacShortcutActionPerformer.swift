@@ -8,15 +8,18 @@ final class MacShortcutActionPerformer: GestureActionPerformer {
     private static let logger = Logger(subsystem: "com.paulp143.gesto", category: "action")
 
     private let frontmostPID: @MainActor () -> pid_t?
+    private let frontmostBundleIdentifier: @MainActor () -> String?
     private let ownPID: pid_t
     private let postKeystroke: @MainActor (ActionShortcut) -> Void
 
     init(
         frontmostPID: @escaping @MainActor () -> pid_t? = { NSWorkspace.shared.frontmostApplication?.processIdentifier },
+        frontmostBundleIdentifier: @escaping @MainActor () -> String? = { NSWorkspace.shared.frontmostApplication?.bundleIdentifier },
         ownPID: pid_t = ProcessInfo.processInfo.processIdentifier,
         postKeystroke: @escaping @MainActor (ActionShortcut) -> Void = { MacShortcutActionPerformer.post($0) }
     ) {
         self.frontmostPID = frontmostPID
+        self.frontmostBundleIdentifier = frontmostBundleIdentifier
         self.ownPID = ownPID
         self.postKeystroke = postKeystroke
     }
@@ -34,6 +37,12 @@ final class MacShortcutActionPerformer: GestureActionPerformer {
                 let currentPID = frontmostPID()
                 guard let currentPID, currentPID == expectedQuitPID, currentPID != ownPID else {
                     Self.logger.info("Skipped ⌘Q: frontmost app changed or is Gesto itself")
+                    return
+                }
+            } else if action == .builtIn(.rename) {
+                // Unmodified Return renames in Finder, but submits forms/commands in other apps.
+                guard frontmostBundleIdentifier() == "com.apple.finder" else {
+                    Self.logger.info("Skipped rename: frontmost app is not Finder")
                     return
                 }
             }

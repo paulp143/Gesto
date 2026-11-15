@@ -207,11 +207,11 @@ final class GlobalBindingsSettingsModel {
             case .standard:
                 defaultTitle = nil
             case .changed(let def):
-                defaultTitle = ActionPresentation.title(for: def)
+                defaultTitle = ActionPresentation.title(for: def, userShortcuts: userShortcuts)
             case .added:
                 defaultTitle = nil
             case .removed(let def):
-                defaultTitle = ActionPresentation.title(for: def)
+                defaultTitle = ActionPresentation.title(for: def, userShortcuts: userShortcuts)
             }
 
             if let ref {

@@ -3,6 +3,17 @@ import Testing
 
 @Suite("Help bar selection")
 struct HelpBarSelectionTests {
+    private static let testDefaults = ActionMap([
+        Gesture(.left): .back,
+        Gesture(.right): .forward,
+        Gesture(.up, .left): .undo,
+        Gesture(.up, .right): .redo,
+        Gesture(.down, .right): .closeWindow,
+        Gesture(.up, .down): .openSettings,
+        Gesture(.down): .openAppMenu,
+        Gesture(.up, .down, .up, .left): .quitApp,
+    ])
+
     private let globalOrder: [Gesture] = [
         Gesture(.down),
         Gesture(.left),
@@ -24,21 +35,21 @@ struct HelpBarSelectionTests {
 
     @Test("global catalog lists enabled globals in hint order")
     func globalCatalogListsEnabledGlobalsInHintOrder() {
-        let catalog = ProfileCatalog(global: .globalDefaults)
+        let catalog = ProfileCatalog(global: Self.testDefaults)
         let entries = catalog.helpBarBindings(forBundleIdentifier: "com.unknown.app", disabledActions: [], limit: 12)
         #expect(entries.map(\.gesture) == globalOrder)
     }
 
     @Test("nil bundle identifier gives globals")
     func nilBundleIdentifierGivesGlobals() {
-        let catalog = ProfileCatalog(global: .globalDefaults)
+        let catalog = ProfileCatalog(global: Self.testDefaults)
         let entries = catalog.helpBarBindings(forBundleIdentifier: nil, disabledActions: [], limit: 12)
         #expect(entries.map(\.gesture) == globalOrder)
     }
 
     @Test("profile entries come first")
     func profileEntriesComeFirst() {
-        let catalog = ProfileCatalog(global: .globalDefaults, profiles: [editorProfile()])
+        let catalog = ProfileCatalog(global: Self.testDefaults, profiles: [editorProfile()])
         let entries = catalog.helpBarBindings(forBundleIdentifier: "com.example.editor", disabledActions: [], limit: 12)
         let gestures = entries.map(\.gesture)
         #expect(gestures == [
@@ -65,7 +76,7 @@ struct HelpBarSelectionTests {
 
     @Test("disabled built-in is excluded")
     func disabledBuiltInIsExcluded() {
-        let catalog = ProfileCatalog(global: .globalDefaults)
+        let catalog = ProfileCatalog(global: Self.testDefaults)
         let entries = catalog.helpBarBindings(forBundleIdentifier: nil, disabledActions: [.undo], limit: 12)
         #expect(!entries.map(\.gesture).contains(Gesture(.up, .left)))
         #expect(entries.count == 7)
@@ -78,7 +89,7 @@ struct HelpBarSelectionTests {
             source: "editor.json",
             bindings: ActionBindings([Gesture(.up, .down): .builtIn(.undo)])
         )
-        let catalog = ProfileCatalog(global: .globalDefaults, profiles: [profile])
+        let catalog = ProfileCatalog(global: Self.testDefaults, profiles: [profile])
         let entries = catalog.helpBarBindings(forBundleIdentifier: "com.example.editor", disabledActions: [.undo], limit: 12)
         #expect(!entries.map(\.gesture).contains(Gesture(.up, .down)))
     }
@@ -86,10 +97,10 @@ struct HelpBarSelectionTests {
     @Test("system function globals are included")
     func systemFunctionGlobalsAreIncluded() {
         let systemBindings = ActionBindings.global(
-            defaults: .globalDefaults,
+            defaults: Self.testDefaults,
             systemFunctions: [.volumeUp: Gesture(.up, .right, .down)]
         )
-        let catalog = ProfileCatalog(global: .globalDefaults).replacingGlobal(systemBindings)
+        let catalog = ProfileCatalog(global: Self.testDefaults).replacingGlobal(systemBindings)
         let entries = catalog.helpBarBindings(forBundleIdentifier: nil, disabledActions: [], limit: 12)
         // The quit gesture ↑↓↑← (issue #77) is the longest global and therefore last.
         #expect(entries.dropLast().last?.gesture == Gesture(.up, .right, .down))
