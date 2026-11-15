@@ -27,7 +27,8 @@ struct AppActivationCoordinatorTests {
             activateProfile: { [unowned self] bundleID in
                 self.events.append("activateProfile:\(bundleID ?? "nil")")
             },
-            catalog: { [unowned self] in self.catalog }
+            catalog: { [unowned self] in self.catalog },
+            cancelPendingConfirmation: { [unowned self] in self.events.append("cancelConfirmation") }
         )
 
         private let ownBundleIdentifier: String?
@@ -78,7 +79,7 @@ struct AppActivationCoordinatorTests {
 
         harness.coordinator.handleAppActivation(bundleIdentifier: "com.apple.finder")
 
-        #expect(harness.events == ["dismissMenu", "activateProfile:com.apple.finder"])
+        #expect(harness.events == ["cancelConfirmation", "dismissMenu", "activateProfile:com.apple.finder"])
         #expect(harness.feedbackSurface.calls.last == .hideHUD)
         #expect(harness.helpBar.isVisible)
         #expect(harness.helpBar.displayDuration == .seconds(7))
