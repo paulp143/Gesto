@@ -196,4 +196,60 @@ struct BindingOverrideTests {
         let jsonString = String(data: data, encoding: .utf8)
         #expect(jsonString == #"{"action":"redo","gesture":["up","left"]}"#)
     }
+
+    @Test("Decodes profile shortcut entry with trimming")
+    func profileShortcutEntry() {
+        let json = """
+        [{"gesture": ["down", "up"], "profileShortcut": " Reload Window "}]
+        """
+        let result = decode(json)
+        #expect(result == [Gesture([.down, .up]): .bound(.profileShortcut(title: "Reload Window"))])
+    }
+
+    @Test("Rejects invalid profileShortcut values")
+    func invalidProfileShortcutValues() {
+        let empty = """
+        [{"gesture": ["down", "up"], "profileShortcut": ""}]
+        """
+        #expect(decode(empty).isEmpty)
+
+        let whitespace = """
+        [{"gesture": ["down", "up"], "profileShortcut": "   "}]
+        """
+        #expect(decode(whitespace).isEmpty)
+
+        let control = """
+        [{"gesture": ["down", "up"], "profileShortcut": "a\u{0007}"}]
+        """
+        #expect(decode(control).isEmpty)
+
+        let number = """
+        [{"gesture": ["down", "up"], "profileShortcut": 5}]
+        """
+        #expect(decode(number).isEmpty)
+    }
+
+    @Test("Rejects entry with profileShortcut and action together")
+    func rejectsProfileShortcutWithAction() {
+        let json = """
+        [{"gesture": ["down", "up"], "profileShortcut": "Reload Window", "action": "undo"}]
+        """
+        #expect(decode(json).isEmpty)
+    }
+
+    @Test("Round-trip encodes profileShortcut without other keys")
+    func roundTripProfileShortcut() throws {
+        let original: [Gesture: BindingOverride] = [
+            Gesture([.down, .up]): .bound(.profileShortcut(title: "Reload Window"))
+        ]
+        let encoded = BindingOverrideCoding.encodedEntries(original)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        let data = try encoder.encode(encoded.first)
+        let jsonString = String(data: data, encoding: .utf8)
+        #expect(jsonString == #"{"gesture":["down","up"],"profileShortcut":"Reload Window"}"#)
+
+        let decoded = BindingOverrideCoding.decode(try JSONDecoder().decode([LossyBindingOverrideEntry].self, from: try encoder.encode(encoded)))
+        #expect(decoded == original)
+    }
 }

@@ -198,4 +198,34 @@ struct GlobalBindingsTests {
         #expect(overriddenEntry?.origin == .added)
         #expect(overriddenEntry?.reference == .builtIn(.redo))
     }
+
+    @Test("boundAction for profileShortcut is always nil globally")
+    func profileShortcutBoundActionIsNil() {
+        let settings = GestoSettings()
+        #expect(settings.boundAction(for: .profileShortcut(title: "Reload Window")) == nil)
+    }
+
+    @Test("setGlobalBinding with profileShortcut is ignored and leaves settings unchanged")
+    func setGlobalBindingProfileShortcutIgnored() {
+        var settings = GestoSettings()
+        let before = settings
+        let gLeftDown = Gesture(.left, .down)
+        settings.setGlobalBinding(.profileShortcut(title: "Reload Window"), for: gLeftDown, defaults: defaults)
+        #expect(settings == before)
+    }
+
+    @Test("Decode filters out profileShortcut in globalBindingOverrides while keeping other overrides")
+    func decodeFiltersProfileShortcutInGlobalOverrides() {
+        let json = """
+        {
+            "globalBindingOverrides": [
+                {"gesture": ["up", "left"], "profileShortcut": "Reload Window"},
+                {"gesture": ["down", "left"], "action": "undo"}
+            ]
+        }
+        """
+        let settings = GestoSettings.decoded(from: Data(json.utf8))
+        #expect(settings.globalBindingOverrides[Gesture(.up, .left)] == nil)
+        #expect(settings.globalBindingOverrides[Gesture(.down, .left)] == .bound(.builtIn(.undo)))
+    }
 }

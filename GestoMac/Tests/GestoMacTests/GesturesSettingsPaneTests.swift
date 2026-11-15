@@ -109,4 +109,34 @@ struct GesturesSettingsPaneTests {
         #expect(hosting.view.fittingSize.height > 0)
         model.cancelDuplicate()
     }
+
+    // MARK: - Row re-recording layout (issue #71)
+
+    @Test("lays out while a row is being recorded")
+    func laysOutWhileRowIsBeingRecorded() {
+        let source = FakeGestureCaptureSource()
+        let capture = GestureCaptureController()
+        capture.attach(source)
+        let settings = makeSettings()
+        let model = GlobalBindingsSettingsModel(settings: settings, defaults: .globalDefaults, capture: capture)
+        model.toggleRecording(for: .row(Gesture(.left)))
+        #expect(model.recordingTarget == .row(Gesture(.left)))
+
+        let view = Form { GlobalBindingsSection(model: model, settings: settings) }.formStyle(.grouped)
+        let hosting = NSHostingController(rootView: view)
+        hosting.view.frame = CGRect(x: 0, y: 0, width: 560, height: 460)
+        hosting.view.layoutSubtreeIfNeeded()
+        #expect(hosting.view.fittingSize.height > 0)
+        model.cancelRecording()
+    }
+
+    @Test("lays out after a re-recorded default")
+    func laysOutAfterReRecordedDefault() {
+        let settings = makeSettings()
+        let defaults = ActionMap.globalDefaults
+        settings.moveGlobalBinding(from: Gesture(.left), to: Gesture(.left, .down), defaults: defaults)
+        let pane = GesturesSettingsPane(settings: settings, actionMap: defaults, capture: GestureCaptureController())
+        let size = layOutSize(pane)
+        #expect(size.height > 0)
+    }
 }

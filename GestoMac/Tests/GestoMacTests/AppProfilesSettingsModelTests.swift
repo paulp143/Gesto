@@ -1,0 +1,210 @@
+import Foundation
+import GestoCore
+import Testing
+@testable import Gesto
+
+@MainActor
+@Suite("App profiles settings model")
+struct AppProfilesSettingsModelTests {
+    private struct Fixture {
+        let storage: InMemorySettingsStorage
+        let settings: SettingsModel
+        let picker: FakeApplicationPicker
+        let model: AppProfilesSettingsModel
+    }
+
+    private let safari = LauncherApp(bundleIdentifier: "com.apple.Safari", name: "Safari")!
+    private let reload = CustomAction(title: "Get Info", keys: KeyCombination(key: "i", modifiers: [.command])!)
+
+    private var finderProfile: ActionProfile {
+        ActionProfile(
+            bundleIdentifier: "com.apple.finder",
+            source: "com.apple.finder.json",
+            bindings: ActionBindings([Gesture(.down): .custom(reload), Gesture(.left): .builtIn(.back)])
+        )
+    }
+
+    private var vscodeProfile: ActionProfile {
+        ActionProfile(bundleIdentifier: "com.microsoft.VSCode", source: "com.microsoft.VSCode.json", bindings: ActionBindings())
+    }
+
+    private func makeFixture(
+        bundled: [ActionProfile] = [],
+        storageData: Data? = nil,
+        picker: FakeApplicationPicker = FakeApplicationPicker()
+    ) -> Fixture {
+        let storage = InMemorySettingsStorage(data: storageData)
+        let settings = SettingsModel(store: SettingsStore(storage: storage))
+        let controller = GestureCaptureController()
+        controller.attach(FakeGestureCaptureSource())
+        let model = AppProfilesSettingsModel(
+            settings: settings,
+            defaults: .globalDefaults,
+            capture: controller,
+            picker: picker,
+            bundledProfiles: bundled,
+            appName: { $0.lowercased() == "com.apple.finder" ? "Finder" : nil }
+        )
+        return Fixture(storage: storage, settings: settings, picker: picker, model: model)
+    }
+
+    private func addSafari(_ f: Fixture) {
+        f.settings.addAppProfile(safari, reservedBundleIdentifiers: [])
+        f.model.select("com.apple.safari")
+    }
+
+    @Test("bundled profiles are listed with their names, the identifier as fallback")
+    func bundledListed() {
+        let f = makeFixture(bundled: [finderProfile, vscodeProfile])
+        #expect(f.model.profiles.allSatisfy { $0.isBundled })
+        #expect(Set(f.model.profiles.map(\.name)) == ["Finder", "com.microsoft.VSCode"])
+    }
+
+    @Test("a stored entry with a bundled identifier is hidden")
+    func storedBundledHidden() throws {
+        let json = Data(#"{"appProfiles":[{"bundleIdentifier":"com.apple.finder","name":"Mine"}]}"#.utf8)
+        let f = makeFixture(bundled: [finderProfile], storageData: json)
+        #expect(f.model.profiles.count == 1)
+        #expect(f.model.profiles.first?.isBundled == true)
+    }
+
+    @Test("profiles are sorted by name")
+    func sortedByName() {
+        let f = makeFixture(bundled: [finderProfile])
+        f.settings.addAppProfile(safari, reservedBundleIdentifiers: [])
+        #expect(f.model.profiles.map(\.name) == ["Finder", "Safari"])
+    }
+
+    @Test("adding a picked app creates the profile, selects it and persists it")
+    func addCreatesAndSelects() {
+        let picker = FakeApplicationPicker(result: .picked(safari))
+        let f = makeFixture(picker: picker)
+        f.model.addProfile()
+        #expect(f.model.selectedProfile?.bundleIdentifier == "com.apple.Safari")
+        #expect(f.settings.appProfiles.map(\.bundleIdentifier) == ["com.apple.Safari"])
+    }
+
+    @Test("picking a bundled app selects it, says so and writes nothing")
+    func pickingBundledSelects() {
+        let picker = FakeApplicationPicker(result: .picked(LauncherApp(bundleIdentifier: "com.apple.Finder", name: "Finder")!))
+        let f = makeFixture(bundled: [finderProfile], picker: picker)
+        f.model.addProfile()
+        #expect(f.model.selectedProfile?.isBundled == true)
+        #expect(f.model.infoMessage == AppProfilesSettingsModel.existingProfileMessage(name: "Finder"))
+        #expect(f.settings.appProfiles.isEmpty)
+    }
+
+    @Test("picking an app with a stored profile selects it and says so")
+    func pickingExistingSelects() {
+        let picker = FakeApplicationPicker(result: .picked(safari))
+        let f = makeFixture(picker: picker)
+        f.model.addProfile()
+        f.model.select(nil)
+        picker.result = .picked(LauncherApp(bundleIdentifier: "com.apple.safari", name: "Safari")!)
+        f.model.addProfile()
+        #expect(f.model.selectedProfile?.bundleIdentifier == "com.apple.Safari")
+        #expect(f.model.infoMessage != nil)
+        #expect(f.settings.appProfiles.count == 1)
+    }
+
+    @Test("an invalid pick sets an error, a cancelled pick changes nothing")
+    func invalidAndCancelled() {
+        let picker = FakeApplicationPicker(result: .invalid)
+        let f = makeFixture(picker: picker)
+        f.model.addProfile()
+        #expect(f.model.errorMessage == AppMenuSettingsModel.invalidAppMessage)
+        picker.result = .cancelled
+        f.model.select(nil)
+        f.model.addProfile()
+        #expect(f.model.selectedID == nil)
+        #expect(f.settings.appProfiles.isEmpty)
+    }
+
+    @Test("renaming persists, an empty name is refused with a hint")
+    func renaming() {
+        let f = makeFixture()
+        addSafari(f)
+        f.model.renameSelectedProfile(to: "Browser")
+        #expect(f.settings.appProfiles.first?.name == "Browser")
+        f.model.renameSelectedProfile(to: "   ")
+        #expect(f.settings.appProfiles.first?.name == "Browser")
+        #expect(f.model.hint?.isError == true)
+    }
+
+    @Test("deleting selects the neighbour and persists")
+    func deleteSelectsNeighbour() {
+        let f = makeFixture()
+        f.settings.addAppProfile(safari, reservedBundleIdentifiers: [])
+        f.settings.addAppProfile(LauncherApp(bundleIdentifier: "com.apple.Mail", name: "Mail")!, reservedBundleIdentifiers: [])
+        f.model.select("com.apple.mail")
+        f.model.deleteSelectedProfile()
+        #expect(f.settings.appProfiles.map(\.bundleIdentifier) == ["com.apple.Safari"])
+        #expect(f.model.selectedID == "com.apple.safari")
+    }
+
+    @Test("deleting the last profile leaves nothing selected")
+    func deleteLastSelectsNothing() {
+        let f = makeFixture()
+        addSafari(f)
+        f.model.deleteSelectedProfile()
+        #expect(f.model.selectedID == nil)
+        #expect(f.settings.appProfiles.isEmpty)
+    }
+
+    @Test("rows of a bundled profile follow hint order with titles")
+    func bundledRowsInOrder() {
+        let f = makeFixture(bundled: [finderProfile])
+        f.model.select("com.apple.finder")
+        let expected = [Gesture(.left), Gesture(.down)].sorted { Gesture.precedesInHints($0, $1) }
+        #expect(f.model.rows.map(\.gesture) == expected)
+        #expect(f.model.rows.first { $0.gesture == Gesture(.down) }?.actionTitle == "Get Info")
+    }
+
+    @Test("an override caption names the global action of the gesture")
+    func overrideCaption() {
+        let f = makeFixture()
+        addSafari(f)
+        f.settings.setAppProfileBinding(.builtIn(.redo), for: Gesture(.left), bundleIdentifier: "com.apple.Safari")
+        f.settings.setAppProfileBinding(.builtIn(.undo), for: Gesture(.down, .up), bundleIdentifier: "com.apple.Safari")
+        let overrideRow = f.model.rows.first { $0.gesture == Gesture(.left) }
+        let plainRow = f.model.rows.first { $0.gesture == Gesture(.down, .up) }
+        #expect(overrideRow?.caption == AppProfilesSettingsModel.overridesCaption(
+            globalTitle: ActionPresentation.title(for: GestureAction.back)
+        ))
+        #expect(plainRow?.caption == nil)
+    }
+
+    @Test("a stored unknown shortcut shows as a missing shortcut row")
+    func missingShortcutRow() {
+        let json = Data(#"{"appProfiles":[{"bundleIdentifier":"com.apple.Safari","name":"Safari","bindingOverrides":[{"gesture":["down"],"userShortcut":"gone"}]}]}"#.utf8)
+        let f = makeFixture(storageData: json)
+        f.model.select("com.apple.safari")
+        #expect(f.model.rows.first?.state == .missingShortcut)
+    }
+
+    @Test("the duplicate dialog appears only when the profile already uses the action")
+    func duplicateOnlyWithinProfile() {
+        let f = makeFixture()
+        addSafari(f)
+        f.settings.setAppProfileBinding(.builtIn(.undo), for: Gesture(.down, .up), bundleIdentifier: "com.apple.Safari")
+        f.settings.setAppProfileBinding(.builtIn(.redo), for: Gesture(.up, .left), bundleIdentifier: "com.apple.Safari")
+        // `back` is a global binding on ←, but not in this profile: no dialog.
+        f.model.setAction(.builtIn(.back), for: Gesture(.down, .up))
+        #expect(f.model.pendingDuplicate == nil)
+        #expect(f.settings.appProfiles.first?.bindingOverrides[Gesture(.down, .up)] == .bound(.builtIn(.back)))
+        // `redo` is used on ↑← in this profile: dialog.
+        f.model.setAction(.builtIn(.redo), for: Gesture(.down, .up))
+        #expect(f.model.pendingDuplicate?.otherGestures == [Gesture(.up, .left)])
+    }
+
+    @Test("removing a binding deletes it, resetting is a no-op")
+    func removeAndReset() {
+        let f = makeFixture()
+        addSafari(f)
+        f.settings.setAppProfileBinding(.builtIn(.undo), for: Gesture(.down, .up), bundleIdentifier: "com.apple.Safari")
+        f.model.resetBinding(for: Gesture(.down, .up))
+        #expect(f.settings.appProfiles.first?.bindingOverrides.count == 1)
+        f.model.removeBinding(for: Gesture(.down, .up))
+        #expect(f.settings.appProfiles.first?.bindingOverrides.isEmpty == true)
+    }
+}

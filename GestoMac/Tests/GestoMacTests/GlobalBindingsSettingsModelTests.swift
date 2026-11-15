@@ -40,6 +40,7 @@ struct GlobalBindingsSettingsModelTests {
         f.model.newBindingAction = .system(.volumeUp)
         f.model.toggleRecording()
         #expect(f.model.isRecording)
+        #expect(f.model.recordingTarget == .newBinding)
         f.source.deliver(.gesture(Gesture(.up)))
         await settle()
         #expect(!f.model.isRecording)
@@ -375,5 +376,37 @@ struct GlobalBindingsSettingsModelTests {
         f.model.cancelDuplicate()
         #expect(f.model.pendingDuplicate == nil)
         #expect(f.settings.globalBindingOverrides[gNew] == nil)
+    }
+}
+
+@MainActor
+@Suite("Global choice groups")
+struct GlobalChoiceGroupsTests {
+    private func makeModel(_ shortcuts: [UserShortcut]) -> GlobalBindingsSettingsModel {
+        let store = SettingsStore(storage: InMemorySettingsStorage())
+        if !shortcuts.isEmpty {
+            store.update { $0.userShortcuts = shortcuts }
+        }
+        let controller = GestureCaptureController()
+        controller.attach(FakeGestureCaptureSource())
+        return GlobalBindingsSettingsModel(
+            settings: SettingsModel(store: store),
+            defaults: .globalDefaults,
+            capture: controller
+        )
+    }
+
+    @Test("static choice groups match the model without shortcuts")
+    func matchesWithoutShortcuts() {
+        let model = makeModel([])
+        #expect(GlobalBindingsSettingsModel.choiceGroups(userShortcuts: []) == model.choiceGroups)
+    }
+
+    @Test("static choice groups match the model with a shortcut")
+    func matchesWithShortcut() throws {
+        let keys = try #require(KeyCombination(key: "r", modifiers: [.command]))
+        let shortcut = try #require(UserShortcut(id: "reload", title: "Reload", keys: keys))
+        let model = makeModel([shortcut])
+        #expect(GlobalBindingsSettingsModel.choiceGroups(userShortcuts: [shortcut]) == model.choiceGroups)
     }
 }

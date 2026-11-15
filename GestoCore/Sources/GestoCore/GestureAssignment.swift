@@ -11,6 +11,25 @@ public enum GestureAssignment: Equatable, Sendable {
     /// Input stopped before the stroke ended.
     case interrupted
 
+    /// Judges `capture` for a gesture that has no action yet ("Geste hinzufügen" in an app profile,
+    /// issue #73): any binding in `bindings` is a conflict.
+    public static func evaluate(_ capture: GestureCapture, freeIn bindings: ActionBindings) -> GestureAssignment {
+        switch capture {
+        case .click:
+            return .noGesture
+        case .overflow:
+            return .tooManyDirections
+        case .interrupted:
+            return .interrupted
+        case .gesture(let gesture):
+            guard !gesture.isEmpty else { return .noGesture }
+            if let existing = bindings.action(for: gesture) {
+                return .conflict(gesture: gesture, with: existing)
+            }
+            return .accepted(gesture)
+        }
+    }
+
     /// Judges `capture` for `action` against the effective global bindings (issue #72).
     /// A gesture bound to something other than `action` is a conflict, unless it is `current`
     /// (the gesture being re-recorded, issue #71). A gesture already bound to `action` is accepted.

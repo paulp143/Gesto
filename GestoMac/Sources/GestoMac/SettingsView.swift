@@ -16,6 +16,10 @@ struct SettingsDependencies {
     let applicationPicker: any ApplicationPicker
     /// Records gestures in the gestures tab.
     let gestureCapture: GestureCaptureController
+    /// Asks the user for an app in the apps tab (issue #73).
+    let profileApplicationPicker: any ApplicationPicker
+    /// Profiles shipped in the app bundle, shown in the apps tab (issue #73).
+    let bundledProfiles: @MainActor () -> [ActionProfile]
 }
 
 /// Root of the settings window: one tab per `SettingsTab`.
@@ -25,11 +29,13 @@ struct SettingsView: View {
 
     /// VoiceOver name of the tab switcher.
     static let tabPickerLabel = "Bereich"
+    static let windowWidth: CGFloat = 760
+    static let windowHeight: CGFloat = 540
 
     var body: some View {
         pane(for: selection.tab)
             .padding()
-            .frame(width: 560, height: 460)
+            .frame(width: Self.windowWidth, height: Self.windowHeight)
             .toolbar {
                 // Native segmented control in the window toolbar: on macOS 26 and later the
                 // system draws it as a Liquid Glass capsule with a draggable thumb. Animation,
@@ -51,7 +57,7 @@ struct SettingsView: View {
             }
     }
 
-    /// Plug-in point for the panes: #50 (general), #51 (permissions), #52/#53/#56 (gestures) and #24 (app menu).
+    /// Plug-in point for the panes: #50 (general), #51 (permissions), #52/#53/#56 (gestures), #73/#74 (apps) and #24 (app menu).
     @ViewBuilder
     private func pane(for tab: SettingsTab) -> some View {
         switch tab {
@@ -62,6 +68,14 @@ struct SettingsView: View {
                 settings: dependencies.settings,
                 actionMap: dependencies.actionMap,
                 capture: dependencies.gestureCapture
+            )
+        case .apps:
+            AppsSettingsPane(
+                settings: dependencies.settings,
+                actionMap: dependencies.actionMap,
+                capture: dependencies.gestureCapture,
+                picker: dependencies.profileApplicationPicker,
+                bundledProfiles: dependencies.bundledProfiles()
             )
         case .appMenu:
             AppMenuSettingsPane(
