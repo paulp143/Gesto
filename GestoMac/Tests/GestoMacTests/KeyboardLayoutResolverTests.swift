@@ -78,6 +78,37 @@ struct KeyboardLayoutResolverTests {
         #expect(code == nil)
     }
 
+    private static let specialKeyLayoutIDs = [
+        "com.apple.keylayout.US",
+        "com.apple.keylayout.German",
+        "com.apple.keylayout.French",
+        "com.apple.keylayout.Russian",
+    ]
+
+    @Test func specialKeysResolveToFixedCodeOnEveryLayout() throws {
+        for id in Self.specialKeyLayoutIDs {
+            let data = try layout(id)
+            for key in SpecialKey.allCases {
+                let keys = try #require(KeyCombination(special: key, modifiers: [.command]))
+                let shortcut = try #require(ActionShortcut(keys: keys))
+                let code = KeyboardLayoutResolver.keyCode(for: shortcut, in: [data], keyboardType: Self.keyboardType)
+                #expect(code == SpecialKeyCode.keyCode(for: key), "\(key) on \(id)")
+            }
+        }
+    }
+
+    @Test func specialKeyCodesYieldNoSupportedCharacter() throws {
+        for id in Self.specialKeyLayoutIDs {
+            let data = try layout(id)
+            for key in SpecialKey.allCases {
+                let character = KeyboardLayoutResolver.character(
+                    forKeyCode: SpecialKeyCode.keyCode(for: key), in: [data], keyboardType: Self.keyboardType)
+                let isPrintable = character.map { KeyCombination.isSupportedKey($0) } ?? false
+                #expect(!isPrintable, "\(key) on \(id) should not type a supported character")
+            }
+        }
+    }
+
     @Test func emptyLayoutDataReturnsNil() {
         let code = KeyboardLayoutResolver.keyCode(
             for: UniChar(UInt8(ascii: "z")), in: Data() as CFData, keyboardType: Self.keyboardType)
