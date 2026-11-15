@@ -107,4 +107,175 @@ struct GestureActionDispatcherTests {
         #expect(BoundAction.system(.volumeUp).description == "system(volumeUp)")
         #expect(ActionResolution.enabled(.system(.missionControl)).description == "system(missionControl)")
     }
+
+    // MARK: Quit confirmation (issue #77)
+
+    private let quit = Gesture(.up, .down, .up, .left)
+    private let confirmation = Gesture(.up, .down, .up, .right)
+
+    private func quitDispatcher(
+        bindings: ActionBindings = ActionBindings(.globalDefaults),
+        performer: RecordingPerformer
+    ) -> GestureActionDispatcher {
+        GestureActionDispatcher(resolver: ActionResolver(bindings: bindings), performer: performer)
+    }
+
+    @Test func quitGestureWaitsForConfirmation() {
+        let performer = RecordingPerformer()
+        let dispatcher = quitDispatcher(performer: performer)
+        #expect(dispatcher.dispatch(quit) == .awaitingConfirmation(confirmation))
+        #expect(dispatcher.pendingConfirmation == confirmation)
+        #expect(performer.performed.isEmpty)
+    }
+
+    @Test func confirmationGesturePerformsQuit() {
+        let performer = RecordingPerformer()
+        let dispatcher = quitDispatcher(performer: performer)
+        dispatcher.dispatch(quit)
+        #expect(dispatcher.dispatch(confirmation) == .enabled(.builtIn(.quitApp)))
+        #expect(performer.performed == [.builtIn(.quitApp)])
+        #expect(dispatcher.pendingConfirmation == nil)
+    }
+
+    @Test func otherGestureCancelsWithoutPerforming() {
+        let performer = RecordingPerformer()
+        let dispatcher = quitDispatcher(performer: performer)
+        dispatcher.dispatch(quit)
+        #expect(dispatcher.dispatch(Gesture(.up, .left)) == .confirmationCancelled)
+        #expect(dispatcher.pendingConfirmation == nil)
+        #expect(performer.performed.isEmpty)
+    }
+
+    @Test func cancellingStrokeBoundElsewhereRunsNothing() {
+        let performer = RecordingPerformer()
+        let dispatcher = quitDispatcher(performer: performer)
+        dispatcher.dispatch(quit)
+        #expect(dispatcher.dispatch(Gesture(.left)) == .confirmationCancelled)
+        #expect(performer.performed.isEmpty)
+    }
+
+    @Test func menuGestureDoesNotOpenMenuWhilePending() {
+        let performer = RecordingPerformer()
+        let dispatcher = quitDispatcher(performer: performer)
+        dispatcher.dispatch(quit)
+        #expect(dispatcher.preview(Gesture(.down)).opensMenu == false)
+        #expect(dispatcher.dispatch(Gesture(.down)) == .confirmationCancelled)
+        #expect(performer.performed.isEmpty)
+    }
+
+    @Test func cancelPendingConfirmationClearsState() {
+        let dispatcher = quitDispatcher(performer: RecordingPerformer())
+        dispatcher.dispatch(quit)
+        dispatcher.cancelPendingConfirmation()
+        #expect(dispatcher.pendingConfirmation == nil)
+        dispatcher.cancelPendingConfirmation()
+        #expect(dispatcher.pendingConfirmation == nil)
+    }
+
+    @Test func changeCallbackFiresOnlyOnChange() {
+        let dispatcher = quitDispatcher(performer: RecordingPerformer())
+        let changes = ChangeRecorder()
+        dispatcher.onPendingConfirmationChange = { changes.record($0) }
+        dispatcher.dispatch(quit)
+        dispatcher.cancelPendingConfirmation()
+        dispatcher.cancelPendingConfirmation()
+        #expect(changes.values == [confirmation, nil])
+    }
+
+    @Test func confirmationOffSendsQuitImmediately() {
+        let performer = RecordingPerformer()
+        let dispatcher = quitDispatcher(performer: performer)
+        dispatcher.apply(GestoSettings(quitConfirmation: QuitConfirmation(isEnabled: false)))
+        #expect(dispatcher.dispatch(quit) == .enabled(.builtIn(.quitApp)))
+        #expect(performer.performed == [.builtIn(.quitApp)])
+    }
+
+    @Test func confirmationWinsOverProfileBinding() {
+        let performer = RecordingPerformer()
+        let bindings = ActionBindings(.globalDefaults).overlaid(with: ActionBindings([confirmation: .builtIn(.redo)]))
+        let dispatcher = quitDispatcher(bindings: bindings, performer: performer)
+        dispatcher.dispatch(quit)
+        #expect(dispatcher.dispatch(confirmation) == .enabled(.builtIn(.quitApp)))
+        #expect(performer.performed == [.builtIn(.quitApp)])
+    }
+
+    @Test func profileQuitBindingAsksForConfirmation() {
+        let bindings = ActionBindings([Gesture(.right, .left): .builtIn(.quitApp)])
+        let dispatcher = quitDispatcher(bindings: bindings, performer: RecordingPerformer())
+        #expect(dispatcher.dispatch(Gesture(.right, .left)) == .awaitingConfirmation(confirmation))
+    }
+
+    @Test func profileOverrideOfQuitGestureDoesNotAsk() {
+        let performer = RecordingPerformer()
+        let bindings = ActionBindings(.globalDefaults).overlaid(with: ActionBindings([quit: .builtIn(.undo)]))
+        let dispatcher = quitDispatcher(bindings: bindings, performer: performer)
+        #expect(dispatcher.dispatch(quit) == .enabled(.builtIn(.undo)))
+        #expect(dispatcher.pendingConfirmation == nil)
+    }
+
+    @Test func disabledQuitNeverAsks() {
+        let performer = RecordingPerformer()
+        let dispatcher = quitDispatcher(performer: performer)
+        dispatcher.resolver.disabledActions = [.quitApp]
+        #expect(dispatcher.dispatch(quit) == .disabled(.quitApp))
+        #expect(dispatcher.pendingConfirmation == nil)
+        #expect(performer.performed.isEmpty)
+    }
+
+    @Test func disablingQuitWhilePendingBlocksConfirm() {
+        let performer = RecordingPerformer()
+        let dispatcher = quitDispatcher(performer: performer)
+        dispatcher.dispatch(quit)
+        dispatcher.resolver.disabledActions = [.quitApp]
+        #expect(dispatcher.dispatch(confirmation) == .disabled(.quitApp))
+        #expect(performer.performed.isEmpty)
+    }
+
+    @Test func applyWithChangedConfirmationCancelsPending() {
+        let dispatcher = quitDispatcher(performer: RecordingPerformer())
+        dispatcher.dispatch(quit)
+        dispatcher.apply(GestoSettings(quitConfirmation: QuitConfirmation(gesture: Gesture(.up, .left))))
+        #expect(dispatcher.pendingConfirmation == nil)
+    }
+
+    @Test func applyWithSameConfirmationKeepsPending() {
+        let dispatcher = quitDispatcher(performer: RecordingPerformer())
+        dispatcher.dispatch(quit)
+        dispatcher.apply(GestoSettings())
+        #expect(dispatcher.pendingConfirmation == confirmation)
+    }
+
+    @Test func previewHasNoSideEffects() {
+        let performer = RecordingPerformer()
+        let dispatcher = quitDispatcher(performer: performer)
+        #expect(dispatcher.preview(quit) == .awaitingConfirmation(confirmation))
+        #expect(dispatcher.pendingConfirmation == nil)
+        #expect(performer.performed.isEmpty)
+    }
+
+    @Test func quitGestureEqualToConfirmationQuitsOnSecondStroke() {
+        let performer = RecordingPerformer()
+        let dispatcher = quitDispatcher(performer: performer)
+        dispatcher.apply(GestoSettings(quitConfirmation: QuitConfirmation(gesture: quit)))
+        #expect(dispatcher.dispatch(quit) == .awaitingConfirmation(quit))
+        #expect(dispatcher.dispatch(quit) == .enabled(.builtIn(.quitApp)))
+        #expect(performer.performed == [.builtIn(.quitApp)])
+    }
+
+    @Test func pendingResolutionsHaveNoActionToPerform() {
+        #expect(ActionResolution.awaitingConfirmation(confirmation).actionToPerform == nil)
+        #expect(ActionResolution.confirmationCancelled.actionToPerform == nil)
+        #expect(ActionResolution.awaitingConfirmation(confirmation).description == "quitApp (awaiting confirmation)")
+        #expect(ActionResolution.confirmationCancelled.description == "confirmation cancelled")
+    }
+}
+
+/// Records every value the pending-confirmation callback reports.
+@MainActor
+private final class ChangeRecorder {
+    private(set) var values: [Gesture?] = []
+
+    func record(_ value: Gesture?) {
+        values.append(value)
+    }
 }

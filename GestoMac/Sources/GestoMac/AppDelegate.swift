@@ -83,15 +83,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func feedbackLabel(for gesture: Gesture) -> String? {
         // While the settings wait for a gesture to record, the HUD names the recording, not an action.
         if gestureCapture.isCapturing { return GestureCaptureController.hudLabel }
-        guard let resolution = actionDispatcher?.resolver.resolve(gesture) else { return nil }
-        switch resolution {
-        case .unbound:
-            return nil
-        case .enabled(let action):
-            return ActionPresentation.title(for: action)
-        case .disabled(let action):
-            return "\(ActionPresentation.title(for: action)) (aus)"
-        }
+        guard let dispatcher = actionDispatcher else { return nil }
+        // `preview` shows a pending quit confirmation (issue #77) without performing anything.
+        return ActionPresentation.feedbackLabel(for: dispatcher.preview(gesture))
     }
 
     /// Possible next gestures for the bottom HUD (issue #27): enabled bindings of the active

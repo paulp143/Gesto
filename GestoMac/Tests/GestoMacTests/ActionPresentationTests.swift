@@ -105,4 +105,17 @@ struct OwnShortcutHintTests {
         let action = try #require(settings.globalBindings(defaults: .globalDefaults).action(for: gesture))
         #expect(ActionPresentation.hintText(for: GestureBinding(gesture: gesture, action: action)) == "↑↓↑ Neu laden")
     }
+
+    @Test func feedbackLabelForEveryResolution() {
+        let confirmation = Gesture(.up, .down, .up, .right)
+        #expect(ActionPresentation.feedbackLabel(for: .unbound) == nil)
+        #expect(ActionPresentation.feedbackLabel(for: .enabled(.builtIn(.undo))) == "Rückgängig")
+        #expect(ActionPresentation.feedbackLabel(for: .disabled(.undo)) == "Rückgängig (aus)")
+        #expect(ActionPresentation.feedbackLabel(for: .awaitingConfirmation(confirmation)) == "App beenden")
+        #expect(ActionPresentation.feedbackLabel(for: .confirmationCancelled) == "Beenden abgebrochen")
+    }
+
+    @Test func quitConfirmationPromptText() {
+        #expect(ActionPresentation.quitConfirmationPrompt(Gesture(.up, .down, .up, .right)) == "Zum Beenden bestätigen: ↑↓↑→")
+    }
 }
