@@ -1,0 +1,16 @@
+{
+  "formatVersion": 1,
+  "bundleIdentifier": "com.brave.Browser",
+  "comment": "Chromium shortcuts, after Gestura. Back (left) and Forward (right) stay global. Entries with \"enabled\": false are templates: listed in the Apps tab, off until activated. Scrolling and site menus are not included. See README.md (App profiles > Brave).",
+  "bindings": [
+    { "gesture": ["up", "left"], "title": "Previous Tab", "shortcut": { "key": "leftArrow", "modifiers": ["option", "command"] } },
+    { "gesture": ["up", "right"], "title": "Next Tab", "shortcut": { "key": "rightArrow", "modifiers": ["option", "command"] } },
+    { "gesture": ["left", "up"], "title": "Reload", "shortcut": { "key": "r", "modifiers": ["command"] } },
+    { "gesture": ["left", "right"], "title": "Close Tab", "shortcut": { "key": "w", "modifiers": ["command"] } },
+    { "gesture": ["right", "left"], "title": "Reopen Closed Tab", "shortcut": { "key": "t", "modifiers": ["shift", "command"] } },
+    { "gesture": ["right", "up"], "title": "New Tab", "shortcut": { "key": "t", "modifiers": ["command"] } },
+    { "gesture": ["left", "down"], "title": "Close All Tabs", "shortcut": { "key": "w", "modifiers": ["option", "command"] }, "enabled": false },
+    { "gesture": ["down", "left"], "title": "Stop Loading", "shortcut": { "key": "escape", "modifiers": [] }, "enabled": false },
+    { "gesture": ["right", "down", "left", "up"], "title": "Brave Settings", "shortcut": { "key": ",", "modifiers": ["command"] }, "enabled": false }
+  ]
+}

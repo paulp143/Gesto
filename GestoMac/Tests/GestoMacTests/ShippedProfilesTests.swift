@@ -44,6 +44,11 @@ struct ShippedProfilesTests {
                     titles.append(custom.title)
                 }
             }
+            for (_, action) in profile.templates.actions {
+                if case .custom(let custom) = action {
+                    titles.append(custom.title)
+                }
+            }
             #expect(Set(titles).count == titles.count, "Duplicate custom action title in \(profile.bundleIdentifier)")
         }
     }
