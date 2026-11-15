@@ -86,4 +86,22 @@ struct AppsSettingsPaneTests {
         let size = layOut(makePane(settings: settings, bundled: [bundledFinder]))
         #expect(size.height <= SettingsView.windowHeight)
     }
+
+    @Test func rendersTemplateRow() {
+        let settings = makeSettings()
+        let withTemplate = ActionProfile(
+            bundleIdentifier: "com.brave.Browser",
+            source: "com.brave.Browser.json",
+            bindings: ActionBindings([Gesture(.up, .left): .custom(CustomAction(
+                title: "Previous Tab",
+                keys: KeyCombination(special: .leftArrow, modifiers: [.option, .command])!
+            ))]),
+            templates: ActionBindings([Gesture(.left, .down): .custom(CustomAction(
+                title: "Close All Tabs",
+                keys: KeyCombination(key: "w", modifiers: [.option, .command])!
+            ))])
+        )
+        let size = layOut(makePane(settings: settings, bundled: [withTemplate]))
+        #expect(size.width > 0 && size.height > 0 && size.height <= SettingsView.windowHeight)
+    }
 }
