@@ -11,4 +11,7 @@ public enum GestureAction: String, Sendable, Codable, CaseIterable {
     case openSettings
     /// Opens the app menu at the pointer (issue #21). Handled by the input source, never by a performer.
     case openAppMenu
+    /// Quits the frontmost app with ⌘Q (issue #77). With `GestoSettings.quitConfirmation` on,
+    /// `GestureActionDispatcher` waits for the confirmation gesture first.
+    case quitApp
 }

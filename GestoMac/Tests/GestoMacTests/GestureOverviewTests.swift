@@ -16,8 +16,8 @@ struct GestureOverviewTests {
     @Test("global rows follow the action order")
     func globalRowsFollowActionOrder() {
         let rows = defaultSections[0].rows
-        #expect(rows.map(\.actionTitle) == ["Zurück", "Vorwärts", "Rückgängig", "Wiederholen", "Fenster schließen", "Einstellungen öffnen", "App-Menü öffnen"])
-        #expect(rows.map(\.gestureSymbols) == ["←", "→", "↑←", "↑→", "↓→", "↑↓", "↓"])
+        #expect(rows.map(\.actionTitle) == ["Zurück", "Vorwärts", "Rückgängig", "Wiederholen", "Fenster schließen", "Einstellungen öffnen", "App-Menü öffnen", "App beenden"])
+        #expect(rows.map(\.gestureSymbols) == ["←", "→", "↑←", "↑→", "↓→", "↑↓", "↓", "↑↓↑←"])
     }
 
     @Test("forward row follows back with its shortcut")

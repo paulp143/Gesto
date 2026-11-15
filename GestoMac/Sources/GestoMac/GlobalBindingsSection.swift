@@ -7,9 +7,18 @@ struct GlobalBindingsSection: View {
     @State private var showingResetAllConfirmation = false
 
     var body: some View {
+        let rows = model.rows
+        let quitAnchor = rows.first { $0.reference == .builtIn(.quitApp) }?.gesture
         Section {
-            ForEach(model.rows) { row in
+            ForEach(rows) { row in
                 BindingRowView(row: row, model: model, settings: settings)
+                // Directly under the row of "App beenden" (issue #77).
+                if row.gesture == quitAnchor {
+                    QuitConfirmationRowView(model: model)
+                }
+            }
+            if quitAnchor == nil {
+                QuitConfirmationRowView(model: model)
             }
             NewBindingRowView(model: model)
         } header: {
@@ -36,6 +45,60 @@ struct GlobalBindingsSection: View {
             }
         }
         .bindingDuplicateConfirmation(model: model, userShortcuts: settings.userShortcuts)
+    }
+}
+
+/// "Bestätigungsgeste" (issue #77): switch, gesture badge and "Neu aufnehmen". Layout only; the
+/// state lives in `GlobalBindingsSettingsModel`.
+private struct QuitConfirmationRowView: View {
+    let model: GlobalBindingsSettingsModel
+
+    var body: some View {
+        let row = model.quitConfirmationRow
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 10) {
+                Toggle(isOn: Binding(
+                    get: { model.quitConfirmationRow.isEnabled },
+                    set: { model.setQuitConfirmationEnabled($0) }
+                )) {
+                    Text(GlobalBindingsSettingsModel.quitConfirmationTitle)
+                }
+                .disabled(model.isRecording)
+                Text(row.gestureText)
+                    .font(.body.weight(.semibold))
+                    .frame(minWidth: 36)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(.quaternary, in: RoundedRectangle(cornerRadius: 5))
+                    .accessibilityLabel(row.accessibilityLabel)
+                Spacer()
+                if model.isRecordingQuitConfirmation {
+                    Button(GlobalBindingsSettingsModel.cancelButton) {
+                        model.toggleQuitConfirmationRecording()
+                    }
+                    .keyboardShortcut(.cancelAction)
+                } else {
+                    Button(GlobalBindingsSettingsModel.quitConfirmationRecordButton) {
+                        model.toggleQuitConfirmationRecording()
+                    }
+                    .disabled(!row.isEnabled || model.isRecording)
+                }
+            }
+            if model.isRecordingQuitConfirmation {
+                Text(GlobalBindingsSettingsModel.recordingHint)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            } else if let hint = model.quitConfirmationHint {
+                Text(hint.text)
+                    .font(.callout)
+                    .foregroundStyle(hint.isError ? .red : .secondary)
+            } else {
+                Text(GlobalBindingsSettingsModel.quitConfirmationCaption)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .accessibilityElement(children: .contain)
     }
 }
 

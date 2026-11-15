@@ -95,7 +95,7 @@ Non-finite parameter values fall back to the defaults.
 
 If macOS disables the event tap during a stroke (timeout or secure input), or a mouse-up gets lost, the stroke is discarded and triggers no action. The next right-button press starts a new stroke.
 
-Default bindings (`ActionMap.globalDefaults`) and the shortcuts GestoMac sends to the frontmost app: ← back (⌘[), → forward (⌘]), ↑← undo (⌘Z), ↑→ redo (⌘⇧Z), ↓→ close window (⌘W), ↑↓ open settings (⌘,), ↓ open the app menu (no shortcut, see "App menu"). Unbound gestures do nothing.
+Default bindings (`ActionMap.globalDefaults`) and the shortcuts GestoMac sends to the frontmost app: ← back (⌘[), → forward (⌘]), ↑← undo (⌘Z), ↑→ redo (⌘⇧Z), ↓→ close window (⌘W), ↑↓ open settings (⌘,), ↓ open the app menu (no shortcut, see "App menu"), ↑↓↑← quit app (⌘Q, confirmed by ↑↓↑→, see "Quit confirmation"). Unbound gestures do nothing.
 
 **Side effects of ← and →:** they send ⌘[ and ⌘] to the frontmost app, also where these shortcuts edit instead of navigating: in Xcode and many other text editors they indent or outdent the current line. A slightly sloppy right or left drag is enough to trigger them. Undo (↑←) reverts it. Both can be switched off individually in the settings ("Vorwärts" and "Zurück"), and profiles can override them (VS Code does).
 
@@ -130,7 +130,7 @@ A profile is one JSON file per app in `Profiles/`. When an app becomes active, G
 
 - **Matching:** by bundle identifier, case-insensitive.
 - **Overlay:** a profile entry replaces only its own gesture. All other global gestures keep working.
-- **Actions:** either a known action name (`back`, `forward`, `undo`, `redo`, `closeWindow`, `openSettings`, `openAppMenu`) or a custom shortcut with a title. Custom shortcuts need a key from `a–z`, `0–9` or one of `- = [ ] \ ; ' , . /` or a backtick (`` ` ``), plus `command` or `control` as a modifier.
+- **Actions:** either a known action name (`back`, `forward`, `undo`, `redo`, `closeWindow`, `openSettings`, `openAppMenu`) or a custom shortcut with a title. Custom shortcuts need a key from `a–z`, `0–9` or one of `- = [ ] \ ; ' , . /` or a backtick (`` ` ``), plus `command` or `control` as a modifier. Special keys are `leftArrow`, `rightArrow`, `upArrow`, `downArrow`, `tab`, `space`, `escape`, `pageUp`, `pageDown`, `home` and `end`. Arrows, `escape`, `pageUp`, `pageDown`, `home` and `end` need no modifier; `tab` and `space` need `command` or `control`, like printable keys. Example: `{ "key": "leftArrow", "modifiers": ["command", "option"] }`.
 - **Errors:** a broken entry is skipped, a broken file is ignored. Both are logged under the category `profile` in Console.app (subsystem `com.paulp143.gesto`). The app keeps running.
 - **Duplicates:** if two files name the same bundle identifier, the first file in name order wins.
 
@@ -233,7 +233,7 @@ All global gestures are listed and configured in the **Gesten** tab of the setti
 ### Action per gesture
 
 Every row in the global gesture list has an action picker:
-- **Built-in actions:** Back, Forward, Undo, Redo, Close Window, Open Settings, and Open App Menu.
+- **Built-in actions:** Back, Forward, Undo, Redo, Close Window, Open Settings, Open App Menu, and Quit App.
 - **System functions:** Volume Up, Volume Down, Mute, Brightness Up, Brightness Down, and Mission Control.
 - **User shortcuts:** Custom key combinations created in the **Eigene Tastenkürzel** section (see below).
 
@@ -246,12 +246,23 @@ Rows support context-specific actions:
 - **Auf Standard zurücksetzen:** Resets a modified gesture back to its original factory action.
 - **Alle Gesten auf Standard zurücksetzen…:** Reverts all global gesture customizations back to the default mappings after confirmation.
 
+### Quit confirmation
+
+**Quit App** (⌘Q) is a built-in action, bound to ↑↓↑← by default. With the confirmation on, the gesture does not quit at once:
+
+- The gesture HUD at the bottom of the screen shows "Zum Beenden bestätigen: ↑↓↑→" and keeps showing it. There is no timer.
+- Only the confirmation gesture (↑↓↑→ by default) sends ⌘Q.
+- Any other recognized stroke cancels the confirmation and performs nothing, not even its own action. A plain right-click cancels too, but the context menu still opens. So do a discarded stroke, switching to another app, and input being paused.
+- In the **Gesten** tab, the row **Bestätigungsgeste** under "App beenden" turns the confirmation on or off and records a new gesture with **Neu aufnehmen**. The confirmation gesture cannot be the same as a global gesture that quits.
+- With the confirmation off, the quit gesture sends ⌘Q immediately.
+
 ### Own shortcuts
 
 The **Eigene Tastenkürzel** section below the global list creates custom key combinations:
-- **Record the keys by pressing them**, as in macOS keyboard settings. The key is read through your current keyboard layout, so the letter you see on the key is the one that is recorded. Press **Escape** to cancel.
+- **Record the keys by pressing them**, as in macOS keyboard settings. The key is read through your current keyboard layout, so the letter you see on the key is the one that is recorded. Press **Escape** to cancel. Escape with a modifier (for example ⇧⎋) can be recorded.
 - **Name the shortcut.** The name appears in the bottom help bar. Names may be up to 40 characters; an empty name is refused.
-- **Refused combinations:** a key needs ⌘ or ⌃; arrow, Tab, Space, Escape and keypad keys are not supported yet; and the macOS system shortcuts ⌘Q, ⇧⌘Q, ⌥⇧⌘Q, ⌃⌘Q, ⇧⌘3, ⇧⌘4, ⇧⌘5, ⌃⇧⌘3, ⌃⇧⌘4 and ⌥⌘D are reserved. The hint explains the refusal and recording continues.
+- **Refused combinations:** a printable key needs ⌘ or ⌃, and so do Tab and Space; keypad keys, F-keys and Return are not supported yet; and the macOS system shortcuts ⌘Q, ⇧⌘Q, ⌥⇧⌘Q, ⌃⌘Q, ⇧⌘3, ⇧⌘4, ⇧⌘5, ⌃⇧⌘3, ⌃⇧⌘4 and ⌥⌘D are reserved. The hint explains the refusal and recording continues.
+- **⌘Tab and ⌘Space:** these are accepted, but macOS usually handles them before Gesto sees the key press, so they may not be recordable by pressing them.
 - **Duplicates are allowed:** two shortcuts may use the same keys or the same name.
 - **Deleting** a shortcut that is still used asks first and reports how many gestures use it. After confirmation, those bindings are removed; default gestures return to their default action.
 

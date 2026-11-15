@@ -31,7 +31,7 @@ struct GestoSettingsTests {
     @Test("encoded JSON is stable")
     func encodedJSONIsStable() throws {
         let json = String(decoding: try GestoSettings.default.encodedData(), as: UTF8.self)
-        #expect(json == #"{"appProfiles":[],"disabledActions":[],"gesturesEnabled":true,"globalBindingOverrides":[],"helpBarDurationSeconds":4,"launcherApps":{},"showsHelpBarOnActivation":true,"userShortcuts":[]}"#)
+        #expect(json == #"{"appProfiles":[],"disabledActions":[],"gesturesEnabled":true,"globalBindingOverrides":[],"helpBarDurationSeconds":4,"launcherApps":{},"quitConfirmation":{"enabled":true,"gesture":["up","down","up","right"]},"showsHelpBarOnActivation":true,"userShortcuts":[]}"#)
     }
 
     @Test("help bar on activation round-trips")
@@ -112,7 +112,7 @@ struct GestoSettingsTests {
     func disabledActionsEncodeSorted() throws {
         let settings = GestoSettings(disabledActions: [.undo, .closeWindow, .back])
         let json = String(decoding: try settings.encodedData(), as: UTF8.self)
-        #expect(json == #"{"appProfiles":[],"disabledActions":["back","closeWindow","undo"],"gesturesEnabled":true,"globalBindingOverrides":[],"helpBarDurationSeconds":4,"launcherApps":{},"showsHelpBarOnActivation":true,"userShortcuts":[]}"#)
+        #expect(json == #"{"appProfiles":[],"disabledActions":["back","closeWindow","undo"],"gesturesEnabled":true,"globalBindingOverrides":[],"helpBarDurationSeconds":4,"launcherApps":{},"quitConfirmation":{"enabled":true,"gesture":["up","down","up","right"]},"showsHelpBarOnActivation":true,"userShortcuts":[]}"#)
     }
 
     @Test("stored data from before forward keeps forward on")
@@ -126,7 +126,7 @@ struct GestoSettingsTests {
     func forwardRoundTrips() throws {
         let settings = GestoSettings(disabledActions: [.forward, .back])
         let data = try settings.encodedData()
-        #expect(String(decoding: data, as: UTF8.self) == #"{"appProfiles":[],"disabledActions":["back","forward"],"gesturesEnabled":true,"globalBindingOverrides":[],"helpBarDurationSeconds":4,"launcherApps":{},"showsHelpBarOnActivation":true,"userShortcuts":[]}"#)
+        #expect(String(decoding: data, as: UTF8.self) == #"{"appProfiles":[],"disabledActions":["back","forward"],"gesturesEnabled":true,"globalBindingOverrides":[],"helpBarDurationSeconds":4,"launcherApps":{},"quitConfirmation":{"enabled":true,"gesture":["up","down","up","right"]},"showsHelpBarOnActivation":true,"userShortcuts":[]}"#)
         #expect(GestoSettings.decoded(from: data) == settings)
     }
 
@@ -157,7 +157,7 @@ struct GestoSettingsTests {
         let settings = decode(#"{"appProfiles":[],"disabledActions":["undo","undo"]}"#)
         #expect(settings.disabledActions == [.undo])
         let json = String(decoding: try settings.encodedData(), as: UTF8.self)
-        #expect(json == #"{"appProfiles":[],"disabledActions":["undo"],"gesturesEnabled":true,"globalBindingOverrides":[],"helpBarDurationSeconds":4,"launcherApps":{},"showsHelpBarOnActivation":true,"userShortcuts":[]}"#)
+        #expect(json == #"{"appProfiles":[],"disabledActions":["undo"],"gesturesEnabled":true,"globalBindingOverrides":[],"helpBarDurationSeconds":4,"launcherApps":{},"quitConfirmation":{"enabled":true,"gesture":["up","down","up","right"]},"showsHelpBarOnActivation":true,"userShortcuts":[]}"#)
     }
 
     @Test("mistyped disabledActions takes the default and keeps siblings", arguments: [#""undo""#, "3", "{}", "null", "true"])
@@ -172,7 +172,7 @@ struct GestoSettingsTests {
         var settings = decode(#"{"appProfiles":[],"disabledActions":["teleport"]}"#)
         settings.setAction(.redo, enabled: false)
         let json = String(decoding: try settings.encodedData(), as: UTF8.self)
-        #expect(json == #"{"appProfiles":[],"disabledActions":["redo"],"gesturesEnabled":true,"globalBindingOverrides":[],"helpBarDurationSeconds":4,"launcherApps":{},"showsHelpBarOnActivation":true,"userShortcuts":[]}"#)
+        #expect(json == #"{"appProfiles":[],"disabledActions":["redo"],"gesturesEnabled":true,"globalBindingOverrides":[],"helpBarDurationSeconds":4,"launcherApps":{},"quitConfirmation":{"enabled":true,"gesture":["up","down","up","right"]},"showsHelpBarOnActivation":true,"userShortcuts":[]}"#)
     }
 
     @Test("every action is enabled by default", arguments: GestureAction.allCases)
@@ -228,7 +228,7 @@ struct GestoSettingsTests {
         settings.setLauncherApp(try app("com.b", "B"), for: .right)
         settings.setLauncherApp(try app("com.a", "A"), for: .up)
         let json = String(decoding: try settings.encodedData(), as: UTF8.self)
-        #expect(json == #"{"appProfiles":[],"disabledActions":[],"gesturesEnabled":true,"globalBindingOverrides":[],"helpBarDurationSeconds":4,"launcherApps":{"right":{"bundleIdentifier":"com.b","name":"B"},"up":{"bundleIdentifier":"com.a","name":"A"}},"showsHelpBarOnActivation":true,"userShortcuts":[]}"#)
+        #expect(json == #"{"appProfiles":[],"disabledActions":[],"gesturesEnabled":true,"globalBindingOverrides":[],"helpBarDurationSeconds":4,"launcherApps":{"right":{"bundleIdentifier":"com.b","name":"B"},"up":{"bundleIdentifier":"com.a","name":"A"}},"quitConfirmation":{"enabled":true,"gesture":["up","down","up","right"]},"showsHelpBarOnActivation":true,"userShortcuts":[]}"#)
     }
 
     @Test("mistyped launcherApps takes the default and keeps siblings", arguments: ["[]", #""x""#, "3", "null", "true"])
@@ -444,5 +444,22 @@ struct GestoSettingsTests {
         ]
         let settings = GestoSettings(globalBindingOverrides: overrides)
         #expect(settings.globalBindingOverrides == [Gesture([.up]): .bound(.builtIn(.redo))])
+    }
+
+    @Test("stored settings without a quit override use the new quit default")
+    func storedSettingsWithoutQuitGetTheNewDefault() {
+        let settings = decode(#"{"userShortcuts":[]}"#)
+        let bindings = settings.globalBindings(defaults: .globalDefaults)
+        #expect(bindings.action(for: Gesture(.up, .down, .up, .left)) == .builtIn(.quitApp))
+    }
+
+    @Test("a stored override on the quit gesture wins over the default")
+    func storedOverrideOnQuitGestureWins() {
+        let quitGesture = Gesture(.up, .down, .up, .left)
+        let undo = decode(#"{"globalBindingOverrides":[{"gesture":["up","down","up","left"],"action":"undo"}]}"#)
+        #expect(undo.globalBindings(defaults: .globalDefaults).action(for: quitGesture) == .builtIn(.undo))
+
+        let removed = decode(#"{"globalBindingOverrides":[{"gesture":["up","down","up","left"],"removed":true}]}"#)
+        #expect(removed.globalBindings(defaults: .globalDefaults).action(for: quitGesture) == nil)
     }
 }

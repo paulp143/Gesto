@@ -19,7 +19,7 @@ enum KeyboardLayoutResolver {
     }
 
     /// Key code for `shortcut`: the first match in `layouts` (in order, trying `shortcut.characters` in order per layout), otherwise
-    /// `shortcut.fallbackKeyCode`. Never fails.
+    /// `shortcut.fallbackKeyCode`. Never fails. Empty `characters` (special keys, issue #76) returns `fallbackKeyCode`.
     static func keyCode(for shortcut: ActionShortcut, in layouts: [CFData], keyboardType: UInt32) -> CGKeyCode {
         for layout in layouts {
             for character in shortcut.characters {

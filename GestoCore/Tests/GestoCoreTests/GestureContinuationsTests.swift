@@ -36,7 +36,7 @@ struct GestureContinuationsTests {
     @Test func disabledBuiltInIsExcluded() {
         let resolver = ActionResolver(map: .globalDefaults, disabledActions: [.undo])
         let gestures = resolver.continuations(of: Gesture(.up), limit: 3).map(\.gesture)
-        #expect(gestures == [Gesture(.up, .down), Gesture(.up, .right)])
+        #expect(gestures == [Gesture(.up, .down), Gesture(.up, .right), Gesture(.up, .down, .up, .left)])
     }
 
     @Test func customAndSystemAreIncludedShortestFirst() {
@@ -98,6 +98,7 @@ struct GestureContinuationsTests {
             Gesture(.up, .left),
             Gesture(.up, .right),
             Gesture(.down, .right),
+            Gesture(.up, .down, .up, .left),
         ])
     }
 
