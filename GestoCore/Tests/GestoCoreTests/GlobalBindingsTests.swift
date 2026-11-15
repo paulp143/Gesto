@@ -113,11 +113,11 @@ struct GlobalBindingsTests {
         #expect(gestures == [g1, g2, g3].sorted(by: Gesture.precedesInHints))
     }
 
-    @Test("globalBindingEntries: 7 standard without overrides; changed, added, removed cases, hint sorted")
+    @Test("globalBindingEntries: 8 standard without overrides; changed, added, removed cases, hint sorted")
     func globalBindingEntries() {
         let cleanSettings = GestoSettings()
         let entries = cleanSettings.globalBindingEntries(defaults: defaults)
-        #expect(entries.count == 7)
+        #expect(entries.count == 8)
         #expect(entries.allSatisfy { $0.origin == .standard })
 
         var customized = GestoSettings()

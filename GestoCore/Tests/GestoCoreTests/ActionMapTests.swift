@@ -44,7 +44,11 @@ struct ActionMapTests {
     }
 
     @Test func actionRawValuesAreStable() {
-        #expect(GestureAction.allCases.map(\.rawValue) == ["back", "forward", "undo", "redo", "closeWindow", "openSettings", "openAppMenu"])
+        #expect(GestureAction.allCases.map(\.rawValue) == ["back", "forward", "undo", "redo", "closeWindow", "openSettings", "openAppMenu", "quitApp"])
+    }
+
+    @Test func quitAppDefaultsToUpDownUpLeft() {
+        #expect(ActionMap.globalDefaults.action(for: Gesture(.up, .down, .up, .left)) == .quitApp)
     }
 
     /// ←, → and ↓ are the only single-direction bindings; ↑ stays free.

@@ -445,4 +445,21 @@ struct GestoSettingsTests {
         let settings = GestoSettings(globalBindingOverrides: overrides)
         #expect(settings.globalBindingOverrides == [Gesture([.up]): .bound(.builtIn(.redo))])
     }
+
+    @Test("stored settings without a quit override use the new quit default")
+    func storedSettingsWithoutQuitGetTheNewDefault() {
+        let settings = decode(#"{"userShortcuts":[]}"#)
+        let bindings = settings.globalBindings(defaults: .globalDefaults)
+        #expect(bindings.action(for: Gesture(.up, .down, .up, .left)) == .builtIn(.quitApp))
+    }
+
+    @Test("a stored override on the quit gesture wins over the default")
+    func storedOverrideOnQuitGestureWins() {
+        let quitGesture = Gesture(.up, .down, .up, .left)
+        let undo = decode(#"{"globalBindingOverrides":[{"gesture":["up","down","up","left"],"action":"undo"}]}"#)
+        #expect(undo.globalBindings(defaults: .globalDefaults).action(for: quitGesture) == .builtIn(.undo))
+
+        let removed = decode(#"{"globalBindingOverrides":[{"gesture":["up","down","up","left"],"removed":true}]}"#)
+        #expect(removed.globalBindings(defaults: .globalDefaults).action(for: quitGesture) == nil)
+    }
 }

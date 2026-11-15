@@ -165,7 +165,7 @@ struct GlobalBindingsSettingsModelTests {
     @Test func standardRowsInitialState() {
         let f = makeFixture()
         let rows = f.model.rows
-        #expect(rows.count == 7)
+        #expect(rows.count == 8)
         #expect(rows.allSatisfy { $0.state == .standard })
         #expect(rows.contains { $0.id == "global.down" })
 

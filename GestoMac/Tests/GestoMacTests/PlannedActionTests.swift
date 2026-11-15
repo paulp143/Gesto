@@ -21,7 +21,7 @@ struct PlannedActionTests {
         #expect(Set(PlannedAction.catalog.map(\.title)).isDisjoint(with: implemented))
     }
 
-    /// "App schließen" (⌘Q) is an open decision (CLAUDE.md) and must not appear as planned.
+    /// "App beenden" (⌘Q) is the built-in action `quitApp` (issue #77), so it must not appear as planned.
     @Test("quit app is left out")
     func quitAppIsLeftOut() {
         #expect(!PlannedAction.catalog.contains { $0.shortcutText == "⌘Q" || $0.id == "quitApp" })

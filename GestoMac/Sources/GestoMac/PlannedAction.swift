@@ -8,8 +8,8 @@ struct PlannedAction: Identifiable, Equatable, Sendable {
     /// Intended shortcut, or `nil` if the action is no keyboard shortcut (media keys, app menu).
     let shortcutText: String?
 
-    /// Order follows `gesto_features.md`. "Quit app" (⌘Q) is an open decision and therefore
-    /// missing; "reload" belongs to app profiles. Remove an entry when its `GestureAction`
+    /// Order follows `gesto_features.md`. "Quit app" (⌘Q) is the built-in action `quitApp`
+    /// (issue #77) and therefore missing; "reload" belongs to app profiles. Remove an entry when its `GestureAction`
     /// case lands; `PlannedActionTests` fails until then.
     static let catalog: [PlannedAction] = [
         PlannedAction(id: "newWindow", title: "Neues Fenster", shortcutText: "⌘N"),

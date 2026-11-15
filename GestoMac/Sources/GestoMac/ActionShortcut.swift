@@ -62,6 +62,8 @@ struct ActionShortcut: Equatable {
         case .openAppMenu:
             // Opens Gesto's own menu; no keyboard shortcut.
             nil
+        case .quitApp:
+            ActionShortcut(characters: Array("q".utf16), fallbackKeyCode: CGKeyCode(kVK_ANSI_Q), modifiers: [.maskCommand])
         }
     }
 }

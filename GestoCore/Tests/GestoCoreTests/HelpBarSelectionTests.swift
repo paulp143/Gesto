@@ -11,6 +11,7 @@ struct HelpBarSelectionTests {
         Gesture(.up, .left),
         Gesture(.up, .right),
         Gesture(.down, .right),
+        Gesture(.up, .down, .up, .left),
     ]
 
     private func editorProfile() -> ActionProfile {
@@ -49,6 +50,7 @@ struct HelpBarSelectionTests {
             Gesture(.up, .left),
             Gesture(.up, .right),
             Gesture(.down, .right),
+            Gesture(.up, .down, .up, .left),
         ])
         #expect(entries.first?.action == .custom(CustomAction(title: "Go Back", keys: KeyCombination(key: "a", modifiers: [.command])!)))
     }
@@ -66,7 +68,7 @@ struct HelpBarSelectionTests {
         let catalog = ProfileCatalog(global: .globalDefaults)
         let entries = catalog.helpBarBindings(forBundleIdentifier: nil, disabledActions: [.undo], limit: 12)
         #expect(!entries.map(\.gesture).contains(Gesture(.up, .left)))
-        #expect(entries.count == 6)
+        #expect(entries.count == 7)
     }
 
     @Test("disabled built-in bound by profile is excluded")
@@ -89,8 +91,9 @@ struct HelpBarSelectionTests {
         )
         let catalog = ProfileCatalog(global: .globalDefaults).replacingGlobal(systemBindings)
         let entries = catalog.helpBarBindings(forBundleIdentifier: nil, disabledActions: [], limit: 12)
-        #expect(entries.last?.gesture == Gesture(.up, .right, .down))
-        #expect(entries.last?.action == .system(.volumeUp))
+        // The quit gesture ↑↓↑← (issue #77) is the longest global and therefore last.
+        #expect(entries.dropLast().last?.gesture == Gesture(.up, .right, .down))
+        #expect(entries.dropLast().last?.action == .system(.volumeUp))
     }
 
     @Test("limit cuts globals before profile entries")
