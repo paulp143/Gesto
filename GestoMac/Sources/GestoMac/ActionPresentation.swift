@@ -12,6 +12,7 @@ enum ActionPresentation {
         case .closeWindow: "Fenster schließen"
         case .openSettings: "Einstellungen öffnen"
         case .openAppMenu: "App-Menü öffnen"
+        case .quitApp: "App beenden"
         }
     }
 

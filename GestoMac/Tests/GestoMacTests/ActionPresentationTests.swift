@@ -10,6 +10,7 @@ struct ActionPresentationTests {
         (GestureAction.redo, "Wiederholen"),
         (GestureAction.closeWindow, "Fenster schließen"),
         (GestureAction.openSettings, "Einstellungen öffnen"),
+        (GestureAction.quitApp, "App beenden"),
         (GestureAction.openAppMenu, "App-Menü öffnen"),
     ])
     func germanTitles(_ action: GestureAction, _ title: String) {

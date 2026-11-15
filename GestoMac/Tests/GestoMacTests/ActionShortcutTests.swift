@@ -110,4 +110,12 @@ struct ActionShortcutTests {
     func systemFunctionsHaveNoShortcut(_ function: SystemFunction) {
         #expect(ActionShortcut.shortcut(for: BoundAction.system(function)) == nil)
     }
+
+    @Test func quitAppSendsCommandQ() throws {
+        let shortcut = try #require(ActionShortcut.shortcut(for: GestureAction.quitApp))
+        #expect(shortcut.characters == Array("q".utf16))
+        #expect(shortcut.fallbackKeyCode == CGKeyCode(kVK_ANSI_Q))
+        #expect(shortcut.modifiers == [.maskCommand])
+        #expect(shortcut.displayText == "⌘Q")
+    }
 }

@@ -57,7 +57,7 @@ struct VSCodeProfileTests {
         let expectedProfile = try Self.expectedBindings()
         let expected = ActionBindings(.globalDefaults).overlaid(with: expectedProfile)
         #expect(bindings == expected)
-        #expect(bindings.actions.count == 12)
+        #expect(bindings.actions.count == 13)
         #expect(bindings.action(for: Gesture(.left)) == expectedProfile.action(for: Gesture(.left)))
         #expect(bindings.action(for: Gesture(.right)) == expectedProfile.action(for: Gesture(.right)))
         #expect(bindings.action(for: Gesture(.up, .left)) == .builtIn(.undo))
