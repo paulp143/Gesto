@@ -49,6 +49,17 @@ extension GestoSettings {
         quitConfirmation.gesture = gesture
         return nil
     }
+
+    /// Ensures `quitConfirmation.gesture` never matches any global `quitApp` gesture.
+    mutating func resolveQuitConfirmationCollision(defaults: ActionMap) {
+        let quit = quitGestures(defaults: defaults)
+        guard quit.contains(quitConfirmation.gesture) else { return }
+        if !quit.contains(QuitConfirmation.defaultGesture) {
+            quitConfirmation.gesture = QuitConfirmation.defaultGesture
+        } else {
+            quitConfirmation.isEnabled = false
+        }
+    }
 }
 
 /// Stored value that never fails to decode: field-wise defaults. A non-boolean "enabled" takes

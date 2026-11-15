@@ -119,3 +119,48 @@ struct ActionShortcutTests {
         #expect(shortcut.displayText == "⌘Q")
     }
 }
+
+@MainActor
+@Suite("MacShortcutActionPerformer")
+struct MacShortcutActionPerformerTests {
+    @Test func postsQuitWhenFrontmostAppUnchangedAndNotOwnPID() async {
+        var posted: [ActionShortcut] = []
+        let performer = MacShortcutActionPerformer(
+            frontmostPID: { 42 },
+            ownPID: 99,
+            postKeystroke: { posted.append($0) }
+        )
+        performer.perform(.builtIn(.quitApp))
+        await Task.yield()
+        await Task.yield()
+        #expect(posted.count == 1)
+    }
+
+    @Test func skipsQuitWhenFrontmostAppChangesBeforePost() async {
+        var currentPID: pid_t = 42
+        var posted: [ActionShortcut] = []
+        let performer = MacShortcutActionPerformer(
+            frontmostPID: { currentPID },
+            ownPID: 99,
+            postKeystroke: { posted.append($0) }
+        )
+        performer.perform(.builtIn(.quitApp))
+        currentPID = 77
+        await Task.yield()
+        await Task.yield()
+        #expect(posted.isEmpty)
+    }
+
+    @Test func skipsQuitWhenFrontmostAppIsOwnPID() async {
+        var posted: [ActionShortcut] = []
+        let performer = MacShortcutActionPerformer(
+            frontmostPID: { 99 },
+            ownPID: 99,
+            postKeystroke: { posted.append($0) }
+        )
+        performer.perform(.builtIn(.quitApp))
+        await Task.yield()
+        await Task.yield()
+        #expect(posted.isEmpty)
+    }
+}

@@ -115,10 +115,11 @@ extension GestoSettings {
     }
 
     /// Binds `gesture` to `reference`, or removes it for `nil`. Normalizes the diff. No-op for an
-    /// empty gesture or an unknown user shortcut id.
+    /// empty gesture, an unknown user shortcut id, or binding `quitApp` to `quitConfirmation.gesture`.
     public mutating func setGlobalBinding(_ reference: ActionReference?, for gesture: Gesture, defaults: ActionMap) {
         guard !gesture.isEmpty else { return }
         if case .profileShortcut? = reference { return }
+        if reference == .builtIn(.quitApp), gesture == quitConfirmation.gesture { return }
         if case .userShortcut(let id) = reference, !userShortcuts.contains(where: { $0.id == id }) {
             return
         }
@@ -141,11 +142,13 @@ extension GestoSettings {
     /// Drops the override of `gesture`: a default comes back, an added gesture disappears.
     public mutating func resetGlobalBinding(for gesture: Gesture) {
         globalBindingOverrides[gesture] = nil
+        resolveQuitConfirmationCollision(defaults: .globalDefaults)
     }
 
     /// Drops every override. `disabledActions` and `userShortcuts` stay.
     public mutating func resetAllGlobalBindings() {
         globalBindingOverrides = [:]
+        resolveQuitConfirmationCollision(defaults: .globalDefaults)
     }
 
     /// Moves the binding of `source` to `target` (issue #71): the row of `source` is re-drawn as
@@ -160,6 +163,7 @@ extension GestoSettings {
         guard !target.isEmpty, source != target,
               let reference = globalReference(for: source, defaults: defaults),
               boundAction(for: reference) != nil,
+              !(reference == .builtIn(.quitApp) && target == quitConfirmation.gesture),
               globalReference(for: target, defaults: defaults) == nil else { return false }
         setGlobalBinding(nil, for: source, defaults: defaults)
         setGlobalBinding(reference, for: target, defaults: defaults)

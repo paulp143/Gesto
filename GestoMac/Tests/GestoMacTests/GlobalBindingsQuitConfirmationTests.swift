@@ -164,4 +164,67 @@ struct GlobalBindingsQuitConfirmationTests {
         #expect(SettingsModel(store: SettingsStore(storage: f.storage)).quitConfirmation.isEnabled == false)
         #expect(f.settings.setQuitConfirmationGesture(quit, defaults: .globalDefaults) == .sameAsQuitGesture(quit))
     }
+
+    @Test func reTogglingConfirmationRecordingCancelsIt() {
+        let f = makeFixture()
+        f.model.toggleQuitConfirmationRecording()
+        #expect(f.model.isRecordingQuitConfirmation)
+        f.model.toggleQuitConfirmationRecording()
+        #expect(!f.model.isRecordingQuitConfirmation)
+        #expect(f.source.cancelCount == 1)
+    }
+
+    @Test func startingConfirmationRecordingCancelsRowRecording() {
+        let f = makeFixture()
+        f.model.toggleRecording(for: .row(Gesture(.left)))
+        #expect(f.model.recordingTarget == .row(Gesture(.left)))
+        f.model.toggleQuitConfirmationRecording()
+        #expect(f.model.recordingTarget == nil)
+        #expect(f.model.isRecordingQuitConfirmation)
+    }
+
+    @Test func recordingGestureOfOtherActionSavesWithoutDuplicatePrompt() async {
+        let f = makeFixture()
+        f.model.toggleQuitConfirmationRecording()
+        f.source.deliver(.gesture(Gesture(.left)))
+        await settle()
+        #expect(f.model.quitConfirmationRow.gesture == Gesture(.left))
+        #expect(f.model.pendingDuplicate == nil)
+        #expect(f.model.quitConfirmationHint == QuitConfirmationHint(
+            text: GlobalBindingsSettingsModel.quitConfirmationSavedHint(gesture: "←"),
+            isError: false
+        ))
+    }
+
+    @Test func setQuitConfirmationEnabledClearsHint() async {
+        let f = makeFixture()
+        f.model.toggleQuitConfirmationRecording()
+        f.source.deliver(.gesture(quit))
+        await settle()
+        #expect(f.model.quitConfirmationHint != nil)
+        f.model.setQuitConfirmationEnabled(false)
+        #expect(f.model.quitConfirmationHint == nil)
+    }
+
+    @Test func allOtherRowEditsBlockedWhileRecordingConfirmation() {
+        let f = makeFixture()
+        f.model.toggleQuitConfirmationRecording()
+        f.model.removeBinding(for: Gesture(.left))
+        f.model.resetBinding(for: Gesture(.left))
+        f.model.resetAll()
+        f.model.setQuitConfirmationEnabled(false)
+        #expect(f.settings.settings.globalReference(for: Gesture(.left), defaults: .globalDefaults) == .builtIn(.back))
+        #expect(f.settings.quitConfirmation.isEnabled)
+    }
+
+    @Test func bindingQuitAppToConfirmationGestureIsRejected() {
+        let f = makeFixture()
+        f.model.setAction(.builtIn(.quitApp), for: confirmation)
+        #expect(f.settings.settings.globalReference(for: confirmation, defaults: .globalDefaults) == nil)
+        #expect(f.model.hint == GlobalBindingsSettingsModel.Hint(
+            target: .row(confirmation),
+            text: GlobalBindingsSettingsModel.quitGestureSameAsConfirmationHint(gesture: confirmation.description),
+            isError: true
+        ))
+    }
 }

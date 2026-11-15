@@ -117,6 +117,10 @@ final class GlobalBindingsSettingsModel {
         "\(gesture) beendet schon die App. Wähle eine andere Bestätigungsgeste."
     }
 
+    static func quitGestureSameAsConfirmationHint(gesture: String) -> String {
+        "\(gesture) ist als Bestätigungsgeste für „App beenden“ festgelegt."
+    }
+
     static func quitConfirmationSavedHint(gesture: String) -> String {
         "Gespeichert: \(gesture) bestätigt „App beenden“."
     }
@@ -326,6 +330,10 @@ final class GlobalBindingsSettingsModel {
         guard !isRecording else { return }
         let current = settings.settings.globalReference(for: gesture, defaults: defaults)
         guard reference != current else { return }
+        if conflictsWithQuitConfirmation(reference, gesture: gesture) {
+            hint = Hint(target: .row(gesture), text: Self.quitGestureSameAsConfirmationHint(gesture: gesture.description), isError: true)
+            return
+        }
         let others = settings.settings.globalGestures(for: reference, defaults: defaults).filter { $0 != gesture }
         if others.isEmpty {
             commit(reference, gesture, target: .row(gesture))
@@ -398,6 +406,7 @@ final class GlobalBindingsSettingsModel {
         let current = session
         hint = nil
         pendingDuplicate = nil
+        quitConfirmationHint = nil
         let started = capture.beginCapture { [weak self] result in
             self?.finish(result, target: target, session: current)
         }
@@ -503,6 +512,10 @@ final class GlobalBindingsSettingsModel {
         }
     }
 
+    private func conflictsWithQuitConfirmation(_ reference: ActionReference, gesture: GestoGesture) -> Bool {
+        reference == .builtIn(.quitApp) && gesture == settings.quitConfirmation.gesture
+    }
+
     /// `true` if the row of `gesture` can be re-drawn: it has an effective reference with a bound action.
     func canRecord(_ gesture: GestoGesture) -> Bool {
         guard let ref = settings.settings.globalReference(for: gesture, defaults: defaults) else { return false }
@@ -533,6 +546,10 @@ final class GlobalBindingsSettingsModel {
         )
         switch assignment {
         case .accepted(let gesture):
+            if conflictsWithQuitConfirmation(ref, gesture: gesture) {
+                hint = Hint(target: .newBinding, text: Self.quitGestureSameAsConfirmationHint(gesture: gesture.description), isError: true)
+                return
+            }
             if settings.settings.globalReference(for: gesture, defaults: defaults) == ref {
                 let actionTitle = ActionPresentation.title(for: ref, userShortcuts: settings.userShortcuts)
                 hint = Hint(target: .newBinding, text: Self.savedHint(gesture: gesture.description, actionTitle: actionTitle), isError: false)
@@ -577,6 +594,8 @@ final class GlobalBindingsSettingsModel {
                     let occupiedTitle = ActionPresentation.title(for: occupied, userShortcuts: settings.userShortcuts)
                     hint = Hint(target: .row(source), text: Self.conflictHint(gesture: g.description, actionTitle: occupiedTitle), isError: true)
                 }
+            } else if conflictsWithQuitConfirmation(reference, gesture: g) {
+                hint = Hint(target: .row(source), text: Self.quitGestureSameAsConfirmationHint(gesture: g.description), isError: true)
             } else {
                 let moved = settings.moveGlobalBinding(from: source, to: g, defaults: defaults)
                 if moved {

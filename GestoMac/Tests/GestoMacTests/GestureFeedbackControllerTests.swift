@@ -400,4 +400,21 @@ struct GestureFeedbackHintTests {
         controller.hidePersistentText()
         #expect(surface.calls.filter { $0 == .hideHUD }.count == 1)
     }
+
+    @Test func showPersistentTextWhileStrokeVisibleDefersUntilHide() {
+        let (controller, surface, _) = makePersistentController()
+        controller.present(update(isFirst: true, point: point(20), direction: .right))
+        controller.showPersistentText("prompt")
+        #expect(surface.calls.contains(.setHUDText("prompt")))
+        controller.hidePersistentText()
+        #expect(!surface.calls.contains(.hideHUD))
+    }
+
+    @Test func endLingerIsNoOpWhilePersistentTextShown() {
+        let (controller, surface, _) = makePersistentController()
+        controller.showPersistentText("prompt")
+        controller.endLinger()
+        #expect(!surface.calls.contains(.hideHUD))
+        #expect(surface.calls.last == .setHUDText("prompt"))
+    }
 }

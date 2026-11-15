@@ -109,4 +109,32 @@ struct QuitConfirmationTests {
         settings.setGlobalBinding(.builtIn(.quitApp), for: Gesture(.up, .left), defaults: .globalDefaults)
         #expect(Set(settings.quitGestures(defaults: .globalDefaults)) == [quitGesture, Gesture(.up, .left)])
     }
+
+    @Test func setGlobalBindingRefusesQuitAppOnConfirmationGesture() {
+        var settings = GestoSettings()
+        settings.setGlobalBinding(.builtIn(.quitApp), for: confirmation, defaults: .globalDefaults)
+        #expect(settings.globalReference(for: confirmation, defaults: .globalDefaults) == nil)
+    }
+
+    @Test func moveGlobalBindingRefusesQuitAppOntoConfirmationGesture() {
+        var settings = GestoSettings()
+        let moved = settings.moveGlobalBinding(from: quitGesture, to: confirmation, defaults: .globalDefaults)
+        #expect(!moved)
+        #expect(settings.globalReference(for: quitGesture, defaults: .globalDefaults) == .builtIn(.quitApp))
+        #expect(settings.globalReference(for: confirmation, defaults: .globalDefaults) == nil)
+    }
+
+    @Test func resetAllGlobalBindingsResolvesQuitConfirmationCollision() {
+        var settings = GestoSettings()
+        settings.setGlobalBinding(nil, for: quitGesture, defaults: .globalDefaults)
+        #expect(settings.setQuitConfirmationGesture(quitGesture, defaults: .globalDefaults) == nil)
+        settings.resetAllGlobalBindings()
+        #expect(settings.quitConfirmation.gesture == confirmation)
+    }
+
+    @Test func decodingCollidingQuitConfirmationResolvesToDefault() {
+        let json = #"{"quitConfirmation":{"enabled":true,"gesture":["up","down","up","left"]}}"#
+        let decoded = GestoSettings.decoded(from: Data(json.utf8))
+        #expect(decoded.quitConfirmation.gesture == confirmation)
+    }
 }

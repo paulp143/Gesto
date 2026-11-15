@@ -172,6 +172,7 @@ final class MacGestureEventTap: GestureInputSource {
         runLoopSource = nil
         tracker.cancel()
         feedback?.present(.end(.discarded))
+        onStrokeWithoutGesture()
         #if DEBUG
         recorder?.cancelStroke()
         #endif
@@ -426,6 +427,7 @@ final class MacGestureEventTap: GestureInputSource {
     func recoverFromDisabledTap(timedOut: Bool) {
         tracker.cancel()
         feedback?.present(.end(.discarded))
+        onStrokeWithoutGesture()
         // The menu is dropped with everything it swallowed; the auxiliary tap goes away right after.
         presentMenu(menu.cancel())
         Task { [weak self] in self?.removeMenuTapIfIdle() }

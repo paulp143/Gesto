@@ -195,4 +195,22 @@ struct GesturesSettingsPaneTests {
         #expect(model.quitConfirmationAnchor == nil)
         #expect(layOutGlobalSection(settings: settings, model: model).height > 0)
     }
+
+    @Test("lays out while recording quit confirmation")
+    func paneLaysOutWhileRecordingQuitConfirmation() {
+        let settings = makeSettings()
+        let capture = GestureCaptureController()
+        let model = GlobalBindingsSettingsModel(settings: settings, defaults: .globalDefaults, capture: capture)
+        model.toggleQuitConfirmationRecording()
+        #expect(layOutGlobalSection(settings: settings, model: model).height > 0)
+    }
+
+    @Test("lays out with quit confirmation hint")
+    func paneLaysOutWithQuitConfirmationHint() {
+        let settings = makeSettings()
+        let model = makeQuitModel(settings: settings)
+        model.setAction(.builtIn(.quitApp), for: QuitConfirmation.defaultGesture)
+        #expect(model.hint?.isError == true)
+        #expect(layOutGlobalSection(settings: settings, model: model).height > 0)
+    }
 }
