@@ -228,4 +228,75 @@ struct GlobalBindingsTests {
         #expect(settings.globalBindingOverrides[Gesture(.up, .left)] == nil)
         #expect(settings.globalBindingOverrides[Gesture(.down, .left)] == .bound(.builtIn(.undo)))
     }
+
+    @Test("boundAction for activateApp returns activateApp")
+    func boundActionForActivateApp() {
+        let settings = GestoSettings()
+        #expect(settings.boundAction(for: .activateApp(.finder)) == .activateApp(.finder))
+    }
+
+    @Test("activatesSameApp ignores name and bundle id case")
+    func activatesSameAppIgnoresNameAndCase() throws {
+        let upper = try #require(LauncherApp(bundleIdentifier: "COM.APPLE.FINDER", name: "My Finder"))
+        let other = try #require(LauncherApp(bundleIdentifier: "com.apple.Safari", name: "Safari"))
+        #expect(ActionReference.activateApp(.finder).activatesSameApp(as: .activateApp(upper)))
+        #expect(!ActionReference.activateApp(.finder).activatesSameApp(as: .activateApp(other)))
+        #expect(!ActionReference.activateApp(.finder).activatesSameApp(as: .builtIn(.undo)))
+        #expect(!ActionReference.activateApp(.finder).activatesSameApp(as: nil))
+    }
+
+    @Test("Finder default is standard on left-right-up")
+    func finderDefaultIsStandard() {
+        let settings = GestoSettings()
+        let entry = settings.globalBindingEntries(defaults: defaults).first { $0.gesture == Gesture(.left, .right, .up) }
+        #expect(entry == GlobalBindingEntry(
+            gesture: Gesture(.left, .right, .up),
+            reference: .activateApp(.finder),
+            origin: .standard
+        ))
+    }
+
+    @Test("Binding another app on Finder default gesture produces changed entry")
+    func otherAppOnFinderGestureIsChanged() throws {
+        var settings = GestoSettings()
+        let safari = try #require(LauncherApp(bundleIdentifier: "com.apple.Safari", name: "Safari"))
+        let gesture = Gesture(.left, .right, .up)
+        settings.setGlobalBinding(.activateApp(safari), for: gesture, defaults: defaults)
+
+        let entry = settings.globalBindingEntries(defaults: defaults).first { $0.gesture == gesture }
+        #expect(entry == GlobalBindingEntry(
+            gesture: gesture,
+            reference: .activateApp(safari),
+            origin: .changed(default: .activateApp(.finder))
+        ))
+    }
+
+    @Test("Picking Finder with another name on Finder default stores no override")
+    func pickingFinderWithOtherNameStoresNoOverride() throws {
+        var settings = GestoSettings()
+        let renamedFinder = try #require(LauncherApp(bundleIdentifier: "COM.APPLE.FINDER", name: "Finder Renamed"))
+        let gesture = Gesture(.left, .right, .up)
+        settings.setGlobalBinding(.activateApp(renamedFinder), for: gesture, defaults: defaults)
+
+        #expect(settings.globalBindingOverrides[gesture] == nil)
+        let entry = settings.globalBindingEntries(defaults: defaults).first { $0.gesture == gesture }
+        #expect(entry?.origin == .standard)
+    }
+
+    @Test("activateApp moves and resets cleanly")
+    func activateAppMovesAndResets() throws {
+        var settings = GestoSettings()
+        let safari = try #require(LauncherApp(bundleIdentifier: "com.apple.Safari", name: "Safari"))
+        let source = Gesture(.up)
+        let target = Gesture(.left, .down)
+        settings.setGlobalBinding(.activateApp(safari), for: source, defaults: defaults)
+        let moved = settings.moveGlobalBinding(from: source, to: target, defaults: defaults)
+        #expect(moved)
+        #expect(settings.globalReference(for: source, defaults: defaults) == nil)
+        #expect(settings.globalReference(for: target, defaults: defaults) == .activateApp(safari))
+
+        settings.resetGlobalBinding(for: target)
+        #expect(settings.globalReference(for: target, defaults: defaults) == nil)
+        #expect(settings.globalBindingOverrides.isEmpty)
+    }
 }

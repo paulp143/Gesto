@@ -126,4 +126,9 @@ struct ActionResolverTests {
         #expect(ActionResolver(bindings: bindings).resolve(Gesture(.up)).opensMenu)
         #expect(!ActionResolver(bindings: bindings, disabledActions: [.openAppMenu]).resolve(Gesture(.up)).opensMenu)
     }
+
+    @Test func resolvesActivateAppEvenWithDisabledActions() {
+        let resolver = ActionResolver(map: .globalDefaults, disabledActions: Set(GestureAction.allCases))
+        #expect(resolver.resolve(Gesture(.left, .right, .up)) == .enabled(.activateApp(.finder)))
+    }
 }

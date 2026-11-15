@@ -61,6 +61,8 @@ public struct BundledProfileBase: Sendable, Equatable {
             return .system(f)
         case .custom(let c):
             return .profileShortcut(title: c.title)
+        case .activateApp(let app):
+            return .activateApp(app)
         }
     }
 }

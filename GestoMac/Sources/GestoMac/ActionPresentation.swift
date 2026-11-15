@@ -18,7 +18,6 @@ enum ActionPresentation {
         case .saveAs: "Speichern unter"
         case .newFolder: "Neuer Ordner"
         case .rename: "Umbenennen"
-        case .openFinder: "Finder öffnen"
         case .selectAll: "Alles auswählen"
         case .copy: "Kopieren"
         case .paste: "Einfügen"
@@ -77,6 +76,9 @@ enum ActionPresentation {
         "\(binding.gesture.description) \(title(for: binding.action))"
     }
 
+    static func activateAppTitle(_ app: LauncherApp) -> String { "App aktivieren: \(app.name)" }
+    static func appUnavailableHint(_ app: LauncherApp) -> String { "App nicht verfügbar: \(app.name)" }
+
     /// Title of a bound action: the German name for built-ins and system functions, the
     /// profile's title for shortcuts.
     static func title(for action: BoundAction) -> String {
@@ -84,6 +86,7 @@ enum ActionPresentation {
         case .builtIn(let builtIn): title(for: builtIn)
         case .custom(let custom): custom.title
         case .system(let function): title(for: function)
+        case .activateApp(let app): activateAppTitle(app)
         }
     }
 
@@ -100,6 +103,8 @@ enum ActionPresentation {
             return userShortcuts.first(where: { $0.id == id })?.title ?? missingShortcutTitle
         case .profileShortcut(let title):
             return title
+        case .activateApp(let app):
+            return activateAppTitle(app)
         }
     }
 

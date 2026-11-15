@@ -45,8 +45,8 @@ public struct GestoSettings: Codable, Sendable, Equatable {
 
     /// User changes of the global gestures relative to `ActionMap.globalDefaults` (issue #72).
     /// Default: empty. Stored as an array of entries sorted by hint order, each with the gesture as
-    /// an array of direction raw values and exactly one of "action", "system", "userShortcut" or
-    /// "removed": true. Invalid entries are dropped on decode; for a repeated gesture the first wins.
+    /// an array of direction raw values and exactly one of "action", "system", "userShortcut",
+    /// "profileShortcut", "activateApp" or "removed": true. Invalid entries are dropped on decode; for a repeated gesture the first wins.
     public var globalBindingOverrides: [Gesture: BindingOverride]
 
     /// Shortcuts the user defined (issue #75), referenced by id from `globalBindingOverrides`.

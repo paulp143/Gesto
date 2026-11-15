@@ -26,12 +26,12 @@ struct RoutingActionPerformerTests {
     private final class Sinks {
         let shortcuts = RecordingShortcutPerformer()
         let system = RecordingSystemPerformer()
-        var openFinderCount = 0
+        var activatedApps: [LauncherApp] = []
         var openGestoSettingsCount = 0
         lazy var router = RoutingActionPerformer(
             shortcuts: shortcuts,
             systemFunctions: system,
-            openFinder: { self.openFinderCount += 1 },
+            activateApp: { self.activatedApps.append($0) },
             openGestoSettings: { self.openGestoSettingsCount += 1 }
         )
 
@@ -76,12 +76,12 @@ struct RoutingActionPerformerTests {
         #expect(system.performed.isEmpty)
     }
 
-    @Test func openFinderRoutesOnlyToOpenFinderClosure() async {
+    @Test func activateAppRoutesOnlyToActivateAppClosure() async {
         let sinks = Sinks()
-        sinks.router.perform(.builtIn(.openFinder))
-        #expect(sinks.openFinderCount == 0)
+        sinks.router.perform(.activateApp(.finder))
+        #expect(sinks.activatedApps.isEmpty)
         await sinks.settle()
-        #expect(sinks.openFinderCount == 1)
+        #expect(sinks.activatedApps == [.finder])
         #expect(sinks.openGestoSettingsCount == 0)
         #expect(sinks.shortcuts.performed.isEmpty)
         #expect(sinks.system.performed.isEmpty)
@@ -93,7 +93,7 @@ struct RoutingActionPerformerTests {
         #expect(sinks.openGestoSettingsCount == 0)
         await sinks.settle()
         #expect(sinks.openGestoSettingsCount == 1)
-        #expect(sinks.openFinderCount == 0)
+        #expect(sinks.activatedApps.isEmpty)
         #expect(sinks.shortcuts.performed.isEmpty)
         #expect(sinks.system.performed.isEmpty)
     }

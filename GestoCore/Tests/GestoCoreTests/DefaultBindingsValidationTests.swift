@@ -13,7 +13,7 @@ struct DefaultBindingsValidationTests {
         (Gesture(.up, .right, .down), .builtIn(.saveAs)),
         (Gesture(.down, .left), .builtIn(.newFolder)),
         (Gesture(.left, .up), .builtIn(.rename)),
-        (Gesture(.left, .right, .up), .builtIn(.openFinder)),
+        (Gesture(.left, .right, .up), .activateApp(.finder)),
         // Bearbeiten
         (Gesture(.down, .left, .right), .builtIn(.selectAll)),
         (Gesture(.left, .up, .down), .builtIn(.copy)),
@@ -67,16 +67,20 @@ struct DefaultBindingsValidationTests {
         }
     }
 
-    @Test("built-in and system default bindings are disjoint and exclude quit confirmation")
+    @Test("built-in, system and app default bindings are disjoint and exclude quit confirmation")
     func builtInSystemAndQuitConfirmationAreDisjoint() {
         let defaults = ActionMap.globalDefaults
         let builtInKeys = Set(defaults.bindings.keys)
         let systemKeys = Set(defaults.systemBindings.keys)
+        let appKeys = Set(defaults.appBindings.keys)
         #expect(defaults.allReferences.count == 32)
         #expect(!defaults.systemBindings.values.contains(.missionControl))
         #expect(builtInKeys.isDisjoint(with: systemKeys))
+        #expect(builtInKeys.isDisjoint(with: appKeys))
+        #expect(systemKeys.isDisjoint(with: appKeys))
         #expect(!builtInKeys.contains(QuitConfirmation.defaultGesture))
         #expect(!systemKeys.contains(QuitConfirmation.defaultGesture))
+        #expect(!appKeys.contains(QuitConfirmation.defaultGesture))
     }
 
     @Test("default system function gestures behave as standard global entries and can be overridden, moved, and reset")

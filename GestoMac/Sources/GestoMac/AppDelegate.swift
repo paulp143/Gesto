@@ -134,7 +134,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let performer = RoutingActionPerformer(
             shortcuts: MacShortcutActionPerformer(),
             systemFunctions: MacSystemFunctionPerformer(),
-            openFinder: { Self.activateFinder() },
+            activateApp: { [weak self] app in self?.appLauncher.launch(app) },
             openGestoSettings: { [weak self] in self?.presentSettingsWindow(tab: nil) }
         )
         let dispatcher = GestureActionDispatcher(
@@ -293,18 +293,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Opens the Accessibility pane in System Settings.
     func openAccessibilitySettings() {
         inputController?.openPermissionSettings()
-    }
-
-    /// Brings Finder to the front (issue #78).
-    private static func activateFinder() {
-        let bundleID = "com.apple.finder"
-        let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID)
-            ?? URL(fileURLWithPath: "/System/Library/CoreServices/Finder.app")
-        NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration()) { _, error in
-            if let error {
-                logger.error("Could not activate Finder: \(error.localizedDescription, privacy: .public)")
-            }
-        }
     }
 
     /// Shows the settings window on the next main-actor turn, after the status menu closed,

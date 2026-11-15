@@ -16,6 +16,9 @@ struct ActionBindingsTests {
         for (gesture, system) in ActionMap.globalDefaults.systemBindings {
             #expect(bindings.action(for: gesture) == .system(system))
         }
+        for (gesture, app) in ActionMap.globalDefaults.appBindings {
+            #expect(bindings.action(for: gesture) == .activateApp(app))
+        }
     }
 
     @Test func dropsEmptyGesture() {

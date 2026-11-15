@@ -9,9 +9,12 @@ public struct ActionBindings: Sendable, Equatable {
         self.actions = actions.filter { !$0.key.isEmpty }
     }
 
-    /// Wraps `map.systemBindings` as `.system` and `map.bindings` as `.builtIn`.
+    /// Wraps `map.appBindings` as `.activateApp`, `map.systemBindings` as `.system` and `map.bindings` as `.builtIn`.
     public init(_ map: ActionMap) {
-        var combined = map.systemBindings.mapValues { BoundAction.system($0) }
+        var combined = map.appBindings.mapValues { BoundAction.activateApp($0) }
+        for (gesture, system) in map.systemBindings {
+            combined[gesture] = .system(system)
+        }
         for (gesture, action) in map.bindings {
             combined[gesture] = .builtIn(action)
         }

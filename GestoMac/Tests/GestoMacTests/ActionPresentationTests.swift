@@ -17,7 +17,6 @@ struct ActionPresentationTests {
         (GestureAction.saveAs, "Speichern unter"),
         (GestureAction.newFolder, "Neuer Ordner"),
         (GestureAction.rename, "Umbenennen"),
-        (GestureAction.openFinder, "Finder öffnen"),
         (GestureAction.selectAll, "Alles auswählen"),
         (GestureAction.copy, "Kopieren"),
         (GestureAction.paste, "Einfügen"),
@@ -40,6 +39,9 @@ struct ActionPresentationTests {
         #expect(ActionPresentation.title(for: BoundAction.builtIn(.undo)) == "Rückgängig")
         let reload = CustomAction(title: "Reload Window", keys: KeyCombination(key: "r", modifiers: [.control, .option, .command])!)
         #expect(ActionPresentation.title(for: BoundAction.custom(reload)) == "Reload Window")
+        #expect(ActionPresentation.title(for: BoundAction.activateApp(.finder)) == "App aktivieren: Finder")
+        #expect(ActionPresentation.title(for: ActionReference.activateApp(.finder), userShortcuts: []) == "App aktivieren: Finder")
+        #expect(ActionPresentation.feedbackLabel(for: .enabled(.activateApp(.finder))) == "App aktivieren: Finder")
     }
 
     @Test("titles are distinct and non-empty")
