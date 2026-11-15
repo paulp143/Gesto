@@ -7,10 +7,12 @@ public struct BundledProfileBindingEntry: Equatable, Sendable {
         case changed(default: ActionReference)
         case added
         case removed(default: ActionReference)
+        /// Inactive template (issue #79); `reference` is `nil`. Activation stores `.bound(template)`.
+        case template(ActionReference)
     }
 
     public let gesture: Gesture
-    /// Effective reference; `nil` for `.removed`.
+    /// Effective reference; `nil` for `.removed` and `.template`.
     public let reference: ActionReference?
     public let origin: Origin
 
@@ -52,10 +54,10 @@ extension GestoSettings {
         }
     }
 
-    /// Every base gesture (removed included) plus every `.bound` override on a non-base gesture,
-    /// in hint order. A tombstone on a non-base gesture is skipped.
+    /// Every base gesture (removed and templates included) plus every `.bound` override on a
+    /// non-base gesture, in hint order. A tombstone on a non-base gesture is skipped.
     public func bundledProfileEntries(_ base: BundledProfileBase) -> [BundledProfileBindingEntry] {
-        var gestures = Set(base.references.keys)
+        var gestures = Set(base.references.keys).union(base.templateReferences.keys)
         if let overrides = bundledDiff(base)?.bindingOverrides {
             for (g, override) in overrides {
                 if case .bound = override {
@@ -81,9 +83,10 @@ extension GestoSettings {
                 return BundledProfileBindingEntry(gesture: gesture, reference: nil, origin: .removed(default: d))
             case (.none, .some(.bound(let r))):
                 return BundledProfileBindingEntry(gesture: gesture, reference: r, origin: .added)
-            case (.none, .some(.removed)):
-                return nil
-            case (.none, .none):
+            case (.none, .some(.removed)), (.none, .none):
+                if let template = base.templateReferences[gesture] {
+                    return BundledProfileBindingEntry(gesture: gesture, reference: nil, origin: .template(template))
+                }
                 return nil
             }
         }
@@ -155,6 +158,17 @@ extension GestoSettings {
 
         writeBundledDiff(overrides, isEnabled: isBundledProfileEnabled(base), base: base)
         return true
+    }
+
+    /// Activates the inactive template of `gesture` (issue #79). `false` and no change if `gesture`
+    /// has no template or already has an effective profile reference.
+    @discardableResult
+    public mutating func activateBundledTemplate(for gesture: Gesture, base: BundledProfileBase) -> Bool {
+        guard let template = base.templateReferences[gesture],
+              bundledProfileReference(for: gesture, base: base) == nil else {
+            return false
+        }
+        return setBundledProfileBinding(template, for: gesture, base: base)
     }
 
     /// Drops the override of `gesture`: a default returns, an added gesture disappears.
