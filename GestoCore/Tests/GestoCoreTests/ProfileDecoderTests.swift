@@ -26,6 +26,7 @@ struct ProfileDecoderTests {
     @Test func decodesFullProfile() throws {
         let result = ProfileDecoder.decode(try ProfileFixtureFiles.data("valid_full.json"), source: "valid_full.json")
         #expect(result.errors.isEmpty)
+        #expect(result.profile?.templates.actions.isEmpty == true)
         #expect(result.profile == ActionProfile(
             bundleIdentifier: "com.example.editor",
             source: "valid_full.json",
@@ -187,5 +188,73 @@ struct ProfileDecoderTests {
         let result = ProfileDecoder.decode(Data(), source: "empty.json")
         #expect(result.profile == nil)
         #expect(result.errors == [ProfileLoadError(source: "empty.json", reason: .invalidJSON)])
+    }
+
+    @Test func decodesDisabledEntryAsTemplate() throws {
+        let json = Data("""
+        {"formatVersion": 1, "bundleIdentifier": "com.x", "bindings": [
+          {"gesture": ["left", "down"], "title": "Close All Tabs", "shortcut": {"key": "w", "modifiers": ["option", "command"]}, "enabled": false}
+        ]}
+        """.utf8)
+        let result = ProfileDecoder.decode(json, source: "t.json")
+        #expect(result.errors.isEmpty)
+        let gesture = Gesture(.left, .down)
+        #expect(result.profile?.bindings.action(for: gesture) == nil)
+        let keys = try #require(KeyCombination(key: "w", modifiers: [.option, .command]))
+        #expect(result.profile?.templates.action(for: gesture) == .custom(CustomAction(title: "Close All Tabs", keys: keys)))
+    }
+
+    @Test func enabledTrueAndMissingAreActive() {
+        let json = Data("""
+        {"formatVersion": 1, "bundleIdentifier": "com.x", "bindings": [
+          {"gesture": ["down"], "action": "undo", "enabled": true},
+          {"gesture": ["up"], "action": "redo"}
+        ]}
+        """.utf8)
+        let result = ProfileDecoder.decode(json, source: "t.json")
+        #expect(result.errors.isEmpty)
+        #expect(result.profile?.bindings.action(for: Gesture(.down)) == .builtIn(.undo))
+        #expect(result.profile?.bindings.action(for: Gesture(.up)) == .builtIn(.redo))
+        #expect(result.profile?.templates.actions.isEmpty == true)
+    }
+
+    @Test("non-boolean enabled is wrongType", arguments: [
+        "\"no\"",
+        "1",
+        "null",
+        "[]",
+    ])
+    func nonBooleanEnabledIsWrongType(_ value: String) {
+        let json = Data("""
+        {"formatVersion": 1, "bundleIdentifier": "com.x", "bindings": [
+          {"gesture": ["down"], "action": "undo", "enabled": \(value)},
+          {"gesture": ["up"], "action": "redo"}
+        ]}
+        """.utf8)
+        let result = ProfileDecoder.decode(json, source: "t.json")
+        #expect(result.errors == [ProfileLoadError(
+            source: "t.json",
+            entryIndex: 0,
+            reason: .wrongType(field: "enabled", expected: "a boolean")
+        )])
+        #expect(result.profile?.bindings == ActionBindings([Gesture(.up): .builtIn(.redo)]))
+        #expect(result.profile?.templates.actions.isEmpty == true)
+    }
+
+    @Test func templateAndActiveOnSameGestureIsDuplicate() {
+        let json = Data("""
+        {"formatVersion": 1, "bundleIdentifier": "com.x", "bindings": [
+          {"gesture": ["down"], "action": "undo", "enabled": false},
+          {"gesture": ["down"], "action": "redo"}
+        ]}
+        """.utf8)
+        let result = ProfileDecoder.decode(json, source: "t.json")
+        #expect(result.errors == [ProfileLoadError(
+            source: "t.json",
+            entryIndex: 1,
+            reason: .duplicateGesture(gesture: Gesture(.down), firstEntryIndex: 0)
+        )])
+        #expect(result.profile?.templates == ActionBindings([Gesture(.down): .builtIn(.undo)]))
+        #expect(result.profile?.bindings.actions.isEmpty == true)
     }
 }
