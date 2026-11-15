@@ -43,4 +43,39 @@ struct CustomActionShortcutTests {
         #expect(shortcut.modifiers == [.maskControl, .maskShift])
         #expect(shortcut.displayText == "⌃⇧-")
     }
+
+    private func special(_ key: SpecialKey, _ modifiers: ShortcutModifiers = []) throws -> KeyCombination {
+        try #require(KeyCombination(special: key, modifiers: modifiers))
+    }
+
+    @Test func specialKeyShortcutHasNoCharactersAndFixedCode() throws {
+        let shortcut = try #require(ActionShortcut(keys: try special(.rightArrow, [.command])))
+        #expect(shortcut.characters.isEmpty)
+        #expect(shortcut.fallbackKeyCode == CGKeyCode(kVK_RightArrow))
+    }
+
+    @Test func displayTextForSpecialKeys() throws {
+        let expectations: [(KeyCombination, String)] = [
+            (try special(.tab, [.command]), "⌘⇥"),
+            (try special(.space, [.command]), "⌘␣"),
+            (try special(.space, [.control]), "⌃␣"),
+            (try special(.rightArrow), "→"),
+            (try special(.escape), "⎋"),
+            (try special(.pageUp), "⇞"),
+            (try special(.pageDown), "⇟"),
+            (try special(.home), "↖"),
+            (try special(.end), "↘"),
+            (try special(.leftArrow, [.command, .option]), "⌥⌘←"),
+            (try special(.downArrow, [.shift]), "⇧↓"),
+        ]
+        for (keys, text) in expectations {
+            let shortcut = try #require(ActionShortcut(keys: keys))
+            #expect(shortcut.displayText == text, "\(keys.key) should display \(text)")
+        }
+    }
+
+    @Test func arrowCarriesNumericPadAndFunctionFlags() throws {
+        let shortcut = try #require(ActionShortcut(keys: try special(.leftArrow, [.command])))
+        #expect(shortcut.modifiers == [.maskCommand, .maskNumericPad, .maskSecondaryFn])
+    }
 }
