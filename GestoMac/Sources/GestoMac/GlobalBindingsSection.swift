@@ -45,7 +45,7 @@ struct GlobalBindingsSection: View {
                 }
             }
         }
-        .bindingDuplicateConfirmation(model: model, userShortcuts: settings.userShortcuts)
+        .bindingDuplicateConfirmation(model: model, userShortcuts: settings.userShortcuts, isActive: isPaneActive)
         .onChange(of: isPaneActive) { _, active in
             if !active {
                 showingResetAllConfirmation = false

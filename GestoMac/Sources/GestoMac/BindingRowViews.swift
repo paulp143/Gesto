@@ -31,6 +31,7 @@ struct BindingRowView<Model: BindingListModel>: View {
     let row: GlobalBindingsSettingsModel.Row
     let model: Model
     @Bindable var settings: SettingsModel
+    @Environment(\.isSettingsPaneActive) private var isPaneActive
     /// Shows the sheet that records a new shortcut for this gesture (issue #75).
     @State private var isPresentingNewShortcut = false
 
@@ -39,8 +40,18 @@ struct BindingRowView<Model: BindingListModel>: View {
     var body: some View {
         if row.state == .removed || row.state == .template {
             removedRowView
+                .onChange(of: isPaneActive) { _, active in
+                    if !active {
+                        isPresentingNewShortcut = false
+                    }
+                }
         } else {
             activeRowView
+                .onChange(of: isPaneActive) { _, active in
+                    if !active {
+                        isPresentingNewShortcut = false
+                    }
+                }
         }
     }
 
@@ -211,7 +222,11 @@ struct BindingRowView<Model: BindingListModel>: View {
 extension View {
     /// The "Zusätzlich belegen" confirmation for an action that already has a gesture (issue #72),
     /// shared by the global list and the app profiles (issue #73).
-    func bindingDuplicateConfirmation<Model: BindingListModel>(model: Model, userShortcuts: [UserShortcut]) -> some View {
+    func bindingDuplicateConfirmation<Model: BindingListModel>(
+        model: Model,
+        userShortcuts: [UserShortcut],
+        isActive: Bool = true
+    ) -> some View {
         confirmationDialog(
             model.pendingDuplicate.map {
                 GlobalBindingsSettingsModel.duplicateTitle(
@@ -219,7 +234,7 @@ extension View {
                 )
             } ?? "",
             isPresented: Binding(
-                get: { model.pendingDuplicate != nil },
+                get: { isActive && model.pendingDuplicate != nil },
                 set: { if !$0 { model.cancelDuplicate() } }
             ),
             presenting: model.pendingDuplicate

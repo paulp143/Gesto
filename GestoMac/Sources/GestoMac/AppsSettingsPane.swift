@@ -9,6 +9,7 @@ struct AppsSettingsPane: View {
     let settings: SettingsModel
     /// Own cache: the menu's cache drops icons of apps that are not in a menu slot.
     let icons: LauncherIconCache
+    @Environment(\.isSettingsPaneActive) private var isPaneActive
     /// Kept in `@State`: a recording must survive re-evaluations of the parent.
     @State private var model: AppProfilesSettingsModel
     @State private var draftName = ""
@@ -39,6 +40,12 @@ struct AppsSettingsPane: View {
         model.selectedProfile.map { !$0.isBundled } ?? false
     }
 
+    /// Ends the recording and the duplicate dialog of the apps tab (tab switch or window close).
+    static func endInteractions(model: AppProfilesSettingsModel) {
+        model.cancelRecording()
+        model.cancelDuplicate()
+    }
+
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading, spacing: 8) {
@@ -56,10 +63,20 @@ struct AppsSettingsPane: View {
             draftName = model.selectedProfile?.name ?? ""
         }
         .onDisappear {
-            model.cancelRecording()
-            model.cancelDuplicate()
+            Self.endInteractions(model: model)
         }
-        .bindingDuplicateConfirmation(model: model, userShortcuts: settings.userShortcuts)
+        .onChange(of: isPaneActive) { _, active in
+            if active {
+                if !nameFocused { draftName = model.selectedProfile?.name ?? "" }
+            } else {
+                Self.endInteractions(model: model)
+                commitName()
+                nameFocused = false
+                showingDeleteConfirmation = false
+                showingFactoryResetConfirmation = false
+            }
+        }
+        .bindingDuplicateConfirmation(model: model, userShortcuts: settings.userShortcuts, isActive: isPaneActive)
         .confirmationDialog(
             AppProfilesSettingsModel.deleteConfirmTitle(name: model.selectedProfile?.name ?? ""),
             isPresented: $showingDeleteConfirmation,
