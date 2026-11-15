@@ -53,6 +53,12 @@ public struct GestoSettings: Codable, Sendable, Equatable {
     /// Default: empty. Invalid entries and repeated ids (first wins) are dropped on decode.
     public var userShortcuts: [UserShortcut]
 
+    /// App profiles the user created in the settings (issue #73), in creation order. Default:
+    /// empty. Stored as an array of objects with "bundleIdentifier", "name" and "bindingOverrides"
+    /// (same entry format as `globalBindingOverrides`). Invalid entries are dropped on decode; for a
+    /// repeated bundle identifier (case-insensitive) the first wins.
+    public var appProfiles: [StoredAppProfile]
+
     public init(
         gesturesEnabled: Bool = true,
         disabledActions: Set<GestureAction> = [],
@@ -60,7 +66,8 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         helpBarDurationSeconds: Int = GestoSettings.defaultHelpBarDurationSeconds,
         showsHelpBarOnActivation: Bool = true,
         globalBindingOverrides: [Gesture: BindingOverride] = [:],
-        userShortcuts: [UserShortcut] = []
+        userShortcuts: [UserShortcut] = [],
+        appProfiles: [StoredAppProfile] = []
     ) {
         self.gesturesEnabled = gesturesEnabled
         self.disabledActions = disabledActions
@@ -69,6 +76,19 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         self.showsHelpBarOnActivation = showsHelpBarOnActivation
         self.globalBindingOverrides = globalBindingOverrides.filter { !$0.key.isEmpty }
         self.userShortcuts = Self.uniqueByID(userShortcuts)
+        self.appProfiles = Self.uniqueByBundleIdentifier(appProfiles)
+    }
+
+    /// Keeps the first profile per bundle identifier (case-insensitive).
+    private static func uniqueByBundleIdentifier(_ profiles: [StoredAppProfile]) -> [StoredAppProfile] {
+        var seen: Set<String> = []
+        var unique: [StoredAppProfile] = []
+        for profile in profiles {
+            if seen.insert(profile.key).inserted {
+                unique.append(profile)
+            }
+        }
+        return unique
     }
 
     private static func uniqueByID(_ shortcuts: [UserShortcut]) -> [UserShortcut] {
@@ -119,6 +139,7 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         case showsHelpBarOnActivation
         case globalBindingOverrides
         case userShortcuts
+        case appProfiles
     }
 
     public init(from decoder: any Decoder) throws {
@@ -151,7 +172,11 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         showsHelpBarOnActivation = (try? container.decodeIfPresent(Bool.self, forKey: .showsHelpBarOnActivation))
             ?? defaults.showsHelpBarOnActivation
         if let entries = try? container.decodeIfPresent([LossyBindingOverrideEntry].self, forKey: .globalBindingOverrides) {
-            globalBindingOverrides = BindingOverrideCoding.decode(entries)
+            let decoded = BindingOverrideCoding.decode(entries)
+            globalBindingOverrides = decoded.filter {
+                if case .bound(.profileShortcut) = $0.value { return false }
+                return true
+            }
         } else {
             globalBindingOverrides = defaults.globalBindingOverrides
         }
@@ -159,6 +184,12 @@ public struct GestoSettings: Codable, Sendable, Equatable {
             userShortcuts = Self.uniqueByID(entries.compactMap(\.shortcut))
         } else {
             userShortcuts = defaults.userShortcuts
+        }
+        // A non-array or `null` takes the default; inside the array only unusable entries drop.
+        if let entries = try? container.decodeIfPresent([LossyStoredAppProfile].self, forKey: .appProfiles) {
+            appProfiles = Self.uniqueByBundleIdentifier(entries.compactMap(\.profile))
+        } else {
+            appProfiles = defaults.appProfiles
         }
 
         // Legacy field (issue #25), folded into `globalBindingOverrides` on decode and never written again (issue #72).
@@ -192,6 +223,7 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         try container.encode(apps, forKey: .launcherApps)
         try container.encode(BindingOverrideCoding.encodedEntries(globalBindingOverrides), forKey: .globalBindingOverrides)
         try container.encode(userShortcuts.map(EncodedUserShortcut.init), forKey: .userShortcuts)
+        try container.encode(appProfiles.map(EncodedStoredAppProfile.init), forKey: .appProfiles)
     }
 
     /// Decodes stored data. `nil`, invalid JSON or a non-object top level give `.default`. Never throws.

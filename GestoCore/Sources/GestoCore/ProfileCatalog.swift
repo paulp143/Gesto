@@ -34,12 +34,22 @@ public struct ProfileCatalog: Sendable, Equatable {
         for profile in profiles {
             let key = profile.bundleIdentifier.lowercased()
             guard entries[key] == nil else { continue }
-            entries[key] = Entry(profile: profile, bindings: globalBindings.overlaid(with: profile.bindings))
+            entries[key] = Entry(
+                profile: profile,
+                bindings: globalBindings.overlaid(with: profile.bindings).removing(profile.unbound)
+            )
             accepted.append(profile)
         }
         self.globalBindings = globalBindings
         self.profiles = accepted
         self.entries = entries
+    }
+
+    /// Bundled profiles first, then the user's (issue #73). `bundled` = effective bundled profiles
+    /// (diff applied, switched-off ones absent, issue #74); `user` never contains bundled ids. First wins
+    /// stays as a safety net.
+    public init(global globalBindings: ActionBindings, bundled: [ActionProfile], user: [ActionProfile]) {
+        self.init(global: globalBindings, profiles: bundled + user)
     }
 
     /// The same profiles overlaid on new global bindings, e.g. after the user changed a system

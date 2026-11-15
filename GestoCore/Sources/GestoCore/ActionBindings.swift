@@ -19,6 +19,11 @@ public struct ActionBindings: Sendable, Equatable {
         actions[gesture]
     }
 
+    /// Copy without the bindings of `gestures`.
+    public func removing(_ gestures: Set<Gesture>) -> ActionBindings {
+        ActionBindings(actions.filter { !gestures.contains($0.key) })
+    }
+
     /// Copy where every gesture of `overrides` replaces or adds its binding; all other bindings stay.
     public func overlaid(with overrides: ActionBindings) -> ActionBindings {
         ActionBindings(actions.merging(overrides.actions) { _, override in override })
