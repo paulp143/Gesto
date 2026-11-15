@@ -68,6 +68,8 @@ extension GestoSettings {
             return .custom(shortcut.customAction)
         case .profileShortcut:
             return nil
+        case .activateApp(let app):
+            return .activateApp(app)
         }
     }
 
@@ -125,7 +127,7 @@ extension GestoSettings {
         }
         let base = defaults.reference(for: gesture)
         if let reference {
-            if reference == base {
+            if reference == base || reference.activatesSameApp(as: base) {
                 globalBindingOverrides[gesture] = nil
             } else {
                 globalBindingOverrides[gesture] = .bound(reference)

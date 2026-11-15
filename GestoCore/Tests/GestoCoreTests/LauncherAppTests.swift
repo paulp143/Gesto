@@ -49,4 +49,9 @@ struct LauncherAppTests {
             try JSONDecoder().decode(LauncherApp.self, from: Data(json.utf8))
         }
     }
+
+    @Test func finderConstant() {
+        #expect(LauncherApp.finder.bundleIdentifier == "com.apple.finder")
+        #expect(LauncherApp.finder.name == "Finder")
+    }
 }

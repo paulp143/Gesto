@@ -74,7 +74,7 @@ struct ActionShortcut: Equatable {
             ActionShortcut(characters: Array("n".utf16), fallbackKeyCode: CGKeyCode(kVK_ANSI_N), modifiers: [.maskCommand, .maskShift])
         case .rename:
             ActionShortcut(characters: [], fallbackKeyCode: CGKeyCode(kVK_Return), modifiers: [], keyGlyph: "⏎")
-        case .openFinder, .openGestoSettings:
+        case .openGestoSettings:
             // Handled directly by Gesto via RoutingActionPerformer; no keyboard shortcut.
             nil
         case .selectAll:
@@ -173,7 +173,7 @@ extension ActionShortcut {
         switch action {
         case .builtIn(let builtIn): shortcut(for: builtIn)
         case .custom(let custom): ActionShortcut(keys: custom.keys)
-        case .system: nil
+        case .system, .activateApp: nil
         }
     }
 

@@ -20,7 +20,6 @@ public enum GestureAction: String, Sendable, Codable, CaseIterable {
     case saveAs
     case newFolder
     case rename
-    case openFinder
     case selectAll
     case copy
     case paste

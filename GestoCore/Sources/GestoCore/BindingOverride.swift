@@ -9,6 +9,19 @@ public enum ActionReference: Hashable, Sendable {
     /// A shortcut of a bundled profile by its title (issue #74). Resolves only against that
     /// profile's `BundledProfileBase`; elsewhere it is unknown, like a missing user shortcut.
     case profileShortcut(title: String)
+    /// Brings an app to the front or starts it (issue #80). Resolved by bundle id at perform time.
+    case activateApp(LauncherApp)
+}
+
+extension ActionReference {
+    /// `true` if both activate the same app (bundle ids equal, case-insensitive); names may differ.
+    public func activatesSameApp(as other: ActionReference?) -> Bool {
+        guard case .activateApp(let a) = self,
+              case .activateApp(let b)? = other else {
+            return false
+        }
+        return a.bundleIdentifier.lowercased() == b.bundleIdentifier.lowercased()
+    }
 }
 
 /// One user change of a global gesture relative to the defaults (issue #72).
@@ -81,7 +94,7 @@ struct LossyBindingOverrideEntry: Decodable {
             decodedGesture = nil
         }
 
-        let candidateKeys = ["action", "system", "userShortcut", "profileShortcut", "removed"]
+        let candidateKeys = ["action", "system", "userShortcut", "profileShortcut", "activateApp", "removed"]
         let presentKeys = candidateKeys.filter { fields[$0] != nil }
 
         guard presentKeys.count == 1, let key = presentKeys.first else {
@@ -95,6 +108,9 @@ struct LossyBindingOverrideEntry: Decodable {
         case "action":
             if case .string(let s) = fields["action"], let a = GestureAction(rawValue: s) {
                 decodedOverride = .bound(.builtIn(a))
+            } else if case .string(let s) = fields["action"], s == "openFinder" {
+                // Legacy: #78 dev builds only
+                decodedOverride = .bound(.activateApp(.finder))
             } else {
                 decodedOverride = nil
             }
@@ -120,6 +136,13 @@ struct LossyBindingOverrideEntry: Decodable {
             } else {
                 decodedOverride = nil
             }
+        case "activateApp":
+            if case .object(let app) = fields["activateApp"], case .string(let id)? = app["bundleIdentifier"] {
+                let name: String = if case .string(let n)? = app["name"] { n } else { "" }
+                decodedOverride = LauncherApp(bundleIdentifier: id, name: name).map { .bound(.activateApp($0)) }
+            } else {
+                decodedOverride = nil
+            }
         case "removed":
             if case .bool(true) = fields["removed"] {
                 decodedOverride = .removed
@@ -142,6 +165,7 @@ struct EncodedOverrideEntry: Encodable, Equatable {
     let system: String?
     let userShortcut: String?
     let profileShortcut: String?
+    let activateApp: LauncherApp?
     let removed: Bool?
 }
 
@@ -166,15 +190,17 @@ enum BindingOverrideCoding {
                 let names = gesture.directions.map(\.rawValue)
                 switch override {
                 case .bound(.builtIn(let action)):
-                    return EncodedOverrideEntry(gesture: names, action: action.rawValue, system: nil, userShortcut: nil, profileShortcut: nil, removed: nil)
+                    return EncodedOverrideEntry(gesture: names, action: action.rawValue, system: nil, userShortcut: nil, profileShortcut: nil, activateApp: nil, removed: nil)
                 case .bound(.system(let function)):
-                    return EncodedOverrideEntry(gesture: names, action: nil, system: function.rawValue, userShortcut: nil, profileShortcut: nil, removed: nil)
+                    return EncodedOverrideEntry(gesture: names, action: nil, system: function.rawValue, userShortcut: nil, profileShortcut: nil, activateApp: nil, removed: nil)
                 case .bound(.userShortcut(let id)):
-                    return EncodedOverrideEntry(gesture: names, action: nil, system: nil, userShortcut: id, profileShortcut: nil, removed: nil)
+                    return EncodedOverrideEntry(gesture: names, action: nil, system: nil, userShortcut: id, profileShortcut: nil, activateApp: nil, removed: nil)
                 case .bound(.profileShortcut(let title)):
-                    return EncodedOverrideEntry(gesture: names, action: nil, system: nil, userShortcut: nil, profileShortcut: title, removed: nil)
+                    return EncodedOverrideEntry(gesture: names, action: nil, system: nil, userShortcut: nil, profileShortcut: title, activateApp: nil, removed: nil)
+                case .bound(.activateApp(let app)):
+                    return EncodedOverrideEntry(gesture: names, action: nil, system: nil, userShortcut: nil, profileShortcut: nil, activateApp: app, removed: nil)
                 case .removed:
-                    return EncodedOverrideEntry(gesture: names, action: nil, system: nil, userShortcut: nil, profileShortcut: nil, removed: true)
+                    return EncodedOverrideEntry(gesture: names, action: nil, system: nil, userShortcut: nil, profileShortcut: nil, activateApp: nil, removed: true)
                 }
             }
     }

@@ -42,3 +42,8 @@ public struct LauncherApp: Sendable, Hashable, Codable {
         self = app
     }
 }
+
+extension LauncherApp {
+    /// Finder, the default target of ←→↑ (issue #80). The literal is valid; pinned by LauncherAppTests.
+    public static let finder = LauncherApp(bundleIdentifier: "com.apple.finder", name: "Finder")!
+}
