@@ -5,6 +5,7 @@ import SwiftUI
 /// Layout only; state lives in `UserShortcutsSettingsModel`. No animation, no timers.
 struct UserShortcutsSection: View {
     let model: UserShortcutsSettingsModel
+    @FocusState private var isDraftFocused: Bool
 
     var body: some View {
         Section {
@@ -49,7 +50,12 @@ struct UserShortcutsSection: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 10) {
                 TextField(UserShortcutsSettingsModel.namePlaceholder, text: Bindable(model).draftTitle)
+                    .focused($isDraftFocused)
                     .onSubmit { model.addDraft() }
+                    .onChange(of: isDraftFocused) { _, focused in
+                        // A recording swallows every key; a focused name field must receive typing.
+                        if focused { model.cancelRecording() }
+                    }
                 recordButton(target: .draft, text: model.draftKeysText)
                 Button(UserShortcutsSettingsModel.addTitle) {
                     model.addDraft()
@@ -126,7 +132,12 @@ private struct UserShortcutRowView: View {
             }
         }
         .onChange(of: isFocused) { _, focused in
-            if !focused { commitTitle() }
+            if focused {
+                // A recording swallows every key; a focused name field must receive typing.
+                model.cancelRecording()
+            } else {
+                commitTitle()
+            }
         }
         .onChange(of: row.title) { _, newValue in
             title = newValue

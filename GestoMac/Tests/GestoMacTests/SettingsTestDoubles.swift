@@ -119,6 +119,8 @@ final class FakeShortcutKeyDriver {
     private(set) var removeCount = 0
     var failsToInstall = false
     private var handler: (@MainActor (ShortcutKeyEvent) -> Bool)?
+    /// Handler of every install, in order, kept after removal to simulate late events.
+    private var installedHandlers: [@MainActor (ShortcutKeyEvent) -> Bool] = []
 
     var isInstalled: Bool { handler != nil }
 
@@ -128,6 +130,7 @@ final class FakeShortcutKeyDriver {
                 guard !failsToInstall else { return nil }
                 installCount += 1
                 self.handler = handler
+                self.installedHandlers.append(handler)
                 return NSObject()
             },
             remove: { [self] _ in
@@ -141,5 +144,17 @@ final class FakeShortcutKeyDriver {
     @discardableResult
     func send(_ event: ShortcutKeyEvent) -> Bool {
         handler?(event) ?? false
+    }
+
+    /// Sends `event` to the handler of the most recent install, even after its removal (a late event).
+    @discardableResult
+    func sendLate(_ event: ShortcutKeyEvent) -> Bool {
+        installedHandlers.last?(event) ?? false
+    }
+
+    /// Sends `event` to the handler of install number `index` (0 is the first install), even after removal.
+    @discardableResult
+    func sendFromInstall(_ index: Int, _ event: ShortcutKeyEvent) -> Bool {
+        installedHandlers[index](event)
     }
 }

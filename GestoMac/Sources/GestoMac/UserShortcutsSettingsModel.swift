@@ -159,13 +159,15 @@ final class UserShortcutsSettingsModel {
     }
 
     /// Adds the draft as a new shortcut and clears the draft. Refused with a hint for an empty name.
-    func addDraft() {
-        guard let keys = draftKeys else { return }
+    /// Returns the stored shortcut, so a gesture's action menu can bind it (issue #75).
+    @discardableResult
+    func addDraft() -> UserShortcut? {
+        guard let keys = draftKeys else { return nil }
         guard UserShortcut.normalizedTitle(draftTitle) != nil else {
             hint = Hint(target: .draft, text: Self.emptyNameHint, isError: true)
-            return
+            return nil
         }
-        guard let added = settings.addUserShortcut(title: draftTitle, keys: keys, id: makeID()) else { return }
+        guard let added = settings.addUserShortcut(title: draftTitle, keys: keys, id: makeID()) else { return nil }
         draftTitle = ""
         draftKeys = nil
         hint = Hint(
@@ -173,6 +175,7 @@ final class UserShortcutsSettingsModel {
             text: Self.savedHint(title: added.title, keysText: Self.keysText(added.keys)),
             isError: false
         )
+        return added
     }
 
     /// Renames a shortcut. An empty name keeps the old name and shows a hint.
