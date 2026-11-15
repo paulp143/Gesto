@@ -21,7 +21,7 @@ struct QuitConfirmationHint: Equatable {
 @Observable
 final class GlobalBindingsSettingsModel {
     struct Row: Identifiable, Equatable {
-        enum State: Equatable { case standard, changed, added, removed, missingShortcut }
+        enum State: Equatable { case standard, changed, added, removed, missingShortcut, template }
         let gesture: GestoGesture
         let reference: ActionReference?
         let state: State
@@ -97,6 +97,7 @@ final class GlobalBindingsSettingsModel {
     static let removeButton = "Entfernen"
     static let resetButton = "Auf Standard zurücksetzen"
     static let restoreButton = "Wiederherstellen"
+    static let activateTemplateButton = "Aktivieren"
     static let moreButton = "Mehr"
     static let resetAllButton = "Alle Gesten auf Standard zurücksetzen …"
     static let resetAllConfirmTitle = "Alle Gesten auf Standard zurücksetzen?"
@@ -181,6 +182,9 @@ final class GlobalBindingsSettingsModel {
     static let addedCaption = "hinzugefügt"
     static func removedCaption(defaultTitle: String) -> String {
         "entfernt – Standard: \(defaultTitle)"
+    }
+    static func templateCaption(title: String) -> String {
+        "Vorlage: \(title) (aus)"
     }
     static let missingShortcutCaption = "Kürzel nicht gefunden"
 
