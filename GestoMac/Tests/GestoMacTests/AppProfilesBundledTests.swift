@@ -331,4 +331,140 @@ struct AppProfilesBundledTests {
         #expect(reloaded.isBundledProfileEnabled(BundledProfileBase(vscodeProfile)))
         #expect(!reloaded.bundledProfileHasChanges(BundledProfileBase(vscodeProfile)))
     }
+
+    // MARK: - Templates (issue #79)
+
+    private var profileWithTemplates: ActionProfile {
+        let closeAll = CustomAction(title: "Close All Tabs", keys: KeyCombination(key: "w", modifiers: [.option, .command])!)
+        let stop = CustomAction(title: "Stop Loading", keys: KeyCombination(special: .escape, modifiers: [])!)
+        return ActionProfile(
+            bundleIdentifier: "com.brave.Browser",
+            source: "com.brave.Browser.json",
+            bindings: ActionBindings([
+                Gesture(.up, .left): .custom(CustomAction(title: "Previous Tab", keys: KeyCombination(special: .leftArrow, modifiers: [.option, .command])!))
+            ]),
+            templates: ActionBindings([
+                Gesture(.left, .down): .custom(closeAll),
+                Gesture(.down, .left): .custom(stop),
+            ])
+        )
+    }
+
+    @Test("template rows show as template with caption, nil reference, and not recordable")
+    func templateRowsShowAsTemplate() {
+        let f = makeFixture(bundled: [profileWithTemplates])
+        f.model.select("com.brave.browser")
+
+        let row = f.model.rows.first { $0.gesture == Gesture(.left, .down) }
+        #expect(row?.state == .template)
+        #expect(row?.caption == "Vorlage: Close All Tabs (aus)")
+        #expect(row?.reference == nil)
+        #expect(row?.isRecordable == false)
+    }
+
+    @Test("activateTemplate adds row and sets saved hint")
+    func activateTemplateAddsRow() {
+        let f = makeFixture(bundled: [profileWithTemplates])
+        f.model.select("com.brave.browser")
+
+        let gesture = Gesture(.left, .down)
+        f.model.activateTemplate(for: gesture)
+
+        let row = f.model.rows.first { $0.gesture == gesture }
+        #expect(row?.state == .added)
+        #expect(row?.actionTitle == "Close All Tabs")
+        #expect(f.model.hint == GlobalBindingsSettingsModel.Hint(
+            target: .row(gesture),
+            text: GlobalBindingsSettingsModel.savedHint(gesture: gesture.description, actionTitle: "Close All Tabs"),
+            isError: false
+        ))
+    }
+
+    @Test("removing an activated template returns it to template state")
+    func removeActivatedTemplateReturnsToTemplate() {
+        let f = makeFixture(bundled: [profileWithTemplates])
+        f.model.select("com.brave.browser")
+        let gesture = Gesture(.left, .down)
+
+        f.model.activateTemplate(for: gesture)
+        #expect(f.model.rows.first { $0.gesture == gesture }?.state == .added)
+
+        f.model.removeBinding(for: gesture)
+        let row = f.model.rows.first { $0.gesture == gesture }
+        #expect(row?.state == .template)
+        #expect(row?.reference == nil)
+    }
+
+    @Test("factory reset returns activated templates to template state")
+    func factoryResetReturnsTemplates() {
+        let f = makeFixture(bundled: [profileWithTemplates])
+        f.model.select("com.brave.browser")
+
+        f.model.activateTemplate(for: Gesture(.left, .down))
+        f.model.activateTemplate(for: Gesture(.down, .left))
+        f.model.resetSelectedProfileToFactory()
+
+        #expect(f.model.rows.first { $0.gesture == Gesture(.left, .down) }?.state == .template)
+        #expect(f.model.rows.first { $0.gesture == Gesture(.down, .left) }?.state == .template)
+    }
+
+    @Test("choiceGroups include template titles")
+    func choiceGroupsIncludeTemplateTitles() {
+        let f = makeFixture(bundled: [profileWithTemplates])
+        f.model.select("com.brave.browser")
+
+        let group = f.model.choiceGroups.first { $0.id == "profileShortcuts" }
+        #expect(group?.choices.map(\.title).contains("Close All Tabs") == true)
+        #expect(group?.choices.map(\.title).contains("Stop Loading") == true)
+    }
+
+    @Test("activateTemplate is refused while profile is switched off")
+    func activateTemplateRefusedWhileProfileOff() {
+        let f = makeFixture(bundled: [profileWithTemplates])
+        f.model.select("com.brave.browser")
+        f.model.setSelectedProfileEnabled(false)
+
+        let gesture = Gesture(.left, .down)
+        f.model.activateTemplate(for: gesture)
+        #expect(f.model.rows.first { $0.gesture == gesture }?.state == .template)
+        #expect(f.model.hint == nil)
+    }
+
+    @Test("hand-made Brave user profile is listed once as bundled with changed row and appName")
+    func handMadeBraveProfileListedOnceAsBundled() throws {
+        let keys = try #require(KeyCombination(key: "1", modifiers: [.command]))
+        let shortcut = try #require(UserShortcut(id: "u1", title: "My Prev Tab", keys: keys))
+        let storedProfile = try #require(StoredAppProfile(
+            bundleIdentifier: "com.brave.Browser",
+            name: "Custom Stored Name",
+            bindingOverrides: [Gesture(.up, .left): .bound(.userShortcut(id: shortcut.id))],
+            isEnabled: true
+        ))
+        let initialSettings = GestoSettings(userShortcuts: [shortcut], appProfiles: [storedProfile])
+        let data = try JSONEncoder().encode(initialSettings)
+
+        let storage = InMemorySettingsStorage(data: data)
+        let settings = SettingsModel(store: SettingsStore(storage: storage))
+        let controller = GestureCaptureController()
+        controller.attach(FakeGestureCaptureSource())
+        let model = AppProfilesSettingsModel(
+            settings: settings,
+            defaults: .globalDefaults,
+            capture: controller,
+            picker: FakeApplicationPicker(),
+            bundledProfiles: [profileWithTemplates],
+            appName: { $0.lowercased() == "com.brave.browser" ? "Brave Browser" : nil }
+        )
+
+        #expect(model.profiles.count == 1)
+        let item = try #require(model.profiles.first)
+        #expect(item.isBundled)
+        #expect(item.hasChanges)
+        #expect(item.name == "Brave Browser")
+
+        model.select(item.id)
+        let row = model.rows.first { $0.gesture == Gesture(.up, .left) }
+        #expect(row?.state == .changed)
+        #expect(row?.actionTitle == "My Prev Tab")
+    }
 }

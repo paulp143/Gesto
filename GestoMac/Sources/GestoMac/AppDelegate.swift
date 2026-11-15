@@ -61,6 +61,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     )
     /// Starts or activates the app the user clicked in the menu.
     private let appLauncher = WorkspaceAppLauncher()
+    /// Launcher for "App aktivieren" gestures (issue #80): a HUD hint instead of a beep when the app is missing.
+    private lazy var actionAppLauncher = WorkspaceAppLauncher(onUnavailable: { [weak self] app in
+        self?.gestureFeedback.showTransientText(ActionPresentation.appUnavailableHint(app))
+    })
     /// The apps the menu and the icon cache currently use, to react only to real changes.
     private var appliedLauncherApps = MenuSlots<LauncherApp>.empty
     /// Profiles shipped in the app bundle, loaded once (issue #73).
@@ -134,7 +138,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let performer = RoutingActionPerformer(
             shortcuts: MacShortcutActionPerformer(),
             systemFunctions: MacSystemFunctionPerformer(),
-            openFinder: { Self.activateFinder() },
+            activateApp: { [weak self] app in self?.actionAppLauncher.launch(app) },
             openGestoSettings: { [weak self] in self?.presentSettingsWindow(tab: nil) }
         )
         let dispatcher = GestureActionDispatcher(
@@ -293,18 +297,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Opens the Accessibility pane in System Settings.
     func openAccessibilitySettings() {
         inputController?.openPermissionSettings()
-    }
-
-    /// Brings Finder to the front (issue #78).
-    private static func activateFinder() {
-        let bundleID = "com.apple.finder"
-        let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID)
-            ?? URL(fileURLWithPath: "/System/Library/CoreServices/Finder.app")
-        NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration()) { _, error in
-            if let error {
-                logger.error("Could not activate Finder: \(error.localizedDescription, privacy: .public)")
-            }
-        }
     }
 
     /// Shows the settings window on the next main-actor turn, after the status menu closed,

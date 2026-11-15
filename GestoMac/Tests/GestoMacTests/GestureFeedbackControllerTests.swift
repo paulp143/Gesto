@@ -417,4 +417,44 @@ struct GestureFeedbackHintTests {
         #expect(!surface.calls.contains(.hideHUD))
         #expect(surface.calls.last == .setHUDText("prompt"))
     }
+
+    // MARK: - Transient text (issue #80)
+
+    @Test func transientTextShowsAndHidesAfterDuration() {
+        let (controller, surface, timer) = makePersistentController()
+        controller.showTransientText("App nicht verfügbar: Safari")
+        #expect(surface.calls == [.setHUDText("App nicht verfügbar: Safari")])
+        #expect(timer.pendingDelay == GestureFeedbackController.transientTextDuration)
+
+        timer.fire()
+        #expect(surface.calls == [.setHUDText("App nicht verfügbar: Safari"), .hideHUD])
+        #expect(timer.pendingDelay == nil)
+    }
+
+    @Test func transientTextSkippedDuringStroke() {
+        let (controller, surface, timer) = makePersistentController()
+        controller.present(update(isFirst: true, point: point(20), direction: .right))
+        surface.calls.removeAll()
+        controller.showTransientText("App nicht verfügbar: Safari")
+        #expect(surface.calls.isEmpty)
+        #expect(timer.pendingDelay == nil)
+    }
+
+    @Test func transientTextReplacesPersistentText() {
+        let (controller, surface, timer) = makePersistentController()
+        controller.showPersistentText("prompt")
+        controller.showTransientText("App nicht verfügbar: Safari")
+        #expect(!controller.isPersistentTextShown)
+        #expect(surface.calls.last == .setHUDText("App nicht verfügbar: Safari"))
+        timer.fire()
+        #expect(surface.calls.last == .hideHUD)
+    }
+
+    @Test func strokeAfterTransientCancelsItsTimer() {
+        let (controller, _, timer) = makePersistentController()
+        controller.showTransientText("App nicht verfügbar: Safari")
+        #expect(timer.pendingDelay != nil)
+        controller.present(update(isFirst: true, point: point(20), direction: .right))
+        #expect(timer.pendingDelay == nil)
+    }
 }

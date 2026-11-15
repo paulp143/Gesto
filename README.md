@@ -133,6 +133,7 @@ A profile is one JSON file per app in `Profiles/`. When an app becomes active, G
 - **Actions:** either a known action name (`back`, `forward`, `undo`, `redo`, `closeWindow`, `openSettings`, `openAppMenu`) or a custom shortcut with a title. Custom shortcuts need a key from `a–z`, `0–9` or one of `- = [ ] \ ; ' , . /` or a backtick (`` ` ``), plus `command` or `control` as a modifier. Special keys are `leftArrow`, `rightArrow`, `upArrow`, `downArrow`, `tab`, `space`, `escape`, `pageUp`, `pageDown`, `home` and `end`. Arrows, `escape`, `pageUp`, `pageDown`, `home` and `end` need no modifier; `tab` and `space` need `command` or `control`, like printable keys. Example: `{ "key": "leftArrow", "modifiers": ["command", "option"] }`.
 - **Errors:** a broken entry is skipped, a broken file is ignored. Both are logged under the category `profile` in Console.app (subsystem `com.paulp143.gesto`). The app keeps running.
 - **Duplicates:** if two files name the same bundle identifier, the first file in name order wins.
+- **Templates:** an entry with `"enabled": false` is loaded as an inactive template. It does not apply at runtime until you activate it in the **Apps** tab.
 
 ```json
 {
@@ -200,13 +201,32 @@ No setup is needed: all three are Finder's default shortcuts. The gestures act o
 - Mix-ups are harmless: →↓ is the mirror image of ↓→ (close window), ↓↑ of ↑↓ (Finder settings).
 - Open and save dialogs in other apps belong to those apps and keep their gestures. The Gestures tab in the settings lists only the global gestures.
 
+### Brave
+
+`Profiles/com.brave.Browser.json` adds six active Chromium gestures in Brave (following Gestura) and three inactive templates. ← (Back) and → (Forward) stay global, and scrolling and site menus are not included.
+
+| Gesture | HUD title | Shortcut | Brave menu item |
+|---|---|---|---|
+| ↑← | Previous Tab | ⌥⌘← | Window > Select Previous Tab |
+| ↑→ | Next Tab | ⌥⌘→ | Window > Select Next Tab |
+| ←↑ | Reload | ⌘R | View > Reload This Page |
+| ←→ | Close Tab | ⌘W | File > Close Tab |
+| →← | Reopen Closed Tab | ⇧⌘T | File > Reopen Closed Tab |
+| →↑ | New Tab | ⌘T | File > New Tab |
+
+**Templates (off by default):** Listed in the **Apps** tab as dimmed „Vorlage: … (aus)“ rows with an „Aktivieren“ button:
+- **←↓ – Close All Tabs** (`⌥⌘W`)
+- **↓← – Stop Loading** (`Esc`) — while off, ↓← sends the global „Neuer Ordner“ (`⇧⌘N`), which opens a private window in Brave.
+- **→↓←↑ – Brave Settings** (`⌘,`) — while off, →↓←↑ opens Gesto settings.
+
 ### Changing the bundled profiles
 
-Bundled profiles (VS Code, Finder) can be customized or turned off in the **Apps** tab of the settings:
+Bundled profiles (VS Code, Finder, Brave) can be customized or turned off in the **Apps** tab of the settings:
 
 - **Enable/disable switch:** Turning a bundled profile off keeps the profile in the list, but disables all of its app-specific gestures. While off, only global gestures apply in that app.
-- **Customizations:** Every gesture in a bundled profile can be changed, removed, supplemented with new gestures, or re-recorded just like global bindings. Changes are stored as an overlay diff over the bundled defaults, referencing profile shortcuts by their title.
-- **Factory reset:** The "Auf Werkseinstellung zurücksetzen …" button restores the profile to its bundled defaults and turns it back on after confirmation.
+- **Customizations:** Every gesture in a bundled profile can be changed, removed, supplemented with new gestures, or re-recorded just like global bindings. Changes are stored as an overlay diff over the bundled defaults, referencing profile shortcuts by their title. If you previously created a user profile for an app that later gains a bundled profile, your existing overrides automatically become customizations on top of the bundled defaults.
+- **Templates:** Inactive bundled templates appear as „Vorlage: <Titel> (aus)“ with an „Aktivieren“ button. Activating a template stores it in your profile diff; removing it returns it to a template.
+- **Factory reset:** The "Auf Werkseinstellung zurücksetzen …" button restores the profile to its bundled defaults (turning templates back off) and turns it back on after confirmation.
 - **Updates:** App updates preserve your customizations. New default gestures added in an update appear automatically alongside your existing modifications. If an update changes key combinations for a shortcut title, your modified gestures using that title automatically use the updated keys. Titles in shipped profiles are identifiers: renaming one detaches user changes that use it.
 
 ## App menu
@@ -235,6 +255,7 @@ All global gestures are listed and configured in the **Gesten** tab of the setti
 Every row in the global gesture list has an action picker:
 - **Built-in actions:** Back, Forward, Undo, Redo, Close Window, Open Settings, Open App Menu, and Quit App.
 - **System functions:** Volume Up, Volume Down, Mute, Brightness Up, Brightness Down, and Mission Control.
+- **Activate app („App aktivieren…”):** Opens a file dialog to choose any `.app` bundle. Stored as bundle identifier and display name, resolved at perform time so moved or updated apps still open. Launches the app if not running or brings it to the front if running, and shows a transient HUD notice („App nicht verfügbar: \<Name\>“) if the app is missing or cannot be opened. Has no disable toggle; by default **←→↑** activates Finder. Available in both global gestures and app profiles.
 - **User shortcuts:** Custom key combinations created in the **Eigene Tastenkürzel** section (see below).
 
 Multiple gestures can be mapped to the same action. When choosing an action that is already assigned to another gesture, a confirmation dialog appears: **Zusätzlich belegen** assigns the action to the new gesture as well, while **Abbrechen** reverts the picker.

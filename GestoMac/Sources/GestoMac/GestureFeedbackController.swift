@@ -20,6 +20,8 @@ protocol GestureFeedbackSurface: AnyObject {
 @MainActor
 final class GestureFeedbackController: GestureFeedbackPresenter {
     static let lingerDuration: Duration = .milliseconds(600)
+    /// How long a short hint stays (issue #80: app not available).
+    static let transientTextDuration: Duration = .seconds(2)
     static let overflowText = "Zu viele Richtungen"
     /// Most hint lines shown below the arrows (issue #27).
     static let maximumHints = 3
@@ -126,6 +128,20 @@ final class GestureFeedbackController: GestureFeedbackPresenter {
         guard isPersistentTextShown else { return }
         isPersistentTextShown = false
         if !isStrokeVisible && !isLingering {
+            surface.hideHUD()
+        }
+    }
+
+    /// Shows `text` alone for `transientTextDuration`, replacing a linger or persistent hint.
+    /// Skipped while a stroke is visible. Uses the existing one-shot timer; nothing runs otherwise.
+    func showTransientText(_ text: String) {
+        guard !isStrokeVisible else { return }
+        timer.cancel()
+        isPersistentTextShown = false
+        surface.setHUDText(text, hints: [])
+        isLingering = true
+        timer.schedule(after: Self.transientTextDuration) { [weak self, surface] in
+            self?.isLingering = false
             surface.hideHUD()
         }
     }

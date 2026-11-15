@@ -86,4 +86,87 @@ struct AppsSettingsPaneTests {
         let size = layOut(makePane(settings: settings, bundled: [bundledFinder]))
         #expect(size.height <= SettingsView.windowHeight)
     }
+
+    @Test func rendersTemplateRow() {
+        let settings = makeSettings()
+        let withTemplate = ActionProfile(
+            bundleIdentifier: "com.brave.Browser",
+            source: "com.brave.Browser.json",
+            bindings: ActionBindings([Gesture(.up, .left): .custom(CustomAction(
+                title: "Previous Tab",
+                keys: KeyCombination(special: .leftArrow, modifiers: [.option, .command])!
+            ))]),
+            templates: ActionBindings([Gesture(.left, .down): .custom(CustomAction(
+                title: "Close All Tabs",
+                keys: KeyCombination(key: "w", modifiers: [.option, .command])!
+            ))])
+        )
+        let size = layOut(makePane(settings: settings, bundled: [withTemplate]))
+        #expect(size.width > 0 && size.height > 0 && size.height <= SettingsView.windowHeight)
+    }
+
+    @Test func endInteractionsCancelsRecordingAndDuplicate() {
+        let source = FakeGestureCaptureSource()
+        let capture = GestureCaptureController()
+        capture.attach(source)
+        let settings = makeSettings()
+        settings.addAppProfile(safari, reservedBundleIdentifiers: [])
+
+        let model = AppProfilesSettingsModel(
+            settings: settings,
+            defaults: .globalDefaults,
+            capture: capture,
+            picker: FakeApplicationPicker(),
+            bundledProfiles: []
+        )
+        model.select("com.apple.safari")
+        model.startAddingGesture()
+        #expect(model.isRecording)
+        #expect(source.isCapturing)
+
+        AppsSettingsPane.endInteractions(model: model)
+        #expect(!model.isRecording)
+        #expect(source.cancelCount == 1)
+        #expect(!source.isCapturing)
+
+        settings.setAppProfileBinding(.builtIn(.undo), for: Gesture(.down), bundleIdentifier: "com.apple.Safari")
+        settings.setAppProfileBinding(.builtIn(.redo), for: Gesture(.up), bundleIdentifier: "com.apple.Safari")
+        model.setAction(.builtIn(.undo), for: Gesture(.up))
+        #expect(model.pendingDuplicate != nil)
+
+        AppsSettingsPane.endInteractions(model: model)
+        #expect(model.pendingDuplicate == nil)
+    }
+
+    @Test func endInteractionsDoesNotCancelForeignCapture() {
+        let source = FakeGestureCaptureSource()
+        let capture = GestureCaptureController()
+        capture.attach(source)
+        let settings = makeSettings()
+
+        let model = AppProfilesSettingsModel(
+            settings: settings,
+            defaults: .globalDefaults,
+            capture: capture,
+            picker: FakeApplicationPicker(),
+            bundledProfiles: []
+        )
+
+        capture.beginCapture { _ in }
+        #expect(source.isCapturing)
+
+        AppsSettingsPane.endInteractions(model: model)
+        #expect(source.cancelCount == 0)
+        #expect(source.isCapturing)
+        capture.cancelCapture()
+    }
+
+    @Test func laysOutWhileInactive() {
+        let settings = makeSettings()
+        let pane = makePane(settings: settings).environment(\.isSettingsPaneActive, false)
+        let hosting = NSHostingController(rootView: pane)
+        hosting.view.frame = CGRect(x: 0, y: 0, width: SettingsView.windowWidth, height: SettingsView.windowHeight)
+        hosting.view.layoutSubtreeIfNeeded()
+        #expect(hosting.view.fittingSize.height > 0)
+    }
 }

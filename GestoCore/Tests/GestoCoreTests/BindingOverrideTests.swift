@@ -252,4 +252,50 @@ struct BindingOverrideTests {
         let decoded = BindingOverrideCoding.decode(try JSONDecoder().decode([LossyBindingOverrideEntry].self, from: try encoder.encode(encoded)))
         #expect(decoded == original)
     }
+
+    @Test("activateApp round-trips with exact JSON shape")
+    func activateAppRoundTrips() throws {
+        let original: [Gesture: BindingOverride] = [
+            Gesture([.left, .right, .up]): .bound(.activateApp(.finder))
+        ]
+        let encoded = BindingOverrideCoding.encodedEntries(original)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        let data = try encoder.encode(encoded.first)
+        let jsonString = String(data: data, encoding: .utf8)
+        #expect(jsonString == #"{"activateApp":{"bundleIdentifier":"com.apple.finder","name":"Finder"},"gesture":["left","right","up"]}"#)
+
+        let decoded = BindingOverrideCoding.decode(try JSONDecoder().decode([LossyBindingOverrideEntry].self, from: try encoder.encode(encoded)))
+        #expect(decoded == original)
+    }
+
+    @Test("activateApp without name uses identifier")
+    func activateAppWithoutNameUsesIdentifier() {
+        let json = #"[{"gesture": ["down"], "activateApp": {"bundleIdentifier": "com.apple.Safari"}}]"#
+        #expect(decode(json) == [Gesture([.down]): .bound(.activateApp(LauncherApp(bundleIdentifier: "com.apple.Safari", name: "")!))])
+    }
+
+    @Test("activateApp with invalid identifier is dropped")
+    func activateAppInvalidIdentifierDropped() {
+        let json = #"[{"gesture": ["down"], "activateApp": {"bundleIdentifier": "  ", "name": "X"}}]"#
+        #expect(decode(json).isEmpty)
+    }
+
+    @Test("activateApp non-object is dropped")
+    func activateAppNonObjectDropped() {
+        let json = #"[{"gesture": ["down"], "activateApp": "com.apple.finder"}]"#
+        #expect(decode(json).isEmpty)
+    }
+
+    @Test("activateApp plus action in same entry is dropped")
+    func activateAppPlusActionDropped() {
+        let json = #"[{"gesture": ["down"], "activateApp": {"bundleIdentifier": "com.apple.finder", "name": "Finder"}, "action": "undo"}]"#
+        #expect(decode(json).isEmpty)
+    }
+
+    @Test("legacy openFinder action maps to Finder")
+    func legacyOpenFinderActionMapsToFinder() {
+        let json = #"[{"gesture": ["left", "right", "up"], "action": "openFinder"}]"#
+        #expect(decode(json) == [Gesture([.left, .right, .up]): .bound(.activateApp(.finder))])
+    }
 }

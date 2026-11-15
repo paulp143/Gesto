@@ -180,4 +180,17 @@ struct StoredAppProfileTests {
         let stringValue = decode(#"{"appProfiles":[{"bundleIdentifier":"com.a","name":"A","isEnabled":"no"}]}"#)
         #expect(stringValue.appProfiles.first?.isEnabled == true)
     }
+
+    @Test("activateApp override round-trips in StoredAppProfile")
+    func activateAppOverrideRoundTrips() throws {
+        let safari = LauncherApp(bundleIdentifier: "com.apple.Safari", name: "Safari")!
+        let p = StoredAppProfile(
+            bundleIdentifier: "com.a",
+            name: "A",
+            bindingOverrides: [Gesture(.down, .up): .bound(.activateApp(safari))]
+        )!
+        let settings = GestoSettings(appProfiles: [p])
+        let decoded = GestoSettings.decoded(from: try settings.encodedData())
+        #expect(decoded == settings)
+    }
 }

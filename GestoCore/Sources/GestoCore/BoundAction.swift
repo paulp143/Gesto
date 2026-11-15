@@ -16,13 +16,16 @@ public enum BoundAction: Hashable, Sendable, CustomStringConvertible {
     case builtIn(GestureAction)
     case custom(CustomAction)
     case system(SystemFunction)
+    case activateApp(LauncherApp)
 
-    /// Log text: "undo", "custom(Reload Window)" or "system(volumeUp)". Contains no coordinates.
+    /// Log text: "undo", "custom(Reload Window)", "system(volumeUp)" or "activateApp(com.apple.finder)".
+    /// Contains no coordinates.
     public var description: String {
         switch self {
         case .builtIn(let action): action.rawValue
         case .custom(let action): "custom(\(action.title))"
         case .system(let function): "system(\(function.rawValue))"
+        case .activateApp(let app): "activateApp(\(app.bundleIdentifier))"
         }
     }
 }
