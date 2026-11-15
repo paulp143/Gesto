@@ -43,7 +43,6 @@ extension View {
     func settingsPaneActivity(_ isActive: Bool) -> some View {
         opacity(isActive ? 1 : 0)
             .allowsHitTesting(isActive)
-            .disabled(!isActive)
             .accessibilityHidden(!isActive)
             .environment(\.isSettingsPaneActive, isActive)
     }
