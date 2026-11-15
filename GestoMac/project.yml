@@ -71,6 +71,7 @@ targets:
       - path: Sources/GestoMac/GlobalBindingsSettingsModel.swift
       - path: Sources/GestoMac/GlobalBindingsSection.swift
       - path: Sources/GestoMac/BindingRowViews.swift
+      - path: Sources/GestoMac/NewUserShortcutSheet.swift
       - path: Sources/GestoMac/AppProfilesSettingsModel.swift
       - path: Sources/GestoMac/AppsSettingsPane.swift
       - path: Sources/GestoMac/AppLauncher.swift

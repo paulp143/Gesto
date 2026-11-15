@@ -262,9 +262,52 @@ struct UserShortcutsSettingsModelTests {
         let f = makeFixture()
         f.model.toggleRecording(for: .draft)
         f.model.cancelRecording()
-        let swallowed = f.fake.send(.key(character: "r", modifiers: [.command]))
+        let swallowed = f.fake.sendLate(.key(character: "r", modifiers: [.command]))
         #expect(swallowed == false)
         #expect(f.model.draftKeys == nil)
+    }
+
+    @Test("a late event from an earlier recording is ignored by the session guard")
+    func staleEventFromEarlierRecordingIsIgnored() {
+        let f = makeFixture()
+        f.settings.addUserShortcut(title: "Neu laden", keys: keysR, id: "s1")
+        f.model.toggleRecording(for: .draft)
+        f.model.toggleRecording(for: .row("s1"))
+
+        // Install 0 is the draft recording, which the switch to row s1 ended.
+        let swallowed = f.fake.sendFromInstall(0, .key(character: "k", modifiers: [.control]))
+        #expect(swallowed == false)
+        #expect(f.model.draftKeys == nil)
+        #expect(f.settings.userShortcuts.first?.keys == keysR)
+        #expect(f.model.recordingTarget == .row("s1"))
+    }
+
+    @Test("deleting a bound shortcut cleans global, user and bundled bindings through the model")
+    func deleteWithBundledAndUserProfileBindingsThroughModel() {
+        let f = makeFixture()
+        f.settings.addUserShortcut(title: "Neu laden", keys: keysR, id: "s1")
+        f.settings.setGlobalBinding(.userShortcut(id: "s1"), for: Gesture(.left), defaults: .globalDefaults)
+        #expect(f.settings.addAppProfile(LauncherApp(bundleIdentifier: "com.example.app", name: "Example")!, reservedBundleIdentifiers: []))
+        #expect(f.settings.setAppProfileBinding(.userShortcut(id: "s1"), for: Gesture(.down), bundleIdentifier: "com.example.app"))
+        #expect(f.settings.setBundledProfileBinding(.userShortcut(id: "s1"), for: Gesture(.up, .left), base: vsCodeBase()))
+        #expect(f.model.rows.first?.usageText == "Auf 3 Gesten")
+
+        f.model.requestDelete(id: "s1")
+        #expect(f.model.pendingDeletion?.usageCount == 3)
+        f.model.confirmDelete()
+
+        #expect(f.settings.settings.globalBindingOverrides[Gesture(.left)] == nil)
+        #expect(f.settings.settings.appProfile(forBundleIdentifier: "com.example.app")?.bindingOverrides.isEmpty == true)
+        #expect(f.settings.settings.bundledProfileHasChanges(vsCodeBase()) == false)
+        #expect(f.model.rows.isEmpty)
+    }
+
+    private func vsCodeBase() -> BundledProfileBase {
+        BundledProfileBase(ActionProfile(
+            bundleIdentifier: "com.microsoft.VSCode",
+            source: "com.microsoft.VSCode.json",
+            bindings: ActionBindings([Gesture(.up, .left): .builtIn(.undo)])
+        ))
     }
 
     @Test("the deletion message pluralizes the gesture count")
@@ -274,5 +317,30 @@ struct UserShortcutsSettingsModelTests {
         )
         #expect(message.contains("3 Gesten"))
         #expect(message.contains("werden diese Belegungen"))
+    }
+
+    @Test("addDraft returns the stored shortcut")
+    func addDraftReturnsStoredShortcut() {
+        let f = makeFixture()
+        f.model.draftTitle = "Neu laden"
+        f.model.toggleRecording(for: .draft)
+        f.fake.send(.key(character: "r", modifiers: [.command, .shift]))
+        let added = f.model.addDraft()
+        #expect(added?.id == "s1")
+        #expect(added?.title == "Neu laden")
+        #expect(f.settings.userShortcuts.map(\.id) == ["s1"])
+    }
+
+    @Test("a shortcut added from the action menu is bound to its gesture")
+    func menuFlowBindsNewShortcutToGesture() throws {
+        let f = makeFixture()
+        f.model.draftTitle = "Neu laden"
+        f.model.toggleRecording(for: .draft)
+        f.fake.send(.key(character: "r", modifiers: [.command, .shift]))
+        let added = try #require(f.model.addDraft())
+
+        let list = GlobalBindingsSettingsModel(settings: f.settings, defaults: .globalDefaults, capture: GestureCaptureController())
+        list.setAction(.userShortcut(id: added.id), for: Gesture(.up, .down, .up))
+        #expect(f.settings.settings.globalReference(for: Gesture(.up, .down, .up), defaults: .globalDefaults) == .userShortcut(id: "s1"))
     }
 }
