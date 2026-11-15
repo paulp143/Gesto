@@ -332,4 +332,72 @@ struct GestureFeedbackHintTests {
         #expect(surface.calls == [.hideTrail, .setHUDText("→", hints: [])])
         #expect(recorder.queried.count == 1)
     }
+
+    // MARK: Persistent text (issue #77)
+
+    private func makePersistentController() -> (GestureFeedbackController, RecordingFeedbackSurface, ManualOneShotTimer) {
+        let surface = RecordingFeedbackSurface()
+        let timer = ManualOneShotTimer()
+        return (GestureFeedbackController(surface: surface, timer: timer), surface, timer)
+    }
+
+
+    @Test func persistentTextShowsWithoutTimer() {
+        let (controller, surface, timer) = makePersistentController()
+        controller.showPersistentText("Zum Beenden bestätigen: ↑↓↑→")
+        #expect(timer.pendingDelay == nil)
+        #expect(surface.calls == [.setHUDText("Zum Beenden bestätigen: ↑↓↑→")])
+    }
+
+    @Test func persistentTextEndsLingerOfQuitStroke() {
+        let (controller, surface, timer) = makePersistentController()
+        controller.present(update(isFirst: true, point: point(20), direction: .right))
+        controller.present(.end(.recognized(Gesture(.right))))
+        #expect(timer.pendingDelay != nil)
+        controller.showPersistentText("prompt")
+        #expect(timer.pendingDelay == nil)
+        timer.fire()
+        #expect(!surface.calls.contains(.hideHUD))
+        #expect(surface.calls.last == .setHUDText("prompt"))
+    }
+
+    @Test func hidePersistentHidesWhenIdle() {
+        let (controller, surface, _) = makePersistentController()
+        controller.showPersistentText("prompt")
+        controller.hidePersistentText()
+        #expect(surface.calls == [.setHUDText("prompt"), .hideHUD])
+    }
+
+    @Test func hidePersistentKeepsLingerOfFinishedStroke() {
+        let (controller, surface, timer) = makePersistentController()
+        controller.showPersistentText("prompt")
+        controller.present(update(isFirst: true, point: point(20), direction: .right))
+        controller.present(.end(.recognized(Gesture(.right))))
+        controller.hidePersistentText()
+        #expect(!surface.calls.contains(.hideHUD))
+        timer.fire()
+        #expect(surface.calls.last == .hideHUD)
+    }
+
+    @Test func strokeDrawsOverPersistentText() {
+        let (controller, surface, _) = makePersistentController()
+        controller.showPersistentText("prompt")
+        controller.present(update(isFirst: true, point: point(20), direction: .right))
+        #expect(surface.calls.contains(.setHUDText("→")))
+    }
+
+    @Test func hideWithoutShowIsNoOp() {
+        let (controller, surface, _) = makePersistentController()
+        controller.hidePersistentText()
+        #expect(surface.calls.isEmpty)
+    }
+
+    @Test func discardedStrokeDuringPersistentHidesOnce() {
+        let (controller, surface, _) = makePersistentController()
+        controller.showPersistentText("prompt")
+        controller.present(update(isFirst: true, point: point(20), direction: .right))
+        controller.present(.end(.discarded))
+        controller.hidePersistentText()
+        #expect(surface.calls.filter { $0 == .hideHUD }.count == 1)
+    }
 }
