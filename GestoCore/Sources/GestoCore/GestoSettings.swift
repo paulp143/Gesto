@@ -59,6 +59,11 @@ public struct GestoSettings: Codable, Sendable, Equatable {
     /// repeated bundle identifier (case-insensitive) the first wins.
     public var appProfiles: [StoredAppProfile]
 
+    /// Confirmation of "quit app" (issue #77). Default: on with ↑↓↑→. Stored as an object
+    /// {"enabled": Bool, "gesture": [direction raw values]}; a missing, `null` or non-object value
+    /// takes the default, inside the object each invalid field takes its default.
+    public var quitConfirmation: QuitConfirmation
+
     public init(
         gesturesEnabled: Bool = true,
         disabledActions: Set<GestureAction> = [],
@@ -67,7 +72,8 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         showsHelpBarOnActivation: Bool = true,
         globalBindingOverrides: [Gesture: BindingOverride] = [:],
         userShortcuts: [UserShortcut] = [],
-        appProfiles: [StoredAppProfile] = []
+        appProfiles: [StoredAppProfile] = [],
+        quitConfirmation: QuitConfirmation = .default
     ) {
         self.gesturesEnabled = gesturesEnabled
         self.disabledActions = disabledActions
@@ -77,6 +83,7 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         self.globalBindingOverrides = globalBindingOverrides.filter { !$0.key.isEmpty }
         self.userShortcuts = Self.uniqueByID(userShortcuts)
         self.appProfiles = Self.uniqueByBundleIdentifier(appProfiles)
+        self.quitConfirmation = quitConfirmation
     }
 
     /// Keeps the first profile per bundle identifier (case-insensitive).
@@ -140,6 +147,7 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         case globalBindingOverrides
         case userShortcuts
         case appProfiles
+        case quitConfirmation
     }
 
     public init(from decoder: any Decoder) throws {
@@ -191,6 +199,12 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         } else {
             appProfiles = defaults.appProfiles
         }
+        // A missing or `null` value takes the default; inside the object each invalid field takes its default.
+        if let stored = try? container.decodeIfPresent(LossyQuitConfirmation.self, forKey: .quitConfirmation) {
+            quitConfirmation = stored.value
+        } else {
+            quitConfirmation = defaults.quitConfirmation
+        }
 
         // Legacy field (issue #25), folded into `globalBindingOverrides` on decode and never written again (issue #72).
         if let entries = try? container.decodeIfPresent([String: LossyGesture].self, forKey: .systemFunctionGestures) {
@@ -224,6 +238,7 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         try container.encode(BindingOverrideCoding.encodedEntries(globalBindingOverrides), forKey: .globalBindingOverrides)
         try container.encode(userShortcuts.map(EncodedUserShortcut.init), forKey: .userShortcuts)
         try container.encode(appProfiles.map(EncodedStoredAppProfile.init), forKey: .appProfiles)
+        try container.encode(EncodedQuitConfirmation(quitConfirmation), forKey: .quitConfirmation)
     }
 
     /// Decodes stored data. `nil`, invalid JSON or a non-object top level give `.default`. Never throws.
