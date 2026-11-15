@@ -50,6 +50,55 @@ struct ShortcutRecorderTests {
         #expect(ShortcutRecorder.evaluate(character: "ü", modifiers: []) == .rejected(.unsupportedKey))
     }
 
+    @Test("Accepts navigation keys without modifiers", arguments: [
+        SpecialKey.leftArrow, .rightArrow, .upArrow, .downArrow, .escape, .pageUp, .pageDown, .home, .end,
+    ])
+    func acceptsSpecialKeyWithoutModifiers(key: SpecialKey) {
+        let keys = KeyCombination(special: key, modifiers: [])!
+        #expect(ShortcutRecorder.evaluate(special: key, modifiers: []) == .accepted(keys))
+    }
+
+    @Test("Accepts command-Tab and command-Space, which are not reserved")
+    func acceptsCommandTabAndCommandSpace() {
+        let tab = KeyCombination(special: .tab, modifiers: [.command])!
+        let space = KeyCombination(special: .space, modifiers: [.command])!
+        #expect(ShortcutRecorder.evaluate(special: .tab, modifiers: [.command]) == .accepted(tab))
+        #expect(ShortcutRecorder.evaluate(special: .space, modifiers: [.command]) == .accepted(space))
+    }
+
+    @Test("Accepts control-Space and control-Tab")
+    func acceptsControlSpaceAndControlTab() {
+        let tab = KeyCombination(special: .tab, modifiers: [.control])!
+        let space = KeyCombination(special: .space, modifiers: [.control])!
+        #expect(ShortcutRecorder.evaluate(special: .tab, modifiers: [.control]) == .accepted(tab))
+        #expect(ShortcutRecorder.evaluate(special: .space, modifiers: [.control]) == .accepted(space))
+    }
+
+    @Test("Rejects Space and Tab without command or control")
+    func rejectsUnmodifiedSpaceAndTab() {
+        for key in [SpecialKey.space, .tab] {
+            for modifiers: ShortcutModifiers in [[], [.shift], [.option]] {
+                #expect(ShortcutRecorder.evaluate(special: key, modifiers: modifiers) == .rejected(.missingCommandOrControl))
+            }
+        }
+    }
+
+    @Test("Accepts shift-arrow and option-Escape")
+    func acceptsShiftArrowAndOptionEscape() {
+        let arrow = KeyCombination(special: .downArrow, modifiers: [.shift])!
+        let escape = KeyCombination(special: .escape, modifiers: [.option])!
+        #expect(ShortcutRecorder.evaluate(special: .downArrow, modifiers: [.shift]) == .accepted(arrow))
+        #expect(ShortcutRecorder.evaluate(special: .escape, modifiers: [.option]) == .accepted(escape))
+    }
+
+    @Test("Reserved list stays unchanged and holds no special keys")
+    func reservedListUnchangedBySpecialKeys() {
+        #expect(SystemShortcuts.reserved.count == 10)
+        #expect(SystemShortcuts.reserved.allSatisfy { keys in
+            if case .character = keys.key { true } else { false }
+        })
+    }
+
     @Test("Rejects every reserved combination")
     func rejectsEveryReservedCombination() {
         for keys in SystemShortcuts.reserved {

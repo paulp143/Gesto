@@ -2,8 +2,8 @@ import Foundation
 
 /// Why a pressed combination cannot become a user shortcut (issue #75).
 public enum ShortcutRejection: Hashable, Sendable {
-    /// No printable key, or a key outside `KeyCombination.supportedKeys` (arrows, Tab, Esc,
-    /// Space, keypad, F-keys, umlauts). Special keys come with issue #76.
+    /// No printable key, or a key outside `KeyCombination.supportedKeys` (keypad, F-keys, Return,
+    /// Delete, umlauts). Special keys of issue #76 arrive through `evaluate(special:modifiers:)`.
     case unsupportedKey
     /// Neither ⌘ nor ⌃ is held.
     case missingCommandOrControl
@@ -42,10 +42,23 @@ public enum ShortcutRecorder {
         }
         return .accepted(keys)
     }
+
+    /// A special key (issue #76). Checks in this order:
+    /// 1. Space and Tab need ⌘ or ⌃, else `.missingCommandOrControl`
+    /// 2. not reserved by `SystemShortcuts`, else `.reservedBySystem`
+    public static func evaluate(special: SpecialKey, modifiers: ShortcutModifiers) -> ShortcutRecordingResult {
+        guard let keys = KeyCombination(special: special, modifiers: modifiers) else {
+            return .rejected(.missingCommandOrControl)
+        }
+        if SystemShortcuts.isReserved(keys) {
+            return .rejected(.reservedBySystem(keys))
+        }
+        return .accepted(keys)
+    }
 }
 
-/// macOS system shortcuts the recorder refuses. Only combinations `KeyCombination` can express:
-/// ⌘Tab, ⌘Space, ⌃Space and ⌥⌘Esc have no supported key and are refused as `.unsupportedKey`.
+/// macOS system shortcuts the recorder refuses. Only combinations `KeyCombination` can express.
+/// ⌘Tab and ⌘Space are allowed (issue #76).
 public enum SystemShortcuts {
     /// Exact matches (key and full modifier set).
     public static let reserved: Set<KeyCombination> = [
