@@ -222,4 +222,67 @@ struct GesturesSettingsPaneTests {
         let model = makeQuitModel(settings: settings)
         #expect(layOutGlobalSection(settings: settings, model: model).height > 0)
     }
+
+    @Test("endInteractions cancels recordings and releases capture")
+    func endInteractionsCancelsRecordingsAndReleasesCapture() {
+        let source = FakeGestureCaptureSource()
+        let capture = GestureCaptureController()
+        capture.attach(source)
+        let settings = makeSettings()
+        let globalBindings = GlobalBindingsSettingsModel(settings: settings, defaults: .globalDefaults, capture: capture)
+        globalBindings.toggleRecording(for: .newBinding)
+        #expect(globalBindings.isRecording)
+        #expect(source.isCapturing)
+
+        let fakeDriver = FakeShortcutKeyDriver()
+        let userShortcuts = UserShortcutsSettingsModel(
+            settings: settings,
+            bundledBundleIdentifiers: [],
+            driver: fakeDriver.driver
+        )
+        userShortcuts.toggleRecording(for: .draft)
+        #expect(userShortcuts.isRecording)
+        #expect(fakeDriver.isInstalled)
+
+        GesturesSettingsPane.endInteractions(globalBindings: globalBindings, userShortcuts: userShortcuts)
+
+        #expect(!globalBindings.isRecording)
+        #expect(!userShortcuts.isRecording)
+        #expect(source.cancelCount == 1)
+        #expect(!source.isCapturing)
+        #expect(!fakeDriver.isInstalled)
+    }
+
+    @Test("endInteractions cancels pending dialogs")
+    func endInteractionsCancelsPendingDialogs() {
+        let capture = GestureCaptureController()
+        let settings = makeSettings()
+        let globalBindings = GlobalBindingsSettingsModel(settings: settings, defaults: .globalDefaults, capture: capture)
+        globalBindings.setAction(.builtIn(.forward), for: Gesture(.left))
+        #expect(globalBindings.pendingDuplicate != nil)
+
+        let fakeDriver = FakeShortcutKeyDriver()
+        var counter = 0
+        let userShortcuts = UserShortcutsSettingsModel(
+            settings: settings,
+            bundledBundleIdentifiers: [],
+            driver: fakeDriver.driver,
+            makeID: {
+                counter += 1
+                return "s\(counter)"
+            }
+        )
+        userShortcuts.draftTitle = "Neu laden"
+        userShortcuts.toggleRecording(for: .draft)
+        fakeDriver.send(.key(character: "r", modifiers: [.command, .shift]))
+        userShortcuts.addDraft()
+        settings.setGlobalBinding(.userShortcut(id: "s1"), for: Gesture(.left), defaults: .globalDefaults)
+        userShortcuts.requestDelete(id: "s1")
+        #expect(userShortcuts.pendingDeletion != nil)
+
+        GesturesSettingsPane.endInteractions(globalBindings: globalBindings, userShortcuts: userShortcuts)
+
+        #expect(globalBindings.pendingDuplicate == nil)
+        #expect(userShortcuts.pendingDeletion == nil)
+    }
 }
