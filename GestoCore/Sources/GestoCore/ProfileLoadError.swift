@@ -67,7 +67,7 @@ public struct ProfileLoadError: Error, Sendable, Equatable, CustomStringConverti
             case .missingTitle:
                 "a shortcut needs a non-empty title"
             case .unsupportedKey(let key):
-                "key \"\(key)\" is not supported; use one lowercase character of a-z, 0-9 or \(KeyCombination.supportedKeys.dropFirst(36))"
+                "key \"\(key)\" is not supported; use one lowercase character of a-z, 0-9 or \(KeyCombination.supportedKeys.dropFirst(36)), or one of \(SpecialKey.allCases.map(\.rawValue).joined(separator: ", "))"
             case .unknownModifier(let name):
                 "unknown modifier \"\(name)\" (known: \(ShortcutModifiers.knownNames.joined(separator: ", ")))"
             case .missingCommandModifier:

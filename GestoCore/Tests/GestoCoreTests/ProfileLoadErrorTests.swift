@@ -22,7 +22,7 @@ struct ProfileLoadErrorTests {
         (.unknownAction("undoo"), "unknown action \"undoo\" (known: back, forward, undo, redo, closeWindow, openSettings, openAppMenu)"),
         (.unexpectedTitle, "title is only allowed together with shortcut"),
         (.missingTitle, "a shortcut needs a non-empty title"),
-        (.unsupportedKey("F5"), "key \"F5\" is not supported; use one lowercase character of a-z, 0-9 or -=[]\\;',./`"),
+        (.unsupportedKey("F5"), "key \"F5\" is not supported; use one lowercase character of a-z, 0-9 or -=[]\\;',./`, or one of leftArrow, rightArrow, upArrow, downArrow, tab, space, escape, pageUp, pageDown, home, end"),
         (.unknownModifier("cmd"), "unknown modifier \"cmd\" (known: command, shift, option, control)"),
         (.missingCommandModifier, "shortcut needs command or control"),
         (.duplicateGesture(gesture: Gesture(.down), firstEntryIndex: 0), "gesture ↓ is already bound by bindings[0]"),
