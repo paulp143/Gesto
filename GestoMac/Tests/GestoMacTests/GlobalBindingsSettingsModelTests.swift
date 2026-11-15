@@ -14,7 +14,11 @@ struct GlobalBindingsSettingsModelTests {
         let model: GlobalBindingsSettingsModel
     }
 
-    private func makeFixture(canCapture: Bool = true, userShortcuts: [UserShortcut] = []) -> Fixture {
+    private func makeFixture(
+        canCapture: Bool = true,
+        userShortcuts: [UserShortcut] = [],
+        appPicker: FakeApplicationPicker = FakeApplicationPicker()
+    ) -> Fixture {
         let storage = InMemorySettingsStorage()
         let store = SettingsStore(storage: storage)
         if !userShortcuts.isEmpty {
@@ -25,7 +29,12 @@ struct GlobalBindingsSettingsModelTests {
         source.canCapture = canCapture
         let controller = GestureCaptureController()
         controller.attach(source)
-        let model = GlobalBindingsSettingsModel(settings: settings, defaults: .globalDefaults, capture: controller)
+        let model = GlobalBindingsSettingsModel(
+            settings: settings,
+            defaults: .globalDefaults,
+            capture: controller,
+            appPicker: appPicker
+        )
         return Fixture(storage: storage, settings: settings, source: source, controller: controller, model: model)
     }
 
@@ -376,6 +385,69 @@ struct GlobalBindingsSettingsModelTests {
         f.model.cancelDuplicate()
         #expect(f.model.pendingDuplicate == nil)
         #expect(f.settings.globalBindingOverrides[gNew] == nil)
+    }
+
+    // MARK: - Activate App
+
+    @Test func pickAppBindsActivateApp() {
+        let safari = LauncherApp(bundleIdentifier: "com.apple.Safari", name: "Safari")!
+        let picker = FakeApplicationPicker(result: .picked(safari))
+        let f = makeFixture(appPicker: picker)
+        let gesture = Gesture(.left)
+        f.model.pickAppToActivate(for: gesture)
+        #expect(picker.requests == 1)
+        #expect(f.settings.globalBindingOverrides[gesture] == .bound(.activateApp(safari)))
+        #expect(f.model.rows.first { $0.gesture == gesture }?.actionTitle == "App aktivieren: Safari")
+    }
+
+    @Test func pickAppCancelledChangesNothing() {
+        let picker = FakeApplicationPicker(result: .cancelled)
+        let f = makeFixture(appPicker: picker)
+        f.model.pickAppToActivate(for: Gesture(.left))
+        #expect(f.settings.globalBindingOverrides.isEmpty)
+        #expect(f.model.hint == nil)
+    }
+
+    @Test func pickAppInvalidShowsHint() {
+        let picker = FakeApplicationPicker(result: .invalid)
+        let f = makeFixture(appPicker: picker)
+        let gesture = Gesture(.left)
+        f.model.pickAppToActivate(for: gesture)
+        #expect(f.settings.globalBindingOverrides.isEmpty)
+        #expect(f.model.hint == .init(
+            target: .row(gesture),
+            text: AppMenuSettingsModel.invalidAppMessage,
+            isError: true
+        ))
+    }
+
+    @Test func pickFinderOnDefaultRowKeepsNoOverride() {
+        let picker = FakeApplicationPicker(result: .picked(.finder))
+        let f = makeFixture(appPicker: picker)
+        let gesture = Gesture(.left, .right, .up)
+        f.model.pickAppToActivate(for: gesture)
+        #expect(f.settings.globalBindingOverrides[gesture] == nil)
+    }
+
+    @Test func pickSameAppOnSecondGestureAsksDuplicate() {
+        let safari = LauncherApp(bundleIdentifier: "com.apple.Safari", name: "Safari")!
+        let picker = FakeApplicationPicker(result: .picked(safari))
+        let f = makeFixture(appPicker: picker)
+        f.model.pickAppToActivate(for: Gesture(.left))
+        f.model.pickAppToActivate(for: Gesture(.right))
+        #expect(f.model.pendingDuplicate?.reference == .activateApp(safari))
+        #expect(f.model.pendingDuplicate?.otherGestures == [Gesture(.left)])
+    }
+
+    @Test func pickAppIgnoredWhileRecording() {
+        let safari = LauncherApp(bundleIdentifier: "com.apple.Safari", name: "Safari")!
+        let picker = FakeApplicationPicker(result: .picked(safari))
+        let f = makeFixture(appPicker: picker)
+        f.model.toggleRecording()
+        f.model.pickAppToActivate(for: Gesture(.left))
+        #expect(picker.requests == 0)
+        #expect(f.settings.globalBindingOverrides.isEmpty)
+        f.model.cancelRecording()
     }
 }
 
