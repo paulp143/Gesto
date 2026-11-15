@@ -26,13 +26,13 @@ struct ProfileCatalogTests {
         #expect(bindings.action(for: Gesture(.up, .left)) == .builtIn(.redo))
         #expect(bindings.action(for: Gesture(.left)) == .builtIn(.back))
         #expect(bindings.action(for: Gesture(.down)) == .builtIn(.undo))
-        #expect(bindings.actions.count == 10)
+        #expect(bindings.actions.count == ActionMap.globalDefaults.allReferences.count + 1)
     }
 
     @Test func matchesCaseInsensitively() throws {
         let result = ProfileCatalog.load([try file("valid_full.json")], global: .globalDefaults)
         #expect(result.catalog.profile(forBundleIdentifier: "COM.EXAMPLE.EDITOR")?.source == "valid_full.json")
-        #expect(result.catalog.bindings(forBundleIdentifier: "COM.EXAMPLE.EDITOR").actions.count == 10)
+        #expect(result.catalog.bindings(forBundleIdentifier: "COM.EXAMPLE.EDITOR").actions.count == ActionMap.globalDefaults.allReferences.count + 1)
     }
 
     @Test func unknownIdentifierFallsBackToGlobal() throws {
@@ -134,8 +134,8 @@ struct ProfileCatalogTests {
 
     @Test func aProfileStillOverridesASystemGestureWithTheSameKey() throws {
         let result = ProfileCatalog.load([try file("valid_full.json")], global: .globalDefaults)
-        // valid_full.json binds ↓↑ to a custom shortcut.
-        let global = ActionBindings.global(defaults: .globalDefaults, systemFunctions: [.missionControl: Gesture(.down, .up)])
+        // valid_full.json binds ↓↑ to a custom shortcut; overriding ↓↑ in global system bindings is replaced by the profile.
+        let global = ActionBindings(ActionMap([Gesture(.left): .back])).overlaid(with: ActionBindings([Gesture(.down, .up): .system(.missionControl)]))
         let replaced = result.catalog.replacingGlobal(global)
         #expect(replaced.bindings(forBundleIdentifier: nil).action(for: Gesture(.down, .up)) == .system(.missionControl))
         if case .custom? = replaced.bindings(forBundleIdentifier: editor).action(for: Gesture(.down, .up)) {

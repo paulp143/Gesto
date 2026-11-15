@@ -9,9 +9,13 @@ public struct ActionBindings: Sendable, Equatable {
         self.actions = actions.filter { !$0.key.isEmpty }
     }
 
-    /// Wraps every binding of `map` as `.builtIn`.
+    /// Wraps `map.systemBindings` as `.system` and `map.bindings` as `.builtIn`.
     public init(_ map: ActionMap) {
-        self.actions = map.bindings.mapValues { .builtIn($0) }
+        var combined = map.systemBindings.mapValues { BoundAction.system($0) }
+        for (gesture, action) in map.bindings {
+            combined[gesture] = .builtIn(action)
+        }
+        self.actions = combined
     }
 
     /// Bound action or `nil`. One dictionary lookup, never throws.

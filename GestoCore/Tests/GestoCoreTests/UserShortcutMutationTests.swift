@@ -186,7 +186,7 @@ struct UserShortcutMutationTests {
     func removeDropsAddedGlobalGesture() {
         var settings = GestoSettings()
         settings.addUserShortcut(title: "Kürzel 1", keys: keysR, id: "s1")
-        let addedGesture = Gesture(.down, .left, .up)
+        let addedGesture = Gesture(.right, .down, .right)
         settings.setGlobalBinding(.userShortcut(id: "s1"), for: addedGesture, defaults: .globalDefaults)
 
         let success = settings.removeUserShortcut(id: "s1")

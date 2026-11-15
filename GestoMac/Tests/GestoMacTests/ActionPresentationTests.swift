@@ -12,6 +12,24 @@ struct ActionPresentationTests {
         (GestureAction.openSettings, "Einstellungen öffnen"),
         (GestureAction.quitApp, "App beenden"),
         (GestureAction.openAppMenu, "App-Menü öffnen"),
+        (GestureAction.newWindow, "Neues Fenster"),
+        (GestureAction.save, "Speichern"),
+        (GestureAction.saveAs, "Speichern unter"),
+        (GestureAction.newFolder, "Neuer Ordner"),
+        (GestureAction.rename, "Umbenennen"),
+        (GestureAction.openFinder, "Finder öffnen"),
+        (GestureAction.selectAll, "Alles auswählen"),
+        (GestureAction.copy, "Kopieren"),
+        (GestureAction.paste, "Einfügen"),
+        (GestureAction.cut, "Ausschneiden"),
+        (GestureAction.italic, "Kursiv"),
+        (GestureAction.toggleSidebar, "Seitenleiste ein/aus"),
+        (GestureAction.openHelp, "Hilfe-Fenster"),
+        (GestureAction.spotlight, "Spotlight"),
+        (GestureAction.find, "Suche in der App"),
+        (GestureAction.switchApp, "App wechseln"),
+        (GestureAction.screenshot, "Screenshot"),
+        (GestureAction.openGestoSettings, "Gesto-Einstellungen öffnen"),
     ])
     func germanTitles(_ action: GestureAction, _ title: String) {
         #expect(ActionPresentation.title(for: action) == title)
@@ -38,6 +56,7 @@ struct ActionPresentationTests {
         (SystemFunction.brightnessUp, "Helligkeit erhöhen"),
         (SystemFunction.brightnessDown, "Helligkeit verringern"),
         (SystemFunction.missionControl, "Mission Control"),
+        (SystemFunction.playPause, "Play/Pause"),
     ])
     func systemFunctionTitles(_ function: SystemFunction, _ title: String) {
         #expect(ActionPresentation.title(for: function) == title)

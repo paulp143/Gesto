@@ -267,26 +267,43 @@ struct GestoSettingsTests {
 
     @Test("legacy system function gestures fold into global binding overrides")
     func legacySystemFunctionGesturesFoldIntoOverrides() {
-        let json = #"{"systemFunctionGestures":{"volumeUp":["down","left"]}}"#
+        let json = #"{"systemFunctionGestures":{"volumeUp":["up"]}}"#
         let settings = GestoSettings.decoded(from: Data(json.utf8))
-        let gesture = Gesture(.down, .left)
+        let gesture = Gesture(.up)
         #expect(settings.globalBindingOverrides[gesture] == .bound(.system(.volumeUp)))
     }
 
     @Test("legacy system function gesture matching default action is ignored")
     func legacySystemFunctionMatchingDefaultIsIgnored() {
-        // .left is default gesture for .back
-        let json = #"{"systemFunctionGestures":{"volumeUp":["left"]}}"#
+        // .left is default gesture for .back; .down .left is default gesture for .newFolder
+        let json = #"{"systemFunctionGestures":{"volumeUp":["left"],"volumeDown":["down","left"]}}"#
         let settings = GestoSettings.decoded(from: Data(json.utf8))
         #expect(settings.globalBindingOverrides[Gesture(.left)] == nil)
+        #expect(settings.globalBindingOverrides[Gesture(.down, .left)] == nil)
+    }
+
+    @Test("legacy system function gesture matching its own default is not duplicated as override")
+    func legacySystemFunctionMatchingOwnDefaultIsIgnored() {
+        // up, right, down, left is default for volumeUp
+        let json = #"{"systemFunctionGestures":{"volumeUp":["up","right","down","left"]}}"#
+        let settings = GestoSettings.decoded(from: Data(json.utf8))
+        #expect(settings.globalBindingOverrides.isEmpty)
+    }
+
+    @Test("legacy system function gesture on another system function default is ignored")
+    func legacySystemFunctionOnOtherSystemDefaultIsIgnored() {
+        // left, down, up is default for playPause; legacy system entries never replace defaults
+        let json = #"{"systemFunctionGestures":{"volumeUp":["left","down","up"]}}"#
+        let settings = GestoSettings.decoded(from: Data(json.utf8))
+        #expect(settings.globalBindingOverrides[Gesture(.left, .down, .up)] == nil)
     }
 
     @Test("legacy conflict on same gesture: first in allCases wins")
     func legacyConflictFirstInAllCasesWins() {
         // volumeUp comes before volumeDown in SystemFunction.allCases
-        let json = #"{"systemFunctionGestures":{"volumeDown":["down","left"],"volumeUp":["down","left"]}}"#
+        let json = #"{"systemFunctionGestures":{"volumeDown":["up"],"volumeUp":["up"]}}"#
         let settings = GestoSettings.decoded(from: Data(json.utf8))
-        let gesture = Gesture(.down, .left)
+        let gesture = Gesture(.up)
         #expect(settings.globalBindingOverrides[gesture] == .bound(.system(.volumeUp)))
     }
 
@@ -322,7 +339,7 @@ struct GestoSettingsTests {
         #"{"volumeUp":[1,2]}"#,
         #"{"volumeUp":["up","down","up","down","up","down","up","down","up"]}"#,
         #"{"volumeUp":null}"#,
-        #"{"playPause":["up"]}"#,
+        #"{"mediaNext":["up"]}"#,
     ])
     func invalidLegacySystemFunctionGesturesAreIgnored(entries: String) {
         let json = #"{"systemFunctionGestures":\#(entries)}"#

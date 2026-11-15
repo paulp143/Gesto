@@ -71,7 +71,7 @@ struct QuitConfirmationTests {
 
     @Test func setGestureRejectsMovedQuitGesture() {
         var settings = GestoSettings()
-        let moved = Gesture(.down, .up, .down)
+        let moved = Gesture(.up, .down, .left, .right)
         let movedValue = settings.moveGlobalBinding(from: quitGesture, to: moved, defaults: .globalDefaults)
         #expect(movedValue)
         let resultValue = settings.setQuitConfirmationGesture(moved, defaults: .globalDefaults)
