@@ -4,6 +4,7 @@ import SwiftUI
 struct GlobalBindingsSection: View {
     let model: GlobalBindingsSettingsModel
     @Bindable var settings: SettingsModel
+    @Environment(\.isSettingsPaneActive) private var isPaneActive
     @State private var showingResetAllConfirmation = false
 
     var body: some View {
@@ -45,6 +46,11 @@ struct GlobalBindingsSection: View {
             }
         }
         .bindingDuplicateConfirmation(model: model, userShortcuts: settings.userShortcuts)
+        .onChange(of: isPaneActive) { _, active in
+            if !active {
+                showingResetAllConfirmation = false
+            }
+        }
     }
 }
 

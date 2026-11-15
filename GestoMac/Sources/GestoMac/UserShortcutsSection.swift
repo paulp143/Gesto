@@ -5,6 +5,7 @@ import SwiftUI
 /// Layout only; state lives in `UserShortcutsSettingsModel`. No animation, no timers.
 struct UserShortcutsSection: View {
     let model: UserShortcutsSettingsModel
+    @Environment(\.isSettingsPaneActive) private var isPaneActive
     @FocusState private var isDraftFocused: Bool
 
     var body: some View {
@@ -42,6 +43,11 @@ struct UserShortcutsSection: View {
             }
         } message: { pending in
             Text(UserShortcutsSettingsModel.deletionMessage(pending))
+        }
+        .onChange(of: isPaneActive) { _, active in
+            if !active {
+                isDraftFocused = false
+            }
         }
     }
 
@@ -93,6 +99,7 @@ struct UserShortcutsSection: View {
 private struct UserShortcutRowView: View {
     let row: UserShortcutsSettingsModel.Row
     let model: UserShortcutsSettingsModel
+    @Environment(\.isSettingsPaneActive) private var isPaneActive
     @State private var title: String
     @FocusState private var isFocused: Bool
 
@@ -137,6 +144,11 @@ private struct UserShortcutRowView: View {
                 model.cancelRecording()
             } else {
                 commitTitle()
+            }
+        }
+        .onChange(of: isPaneActive) { _, active in
+            if !active {
+                isFocused = false
             }
         }
         .onChange(of: row.title) { _, newValue in
