@@ -51,11 +51,26 @@ final class MacShortcutActionPerformer: GestureActionPerformer {
     }
 
     private static func post(_ shortcut: ActionShortcut) {
-        let keyCode = KeyboardLayoutResolver.keyCode(
-            for: shortcut,
-            in: KeyboardLayoutResolver.currentLayouts(),
-            keyboardType: KeyboardLayoutResolver.currentKeyboardType
+        post(
+            shortcut,
+            layouts: KeyboardLayoutResolver.currentLayouts(),
+            keyboardType: KeyboardLayoutResolver.currentKeyboardType,
+            send: CGEventBridge.postKeystroke(keyCode:flags:)
         )
-        CGEventBridge.postKeystroke(keyCode: keyCode, flags: shortcut.modifiers)
+    }
+
+    /// Resolves `shortcut` on `layouts` and hands the key code and modifiers to `send`.
+    /// `post(_:)` reads the current layouts anew for every keystroke, so switching the keyboard
+    /// layout applies to the next gesture without restarting Gesto (issue #43).
+    static func post(
+        _ shortcut: ActionShortcut,
+        layouts: [CFData],
+        keyboardType: UInt32,
+        send: (CGKeyCode, CGEventFlags) -> Void
+    ) {
+        send(
+            KeyboardLayoutResolver.keyCode(for: shortcut, in: layouts, keyboardType: keyboardType),
+            shortcut.modifiers
+        )
     }
 }
