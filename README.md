@@ -219,6 +219,24 @@ No setup is needed: all three are Finder's default shortcuts. The gestures act o
 - **↓← – Stop Loading** (`Esc`) — while off, ↓← sends the global „Neuer Ordner“ (`⇧⌘N`), which opens a private window in Brave.
 - **→↓←↑ – Brave Settings** (`⌘,`) — while off, →↓←↑ opens Gesto settings.
 
+### Claude (local profile)
+
+Gesto ships no profile for Claude Desktop (`com.anthropic.claudefordesktop`). You create it yourself in the settings, so it stays on your Mac and needs no file:
+
+1. In the **Gesten** tab, section **Eigene Tastenkürzel**, record ⌘N twice: once named `New Chat`, once named `New Code Session`. Two shortcuts with the same keys are allowed; the names are what the HUD and help bar show.
+2. In the **Apps** tab, click **App hinzufügen …** and choose `Claude.app`.
+3. Click **Geste hinzufügen**, draw →↑ and choose **New Chat** under **Eigene Kürzel** in the action picker.
+4. Click **Geste hinzufügen** again, draw →↓ and choose **New Code Session**.
+
+| Gesture | HUD title | Shortcut | Claude Desktop menu item |
+|---|---|---|---|
+| →↑ | New Chat | ⌘N | New Chat |
+| →↓ | New Code Session | ⌘N | New Session (in Code mode) |
+
+- Claude Desktop names its ⌘N item after the current mode: New Chat, New Task or New Session. Both gestures send ⌘N, so →↓ starts a new chat while Claude is in chat mode and a new code session while it is in Code mode.
+- Neither gesture replaces a global gesture; all global gestures keep working in Claude.
+- New Project and voice mode are not included, because Claude Desktop has no keyboard shortcut for them.
+
 ### Changing the bundled profiles
 
 Bundled profiles (VS Code, Finder, Brave) can be customized or turned off in the **Apps** tab of the settings:
