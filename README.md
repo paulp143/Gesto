@@ -99,7 +99,7 @@ Default bindings (`ActionMap.globalDefaults`) and the shortcuts GestoMac sends t
 
 **Side effects of ← and →:** they send ⌘[ and ⌘] to the frontmost app, also where these shortcuts edit instead of navigating: in Xcode and many other text editors they indent or outdent the current line. A slightly sloppy right or left drag is enough to trigger them. Undo (↑←) reverts it. Both can be switched off individually in the settings ("Vorwärts" and "Zurück"), and profiles can override them (VS Code does).
 
-Shortcuts are resolved for the current keyboard layout, so ⌘Z hits the Z key on German (QWERTZ) keyboards too. Back tries "[" first and then "ö", Forward tries "]" first and then "ä", because Finder and Safari use ⌘Ö and ⌘Ä on German keyboards. If a layout can type none of the candidates, the US key position is used.
+Shortcuts are resolved for the current keyboard layout each time a gesture fires, so switching layouts takes effect with the next gesture, without restarting Gesto. US and German are supported and covered by tests for every built-in action: ⌘Z hits the Z key on German (QWERTZ) keyboards too; Back tries "[" first and then "ö", Forward tries "]" first and then "ä", because Finder and Safari use ⌘Ö and ⌘Ä on German keyboards; Help tries "ß" first and then "/". These characters are fixed in Gesto; it does not read the target app's menus. If a layout can type none of the candidates (e.g. Back and Forward on French), the US key position is used.
 
 Gesto sends ⌘W without its own confirmation and relies on the target app to ask before discarding unsaved work (e.g. the save sheet). Apps without such a prompt, like most browsers, close the tab or window immediately.
 
