@@ -50,6 +50,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let launcherIcons = LauncherIconCache()
     /// Records the gesture of a system function for the settings (issue #25). Attached to the tap at launch.
     private let gestureCapture = GestureCaptureController()
+    /// Onboarding tutorial (issues #96–#100). Its window and model exist only while it is open.
+    private lazy var tutorial = TutorialController(
+        factory: AppKitTutorialWindowFactory(),
+        capture: gestureCapture,
+        exercises: { [weak self] in
+            guard let self else { return TutorialExercise.basicGestures(back: nil, undo: nil) }
+            return self.settingsModel.settings.tutorialBasicExercises(defaults: self.actionMap)
+        }
+    )
     /// App menu panel. Its window is created when the menu opens for the first time.
     private lazy var menuPanel = AppMenuPanelController(surface: AppKitAppMenuPanelSurface(icons: launcherIcons))
     /// Help bar at the bottom of the screen (issue #28). Its window is created on the first show;
@@ -85,8 +94,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Name of the action for the bottom HUD, with a note if its switch is off. `nil` if unbound.
     private func feedbackLabel(for gesture: Gesture) -> String? {
-        // While the settings wait for a gesture to record, the HUD names the recording, not an action.
-        if gestureCapture.isCapturing { return GestureCaptureController.hudLabel }
+        // While the settings or the tutorial wait for a gesture, the HUD names the capture, not an action.
+        if let label = gestureCapture.activeHUDLabel { return label }
         guard let dispatcher = actionDispatcher else { return nil }
         // `preview` shows a pending quit confirmation (issue #77) without performing anything.
         return ActionPresentation.feedbackLabel(for: dispatcher.preview(gesture))
@@ -199,17 +208,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 // Paused or lost input ends a pending quit confirmation too (issue #77).
                 self?.actionDispatcher?.cancelPendingConfirmation()
             }
+            self?.tutorial.inputStatusDidChange()
             Self.logger.info("Gesture input status: \(String(describing: status), privacy: .public)")
         }
         controller.onPermissionChange = { [weak self] granted in
             self?.statusModel.isPermissionGranted = granted
+            // First launch with permission, or permission granted later in this session (issue #98).
+            // Deferred: this fires inside `activate()`, before the tap is started.
+            guard granted else { return }
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                self.tutorial.startIfNeeded(isPermissionGranted: self.inputController?.isPermissionGranted ?? false)
+            }
         }
         // A menu-bar-only app gets no Dock icon, app switcher entry or focus for its windows.
-        // While the settings window is open Gesto therefore behaves like a normal app.
-        settingsWindow.onWindowPresenceChange = { [weak self] isOpen in
-            self?.setRegularAppPresence(isOpen)
+        // While the settings or the tutorial window is open Gesto therefore behaves like a normal app.
+        settingsWindow.onWindowPresenceChange = { [weak self] _ in
+            self?.updateRegularAppPresence()
             // A recording that waits for its stroke ends with the window.
-            if !isOpen { self?.gestureCapture.cancelCapture() }
+            self?.gestureCapture.cancelCapture(owner: .settings)
+        }
+        tutorial.onWindowPresenceChange = { [weak self] _ in
+            self?.updateRegularAppPresence()
         }
         // Restore pause before the first refresh, so a paused launch never installs the tap.
         controller.isEnabled = settingsModel.gesturesEnabled
@@ -318,6 +338,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let policy: NSApplication.ActivationPolicy = isRegular ? .regular : .accessory
         if !NSApp.setActivationPolicy(policy) {
             Self.logger.error("Could not switch the activation policy")
+        }
+    }
+
+    /// Regular app while the settings or the tutorial window is open, menu-bar-only otherwise.
+    private func updateRegularAppPresence() {
+        setRegularAppPresence(settingsWindow.isWindowOpen || tutorial.isWindowOpen)
+    }
+
+    /// Opens the tutorial at step 1 on the next main-actor turn, regardless of the one-time flag.
+    /// Entry point for "Tutorial erneut starten" (issue #103); nothing calls it yet.
+    func startTutorial() {
+        Task { @MainActor [weak self] in
+            self?.tutorial.start()
         }
     }
 
