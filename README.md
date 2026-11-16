@@ -46,6 +46,7 @@ Gesto/
 ├── GestoMac/         # macOS app: event tap, keyboard shortcuts, permissions, UI
 │   └── project.yml   # XcodeGen spec, source of truth for the Xcode project
 ├── Profiles/         # App profiles as JSON files, copied into the app bundle (VS Code and Finder so far)
+├── docs/             # Reference documentation (German), e.g. creating AI app profiles
 └── gesto_features.md # Product scope, gesture list, order of work
 ```
 
@@ -127,6 +128,8 @@ Debug builds of the app have a "Mausbahnen aufzeichnen" toggle in the menu-bar m
 ## App profiles
 
 A profile is one JSON file per app in `Profiles/`. When an app becomes active, Gesto uses its profile; otherwise the global gestures apply.
+
+How to create a profile for an AI app (shortcut-based, no API key or login in Gesto): [docs/ki-app-profile.md](docs/ki-app-profile.md) (German).
 
 - **Matching:** by bundle identifier, case-insensitive.
 - **Overlay:** a profile entry replaces only its own gesture. All other global gestures keep working.
