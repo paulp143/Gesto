@@ -8,9 +8,11 @@ enum TutorialPresentation {
     static let skipTitle = "Überspringen"
     static let windowInactiveText = "Klicke in dieses Fenster, um zu üben."
     static let unavailableText = "Üben geht nur, während Gesten erkannt werden (Allgemein) und die Berechtigung erteilt ist."
-    static let anywhereNote = "Solange dieses Fenster aktiv ist, zählt jede Geste – auch außerhalb des Fensters – und löst keine Aktion aus."
+    static let anywhereNote = "Solange dieses Fenster aktiv ist, zählt jede Geste und löst keine Aktion aus."
     static let stepDoneText = "Alle Grundgesten geschafft. Klicke auf „Weiter“."
-    static let basicGesturesIntro = "Halte die rechte Maustaste gedrückt (Trackpad: mit zwei Fingern klicken), ziehe in eine Richtung und lass los."
+    static let basicGesturesIntro = "Rechte Maustaste halten, ziehen, loslassen. Auf dem Trackpad: mit zwei Fingern klicken und ziehen."
+    /// Headline of the first step; the later steps use their own title.
+    static let welcomeTitle = "Willkommen bei Gesto"
 
     /// "Schritt 1 von 3".
     static func progressText(stepNumber: Int, stepCount: Int) -> String {
@@ -25,15 +27,46 @@ enum TutorialPresentation {
         }
     }
 
+    /// Headline of the window: a welcome on the first step, the step title afterwards.
+    static func headerTitle(for step: TutorialStep) -> String {
+        step == .basicGestures ? welcomeTitle : title(for: step)
+    }
+
+    /// SF Symbol of a text step (shown large in the practice area).
+    static func systemImage(for step: TutorialStep) -> String {
+        switch step {
+        case .basicGestures: "hand.draw"
+        case .appMenu: "square.grid.2x2"
+        case .settings: "gearshape"
+        }
+    }
+
+    /// SF Symbol of an exercise; `nil` when the gesture has no single arrow (shown as text then).
+    static func systemImage(for exercise: TutorialExercise) -> String? {
+        switch exercise {
+        case .anyGesture:
+            "hand.draw"
+        case .direction(let direction):
+            switch direction {
+            case .up: "arrow.up"
+            case .down: "arrow.down"
+            case .left: "arrow.left"
+            case .right: "arrow.right"
+            }
+        case .action:
+            nil
+        }
+    }
+
     /// Intro of the step. For the app menu and the settings it is the whole page until #101/#102.
     static func explanation(for step: TutorialStep) -> String {
         switch step {
         case .basicGestures:
             basicGesturesIntro
         case .appMenu:
-            "Mit ↓ öffnest du das App-Menü an der Mausposition. Klicke ein Symbol, um die App zu starten. Welche Apps im Menü liegen, wählst du in den Einstellungen im Tab „App-Menü“."
+            "Mit ↓ öffnest du das App-Menü an der Mausposition. Welche Apps darin liegen, wählst du in den Einstellungen."
         case .settings:
-            "Öffne die Einstellungen über das Gesto-Symbol in der Menüleiste oder mit ↑↓. „Gesten“: Geste und Aktion zuordnen. „App-Menü“: Apps wählen. „Allgemein“: Pause, Hilfeleiste, Start bei Anmeldung."
+            "Öffne die Einstellungen über das Gesto-Symbol in der Menüleiste oder mit der globalen Geste „\(ActionPresentation.title(for: .openGestoSettings))“."
         }
     }
 

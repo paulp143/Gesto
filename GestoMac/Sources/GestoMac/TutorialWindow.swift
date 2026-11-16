@@ -23,10 +23,17 @@ final class AppKitTutorialWindow: NSObject, TutorialWindowHandle, NSWindowDelega
 
     init(model: TutorialModel) {
         let hosting = NSHostingController(rootView: TutorialView(model: model))
-        hosting.sizingOptions = [.preferredContentSize]
+        // No content-driven sizing: the window keeps the fixed size of `TutorialView`.
+        hosting.sizingOptions = []
         let window = TutorialWindow(contentViewController: hosting)
+        window.setContentSize(NSSize(width: TutorialView.width, height: TutorialView.height))
         window.styleMask = [.titled, .closable]
+        // The title stays for VoiceOver and Mission Control; the title bar itself is not drawn,
+        // so the window reads as one surface like a macOS welcome window.
         window.title = TutorialPresentation.windowTitle
+        window.titleVisibility = .hidden
+        window.titlebarAppearsTransparent = true
+        window.isMovableByWindowBackground = true
         // ARC owns the window; `true` would release it a second time on close.
         window.isReleasedWhenClosed = false
         window.tabbingMode = .disallowed

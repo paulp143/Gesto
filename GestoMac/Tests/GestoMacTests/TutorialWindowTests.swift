@@ -57,6 +57,8 @@ struct TutorialWindowTests {
         let handle = AppKitTutorialWindow(model: makeModel([.anyGesture]))
         #expect(handle.window.title == "Gesto-Einführung")
         #expect(handle.window.styleMask == [.titled, .closable])
+        #expect(handle.window.titlebarAppearsTransparent)
+        #expect(handle.window.titleVisibility == .hidden)
         #expect(!handle.window.isReleasedWhenClosed)
         #expect(handle.window.delegate === handle)
     }
@@ -119,10 +121,26 @@ struct TutorialWindowTests {
         for _ in 0..<TutorialStep.allCases.count {
             let host = NSHostingController(rootView: TutorialView(model: model))
             let size = host.view.fittingSize
-            #expect(size.width > 0)
-            #expect(size.height > 0)
+            #expect(size == NSSize(width: TutorialView.width, height: TutorialView.height))
             model.continueToNextStep()
             model.continueToNextStep()
         }
+    }
+
+    @Test("the window keeps the fixed content size")
+    func windowKeepsFixedContentSize() {
+        let handle = AppKitTutorialWindow(model: makeModel([.anyGesture]))
+        #expect(handle.window.contentLayoutRect.size == NSSize(width: TutorialView.width, height: TutorialView.height))
+    }
+
+    @Test("a shown window settles without a layout loop")
+    func shownWindowSettles() {
+        // The layout loop only happens on screen: AppKit aborts the app when a display cycle
+        // does not settle. Showing the window and running the run loop reproduces that path.
+        let handle = AppKitTutorialWindow(model: makeModel([.anyGesture]))
+        handle.show()
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.5))
+        #expect(handle.window.contentLayoutRect.size == NSSize(width: TutorialView.width, height: TutorialView.height))
+        handle.close()
     }
 }
