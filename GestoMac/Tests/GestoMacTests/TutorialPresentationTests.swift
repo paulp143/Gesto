@@ -15,9 +15,39 @@ struct TutorialPresentationTests {
         #expect(TutorialPresentation.title(for: .settings) == "Einstellungen")
     }
 
+    @Test("Header title welcomes on the first step only")
+    func headerTitle() {
+        #expect(TutorialPresentation.headerTitle(for: .basicGestures) == "Willkommen bei Gesto")
+        #expect(TutorialPresentation.headerTitle(for: .appMenu) == "App-Menü")
+        #expect(TutorialPresentation.headerTitle(for: .settings) == "Einstellungen")
+    }
+
+    @Test("Every step has a symbol", arguments: TutorialStep.allCases)
+    func stepSymbols(_ step: TutorialStep) {
+        #expect(!TutorialPresentation.systemImage(for: step).isEmpty)
+    }
+
+    @Test("Exercise symbols: arrows for directions, text for multi-direction gestures")
+    func exerciseSymbols() {
+        #expect(TutorialPresentation.systemImage(for: .anyGesture) == "hand.draw")
+        #expect(TutorialPresentation.systemImage(for: .direction(.right)) == "arrow.right")
+        #expect(TutorialPresentation.systemImage(for: .direction(.left)) == "arrow.left")
+        #expect(TutorialPresentation.systemImage(for: .direction(.up)) == "arrow.up")
+        #expect(TutorialPresentation.systemImage(for: .direction(.down)) == "arrow.down")
+        #expect(TutorialPresentation.systemImage(for: .action(.undo, Gesture(.up, .left))) == nil)
+    }
+
     @Test("Explanations are non-empty", arguments: TutorialStep.allCases)
     func explanationsAreNonEmpty(_ step: TutorialStep) {
         #expect(!TutorialPresentation.explanation(for: step).isEmpty)
+    }
+
+    @Test("Settings step names the global gesture action, not a fixed gesture")
+    func settingsStepNamesTheGlobalGesture() {
+        let text = TutorialPresentation.explanation(for: .settings)
+        #expect(text.contains("Gesto-Einstellungen öffnen"))
+        // The default gesture is →↓←↑ and users can rebind it, so no arrows are quoted.
+        #expect(!text.contains("↑↓"))
     }
 
     @Test("Symbols")
