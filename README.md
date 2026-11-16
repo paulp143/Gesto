@@ -22,6 +22,7 @@ Available now:
 - Shortcuts resolved for the current keyboard layout (e.g. German QWERTZ)
 - App profiles as JSON files: the profile of the frontmost app adds or overrides gestures (VS Code and Finder so far, see below)
 - Shortcut help bar at the bottom of the screen: shown whenever another app is activated and hidden when Gesto itself is activated (can be switched off in the General tab; duration 1–15 s, default 4 s)
+- First-launch tutorial: practise right-click dragging, the four directions, back and undo; shown once per installation, skippable
 - Low resource usage as a top priority
 
 See [`gesto_features.md`](gesto_features.md) (German) for the full scope and the planned order of work.
@@ -31,6 +32,12 @@ See [`gesto_features.md`](gesto_features.md) (German) for the full scope and the
 Hold the **right mouse button** (trackpad: two-finger click) and drag to draw a gesture, then release. A plain right-click without a gesture is replayed, so context menus keep working.
 
 Open the settings from the Gesto menu-bar icon.
+
+### Tutorial
+
+On the first launch with Accessibility access (or as soon as access is granted), Gesto opens a short tutorial: "Grundgesten" (practise right-click dragging, →, ←, ↑, ↓, back and undo), then short pages about the app menu and the settings. While the tutorial window is active, every gesture counts, even outside the window, and triggers no action. Each attempt is confirmed; a wrong gesture, a plain click or too many direction changes show a hint. Back and undo use your current gestures; an action you removed or switched off is left out.
+
+The tutorial appears only once per installation, also across updates. Finishing, "Überspringen" or closing the window ends it for good. The state is a single flag in the local user defaults (`tutorialFinished`); nothing is sent anywhere.
 
 ## Requirements
 
