@@ -64,10 +64,10 @@ Systemweite Mausgesten-App für macOS. Zeichne eine Geste mit der Maus und führ
 - Im Terminal ausführen
 
 ### KI-Apps
-- Neue Unterhaltung
-- Neue Code-Sitzung (Claude)
-- Gesprächsmodus
-- Neues Projekt
+- Neue Unterhaltung (Claude: ⌘N, lokales Profil)
+- Neue Code-Sitzung (Claude: ⌘N im Code-Modus, lokales Profil)
+- Gesprächsmodus (entfällt vorerst, Claude Desktop hat kein Kürzel)
+- Neues Projekt (entfällt vorerst, Claude Desktop hat kein Kürzel)
 - Skills-Ordner öffnen
 
 ### Finder
@@ -150,4 +150,5 @@ Systemweite Mausgesten-App für macOS. Zeichne eine Geste mit der Maus und führ
 - **Sondertasten (entschieden, Issue #76):** Kürzel dürfen Pfeiltasten, Tab, Leertaste, Esc, Bild auf/ab, Pos1 und Ende enthalten (kein Return). Pfeile, Esc, Bild auf/ab, Pos1 und Ende brauchen kein ⌘ oder ⌃; Tab und Leertaste brauchen ⌘ oder ⌃, weil sie Text schreiben. Gesendet werden sie über feste Tastencodes, unabhängig vom Layout. Einfaches Esc bricht die Aufnahme ab, Esc mit Modifier ist aufnehmbar. ⌘Tab und ⌘Leertaste werden angenommen, macOS fängt sie aber meist vor Gesto ab. Spotlight und App wechseln folgen als eigene Aktionen in einem eigenen Issue.
 - **App beenden mit Bestätigung (entschieden, Issue #77):** „App beenden“ (⌘Q) ist eine eingebaute Aktion, global standardmäßig auf ↑↓↑←. Danach erscheint im Gesten-HUD am unteren Bildschirmrand „Zum Beenden bestätigen: ↑↓↑→“, ohne Zeitlimit und ohne Timer. Erst diese Geste sendet ⌘Q. Jeder andere erkannte Strich bricht ab und führt nichts aus, auch nicht sein eigener Befehl. Ein einfacher Rechtsklick (das Kontextmenü öffnet sich trotzdem), ein verworfener Strich, ein App-Wechsel oder ein angehaltenes Gesten-Erkennen brechen ebenfalls ab. Im Tab „Gesten“ steht unter „App beenden“ die Zeile „Bestätigungsgeste“ mit Schalter und „Neu aufnehmen“. Die Bestätigungsgeste darf nicht gleich einer globalen Beenden-Geste sein. Eigene Kürzel mit ⌘Q bleiben gesperrt.
 - **Geste per Aufnehmen neu zeichnen (entschieden, Issue #71):** Jede aufnehmbare Zeile in der globalen Gestenliste (Standard, geändert, hinzugefügt) bietet „Aufnehmen“. Neu-Zeichnen verschiebt die Aktion atomar von der bisherigen auf die neu gezeichnete Geste. Bereits belegte Gesten werden abgelehnt (auch bei gleicher Aktion, um Zeilen nicht versehentlich zu verschmelzen). Keine Rückfrage bei Mehrfachbelegung, da sich die Gesamtzahl der Gesten für die Aktion nicht ändert. Entfernte Zeilen und Zeilen mit fehlendem Kürzel können nicht direkt neu gezeichnet werden (erst wiederherstellen). Escape bricht die Aufnahme ab. Wirkt sofort und bleibt nach Neustart erhalten.
-- **Zusatzfunktionen:** Ob und wann KI-App-Profile und Liquid Glass kommen
+- **KI-App-Profile (entschieden, Issues #32–#35):** KI-Apps kommen in die erste Version, weil sie nur ein App-Profil sind. Zunächst nur Claude Desktop (Bundle-ID `com.anthropic.claudefordesktop`). Das Profil ist lokal: Es wird nicht mitgeliefert (keine Datei in `Profiles/`), der Nutzer legt es im Tab „Apps“ mit eigenen Kürzeln an. Gesten: →↑ „New Chat“ (⌘N), →↓ „New Code Session“ (⌘N; Claude Desktop legt im Code-Modus eine neue Sitzung an, im Chat-Modus eine neue Unterhaltung). Neues Projekt und Gesprächsmodus entfallen vorerst, weil Claude Desktop dafür kein Kürzel hat; keine Befehlsketten. Weitere KI-Apps (z. B. Gemini) in eigenen Issues.
+- **Zusatzfunktionen:** Ob und wann Liquid Glass kommt
