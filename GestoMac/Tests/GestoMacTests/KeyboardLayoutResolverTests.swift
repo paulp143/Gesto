@@ -542,4 +542,46 @@ struct KeyboardLayoutResolverTests {
         #expect(KeyboardLayoutResolver.keyCode(for: try shortcut(.undo), in: layouts, keyboardType: ansiKeyboardType) == 16)
         #expect(KeyboardLayoutResolver.keyCode(for: try shortcut(.openHelp), in: layouts, keyboardType: ansiKeyboardType) == 27)
     }
+
+    // MARK: - Layout switch at runtime (issue #43)
+
+    @Test func performerResolvesTheLayoutActiveAtEachGesture() async throws {
+        let us = try layout("com.apple.keylayout.US")
+        let german = try layout("com.apple.keylayout.German")
+        var active = [us]
+        var sent: [CGKeyCode] = []
+        let performer = MacShortcutActionPerformer(postKeystroke: { shortcut in
+            MacShortcutActionPerformer.post(shortcut, layouts: active, keyboardType: ansiKeyboardType) { code, _ in
+                sent.append(code)
+            }
+        })
+        // Same instance throughout: switching the layout needs no restart.
+        performer.perform(.builtIn(.back))
+        await Task.yield()
+        await Task.yield()
+        active = [german]
+        performer.perform(.builtIn(.back))
+        await Task.yield()
+        await Task.yield()
+        performer.perform(.builtIn(.undo))
+        await Task.yield()
+        await Task.yield()
+        active = [us]
+        performer.perform(.builtIn(.undo))
+        await Task.yield()
+        await Task.yield()
+        #expect(sent == [33, 41, 16, 6])
+    }
+
+    @Test func postHandsResolvedKeyAndModifiersToSend() throws {
+        let german = try layout("com.apple.keylayout.German")
+        var sentCode: CGKeyCode?
+        var sentFlags: CGEventFlags?
+        MacShortcutActionPerformer.post(try shortcut(.redo), layouts: [german], keyboardType: ansiKeyboardType) { code, flags in
+            sentCode = code
+            sentFlags = flags
+        }
+        #expect(sentCode == 16)
+        #expect(sentFlags == CGEventFlags([.maskCommand, .maskShift]))
+    }
 }
