@@ -4,6 +4,71 @@ import Foundation
 import GestoCore
 import Testing
 
+/// UCKeyTranslate keyboard types (KBGetLayoutType: 40 ANSI, 41 ISO, 42 JIS). Fixed so the
+/// layout tables do not depend on the test machine's hardware keyboard.
+private let ansiKeyboardType: UInt32 = 40
+private let isoKeyboardType: UInt32 = 41
+private let jisKeyboardType: UInt32 = 42
+
+/// One built-in action on one layout: the candidate character that must match and its key code.
+struct LayoutRow: Sendable, CustomTestStringConvertible {
+    let action: GestureAction
+    let character: Unicode.Scalar
+    let keyCode: CGKeyCode
+
+    var testDescription: String { "\(action.rawValue) \(character) -> \(keyCode)" }
+}
+
+/// Every built-in shortcut with characters on the US layout (issue #43).
+private let usLayoutRows: [LayoutRow] = [
+    LayoutRow(action: .back, character: "[", keyCode: 33),
+    LayoutRow(action: .forward, character: "]", keyCode: 30),
+    LayoutRow(action: .undo, character: "z", keyCode: 6),
+    LayoutRow(action: .redo, character: "z", keyCode: 6),
+    LayoutRow(action: .closeWindow, character: "w", keyCode: 13),
+    LayoutRow(action: .openSettings, character: ",", keyCode: 43),
+    LayoutRow(action: .quitApp, character: "q", keyCode: 12),
+    LayoutRow(action: .newWindow, character: "n", keyCode: 45),
+    LayoutRow(action: .save, character: "s", keyCode: 1),
+    LayoutRow(action: .saveAs, character: "s", keyCode: 1),
+    LayoutRow(action: .newFolder, character: "n", keyCode: 45),
+    LayoutRow(action: .selectAll, character: "a", keyCode: 0),
+    LayoutRow(action: .copy, character: "c", keyCode: 8),
+    LayoutRow(action: .paste, character: "v", keyCode: 9),
+    LayoutRow(action: .cut, character: "x", keyCode: 7),
+    LayoutRow(action: .italic, character: "i", keyCode: 34),
+    LayoutRow(action: .toggleSidebar, character: "s", keyCode: 1),
+    LayoutRow(action: .openHelp, character: "/", keyCode: 44),
+    LayoutRow(action: .find, character: "f", keyCode: 3),
+    LayoutRow(action: .screenshot, character: "4", keyCode: 21),
+]
+
+/// Every built-in shortcut with characters on the German layout. Back, Forward and Help use the
+/// characters Finder and Safari show in their menus on German keyboards (⌘Ö, ⌘Ä, ⌘?), read via
+/// AXMenuItemCmdChar for issue #43.
+private let germanLayoutRows: [LayoutRow] = [
+    LayoutRow(action: .back, character: "ö", keyCode: 41),
+    LayoutRow(action: .forward, character: "ä", keyCode: 39),
+    LayoutRow(action: .undo, character: "z", keyCode: 16),
+    LayoutRow(action: .redo, character: "z", keyCode: 16),
+    LayoutRow(action: .closeWindow, character: "w", keyCode: 13),
+    LayoutRow(action: .openSettings, character: ",", keyCode: 43),
+    LayoutRow(action: .quitApp, character: "q", keyCode: 12),
+    LayoutRow(action: .newWindow, character: "n", keyCode: 45),
+    LayoutRow(action: .save, character: "s", keyCode: 1),
+    LayoutRow(action: .saveAs, character: "s", keyCode: 1),
+    LayoutRow(action: .newFolder, character: "n", keyCode: 45),
+    LayoutRow(action: .selectAll, character: "a", keyCode: 0),
+    LayoutRow(action: .copy, character: "c", keyCode: 8),
+    LayoutRow(action: .paste, character: "v", keyCode: 9),
+    LayoutRow(action: .cut, character: "x", keyCode: 7),
+    LayoutRow(action: .italic, character: "i", keyCode: 34),
+    LayoutRow(action: .toggleSidebar, character: "s", keyCode: 1),
+    LayoutRow(action: .openHelp, character: "ß", keyCode: 27),
+    LayoutRow(action: .find, character: "f", keyCode: 3),
+    LayoutRow(action: .screenshot, character: "4", keyCode: 21),
+]
+
 @MainActor
 @Suite("KeyboardLayoutResolver")
 struct KeyboardLayoutResolverTests {
@@ -352,5 +417,55 @@ struct KeyboardLayoutResolverTests {
             #expect(KeyboardLayoutResolver.character(forKeyCode: code, in: us, keyboardType: Self.keyboardType) == key)
             #expect(KeyboardLayoutResolver.character(forKeyCode: code, in: [us], keyboardType: Self.keyboardType) == key)
         }
+    }
+
+    // MARK: - Built-in shortcuts per layout (issue #43)
+
+    /// Checks that `row.character` is a candidate of the action, that no earlier candidate is
+    /// typable on the layout, and that both lookups land on `row.keyCode`. Together this proves
+    /// the key comes from the layout and not from `fallbackKeyCode`.
+    private func expectResolvedOnLayout(_ row: LayoutRow, layoutID: String, keyboardType: UInt32) throws {
+        let data = try layout(layoutID)
+        let entry = try shortcut(row.action)
+        let character = UniChar(row.character.value)
+        let index = try #require(
+            entry.characters.firstIndex(of: character),
+            "\(row.action.rawValue) has no candidate \(row.character)"
+        )
+        for earlier in entry.characters[..<index] {
+            #expect(
+                KeyboardLayoutResolver.keyCode(for: earlier, in: data, keyboardType: keyboardType) == nil,
+                "\(row.action.rawValue): an earlier candidate is typable on \(layoutID)"
+            )
+        }
+        #expect(KeyboardLayoutResolver.keyCode(for: character, in: data, keyboardType: keyboardType) == row.keyCode)
+        #expect(KeyboardLayoutResolver.keyCode(for: entry, in: [data], keyboardType: keyboardType) == row.keyCode)
+    }
+
+    @Test(
+        "US layout resolves every built-in shortcut on the layout",
+        arguments: usLayoutRows, [ansiKeyboardType, isoKeyboardType]
+    )
+    func usBuiltIns(_ row: LayoutRow, keyboardType: UInt32) throws {
+        try expectResolvedOnLayout(row, layoutID: "com.apple.keylayout.US", keyboardType: keyboardType)
+    }
+
+    @Test(
+        "German layout resolves every built-in shortcut on the layout",
+        arguments: germanLayoutRows, [ansiKeyboardType, isoKeyboardType]
+    )
+    func germanBuiltIns(_ row: LayoutRow, keyboardType: UInt32) throws {
+        try expectResolvedOnLayout(row, layoutID: "com.apple.keylayout.German", keyboardType: keyboardType)
+    }
+
+    @Test func layoutTablesCoverEveryBuiltInWithCharacters() {
+        let withCharacters = Set(GestureAction.allCases.filter {
+            !(ActionShortcut.shortcut(for: $0)?.characters.isEmpty ?? true)
+        })
+        #expect(withCharacters.count == 20)
+        #expect(Set(usLayoutRows.map(\.action)) == withCharacters)
+        #expect(Set(germanLayoutRows.map(\.action)) == withCharacters)
+        #expect(usLayoutRows.count == withCharacters.count)
+        #expect(germanLayoutRows.count == withCharacters.count)
     }
 }
