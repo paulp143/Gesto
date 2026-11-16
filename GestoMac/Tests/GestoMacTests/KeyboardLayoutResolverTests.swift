@@ -69,6 +69,25 @@ private let germanLayoutRows: [LayoutRow] = [
     LayoutRow(action: .screenshot, character: "4", keyCode: 21),
 ]
 
+/// Installed layouts other than US and German (all ship with macOS). Gesto has no tables for them;
+/// shortcuts must still resolve to a real key or the US fallback (issue #43).
+private let otherLayoutIDs = [
+    "com.apple.keylayout.ABC",
+    "com.apple.keylayout.British",
+    "com.apple.keylayout.French",
+    "com.apple.keylayout.Czech",
+    "com.apple.keylayout.Russian",
+    "com.apple.keylayout.Ukrainian",
+    "com.apple.keylayout.Greek",
+    "com.apple.keylayout.Hebrew",
+    "com.apple.keylayout.Arabic",
+    "com.apple.keylayout.Thai",
+    "com.apple.keylayout.Dvorak",
+    "com.apple.keylayout.Colemak",
+    "com.apple.keylayout.Swedish-Pro",
+    "com.apple.keylayout.Turkish",
+]
+
 @MainActor
 @Suite("KeyboardLayoutResolver")
 struct KeyboardLayoutResolverTests {
@@ -467,5 +486,60 @@ struct KeyboardLayoutResolverTests {
         #expect(Set(germanLayoutRows.map(\.action)) == withCharacters)
         #expect(usLayoutRows.count == withCharacters.count)
         #expect(germanLayoutRows.count == withCharacters.count)
+    }
+
+    // MARK: - Fallback on other layouts (issue #43)
+
+    @Test(arguments: otherLayoutIDs + ["com.apple.keylayout.US", "com.apple.keylayout.German"])
+    func everyBuiltInResolvesToARealKeyOrTheFallback(layoutID: String) throws {
+        let data = try layout(layoutID)
+        for action in GestureAction.allCases {
+            guard let entry = ActionShortcut.shortcut(for: action) else { continue }
+            for keyboardType in [ansiKeyboardType, isoKeyboardType, jisKeyboardType] {
+                let code = KeyboardLayoutResolver.keyCode(for: entry, in: [data], keyboardType: keyboardType)
+                #expect(code < 128, "\(action.rawValue) on \(layoutID), type \(keyboardType)")
+                if entry.characters.isEmpty {
+                    #expect(code == entry.fallbackKeyCode, "\(action.rawValue) on \(layoutID)")
+                } else if code != entry.fallbackKeyCode {
+                    let typesCandidate = entry.characters.contains {
+                        KeyboardLayoutResolver.keyCode(for: $0, in: data, keyboardType: keyboardType) == code
+                    }
+                    #expect(
+                        typesCandidate,
+                        "\(action.rawValue) on \(layoutID), type \(keyboardType): key \(code) types no candidate"
+                    )
+                }
+            }
+        }
+    }
+
+    @Test(arguments: ["com.apple.keylayout.French", "com.apple.keylayout.Czech"])
+    func layoutTypingNoBackOrForwardCandidateUsesUSPosition(layoutID: String) throws {
+        let layouts = [try layout(layoutID)]
+        for keyboardType in [ansiKeyboardType, isoKeyboardType] {
+            #expect(KeyboardLayoutResolver.keyCode(for: try shortcut(.back), in: layouts, keyboardType: keyboardType) == 33)
+            #expect(KeyboardLayoutResolver.keyCode(for: try shortcut(.forward), in: layouts, keyboardType: keyboardType) == 30)
+        }
+    }
+
+    @Test func everyBuiltInFallsBackWithoutLayouts() {
+        for action in GestureAction.allCases {
+            guard let entry = ActionShortcut.shortcut(for: action) else { continue }
+            #expect(
+                KeyboardLayoutResolver.keyCode(for: entry, in: [], keyboardType: ansiKeyboardType) == entry.fallbackKeyCode,
+                "\(action.rawValue) without layouts"
+            )
+            #expect(
+                KeyboardLayoutResolver.keyCode(for: entry, in: [Data() as CFData], keyboardType: ansiKeyboardType) == entry.fallbackKeyCode,
+                "\(action.rawValue) with empty layout data"
+            )
+        }
+    }
+
+    @Test func emptyLayoutDataIsSkippedBeforeTheNextLayout() throws {
+        let layouts = [Data() as CFData, try layout("com.apple.keylayout.German")]
+        #expect(KeyboardLayoutResolver.keyCode(for: try shortcut(.back), in: layouts, keyboardType: ansiKeyboardType) == 41)
+        #expect(KeyboardLayoutResolver.keyCode(for: try shortcut(.undo), in: layouts, keyboardType: ansiKeyboardType) == 16)
+        #expect(KeyboardLayoutResolver.keyCode(for: try shortcut(.openHelp), in: layouts, keyboardType: ansiKeyboardType) == 27)
     }
 }
