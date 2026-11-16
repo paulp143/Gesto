@@ -123,6 +123,7 @@ targets:
       - path: Sources/GestoMac/TutorialOnboarding.swift
       - path: Sources/GestoMac/TutorialPresentation.swift
       - path: Sources/GestoMac/TutorialModel.swift
+      - path: Sources/GestoMac/TutorialController.swift
     dependencies:
       - package: GestoCore
     settings:
