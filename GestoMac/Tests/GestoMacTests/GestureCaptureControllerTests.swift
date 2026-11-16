@@ -79,4 +79,99 @@ struct GestureCaptureControllerTests {
         // Not started: it cannot capture.
         #expect(!controller.beginCapture { _ in })
     }
+
+    @Test func defaultOwnerIsSettings() {
+        let source = FakeGestureCaptureSource()
+        let controller = GestureCaptureController()
+        controller.attach(source)
+        _ = controller.beginCapture { _ in }
+        #expect(controller.owner == .settings)
+        #expect(controller.activeHUDLabel == "Aufnahme")
+    }
+
+    @Test func tutorialOwnerHasItsOwnLabel() {
+        let source = FakeGestureCaptureSource()
+        let controller = GestureCaptureController()
+        controller.attach(source)
+        _ = controller.beginCapture(owner: .tutorial) { _ in }
+        #expect(controller.owner == .tutorial)
+        #expect(controller.activeHUDLabel == "Übung")
+    }
+
+    @Test func idleHasNoOwnerOrLabel() {
+        let source = FakeGestureCaptureSource()
+        let controller = GestureCaptureController()
+        controller.attach(source)
+        #expect(controller.owner == nil)
+        #expect(controller.activeHUDLabel == nil)
+    }
+
+    @Test func anotherOwnerInterruptsThePendingCapture() async {
+        let source = FakeGestureCaptureSource()
+        let controller = GestureCaptureController()
+        let settingsReceived = Received()
+        controller.attach(source)
+        _ = controller.beginCapture { settingsReceived.captures.append($0) }
+        _ = controller.beginCapture(owner: .tutorial) { _ in }
+        await settle()
+        #expect(settingsReceived.captures == [.interrupted])
+        #expect(controller.owner == .tutorial)
+        #expect(source.cancelCount == 0)
+        #expect(source.beginCount == 2)
+    }
+
+    @Test func sameOwnerReplacesSilently() async {
+        let source = FakeGestureCaptureSource()
+        let controller = GestureCaptureController()
+        let first = Received()
+        let second = Received()
+        controller.attach(source)
+        _ = controller.beginCapture { first.captures.append($0) }
+        _ = controller.beginCapture { second.captures.append($0) }
+        source.deliver(.click)
+        await settle()
+        #expect(first.captures.isEmpty)
+        #expect(second.captures == [.click])
+    }
+
+    @Test func cancelByAnotherOwnerIsIgnored() {
+        let source = FakeGestureCaptureSource()
+        let controller = GestureCaptureController()
+        controller.attach(source)
+        _ = controller.beginCapture(owner: .tutorial) { _ in }
+        controller.cancelCapture(owner: .settings)
+        #expect(source.cancelCount == 0)
+        #expect(controller.isCapturing)
+        #expect(controller.owner == .tutorial)
+    }
+
+    @Test func cancelByTheOwnOwnerForwardsAndNeverCompletes() async {
+        let source = FakeGestureCaptureSource()
+        let controller = GestureCaptureController()
+        let received = Received()
+        controller.attach(source)
+        _ = controller.beginCapture(owner: .tutorial) { received.captures.append($0) }
+        controller.cancelCapture(owner: .tutorial)
+        #expect(source.cancelCount == 1)
+        source.deliver(.click)
+        await settle()
+        #expect(received.captures.isEmpty)
+    }
+
+    @Test func deliveryClearsTheOwner() {
+        let source = FakeGestureCaptureSource()
+        let controller = GestureCaptureController()
+        controller.attach(source)
+        _ = controller.beginCapture(owner: .tutorial) { _ in }
+        source.deliver(.gesture(Gesture(.up)))
+        #expect(controller.owner == nil)
+    }
+}
+
+/// Lets deferred main-actor completions run.
+@MainActor
+private func settle() async {
+    for _ in 0..<5 {
+        await Task.yield()
+    }
 }
