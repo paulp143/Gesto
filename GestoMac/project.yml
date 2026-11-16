@@ -120,6 +120,7 @@ targets:
       - path: Sources/GestoMac/SystemMouseDownMonitor.swift
       - path: Sources/GestoMac/AppKitHelpBarSurface.swift
       - path: Sources/GestoMac/AppActivationCoordinator.swift
+      - path: Sources/GestoMac/TutorialOnboarding.swift
     dependencies:
       - package: GestoCore
     settings:
