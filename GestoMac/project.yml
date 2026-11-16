@@ -122,6 +122,7 @@ targets:
       - path: Sources/GestoMac/AppActivationCoordinator.swift
       - path: Sources/GestoMac/TutorialOnboarding.swift
       - path: Sources/GestoMac/TutorialPresentation.swift
+      - path: Sources/GestoMac/TutorialModel.swift
     dependencies:
       - package: GestoCore
     settings:
