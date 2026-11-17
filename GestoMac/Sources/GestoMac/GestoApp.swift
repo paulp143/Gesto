@@ -11,6 +11,7 @@ struct GestoApp: App {
                 model: appDelegate.statusModel,
                 settings: appDelegate.settingsModel,
                 recording: appDelegate.strokeRecording,
+                showHelpBar: { appDelegate.showHelpBarForFrontmostApp() },
                 openAccessibilitySettings: { appDelegate.openAccessibilitySettings() },
                 showSettingsWindow: { appDelegate.showSettingsWindow() }
             )

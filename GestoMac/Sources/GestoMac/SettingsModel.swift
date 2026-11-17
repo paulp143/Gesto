@@ -1,6 +1,10 @@
 import GestoCore
 import Observation
 
+/// `GestoCore.Gesture`, under a name SwiftUI files can use: SwiftUI has its own `Gesture`, which makes
+/// the plain name ambiguous there.
+typealias GestoGesture = Gesture
+
 /// Main-actor UI mirror of `SettingsStore`, bindable from the menu and the settings window.
 /// The only subscriber of `store.onChange`; forwards changes through `onChange`.
 @MainActor
@@ -25,6 +29,19 @@ final class SettingsModel {
         set { store.update { $0.gesturesEnabled = newValue } }
     }
 
+    /// Binding target for the help bar duration in seconds (issue #28). Writing clamps and persists.
+    var helpBarDurationSeconds: Int {
+        get { settings.helpBarDurationSeconds }
+        set { store.update { $0.setHelpBarDuration(seconds: newValue) } }
+    }
+
+    /// Binding target for "Hilfeleiste beim App-Wechsel zeigen" (issue #29). Writing persists; the
+    /// app delegate reads the value on every app activation.
+    var showsHelpBarOnActivation: Bool {
+        get { settings.showsHelpBarOnActivation }
+        set { store.update { $0.showsHelpBarOnActivation = newValue } }
+    }
+
     /// Whether `action` may fire (issue #53). Reads the mirror, so SwiftUI tracks it.
     func isActionEnabled(_ action: GestureAction) -> Bool {
         settings.isActionEnabled(action)
@@ -39,6 +56,179 @@ final class SettingsModel {
     subscript(isActionEnabled action: GestureAction) -> Bool {
         get { isActionEnabled(action) }
         set { setAction(action, enabled: newValue) }
+    }
+
+    /// The apps of the app menu, one per direction. Reads the mirror, so SwiftUI tracks it.
+    var launcherApps: MenuSlots<LauncherApp> { settings.launcherApps }
+
+    /// Puts `app` into the slot of `direction`, or clears the slot for `nil`. Writing persists and
+    /// reaches the event tap through `onChange`.
+    func setLauncherApp(_ app: LauncherApp?, for direction: MenuDirection) {
+        store.update { $0.setLauncherApp(app, for: direction) }
+    }
+
+    /// Global binding overrides (issue #72). Reads the mirror, so SwiftUI tracks it.
+    var globalBindingOverrides: [GestoGesture: BindingOverride] { settings.globalBindingOverrides }
+
+    /// User-defined shortcuts (issue #72/#75). Reads the mirror, so SwiftUI tracks it.
+    var userShortcuts: [UserShortcut] { settings.userShortcuts }
+
+    /// Effective global bindings computed from defaults and overrides (issue #72).
+    func globalBindings(defaults: ActionMap) -> ActionBindings { settings.globalBindings(defaults: defaults) }
+
+    /// Binds `gesture` to `reference` globally, or removes it for `nil` (issue #72).
+    /// Writing persists and reaches the profile switcher through `onChange`.
+    func setGlobalBinding(_ reference: ActionReference?, for gesture: GestoGesture, defaults: ActionMap) {
+        store.update { $0.setGlobalBinding(reference, for: gesture, defaults: defaults) }
+    }
+
+    /// Drops the override of `gesture` (issue #72). Writing persists and reaches the profile switcher through `onChange`.
+    func resetGlobalBinding(for gesture: GestoGesture) {
+        store.update { $0.resetGlobalBinding(for: gesture) }
+    }
+
+    /// Drops all global overrides (issue #72). Writing persists and reaches the profile switcher through `onChange`.
+    func resetAllGlobalBindings() {
+        store.update { $0.resetAllGlobalBindings() }
+    }
+
+    /// Quit confirmation (issue #77). Reads the mirror, so SwiftUI tracks it.
+    var quitConfirmation: QuitConfirmation { settings.quitConfirmation }
+
+    func setQuitConfirmationEnabled(_ enabled: Bool) {
+        store.update { $0.setQuitConfirmationEnabled(enabled) }
+    }
+
+    @discardableResult
+    func setQuitConfirmationGesture(_ gesture: GestoGesture, defaults: ActionMap) -> QuitConfirmationRejection? {
+        var rejection: QuitConfirmationRejection?
+        store.update { rejection = $0.setQuitConfirmationGesture(gesture, defaults: defaults) }
+        return rejection
+    }
+
+    /// Moves the binding of `source` to `target` (issue #71) in one write. Writing persists and
+    /// reaches the profile switcher through `onChange`; nothing changes if the core refuses the move.
+    @discardableResult
+    func moveGlobalBinding(from source: GestoGesture, to target: GestoGesture, defaults: ActionMap) -> Bool {
+        var success = false
+        store.update { success = $0.moveGlobalBinding(from: source, to: target, defaults: defaults) }
+        return success
+    }
+
+    /// Adds a user shortcut (issue #75). Writing persists and reaches the profile switcher through `onChange`;
+    /// `nil` and no change if the core refuses the title or the id.
+    @discardableResult
+    func addUserShortcut(title: String, keys: KeyCombination, id: String) -> UserShortcut? {
+        var added: UserShortcut?
+        store.update { added = $0.addUserShortcut(title: title, keys: keys, id: id) }
+        return added
+    }
+
+    /// Renames a user shortcut (issue #75). Bindings keep the id and show the new name.
+    @discardableResult
+    func renameUserShortcut(id: String, to title: String) -> Bool {
+        var success = false
+        store.update { success = $0.renameUserShortcut(id: id, to: title) }
+        return success
+    }
+
+    /// Replaces the keys of a user shortcut (issue #75). Bindings keep the id and use the new keys.
+    @discardableResult
+    func setUserShortcutKeys(_ keys: KeyCombination, forID id: String) -> Bool {
+        var success = false
+        store.update { success = $0.setUserShortcutKeys(keys, forID: id) }
+        return success
+    }
+
+    /// Number of bindings that use a user shortcut (issue #75). Reads the mirror.
+    func userShortcutUsageCount(id: String) -> Int { settings.userShortcutUsageCount(id: id) }
+
+    /// Removes a user shortcut and every binding that uses it (issue #75).
+    @discardableResult
+    func removeUserShortcut(id: String, bundledBundleIdentifiers: [String]) -> Bool {
+        var success = false
+        store.update { success = $0.removeUserShortcut(id: id, bundledBundleIdentifiers: bundledBundleIdentifiers) }
+        return success
+    }
+
+    /// App profiles created in the settings (issue #73). Reads the mirror, so SwiftUI tracks it.
+    var appProfiles: [StoredAppProfile] { settings.appProfiles }
+
+    /// Adds an empty profile for `app` (issue #73). Writing persists and reaches the profile switcher
+    /// through `onChange`; nothing changes if the core refuses the app.
+    @discardableResult
+    func addAppProfile(_ app: LauncherApp, reservedBundleIdentifiers: [String]) -> Bool {
+        var success = false
+        store.update { success = $0.addAppProfile(app, reservedBundleIdentifiers: reservedBundleIdentifiers) }
+        return success
+    }
+
+    /// Renames the profile of `bundleIdentifier` (issue #73).
+    @discardableResult
+    func renameAppProfile(bundleIdentifier: String, to name: String) -> Bool {
+        var success = false
+        store.update { success = $0.renameAppProfile(bundleIdentifier: bundleIdentifier, to: name) }
+        return success
+    }
+
+    /// Deletes the profile of `bundleIdentifier` (issue #73).
+    @discardableResult
+    func removeAppProfile(bundleIdentifier: String) -> Bool {
+        var success = false
+        store.update { success = $0.removeAppProfile(bundleIdentifier: bundleIdentifier) }
+        return success
+    }
+
+    /// Binds `gesture` in the profile of `bundleIdentifier`, or removes it for `nil` (issue #73).
+    @discardableResult
+    func setAppProfileBinding(_ reference: ActionReference?, for gesture: GestoGesture, bundleIdentifier: String) -> Bool {
+        var success = false
+        store.update { success = $0.setAppProfileBinding(reference, for: gesture, bundleIdentifier: bundleIdentifier) }
+        return success
+    }
+
+    /// Moves the profile binding of `source` to `target` (issue #73) in one write.
+    @discardableResult
+    func moveAppProfileBinding(from source: GestoGesture, to target: GestoGesture, bundleIdentifier: String) -> Bool {
+        var success = false
+        store.update { success = $0.moveAppProfileBinding(from: source, to: target, bundleIdentifier: bundleIdentifier) }
+        return success
+    }
+
+    func isBundledProfileEnabled(_ base: BundledProfileBase) -> Bool { settings.isBundledProfileEnabled(base) }
+    func bundledProfileHasChanges(_ base: BundledProfileBase) -> Bool { settings.bundledProfileHasChanges(base) }
+
+    @discardableResult
+    func setBundledProfileBinding(_ reference: ActionReference?, for gesture: GestoGesture, base: BundledProfileBase) -> Bool {
+        var success = false
+        store.update { success = $0.setBundledProfileBinding(reference, for: gesture, base: base) }
+        return success
+    }
+
+    func resetBundledProfileBinding(for gesture: GestoGesture, base: BundledProfileBase) {
+        store.update { $0.resetBundledProfileBinding(for: gesture, base: base) }
+    }
+
+    @discardableResult
+    func moveBundledProfileBinding(from source: GestoGesture, to target: GestoGesture, base: BundledProfileBase) -> Bool {
+        var success = false
+        store.update { success = $0.moveBundledProfileBinding(from: source, to: target, base: base) }
+        return success
+    }
+
+    func setBundledProfileEnabled(_ enabled: Bool, base: BundledProfileBase) {
+        store.update { $0.setBundledProfileEnabled(enabled, base: base) }
+    }
+
+    @discardableResult
+    func activateBundledTemplate(for gesture: GestoGesture, base: BundledProfileBase) -> Bool {
+        var success = false
+        store.update { success = $0.activateBundledTemplate(for: gesture, base: base) }
+        return success
+    }
+
+    func resetBundledProfile(_ base: BundledProfileBase) {
+        store.update { $0.resetBundledProfile(base) }
     }
 
     private func storeDidChange(_ settings: GestoSettings) {

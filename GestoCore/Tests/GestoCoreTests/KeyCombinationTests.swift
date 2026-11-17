@@ -19,7 +19,7 @@ struct KeyCombinationTests {
 
     @Test func acceptsControlOptionCommandR() throws {
         let keys = try #require(KeyCombination(key: "r", modifiers: [.control, .option, .command]))
-        #expect(keys.key == "r")
+        #expect(keys.key == .character("r"))
         #expect(keys.modifiers == [.control, .option, .command])
     }
 
@@ -41,6 +41,54 @@ struct KeyCombinationTests {
         #expect(KeyCombination(key: "r", modifiers: [.option]) == nil)
         #expect(KeyCombination(key: "r", modifiers: [.shift, .option]) == nil)
         #expect(KeyCombination(key: "r", modifiers: [.control]) != nil)
+    }
+
+    @Test func specialKeyRawValuesAreStable() {
+        #expect(SpecialKey.allCases.map(\.rawValue) == [
+            "leftArrow", "rightArrow", "upArrow", "downArrow", "tab", "space",
+            "escape", "pageUp", "pageDown", "home", "end",
+        ])
+    }
+
+    @Test(arguments: [SpecialKey.leftArrow, .rightArrow, .upArrow, .downArrow, .escape, .pageUp, .pageDown, .home, .end])
+    func acceptsUnmodifiedNavigationKeys(key: SpecialKey) {
+        for modifiers: ShortcutModifiers in [[], [.shift], [.option]] {
+            #expect(KeyCombination(special: key, modifiers: modifiers) != nil, "\(key) with \(modifiers.names) should be accepted")
+        }
+    }
+
+    @Test func spaceAndTabNeedCommandOrControl() {
+        for key in [SpecialKey.space, .tab] {
+            #expect(KeyCombination(special: key, modifiers: []) == nil)
+            #expect(KeyCombination(special: key, modifiers: [.shift]) == nil)
+            #expect(KeyCombination(special: key, modifiers: [.option]) == nil)
+            #expect(KeyCombination(special: key, modifiers: [.command]) != nil)
+            #expect(KeyCombination(special: key, modifiers: [.control]) != nil)
+        }
+    }
+
+    @Test func characterAccessor() throws {
+        let letter = try #require(KeyCombination(key: "r", modifiers: [.command]))
+        #expect(letter.character == "r")
+        let arrow = try #require(KeyCombination(special: .leftArrow, modifiers: []))
+        #expect(arrow.character == nil)
+    }
+
+    @Test func jsonNameRoundTripsEveryKey() {
+        for character in KeyCombination.supportedKeys {
+            let key = ShortcutKey.character(character)
+            #expect(ShortcutKey(jsonName: key.jsonName) == key)
+        }
+        for special in SpecialKey.allCases {
+            let key = ShortcutKey.special(special)
+            #expect(ShortcutKey(jsonName: key.jsonName) == key)
+        }
+    }
+
+    @Test func unknownJSONNamesAreRejected() {
+        for name in ["F5", "Return", "return", "LeftArrow", "", "ab", "R", " "] {
+            #expect(ShortcutKey(jsonName: name) == nil, "\(name) should be rejected")
+        }
     }
 
     @Test func boundActionDescriptions() {

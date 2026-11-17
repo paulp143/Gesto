@@ -54,13 +54,13 @@ struct FinderProfileBehaviorTests {
         switcher.activate(bundleIdentifier: finder)
         #expect(switcher.activate(bundleIdentifier: "com.apple.TextEdit"))
         #expect(switcher.activeProfile == nil)
-        #expect(dispatcher.dispatch(Gesture(.down, .up)) == .unbound)
+        #expect(dispatcher.dispatch(Gesture(.down, .up)) == .enabled(.builtIn(.screenshot)))
         #expect(dispatcher.dispatch(Gesture(.left, .down)) == .unbound)
         #expect(dispatcher.dispatch(Gesture(.right, .down)) == .unbound)
         dispatcher.dispatch(Gesture(.left))
         #expect(switcher.activate(bundleIdentifier: finder))
         dispatcher.dispatch(Gesture(.down, .up))
-        #expect(performer.performed == [.builtIn(.back), getInfo])
+        #expect(performer.performed == [.builtIn(.screenshot), .builtIn(.back), getInfo])
     }
 
     @Test func switchingBetweenVSCodeAndFinderAppliesEachProfile() throws {

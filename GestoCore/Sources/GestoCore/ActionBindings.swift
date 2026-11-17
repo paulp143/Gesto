@@ -9,14 +9,26 @@ public struct ActionBindings: Sendable, Equatable {
         self.actions = actions.filter { !$0.key.isEmpty }
     }
 
-    /// Wraps every binding of `map` as `.builtIn`.
+    /// Wraps `map.appBindings` as `.activateApp`, `map.systemBindings` as `.system` and `map.bindings` as `.builtIn`.
     public init(_ map: ActionMap) {
-        self.actions = map.bindings.mapValues { .builtIn($0) }
+        var combined = map.appBindings.mapValues { BoundAction.activateApp($0) }
+        for (gesture, system) in map.systemBindings {
+            combined[gesture] = .system(system)
+        }
+        for (gesture, action) in map.bindings {
+            combined[gesture] = .builtIn(action)
+        }
+        self.actions = combined
     }
 
     /// Bound action or `nil`. One dictionary lookup, never throws.
     public func action(for gesture: Gesture) -> BoundAction? {
         actions[gesture]
+    }
+
+    /// Copy without the bindings of `gestures`.
+    public func removing(_ gestures: Set<Gesture>) -> ActionBindings {
+        ActionBindings(actions.filter { !gestures.contains($0.key) })
     }
 
     /// Copy where every gesture of `overrides` replaces or adds its binding; all other bindings stay.

@@ -76,6 +76,31 @@ struct SettingsModelTests {
         #expect(GestoSettings.decoded(from: storage.data).disabledActions.isEmpty)
     }
 
+    @Test("help bar on activation defaults to on")
+    func helpBarOnActivationDefaultsToOn() {
+        let model = SettingsModel(store: SettingsStore(storage: InMemorySettingsStorage()))
+        #expect(model.showsHelpBarOnActivation == true)
+    }
+
+    @Test("writing help bar on activation persists and mirrors")
+    func writingHelpBarOnActivationPersists() {
+        let storage = InMemorySettingsStorage()
+        let model = SettingsModel(store: SettingsStore(storage: storage))
+        model.showsHelpBarOnActivation = false
+        #expect(model.settings.showsHelpBarOnActivation == false)
+        #expect(GestoSettings.decoded(from: storage.data).showsHelpBarOnActivation == false)
+    }
+
+    @Test("help bar on activation change is forwarded once")
+    func helpBarOnActivationChangeIsForwardedOnce() {
+        let model = SettingsModel(store: SettingsStore(storage: InMemorySettingsStorage()))
+        let recorder = ModelChangeRecorder()
+        model.onChange = { recorder.values.append($0) }
+        model.showsHelpBarOnActivation = false
+        model.showsHelpBarOnActivation = false
+        #expect(recorder.values == [GestoSettings(showsHelpBarOnActivation: false)])
+    }
+
     @Test("mirrors stored disabled actions")
     func mirrorsStoredDisabledActions() {
         let storage = InMemorySettingsStorage(data: Data(#"{"disabledActions":["undo"]}"#.utf8))
@@ -184,5 +209,349 @@ struct SettingsDispatcherWiringTests {
         model.setAction(.closeWindow, enabled: false)
         model.gesturesEnabled = false
         #expect(dispatcher.resolver.disabledActions == [.closeWindow])
+    }
+
+    // MARK: - launcher apps
+
+    private let safari = LauncherApp(bundleIdentifier: "com.apple.Safari", name: "Safari")!
+
+    @Test("setLauncherApp persists, mirrors and fires onChange")
+    func setLauncherAppPersistsMirrorsAndFires() {
+        let storage = InMemorySettingsStorage()
+        let model = SettingsModel(store: SettingsStore(storage: storage))
+        let recorder = ModelChangeRecorder()
+        model.onChange = { recorder.values.append($0) }
+        model.setLauncherApp(safari, for: .up)
+        #expect(model.launcherApps[.up] == safari)
+        #expect(GestoSettings.decoded(from: storage.data).launcherApps[.up] == safari)
+        #expect(recorder.values.count == 1)
+        #expect(recorder.values.first?.launcherApps[.up] == safari)
+    }
+
+    @Test("setLauncherApp with the same app does not fire again")
+    func sameLauncherAppDoesNotFire() {
+        let model = SettingsModel(store: SettingsStore(storage: InMemorySettingsStorage()))
+        model.setLauncherApp(safari, for: .up)
+        let recorder = ModelChangeRecorder()
+        model.onChange = { recorder.values.append($0) }
+        model.setLauncherApp(safari, for: .up)
+        #expect(recorder.values.isEmpty)
+    }
+
+    @Test("clearing a slot persists")
+    func clearingASlot() {
+        let storage = InMemorySettingsStorage()
+        let model = SettingsModel(store: SettingsStore(storage: storage))
+        model.setLauncherApp(safari, for: .left)
+        model.setLauncherApp(nil, for: .left)
+        #expect(model.launcherApps.isEmpty)
+        #expect(GestoSettings.decoded(from: storage.data).launcherApps.isEmpty)
+    }
+
+    @Test("launcher apps survive a restart")
+    func launcherAppsSurviveARestart() {
+        let storage = InMemorySettingsStorage()
+        SettingsModel(store: SettingsStore(storage: storage)).setLauncherApp(safari, for: .down)
+        let reopened = SettingsModel(store: SettingsStore(storage: storage))
+        #expect(reopened.launcherApps[.down] == safari)
+    }
+
+    // MARK: - Help bar duration (issue #28)
+
+    @Test("help bar duration defaults to four")
+    func helpBarDurationDefaultsToFour() {
+        let model = SettingsModel(store: SettingsStore(storage: InMemorySettingsStorage()))
+        #expect(model.helpBarDurationSeconds == 4)
+    }
+
+    @Test("writing help bar duration persists and clamps")
+    func writingHelpBarDurationPersistsAndClamps() {
+        let storage = InMemorySettingsStorage()
+        let model = SettingsModel(store: SettingsStore(storage: storage))
+        model.helpBarDurationSeconds = 20
+        #expect(model.helpBarDurationSeconds == 15)
+        #expect(GestoSettings.decoded(from: storage.data).helpBarDurationSeconds == 15)
+    }
+
+    @Test("help bar duration change is forwarded once")
+    func helpBarDurationChangeIsForwardedOnce() {
+        let model = SettingsModel(store: SettingsStore(storage: InMemorySettingsStorage()))
+        let recorder = ModelChangeRecorder()
+        model.onChange = { recorder.values.append($0) }
+        model.helpBarDurationSeconds = 7
+        #expect(recorder.values.count == 1)
+        #expect(recorder.values.first?.helpBarDurationSeconds == 7)
+    }
+
+    // MARK: - Global binding edits (issue #72)
+
+    @Test("setGlobalBinding persists, mirrors, and fires onChange once; duplicate does not fire")
+    func setGlobalBindingPersistsAndFiresOnChange() {
+        let storage = InMemorySettingsStorage()
+        let model = SettingsModel(store: SettingsStore(storage: storage))
+        let recorder = ModelChangeRecorder()
+        model.onChange = { recorder.values.append($0) }
+
+        let defaults = ActionMap.globalDefaults
+        let gLeft = Gesture(.left)
+        model.setGlobalBinding(.builtIn(.redo), for: gLeft, defaults: defaults)
+
+        #expect(model.globalBindingOverrides[gLeft] == .bound(.builtIn(.redo)))
+        #expect(GestoSettings.decoded(from: storage.data).globalBindingOverrides[gLeft] == .bound(.builtIn(.redo)))
+        #expect(recorder.values.count == 1)
+
+        // Setting same value again does not trigger onChange
+        model.setGlobalBinding(.builtIn(.redo), for: gLeft, defaults: defaults)
+        #expect(recorder.values.count == 1)
+
+        // Restart survival: new SettingsStore reads the persisted value
+        let newStore = SettingsStore(storage: storage)
+        #expect(newStore.settings.globalBindingOverrides[gLeft] == .bound(.builtIn(.redo)))
+    }
+
+    @Test("resetAllGlobalBindings clears overrides and fires onChange once")
+    func resetAllGlobalBindingsFiresOnChange() {
+        let storage = InMemorySettingsStorage()
+        let model = SettingsModel(store: SettingsStore(storage: storage))
+        let defaults = ActionMap.globalDefaults
+        model.setGlobalBinding(.builtIn(.redo), for: Gesture(.left), defaults: defaults)
+
+        let recorder = ModelChangeRecorder()
+        model.onChange = { recorder.values.append($0) }
+        model.resetAllGlobalBindings()
+
+        #expect(model.globalBindingOverrides.isEmpty)
+        #expect(GestoSettings.decoded(from: storage.data).globalBindingOverrides.isEmpty)
+        #expect(recorder.values.count == 1)
+    }
+
+    @Test("resetGlobalBinding restores single gesture and fires onChange")
+    func resetGlobalBindingRestoresAndFiresOnChange() {
+        let storage = InMemorySettingsStorage()
+        let model = SettingsModel(store: SettingsStore(storage: storage))
+        let defaults = ActionMap.globalDefaults
+        let gLeft = Gesture(.left)
+        model.setGlobalBinding(.builtIn(.redo), for: gLeft, defaults: defaults)
+
+        let recorder = ModelChangeRecorder()
+        model.onChange = { recorder.values.append($0) }
+        model.resetGlobalBinding(for: gLeft)
+
+        #expect(model.globalBindingOverrides.isEmpty)
+        #expect(model.globalBindings(defaults: defaults).actions[gLeft] == .builtIn(.back))
+        #expect(recorder.values.count == 1)
+    }
+
+    // MARK: - Global binding move (issue #71)
+
+    @Test("moveGlobalBinding persists, mirrors, and fires onChange once; survives restart")
+    func moveGlobalBindingPersistsAndFiresOnChange() {
+        let storage = InMemorySettingsStorage()
+        let model = SettingsModel(store: SettingsStore(storage: storage))
+        let defaults = ActionMap.globalDefaults
+        let gLeft = Gesture(.left)
+        let gLeftDown = Gesture(.left, .down)
+
+        let recorder = ModelChangeRecorder()
+        model.onChange = { recorder.values.append($0) }
+
+        model.moveGlobalBinding(from: gLeft, to: gLeftDown, defaults: defaults)
+
+        #expect(recorder.values.count == 1)
+        #expect(model.globalBindingOverrides == [gLeft: .removed, gLeftDown: .bound(.builtIn(.back))])
+        #expect(model.globalBindings(defaults: defaults).action(for: gLeftDown) == .builtIn(.back))
+        #expect(model.globalBindings(defaults: defaults).action(for: gLeft) == nil)
+
+        // Restart survival: new SettingsStore + SettingsModel reads the state
+        let restartedStore = SettingsStore(storage: storage)
+        let restartedModel = SettingsModel(store: restartedStore)
+        #expect(restartedModel.globalBindingOverrides == [gLeft: .removed, gLeftDown: .bound(.builtIn(.back))])
+        #expect(restartedModel.globalBindings(defaults: defaults).action(for: gLeftDown) == .builtIn(.back))
+    }
+
+    @Test("moveGlobalBinding refused by core fires no onChange and leaves mirror unchanged")
+    func moveGlobalBindingRefusedChangesNothing() {
+        let storage = InMemorySettingsStorage()
+        let model = SettingsModel(store: SettingsStore(storage: storage))
+        let defaults = ActionMap.globalDefaults
+        let gLeft = Gesture(.left)
+        let gRight = Gesture(.right)
+
+        let beforeSettings = model.settings
+        let recorder = ModelChangeRecorder()
+        model.onChange = { recorder.values.append($0) }
+
+        model.moveGlobalBinding(from: gLeft, to: gRight, defaults: defaults)
+
+        #expect(recorder.values.isEmpty)
+        #expect(model.settings == beforeSettings)
+        #expect(GestoSettings.decoded(from: storage.data) == beforeSettings)
+    }
+}
+
+@MainActor
+@Suite("SettingsModel app profiles")
+struct SettingsModelAppProfileTests {
+    private let safari = LauncherApp(bundleIdentifier: "com.apple.Safari", name: "Safari")!
+    private let reserved = ["com.apple.finder"]
+
+    private func makeModel(_ storage: InMemorySettingsStorage) -> SettingsModel {
+        SettingsModel(store: SettingsStore(storage: storage))
+    }
+
+    @Test("adding a profile persists and forwards once")
+    func addPersistsOnce() {
+        let storage = InMemorySettingsStorage()
+        let model = makeModel(storage)
+        let recorder = ModelChangeRecorder()
+        model.onChange = { recorder.values.append($0) }
+        let added = model.addAppProfile(safari, reservedBundleIdentifiers: reserved)
+        #expect(added == true)
+        #expect(recorder.values.count == 1)
+        #expect(makeModel(storage).appProfiles.map(\.bundleIdentifier) == ["com.apple.Safari"])
+    }
+
+    @Test("adding the same app again is refused without a change")
+    func refusedAddDoesNotForward() {
+        let model = makeModel(InMemorySettingsStorage())
+        model.addAppProfile(safari, reservedBundleIdentifiers: reserved)
+        let recorder = ModelChangeRecorder()
+        model.onChange = { recorder.values.append($0) }
+        let added = model.addAppProfile(safari, reservedBundleIdentifiers: reserved)
+        #expect(added == false)
+        #expect(recorder.values.isEmpty)
+    }
+
+    @Test("renaming persists")
+    func renamePersists() {
+        let storage = InMemorySettingsStorage()
+        let model = makeModel(storage)
+        model.addAppProfile(safari, reservedBundleIdentifiers: reserved)
+        let renamed = model.renameAppProfile(bundleIdentifier: "com.apple.Safari", to: "Browser")
+        #expect(renamed == true)
+        #expect(makeModel(storage).appProfiles.first?.name == "Browser")
+    }
+
+    @Test("setting and moving a profile binding persist, one forward each")
+    func bindingsPersist() {
+        let storage = InMemorySettingsStorage()
+        let model = makeModel(storage)
+        model.addAppProfile(safari, reservedBundleIdentifiers: reserved)
+        let recorder = ModelChangeRecorder()
+        model.onChange = { recorder.values.append($0) }
+        #expect(model.setAppProfileBinding(.builtIn(.undo), for: Gesture(.down, .up), bundleIdentifier: "com.apple.Safari"))
+        #expect(model.moveAppProfileBinding(from: Gesture(.down, .up), to: Gesture(.up, .down), bundleIdentifier: "com.apple.Safari"))
+        #expect(recorder.values.count == 2)
+        let reloaded = makeModel(storage).appProfiles.first?.bindingOverrides
+        #expect(reloaded == [Gesture(.up, .down): .bound(.builtIn(.undo))])
+    }
+
+    @Test("a refused move forwards nothing")
+    func refusedMoveDoesNotForward() {
+        let model = makeModel(InMemorySettingsStorage())
+        model.addAppProfile(safari, reservedBundleIdentifiers: reserved)
+        let recorder = ModelChangeRecorder()
+        model.onChange = { recorder.values.append($0) }
+        #expect(model.moveAppProfileBinding(from: Gesture(.down), to: Gesture(.up), bundleIdentifier: "com.apple.Safari") == false)
+        #expect(recorder.values.isEmpty)
+    }
+
+    @Test("removing persists")
+    func removePersists() {
+        let storage = InMemorySettingsStorage()
+        let model = makeModel(storage)
+        model.addAppProfile(safari, reservedBundleIdentifiers: reserved)
+        #expect(model.removeAppProfile(bundleIdentifier: "com.apple.Safari") == true)
+        #expect(makeModel(storage).appProfiles.isEmpty)
+    }
+
+    private func vsCodeBase() -> BundledProfileBase {
+        let bindings = ActionBindings([
+            Gesture(.down, .up): .custom(CustomAction(title: "Reload Window", keys: KeyCombination(key: "r", modifiers: [.control, .option, .command])!)),
+            Gesture(.left, .right): .custom(CustomAction(title: "Close Tab", keys: KeyCombination(key: "w", modifiers: [.command])!)),
+        ])
+        return BundledProfileBase(ActionProfile(
+            bundleIdentifier: "com.microsoft.VSCode",
+            source: "com.microsoft.VSCode.json",
+            bindings: bindings
+        ))
+    }
+
+    @Test("bundled profile forwarders persist, each firing onChange once")
+    func bundledProfileForwardersPersist() {
+        let storage = InMemorySettingsStorage()
+        let model = makeModel(storage)
+        let base = vsCodeBase()
+
+        #expect(model.isBundledProfileEnabled(base) == true)
+        #expect(model.bundledProfileHasChanges(base) == false)
+
+        let recorder = ModelChangeRecorder()
+        model.onChange = { recorder.values.append($0) }
+
+        // 1. setBundledProfileBinding
+        #expect(model.setBundledProfileBinding(.builtIn(.undo), for: Gesture(.down, .up), base: base) == true)
+        #expect(recorder.values.count == 1)
+        #expect(model.bundledProfileHasChanges(base) == true)
+        #expect(makeModel(storage).settings.appProfiles.count == 1)
+
+        // 2. resetBundledProfileBinding
+        model.resetBundledProfileBinding(for: Gesture(.down, .up), base: base)
+        #expect(recorder.values.count == 2)
+        #expect(makeModel(storage).settings.appProfiles.isEmpty)
+
+        // 3. moveBundledProfileBinding
+        #expect(model.moveBundledProfileBinding(from: Gesture(.down, .up), to: Gesture(.up, .down), base: base) == true)
+        #expect(recorder.values.count == 3)
+        #expect(makeModel(storage).settings.appProfiles.first?.bindingOverrides[Gesture(.up, .down)] == .bound(.profileShortcut(title: "Reload Window")))
+
+        // 4. setBundledProfileEnabled
+        model.setBundledProfileEnabled(false, base: base)
+        #expect(recorder.values.count == 4)
+        #expect(model.isBundledProfileEnabled(base) == false)
+        #expect(makeModel(storage).settings.appProfiles.first?.isEnabled == false)
+
+        // 5. resetBundledProfile
+        model.resetBundledProfile(base)
+        #expect(recorder.values.count == 5)
+        #expect(model.isBundledProfileEnabled(base) == true)
+        #expect(makeModel(storage).settings.appProfiles.isEmpty)
+    }
+
+    @Test("refused bundled profile set or move returns false and does not fire onChange")
+    func refusedBundledSetAndMoveDoNotFire() {
+        let storage = InMemorySettingsStorage()
+        let model = makeModel(storage)
+        let base = vsCodeBase()
+
+        let recorder = ModelChangeRecorder()
+        model.onChange = { recorder.values.append($0) }
+
+        // Refused set
+        #expect(model.setBundledProfileBinding(.builtIn(.undo), for: Gesture([]), base: base) == false)
+        #expect(recorder.values.isEmpty)
+
+        // Refused move (unbound source)
+        #expect(model.moveBundledProfileBinding(from: Gesture(.up), to: Gesture(.down), base: base) == false)
+        #expect(recorder.values.isEmpty)
+    }
+
+    @Test("user shortcut mutations persist and forward")
+    func userShortcutMutationsPersist() {
+        let storage = InMemorySettingsStorage()
+        let model = makeModel(storage)
+        let keys = KeyCombination(key: "r", modifiers: [.command, .shift])!
+
+        #expect(model.addUserShortcut(title: "Neu laden", keys: keys, id: "s1")?.title == "Neu laden")
+        #expect(model.renameUserShortcut(id: "s1", to: "Neu") == true)
+        #expect(model.setUserShortcutKeys(KeyCombination(key: "k", modifiers: [.control])!, forID: "s1") == true)
+
+        let reloaded = makeModel(storage).settings.userShortcuts
+        #expect(reloaded.count == 1)
+        #expect(reloaded.first?.title == "Neu")
+        #expect(reloaded.first?.keys == KeyCombination(key: "k", modifiers: [.control])!)
+
+        #expect(model.removeUserShortcut(id: "s1", bundledBundleIdentifiers: []) == true)
+        #expect(makeModel(storage).settings.userShortcuts.isEmpty)
     }
 }

@@ -6,8 +6,9 @@ import Foundation // JSONEncoder/JSONDecoder and Data; available on Linux via sw
 /// Decoding is field-wise tolerant: a missing, `null` or mistyped field takes its documented
 /// default, other fields keep their stored values and unknown keys are ignored. This keeps
 /// stored values readable across versions that add or remove fields.
-/// Fields are limited to types that always encode (Bool, Int, String, enums and arrays of
-/// them), so encoding cannot fail; floating-point fields would need a finite check.
+/// Fields are limited to types that always encode (Bool, Int, String, enums, structs made only
+/// of such types, and arrays or string-keyed dictionaries of them), so encoding cannot fail;
+/// floating-point fields would need a finite check.
 public struct GestoSettings: Codable, Sendable, Equatable {
     /// Documented defaults, used for every missing or invalid field.
     public static let `default` = GestoSettings()
@@ -22,9 +23,104 @@ public struct GestoSettings: Codable, Sendable, Equatable {
     /// Stored as a sorted array of raw values; unknown or invalid entries are dropped on decode.
     public var disabledActions: Set<GestureAction>
 
-    public init(gesturesEnabled: Bool = true, disabledActions: Set<GestureAction> = []) {
+    /// Apps of the app menu, one per direction (gaps allowed). Default: empty, so the menu does
+    /// not open. Stored as an object keyed by the direction's raw value; only occupied slots are
+    /// written. Unknown directions and invalid entries are dropped on decode.
+    public var launcherApps: MenuSlots<LauncherApp>
+
+    /// Default seconds the help bar stays visible (issue #28).
+    public static let defaultHelpBarDurationSeconds = 4
+    /// Allowed seconds for the help bar duration. Values outside are clamped.
+    public static let helpBarDurationRange: ClosedRange<Int> = 1...15
+
+    /// Seconds the help bar at the bottom of the screen stays visible (issue #28). Default 4,
+    /// clamped to `helpBarDurationRange`. Stored as an integer; a missing, `null` or non-integer
+    /// value takes the default, an out-of-range value is clamped.
+    public var helpBarDurationSeconds: Int
+
+    /// `true`: the help bar appears whenever another app is activated (issue #29). `false`: it
+    /// appears only on manual request. Default: `true`. A missing, `null` or non-boolean value
+    /// takes the default.
+    public var showsHelpBarOnActivation: Bool
+
+    /// User changes of the global gestures relative to `ActionMap.globalDefaults` (issue #72).
+    /// Default: empty. Stored as an array of entries sorted by hint order, each with the gesture as
+    /// an array of direction raw values and exactly one of "action", "system", "userShortcut",
+    /// "profileShortcut", "activateApp" or "removed": true. Invalid entries are dropped on decode; for a repeated gesture the first wins.
+    public var globalBindingOverrides: [Gesture: BindingOverride]
+
+    /// Shortcuts the user defined (issue #75), referenced by id from `globalBindingOverrides`.
+    /// Default: empty. Invalid entries and repeated ids (first wins) are dropped on decode.
+    public var userShortcuts: [UserShortcut]
+
+    /// App profiles the user created in the settings (issue #73), in creation order. Default:
+    /// empty. Stored as an array of objects with "bundleIdentifier", "name" and "bindingOverrides"
+    /// (same entry format as `globalBindingOverrides`). Invalid entries are dropped on decode; for a
+    /// repeated bundle identifier (case-insensitive) the first wins.
+    public var appProfiles: [StoredAppProfile]
+
+    /// Confirmation of "quit app" (issue #77). Default: on with ↑↓↑→. Stored as an object
+    /// {"enabled": Bool, "gesture": [direction raw values]}; a missing, `null` or non-object value
+    /// takes the default, inside the object each invalid field takes its default.
+    public var quitConfirmation: QuitConfirmation
+
+    public init(
+        gesturesEnabled: Bool = true,
+        disabledActions: Set<GestureAction> = [],
+        launcherApps: MenuSlots<LauncherApp> = .empty,
+        helpBarDurationSeconds: Int = GestoSettings.defaultHelpBarDurationSeconds,
+        showsHelpBarOnActivation: Bool = true,
+        globalBindingOverrides: [Gesture: BindingOverride] = [:],
+        userShortcuts: [UserShortcut] = [],
+        appProfiles: [StoredAppProfile] = [],
+        quitConfirmation: QuitConfirmation = .default
+    ) {
         self.gesturesEnabled = gesturesEnabled
         self.disabledActions = disabledActions
+        self.launcherApps = launcherApps
+        self.helpBarDurationSeconds = Self.clampedHelpBarDuration(helpBarDurationSeconds)
+        self.showsHelpBarOnActivation = showsHelpBarOnActivation
+        self.globalBindingOverrides = globalBindingOverrides.filter { !$0.key.isEmpty }
+        self.userShortcuts = Self.uniqueByID(userShortcuts)
+        self.appProfiles = Self.uniqueByBundleIdentifier(appProfiles)
+        self.quitConfirmation = quitConfirmation
+    }
+
+    /// Keeps the first profile per bundle identifier (case-insensitive).
+    private static func uniqueByBundleIdentifier(_ profiles: [StoredAppProfile]) -> [StoredAppProfile] {
+        var seen: Set<String> = []
+        var unique: [StoredAppProfile] = []
+        for profile in profiles {
+            if seen.insert(profile.key).inserted {
+                unique.append(profile)
+            }
+        }
+        return unique
+    }
+
+    private static func uniqueByID(_ shortcuts: [UserShortcut]) -> [UserShortcut] {
+        var seen: Set<String> = []
+        var unique: [UserShortcut] = []
+        for shortcut in shortcuts {
+            if seen.insert(shortcut.id).inserted {
+                unique.append(shortcut)
+            }
+        }
+        return unique
+    }
+
+    /// Sets the help bar duration, clamped to `helpBarDurationRange`.
+    public mutating func setHelpBarDuration(seconds: Int) {
+        helpBarDurationSeconds = Self.clampedHelpBarDuration(seconds)
+    }
+
+    private static func clampedHelpBarDuration(_ seconds: Int) -> Int {
+        min(max(seconds, helpBarDurationRange.lowerBound), helpBarDurationRange.upperBound)
+    }
+
+    /// Puts `app` into the slot of `direction`, or clears the slot for `nil`.
+    public mutating func setLauncherApp(_ app: LauncherApp?, for direction: MenuDirection) {
+        launcherApps[direction] = app
     }
 
     /// `true` unless the user switched `action` off.
@@ -44,6 +140,14 @@ public struct GestoSettings: Codable, Sendable, Equatable {
     private enum CodingKeys: String, CodingKey {
         case gesturesEnabled
         case disabledActions
+        case launcherApps
+        case systemFunctionGestures
+        case helpBarDurationSeconds
+        case showsHelpBarOnActivation
+        case globalBindingOverrides
+        case userShortcuts
+        case appProfiles
+        case quitConfirmation
     }
 
     public init(from decoder: any Decoder) throws {
@@ -57,6 +161,69 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         } else {
             disabledActions = defaults.disabledActions
         }
+        // A non-object or `null` takes the default; inside the object only invalid entries drop.
+        if let entries = try? container.decodeIfPresent([String: LossyLauncherApp].self, forKey: .launcherApps) {
+            var apps: [MenuDirection: LauncherApp] = [:]
+            for (name, entry) in entries {
+                if let direction = MenuDirection(rawValue: name), let app = entry.app {
+                    apps[direction] = app
+                }
+            }
+            launcherApps = MenuSlots(apps)
+        } else {
+            launcherApps = defaults.launcherApps
+        }
+        helpBarDurationSeconds = (try? container.decodeIfPresent(Int.self, forKey: .helpBarDurationSeconds))
+            .flatMap { $0 }
+            .map(Self.clampedHelpBarDuration)
+            ?? defaults.helpBarDurationSeconds
+        showsHelpBarOnActivation = (try? container.decodeIfPresent(Bool.self, forKey: .showsHelpBarOnActivation))
+            ?? defaults.showsHelpBarOnActivation
+        if let entries = try? container.decodeIfPresent([LossyBindingOverrideEntry].self, forKey: .globalBindingOverrides) {
+            let decoded = BindingOverrideCoding.decode(entries)
+            globalBindingOverrides = decoded.filter {
+                if case .bound(.profileShortcut) = $0.value { return false }
+                return true
+            }
+        } else {
+            globalBindingOverrides = defaults.globalBindingOverrides
+        }
+        if let entries = try? container.decodeIfPresent([LossyUserShortcut].self, forKey: .userShortcuts) {
+            userShortcuts = Self.uniqueByID(entries.compactMap(\.shortcut))
+        } else {
+            userShortcuts = defaults.userShortcuts
+        }
+        // A non-array or `null` takes the default; inside the array only unusable entries drop.
+        if let entries = try? container.decodeIfPresent([LossyStoredAppProfile].self, forKey: .appProfiles) {
+            appProfiles = Self.uniqueByBundleIdentifier(entries.compactMap(\.profile))
+        } else {
+            appProfiles = defaults.appProfiles
+        }
+        // A missing or `null` value takes the default; inside the object each invalid field takes its default.
+        if let stored = try? container.decodeIfPresent(LossyQuitConfirmation.self, forKey: .quitConfirmation) {
+            quitConfirmation = stored.value
+        } else {
+            quitConfirmation = defaults.quitConfirmation
+        }
+
+        // Legacy field (issue #25), folded into `globalBindingOverrides` on decode and never written again (issue #72).
+        if let entries = try? container.decodeIfPresent([String: LossyGesture].self, forKey: .systemFunctionGestures) {
+            var legacy: [SystemFunction: Gesture] = [:]
+            for (name, entry) in entries {
+                if let function = SystemFunction(rawValue: name), let gesture = entry.gesture {
+                    legacy[function] = gesture
+                }
+            }
+            let folded = ActionBindings.global(defaults: .globalDefaults, systemFunctions: legacy)
+            for (g, bound) in folded.actions {
+                if case .system(let f) = bound,
+                   globalBindingOverrides[g] == nil,
+                   ActionMap.globalDefaults.systemBindings[g] != f {
+                    globalBindingOverrides[g] = .bound(.system(f))
+                }
+            }
+        }
+        resolveQuitConfirmationCollision(defaults: .globalDefaults)
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -64,6 +231,17 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         try container.encode(gesturesEnabled, forKey: .gesturesEnabled)
         // Sorted, because `Set` order is not deterministic.
         try container.encode(disabledActions.map(\.rawValue).sorted(), forKey: .disabledActions)
+        try container.encode(helpBarDurationSeconds, forKey: .helpBarDurationSeconds)
+        try container.encode(showsHelpBarOnActivation, forKey: .showsHelpBarOnActivation)
+        var apps: [String: LauncherApp] = [:]
+        for direction in MenuDirection.allCases {
+            if let app = launcherApps[direction] { apps[direction.rawValue] = app }
+        }
+        try container.encode(apps, forKey: .launcherApps)
+        try container.encode(BindingOverrideCoding.encodedEntries(globalBindingOverrides), forKey: .globalBindingOverrides)
+        try container.encode(userShortcuts.map(EncodedUserShortcut.init), forKey: .userShortcuts)
+        try container.encode(appProfiles.map(EncodedStoredAppProfile.init), forKey: .appProfiles)
+        try container.encode(EncodedQuitConfirmation(quitConfirmation), forKey: .quitConfirmation)
     }
 
     /// Decodes stored data. `nil`, invalid JSON or a non-object top level give `.default`. Never throws.
@@ -94,3 +272,15 @@ private struct LossyAction: Decodable {
         action = rawValue.flatMap(GestureAction.init(rawValue:))
     }
 }
+
+/// One dictionary value that never fails to decode: anything that is not a valid `LauncherApp`
+/// gives `nil` and is dropped by the caller.
+private struct LossyLauncherApp: Decodable {
+    let app: LauncherApp?
+
+    init(from decoder: any Decoder) throws {
+        app = try? LauncherApp(from: decoder)
+    }
+}
+
+

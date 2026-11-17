@@ -1,0 +1,116 @@
+import GestoCore
+import Testing
+
+@Suite("Tutorial presentation")
+struct TutorialPresentationTests {
+    @Test("Progress text")
+    func progressText() {
+        #expect(TutorialPresentation.progressText(stepNumber: 1, stepCount: 3) == "Schritt 1 von 3")
+    }
+
+    @Test("Step titles")
+    func stepTitles() {
+        #expect(TutorialPresentation.title(for: .basicGestures) == "Grundgesten")
+        #expect(TutorialPresentation.title(for: .appMenu) == "App-Menü")
+        #expect(TutorialPresentation.title(for: .settings) == "Einstellungen")
+    }
+
+    @Test("Header title welcomes on the first step only")
+    func headerTitle() {
+        #expect(TutorialPresentation.headerTitle(for: .basicGestures) == "Willkommen bei Gesto")
+        #expect(TutorialPresentation.headerTitle(for: .appMenu) == "App-Menü")
+        #expect(TutorialPresentation.headerTitle(for: .settings) == "Einstellungen")
+    }
+
+    @Test("Every step has a symbol", arguments: TutorialStep.allCases)
+    func stepSymbols(_ step: TutorialStep) {
+        #expect(!TutorialPresentation.systemImage(for: step).isEmpty)
+    }
+
+    @Test("Exercise symbols: arrows for directions, text for multi-direction gestures")
+    func exerciseSymbols() {
+        #expect(TutorialPresentation.systemImage(for: .anyGesture) == "hand.draw")
+        #expect(TutorialPresentation.systemImage(for: .direction(.right)) == "arrow.right")
+        #expect(TutorialPresentation.systemImage(for: .direction(.left)) == "arrow.left")
+        #expect(TutorialPresentation.systemImage(for: .direction(.up)) == "arrow.up")
+        #expect(TutorialPresentation.systemImage(for: .direction(.down)) == "arrow.down")
+        #expect(TutorialPresentation.systemImage(for: .action(.undo, Gesture(.up, .left))) == nil)
+    }
+
+    @Test("Explanations are non-empty", arguments: TutorialStep.allCases)
+    func explanationsAreNonEmpty(_ step: TutorialStep) {
+        #expect(!TutorialPresentation.explanation(for: step).isEmpty)
+    }
+
+    @Test("Settings step names the global gesture action, not a fixed gesture")
+    func settingsStepNamesTheGlobalGesture() {
+        let text = TutorialPresentation.explanation(for: .settings)
+        #expect(text.contains("Gesto-Einstellungen öffnen"))
+        // The default gesture is →↓←↑ and users can rebind it, so no arrows are quoted.
+        #expect(!text.contains("↑↓"))
+    }
+
+    @Test("Symbols")
+    func symbols() {
+        #expect(TutorialPresentation.symbol(for: .direction(.right)) == "→")
+        #expect(TutorialPresentation.symbol(for: .action(.undo, Gesture(.up, .left))) == "↑←")
+        #expect(TutorialPresentation.symbol(for: .anyGesture) == "Rechtsklick ziehen")
+    }
+
+    @Test("Checklist titles")
+    func checklistTitles() {
+        #expect(TutorialPresentation.checklistTitle(for: .direction(.right)) == "Nach rechts →")
+        #expect(TutorialPresentation.checklistTitle(for: .action(.back, Gesture(.left))) == "Zurück ←")
+        #expect(TutorialPresentation.checklistTitle(for: .action(.undo, Gesture(.up, .left))) == "Rückgängig ↑←")
+    }
+
+    @Test("Instruction names the action")
+    func instructionNamesTheAction() {
+        let text = TutorialPresentation.instruction(for: .action(.back, Gesture(.left)))
+        #expect(text.contains("Zurück"))
+        #expect(text.contains("←"))
+    }
+
+    @Test("Hints only for failed attempts")
+    func hintsOnlyForFailures() {
+        #expect(TutorialPresentation.hint(for: .accepted(.anyGesture, drawn: Gesture(.up)), expected: nil) == nil)
+        #expect(TutorialPresentation.hint(for: .interrupted, expected: .anyGesture) == nil)
+        #expect(TutorialPresentation.hint(for: .ignored, expected: nil) == nil)
+        #expect(TutorialPresentation.hint(for: .noGesture, expected: .anyGesture) != nil)
+        #expect(TutorialPresentation.hint(for: .tooManyDirections, expected: .anyGesture) != nil)
+    }
+
+    @Test("Wrong gesture hint names both arrows")
+    func wrongGestureHintNamesBothArrows() throws {
+        let text = try #require(TutorialPresentation.hint(
+            for: .wrongGesture(Gesture(.down)),
+            expected: .direction(.up)
+        ))
+        #expect(text.contains("↓"))
+        #expect(text.contains("↑"))
+    }
+
+    @Test("Wrong gesture without an expectation has no hint")
+    func wrongGestureWithoutExpectationHasNoHint() {
+        #expect(TutorialPresentation.hint(for: .wrongGesture(Gesture(.down)), expected: nil) == nil)
+    }
+
+    @Test("Confirmation names the drawn gesture")
+    func confirmationNamesTheDrawnGesture() {
+        let text = TutorialPresentation.confirmation(for: .accepted(.anyGesture, drawn: Gesture(.up, .left)))
+        #expect(text?.contains("↑←") == true)
+        #expect(TutorialPresentation.confirmation(for: .noGesture) == nil)
+    }
+
+    @Test("Continue button title")
+    func continueButtonTitle() {
+        #expect(TutorialPresentation.continueButtonTitle(isLastStep: true) == "Fertig")
+        #expect(TutorialPresentation.continueButtonTitle(isLastStep: false) == "Weiter")
+    }
+
+    @Test("Accessibility labels")
+    func accessibilityLabels() {
+        #expect(TutorialPresentation.accessibilityLabel(for: .direction(.left)) == "nach links")
+        #expect(TutorialPresentation.accessibilityLabel(for: .anyGesture) == "Rechtsklick ziehen")
+    }
+}

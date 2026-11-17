@@ -53,6 +53,18 @@ enum GestureOverview {
     static let plannedFooter = "Diese Aktionen folgen in einer späteren Version und haben noch keine Geste."
     static let emptyGlobalText = "Keine Gesten zugeordnet."
 
+    /// "Geplant", or `nil` if `planned` is empty. Same section `sections(global:planned:)` appends.
+    static func plannedSection(_ planned: [PlannedAction]) -> GestureOverviewSection? {
+        guard !planned.isEmpty else { return nil }
+        return GestureOverviewSection(
+            id: plannedSectionID,
+            title: plannedTitle,
+            footer: plannedFooter,
+            rows: planned.map(row(for:)),
+            emptyText: ""
+        )
+    }
+
     /// "Global" always (with `emptyGlobalText` if the map is empty); "Geplant" only if
     /// `planned` is not empty. Phase 2 appends one section per app profile via `rows(for:sectionID:)`.
     static func sections(global: ActionMap, planned: [PlannedAction]) -> [GestureOverviewSection] {
@@ -65,14 +77,8 @@ enum GestureOverview {
                 emptyText: emptyGlobalText
             ),
         ]
-        if !planned.isEmpty {
-            sections.append(GestureOverviewSection(
-                id: plannedSectionID,
-                title: plannedTitle,
-                footer: plannedFooter,
-                rows: planned.map(row(for:)),
-                emptyText: ""
-            ))
+        if let planned = plannedSection(planned) {
+            sections.append(planned)
         }
         return sections
     }

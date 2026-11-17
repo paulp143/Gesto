@@ -8,6 +8,8 @@ public struct ProfileDecodingResult: Sendable, Equatable {
 }
 
 /// Decodes profile JSON (format version 1). No file access; never throws (issue #11).
+/// Each entry in `bindings` may include an optional boolean `enabled` field (default `true`;
+/// `false` decodes the entry as an inactive template in `ActionProfile.templates`).
 public enum ProfileDecoder {
     public static let formatVersion = 1
 
@@ -39,13 +41,14 @@ public enum ProfileDecoder {
         }
 
         var accepted: [Gesture: BoundAction] = [:]
+        var templates: [Gesture: BoundAction] = [:]
         var firstIndexOfGesture: [Gesture: Int] = [:]
         var errors: [ProfileLoadError] = []
         for (index, entry) in entries.enumerated() {
             switch decodeEntry(entry, maximumDirections: maximumDirections) {
             case .rejected(let reason):
                 errors.append(ProfileLoadError(source: source, entryIndex: index, reason: reason))
-            case .accepted(let gesture, let action):
+            case .accepted(let gesture, let action, let isEnabled):
                 if let first = firstIndexOfGesture[gesture] {
                     errors.append(ProfileLoadError(
                         source: source,
@@ -54,27 +57,26 @@ public enum ProfileDecoder {
                     ))
                 } else {
                     firstIndexOfGesture[gesture] = index
-                    accepted[gesture] = action
+                    if isEnabled {
+                        accepted[gesture] = action
+                    } else {
+                        templates[gesture] = action
+                    }
                 }
             }
         }
         let profile = ActionProfile(
             bundleIdentifier: identifier,
             source: source,
-            bindings: ActionBindings(accepted)
+            bindings: ActionBindings(accepted),
+            templates: ActionBindings(templates)
         )
         return ProfileDecodingResult(profile: profile, errors: errors)
     }
 
     private enum EntryResult {
-        case accepted(Gesture, BoundAction)
+        case accepted(Gesture, BoundAction, isEnabled: Bool)
         case rejected(ProfileLoadError.Reason)
-    }
-
-    /// A value or the reason it is invalid. Not `Result`, because the reason is not an `Error`.
-    private enum Checked<Value> {
-        case value(Value)
-        case failure(ProfileLoadError.Reason)
     }
 
     /// Checks one entry in schema order and stops at the first problem.
@@ -86,10 +88,17 @@ public enum ProfileDecoder {
         case .failure(let reason):
             return .rejected(reason)
         case .value(let gesture):
-            if let action = decodeAction(fields) {
-                return .accepted(gesture, action)
+            guard let action = decodeAction(fields) else {
+                return .rejected(decodeActionError(fields))
             }
-            return .rejected(decodeActionError(fields))
+            switch fields["enabled"] {
+            case nil:
+                return .accepted(gesture, action, isEnabled: true)
+            case .bool(let enabled)?:
+                return .accepted(gesture, action, isEnabled: enabled)
+            default:
+                return .rejected(.wrongType(field: "enabled", expected: "a boolean"))
+            }
         }
     }
 
@@ -136,18 +145,9 @@ public enum ProfileDecoder {
 
     /// Builds a validated custom action, or `nil` if any field is invalid.
     private static func customAction(title rawTitle: String, shortcut: [String: JSONValue]) -> CustomAction? {
-        guard case .string(let keyString)? = shortcut["key"], keyString.count == 1,
-              let key = keyString.first, KeyCombination.isSupportedKey(key),
-              case .array(let items)? = shortcut["modifiers"] else {
-            return nil
-        }
-        var modifiers = ShortcutModifiers()
-        for item in items {
-            guard case .string(let name) = item, let modifier = ShortcutModifiers.named(name) else { return nil }
-            modifiers.insert(modifier)
-        }
+        guard case .value(let keys) = ShortcutFieldDecoder.decode(.object(shortcut)) else { return nil }
         let title = rawTitle.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !title.isEmpty, let keys = KeyCombination(key: key, modifiers: modifiers) else { return nil }
+        guard !title.isEmpty else { return nil }
         return CustomAction(title: title, keys: keys)
     }
 
@@ -176,62 +176,13 @@ public enum ProfileDecoder {
     }
 
     private static func shortcutFieldError(_ fields: [String: JSONValue]) -> ProfileLoadError.Reason {
-        guard case .object(let shortcut)? = fields["shortcut"] else {
-            return .wrongType(field: "shortcut", expected: "an object")
-        }
-        guard let keyValue = shortcut["key"] else { return .missingField("shortcut.key") }
-        guard case .string(let keyString) = keyValue else {
-            return .wrongType(field: "shortcut.key", expected: "a string")
-        }
-        guard keyString.count == 1, let key = keyString.first, KeyCombination.isSupportedKey(key) else {
-            return .unsupportedKey(keyString)
-        }
-        guard let modifiersValue = shortcut["modifiers"] else { return .missingField("shortcut.modifiers") }
-        let wrongModifiers = ProfileLoadError.Reason.wrongType(
-            field: "shortcut.modifiers",
-            expected: "an array of modifier names"
-        )
-        guard case .array(let items) = modifiersValue else { return wrongModifiers }
-        var modifiers = ShortcutModifiers()
-        for item in items {
-            guard case .string(let name) = item else { return wrongModifiers }
-            guard let modifier = ShortcutModifiers.named(name) else { return .unknownModifier(name) }
-            modifiers.insert(modifier)
-        }
-        guard KeyCombination(key: key, modifiers: modifiers) != nil else { return .missingCommandModifier }
+        if case .failure(let reason) = ShortcutFieldDecoder.decode(fields["shortcut"]) { return reason }
         // Every other shortcut field is valid here, so only the title can still be wrong.
         switch fields["title"] {
         case nil, .string(_)?:
             return .missingTitle
         default:
             return .wrongType(field: "title", expected: "a string")
-        }
-    }
-}
-
-/// Untyped JSON tree, decoded with `JSONDecoder`. Private to this file.
-private enum JSONValue: Decodable {
-    case null
-    case bool(Bool)
-    case number(Double)
-    case string(String)
-    case array([JSONValue])
-    case object([String: JSONValue])
-
-    init(from decoder: any Decoder) throws {
-        let container = try decoder.singleValueContainer()
-        if container.decodeNil() {
-            self = .null
-        } else if let value = try? container.decode(Bool.self) {
-            self = .bool(value)
-        } else if let value = try? container.decode(Double.self) {
-            self = .number(value)
-        } else if let value = try? container.decode(String.self) {
-            self = .string(value)
-        } else if let value = try? container.decode([JSONValue].self) {
-            self = .array(value)
-        } else {
-            self = .object(try container.decode([String: JSONValue].self))
         }
     }
 }

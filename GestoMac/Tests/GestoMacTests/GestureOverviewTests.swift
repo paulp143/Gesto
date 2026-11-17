@@ -16,8 +16,8 @@ struct GestureOverviewTests {
     @Test("global rows follow the action order")
     func globalRowsFollowActionOrder() {
         let rows = defaultSections[0].rows
-        #expect(rows.map(\.actionTitle) == ["Zurück", "Vorwärts", "Rückgängig", "Wiederholen", "Fenster schließen", "Einstellungen öffnen"])
-        #expect(rows.map(\.gestureSymbols) == ["←", "→", "↑←", "↑→", "↓→", "↑↓"])
+        #expect(rows.map(\.action) == GestureAction.allCases)
+        #expect(rows.count == ActionMap.globalDefaults.bindings.count)
     }
 
     @Test("forward row follows back with its shortcut")
@@ -83,6 +83,12 @@ struct GestureOverviewTests {
     @Test("an empty catalog omits the planned section")
     func emptyCatalogOmitsPlannedSection() {
         #expect(GestureOverview.sections(global: .globalDefaults, planned: []).map(\.id) == ["global"])
+    }
+
+    @Test("plannedSection returns nil for empty and the planned section otherwise")
+    func plannedSection() {
+        #expect(GestureOverview.plannedSection([]) == nil)
+        #expect(GestureOverview.plannedSection(PlannedAction.catalog) == defaultSections[1])
     }
 
     @Test("planned rows have no gesture and no switch")

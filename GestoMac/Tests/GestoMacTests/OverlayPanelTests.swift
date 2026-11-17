@@ -41,8 +41,17 @@ struct OverlayPanelTests {
         surface.hideTrail()
         surface.hideHUD()
         surface.setTrail([GesturePoint(x: 0, y: 0, timestamp: 0)])
-        surface.setHUDText("→")
+        surface.setHUDText("→", hints: ["→↓ Test"])
         #expect(surface.trailPanel == nil)
         #expect(surface.hudPanel == nil)
+    }
+
+    @Test func roundedMaskStretchesWithCapInsets() {
+        let image = OverlayPanel.roundedMaskImage(cornerRadius: 12)
+        #expect(image.capInsets.top == 12)
+        #expect(image.capInsets.left == 12)
+        #expect(image.capInsets.bottom == 12)
+        #expect(image.capInsets.right == 12)
+        #expect(image.resizingMode == .stretch)
     }
 }

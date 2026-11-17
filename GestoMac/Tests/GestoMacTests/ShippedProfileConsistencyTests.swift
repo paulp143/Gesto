@@ -114,12 +114,31 @@ struct ShippedProfileConsistencyTests {
         #expect(!section.contains("```"))
     }
 
+    @Test func braveReadmeTableMatchesTheShippedProfile() throws {
+        let section = try Self.readmeSection(named: "Brave")
+        let profile = try #require(ShippedProfilesTests.loadCatalog().profile(forBundleIdentifier: BraveProfileTests.bundleIdentifier))
+        let rows = try Self.checkReadmeTable(section, against: profile.bindings)
+        #expect(rows == profile.bindings.actions.count, "README lists \(rows) rows for \(profile.bindings.actions.count) bindings")
+        #expect(rows == 6)
+        #expect(profile.templates.actions.count == 3)
+        for action in profile.templates.actions.values {
+            if case .custom(let custom) = action {
+                #expect(section.contains(custom.title), "README Brave section missing template \(custom.title)")
+            }
+        }
+    }
+
     /// Regression guard: a profile subsection must end at the next one.
     @Test func readmeProfileSectionsDoNotOverlap() throws {
         let vsCode = try Self.readmeSection(named: "VS Code")
         let finder = try Self.readmeSection(named: "Finder")
+        let brave = try Self.readmeSection(named: "Brave")
         #expect(!vsCode.contains("Get Info"))
+        #expect(!vsCode.contains("Previous Tab"))
         #expect(!finder.contains("Reload Window"))
+        #expect(!finder.contains("Previous Tab"))
+        #expect(!brave.contains("Reload Window"))
+        #expect(!brave.contains("Get Info"))
     }
 
     @Test func projectSpecCopiesTheProfilesFolderIntoTheApp() throws {

@@ -9,9 +9,15 @@ struct ActionBindingsTests {
 
     @Test func wrapsActionMapAsBuiltIn() throws {
         let bindings = ActionBindings(.globalDefaults)
-        #expect(bindings.actions.count == ActionMap.globalDefaults.bindings.count)
+        #expect(bindings.actions.count == ActionMap.globalDefaults.allReferences.count)
         for (gesture, action) in ActionMap.globalDefaults.bindings {
             #expect(bindings.action(for: gesture) == .builtIn(action))
+        }
+        for (gesture, system) in ActionMap.globalDefaults.systemBindings {
+            #expect(bindings.action(for: gesture) == .system(system))
+        }
+        for (gesture, app) in ActionMap.globalDefaults.appBindings {
+            #expect(bindings.action(for: gesture) == .activateApp(app))
         }
     }
 
@@ -30,18 +36,25 @@ struct ActionBindingsTests {
         #expect(merged.action(for: Gesture(.up, .right)) == .builtIn(.redo))
         #expect(merged.action(for: Gesture(.down, .right)) == .builtIn(.closeWindow))
         #expect(merged.action(for: Gesture(.up, .down)) == .builtIn(.openSettings))
-        #expect(merged.actions.count == 6)
+        #expect(merged.actions.count == ActionMap.globalDefaults.allReferences.count)
     }
 
     @Test func overlayAddsNewGestures() {
-        let overlay = ActionBindings([Gesture(.down): .custom(reload)])
+        let overlay = ActionBindings([Gesture(.up): .custom(reload)])
         let merged = ActionBindings(.globalDefaults).overlaid(with: overlay)
-        #expect(merged.actions.count == 7)
-        #expect(merged.action(for: Gesture(.down)) == .custom(reload))
+        #expect(merged.actions.count == ActionMap.globalDefaults.allReferences.count + 1)
+        #expect(merged.action(for: Gesture(.up)) == .custom(reload))
     }
 
     @Test func emptyOverlayIsIdentity() {
         let global = ActionBindings(.globalDefaults)
         #expect(global.overlaid(with: ActionBindings()) == global)
+    }
+
+    @Test func anOverlayReplacesTheDefaultDownGesture() {
+        let overlay = ActionBindings([Gesture(.down): .custom(reload)])
+        let merged = ActionBindings(.globalDefaults).overlaid(with: overlay)
+        #expect(merged.action(for: Gesture(.down)) == .custom(reload))
+        #expect(merged.actions.count == ActionMap.globalDefaults.allReferences.count)
     }
 }
