@@ -2,6 +2,7 @@
   "expected" : [
     "down"
   ],
+  "expectedAction" : "openAppMenu",
   "name" : "diagonal_ambiguous_vertical",
   "points" : [
     {

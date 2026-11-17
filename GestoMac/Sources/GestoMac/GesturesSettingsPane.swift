@@ -1,18 +1,47 @@
 import GestoCore
 import SwiftUI
 
-/// "Gesten" tab (issues #52, #53, #56): bound gestures with action, shortcut and an on/off
-/// switch per action, plus planned actions without gesture. Layout only; content comes from
-/// `GestureOverview`. No animation, no timers.
+/// "Gesten" tab (issues #52, #53, #56, #25, #72, #75): the global list where every gesture's action is
+/// chosen (#72), with on/off switch per action (#53), the own shortcuts (#75), plus planned actions without gesture.
+/// Layout only; content comes from `GestureOverview` and `GlobalBindingsSettingsModel`.
+/// No animation, no timers.
 struct GesturesSettingsPane: View {
     let settings: SettingsModel
-    let sections: [GestureOverviewSection]
+    let plannedSection: GestureOverviewSection?
+    @Environment(\.isSettingsPaneActive) private var isPaneActive
+    /// Kept in `@State`: a recording must survive re-evaluations of the parent.
+    @State private var globalBindings: GlobalBindingsSettingsModel
+    /// Own shortcuts of issue #75; kept in `@State` like the recording above.
+    @State private var userShortcuts: UserShortcutsSettingsModel
 
     static let pausedHint = "Gesten sind unter „Allgemein“ ausgeschaltet. Die Schalter hier gelten, sobald Gesten wieder erkannt werden."
 
-    init(settings: SettingsModel, actionMap: ActionMap, planned: [PlannedAction] = PlannedAction.catalog) {
+    init(
+        settings: SettingsModel,
+        actionMap: ActionMap,
+        capture: GestureCaptureController,
+        bundledBundleIdentifiers: [String] = [],
+        planned: [PlannedAction] = PlannedAction.catalog
+    ) {
         self.settings = settings
-        self.sections = GestureOverview.sections(global: actionMap, planned: planned)
+        self.plannedSection = GestureOverview.plannedSection(planned)
+        _globalBindings = State(initialValue: GlobalBindingsSettingsModel(
+            settings: settings,
+            defaults: actionMap,
+            capture: capture
+        ))
+        _userShortcuts = State(initialValue: UserShortcutsSettingsModel(
+            settings: settings,
+            bundledBundleIdentifiers: bundledBundleIdentifiers
+        ))
+    }
+
+    /// Ends recordings and open dialogs of the gestures tab (tab switch or window close).
+    static func endInteractions(globalBindings: GlobalBindingsSettingsModel, userShortcuts: UserShortcutsSettingsModel) {
+        globalBindings.cancelRecording()
+        globalBindings.cancelDuplicate()
+        userShortcuts.cancelRecording()
+        userShortcuts.cancelDelete()
     }
 
     /// The hint shows while gesture recognition is paused in the general tab.
@@ -29,28 +58,43 @@ struct GesturesSettingsPane: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            ForEach(sections) { section in
-                Section {
-                    if section.rows.isEmpty {
-                        Text(section.emptyText)
-                            .foregroundStyle(.secondary)
-                    } else {
-                        ForEach(section.rows) { row in
-                            GestureOverviewRowView(row: row, settings: settings)
-                        }
-                    }
-                } header: {
-                    Text(section.title)
-                } footer: {
-                    if let footer = section.footer {
-                        Text(footer)
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
-                    }
-                }
+            GlobalBindingsSection(model: globalBindings, settings: settings)
+            UserShortcutsSection(model: userShortcuts)
+            if let plannedSection {
+                sectionView(plannedSection)
             }
         }
         .formStyle(.grouped)
+        .onDisappear {
+            Self.endInteractions(globalBindings: globalBindings, userShortcuts: userShortcuts)
+        }
+        .onChange(of: isPaneActive) { _, active in
+            if !active {
+                Self.endInteractions(globalBindings: globalBindings, userShortcuts: userShortcuts)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func sectionView(_ section: GestureOverviewSection) -> some View {
+        Section {
+            if section.rows.isEmpty {
+                Text(section.emptyText)
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(section.rows) { row in
+                    GestureOverviewRowView(row: row, settings: settings)
+                }
+            }
+        } header: {
+            Text(section.title)
+        } footer: {
+            if let footer = section.footer {
+                Text(footer)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+        }
     }
 }
 

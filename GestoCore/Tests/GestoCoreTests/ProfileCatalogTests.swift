@@ -26,13 +26,13 @@ struct ProfileCatalogTests {
         #expect(bindings.action(for: Gesture(.up, .left)) == .builtIn(.redo))
         #expect(bindings.action(for: Gesture(.left)) == .builtIn(.back))
         #expect(bindings.action(for: Gesture(.down)) == .builtIn(.undo))
-        #expect(bindings.actions.count == 9)
+        #expect(bindings.actions.count == ActionMap.globalDefaults.allReferences.count + 1)
     }
 
     @Test func matchesCaseInsensitively() throws {
         let result = ProfileCatalog.load([try file("valid_full.json")], global: .globalDefaults)
         #expect(result.catalog.profile(forBundleIdentifier: "COM.EXAMPLE.EDITOR")?.source == "valid_full.json")
-        #expect(result.catalog.bindings(forBundleIdentifier: "COM.EXAMPLE.EDITOR").actions.count == 9)
+        #expect(result.catalog.bindings(forBundleIdentifier: "COM.EXAMPLE.EDITOR").actions.count == ActionMap.globalDefaults.allReferences.count + 1)
     }
 
     @Test func unknownIdentifierFallsBackToGlobal() throws {
@@ -115,5 +115,79 @@ struct ProfileCatalogTests {
         #expect(result.errors.dropFirst().count == 22)
         #expect(result.errors.dropFirst().allSatisfy { $0.source == "invalid_entries.json" })
         #expect(result.catalog.profile(forBundleIdentifier: "com.example.broken") != nil)
+    }
+
+    // MARK: - replacingGlobal (system function gestures, issue #25)
+
+    private let editor = "com.example.editor"
+
+    @Test func replacingGlobalKeepsTheProfilesAndAddsTheNewGlobalGesture() throws {
+        let result = ProfileCatalog.load([try file("valid_full.json")], global: .globalDefaults)
+        let global = ActionBindings.global(defaults: .globalDefaults, systemFunctions: [.volumeUp: Gesture(.up)])
+        let replaced = result.catalog.replacingGlobal(global)
+        #expect(replaced.profiles == result.catalog.profiles)
+        #expect(replaced.bindings(forBundleIdentifier: nil).action(for: Gesture(.up)) == .system(.volumeUp))
+        // The profile's app gets the system gesture too, as long as the profile does not bind it.
+        #expect(replaced.bindings(forBundleIdentifier: editor).action(for: Gesture(.up)) == .system(.volumeUp))
+        #expect(replaced.bindings(forBundleIdentifier: editor).action(for: Gesture(.down)) == .builtIn(.undo))
+    }
+
+    @Test func aProfileStillOverridesASystemGestureWithTheSameKey() throws {
+        let result = ProfileCatalog.load([try file("valid_full.json")], global: .globalDefaults)
+        // valid_full.json binds ↓↑ to a custom shortcut; overriding ↓↑ in global system bindings is replaced by the profile.
+        let global = ActionBindings(ActionMap([Gesture(.left): .back])).overlaid(with: ActionBindings([Gesture(.down, .up): .system(.missionControl)]))
+        let replaced = result.catalog.replacingGlobal(global)
+        #expect(replaced.bindings(forBundleIdentifier: nil).action(for: Gesture(.down, .up)) == .system(.missionControl))
+        if case .custom? = replaced.bindings(forBundleIdentifier: editor).action(for: Gesture(.down, .up)) {
+        } else {
+            Issue.record("the profile binding must win in its app")
+        }
+    }
+
+    @Test func buildingFromGlobalBindingsEqualsBuildingFromTheMap() throws {
+        let fromMap = ProfileCatalog(global: ActionMap.globalDefaults)
+        let fromBindings = ProfileCatalog(global: ActionBindings(.globalDefaults))
+        #expect(fromMap == fromBindings)
+    }
+}
+
+@Suite("ProfileCatalog bundled and user profiles")
+struct ProfileCatalogBundledUserTests {
+    private func profile(_ id: String, source: String, _ bindings: [Gesture: BoundAction]) -> ActionProfile {
+        ActionProfile(bundleIdentifier: id, source: source, bindings: ActionBindings(bindings))
+    }
+
+    @Test func bundledWinsOverUserForSameIdentifier() {
+        let bundled = profile("com.apple.finder", source: "com.apple.finder.json", [Gesture(.down): .builtIn(.undo)])
+        let user = profile("com.apple.FINDER", source: "settings", [Gesture(.down): .builtIn(.redo)])
+        let catalog = ProfileCatalog(global: ActionBindings(.globalDefaults), bundled: [bundled], user: [user])
+        #expect(catalog.profile(forBundleIdentifier: "com.apple.finder")?.source == "com.apple.finder.json")
+    }
+
+    @Test func userProfileIsOverlaidOnGlobals() {
+        let user = profile("com.apple.Safari", source: "settings", [Gesture(.down, .up): .builtIn(.undo)])
+        let catalog = ProfileCatalog(global: ActionBindings(.globalDefaults), bundled: [], user: [user])
+        let bindings = catalog.bindings(forBundleIdentifier: "com.apple.Safari")
+        #expect(bindings.action(for: Gesture(.down, .up)) == .builtIn(.undo))
+        #expect(bindings.action(for: Gesture(.left)) == .builtIn(.back))
+    }
+
+    @Test func bundledComeBeforeUser() {
+        let bundled = profile("com.microsoft.VSCode", source: "vscode.json", [:])
+        let user = profile("com.apple.Safari", source: "settings", [:])
+        let catalog = ProfileCatalog(global: ActionBindings(.globalDefaults), bundled: [bundled], user: [user])
+        #expect(catalog.profiles.map(\.bundleIdentifier) == ["com.microsoft.VSCode", "com.apple.Safari"])
+    }
+
+    @Test func templatesAreNotOverlaid() {
+        let json = Data("""
+        {"formatVersion": 1, "bundleIdentifier": "com.example.browser", "bindings": [
+          {"gesture": ["left"], "action": "undo", "enabled": false}
+        ]}
+        """.utf8)
+        let result = ProfileCatalog.load([ProfileFile(name: "b.json", data: json)], global: .globalDefaults)
+        #expect(result.errors.isEmpty)
+        let bindings = result.catalog.bindings(forBundleIdentifier: "com.example.browser")
+        #expect(bindings.action(for: Gesture(.left)) == .builtIn(.back))
     }
 }

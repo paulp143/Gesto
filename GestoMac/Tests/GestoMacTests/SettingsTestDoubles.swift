@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import GestoCore
 
@@ -66,12 +67,99 @@ final class FakeLoginItemService: LoginItemService {
 
 /// Dependencies for settings window tests: in-memory settings, fake login item, no-op action.
 @MainActor
-func makeTestSettingsDependencies() -> SettingsDependencies {
+func makeTestSettingsDependencies(
+    profileApplicationPicker: any ApplicationPicker = FakeApplicationPicker(),
+    bundledProfiles: @escaping @MainActor () -> [ActionProfile] = { [] },
+    startTutorial: @escaping @MainActor () -> Void = {}
+) -> SettingsDependencies {
     SettingsDependencies(
         status: GestureStatusModel(),
         settings: SettingsModel(store: SettingsStore(storage: InMemorySettingsStorage())),
         launchAtLogin: LaunchAtLoginModel(service: FakeLoginItemService()),
         actionMap: .globalDefaults,
-        openAccessibilitySettings: {}
+        openAccessibilitySettings: {},
+        launcherIcons: LauncherIconCache(loadIcon: { _ in nil }, fallbackIcon: { NSImage() }),
+        applicationPicker: FakeApplicationPicker(),
+        gestureCapture: GestureCaptureController(),
+        profileApplicationPicker: profileApplicationPicker,
+        bundledProfiles: bundledProfiles,
+        startTutorial: startTutorial
     )
+}
+
+/// A capture source that records what the controller asks for and delivers results on demand.
+@MainActor
+final class FakeGestureCaptureSource: GestureCaptureSource {
+    var canCapture = true
+    private(set) var isCapturing = false
+    private(set) var beginCount = 0
+    private(set) var cancelCount = 0
+    private var handler: (@MainActor (GestureCapture) -> Void)?
+
+    func beginCapture(_ completion: @escaping @MainActor (GestureCapture) -> Void) {
+        beginCount += 1
+        isCapturing = true
+        handler = completion
+    }
+
+    func cancelCapture() {
+        cancelCount += 1
+        isCapturing = false
+        handler = nil
+    }
+
+    /// Delivers `capture` to the pending handler, like the tap does at the end of a stroke.
+    func deliver(_ capture: GestureCapture) {
+        let pending = handler
+        handler = nil
+        isCapturing = false
+        pending?(capture)
+    }
+}
+
+/// Records installs and removes, and lets tests send key events like the local monitor (issue #75).
+@MainActor
+final class FakeShortcutKeyDriver {
+    private(set) var installCount = 0
+    private(set) var removeCount = 0
+    var failsToInstall = false
+    private var handler: (@MainActor (ShortcutKeyEvent) -> Bool)?
+    /// Handler of every install, in order, kept after removal to simulate late events.
+    private var installedHandlers: [@MainActor (ShortcutKeyEvent) -> Bool] = []
+
+    var isInstalled: Bool { handler != nil }
+
+    var driver: ShortcutKeyDriver {
+        ShortcutKeyDriver(
+            install: { [self] handler in
+                guard !failsToInstall else { return nil }
+                installCount += 1
+                self.handler = handler
+                self.installedHandlers.append(handler)
+                return NSObject()
+            },
+            remove: { [self] _ in
+                removeCount += 1
+                handler = nil
+            }
+        )
+    }
+
+    /// Sends `event` like the monitor; returns whether it was swallowed. `false` while not installed.
+    @discardableResult
+    func send(_ event: ShortcutKeyEvent) -> Bool {
+        handler?(event) ?? false
+    }
+
+    /// Sends `event` to the handler of the most recent install, even after its removal (a late event).
+    @discardableResult
+    func sendLate(_ event: ShortcutKeyEvent) -> Bool {
+        installedHandlers.last?(event) ?? false
+    }
+
+    /// Sends `event` to the handler of install number `index` (0 is the first install), even after removal.
+    @discardableResult
+    func sendFromInstall(_ index: Int, _ event: ShortcutKeyEvent) -> Bool {
+        installedHandlers[index](event)
+    }
 }

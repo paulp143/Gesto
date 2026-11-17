@@ -20,6 +20,8 @@ struct StatusMenuContent: View {
     @Bindable var settings: SettingsModel
     #if DEBUG
     let recording: StrokeRecordingController
+    /// Shows the help bar for the frontmost app (issue #28; manual trigger, works with automatic showing off).
+    let showHelpBar: () -> Void
     #endif
     /// Opens the Accessibility pane in System Settings.
     let openAccessibilitySettings: () -> Void
@@ -39,6 +41,8 @@ struct StatusMenuContent: View {
         #if DEBUG
         Divider()
         StrokeRecordingMenuSection(controller: recording, canStart: model.status == .running)
+        Button("Hilfeleiste zeigen", action: showHelpBar)
+            .disabled(model.status != .running)
         #endif
         Divider()
         Button("Einstellungen …", action: showSettingsWindow)

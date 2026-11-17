@@ -30,4 +30,17 @@ final class OverlayPanel: NSPanel {
         panel.setAccessibilityElement(false)
         return panel
     }
+
+    /// Black rounded rectangle for `NSVisualEffectView.maskImage`, stretchable through cap insets.
+    static func roundedMaskImage(cornerRadius: CGFloat) -> NSImage {
+        let size = NSSize(width: cornerRadius * 2 + 1, height: cornerRadius * 2 + 1)
+        let image = NSImage(size: size, flipped: false) { rect in
+            NSColor.black.setFill()
+            NSBezierPath(roundedRect: rect, xRadius: cornerRadius, yRadius: cornerRadius).fill()
+            return true
+        }
+        image.capInsets = NSEdgeInsets(top: cornerRadius, left: cornerRadius, bottom: cornerRadius, right: cornerRadius)
+        image.resizingMode = .stretch
+        return image
+    }
 }

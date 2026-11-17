@@ -42,6 +42,15 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.paulp143.gesto
         GENERATE_INFOPLIST_FILE: NO
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    # The unit tests have no host app, so they cannot see the bundle. This fails the build instead
+    # if a bundled data directory is missing: Gesto would otherwise start without its app profiles.
+    postBuildScripts:
+      - name: Verify bundled data
+        basedOnDependencyAnalysis: false
+        script: |
+          for path in Profiles; do
+            test -e "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/$path" || { echo "error: $path is missing from the app bundle"; exit 1; }
+          done
     scheme:
       testTargets:
         - GestoMacTests
@@ -54,9 +63,30 @@ targets:
       - path: Tests/GestoMacTests
       - path: Sources/GestoMac/ActionShortcut.swift
       - path: Sources/GestoMac/USANSIKeyCode.swift
+      - path: Sources/GestoMac/SpecialKeyCode.swift
       - path: Sources/GestoMac/BundleProfileStorage.swift
+      - path: Sources/GestoMac/ApplicationPicker.swift
+      - path: Sources/GestoMac/MacSystemFunctionPerformer.swift
+      - path: Sources/GestoMac/MacShortcutActionPerformer.swift
+      - path: Sources/GestoMac/RoutingActionPerformer.swift
+      - path: Sources/GestoMac/GestureCaptureController.swift
+      - path: Sources/GestoMac/GlobalBindingsSettingsModel.swift
+      - path: Sources/GestoMac/GlobalBindingsSection.swift
+      - path: Sources/GestoMac/BindingRowViews.swift
+      - path: Sources/GestoMac/NewUserShortcutSheet.swift
+      - path: Sources/GestoMac/AppProfilesSettingsModel.swift
+      - path: Sources/GestoMac/AppsSettingsPane.swift
+      - path: Sources/GestoMac/AppLauncher.swift
+      - path: Sources/GestoMac/LauncherIconCache.swift
+      - path: Sources/GestoMac/AppMenuPanelLayout.swift
+      - path: Sources/GestoMac/AppMenuPresenter.swift
+      - path: Sources/GestoMac/AppMenuPanelController.swift
+      - path: Sources/GestoMac/AppKitAppMenuPanelSurface.swift
+      - path: Sources/GestoMac/AppMenuSettingsPane.swift
       - path: Sources/GestoMac/WorkspaceActivationObserver.swift
       - path: Sources/GestoMac/KeyboardLayoutResolver.swift
+      - path: Sources/GestoMac/ShortcutKeyMonitor.swift
+      - path: Sources/GestoMac/UserShortcutsSettingsModel.swift
       - path: Sources/GestoMac/FixtureDirectoryWriter.swift
       - path: Sources/GestoMac/MacGestureEventTap.swift
       - path: Sources/GestoMac/GestureFeedbackPresenter.swift
@@ -84,6 +114,20 @@ targets:
       - path: Sources/GestoMac/PlannedAction.swift
       - path: Sources/GestoMac/GestureOverview.swift
       - path: Sources/GestoMac/GesturesSettingsPane.swift
+      - path: Sources/GestoMac/UserShortcutsSection.swift
+      - path: Sources/GestoMac/HelpBarLayout.swift
+      - path: Sources/GestoMac/HelpBarController.swift
+      - path: Sources/GestoMac/SystemMouseDownMonitor.swift
+      - path: Sources/GestoMac/AppKitHelpBarSurface.swift
+      - path: Sources/GestoMac/AppActivationCoordinator.swift
+      - path: Sources/GestoMac/TutorialOnboarding.swift
+      - path: Sources/GestoMac/TutorialPresentation.swift
+      - path: Sources/GestoMac/TutorialModel.swift
+      - path: Sources/GestoMac/TutorialController.swift
+      - path: Sources/GestoMac/TutorialWindow.swift
+      - path: Sources/GestoMac/TutorialView.swift
+      - path: Sources/GestoMac/TutorialAppMenuStep.swift
+      - path: Sources/GestoMac/TutorialSettingsStep.swift
     dependencies:
       - package: GestoCore
     settings:

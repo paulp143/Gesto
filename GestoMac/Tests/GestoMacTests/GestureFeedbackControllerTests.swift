@@ -120,6 +120,62 @@ struct GestureFeedbackControllerTests {
         #expect(surface.calls.last == .setHUDText("↓"))
     }
 
+    @Test func endLingerHidesTheLingeringHUD() {
+        let (controller, surface, timer) = makeController()
+        controller.present(update(isFirst: true, point: point(20), direction: .right))
+        controller.present(.end(.recognized(Gesture(.right))))
+        surface.calls.removeAll()
+        controller.endLinger()
+        #expect(surface.calls == [.hideHUD])
+        #expect(timer.pendingDelay == nil)
+        #expect(timer.cancelCount >= 1)
+    }
+
+    @Test func endLingerWhileIdleDoesNothing() {
+        let (controller, surface, timer) = makeController()
+        controller.endLinger()
+        #expect(surface.calls.isEmpty)
+        #expect(timer.cancelCount == 0)
+    }
+
+    @Test func endLingerDuringAStrokeDoesNothing() {
+        let (controller, surface, _) = makeController()
+        controller.present(update(isFirst: true, point: point(20), direction: .right))
+        surface.calls.removeAll()
+        controller.endLinger()
+        #expect(!surface.calls.contains(.hideHUD))
+        #expect(controller.isStrokeVisible)
+    }
+
+    @Test func endLingerAfterTheLingerFiredDoesNothing() {
+        let (controller, surface, timer) = makeController()
+        controller.present(update(isFirst: true, point: point(20), direction: .right))
+        controller.present(.end(.recognized(Gesture(.right))))
+        timer.fire()
+        surface.calls.removeAll()
+        controller.endLinger()
+        #expect(surface.calls.isEmpty)
+    }
+
+    @Test func endLingerAfterADiscardedEndDoesNothing() {
+        let (controller, surface, _) = makeController()
+        controller.present(update(isFirst: true, point: point(20), direction: .right))
+        controller.present(.end(.discarded))
+        surface.calls.removeAll()
+        controller.endLinger()
+        #expect(surface.calls.isEmpty)
+    }
+
+    @Test func endLingerTwiceHidesOnce() {
+        let (controller, surface, _) = makeController()
+        controller.present(update(isFirst: true, point: point(20), direction: .right))
+        controller.present(.end(.recognized(Gesture(.right))))
+        surface.calls.removeAll()
+        controller.endLinger()
+        controller.endLinger()
+        #expect(surface.calls == [.hideHUD])
+    }
+
     @Test func updateWithoutFirstFlagStartsStrokeWhenIdle() {
         let (controller, surface, _) = makeController()
         controller.present(update(point: point(20), direction: .right))
@@ -197,5 +253,208 @@ struct TaskOneShotTimerTests {
         surface.calls.removeAll()
         controller.present(.end(.recognized(Gesture(.right))))
         #expect(surface.calls.contains(.setHUDText("→ · Vorwärts")))
+    }
+}
+
+@MainActor
+private final class HintRecorder {
+    private(set) var queried: [Gesture] = []
+    var lines: [String] = []
+
+    func hints(for gesture: Gesture) -> [String] {
+        queried.append(gesture)
+        return lines
+    }
+}
+
+@MainActor
+@Suite("Gesture feedback hints")
+struct GestureFeedbackHintTests {
+    private func makeController(_ recorder: HintRecorder) -> (GestureFeedbackController, RecordingFeedbackSurface) {
+        let surface = RecordingFeedbackSurface()
+        let controller = GestureFeedbackController(
+            surface: surface,
+            timer: ManualOneShotTimer(),
+            hints: { recorder.hints(for: $0) }
+        )
+        return (controller, surface)
+    }
+
+    @Test func addedDirectionShowsHints() {
+        let recorder = HintRecorder()
+        recorder.lines = ["→↓ A"]
+        let (controller, surface) = makeController(recorder)
+        controller.present(update(isFirst: true, point: point(20), direction: .right))
+        #expect(surface.calls.last == .setHUDText("→", hints: ["→↓ A"]))
+    }
+
+    @Test func hintsAreCappedAtMaximum() {
+        let recorder = HintRecorder()
+        recorder.lines = ["a", "b", "c", "d", "e"]
+        let (controller, surface) = makeController(recorder)
+        controller.present(update(isFirst: true, point: point(20), direction: .right))
+        #expect(surface.calls.last == .setHUDText("→", hints: ["a", "b", "c"]))
+    }
+
+    @Test func hintsReceiveMergedGesture() {
+        let recorder = HintRecorder()
+        let (controller, _) = makeController(recorder)
+        controller.present(update(isFirst: true, point: point(20), direction: .right))
+        controller.present(update(point: point(20, 20), direction: .down))
+        #expect(recorder.queried == [Gesture(.right), Gesture(.right, .down)])
+    }
+
+    @Test func hintsNotQueriedWithoutAddedDirection() {
+        let recorder = HintRecorder()
+        let (controller, _) = makeController(recorder)
+        controller.present(update(isFirst: true, point: point(20), direction: .right))
+        controller.present(update(point: point(21)))
+        #expect(recorder.queried.count == 1)
+    }
+
+    @Test func overflowShowsNoHints() {
+        let recorder = HintRecorder()
+        recorder.lines = ["x"]
+        let (controller, surface) = makeController(recorder)
+        controller.present(update(isFirst: true, point: point(20), direction: .right))
+        controller.present(update(point: point(20, 20), overflowed: true))
+        #expect(surface.calls.contains(.setHUDText(GestureFeedbackController.overflowText, hints: [])))
+        #expect(recorder.queried.count == 1)
+    }
+
+    @Test func recognizedEndDropsHints() {
+        let recorder = HintRecorder()
+        recorder.lines = ["x"]
+        let (controller, surface) = makeController(recorder)
+        controller.present(update(isFirst: true, point: point(20), direction: .right))
+        surface.calls.removeAll()
+        controller.present(.end(.recognized(Gesture(.right))))
+        #expect(surface.calls == [.hideTrail, .setHUDText("→", hints: [])])
+        #expect(recorder.queried.count == 1)
+    }
+
+    // MARK: Persistent text (issue #77)
+
+    private func makePersistentController() -> (GestureFeedbackController, RecordingFeedbackSurface, ManualOneShotTimer) {
+        let surface = RecordingFeedbackSurface()
+        let timer = ManualOneShotTimer()
+        return (GestureFeedbackController(surface: surface, timer: timer), surface, timer)
+    }
+
+
+    @Test func persistentTextShowsWithoutTimer() {
+        let (controller, surface, timer) = makePersistentController()
+        controller.showPersistentText("Zum Beenden bestätigen: ↑↓↑→")
+        #expect(timer.pendingDelay == nil)
+        #expect(surface.calls == [.setHUDText("Zum Beenden bestätigen: ↑↓↑→")])
+    }
+
+    @Test func persistentTextEndsLingerOfQuitStroke() {
+        let (controller, surface, timer) = makePersistentController()
+        controller.present(update(isFirst: true, point: point(20), direction: .right))
+        controller.present(.end(.recognized(Gesture(.right))))
+        #expect(timer.pendingDelay != nil)
+        controller.showPersistentText("prompt")
+        #expect(timer.pendingDelay == nil)
+        timer.fire()
+        #expect(!surface.calls.contains(.hideHUD))
+        #expect(surface.calls.last == .setHUDText("prompt"))
+    }
+
+    @Test func hidePersistentHidesWhenIdle() {
+        let (controller, surface, _) = makePersistentController()
+        controller.showPersistentText("prompt")
+        controller.hidePersistentText()
+        #expect(surface.calls == [.setHUDText("prompt"), .hideHUD])
+    }
+
+    @Test func hidePersistentKeepsLingerOfFinishedStroke() {
+        let (controller, surface, timer) = makePersistentController()
+        controller.showPersistentText("prompt")
+        controller.present(update(isFirst: true, point: point(20), direction: .right))
+        controller.present(.end(.recognized(Gesture(.right))))
+        controller.hidePersistentText()
+        #expect(!surface.calls.contains(.hideHUD))
+        timer.fire()
+        #expect(surface.calls.last == .hideHUD)
+    }
+
+    @Test func strokeDrawsOverPersistentText() {
+        let (controller, surface, _) = makePersistentController()
+        controller.showPersistentText("prompt")
+        controller.present(update(isFirst: true, point: point(20), direction: .right))
+        #expect(surface.calls.contains(.setHUDText("→")))
+    }
+
+    @Test func hideWithoutShowIsNoOp() {
+        let (controller, surface, _) = makePersistentController()
+        controller.hidePersistentText()
+        #expect(surface.calls.isEmpty)
+    }
+
+    @Test func discardedStrokeDuringPersistentHidesOnce() {
+        let (controller, surface, _) = makePersistentController()
+        controller.showPersistentText("prompt")
+        controller.present(update(isFirst: true, point: point(20), direction: .right))
+        controller.present(.end(.discarded))
+        controller.hidePersistentText()
+        #expect(surface.calls.filter { $0 == .hideHUD }.count == 1)
+    }
+
+    @Test func showPersistentTextWhileStrokeVisibleDefersUntilHide() {
+        let (controller, surface, _) = makePersistentController()
+        controller.present(update(isFirst: true, point: point(20), direction: .right))
+        controller.showPersistentText("prompt")
+        #expect(surface.calls.contains(.setHUDText("prompt")))
+        controller.hidePersistentText()
+        #expect(!surface.calls.contains(.hideHUD))
+    }
+
+    @Test func endLingerIsNoOpWhilePersistentTextShown() {
+        let (controller, surface, _) = makePersistentController()
+        controller.showPersistentText("prompt")
+        controller.endLinger()
+        #expect(!surface.calls.contains(.hideHUD))
+        #expect(surface.calls.last == .setHUDText("prompt"))
+    }
+
+    // MARK: - Transient text (issue #80)
+
+    @Test func transientTextShowsAndHidesAfterDuration() {
+        let (controller, surface, timer) = makePersistentController()
+        controller.showTransientText("App nicht verfügbar: Safari")
+        #expect(surface.calls == [.setHUDText("App nicht verfügbar: Safari")])
+        #expect(timer.pendingDelay == GestureFeedbackController.transientTextDuration)
+
+        timer.fire()
+        #expect(surface.calls == [.setHUDText("App nicht verfügbar: Safari"), .hideHUD])
+        #expect(timer.pendingDelay == nil)
+    }
+
+    @Test func transientTextSkippedDuringStroke() {
+        let (controller, surface, timer) = makePersistentController()
+        controller.present(update(isFirst: true, point: point(20), direction: .right))
+        surface.calls.removeAll()
+        controller.showTransientText("App nicht verfügbar: Safari")
+        #expect(surface.calls.isEmpty)
+        #expect(timer.pendingDelay == nil)
+    }
+
+    @Test func transientTextReplacesPersistentText() {
+        let (controller, surface, timer) = makePersistentController()
+        controller.showPersistentText("prompt")
+        controller.showTransientText("App nicht verfügbar: Safari")
+        #expect(!controller.isPersistentTextShown)
+        #expect(surface.calls.last == .setHUDText("App nicht verfügbar: Safari"))
+        timer.fire()
+        #expect(surface.calls.last == .hideHUD)
+    }
+
+    @Test func strokeAfterTransientCancelsItsTimer() {
+        let (controller, _, timer) = makePersistentController()
+        controller.showTransientText("App nicht verfügbar: Safari")
+        #expect(timer.pendingDelay != nil)
+        controller.present(update(isFirst: true, point: point(20), direction: .right))
+        #expect(timer.pendingDelay == nil)
     }
 }

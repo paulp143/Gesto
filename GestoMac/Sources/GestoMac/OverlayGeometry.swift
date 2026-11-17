@@ -1,6 +1,15 @@
 import CoreGraphics
 import GestoCore
 
+/// Panel-local frames (AppKit, y up) of the bottom HUD: the title on top and the hint lines
+/// below it (issue #27). All values are whole points.
+struct HUDLayout: Equatable {
+    let contentSize: CGSize
+    let titleFrame: CGRect
+    /// One frame per hint size, top to bottom.
+    let hintFrames: [CGRect]
+}
+
 /// Pure coordinate and frame math for the feedback overlays. No windows, so it is unit-tested.
 enum OverlayGeometry {
     /// GesturePoint (global, origin top-left of the primary screen, y down) to AppKit global
@@ -43,5 +52,110 @@ enum OverlayGeometry {
             width: width,
             height: contentSize.height
         ).integral
+    }
+
+    /// Layout of the HUD content. Label sizes and paddings are rounded up, `maximumWidth` down.
+    /// Width: the widest label plus `2 * paddingX`, at least `minimumWidth`, at most
+    /// `maximumWidth`. Labels wider than the inner width are clamped (they truncate). The title
+    /// is centered at the top; the hints follow below, `hintSpacing` apart, sharing one left edge
+    /// so their monospaced arrows line up, the block centered but never left of `paddingX`.
+    static func hudLayout(
+        titleSize: CGSize,
+        hintSizes: [CGSize],
+        paddingX: CGFloat,
+        paddingY: CGFloat,
+        hintSpacing: CGFloat,
+        minimumWidth: CGFloat,
+        maximumWidth: CGFloat
+    ) -> HUDLayout {
+        let padX = paddingX.rounded(.up)
+        let padY = paddingY.rounded(.up)
+        let spacing = hintSpacing.rounded(.up)
+        let titleWidth = titleSize.width.rounded(.up)
+        let titleHeight = titleSize.height.rounded(.up)
+        let hintWidths = hintSizes.map { $0.width.rounded(.up) }
+        let hintHeights = hintSizes.map { $0.height.rounded(.up) }
+        let widestHint = hintWidths.max() ?? 0
+
+        let naturalWidth = max(minimumWidth.rounded(.up), max(titleWidth, widestHint) + 2 * padX)
+        let width = max(0, min(naturalWidth, maximumWidth.rounded(.down)))
+        let innerWidth = max(0, width - 2 * padX)
+        let height = 2 * padY + titleHeight + hintHeights.reduce(0) { $0 + spacing + $1 }
+
+        let clampedTitleWidth = min(titleWidth, innerWidth)
+        let titleY = height - padY - titleHeight
+        let titleFrame = CGRect(
+            x: ((width - clampedTitleWidth) / 2).rounded(.down),
+            y: titleY,
+            width: clampedTitleWidth,
+            height: titleHeight
+        )
+
+        let blockWidth = min(widestHint, innerWidth)
+        let hintX = max(padX, ((width - blockWidth) / 2).rounded(.down))
+        var y = titleY
+        var hintFrames: [CGRect] = []
+        hintFrames.reserveCapacity(hintSizes.count)
+        for index in hintSizes.indices {
+            y -= spacing + hintHeights[index]
+            hintFrames.append(CGRect(
+                x: hintX,
+                y: y,
+                width: min(hintWidths[index], innerWidth),
+                height: hintHeights[index]
+            ))
+        }
+        return HUDLayout(
+            contentSize: CGSize(width: width, height: height),
+            titleFrame: titleFrame,
+            hintFrames: hintFrames
+        )
+    }
+
+    /// Frame of `size` centered on `point`, shifted to lie inside `visibleFrame`. If it is larger
+    /// than `visibleFrame` in a dimension, it is pinned to that dimension's lower edge. The origin
+    /// is rounded to whole points.
+    static func menuFrame(size: CGSize, centeredAt point: CGPoint, in visibleFrame: CGRect) -> CGRect {
+        func origin(_ center: CGFloat, length: CGFloat, lower: CGFloat, upper: CGFloat) -> CGFloat {
+            guard length <= upper - lower else { return lower }
+            return min(max((center - length / 2).rounded(), lower), upper - length)
+        }
+        return CGRect(
+            x: origin(point.x, length: size.width, lower: visibleFrame.minX, upper: visibleFrame.maxX),
+            y: origin(point.y, length: size.height, lower: visibleFrame.minY, upper: visibleFrame.maxY),
+            width: size.width,
+            height: size.height
+        ).integral
+    }
+
+    /// Centre of a menu of `size` placed at `anchor`, shifted so the whole menu lies inside the
+    /// visible frame of the anchor's screen, in `GesturePoint` coordinates (y down). The
+    /// result keeps the anchor's timestamp. Hit-testing must use this centre, not the anchor, so
+    /// the drawn ring and the clickable ring are the same. Returns `anchor` if there are no screens.
+    /// `screenFrames` and `visibleFrames` are index-aligned (like `NSScreen.screens`).
+    static func menuCenter(
+        for anchor: GesturePoint,
+        size: CGSize,
+        primaryScreenHeight: CGFloat,
+        screenFrames: [CGRect],
+        visibleFrames: [CGRect]
+    ) -> GesturePoint {
+        let global = appKitPoint(anchor, primaryScreenHeight: primaryScreenHeight)
+        // The screen is chosen in the anchor's own top-left coordinates. `CGRect.contains` is
+        // half-open, so choosing in the flipped AppKit space would give a pointer on the first
+        // pixel row of a screen to the screen above it.
+        let topLeftFrames = screenFrames.map {
+            CGRect(x: $0.minX, y: primaryScreenHeight - $0.maxY, width: $0.width, height: $0.height)
+        }
+        let point = CGPoint(x: anchor.x, y: anchor.y)
+        guard let index = indexOfScreen(containing: point, in: topLeftFrames), index < visibleFrames.count else {
+            return anchor
+        }
+        let frame = menuFrame(size: size, centeredAt: global, in: visibleFrames[index])
+        return GesturePoint(
+            x: Double(frame.midX),
+            y: Double(primaryScreenHeight - frame.midY),
+            timestamp: anchor.timestamp
+        )
     }
 }

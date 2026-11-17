@@ -6,24 +6,24 @@
 
 System-wide mouse gestures for macOS. Draw a gesture with your mouse and trigger an action in any app, without the keyboard.
 
-> **Status:** Early development. The core and a first macOS app work: you can draw gestures with the right mouse button and trigger the global core actions. App profiles for VS Code and Finder ship with the app; the app menu and the help bar are not built yet.
+> **Status:** Early development. The core and a first macOS app work: you can draw gestures with the right mouse button and trigger the global core actions. App profiles for VS Code and Finder ship with the app, an app menu launches your favorite apps (↓), and a shortcut help bar at the bottom of the screen appears automatically on app activation.
 
 ## Features
 
 Available now:
 
 - Four-direction gesture recognition with fixed angle sectors and a minimum stroke length
-- Global core actions: back, forward, undo, redo, close window, open settings (each can be switched off individually)
-- Live feedback while drawing: a trail follows the pointer, and a small HUD at the bottom of the screen shows the recognized directions as arrows plus the bound action
-- Menu-bar app with a settings window (General, Gestures, Permissions), launch at login, and a pause switch
+- Configurable global gestures: map any gesture to built-in actions, the app menu, system functions, or custom shortcuts. Multiple gestures can trigger the same action
+- Global core actions: back, forward, undo, redo, close window, open settings, open app menu (each can be switched off individually)
+- App menu: opens at the pointer (default: ↓, configurable); click an icon to start or activate that app. You choose the apps in the settings (see below)
+- Live feedback while drawing: a trail follows the pointer, and a small HUD at the bottom of the screen shows the recognized directions as arrows plus the bound action, and below it up to three possible next gestures from the active profile (or global gestures)
+- System functions: volume, mute, brightness and Mission Control can be bound to any gesture in the unified global gestures list
+- Menu-bar app with a settings window (General, Gestures, App menu, Permissions), launch at login, and a pause switch
 - Shortcuts resolved for the current keyboard layout (e.g. German QWERTZ)
 - App profiles as JSON files: the profile of the frontmost app adds or overrides gestures (VS Code and Finder so far, see below)
+- Shortcut help bar at the bottom of the screen: shown whenever another app is activated and hidden when Gesto itself is activated (can be switched off in the General tab; duration 1–15 s, default 4 s)
+- First-launch tutorial: practise right-click dragging, the four directions, back and undo; pick the apps of the app menu; a short tour of the settings; shown once per installation, skippable, restartable from the General tab
 - Low resource usage as a top priority
-
-Planned:
-
-- App menu with 8 customizable slots (8 directions)
-- Shortcut help bar when Gesto is activated
 
 See [`gesto_features.md`](gesto_features.md) (German) for the full scope and the planned order of work.
 
@@ -32,6 +32,12 @@ See [`gesto_features.md`](gesto_features.md) (German) for the full scope and the
 Hold the **right mouse button** (trackpad: two-finger click) and drag to draw a gesture, then release. A plain right-click without a gesture is replayed, so context menus keep working.
 
 Open the settings from the Gesto menu-bar icon.
+
+### Tutorial
+
+On the first launch with Accessibility access (or as soon as access is granted), Gesto opens a short tutorial: "Grundgesten" (practise right-click dragging, →, ←, ↑, ↓, back and undo), then "App-Menü" (a 3×3 grid laid out like the app menu: click a slot to pick an app, × clears it; stored like in the App menu tab, "Weiter" also works without picking) and "Einstellungen" (one line each about the Gestures, App menu and General tabs, plus a button that opens the settings). While the tutorial window is active, every gesture counts, even outside the window, and triggers no action. Each attempt is confirmed; a wrong gesture, a plain click or too many direction changes show a hint. Back and undo use your current gestures; an action you removed or switched off is left out.
+
+The tutorial appears only once per installation, also across updates. Finishing, "Überspringen" or closing the window ends it for good. The state is a single flag in the local user defaults (`tutorialFinished`); nothing is sent anywhere. Settings → General → "Tutorial erneut starten" opens it again at step 1 at any time; this does not change the flag.
 
 ## Requirements
 
@@ -47,6 +53,7 @@ Gesto/
 ├── GestoMac/         # macOS app: event tap, keyboard shortcuts, permissions, UI
 │   └── project.yml   # XcodeGen spec, source of truth for the Xcode project
 ├── Profiles/         # App profiles as JSON files, copied into the app bundle (VS Code and Finder so far)
+├── docs/             # Reference documentation (German), e.g. creating AI app profiles
 └── gesto_features.md # Product scope, gesture list, order of work
 ```
 
@@ -80,7 +87,7 @@ xcodebuild -project Gesto.xcodeproj -scheme Gesto -configuration Debug \
 
 ## Gesture recognition
 
-`GestoCore` turns a stroke of mouse points into a sequence of the directions ↑ ↓ ← → and resolves it to an abstract action (`back`, `forward`, `undo`, `redo`, `closeWindow`, `openSettings`). Recognition happens when the stroke ends.
+`GestoCore` turns a stroke of mouse points into a sequence of the directions ↑ ↓ ← → and resolves it to an abstract action (`back`, `forward`, `undo`, `redo`, `closeWindow`, `openSettings`, `openAppMenu`). Recognition happens when the stroke ends.
 
 Coordinates use the screen convention: origin top-left, `y` grows downward.
 
@@ -96,11 +103,11 @@ Non-finite parameter values fall back to the defaults.
 
 If macOS disables the event tap during a stroke (timeout or secure input), or a mouse-up gets lost, the stroke is discarded and triggers no action. The next right-button press starts a new stroke.
 
-Default bindings (`ActionMap.globalDefaults`) and the shortcuts GestoMac sends to the frontmost app: ← back (⌘[), → forward (⌘]), ↑← undo (⌘Z), ↑→ redo (⌘⇧Z), ↓→ close window (⌘W), ↑↓ open settings (⌘,). Unbound gestures do nothing.
+Default bindings (`ActionMap.globalDefaults`) and the shortcuts GestoMac sends to the frontmost app: ← back (⌘[), → forward (⌘]), ↑← undo (⌘Z), ↑→ redo (⌘⇧Z), ↓→ close window (⌘W), ↑↓ open settings (⌘,), ↓ open the app menu (no shortcut, see "App menu"), ↑↓↑← quit app (⌘Q, confirmed by ↑↓↑→, see "Quit confirmation"). Unbound gestures do nothing.
 
 **Side effects of ← and →:** they send ⌘[ and ⌘] to the frontmost app, also where these shortcuts edit instead of navigating: in Xcode and many other text editors they indent or outdent the current line. A slightly sloppy right or left drag is enough to trigger them. Undo (↑←) reverts it. Both can be switched off individually in the settings ("Vorwärts" and "Zurück"), and profiles can override them (VS Code does).
 
-Shortcuts are resolved for the current keyboard layout, so ⌘Z hits the Z key on German (QWERTZ) keyboards too. Back tries "[" first and then "ö", Forward tries "]" first and then "ä", because Finder and Safari use ⌘Ö and ⌘Ä on German keyboards. If a layout can type none of the candidates, the US key position is used.
+Shortcuts are resolved for the current keyboard layout each time a gesture fires, so switching layouts takes effect with the next gesture, without restarting Gesto. US and German are supported and covered by tests for every built-in action: ⌘Z hits the Z key on German (QWERTZ) keyboards too; Back tries "[" first and then "ö", Forward tries "]" first and then "ä", because Finder and Safari use ⌘Ö and ⌘Ä on German keyboards; Help tries "ß" first and then "/". These characters are fixed in Gesto; it does not read the target app's menus. If a layout can type none of the candidates (e.g. Back and Forward on French), the US key position is used.
 
 Gesto sends ⌘W without its own confirmation and relies on the target app to ask before discarding unsaved work (e.g. the save sheet). Apps without such a prompt, like most browsers, close the tab or window immediately.
 
@@ -129,11 +136,14 @@ Debug builds of the app have a "Mausbahnen aufzeichnen" toggle in the menu-bar m
 
 A profile is one JSON file per app in `Profiles/`. When an app becomes active, Gesto uses its profile; otherwise the global gestures apply.
 
+How to create a profile for an AI app (shortcut-based, no API key or login in Gesto): [docs/ki-app-profile.md](docs/ki-app-profile.md) (German).
+
 - **Matching:** by bundle identifier, case-insensitive.
 - **Overlay:** a profile entry replaces only its own gesture. All other global gestures keep working.
-- **Actions:** either a known action name (`back`, `forward`, `undo`, `redo`, `closeWindow`, `openSettings`) or a custom shortcut with a title. Custom shortcuts need a key from `a–z`, `0–9` or one of `- = [ ] \ ; ' , . /` or a backtick (`` ` ``), plus `command` or `control` as a modifier.
+- **Actions:** either a known action name (`back`, `forward`, `undo`, `redo`, `closeWindow`, `openSettings`, `openAppMenu`) or a custom shortcut with a title. Custom shortcuts need a key from `a–z`, `0–9` or one of `- = [ ] \ ; ' , . /` or a backtick (`` ` ``), plus `command` or `control` as a modifier. Special keys are `leftArrow`, `rightArrow`, `upArrow`, `downArrow`, `tab`, `space`, `escape`, `pageUp`, `pageDown`, `home` and `end`. Arrows, `escape`, `pageUp`, `pageDown`, `home` and `end` need no modifier; `tab` and `space` need `command` or `control`, like printable keys. Example: `{ "key": "leftArrow", "modifiers": ["command", "option"] }`.
 - **Errors:** a broken entry is skipped, a broken file is ignored. Both are logged under the category `profile` in Console.app (subsystem `com.paulp143.gesto`). The app keeps running.
 - **Duplicates:** if two files name the same bundle identifier, the first file in name order wins.
+- **Templates:** an entry with `"enabled": false` is loaded as an inactive template. It does not apply at runtime until you activate it in the **Apps** tab.
 
 ```json
 {
@@ -200,6 +210,137 @@ No setup is needed: all three are Finder's default shortcuts. The gestures act o
 - **Move (cut and paste):** Finder has no cut for files, so moving takes two gestures. Select the items and draw ←↓ (Copy), then open the target folder and draw →↓ (Move Item Here). Gesto keeps no state between the two gestures and never pastes on its own. Finder removes the items from their old place only as part of the move. If the clipboard holds no Finder items or the move fails, nothing happens and the originals stay where they were. Gesto deletes nothing. If an item with the same name exists in the target, Finder asks before replacing it. ↑← (Undo, ⌘Z) undoes the move in Finder. Gesto adds no confirmation of its own here, because Finder asks on name conflicts, undo is available and Gesto keeps no state.
 - Mix-ups are harmless: →↓ is the mirror image of ↓→ (close window), ↓↑ of ↑↓ (Finder settings).
 - Open and save dialogs in other apps belong to those apps and keep their gestures. The Gestures tab in the settings lists only the global gestures.
+
+### Brave
+
+`Profiles/com.brave.Browser.json` adds six active Chromium gestures in Brave (following Gestura) and three inactive templates. ← (Back) and → (Forward) stay global, and scrolling and site menus are not included.
+
+| Gesture | HUD title | Shortcut | Brave menu item |
+|---|---|---|---|
+| ↑← | Previous Tab | ⌥⌘← | Window > Select Previous Tab |
+| ↑→ | Next Tab | ⌥⌘→ | Window > Select Next Tab |
+| ←↑ | Reload | ⌘R | View > Reload This Page |
+| ←→ | Close Tab | ⌘W | File > Close Tab |
+| →← | Reopen Closed Tab | ⇧⌘T | File > Reopen Closed Tab |
+| →↑ | New Tab | ⌘T | File > New Tab |
+
+**Templates (off by default):** Listed in the **Apps** tab as dimmed „Vorlage: … (aus)“ rows with an „Aktivieren“ button:
+- **←↓ – Close All Tabs** (`⌥⌘W`)
+- **↓← – Stop Loading** (`Esc`) — while off, ↓← sends the global „Neuer Ordner“ (`⇧⌘N`), which opens a private window in Brave.
+- **→↓←↑ – Brave Settings** (`⌘,`) — while off, →↓←↑ opens Gesto settings.
+
+### Claude (local profile)
+
+Gesto ships no profile for Claude Desktop (`com.anthropic.claudefordesktop`). You create it yourself in the settings, so it stays on your Mac and needs no file:
+
+1. In the **Gesten** tab, section **Eigene Tastenkürzel**, record ⌘N twice: once named `New Chat`, once named `New Code Session`. Two shortcuts with the same keys are allowed; the names are what the HUD and help bar show.
+2. In the **Apps** tab, click **App hinzufügen …** and choose `Claude.app`.
+3. Click **Geste hinzufügen**, draw →↑ and choose **New Chat** under **Eigene Kürzel** in the action picker.
+4. Click **Geste hinzufügen** again, draw →↓ and choose **New Code Session**.
+
+| Gesture | HUD title | Shortcut | Claude Desktop menu item |
+|---|---|---|---|
+| →↑ | New Chat | ⌘N | New Chat |
+| →↓ | New Code Session | ⌘N | New Session (in Code mode) |
+
+- Claude Desktop names its ⌘N item after the current mode: New Chat, New Task or New Session. Both gestures send ⌘N, so →↓ starts a new chat while Claude is in chat mode and a new code session while it is in Code mode.
+- Neither gesture replaces a global gesture; all global gestures keep working in Claude.
+- New Project and voice mode are not included, because Claude Desktop has no keyboard shortcut for them.
+
+### Changing the bundled profiles
+
+Bundled profiles (VS Code, Finder, Brave) can be customized or turned off in the **Apps** tab of the settings:
+
+- **Enable/disable switch:** Turning a bundled profile off keeps the profile in the list, but disables all of its app-specific gestures. While off, only global gestures apply in that app.
+- **Customizations:** Every gesture in a bundled profile can be changed, removed, supplemented with new gestures, or re-recorded just like global bindings. Changes are stored as an overlay diff over the bundled defaults, referencing profile shortcuts by their title. If you previously created a user profile for an app that later gains a bundled profile, your existing overrides automatically become customizations on top of the bundled defaults.
+- **Templates:** Inactive bundled templates appear as „Vorlage: <Titel> (aus)“ with an „Aktivieren“ button. Activating a template stores it in your profile diff; removing it returns it to a template.
+- **Factory reset:** The "Auf Werkseinstellung zurücksetzen …" button restores the profile to its bundled defaults (turning templates back off) and turns it back on after confirmation.
+- **Updates:** App updates preserve your customizations. New default gestures added in an update appear automatically alongside your existing modifications. If an update changes key combinations for a shortcut title, your modified gestures using that title automatically use the updated keys. Titles in shipped profiles are identifiers: renaming one detaches user changes that use it.
+
+## App menu
+
+By default, draw **↓** (down) to open the menu at the pointer (this gesture can be remapped or augmented in the **Gesten** tab). It shows up to eight app icons on a ring, one per direction (↑ ↗ → ↘ ↓ ↙ ← ↖). The icon under the pointer grows by 30 %. **Click an icon** with the left mouse button to start that app, or to bring it to the front if it is already running. Clicking an empty slot, the middle of the ring or anywhere outside it only closes the menu.
+
+The menu also closes when you press **Escape**, click with another mouse button (including a right-click), or switch to another app. Escape and the closing click are swallowed while the menu is open, so the app below never sees them. Escape together with ⌘, ⌥ or ⌃ (for example ⌥⌘⎋, Force Quit) always passes through. Near a screen edge the ring is moved so that it stays fully on screen.
+
+### Choosing the apps
+
+Open the settings (Gesto menu-bar icon) and go to the **App-Menü** tab. The intro text dynamically lists all gestures currently mapped to opening the app menu. Every direction has a row with a button to choose an app (a file dialog for `.app` bundles) and a button to remove it. The choice is stored right away. With no app chosen, the gesture does not open a menu. The switch "App-Menü öffnen" in the Gestures tab turns the menu off completely, and you can map any gesture to it or remove its gesture entirely.
+
+- Gesto stores only the bundle identifier and the name of each app, in its settings on your Mac. It resolves the app by its bundle identifier when you click, so an app that was moved or updated still starts.
+- An app that is no longer installed is shown dimmed ("nicht gefunden"). Clicking it logs a warning and plays the system beep.
+- The icons are loaded when you change the apps and when Gesto starts, never while you move the mouse. While the menu is open, Gesto also receives pointer moves for the hover enlargement (one cheap hit-test per move, redrawn only when the icon under the pointer changes). When the menu is closed Gesto sees no mouse movement at all.
+- Problems are reported in the log, with bundle identifiers marked private. To read them: `log show --predicate 'subsystem == "com.paulp143.gesto" AND category == "menu"' --last 5m`.
+
+Clicks are matched against the same ring geometry (`AppMenuRing` in `GestoCore`) that the panel draws, and the eight sectors come from `MenuDirectionClassifier`: 45° each, clicks closer than 28 pt to the centre or farther than 112 pt hit nothing.
+
+## Global gestures and actions
+
+All global gestures are listed and configured in the **Gesten** tab of the settings.
+
+### Action per gesture
+
+Every row in the global gesture list has an action picker:
+- **Built-in actions:** Back, Forward, Undo, Redo, Close Window, Open Settings, Open App Menu, and Quit App.
+- **System functions:** Volume Up, Volume Down, Mute, Brightness Up, Brightness Down, and Mission Control.
+- **Activate app („App aktivieren…”):** Opens a file dialog to choose any `.app` bundle. Stored as bundle identifier and display name, resolved at perform time so moved or updated apps still open. Launches the app if not running or brings it to the front if running, and shows a transient HUD notice („App nicht verfügbar: \<Name\>“) if the app is missing or cannot be opened. Has no disable toggle; by default **←→↑** activates Finder. Available in both global gestures and app profiles.
+- **User shortcuts:** Custom key combinations created in the **Eigene Tastenkürzel** section (see below).
+
+Multiple gestures can be mapped to the same action. When choosing an action that is already assigned to another gesture, a confirmation dialog appears: **Zusätzlich belegen** assigns the action to the new gesture as well, while **Abbrechen** reverts the picker.
+
+Rows support context-specific actions:
+- **Aufnehmen:** Re-records the gesture by drawing with the right mouse button while keeping its assigned action.
+- **Entfernen:** Removes the gesture from active recognition. For default gestures, this marks them as removed.
+- **Wiederherstellen:** Restores a previously removed default gesture.
+- **Auf Standard zurücksetzen:** Resets a modified gesture back to its original factory action.
+- **Alle Gesten auf Standard zurücksetzen…:** Reverts all global gesture customizations back to the default mappings after confirmation.
+
+### Quit confirmation
+
+**Quit App** (⌘Q) is a built-in action, bound to ↑↓↑← by default. With the confirmation on, the gesture does not quit at once:
+
+- The gesture HUD at the bottom of the screen shows "Zum Beenden bestätigen: ↑↓↑→" and keeps showing it. There is no timer.
+- Only the confirmation gesture (↑↓↑→ by default) sends ⌘Q.
+- Any other recognized stroke cancels the confirmation and performs nothing, not even its own action. A plain right-click cancels too, but the context menu still opens. So do a discarded stroke, switching to another app, and input being paused.
+- In the **Gesten** tab, the row **Bestätigungsgeste** under "App beenden" turns the confirmation on or off and records a new gesture with **Neu aufnehmen**. The confirmation gesture cannot be the same as a global gesture that quits.
+- With the confirmation off, the quit gesture sends ⌘Q immediately.
+
+### Own shortcuts
+
+The **Eigene Tastenkürzel** section below the global list creates custom key combinations:
+- **Record the keys by pressing them**, as in macOS keyboard settings. The key is read through your current keyboard layout, so the letter you see on the key is the one that is recorded. Press **Escape** to cancel. Escape with a modifier (for example ⇧⎋) can be recorded.
+- **Name the shortcut.** The name appears in the bottom help bar. Names may be up to 40 characters; an empty name is refused.
+- **Refused combinations:** a printable key needs ⌘ or ⌃, and so do Tab and Space; keypad keys, F-keys and Return are not supported yet; and the macOS system shortcuts ⌘Q, ⇧⌘Q, ⌥⇧⌘Q, ⌃⌘Q, ⇧⌘3, ⇧⌘4, ⇧⌘5, ⌃⇧⌘3, ⌃⇧⌘4 and ⌥⌘D are reserved. The hint explains the refusal and recording continues.
+- **⌘Tab and ⌘Space:** these are accepted, but macOS usually handles them before Gesto sees the key press, so they may not be recordable by pressing them.
+- **Duplicates are allowed:** two shortcuts may use the same keys or the same name.
+- **Deleting** a shortcut that is still used asks first and reports how many gestures use it. After confirmation, those bindings are removed; default gestures return to their default action.
+
+Shortcuts are saved in the settings and need no file. Assign one to a gesture in the action picker under **Eigene Kürzel**.
+
+### Re-recording a gesture
+
+Every active row in the global gesture list has an **Aufnehmen** button:
+- Clicking **Aufnehmen** prompts to draw the replacement gesture with the right mouse button held down.
+- Drawing replaces the row's gesture while keeping its assigned action intact.
+- Conflicting gestures are rejected with a hint ("... ist bereits belegt mit ..."), even if already assigned to the same action. Nothing is silently overwritten or merged.
+- Re-recording does not require a duplicate confirmation since the total number of gestures mapped to the action stays the same.
+- Removed rows or rows with missing shortcuts cannot be recorded directly (restore them first).
+- Pressing **Escape** or clicking **Abbrechen** cancels the recording.
+- Re-recorded gestures take effect immediately upon saving and persist across app restarts.
+
+Previously recorded system function gestures from earlier versions are automatically migrated into the unified global bindings list on update.
+
+### How each system function is carried out
+
+Volume and brightness do not use the same mechanism, so they behave differently:
+
+| Function | How Gesto triggers it | Limits |
+|---|---|---|
+| Volume up, down, mute | Simulated media keys. macOS shows its own volume HUD. | Acts on the current output device. Devices without software volume (some HDMI and USB audio interfaces) show "not available". One step is 1/16. |
+| Brightness up, down | Simulated media keys. macOS shows its own brightness HUD. | Only the built-in display and Apple displays react. Third-party external monitors (DDC) do not change. One step is 1/16. |
+| Mission Control | Opens the Mission Control app (`/System/Applications/Mission Control.app`). | None. |
+
+Gesto cannot tell whether a media key had an effect, so it logs nothing about it. The simulated keys carry a marker that Gesto's own event tap ignores.
 
 ## Permissions
 

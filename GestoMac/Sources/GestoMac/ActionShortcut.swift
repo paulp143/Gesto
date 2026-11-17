@@ -13,6 +13,9 @@ struct ActionShortcut: Equatable {
     let fallbackKeyCode: CGKeyCode
     /// Shortcut modifiers. Built-in actions use `.maskCommand` and `.maskShift`; profile shortcuts may add `.maskControl` and `.maskAlternate`.
     let modifiers: CGEventFlags
+    /// Glyph of a special key (issue #76), e.g. "→". `nil` for character shortcuts, whose
+    /// `characters` are shown instead. Never posted.
+    var keyGlyph: String? = nil
 
     /// Shortcut for `action`, or `nil` if the action has no keyboard shortcut on macOS.
     /// Exhaustive switch without `default`, so every new `GestureAction` needs an explicit decision.
@@ -56,6 +59,63 @@ struct ActionShortcut: Equatable {
                 fallbackKeyCode: CGKeyCode(kVK_ANSI_Comma),
                 modifiers: [.maskCommand]
             )
+        case .openAppMenu:
+            // Opens Gesto's own menu; no keyboard shortcut.
+            nil
+        case .quitApp:
+            ActionShortcut(characters: Array("q".utf16), fallbackKeyCode: CGKeyCode(kVK_ANSI_Q), modifiers: [.maskCommand])
+        case .newWindow:
+            ActionShortcut(characters: Array("n".utf16), fallbackKeyCode: CGKeyCode(kVK_ANSI_N), modifiers: [.maskCommand])
+        case .save:
+            ActionShortcut(characters: Array("s".utf16), fallbackKeyCode: CGKeyCode(kVK_ANSI_S), modifiers: [.maskCommand])
+        case .saveAs:
+            ActionShortcut(characters: Array("s".utf16), fallbackKeyCode: CGKeyCode(kVK_ANSI_S), modifiers: [.maskCommand, .maskShift])
+        case .newFolder:
+            ActionShortcut(characters: Array("n".utf16), fallbackKeyCode: CGKeyCode(kVK_ANSI_N), modifiers: [.maskCommand, .maskShift])
+        case .rename:
+            ActionShortcut(characters: [], fallbackKeyCode: CGKeyCode(kVK_Return), modifiers: [], keyGlyph: "⏎")
+        case .openGestoSettings:
+            // Handled directly by Gesto via RoutingActionPerformer; no keyboard shortcut.
+            nil
+        case .selectAll:
+            ActionShortcut(characters: Array("a".utf16), fallbackKeyCode: CGKeyCode(kVK_ANSI_A), modifiers: [.maskCommand])
+        case .copy:
+            ActionShortcut(characters: Array("c".utf16), fallbackKeyCode: CGKeyCode(kVK_ANSI_C), modifiers: [.maskCommand])
+        case .paste:
+            ActionShortcut(characters: Array("v".utf16), fallbackKeyCode: CGKeyCode(kVK_ANSI_V), modifiers: [.maskCommand])
+        case .cut:
+            ActionShortcut(characters: Array("x".utf16), fallbackKeyCode: CGKeyCode(kVK_ANSI_X), modifiers: [.maskCommand])
+        case .italic:
+            ActionShortcut(characters: Array("i".utf16), fallbackKeyCode: CGKeyCode(kVK_ANSI_I), modifiers: [.maskCommand])
+        case .toggleSidebar:
+            ActionShortcut(characters: Array("s".utf16), fallbackKeyCode: CGKeyCode(kVK_ANSI_S), modifiers: [.maskCommand, .maskControl])
+        case .openHelp:
+            ActionShortcut(
+                // macOS Help is ⇧⌘? — on German QWERTZ that key types "ß" with ⌘ (kVK_ANSI_Minus);
+                // on US it types "/" (kVK_ANSI_Slash). Try "ß" first so German doesn't match Keypad "/".
+                characters: Array("ß/".utf16),
+                fallbackKeyCode: CGKeyCode(kVK_ANSI_Slash),
+                modifiers: [.maskCommand, .maskShift],
+                keyGlyph: "?"
+            )
+        case .spotlight:
+            ActionShortcut(
+                characters: [],
+                fallbackKeyCode: SpecialKeyCode.keyCode(for: .space),
+                modifiers: [.maskCommand],
+                keyGlyph: SpecialKeyCode.glyph(for: .space)
+            )
+        case .find:
+            ActionShortcut(characters: Array("f".utf16), fallbackKeyCode: CGKeyCode(kVK_ANSI_F), modifiers: [.maskCommand])
+        case .switchApp:
+            ActionShortcut(
+                characters: [],
+                fallbackKeyCode: SpecialKeyCode.keyCode(for: .tab),
+                modifiers: [.maskCommand],
+                keyGlyph: SpecialKeyCode.glyph(for: .tab)
+            )
+        case .screenshot:
+            ActionShortcut(characters: Array("4".utf16), fallbackKeyCode: CGKeyCode(kVK_ANSI_4), modifiers: [.maskCommand, .maskShift])
         }
     }
 }
@@ -63,8 +123,10 @@ struct ActionShortcut: Equatable {
 extension ActionShortcut {
     /// Shortcut as shown in the gesture overview, e.g. "⌘Z" or "⇧⌘Z". Alternative characters
     /// are joined with " / ", so Back reads "⌘[ / ⌘Ö" and Forward "⌘] / ⌘Ä" (German layouts, see `shortcut(for:)`).
+    /// Special keys show their glyph instead, e.g. "⌘⇥" (issue #76).
     var displayText: String {
         let glyphs = Self.modifierGlyphs(modifiers)
+        if let keyGlyph { return glyphs + keyGlyph }
         return characters
             .map { glyphs + String(decoding: [$0], as: UTF16.self).uppercased() }
             .joined(separator: " / ")
@@ -82,23 +144,36 @@ extension ActionShortcut {
 }
 
 extension ActionShortcut {
-    /// Shortcut of a profile key combination. `nil` only if the key has no US ANSI key code,
-    /// which cannot happen for a validated `KeyCombination`.
+    /// Shortcut of a profile key combination. `nil` only if a printable key has no US ANSI key code,
+    /// which cannot happen for a validated `KeyCombination`. Special keys (issue #76) carry no
+    /// characters, so `KeyboardLayoutResolver` returns their fixed key code on every layout.
     init?(keys: KeyCombination) {
-        guard let fallback = USANSIKeyCode.keyCode(for: keys.key) else { return nil }
-        self.init(
-            characters: Array(String(keys.key).utf16),
-            fallbackKeyCode: fallback,
-            modifiers: Self.eventFlags(keys.modifiers)
-        )
+        switch keys.key {
+        case .character(let character):
+            guard let fallback = USANSIKeyCode.keyCode(for: character) else { return nil }
+            self.init(
+                characters: Array(String(character).utf16),
+                fallbackKeyCode: fallback,
+                modifiers: Self.eventFlags(keys.modifiers)
+            )
+        case .special(let special):
+            self.init(
+                characters: [],
+                fallbackKeyCode: SpecialKeyCode.keyCode(for: special),
+                modifiers: Self.eventFlags(keys.modifiers).union(SpecialKeyCode.implicitFlags(for: special)),
+                keyGlyph: SpecialKeyCode.glyph(for: special)
+            )
+        }
     }
 
     /// Shortcut of a bound action: built-ins use `shortcut(for: GestureAction)`, profile
-    /// shortcuts their key combination.
+    /// shortcuts their key combination. System functions have none: `SystemFunctionPerformer`
+    /// carries them out.
     static func shortcut(for action: BoundAction) -> ActionShortcut? {
         switch action {
         case .builtIn(let builtIn): shortcut(for: builtIn)
         case .custom(let custom): ActionShortcut(keys: custom.keys)
+        case .system, .activateApp: nil
         }
     }
 

@@ -62,13 +62,14 @@ struct FinderProfileTests {
         let bindings = Self.loadCatalog().bindings(forBundleIdentifier: Self.bundleIdentifier)
         let expected = try Self.expectedBindings()
         #expect(bindings == ActionBindings(.globalDefaults).overlaid(with: expected))
-        #expect(bindings.actions.count == 9)
+        #expect(bindings.actions.count == ActionBindings(.globalDefaults).actions.count + 2)
         #expect(bindings.action(for: Gesture(.left)) == .builtIn(.back))
         #expect(bindings.action(for: Gesture(.right)) == .builtIn(.forward))
         #expect(bindings.action(for: Gesture(.up, .left)) == .builtIn(.undo))
         #expect(bindings.action(for: Gesture(.up, .right)) == .builtIn(.redo))
         #expect(bindings.action(for: Gesture(.down, .right)) == .builtIn(.closeWindow))
         #expect(bindings.action(for: Gesture(.up, .down)) == .builtIn(.openSettings))
+        #expect(bindings.action(for: Gesture(.down)) == .builtIn(.openAppMenu))
         for (gesture, action) in expected.actions {
             #expect(bindings.action(for: gesture) == action, "\(gesture)")
         }

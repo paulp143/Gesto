@@ -5,8 +5,9 @@ import os
 /// Owns the system-wide gesture input for the app's lifetime.
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    private static let logger = Logger(subsystem: "com.paulp143.gesto", category: "gesture")
+    nonisolated private static let logger = Logger(subsystem: "com.paulp143.gesto", category: "gesture")
     private static let profileLogger = Logger(subsystem: "com.paulp143.gesto", category: "profile")
+    private static let menuLogger = Logger(subsystem: "com.paulp143.gesto", category: "menu")
 
     /// Observed by the menu. Created with the delegate so it exists before the scene renders.
     let statusModel = GestureStatusModel()
@@ -29,7 +30,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             settings: settingsModel,
             launchAtLogin: launchAtLogin,
             actionMap: actionMap,
-            openAccessibilitySettings: { [weak self] in self?.openAccessibilitySettings() }
+            openAccessibilitySettings: { [weak self] in self?.openAccessibilitySettings() },
+            launcherIcons: launcherIcons,
+            applicationPicker: appMenuPicker,
+            gestureCapture: gestureCapture,
+            profileApplicationPicker: OpenPanelApplicationPicker(message: AppProfilesSettingsModel.pickerMessage),
+            bundledProfiles: { [weak self] in self?.bundledProfiles ?? [] },
+            startTutorial: { [weak self] in self?.startTutorial() }
         )
     ))
     /// Live stroke feedback: trail and direction HUD. Its windows are created on the first
@@ -37,44 +44,166 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var gestureFeedback = GestureFeedbackController(
         surface: AppKitGestureFeedbackSurface(),
         timer: TaskOneShotTimer(),
-        label: { [weak self] gesture in self?.feedbackLabel(for: gesture) }
+        label: { [weak self] gesture in self?.feedbackLabel(for: gesture) },
+        hints: { [weak self] gesture in self?.feedbackHints(for: gesture) ?? [] }
     )
+    /// Icons of the app menu (issue #24). Loaded at launch and when the apps change, never per event.
+    private let launcherIcons = LauncherIconCache()
+    /// Records the gesture of a system function for the settings (issue #25). Attached to the tap at launch.
+    private let gestureCapture = GestureCaptureController()
+    /// App picker of the app menu, shared by the settings tab and the tutorial (issue #101). Stateless.
+    private let appMenuPicker = OpenPanelApplicationPicker()
+    /// Onboarding tutorial (issues #96–#101). Its window and model exist only while it is open.
+    private lazy var tutorial = TutorialController(
+        factory: AppKitTutorialWindowFactory(dependencies: TutorialDependencies(
+            settings: settingsModel,
+            launcherIcons: launcherIcons,
+            applicationPicker: appMenuPicker,
+            openSettings: { [weak self] tab in self?.showSettingsWindow(tab: tab) }
+        )),
+        capture: gestureCapture,
+        exercises: { [weak self] in
+            guard let self else { return TutorialExercise.basicGestures(back: nil, undo: nil) }
+            return self.settingsModel.settings.tutorialBasicExercises(defaults: self.actionMap)
+        }
+    )
+    /// App menu panel. Its window is created when the menu opens for the first time.
+    private lazy var menuPanel = AppMenuPanelController(surface: AppKitAppMenuPanelSurface(icons: launcherIcons))
+    /// Help bar at the bottom of the screen (issue #28). Its window is created on the first show;
+    /// while hidden it has no timer and no event tap.
+    private lazy var helpBar = HelpBarController(
+        surface: AppKitHelpBarSurface(),
+        timer: TaskOneShotTimer(),
+        mouseDownMonitor: SystemMouseDownMonitor()
+    )
+    /// Starts or activates the app the user clicked in the menu.
+    private let appLauncher = WorkspaceAppLauncher()
+    /// Launcher for "App aktivieren" gestures (issue #80): a HUD hint instead of a beep when the app is missing.
+    private lazy var actionAppLauncher = WorkspaceAppLauncher(onUnavailable: { [weak self] app in
+        self?.gestureFeedback.showTransientText(ActionPresentation.appUnavailableHint(app))
+    })
+    /// The apps the menu and the icon cache currently use, to react only to real changes.
+    private var appliedLauncherApps = MenuSlots<LauncherApp>.empty
+    /// Profiles shipped in the app bundle, loaded once (issue #73).
+    private var bundledProfiles: [ActionProfile] = []
+    /// Factory bases of bundled profiles, built once (issue #74).
+    private var bundledBases: [BundledProfileBase] = []
+    private var eventTap: MacGestureEventTap?
     private var inputController: GestureInputController?
     private var actionDispatcher: GestureActionDispatcher?
     /// Selects the profile of the active app (issue #12). Created at launch.
     private var profileSwitcher: ProfileSwitcher?
-    /// App activation notifications for the profile switch.
+    /// App activation notifications for the profile switch and the help bar (issue #29).
     private var workspaceActivationObserver: WorkspaceActivationObserver?
+    /// Gesto's own bundle identifier, read once. Activating Gesto hides the help bar (issue #29).
+    private let ownBundleIdentifier = Bundle.main.bundleIdentifier
     private var menuTrackingObserver: (any NSObjectProtocol)?
     private var appActivationObserver: (any NSObjectProtocol)?
 
     /// Name of the action for the bottom HUD, with a note if its switch is off. `nil` if unbound.
     private func feedbackLabel(for gesture: Gesture) -> String? {
-        guard let resolution = actionDispatcher?.resolver.resolve(gesture) else { return nil }
-        switch resolution {
-        case .unbound:
-            return nil
-        case .enabled(let action):
-            return ActionPresentation.title(for: action)
-        case .disabled(let action):
-            return "\(ActionPresentation.title(for: action)) (aus)"
+        // While the settings or the tutorial wait for a gesture, the HUD names the capture, not an action.
+        if let label = gestureCapture.activeHUDLabel { return label }
+        guard let dispatcher = actionDispatcher else { return nil }
+        // `preview` shows a pending quit confirmation (issue #77) without performing anything.
+        return ActionPresentation.feedbackLabel(for: dispatcher.preview(gesture))
+    }
+
+    /// Possible next gestures for the bottom HUD (issue #27): enabled bindings of the active
+    /// profile, or of the globals without a profile, that extend `gesture`. Empty while the
+    /// settings wait for a gesture to record.
+    private func feedbackHints(for gesture: Gesture) -> [String] {
+        if gestureCapture.isCapturing { return [] }
+        // No continuation hints while a quit waits for its confirmation (issue #77).
+        if actionDispatcher?.isAwaitingConfirmation == true { return [] }
+        guard let resolver = actionDispatcher?.resolver else { return [] }
+        return resolver.continuations(of: gesture, limit: GestureFeedbackController.maximumHints)
+            .map(ActionPresentation.hintText(for:))
+    }
+
+    /// Coordinates app activation with profile switching, HUD linger dismissal, and the help bar (#29).
+    private lazy var activationCoordinator = AppActivationCoordinator(
+        ownBundleIdentifier: ownBundleIdentifier,
+        helpBar: helpBar,
+        gestureFeedback: gestureFeedback,
+        status: { [weak self] in self?.statusModel.status ?? .inactive },
+        settings: { [weak self] in self?.settingsModel.settings ?? GestoSettings() },
+        isMenuOpen: { [weak self] in self?.eventTap?.isMenuOpen ?? false },
+        dismissMenu: { [weak self] in self?.eventTap?.dismissMenu() },
+        activateProfile: { [weak self] bundleIdentifier in self?.activateProfile(for: bundleIdentifier) },
+        catalog: { [weak self] in self?.profileSwitcher?.catalog },
+        cancelPendingConfirmation: { [weak self] in self?.actionDispatcher?.cancelPendingConfirmation() }
+    )
+
+    /// Shows the effective gestures of `bundleIdentifier` in the help bar. Called on app activation (#29)
+    /// and from the Debug menu.
+    func showHelpBar(for bundleIdentifier: String?) {
+        activationCoordinator.showHelpBar(for: bundleIdentifier)
+    }
+
+    /// Manual trigger (Debug status menu): on the next main-actor turn, after the menu closed,
+    /// for the frontmost app.
+    func showHelpBarForFrontmostApp() {
+        Task { @MainActor [weak self] in
+            self?.showHelpBar(for: NSWorkspace.shared.frontmostApplication?.bundleIdentifier)
         }
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // Shortcuts for gestures, media keys and Mission Control for the system functions (issue #25),
+        // plus Finder activation and Gesto settings (issue #78).
+        let performer = RoutingActionPerformer(
+            shortcuts: MacShortcutActionPerformer(),
+            systemFunctions: MacSystemFunctionPerformer(),
+            activateApp: { [weak self] app in self?.actionAppLauncher.launch(app) },
+            openGestoSettings: { [weak self] in self?.presentSettingsWindow(tab: nil) }
+        )
         let dispatcher = GestureActionDispatcher(
-            resolver: ActionResolver(map: actionMap),
-            performer: MacShortcutActionPerformer()
+            resolver: ActionResolver(bindings: settingsModel.settings.globalBindings(defaults: actionMap)),
+            performer: performer
         )
         dispatcher.apply(settingsModel.settings)
         actionDispatcher = dispatcher
-        startProfiles(dispatcher: dispatcher)
-        let source = MacGestureEventTap(feedback: gestureFeedback) { gesture in
-            // Unknown and disabled gestures produce no output (issue #53). Only symbols and
-            // action names are logged, never coordinates.
-            let resolution = dispatcher.dispatch(gesture)
-            Self.logger.info("Gesture \(gesture.description, privacy: .private) -> \(resolution.description, privacy: .private)")
+        // The HUD shows the quit confirmation until the next stroke or a cancel (issue #77).
+        dispatcher.onPendingConfirmationChange = { [weak self] gesture in
+            if let gesture {
+                self?.gestureFeedback.showPersistentText(ActionPresentation.quitConfirmationPrompt(gesture))
+            } else {
+                self?.gestureFeedback.hidePersistentText()
+            }
         }
+        startProfiles(dispatcher: dispatcher)
+        appliedLauncherApps = settingsModel.settings.launcherApps
+        launcherIcons.update(for: appliedLauncherApps)
+        let launcher = appLauncher
+        let source = MacGestureEventTap(
+            feedback: gestureFeedback,
+            menu: AppMenuTracker(apps: appliedLauncherApps),
+            menuPresenter: menuPanel,
+            // The same resolver as for every gesture, so the switch "App-Menü öffnen" (issue #53)
+            // and profile overrides of ↓ (issue #12) apply without extra code.
+            // (and never while a quit waits for confirmation, issue #77).
+            opensMenu: { gesture in dispatcher.preview(gesture).opensMenu },
+            // The ring centre is clamped to the screen, so the drawn and the clickable ring match.
+            menuCenter: { AppKitAppMenuPanelSurface.center(for: $0) },
+            onMenuSelection: { app in
+                Self.menuLogger.info("Launch \(app.bundleIdentifier, privacy: .private)")
+                // Deferred: LaunchServices never runs inside the event-tap callback.
+                Task { @MainActor in launcher.launch(app) }
+            },
+            // Any right-button press (gesture, capture, app menu, context menu) closes the help bar.
+            onTriggerPress: { [weak self] in self?.helpBar.hide() },
+            // Any trigger stroke that performs no gesture cancels a pending quit confirmation (issue #77).
+            onStrokeWithoutGesture: { dispatcher.cancelPendingConfirmation() },
+            onGesture: { gesture in
+                // Unknown and disabled gestures produce no output (issue #53). Only symbols and
+                // action names are logged, never coordinates.
+                let resolution = dispatcher.dispatch(gesture)
+                Self.logger.info("Gesture \(gesture.description, privacy: .private) -> \(resolution.description, privacy: .private)")
+            }
+        )
+        eventTap = source
+        gestureCapture.attach(source)
         #if DEBUG
         strokeRecording.attach(source)
         #endif
@@ -82,21 +211,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let controller = GestureInputController(source: source, permission: permission)
         controller.onStatusChange = { [weak self] status in
             self?.statusModel.status = status
+            if status != .running {
+                self?.helpBar.hide()
+                // Paused or lost input ends a pending quit confirmation too (issue #77).
+                self?.actionDispatcher?.cancelPendingConfirmation()
+            }
+            self?.tutorial.inputStatusDidChange()
             Self.logger.info("Gesture input status: \(String(describing: status), privacy: .public)")
         }
         controller.onPermissionChange = { [weak self] granted in
             self?.statusModel.isPermissionGranted = granted
+            // First launch with permission, or permission granted later in this session (issue #98).
+            // Deferred: this fires inside `activate()`, before the tap is started.
+            guard granted else { return }
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                self.tutorial.startIfNeeded(isPermissionGranted: self.inputController?.isPermissionGranted ?? false)
+            }
         }
         // A menu-bar-only app gets no Dock icon, app switcher entry or focus for its windows.
-        // While the settings window is open Gesto therefore behaves like a normal app.
-        settingsWindow.onWindowPresenceChange = { [weak self] isOpen in
-            self?.setRegularAppPresence(isOpen)
+        // While the settings or the tutorial window is open Gesto therefore behaves like a normal app.
+        settingsWindow.onWindowPresenceChange = { [weak self] _ in
+            self?.updateRegularAppPresence()
+            // A recording that waits for its stroke ends with the window.
+            self?.gestureCapture.cancelCapture(owner: .settings)
+        }
+        tutorial.onWindowPresenceChange = { [weak self] _ in
+            self?.updateRegularAppPresence()
         }
         // Restore pause before the first refresh, so a paused launch never installs the tap.
         controller.isEnabled = settingsModel.gesturesEnabled
         settingsModel.onChange = { [weak self] settings in
             self?.inputController?.isEnabled = settings.gesturesEnabled
             self?.actionDispatcher?.apply(settings)
+            self?.applyLauncherApps(settings.launcherApps)
+            self?.applyProfiles(settings)
         }
         inputController = controller
         // Fallback for a missed or lagging permission notification: re-check when the user opens
@@ -128,6 +277,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controller.activate()
     }
 
+    /// Hands changed menu apps to the icon cache and the event tap. Closes an open menu.
+    private func applyLauncherApps(_ apps: MenuSlots<LauncherApp>) {
+        guard apps != appliedLauncherApps else { return }
+        appliedLauncherApps = apps
+        launcherIcons.update(for: apps)
+        eventTap?.setLauncherApps(apps)
+    }
+
+    /// Hands changed global bindings (defaults plus the user's changes, issue #72), changed user
+    /// app profiles (issue #73), or bundled profile diffs changed (issue #74) to the profile switcher,
+    /// which overlays every profile on the globals. Settings changes only, never per event.
+    private func applyProfiles(_ settings: GestoSettings) {
+        guard let switcher = profileSwitcher else { return }
+        let catalog = settings.profileCatalog(global: settings.globalBindings(defaults: actionMap), bundled: bundledBases)
+        guard catalog != switcher.catalog else { return }
+        switcher.replaceCatalog(catalog)
+    }
+
     /// Loads the bundled profiles once, reports every problem, selects the profile of the
     /// frontmost app and follows app activations (issues #11, #12).
     private func startProfiles(dispatcher: GestureActionDispatcher) {
@@ -136,11 +303,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Self.profileLogger.error("\(error.description, privacy: .public)")
         }
         Self.profileLogger.info("Loaded \(result.catalog.profiles.count, privacy: .public) profiles")
-        let switcher = ProfileSwitcher(catalog: result.catalog, dispatcher: dispatcher)
+        // The user's global bindings are what every profile is overlaid on; user profiles come from
+        // the settings (issue #73) and are applied in the same catalog.
+        bundledProfiles = result.catalog.profiles
+        bundledBases = bundledProfiles.map(BundledProfileBase.init)
+        let catalog = settingsModel.settings.profileCatalog(global: settingsModel.settings.globalBindings(defaults: actionMap), bundled: bundledBases)
+        let switcher = ProfileSwitcher(catalog: catalog, dispatcher: dispatcher)
         switcher.activate(bundleIdentifier: NSWorkspace.shared.frontmostApplication?.bundleIdentifier)
         profileSwitcher = switcher
         workspaceActivationObserver = WorkspaceActivationObserver { [weak self] bundleIdentifier in
-            self?.activateProfile(for: bundleIdentifier)
+            self?.activationCoordinator.handleAppActivation(bundleIdentifier: bundleIdentifier)
         }
     }
 
@@ -174,6 +346,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let policy: NSApplication.ActivationPolicy = isRegular ? .regular : .accessory
         if !NSApp.setActivationPolicy(policy) {
             Self.logger.error("Could not switch the activation policy")
+        }
+    }
+
+    /// Regular app while the settings or the tutorial window is open, menu-bar-only otherwise.
+    private func updateRegularAppPresence() {
+        setRegularAppPresence(settingsWindow.isWindowOpen || tutorial.isWindowOpen)
+    }
+
+    /// Opens the tutorial at step 1 on the next main-actor turn, regardless of the one-time flag.
+    /// Called by "Tutorial erneut starten" in the general settings tab (issue #103).
+    func startTutorial() {
+        Task { @MainActor [weak self] in
+            self?.tutorial.start()
         }
     }
 
