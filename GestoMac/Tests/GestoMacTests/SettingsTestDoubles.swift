@@ -69,7 +69,8 @@ final class FakeLoginItemService: LoginItemService {
 @MainActor
 func makeTestSettingsDependencies(
     profileApplicationPicker: any ApplicationPicker = FakeApplicationPicker(),
-    bundledProfiles: @escaping @MainActor () -> [ActionProfile] = { [] }
+    bundledProfiles: @escaping @MainActor () -> [ActionProfile] = { [] },
+    startTutorial: @escaping @MainActor () -> Void = {}
 ) -> SettingsDependencies {
     SettingsDependencies(
         status: GestureStatusModel(),
@@ -81,7 +82,8 @@ func makeTestSettingsDependencies(
         applicationPicker: FakeApplicationPicker(),
         gestureCapture: GestureCaptureController(),
         profileApplicationPicker: profileApplicationPicker,
-        bundledProfiles: bundledProfiles
+        bundledProfiles: bundledProfiles,
+        startTutorial: startTutorial
     )
 }
 
