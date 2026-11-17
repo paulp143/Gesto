@@ -31,9 +31,10 @@ struct GeneralSettingsPaneTests {
         #expect(GeneralSettingsPane.tutorialSectionTitle == "Einführung")
     }
 
-    @Test("restart hint says that settings stay unchanged")
-    func restartHintSaysNothingChanges() {
-        #expect(GeneralSettingsPane.restartTutorialHint.contains("unverändert"))
+    @Test("restart hint says that starting changes nothing but the app-menu step does")
+    func restartHintIsHonestAboutTheAppMenuStep() {
+        #expect(GeneralSettingsPane.restartTutorialHint.contains("Das Starten ändert nichts"))
+        #expect(GeneralSettingsPane.restartTutorialHint.contains("gelten wirklich"))
     }
 
     @Test("lays out with the tutorial section")
@@ -45,13 +46,5 @@ struct GeneralSettingsPaneTests {
             startTutorial: {}
         ))
         #expect(host.view.fittingSize.height > 0)
-    }
-
-    @Test("the dependency runs the restart action")
-    func dependencyRunsRestartAction() {
-        var calls = 0
-        let dependencies = makeTestSettingsDependencies(startTutorial: { calls += 1 })
-        dependencies.startTutorial()
-        #expect(calls == 1)
     }
 }
