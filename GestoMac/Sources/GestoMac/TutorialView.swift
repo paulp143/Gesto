@@ -81,11 +81,9 @@ struct TutorialView: View {
                 case .appMenu:
                     TutorialAppMenuStepView(settings: dependencies.settings, icons: dependencies.launcherIcons, model: appMenu)
                 case .settings:
-                    // Replaced by the settings tour in issue #102.
-                    Image(systemName: TutorialPresentation.systemImage(for: step))
-                        .font(.system(size: 64, weight: .light))
-                        .foregroundStyle(Color.accentColor)
-                        .accessibilityHidden(true)
+                    TutorialSettingsStepView(openSettings: {
+                        dependencies.openSettings(TutorialPresentation.settingsTourTab)
+                    })
                 }
             }
         }

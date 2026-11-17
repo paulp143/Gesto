@@ -137,3 +137,42 @@ struct TutorialAppMenuStepViewTests {
         #expect(TutorialPresentation.appMenuLaterNote.contains("„App-Menü“"))
     }
 }
+
+@MainActor
+@Suite("Tutorial settings step", .serialized)
+struct TutorialSettingsStepTests {
+    init() {
+        // The test bundle has no host app; AppKit views need an application object.
+        _ = NSApplication.shared
+    }
+
+    @Test("lays out within the practice area")
+    func laysOut() {
+        let host = NSHostingController(rootView: TutorialSettingsStepView(openSettings: {}))
+        #expect(host.view.fittingSize.height <= 329)
+    }
+
+    @Test("laying out does not open the settings")
+    func layingOutOpensNothing() {
+        var opened = 0
+        let host = NSHostingController(rootView: TutorialSettingsStepView(openSettings: { opened += 1 }))
+        _ = host.view.fittingSize
+        #expect(opened == 0)
+    }
+
+    @Test("the settings tour covers three tabs in order")
+    func tourCoversThreeTabs() {
+        #expect(TutorialPresentation.settingsTour.map(\.tab) == [.gestures, .appMenu, .general])
+        #expect(TutorialPresentation.settingsTour.allSatisfy { !$0.text.isEmpty })
+    }
+
+    @Test("the open button opens the gestures tab")
+    func openButtonOpensGesturesTab() {
+        #expect(TutorialPresentation.settingsTourTab == .gestures)
+    }
+
+    @Test("the open button title is German")
+    func openButtonTitle() {
+        #expect(TutorialPresentation.openSettingsTitle == "Einstellungen öffnen")
+    }
+}

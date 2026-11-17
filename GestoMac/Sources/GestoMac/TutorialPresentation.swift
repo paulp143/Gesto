@@ -16,6 +16,22 @@ enum TutorialPresentation {
     /// Note below the app-menu grid while no error shows (issue #101).
     static let appMenuLaterNote = "Du kannst die Apps jederzeit in den Einstellungen im Tab „App-Menü“ ändern."
 
+    /// One row of the settings tour (issue #102).
+    struct SettingsTourEntry: Equatable {
+        let tab: SettingsTab
+        let text: String
+    }
+
+    /// The tabs the settings step explains, in this order (issue #102).
+    static let settingsTour: [SettingsTourEntry] = [
+        SettingsTourEntry(tab: .gestures, text: "Lege fest, welche Geste welche Aktion auslöst, schalte Aktionen ab und lege eigene Tastenkürzel an."),
+        SettingsTourEntry(tab: .appMenu, text: "Wähle die bis zu acht Apps, die das App-Menü am Mauszeiger anbietet."),
+        SettingsTourEntry(tab: .general, text: "Pausiere die Gestenerkennung, stelle die Hilfeleiste ein und starte dieses Tutorial erneut."),
+    ]
+    /// Tab the "Einstellungen öffnen" button opens.
+    static let settingsTourTab: SettingsTab = .gestures
+    static let openSettingsTitle = "Einstellungen öffnen"
+
     /// "Schritt 1 von 3".
     static func progressText(stepNumber: Int, stepCount: Int) -> String {
         "Schritt \(stepNumber) von \(stepCount)"

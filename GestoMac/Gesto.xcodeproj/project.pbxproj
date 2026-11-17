@@ -55,6 +55,7 @@
 		3A2805F6FE5F6BCFDB0A0693 /* FixtureDirectoryWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5CD6EC33A1AE305B62E332F /* FixtureDirectoryWriter.swift */; };
 		3CF9840C9A85D89118C4999E /* LauncherIconCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6081C52B62FFDC9833001995 /* LauncherIconCache.swift */; };
 		3D29111CFD4892F7CC59E5A2 /* HelpBarLayoutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA2E1AF61DCB5BF06606031B /* HelpBarLayoutTests.swift */; };
+		3E2BE2EB26C06DF18E7E6CE3 /* TutorialSettingsStep.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0293F6EF73C1008C5F4CE02 /* TutorialSettingsStep.swift */; };
 		3E4C2202EDD1B5A482E9543E /* TutorialController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 201419E2224FB36C87D46F11 /* TutorialController.swift */; };
 		3F4EA34748E1706ADE65AD82 /* LauncherAppReaderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75ED91CFF3192526FD54962A /* LauncherAppReaderTests.swift */; };
 		3F4F7CDA84F3EC71CC1A344A /* KeyboardLayoutResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DFAC8DE96B5820B083EF695 /* KeyboardLayoutResolver.swift */; };
@@ -210,6 +211,7 @@
 		EA67CF790EA1F306A0D043B2 /* TutorialPresentationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AEBC86A34A34C59AC30E35E2 /* TutorialPresentationTests.swift */; };
 		EC5BC6A594304DB29D0CDC15 /* UserShortcutsSettingsModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B31E83F74CC162ED676C8B50 /* UserShortcutsSettingsModel.swift */; };
 		EDB8BDD3CD9035EDE875D4B7 /* MacGestureEventTap.swift in Sources */ = {isa = PBXBuildFile; fileRef = C25BCA735B725FBD0B9BD89A /* MacGestureEventTap.swift */; };
+		EF90313A5A2D2B7E38AFB4CF /* TutorialSettingsStep.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0293F6EF73C1008C5F4CE02 /* TutorialSettingsStep.swift */; };
 		EFE3F34DAD5582B869155B34 /* OverlayPanelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0C22A4E7408960585789118 /* OverlayPanelTests.swift */; };
 		F0F1DAE3E2DCE963E9A25C0D /* TutorialView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 642979C73076F9BB76AC9530 /* TutorialView.swift */; };
 		F1C4E2118500432701219B32 /* AppKitAppMenuPanelSurfaceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5BF84C4673BA1BE1A643A125 /* AppKitAppMenuPanelSurfaceTests.swift */; };
@@ -375,6 +377,7 @@
 		ED675CAA98C1894F74736778 /* AppsSettingsPaneTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppsSettingsPaneTests.swift; sourceTree = "<group>"; };
 		EDB1114D137577F17FC644B8 /* SettingsTabTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsTabTests.swift; sourceTree = "<group>"; };
 		EF034DB2CC402C9C894DDB85 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
+		F0293F6EF73C1008C5F4CE02 /* TutorialSettingsStep.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TutorialSettingsStep.swift; sourceTree = "<group>"; };
 		F25CAE2ADD6AFE3D8E997409 /* AppMenuPresenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppMenuPresenter.swift; sourceTree = "<group>"; };
 		F3DF3A373AC1441004B084A7 /* SettingsWindowControllerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsWindowControllerTests.swift; sourceTree = "<group>"; };
 		F438980C83D6DAB4CCFB84BA /* MacGestureEventTapTriggerPressTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacGestureEventTapTriggerPressTests.swift; sourceTree = "<group>"; };
@@ -583,6 +586,7 @@
 				E1F1B7BE782A3D0D3E58986D /* TutorialModel.swift */,
 				F8ACC4E0ECB5A732DC431C07 /* TutorialOnboarding.swift */,
 				5EBCB3A31C4A942E13963D0B /* TutorialPresentation.swift */,
+				F0293F6EF73C1008C5F4CE02 /* TutorialSettingsStep.swift */,
 				642979C73076F9BB76AC9530 /* TutorialView.swift */,
 				6378D4E78AA28FD3FF2620B2 /* TutorialWindow.swift */,
 				C4E33CE054531CAA95D43C2F /* USANSIKeyCode.swift */,
@@ -864,6 +868,7 @@
 				1B0237446BFAE31B6A613127 /* TutorialOnboardingTests.swift in Sources */,
 				091D1566F4CC9A606D95C05D /* TutorialPresentation.swift in Sources */,
 				EA67CF790EA1F306A0D043B2 /* TutorialPresentationTests.swift in Sources */,
+				EF90313A5A2D2B7E38AFB4CF /* TutorialSettingsStep.swift in Sources */,
 				D56F8E1907269BCD853308EF /* TutorialTestDoubles.swift in Sources */,
 				9547351117A1BBF2FF59F196 /* TutorialView.swift in Sources */,
 				D60AAE2BC445DE09152867FD /* TutorialWindow.swift in Sources */,
@@ -950,6 +955,7 @@
 				2C387F875F68AE8ABD17138D /* TutorialModel.swift in Sources */,
 				9CA48009994187795DBAD146 /* TutorialOnboarding.swift in Sources */,
 				23A6688F3416B83E19B1680F /* TutorialPresentation.swift in Sources */,
+				3E2BE2EB26C06DF18E7E6CE3 /* TutorialSettingsStep.swift in Sources */,
 				F0F1DAE3E2DCE963E9A25C0D /* TutorialView.swift in Sources */,
 				0D75FE75B2C30F31528691E3 /* TutorialWindow.swift in Sources */,
 				80AA69B0033B767521FA4F5D /* USANSIKeyCode.swift in Sources */,
