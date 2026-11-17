@@ -164,4 +164,10 @@ struct AppMenuSettingsPaneTests {
         hosting.view.layoutSubtreeIfNeeded()
         #expect(settings.launcherApps.isEmpty)
     }
+
+    @Test("accessibility labels name the direction")
+    func accessibilityLabelsNameTheDirection() {
+        #expect(AppMenuSettingsPane.chooseAccessibilityLabel(.up) == "Oben: App auswählen")
+        #expect(AppMenuSettingsPane.clearAccessibilityLabel(.downLeft) == "Unten links: App entfernen")
+    }
 }

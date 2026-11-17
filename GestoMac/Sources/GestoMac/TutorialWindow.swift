@@ -13,6 +13,20 @@ final class TutorialWindow: NSWindow {
     }
 }
 
+/// What the app-menu and settings steps need from the app (issues #101, #102). Built once by
+/// `AppDelegate`; each window creates its own models from it.
+@MainActor
+struct TutorialDependencies {
+    /// Shared settings; the app-menu step stores apps exactly like the "App-Menü" tab.
+    let settings: SettingsModel
+    /// Shared with the menu panel and the settings tab, so all show the same icons.
+    let launcherIcons: LauncherIconCache
+    /// Asks the user for an app in the app-menu step.
+    let applicationPicker: any ApplicationPicker
+    /// Opens the settings window at a tab. Changes no setting.
+    let openSettings: @MainActor (SettingsTab) -> Void
+}
+
 /// AppKit implementation of `TutorialWindowHandle`. The window and its hosting controller are
 /// freed when `TutorialController` drops this handle on close.
 @MainActor
@@ -21,8 +35,13 @@ final class AppKitTutorialWindow: NSObject, TutorialWindowHandle, NSWindowDelega
     var onClose: (@MainActor () -> Void)?
     var onKeyChange: (@MainActor (Bool) -> Void)?
 
-    init(model: TutorialModel) {
-        let hosting = NSHostingController(rootView: TutorialView(model: model))
+    init(model: TutorialModel, dependencies: TutorialDependencies) {
+        let appMenu = AppMenuSettingsModel(settings: dependencies.settings, picker: dependencies.applicationPicker)
+        let hosting = NSHostingController(rootView: TutorialView(
+            model: model,
+            appMenu: appMenu,
+            dependencies: dependencies
+        ))
         // No content-driven sizing: the window keeps the fixed size of `TutorialView`.
         hosting.sizingOptions = []
         let window = TutorialWindow(contentViewController: hosting)
@@ -76,7 +95,9 @@ final class AppKitTutorialWindow: NSObject, TutorialWindowHandle, NSWindowDelega
 /// Production factory.
 @MainActor
 struct AppKitTutorialWindowFactory: TutorialWindowFactory {
+    let dependencies: TutorialDependencies
+
     func makeWindow(model: TutorialModel) -> any TutorialWindowHandle {
-        AppKitTutorialWindow(model: model)
+        AppKitTutorialWindow(model: model, dependencies: dependencies)
     }
 }
