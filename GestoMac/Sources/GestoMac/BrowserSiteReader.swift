@@ -139,3 +139,69 @@ final class BrowserSiteReader<AX: BrowserAccessibility>: ActiveSiteSource {
         return nil
     }
 }
+
+/// Real Accessibility calls for `BrowserSiteReader`. Sets the messaging timeout on every element it
+/// hands out, so a hung browser blocks the caller at most `messagingTimeout` per message.
+@MainActor
+final class MacBrowserAccessibility: BrowserAccessibility {
+    typealias Element = AXUIElement
+
+    /// Per-message timeout in seconds (`AXUIElementSetMessagingTimeout`). Together with
+    /// `BrowserSiteReader.budget` the worst case stays around 0.15 s.
+    static let messagingTimeout: Float = 0.05
+    /// Undocumented Chromium attribute that turns on its Accessibility tree.
+    private static let manualAccessibilityAttribute = "AXManualAccessibility"
+
+    func applicationElement(pid: pid_t) -> AXUIElement {
+        let element = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(element, Self.messagingTimeout)
+        return element
+    }
+
+    func element(_ attribute: String, of element: AXUIElement) -> AXUIElement? {
+        guard let value = copyValue(attribute, of: element),
+              CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
+        let child = value as! AXUIElement
+        AXUIElementSetMessagingTimeout(child, Self.messagingTimeout)
+        return child
+    }
+
+    func string(_ attribute: String, of element: AXUIElement) -> String? {
+        guard let value = copyValue(attribute, of: element),
+              CFGetTypeID(value) == CFStringGetTypeID() else { return nil }
+        return (value as! CFString) as String
+    }
+
+    func url(_ attribute: String, of element: AXUIElement) -> URL? {
+        guard let value = copyValue(attribute, of: element) else { return nil }
+        if CFGetTypeID(value) == CFURLGetTypeID() {
+            return (value as! CFURL) as URL
+        }
+        if CFGetTypeID(value) == CFStringGetTypeID() {
+            return URL(string: value as! String)
+        }
+        return nil
+    }
+
+    func children(of element: AXUIElement, limit: Int) -> [AXUIElement] {
+        var values: CFArray?
+        guard AXUIElementCopyAttributeValues(element, kAXChildrenAttribute as CFString, 0, limit, &values) == .success,
+              let array = values as? [AnyObject] else { return [] }
+        return array.compactMap { item in
+            guard CFGetTypeID(item) == AXUIElementGetTypeID() else { return nil }
+            let child = item as! AXUIElement
+            AXUIElementSetMessagingTimeout(child, Self.messagingTimeout)
+            return child
+        }
+    }
+
+    func enableManualAccessibility(on application: AXUIElement) {
+        _ = AXUIElementSetAttributeValue(application, Self.manualAccessibilityAttribute as CFString, kCFBooleanTrue)
+    }
+
+    private func copyValue(_ attribute: String, of element: AXUIElement) -> CFTypeRef? {
+        var value: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success else { return nil }
+        return value
+    }
+}
