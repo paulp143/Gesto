@@ -49,11 +49,21 @@ protocol BrowserAccessibility: AnyObject {
 
 /// macOS `ActiveSiteSource`: reads the host of the frontmost Safari, Chrome or Brave window via
 /// Accessibility (issue #110). Only the host leaves this type; nothing is stored except the PIDs
-/// that got `AXManualAccessibility`, and nothing is logged.
+/// that got `AXManualAccessibility` and the PID of a browser that did not answer in time, and
+/// nothing is logged.
+///
+/// It runs synchronously, so it must stay short: every Accessibility call starts only while the
+/// budget is left, and one call can still take up to `MacBrowserAccessibility.messagingTimeout`.
+/// The worst case of one `currentHost()` is therefore `budget` plus one messaging timeout (60 ms).
+/// A browser that spent the whole budget is not read again for `unresponsiveBackoff`, so a hung
+/// browser cannot stall every right-button press.
 @MainActor
 final class BrowserSiteReader<AX: BrowserAccessibility>: ActiveSiteSource {
-    /// Total time one `currentHost()` may spend in Accessibility calls.
-    static var budget: Duration { .milliseconds(100) }
+    /// Time after which `currentHost()` starts no further Accessibility call.
+    static var budget: Duration { .milliseconds(40) }
+    /// How long a PID whose read spent the whole budget is not read again (checked by a single
+    /// clock comparison, no timer).
+    static var unresponsiveBackoff: Duration { .seconds(1) }
     /// Breadth-first search limits for the web area fallback.
     static var maximumVisitedNodes: Int { 120 }
     static var maximumDepth: Int { 10 }
@@ -72,6 +82,9 @@ final class BrowserSiteReader<AX: BrowserAccessibility>: ActiveSiteSource {
     /// PIDs on which `AXManualAccessibility` was set. Read by tests.
     private(set) var manualAccessibilityPIDs: Set<pid_t> = []
 
+    /// The last PID whose read spent the whole budget, and until when it is not read again.
+    private var unresponsive: (pid: pid_t, until: ContinuousClock.Instant)?
+
     init(
         accessibility: AX,
         frontmostApplication: @escaping @MainActor () -> (bundleIdentifier: String, pid: pid_t)? = {
@@ -88,20 +101,28 @@ final class BrowserSiteReader<AX: BrowserAccessibility>: ActiveSiteSource {
     }
 
     func currentHost() -> String? {
-        guard let front = frontmostApplication(),
+        guard let front = frontmostApplication(), front.pid > 0,
               let browser = SupportedBrowser(rawValue: front.bundleIdentifier) else { return nil }
+        if let unresponsive, unresponsive.pid == front.pid, now() < unresponsive.until { return nil }
+
         let deadline = now() + Self.budget
         let application = accessibility.applicationElement(pid: front.pid)
-        if let host = readHost(application: application, deadline: deadline) {
-            return host
+        var host = readHost(application: application, deadline: deadline)
+        // Chromium builds its tree only on request. Skipped when the budget is already spent, so the
+        // attribute call itself cannot overrun it, and the PID is marked only once the call was made.
+        if host == nil, now() < deadline, enablesManualAccessibility(browser),
+           !manualAccessibilityPIDs.contains(front.pid) {
+            if manualAccessibilityPIDs.count >= Self.maximumRememberedPIDs {
+                manualAccessibilityPIDs.removeAll()
+            }
+            accessibility.enableManualAccessibility(on: application)
+            manualAccessibilityPIDs.insert(front.pid)
+            host = readHost(application: application, deadline: deadline)
         }
-        guard enablesManualAccessibility(browser), !manualAccessibilityPIDs.contains(front.pid) else { return nil }
-        if manualAccessibilityPIDs.count >= Self.maximumRememberedPIDs {
-            manualAccessibilityPIDs.removeAll()
+        if host == nil, now() >= deadline {
+            unresponsive = (front.pid, now() + Self.unresponsiveBackoff)
         }
-        manualAccessibilityPIDs.insert(front.pid)
-        accessibility.enableManualAccessibility(on: application)
-        return readHost(application: application, deadline: deadline)
+        return host
     }
 
     /// Cheap path (focused window's document), then breadth-first search for the web area's URL.
@@ -142,13 +163,16 @@ final class BrowserSiteReader<AX: BrowserAccessibility>: ActiveSiteSource {
 
 /// Real Accessibility calls for `BrowserSiteReader`. Sets the messaging timeout on every element it
 /// hands out, so a hung browser blocks the caller at most `messagingTimeout` per message.
+///
+/// The forced casts below (`as!`) each follow an exact `CFGetTypeID` check. Do not replace them with
+/// `as?`: for Core Foundation types it always succeeds and would hide a wrong type.
 @MainActor
 final class MacBrowserAccessibility: BrowserAccessibility {
     typealias Element = AXUIElement
 
-    /// Per-message timeout in seconds (`AXUIElementSetMessagingTimeout`). Together with
-    /// `BrowserSiteReader.budget` the worst case stays around 0.15 s.
-    static let messagingTimeout: Float = 0.05
+    /// Per-message timeout in seconds (`AXUIElementSetMessagingTimeout`). One call can overrun
+    /// `BrowserSiteReader.budget` by at most this much.
+    static let messagingTimeout: Float = 0.02
     /// Undocumented Chromium attribute that turns on its Accessibility tree.
     private static let manualAccessibilityAttribute = "AXManualAccessibility"
 
