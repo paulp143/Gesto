@@ -18,6 +18,10 @@ struct TutorialView: View {
     static let height: CGFloat = 600
 
     let model: TutorialModel
+    /// Picks and clears app-menu slots on step 2 (issue #101). One per window.
+    let appMenu: AppMenuSettingsModel
+    /// Settings, icons and the open-settings action of steps 2 and 3 (issues #101, #102).
+    let dependencies: TutorialDependencies
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// `false` until the view appeared; flipping it starts the start sequence. Stays `true`, so
