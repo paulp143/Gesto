@@ -15,7 +15,7 @@ struct GeneralSettingsPane: View {
     static let approvalHint = "Der Anmeldestart muss in den Systemeinstellungen unter Allgemein → Anmeldeobjekte erlaubt werden."
     static let tutorialSectionTitle = "Einführung"
     static let restartTutorialTitle = "Tutorial erneut starten"
-    static let restartTutorialHint = "Zeigt die Einführung mit Grundgesten, App-Menü und Einstellungen noch einmal. Deine Einstellungen bleiben unverändert."
+    static let restartTutorialHint = "Zeigt die Einführung mit Grundgesten, App-Menü und Einstellungen noch einmal. Das Starten ändert nichts. Änderungen im Schritt App-Menü gelten wirklich."
 
     /// "Hilfeleiste: 1 Sekunde", "Hilfeleiste: 4 Sekunden".
     static func durationText(seconds: Int) -> String {

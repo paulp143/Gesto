@@ -156,6 +156,18 @@ struct TutorialControllerTests {
         }
     }
 
+    @Test("A restarted tutorial that is closed by the user keeps the flag set")
+    func restartedUserCloseKeepsFlagSet() {
+        withTestDefaults { defaults in
+            TutorialOnboarding(defaults: defaults).markFinished()
+            let harness = Harness(defaults: defaults)
+            harness.controller.start()
+            harness.factory.last?.simulateUserClose()
+            #expect(harness.onboarding.isFinished)
+            #expect(!harness.controller.isWindowOpen)
+        }
+    }
+
     @Test("A user close marks the flag and releases everything")
     func userCloseMarksFlagAndReleases() {
         withTestDefaults { defaults in

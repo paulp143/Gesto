@@ -176,6 +176,21 @@ struct TutorialWindowTests {
         #expect(appMenu.errorMessage == AppMenuSettingsModel.invalidAppMessage)
     }
 
+    @Test("a pick that finishes after the window closed is still stored")
+    func latePickIsStoredAfterWindowClosed() throws {
+        let mail = try #require(LauncherApp(bundleIdentifier: "com.apple.mail", name: "Mail"))
+        let picker = FakeApplicationPicker(result: .picked(mail))
+        picker.defersCompletion = true
+        let dependencies = makeTestTutorialDependencies(picker: picker)
+        let handle = AppKitTutorialWindow(model: makeModel([]), dependencies: dependencies)
+        let appMenu = AppMenuSettingsModel(settings: dependencies.settings, picker: picker)
+        appMenu.chooseApp(for: .up)
+        #expect(picker.requests == 1)
+        handle.close()
+        picker.finish()
+        #expect(dependencies.settings.launcherApps[.up] == mail)
+    }
+
     @Test("the app-menu step can be passed without an app")
     func appMenuStepCanBePassedWithoutApp() {
         let model = makeModel([])
