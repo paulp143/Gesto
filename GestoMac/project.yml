@@ -128,6 +128,7 @@ targets:
       - path: Sources/GestoMac/TutorialView.swift
       - path: Sources/GestoMac/TutorialAppMenuStep.swift
       - path: Sources/GestoMac/TutorialSettingsStep.swift
+      - path: Sources/GestoMac/BrowserSiteReader.swift
     dependencies:
       - package: GestoCore
     settings:
