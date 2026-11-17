@@ -31,7 +31,7 @@ struct GestoSettingsTests {
     @Test("encoded JSON is stable")
     func encodedJSONIsStable() throws {
         let json = String(decoding: try GestoSettings.default.encodedData(), as: UTF8.self)
-        #expect(json == #"{"appProfiles":[],"disabledActions":[],"gesturesEnabled":true,"globalBindingOverrides":[],"helpBarDurationSeconds":4,"launcherApps":{},"quitConfirmation":{"enabled":true,"gesture":["up","down","up","right"]},"showsHelpBarOnActivation":true,"userShortcuts":[]}"#)
+        #expect(json == #"{"appProfiles":[],"disabledActions":[],"disabledSites":[],"gesturesEnabled":true,"globalBindingOverrides":[],"helpBarDurationSeconds":4,"launcherApps":{},"quitConfirmation":{"enabled":true,"gesture":["up","down","up","right"]},"showsHelpBarOnActivation":true,"userShortcuts":[]}"#)
     }
 
     @Test("help bar on activation round-trips")
@@ -112,7 +112,7 @@ struct GestoSettingsTests {
     func disabledActionsEncodeSorted() throws {
         let settings = GestoSettings(disabledActions: [.undo, .closeWindow, .back])
         let json = String(decoding: try settings.encodedData(), as: UTF8.self)
-        #expect(json == #"{"appProfiles":[],"disabledActions":["back","closeWindow","undo"],"gesturesEnabled":true,"globalBindingOverrides":[],"helpBarDurationSeconds":4,"launcherApps":{},"quitConfirmation":{"enabled":true,"gesture":["up","down","up","right"]},"showsHelpBarOnActivation":true,"userShortcuts":[]}"#)
+        #expect(json == #"{"appProfiles":[],"disabledActions":["back","closeWindow","undo"],"disabledSites":[],"gesturesEnabled":true,"globalBindingOverrides":[],"helpBarDurationSeconds":4,"launcherApps":{},"quitConfirmation":{"enabled":true,"gesture":["up","down","up","right"]},"showsHelpBarOnActivation":true,"userShortcuts":[]}"#)
     }
 
     @Test("stored data from before forward keeps forward on")
@@ -126,7 +126,7 @@ struct GestoSettingsTests {
     func forwardRoundTrips() throws {
         let settings = GestoSettings(disabledActions: [.forward, .back])
         let data = try settings.encodedData()
-        #expect(String(decoding: data, as: UTF8.self) == #"{"appProfiles":[],"disabledActions":["back","forward"],"gesturesEnabled":true,"globalBindingOverrides":[],"helpBarDurationSeconds":4,"launcherApps":{},"quitConfirmation":{"enabled":true,"gesture":["up","down","up","right"]},"showsHelpBarOnActivation":true,"userShortcuts":[]}"#)
+        #expect(String(decoding: data, as: UTF8.self) == #"{"appProfiles":[],"disabledActions":["back","forward"],"disabledSites":[],"gesturesEnabled":true,"globalBindingOverrides":[],"helpBarDurationSeconds":4,"launcherApps":{},"quitConfirmation":{"enabled":true,"gesture":["up","down","up","right"]},"showsHelpBarOnActivation":true,"userShortcuts":[]}"#)
         #expect(GestoSettings.decoded(from: data) == settings)
     }
 
@@ -157,7 +157,7 @@ struct GestoSettingsTests {
         let settings = decode(#"{"appProfiles":[],"disabledActions":["undo","undo"]}"#)
         #expect(settings.disabledActions == [.undo])
         let json = String(decoding: try settings.encodedData(), as: UTF8.self)
-        #expect(json == #"{"appProfiles":[],"disabledActions":["undo"],"gesturesEnabled":true,"globalBindingOverrides":[],"helpBarDurationSeconds":4,"launcherApps":{},"quitConfirmation":{"enabled":true,"gesture":["up","down","up","right"]},"showsHelpBarOnActivation":true,"userShortcuts":[]}"#)
+        #expect(json == #"{"appProfiles":[],"disabledActions":["undo"],"disabledSites":[],"gesturesEnabled":true,"globalBindingOverrides":[],"helpBarDurationSeconds":4,"launcherApps":{},"quitConfirmation":{"enabled":true,"gesture":["up","down","up","right"]},"showsHelpBarOnActivation":true,"userShortcuts":[]}"#)
     }
 
     @Test("mistyped disabledActions takes the default and keeps siblings", arguments: [#""undo""#, "3", "{}", "null", "true"])
@@ -172,7 +172,7 @@ struct GestoSettingsTests {
         var settings = decode(#"{"appProfiles":[],"disabledActions":["teleport"]}"#)
         settings.setAction(.redo, enabled: false)
         let json = String(decoding: try settings.encodedData(), as: UTF8.self)
-        #expect(json == #"{"appProfiles":[],"disabledActions":["redo"],"gesturesEnabled":true,"globalBindingOverrides":[],"helpBarDurationSeconds":4,"launcherApps":{},"quitConfirmation":{"enabled":true,"gesture":["up","down","up","right"]},"showsHelpBarOnActivation":true,"userShortcuts":[]}"#)
+        #expect(json == #"{"appProfiles":[],"disabledActions":["redo"],"disabledSites":[],"gesturesEnabled":true,"globalBindingOverrides":[],"helpBarDurationSeconds":4,"launcherApps":{},"quitConfirmation":{"enabled":true,"gesture":["up","down","up","right"]},"showsHelpBarOnActivation":true,"userShortcuts":[]}"#)
     }
 
     @Test("every action is enabled by default", arguments: GestureAction.allCases)
@@ -228,7 +228,7 @@ struct GestoSettingsTests {
         settings.setLauncherApp(try app("com.b", "B"), for: .right)
         settings.setLauncherApp(try app("com.a", "A"), for: .up)
         let json = String(decoding: try settings.encodedData(), as: UTF8.self)
-        #expect(json == #"{"appProfiles":[],"disabledActions":[],"gesturesEnabled":true,"globalBindingOverrides":[],"helpBarDurationSeconds":4,"launcherApps":{"right":{"bundleIdentifier":"com.b","name":"B"},"up":{"bundleIdentifier":"com.a","name":"A"}},"quitConfirmation":{"enabled":true,"gesture":["up","down","up","right"]},"showsHelpBarOnActivation":true,"userShortcuts":[]}"#)
+        #expect(json == #"{"appProfiles":[],"disabledActions":[],"disabledSites":[],"gesturesEnabled":true,"globalBindingOverrides":[],"helpBarDurationSeconds":4,"launcherApps":{"right":{"bundleIdentifier":"com.b","name":"B"},"up":{"bundleIdentifier":"com.a","name":"A"}},"quitConfirmation":{"enabled":true,"gesture":["up","down","up","right"]},"showsHelpBarOnActivation":true,"userShortcuts":[]}"#)
     }
 
     @Test("mistyped launcherApps takes the default and keeps siblings", arguments: ["[]", #""x""#, "3", "null", "true"])
@@ -478,5 +478,110 @@ struct GestoSettingsTests {
 
         let removed = decode(#"{"globalBindingOverrides":[{"gesture":["up","down","up","left"],"removed":true}]}"#)
         #expect(removed.globalBindings(defaults: .globalDefaults).action(for: quitGesture) == nil)
+    }
+
+    // MARK: - Disabled sites (issue #108)
+
+    @Test("disabled sites default to empty")
+    func disabledSitesDefaultToEmpty() {
+        #expect(GestoSettings.default.disabledSites.isEmpty)
+    }
+
+    @Test("stored data without disabledSites loads unchanged")
+    func storedDataWithoutDisabledSitesLoadsUnchanged() {
+        let oldDefault = #"{"appProfiles":[],"disabledActions":[],"gesturesEnabled":true,"globalBindingOverrides":[],"helpBarDurationSeconds":4,"launcherApps":{},"quitConfirmation":{"enabled":true,"gesture":["up","down","up","right"]},"showsHelpBarOnActivation":true,"userShortcuts":[]}"#
+        #expect(decode(oldDefault) == .default)
+
+        let settings = decode(#"{"gesturesEnabled":false,"disabledActions":["undo"]}"#)
+        #expect(settings.gesturesEnabled == false)
+        #expect(settings.disabledActions == [.undo])
+        #expect(settings.disabledSites.isEmpty)
+    }
+
+    @Test("disabled sites round-trip")
+    func disabledSitesRoundTrip() throws {
+        let settings = GestoSettings(disabledSites: ["example.com", "docs.test.org"])
+        #expect(GestoSettings.decoded(from: try settings.encodedData()) == settings)
+    }
+
+    @Test("disabled sites encode sorted and byte-stable")
+    func disabledSitesEncodeSorted() throws {
+        let settings = GestoSettings(disabledSites: ["b.com", "a.com"])
+        let first = try settings.encodedData()
+        let second = try settings.encodedData()
+        #expect(first == second)
+        let json = String(decoding: first, as: UTF8.self)
+        #expect(json == #"{"appProfiles":[],"disabledActions":[],"disabledSites":["a.com","b.com"],"gesturesEnabled":true,"globalBindingOverrides":[],"helpBarDurationSeconds":4,"launcherApps":{},"quitConfirmation":{"enabled":true,"gesture":["up","down","up","right"]},"showsHelpBarOnActivation":true,"userShortcuts":[]}"#)
+    }
+
+    @Test("disabled sites are normalized on decode")
+    func disabledSitesAreNormalizedOnDecode() {
+        let settings = decode(#"{"disabledSites":["Example.COM.","www.Docs.example.com"]}"#)
+        #expect(settings.disabledSites == ["example.com", "docs.example.com"])
+    }
+
+    @Test("invalid disabled site entries are dropped individually")
+    func invalidSiteEntriesAreDroppedIndividually() {
+        let settings = decode(#"{"disabledSites":["example.com","",3,null,"https://x.com","a..b",{},["c.com"],true]}"#)
+        #expect(settings.disabledSites == ["example.com"])
+    }
+
+    @Test("disabled site duplicates collapse after normalization")
+    func siteDuplicatesCollapseAfterNormalization() throws {
+        let settings = decode(#"{"disabledSites":["Example.com","www.example.com","example.com"]}"#)
+        #expect(settings.disabledSites == ["example.com"])
+        let json = String(decoding: try settings.encodedData(), as: UTF8.self)
+        #expect(json.components(separatedBy: #""disabledSites":["example.com"]"#).count == 2)
+    }
+
+    @Test(
+        "mistyped disabledSites takes the default and keeps siblings",
+        arguments: [#""example.com""#, "3", "{}", "null", "true"]
+    )
+    func mistypedDisabledSitesTakesDefaultAndKeepsSiblings(_ value: String) {
+        let settings = decode(#"{"gesturesEnabled":false,"disabledSites":"# + value + "}")
+        #expect(settings.disabledSites.isEmpty)
+        #expect(settings.gesturesEnabled == false)
+    }
+
+    @Test("init normalizes disabled sites and drops invalid ones")
+    func initNormalizesSitesAndDropsInvalid() {
+        let settings = GestoSettings(disabledSites: ["WWW.Example.com", "bad host"])
+        #expect(settings.disabledSites == ["example.com"])
+    }
+
+    @Test("disableSite normalizes and is idempotent")
+    func disableSiteNormalizesAndIsIdempotent() {
+        var settings = GestoSettings()
+        #expect(settings.disableSite("WWW.Example.com.") == "example.com")
+        #expect(settings.disableSite("www.example.com") == "example.com")
+        #expect(settings.disabledSites.count == 1)
+        #expect(settings.disableSite("https://x") == nil)
+        #expect(settings.disabledSites == ["example.com"])
+    }
+
+    @Test("IP literals are stored in their normalized form")
+    func disableSiteNormalizesIPLiterals() {
+        var settings = GestoSettings()
+        #expect(settings.disableSite("[::1]") == "::1")
+        #expect(settings.disableSite("1.2.3.4") == "1.2.3.4")
+        #expect(settings.disabledSites == ["::1", "1.2.3.4"])
+    }
+
+    @Test("enableSite with an invalid host changes nothing")
+    func enableSiteWithInvalidHostIsNoOp() {
+        var settings = GestoSettings(disabledSites: ["example.com"])
+        settings.enableSite("https://example.com")
+        settings.enableSite("")
+        #expect(settings.disabledSites == ["example.com"])
+    }
+
+    @Test("enableSite removes only the normalized entry")
+    func enableSiteRemovesTheNormalizedEntryOnly() {
+        var settings = GestoSettings(disabledSites: ["example.com", "docs.example.com"])
+        settings.enableSite("www.EXAMPLE.com")
+        #expect(settings.disabledSites == ["docs.example.com"])
+        settings.enableSite("other.com")
+        #expect(settings.disabledSites == ["docs.example.com"])
     }
 }

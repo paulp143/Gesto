@@ -1,0 +1,143 @@
+/// Host normalization and matching for "disable gestures on this website" (issue #107).
+///
+/// Only hosts are handled, never paths, queries or titles. Pure Swift (no Foundation): `contains`
+/// runs once per secondary-button down while a supported browser is frontmost.
+public enum DisabledSites {
+    /// Maximum length of a normalized host name (RFC 1035).
+    public static let maximumHostLength = 253
+    /// Maximum length of one label.
+    public static let maximumLabelLength = 63
+
+    /// Canonical form of `host`, or `nil` if it is not a plain host name or IP address.
+    ///
+    /// Host names: ASCII letters (lowercased), digits, `-`, `_` and `.`; non-empty labels of at most
+    /// 63 bytes; at most 253 bytes; one trailing dot is removed; a leading `www.` is removed (repeatedly)
+    /// as long as at least two labels remain (`www.com` stays). A name whose last label is all digits
+    /// must be a dotted-decimal IPv4 address (four parts 0...255, no leading zeros).
+    /// IPv6: with or without brackets, hex digits, `:` and `.`, 2...7 colons, at most one `::`;
+    /// stored lowercased without brackets. Zone IDs are rejected.
+    /// Rejected: empty input, whitespace, schemes, ports, paths, userinfo, `%`, non-ASCII (IDNs must
+    /// be punycode). Idempotent: `normalize(normalize(x)!) == normalize(x)`.
+    public static func normalize(host: String) -> String? {
+        normalized(host)?.host
+    }
+
+    /// `true` if `host` (normalized here) equals an entry of `sites` or is a subdomain of one,
+    /// matching only on label boundaries: `docs.example.com` matches `example.com`,
+    /// `notexample.com` does not. IP addresses match exactly only. `false` for an empty set
+    /// (checked first, no work) or a host that does not normalize.
+    /// `sites` must contain normalized entries (as `GestoSettings.disabledSites` guarantees).
+    public static func contains(host: String, in sites: Set<String>) -> Bool {
+        if sites.isEmpty { return false }
+        guard let candidate = normalized(host) else { return false }
+        if sites.contains(candidate.host) { return true }
+        if candidate.isIPAddress { return false }
+        var suffix = Substring(candidate.host)
+        while let dot = suffix.firstIndex(of: ".") {
+            suffix = suffix[suffix.index(after: dot)...]
+            if sites.contains(String(suffix)) { return true }
+        }
+        return false
+    }
+
+    /// Normalized host plus whether it is an IP literal (IP literals never suffix-match).
+    private static func normalized(_ host: String) -> (host: String, isIPAddress: Bool)? {
+        let bytes = Array(host.utf8)
+        guard !bytes.isEmpty, bytes.count <= 255 else { return nil }
+
+        if bytes[0] == UInt8(ascii: "[") {
+            guard bytes.count >= 4, bytes[bytes.count - 1] == UInt8(ascii: "]") else { return nil }
+            return normalizedIPv6(bytes[1..<(bytes.count - 1)]).map { ($0, true) }
+        }
+        if bytes.contains(UInt8(ascii: ":")) {
+            return normalizedIPv6(bytes[...]).map { ($0, true) }
+        }
+
+        var lower: [UInt8] = []
+        lower.reserveCapacity(bytes.count)
+        for byte in bytes {
+            if byte >= UInt8(ascii: "A") && byte <= UInt8(ascii: "Z") {
+                lower.append(byte + 0x20)
+            } else if isLowercaseLetter(byte) || isDigit(byte) || byte == UInt8(ascii: "-")
+                        || byte == UInt8(ascii: "_") || byte == UInt8(ascii: ".") {
+                lower.append(byte)
+            } else {
+                return nil
+            }
+        }
+        if lower.last == UInt8(ascii: ".") { lower.removeLast() }
+        guard !lower.isEmpty, lower.count <= maximumHostLength else { return nil }
+
+        let labels = lower.split(separator: UInt8(ascii: "."), omittingEmptySubsequences: false)
+        guard labels.allSatisfy({ !$0.isEmpty && $0.count <= maximumLabelLength }) else { return nil }
+
+        if let last = labels.last, last.allSatisfy(isDigit) {
+            return isIPv4(labels) ? (String(decoding: lower, as: UTF8.self), true) : nil
+        }
+
+        var name = lower[...]
+        let wwwPrefix = Array("www.".utf8)
+        let dot = UInt8(ascii: ".")
+        while name.starts(with: wwwPrefix), name.dropFirst(wwwPrefix.count).contains(dot) {
+            name = name.dropFirst(wwwPrefix.count)
+        }
+        return (String(decoding: name, as: UTF8.self), false)
+    }
+
+    private static func isDigit(_ byte: UInt8) -> Bool {
+        byte >= UInt8(ascii: "0") && byte <= UInt8(ascii: "9")
+    }
+
+    private static func isLowercaseLetter(_ byte: UInt8) -> Bool {
+        byte >= UInt8(ascii: "a") && byte <= UInt8(ascii: "z")
+    }
+
+    private static func isHexDigit(_ byte: UInt8) -> Bool {
+        isDigit(byte)
+            || (byte >= UInt8(ascii: "a") && byte <= UInt8(ascii: "f"))
+            || (byte >= UInt8(ascii: "A") && byte <= UInt8(ascii: "F"))
+    }
+
+    /// Lowercased IPv6 literal without brackets, or `nil`.
+    private static func normalizedIPv6(_ bytes: ArraySlice<UInt8>) -> String? {
+        guard (2...45).contains(bytes.count) else { return nil }
+        var lower: [UInt8] = []
+        lower.reserveCapacity(bytes.count)
+        var colons = 0
+        for byte in bytes {
+            guard isHexDigit(byte) || byte == UInt8(ascii: ".") || byte == UInt8(ascii: ":") else { return nil }
+            if byte == UInt8(ascii: ":") { colons += 1 }
+            lower.append(byte >= UInt8(ascii: "A") && byte <= UInt8(ascii: "F") ? byte + 0x20 : byte)
+        }
+        guard (2...7).contains(colons) else { return nil }
+
+        var doubleColons = 0
+        var index = 0
+        while index + 1 < lower.count {
+            if lower[index] == UInt8(ascii: ":") && lower[index + 1] == UInt8(ascii: ":") {
+                if index + 2 < lower.count && lower[index + 2] == UInt8(ascii: ":") { return nil }
+                doubleColons += 1
+                index += 2
+            } else {
+                index += 1
+            }
+        }
+        guard doubleColons <= 1 else { return nil }
+        return String(decoding: lower, as: UTF8.self)
+    }
+
+    /// `true` for exactly four labels of 1...3 decimal digits, value at most 255, no leading zero.
+    private static func isIPv4(_ labels: [ArraySlice<UInt8>]) -> Bool {
+        guard labels.count == 4 else { return false }
+        for label in labels {
+            guard (1...3).contains(label.count), label.allSatisfy(isDigit) else { return false }
+            if label.count > 1 && label.first == UInt8(ascii: "0") { return false }
+            var value = 0
+            for digit in label {
+                value = value * 10 + Int(digit - UInt8(ascii: "0"))
+            }
+            guard value <= 255 else { return false }
+        }
+        return true
+    }
+}

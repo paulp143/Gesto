@@ -64,6 +64,14 @@ public struct GestoSettings: Codable, Sendable, Equatable {
     /// takes the default, inside the object each invalid field takes its default.
     public var quitConfirmation: QuitConfirmation
 
+    /// Websites on which gestures are off (issue #108): the secondary-button drag passes through to the
+    /// page. Normalized hosts only (`DisabledSites.normalize`); an entry also covers its subdomains.
+    /// Never paths, queries or titles. Default: empty. Stored as a sorted array of strings; a missing,
+    /// `null` or non-array value takes the default, invalid entries are dropped individually and
+    /// entries that collapse after normalization are kept once. Change it through `disableSite(_:)`
+    /// and `enableSite(_:)`.
+    public internal(set) var disabledSites: Set<String>
+
     public init(
         gesturesEnabled: Bool = true,
         disabledActions: Set<GestureAction> = [],
@@ -73,7 +81,8 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         globalBindingOverrides: [Gesture: BindingOverride] = [:],
         userShortcuts: [UserShortcut] = [],
         appProfiles: [StoredAppProfile] = [],
-        quitConfirmation: QuitConfirmation = .default
+        quitConfirmation: QuitConfirmation = .default,
+        disabledSites: Set<String> = []
     ) {
         self.gesturesEnabled = gesturesEnabled
         self.disabledActions = disabledActions
@@ -84,6 +93,12 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         self.userShortcuts = Self.uniqueByID(userShortcuts)
         self.appProfiles = Self.uniqueByBundleIdentifier(appProfiles)
         self.quitConfirmation = quitConfirmation
+        self.disabledSites = Self.normalizedSites(disabledSites)
+    }
+
+    /// Normalizes every entry and drops the invalid ones.
+    private static func normalizedSites(_ hosts: Set<String>) -> Set<String> {
+        Set(hosts.compactMap { DisabledSites.normalize(host: $0) })
     }
 
     /// Keeps the first profile per bundle identifier (case-insensitive).
@@ -137,9 +152,25 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         }
     }
 
+    /// Turns the secondary-button gesture off on the website `host` (issue #108). Returns the stored
+    /// host, or `nil` (no change) if `host` does not normalize. Idempotent.
+    @discardableResult
+    public mutating func disableSite(_ host: String) -> String? {
+        guard let normalized = DisabledSites.normalize(host: host) else { return nil }
+        disabledSites.insert(normalized)
+        return normalized
+    }
+
+    /// Removes the entry equal to the normalized form of `host`. Parent or child entries stay. Idempotent.
+    public mutating func enableSite(_ host: String) {
+        guard let normalized = DisabledSites.normalize(host: host) else { return }
+        disabledSites.remove(normalized)
+    }
+
     private enum CodingKeys: String, CodingKey {
         case gesturesEnabled
         case disabledActions
+        case disabledSites
         case launcherApps
         case systemFunctionGestures
         case helpBarDurationSeconds
@@ -206,6 +237,13 @@ public struct GestoSettings: Codable, Sendable, Equatable {
             quitConfirmation = defaults.quitConfirmation
         }
 
+        // A non-array or `null` takes the default; inside the array only invalid entries drop.
+        if let entries = try? container.decodeIfPresent([LossySiteHost].self, forKey: .disabledSites) {
+            disabledSites = Set(entries.compactMap(\.host))
+        } else {
+            disabledSites = defaults.disabledSites
+        }
+
         // Legacy field (issue #25), folded into `globalBindingOverrides` on decode and never written again (issue #72).
         if let entries = try? container.decodeIfPresent([String: LossyGesture].self, forKey: .systemFunctionGestures) {
             var legacy: [SystemFunction: Gesture] = [:]
@@ -231,6 +269,8 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         try container.encode(gesturesEnabled, forKey: .gesturesEnabled)
         // Sorted, because `Set` order is not deterministic.
         try container.encode(disabledActions.map(\.rawValue).sorted(), forKey: .disabledActions)
+        // Sorted, because `Set` order is not deterministic.
+        try container.encode(disabledSites.sorted(), forKey: .disabledSites)
         try container.encode(helpBarDurationSeconds, forKey: .helpBarDurationSeconds)
         try container.encode(showsHelpBarOnActivation, forKey: .showsHelpBarOnActivation)
         var apps: [String: LauncherApp] = [:]
@@ -270,6 +310,16 @@ private struct LossyAction: Decodable {
     init(from decoder: any Decoder) throws {
         let rawValue = try? decoder.singleValueContainer().decode(String.self)
         action = rawValue.flatMap(GestureAction.init(rawValue:))
+    }
+}
+
+/// One array element that never fails to decode: non-strings and strings that do not normalize
+/// give `nil` and are dropped by the caller.
+private struct LossySiteHost: Decodable {
+    let host: String?
+
+    init(from decoder: any Decoder) throws {
+        host = (try? decoder.singleValueContainer().decode(String.self)).flatMap(DisabledSites.normalize(host:))
     }
 }
 
