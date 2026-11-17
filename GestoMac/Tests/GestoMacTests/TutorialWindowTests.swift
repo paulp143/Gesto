@@ -44,6 +44,15 @@ private func makeModel(_ exercises: [TutorialExercise]) -> TutorialModel {
 }
 
 @MainActor
+private func makeView(_ model: TutorialModel, dependencies: TutorialDependencies = makeTestTutorialDependencies()) -> TutorialView {
+    TutorialView(
+        model: model,
+        appMenu: AppMenuSettingsModel(settings: dependencies.settings, picker: dependencies.applicationPicker),
+        dependencies: dependencies
+    )
+}
+
+@MainActor
 @Suite("Tutorial window", .serialized)
 struct TutorialWindowTests {
     init() {
@@ -54,7 +63,7 @@ struct TutorialWindowTests {
 
     @Test("window is configured as specified")
     func windowConfiguration() {
-        let handle = AppKitTutorialWindow(model: makeModel([.anyGesture]))
+        let handle = AppKitTutorialWindow(model: makeModel([.anyGesture]), dependencies: makeTestTutorialDependencies())
         #expect(handle.window.title == "Gesto-Einführung")
         #expect(handle.window.styleMask == [.titled, .closable])
         #expect(handle.window.titlebarAppearsTransparent)
@@ -65,7 +74,7 @@ struct TutorialWindowTests {
 
     @Test("⌘W closes and fires onClose once")
     func commandWClosesOnce() throws {
-        let handle = AppKitTutorialWindow(model: makeModel([.anyGesture]))
+        let handle = AppKitTutorialWindow(model: makeModel([.anyGesture]), dependencies: makeTestTutorialDependencies())
         var calls = 0
         handle.onClose = { calls += 1 }
         let event = try keyEvent(characters: "w", modifiers: [.command], keyCode: 13)
@@ -78,7 +87,7 @@ struct TutorialWindowTests {
 
     @Test("other shortcuts do not close the window", arguments: otherKeys)
     private func otherShortcutsDoNotClose(_ key: OtherKey) throws {
-        let handle = AppKitTutorialWindow(model: makeModel([.anyGesture]))
+        let handle = AppKitTutorialWindow(model: makeModel([.anyGesture]), dependencies: makeTestTutorialDependencies())
         var calls = 0
         handle.onClose = { calls += 1 }
         let event = try keyEvent(characters: key.characters, modifiers: key.modifiers, keyCode: key.keyCode)
@@ -88,7 +97,7 @@ struct TutorialWindowTests {
 
     @Test("programmatic close fires onClose")
     func programmaticCloseFiresOnClose() {
-        let handle = AppKitTutorialWindow(model: makeModel([.anyGesture]))
+        let handle = AppKitTutorialWindow(model: makeModel([.anyGesture]), dependencies: makeTestTutorialDependencies())
         var calls = 0
         handle.onClose = { calls += 1 }
         handle.close()
@@ -97,7 +106,7 @@ struct TutorialWindowTests {
 
     @Test("key callbacks are forwarded")
     func keyCallbacksAreForwarded() {
-        let handle = AppKitTutorialWindow(model: makeModel([.anyGesture]))
+        let handle = AppKitTutorialWindow(model: makeModel([.anyGesture]), dependencies: makeTestTutorialDependencies())
         var received: [Bool] = []
         handle.onKeyChange = { received.append($0) }
         handle.windowDidBecomeKey(Notification(name: NSWindow.didBecomeKeyNotification, object: handle.window))
@@ -107,11 +116,17 @@ struct TutorialWindowTests {
 
     @Test("closing clears the key callback")
     func closingClearsKeyCallback() {
-        let handle = AppKitTutorialWindow(model: makeModel([.anyGesture]))
+        let handle = AppKitTutorialWindow(model: makeModel([.anyGesture]), dependencies: makeTestTutorialDependencies())
         handle.onKeyChange = { _ in }
         handle.onClose = {}
         handle.windowWillClose(Notification(name: NSWindow.willCloseNotification, object: handle.window))
         #expect(handle.onKeyChange == nil)
+    }
+
+    @Test("the factory builds an AppKit window")
+    func factoryBuildsAppKitWindow() {
+        let factory = AppKitTutorialWindowFactory(dependencies: makeTestTutorialDependencies())
+        #expect(factory.makeWindow(model: makeModel([.anyGesture])) is AppKitTutorialWindow)
     }
 
     @Test("the view lays out for every step")
@@ -119,7 +134,7 @@ struct TutorialWindowTests {
         // Step 1 has one exercise; steps 2 and 3 are text pages without exercises.
         let model = makeModel([.anyGesture])
         for _ in 0..<TutorialStep.allCases.count {
-            let host = NSHostingController(rootView: TutorialView(model: model))
+            let host = NSHostingController(rootView: makeView(model))
             let size = host.view.fittingSize
             #expect(size == NSSize(width: TutorialView.width, height: TutorialView.height))
             model.continueToNextStep()
@@ -129,7 +144,7 @@ struct TutorialWindowTests {
 
     @Test("the window keeps the fixed content size")
     func windowKeepsFixedContentSize() {
-        let handle = AppKitTutorialWindow(model: makeModel([.anyGesture]))
+        let handle = AppKitTutorialWindow(model: makeModel([.anyGesture]), dependencies: makeTestTutorialDependencies())
         #expect(handle.window.contentLayoutRect.size == NSSize(width: TutorialView.width, height: TutorialView.height))
     }
 
@@ -137,7 +152,7 @@ struct TutorialWindowTests {
     func shownWindowSettles() {
         // The layout loop only happens on screen: AppKit aborts the app when a display cycle
         // does not settle. Showing the window and running the run loop reproduces that path.
-        let handle = AppKitTutorialWindow(model: makeModel([.anyGesture]))
+        let handle = AppKitTutorialWindow(model: makeModel([.anyGesture]), dependencies: makeTestTutorialDependencies())
         handle.show()
         RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.5))
         #expect(handle.window.contentLayoutRect.size == NSSize(width: TutorialView.width, height: TutorialView.height))

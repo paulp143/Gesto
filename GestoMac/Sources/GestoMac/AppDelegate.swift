@@ -32,7 +32,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             actionMap: actionMap,
             openAccessibilitySettings: { [weak self] in self?.openAccessibilitySettings() },
             launcherIcons: launcherIcons,
-            applicationPicker: OpenPanelApplicationPicker(),
+            applicationPicker: appMenuPicker,
             gestureCapture: gestureCapture,
             profileApplicationPicker: OpenPanelApplicationPicker(message: AppProfilesSettingsModel.pickerMessage),
             bundledProfiles: { [weak self] in self?.bundledProfiles ?? [] }
@@ -50,9 +50,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let launcherIcons = LauncherIconCache()
     /// Records the gesture of a system function for the settings (issue #25). Attached to the tap at launch.
     private let gestureCapture = GestureCaptureController()
-    /// Onboarding tutorial (issues #96–#100). Its window and model exist only while it is open.
+    /// App picker of the app menu, shared by the settings tab and the tutorial (issue #101). Stateless.
+    private let appMenuPicker = OpenPanelApplicationPicker()
+    /// Onboarding tutorial (issues #96–#101). Its window and model exist only while it is open.
     private lazy var tutorial = TutorialController(
-        factory: AppKitTutorialWindowFactory(),
+        factory: AppKitTutorialWindowFactory(dependencies: TutorialDependencies(
+            settings: settingsModel,
+            launcherIcons: launcherIcons,
+            applicationPicker: appMenuPicker,
+            openSettings: { [weak self] tab in self?.showSettingsWindow(tab: tab) }
+        )),
         capture: gestureCapture,
         exercises: { [weak self] in
             guard let self else { return TutorialExercise.basicGestures(back: nil, undo: nil) }
