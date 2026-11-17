@@ -62,6 +62,16 @@ struct AppMenuSettingsPane: View {
     static let chooseButton = "Auswählen…"
     static let clearButton = "Entfernen"
 
+    /// VoiceOver label of the choose button, e.g. "Oben: App auswählen".
+    static func chooseAccessibilityLabel(_ direction: MenuDirection) -> String {
+        "\(directionTitle(direction)): App auswählen"
+    }
+
+    /// VoiceOver label of the clear button, e.g. "Unten links: App entfernen".
+    static func clearAccessibilityLabel(_ direction: MenuDirection) -> String {
+        "\(directionTitle(direction)): App entfernen"
+    }
+
     /// "↓", "↓ oder ←↓", or the unbound text. Gestures in hint order.
     static func intro(gestures: [GestoGesture]) -> String {
         guard !gestures.isEmpty else { return unboundIntro }
@@ -167,10 +177,10 @@ private struct AppMenuSlotRow: View {
             }
             Spacer()
             Button(AppMenuSettingsPane.chooseButton) { model.chooseApp(for: direction) }
-                .accessibilityLabel("\(AppMenuSettingsPane.directionTitle(direction)): App auswählen")
+                .accessibilityLabel(AppMenuSettingsPane.chooseAccessibilityLabel(direction))
             if app != nil {
                 Button(AppMenuSettingsPane.clearButton) { model.clearApp(for: direction) }
-                    .accessibilityLabel("\(AppMenuSettingsPane.directionTitle(direction)): App entfernen")
+                    .accessibilityLabel(AppMenuSettingsPane.clearAccessibilityLabel(direction))
             }
         }
     }

@@ -1,4 +1,20 @@
+import AppKit
 import GestoCore
+
+/// Dependencies for tutorial window tests: in-memory settings, blank icons, a fake picker.
+@MainActor
+func makeTestTutorialDependencies(
+    settings: SettingsModel = SettingsModel(store: SettingsStore(storage: InMemorySettingsStorage())),
+    picker: any ApplicationPicker = FakeApplicationPicker(),
+    openSettings: @escaping @MainActor (SettingsTab) -> Void = { _ in }
+) -> TutorialDependencies {
+    TutorialDependencies(
+        settings: settings,
+        launcherIcons: LauncherIconCache(loadIcon: { _ in nil }, fallbackIcon: { NSImage() }),
+        applicationPicker: picker,
+        openSettings: openSettings
+    )
+}
 
 /// Tutorial window fake: counts shows and closes; `close()` fires `onClose` once like AppKit.
 @MainActor
