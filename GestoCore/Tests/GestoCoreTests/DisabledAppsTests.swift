@@ -70,4 +70,36 @@ struct DisabledAppsTests {
         let settings = decode(#"{"disabledApps":[{"bundleIdentifier":"com.a"}]}"#)
         #expect(settings.disabledApps.map(\.name) == ["com.a"])
     }
+
+    @Test("disableApp adds once and reports a case-insensitive duplicate")
+    func disableAppAddsThenReportsDuplicate() {
+        var settings = GestoSettings()
+        #expect(settings.disableApp(app("com.a", "A"), reservedBundleIdentifiers: []) == .added)
+        #expect(settings.disableApp(app("COM.A", "A"), reservedBundleIdentifiers: []) == .alreadyDisabled)
+        #expect(settings.disabledApps.count == 1)
+    }
+
+    @Test("disableApp rejects a reserved identifier case-insensitively")
+    func disableAppRejectsReserved() {
+        var settings = GestoSettings()
+        let outcome = settings.disableApp(app("COM.PAULP143.GESTO", "Gesto"), reservedBundleIdentifiers: ["com.paulp143.gesto"])
+        #expect(outcome == .reserved)
+        #expect(settings.disabledApps.isEmpty)
+    }
+
+    @Test("enableApp removes case-insensitively")
+    func enableAppIsCaseInsensitive() {
+        var settings = GestoSettings(disabledApps: [app("com.a", "A")])
+        #expect(settings.enableApp(bundleIdentifier: "COM.A") == true)
+        #expect(settings.disabledApps.isEmpty)
+        #expect(settings.enableApp(bundleIdentifier: "COM.A") == false)
+    }
+
+    @Test("isAppDisabled matches case-insensitively and rejects nil")
+    func isAppDisabledMatches() {
+        let settings = GestoSettings(disabledApps: [app("com.a", "A")])
+        #expect(settings.isAppDisabled(bundleIdentifier: nil) == false)
+        #expect(settings.isAppDisabled(bundleIdentifier: "COM.A") == true)
+        #expect(settings.isAppDisabled(bundleIdentifier: "com.b") == false)
+    }
 }
