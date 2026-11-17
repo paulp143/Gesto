@@ -231,6 +231,49 @@ final class SettingsModel {
         store.update { $0.resetBundledProfile(base) }
     }
 
+    /// Blocked websites (issue #113). Reads the mirror, so SwiftUI tracks it.
+    var disabledSites: Set<String> { settings.disabledSites }
+
+    /// Blocks `host` (normalized). Returns the stored host, `nil` if it does not normalize.
+    @discardableResult
+    func disableSite(_ host: String) -> String? {
+        var stored: String?
+        store.update { stored = $0.disableSite(host) }
+        return stored
+    }
+
+    /// Unblocks the entry equal to the normalized `host`.
+    func enableSite(_ host: String) {
+        store.update { $0.enableSite(host) }
+    }
+
+    /// Blocks the host read from the browser; see `GestoSettings.disableCurrentSite(host:)`.
+    @discardableResult
+    func disableCurrentSite(host: String?) -> SiteDisableOutcome {
+        var outcome = SiteDisableOutcome.unreadable
+        store.update { outcome = $0.disableCurrentSite(host: host) }
+        return outcome
+    }
+
+    /// Blocked apps in insertion order (issue #113). Reads the mirror, so SwiftUI tracks it.
+    var disabledApps: [LauncherApp] { settings.disabledApps }
+
+    /// Blocks `app` unless it is reserved or already blocked.
+    @discardableResult
+    func disableApp(_ app: LauncherApp, reservedBundleIdentifiers: [String]) -> AppDisableOutcome {
+        var outcome = AppDisableOutcome.reserved
+        store.update { outcome = $0.disableApp(app, reservedBundleIdentifiers: reservedBundleIdentifiers) }
+        return outcome
+    }
+
+    /// Unblocks the app with `bundleIdentifier` (case-insensitive).
+    @discardableResult
+    func enableApp(bundleIdentifier: String) -> Bool {
+        var success = false
+        store.update { success = $0.enableApp(bundleIdentifier: bundleIdentifier) }
+        return success
+    }
+
     private func storeDidChange(_ settings: GestoSettings) {
         self.settings = settings
         onChange?(settings)
