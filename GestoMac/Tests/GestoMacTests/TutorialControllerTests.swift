@@ -136,6 +136,26 @@ struct TutorialControllerTests {
         }
     }
 
+    @Test("Start leaves an unset flag unset")
+    func startLeavesUnsetFlagUnset() {
+        withTestDefaults { defaults in
+            let harness = Harness(defaults: defaults)
+            harness.controller.start()
+            #expect(!harness.onboarding.isFinished)
+        }
+    }
+
+    @Test("A restarted tutorial that is skipped keeps the flag set")
+    func restartedSkipKeepsFlagSet() {
+        withTestDefaults { defaults in
+            TutorialOnboarding(defaults: defaults).markFinished()
+            let harness = Harness(defaults: defaults)
+            harness.controller.start()
+            harness.controller.model?.skip()
+            #expect(harness.onboarding.isFinished)
+        }
+    }
+
     @Test("A user close marks the flag and releases everything")
     func userCloseMarksFlagAndReleases() {
         withTestDefaults { defaults in

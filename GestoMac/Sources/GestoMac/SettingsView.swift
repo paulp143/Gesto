@@ -21,6 +21,8 @@ struct SettingsDependencies {
     let profileApplicationPicker: any ApplicationPicker
     /// Profiles shipped in the app bundle, shown in the apps tab (issue #73).
     let bundledProfiles: @MainActor () -> [ActionProfile]
+    /// Opens the onboarding tutorial at step 1 regardless of the one-time flag (issue #103).
+    let startTutorial: @MainActor () -> Void
 }
 
 // MARK: - Pane activity
@@ -172,11 +174,15 @@ struct SettingsPaneHost: View, Equatable {
 
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool { lhs.tab == rhs.tab }
 
-    /// Plug-in point for the panes: #50 (general), #51 (permissions), #52/#53/#56 (gestures), #73/#74 (apps) and #24 (app menu).
+    /// Plug-in point for the panes: #50/#103 (general), #51 (permissions), #52/#53/#56 (gestures), #73/#74 (apps) and #24 (app menu).
     var body: some View {
         switch tab {
         case .general:
-            GeneralSettingsPane(settings: dependencies.settings, launchAtLogin: dependencies.launchAtLogin)
+            GeneralSettingsPane(
+                settings: dependencies.settings,
+                launchAtLogin: dependencies.launchAtLogin,
+                startTutorial: dependencies.startTutorial
+            )
         case .gestures:
             GesturesSettingsPane(
                 settings: dependencies.settings,

@@ -35,7 +35,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             applicationPicker: appMenuPicker,
             gestureCapture: gestureCapture,
             profileApplicationPicker: OpenPanelApplicationPicker(message: AppProfilesSettingsModel.pickerMessage),
-            bundledProfiles: { [weak self] in self?.bundledProfiles ?? [] }
+            bundledProfiles: { [weak self] in self?.bundledProfiles ?? [] },
+            startTutorial: { [weak self] in self?.startTutorial() }
         )
     ))
     /// Live stroke feedback: trail and direction HUD. Its windows are created on the first
@@ -354,7 +355,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// Opens the tutorial at step 1 on the next main-actor turn, regardless of the one-time flag.
-    /// Entry point for "Tutorial erneut starten" (issue #103); nothing calls it yet.
+    /// Called by "Tutorial erneut starten" in the general settings tab (issue #103).
     func startTutorial() {
         Task { @MainActor [weak self] in
             self?.tutorial.start()
