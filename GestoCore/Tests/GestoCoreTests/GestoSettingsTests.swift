@@ -560,6 +560,22 @@ struct GestoSettingsTests {
         #expect(settings.disabledSites == ["example.com"])
     }
 
+    @Test("IP literals are stored in their normalized form")
+    func disableSiteNormalizesIPLiterals() {
+        var settings = GestoSettings()
+        #expect(settings.disableSite("[::1]") == "::1")
+        #expect(settings.disableSite("1.2.3.4") == "1.2.3.4")
+        #expect(settings.disabledSites == ["::1", "1.2.3.4"])
+    }
+
+    @Test("enableSite with an invalid host changes nothing")
+    func enableSiteWithInvalidHostIsNoOp() {
+        var settings = GestoSettings(disabledSites: ["example.com"])
+        settings.enableSite("https://example.com")
+        settings.enableSite("")
+        #expect(settings.disabledSites == ["example.com"])
+    }
+
     @Test("enableSite removes only the normalized entry")
     func enableSiteRemovesTheNormalizedEntryOnly() {
         var settings = GestoSettings(disabledSites: ["example.com", "docs.example.com"])
