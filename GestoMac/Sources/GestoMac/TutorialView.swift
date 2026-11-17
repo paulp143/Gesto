@@ -2,8 +2,9 @@ import AppKit
 import GestoCore
 import SwiftUI
 
-/// Content of the tutorial window (issues #99, #100): app icon and headline on top, practice
-/// area in the middle, "Überspringen", progress dots and "Weiter" at the bottom.
+/// Content of the tutorial window (issues #99–#101): app icon and headline on top, the step's
+/// practice area in the middle (exercises or the app-menu grid), "Überspringen", progress dots
+/// and "Weiter" at the bottom.
 ///
 /// A short start sequence plays once when the window opens: icon, headline, practice area and
 /// the example stroke appear one after the other (about 1.5 s). It animates only opacity, scale,
@@ -74,9 +75,13 @@ struct TutorialView: View {
     private func practiceArea(_ progress: TutorialProgress) -> some View {
         VStack(spacing: 10) {
             if let step = progress.currentStep {
-                if step == .basicGestures {
+                switch step {
+                case .basicGestures:
                     exercisePanel(progress)
-                } else {
+                case .appMenu:
+                    TutorialAppMenuStepView(settings: dependencies.settings, icons: dependencies.launcherIcons, model: appMenu)
+                case .settings:
+                    // Replaced by the settings tour in issue #102.
                     Image(systemName: TutorialPresentation.systemImage(for: step))
                         .font(.system(size: 64, weight: .light))
                         .foregroundStyle(Color.accentColor)

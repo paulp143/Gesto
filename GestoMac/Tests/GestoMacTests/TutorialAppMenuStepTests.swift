@@ -1,4 +1,6 @@
+import AppKit
 import GestoCore
+import SwiftUI
 import Testing
 
 @MainActor
@@ -43,5 +45,95 @@ struct TutorialAppMenuStepTests {
     @Test("the grid fits the practice area")
     func gridFitsThePracticeArea() {
         #expect(TutorialAppMenuGridLayout.gridSide <= 250)
+    }
+}
+
+@MainActor
+@Suite("Tutorial app menu step view", .serialized)
+struct TutorialAppMenuStepViewTests {
+    init() {
+        // The test bundle has no host app; AppKit views need an application object.
+        _ = NSApplication.shared
+    }
+
+    private func makeSettings() -> (SettingsModel, InMemorySettingsStorage) {
+        let storage = InMemorySettingsStorage()
+        return (SettingsModel(store: SettingsStore(storage: storage)), storage)
+    }
+
+    private func makeHost(
+        settings: SettingsModel,
+        picker: any ApplicationPicker
+    ) -> (NSHostingController<TutorialAppMenuStepView>, AppMenuSettingsModel) {
+        let appMenu = AppMenuSettingsModel(settings: settings, picker: picker)
+        let view = TutorialAppMenuStepView(
+            settings: settings,
+            icons: LauncherIconCache(loadIcon: { _ in nil }, fallbackIcon: { NSImage() }),
+            model: appMenu
+        )
+        return (NSHostingController(rootView: view), appMenu)
+    }
+
+    @Test("lays out within the practice area when empty")
+    func laysOutWhenEmpty() {
+        let (settings, _) = makeSettings()
+        let (host, _) = makeHost(settings: settings, picker: FakeApplicationPicker())
+        #expect(host.view.fittingSize.height <= 329)
+    }
+
+    @Test("lays out within the practice area with eight apps and an error")
+    func laysOutWithEightAppsAndError() throws {
+        let (settings, _) = makeSettings()
+        for (index, direction) in MenuDirection.allCases.enumerated() {
+            let app = try #require(LauncherApp(bundleIdentifier: "com.example.app\(index)", name: "Very Long Application Name \(index)"))
+            settings.setLauncherApp(app, for: direction)
+        }
+        let (host, appMenu) = makeHost(settings: settings, picker: FakeApplicationPicker(result: .invalid))
+        appMenu.chooseApp(for: .up)
+        #expect(appMenu.errorMessage == AppMenuSettingsModel.invalidAppMessage)
+        #expect(host.view.fittingSize.height <= 329)
+    }
+
+    @Test("a picked app is stored like in the settings tab")
+    func pickedAppIsStored() throws {
+        let storage = InMemorySettingsStorage()
+        let settings = SettingsModel(store: SettingsStore(storage: storage))
+        let mail = try #require(LauncherApp(bundleIdentifier: "com.apple.mail", name: "Mail"))
+        let (_, appMenu) = makeHost(settings: settings, picker: FakeApplicationPicker(result: .picked(mail)))
+        appMenu.chooseApp(for: .upLeft)
+        #expect(settings.launcherApps[.upLeft] == mail)
+        let reloaded = SettingsModel(store: SettingsStore(storage: storage))
+        #expect(reloaded.launcherApps[.upLeft] == mail)
+    }
+
+    @Test("clearing empties the slot")
+    func clearingEmptiesSlot() throws {
+        let (settings, _) = makeSettings()
+        let mail = try #require(LauncherApp(bundleIdentifier: "com.apple.mail", name: "Mail"))
+        settings.setLauncherApp(mail, for: .upLeft)
+        let (_, appMenu) = makeHost(settings: settings, picker: FakeApplicationPicker())
+        appMenu.clearApp(for: .upLeft)
+        #expect(settings.launcherApps[.upLeft] == nil)
+    }
+
+    @Test("laying out changes no settings")
+    func layingOutChangesNoSettings() {
+        let (settings, storage) = makeSettings()
+        let before = storage.data
+        let (host, _) = makeHost(settings: settings, picker: FakeApplicationPicker())
+        _ = host.view.fittingSize
+        #expect(storage.data == before)
+    }
+
+    @Test("the app-menu explanation mentions the grid")
+    func explanationMentionsGrid() {
+        let text = TutorialPresentation.explanation(for: .appMenu)
+        #expect(text.contains("Feld"))
+        #expect(text.contains("×"))
+    }
+
+    @Test("the app-menu note names the tab")
+    func noteNamesTheTab() {
+        #expect(TutorialPresentation.appMenuLaterNote.contains("„App-Menü“"))
     }
 }

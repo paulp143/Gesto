@@ -13,6 +13,8 @@ enum TutorialPresentation {
     static let basicGesturesIntro = "Rechte Maustaste halten, ziehen, loslassen. Auf dem Trackpad: mit zwei Fingern klicken und ziehen."
     /// Headline of the first step; the later steps use their own title.
     static let welcomeTitle = "Willkommen bei Gesto"
+    /// Note below the app-menu grid while no error shows (issue #101).
+    static let appMenuLaterNote = "Du kannst die Apps jederzeit in den Einstellungen im Tab „App-Menü“ ändern."
 
     /// "Schritt 1 von 3".
     static func progressText(stepNumber: Int, stepCount: Int) -> String {
@@ -32,11 +34,12 @@ enum TutorialPresentation {
         step == .basicGestures ? welcomeTitle : title(for: step)
     }
 
-    /// SF Symbol of a text step (shown large in the practice area).
+    /// SF Symbol of a step: the pointer in the centre of the app-menu grid, the gear of the
+    /// settings step.
     static func systemImage(for step: TutorialStep) -> String {
         switch step {
         case .basicGestures: "hand.draw"
-        case .appMenu: "square.grid.2x2"
+        case .appMenu: "cursorarrow"
         case .settings: "gearshape"
         }
     }
@@ -58,13 +61,13 @@ enum TutorialPresentation {
         }
     }
 
-    /// Intro of the step. For the app menu and the settings it is the whole page until #101/#102.
+    /// Intro of the step, shown in the header above the practice area.
     static func explanation(for step: TutorialStep) -> String {
         switch step {
         case .basicGestures:
             basicGesturesIntro
         case .appMenu:
-            "Mit ↓ öffnest du das App-Menü an der Mausposition. Welche Apps darin liegen, wählst du in den Einstellungen."
+            "Mit ↓ öffnest du das App-Menü am Mauszeiger. Klicke auf ein Feld, um eine App hineinzulegen; × leert es."
         case .settings:
             "Öffne die Einstellungen über das Gesto-Symbol in der Menüleiste oder mit der globalen Geste „\(ActionPresentation.title(for: .openGestoSettings))“."
         }

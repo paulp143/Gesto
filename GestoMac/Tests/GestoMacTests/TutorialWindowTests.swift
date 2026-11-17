@@ -131,7 +131,7 @@ struct TutorialWindowTests {
 
     @Test("the view lays out for every step")
     func viewLaysOutForEveryStep() {
-        // Step 1 has one exercise; steps 2 and 3 are text pages without exercises.
+        // Step 1 has one exercise; step 2 is the app-menu grid and step 3 a text page, both without exercises.
         let model = makeModel([.anyGesture])
         for _ in 0..<TutorialStep.allCases.count {
             let host = NSHostingController(rootView: makeView(model))
@@ -157,5 +157,40 @@ struct TutorialWindowTests {
         RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.5))
         #expect(handle.window.contentLayoutRect.size == NSSize(width: TutorialView.width, height: TutorialView.height))
         handle.close()
+    }
+
+    @Test("the app-menu step keeps the fixed size with eight apps and an error")
+    func appMenuStepKeepsFixedSize() throws {
+        let picker = FakeApplicationPicker(result: .invalid)
+        let dependencies = makeTestTutorialDependencies(picker: picker)
+        for (index, direction) in MenuDirection.allCases.enumerated() {
+            let app = try #require(LauncherApp(bundleIdentifier: "com.example.app\(index)", name: "Very Long Application Name \(index)"))
+            dependencies.settings.setLauncherApp(app, for: direction)
+        }
+        let model = makeModel([])
+        model.continueToNextStep()
+        let appMenu = AppMenuSettingsModel(settings: dependencies.settings, picker: picker)
+        appMenu.chooseApp(for: .up)
+        let host = NSHostingController(rootView: TutorialView(model: model, appMenu: appMenu, dependencies: dependencies))
+        #expect(host.view.fittingSize == NSSize(width: TutorialView.width, height: TutorialView.height))
+        #expect(appMenu.errorMessage == AppMenuSettingsModel.invalidAppMessage)
+    }
+
+    @Test("the app-menu step can be passed without an app")
+    func appMenuStepCanBePassedWithoutApp() {
+        let model = makeModel([])
+        model.continueToNextStep()
+        #expect(model.progress.currentStep == .appMenu)
+        #expect(model.progress.canContinue)
+        model.continueToNextStep()
+        #expect(model.progress.currentStep == .settings)
+    }
+
+    @Test("skipping on the app-menu step ends the tutorial")
+    func skippingOnAppMenuStepEndsTutorial() {
+        let model = makeModel([])
+        model.continueToNextStep()
+        model.skip()
+        #expect(model.progress.end == .skipped)
     }
 }
