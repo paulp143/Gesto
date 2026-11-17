@@ -2,9 +2,9 @@
 public enum TutorialStep: Int, CaseIterable, Sendable, Equatable {
     /// Grundgesten (issue #100): practice exercises on the practice area.
     case basicGestures
-    /// App-Menü (issue #101). A text page until that issue replaces it.
+    /// App menu (issue #101): pick the apps of the app menu in a 3×3 grid. No exercises.
     case appMenu
-    /// Einstellungen (issue #102). A text page until that issue replaces it.
+    /// Settings (issue #102): a short tour of the settings tabs. No exercises.
     case settings
 }
 

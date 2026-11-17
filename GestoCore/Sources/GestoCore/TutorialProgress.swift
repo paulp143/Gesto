@@ -10,7 +10,7 @@ public enum TutorialAttempt: Sendable, Equatable {
     case tooManyDirections
     /// Input stopped before the stroke ended. No hint, stays.
     case interrupted
-    /// No exercise is pending (text step, step done, or tutorial ended).
+    /// No exercise is pending (step without exercises, step done, or tutorial ended).
     case ignored
 }
 
@@ -40,7 +40,7 @@ public struct TutorialProgress: Sendable, Equatable {
     public var currentStep: TutorialStep? { isFinished ? nil : Self.steps[stepIndex] }
     public var isLastStep: Bool { stepIndex == Self.steps.count - 1 }
 
-    /// The exercises of `step`: `basicExercises` for `.basicGestures`, none for the text steps.
+    /// The exercises of `step`: `basicExercises` for `.basicGestures`, none for the app-menu and settings steps.
     public func exercises(for step: TutorialStep) -> [TutorialExercise] {
         switch step {
         case .basicGestures: basicExercises

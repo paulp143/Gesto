@@ -22,7 +22,7 @@ Available now:
 - Shortcuts resolved for the current keyboard layout (e.g. German QWERTZ)
 - App profiles as JSON files: the profile of the frontmost app adds or overrides gestures (VS Code and Finder so far, see below)
 - Shortcut help bar at the bottom of the screen: shown whenever another app is activated and hidden when Gesto itself is activated (can be switched off in the General tab; duration 1–15 s, default 4 s)
-- First-launch tutorial: practise right-click dragging, the four directions, back and undo; shown once per installation, skippable
+- First-launch tutorial: practise right-click dragging, the four directions, back and undo; pick the apps of the app menu; a short tour of the settings; shown once per installation, skippable, restartable from the General tab
 - Low resource usage as a top priority
 
 See [`gesto_features.md`](gesto_features.md) (German) for the full scope and the planned order of work.
@@ -35,9 +35,9 @@ Open the settings from the Gesto menu-bar icon.
 
 ### Tutorial
 
-On the first launch with Accessibility access (or as soon as access is granted), Gesto opens a short tutorial: "Grundgesten" (practise right-click dragging, →, ←, ↑, ↓, back and undo), then short pages about the app menu and the settings. While the tutorial window is active, every gesture counts, even outside the window, and triggers no action. Each attempt is confirmed; a wrong gesture, a plain click or too many direction changes show a hint. Back and undo use your current gestures; an action you removed or switched off is left out.
+On the first launch with Accessibility access (or as soon as access is granted), Gesto opens a short tutorial: "Grundgesten" (practise right-click dragging, →, ←, ↑, ↓, back and undo), then "App-Menü" (a 3×3 grid laid out like the app menu: click a slot to pick an app, × clears it; stored like in the App menu tab, "Weiter" also works without picking) and "Einstellungen" (one line each about the Gestures, App menu and General tabs, plus a button that opens the settings). While the tutorial window is active, every gesture counts, even outside the window, and triggers no action. Each attempt is confirmed; a wrong gesture, a plain click or too many direction changes show a hint. Back and undo use your current gestures; an action you removed or switched off is left out.
 
-The tutorial appears only once per installation, also across updates. Finishing, "Überspringen" or closing the window ends it for good. The state is a single flag in the local user defaults (`tutorialFinished`); nothing is sent anywhere.
+The tutorial appears only once per installation, also across updates. Finishing, "Überspringen" or closing the window ends it for good. The state is a single flag in the local user defaults (`tutorialFinished`); nothing is sent anywhere. Settings → General → "Tutorial erneut starten" opens it again at step 1 at any time; this does not change the flag.
 
 ## Requirements
 
