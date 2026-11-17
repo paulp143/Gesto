@@ -193,4 +193,22 @@ struct TutorialWindowTests {
         model.skip()
         #expect(model.progress.end == .skipped)
     }
+
+    @Test("the settings step changes no settings and keeps the fixed size")
+    func settingsStepChangesNothing() {
+        let storage = InMemorySettingsStorage()
+        var opened: [SettingsTab] = []
+        let dependencies = makeTestTutorialDependencies(
+            settings: SettingsModel(store: SettingsStore(storage: storage)),
+            openSettings: { opened.append($0) }
+        )
+        let model = makeModel([])
+        model.continueToNextStep()
+        model.continueToNextStep()
+        let before = storage.data
+        let host = NSHostingController(rootView: makeView(model, dependencies: dependencies))
+        #expect(host.view.fittingSize == NSSize(width: TutorialView.width, height: TutorialView.height))
+        #expect(storage.data == before)
+        #expect(opened.isEmpty)
+    }
 }
