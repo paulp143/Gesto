@@ -1,3 +1,5 @@
+import AppKit
+import ApplicationServices
 import Foundation
 import GestoCore
 
@@ -43,4 +45,97 @@ protocol BrowserAccessibility: AnyObject {
     func children(of element: Element, limit: Int) -> [Element]
     /// Sets `AXManualAccessibility = true` on an application element. Errors are ignored.
     func enableManualAccessibility(on application: Element)
+}
+
+/// macOS `ActiveSiteSource`: reads the host of the frontmost Safari, Chrome or Brave window via
+/// Accessibility (issue #110). Only the host leaves this type; nothing is stored except the PIDs
+/// that got `AXManualAccessibility`, and nothing is logged.
+@MainActor
+final class BrowserSiteReader<AX: BrowserAccessibility>: ActiveSiteSource {
+    /// Total time one `currentHost()` may spend in Accessibility calls.
+    static var budget: Duration { .milliseconds(100) }
+    /// Breadth-first search limits for the web area fallback.
+    static var maximumVisitedNodes: Int { 120 }
+    static var maximumDepth: Int { 10 }
+    static var maximumChildrenPerNode: Int { 32 }
+    /// PIDs remembered before the set is cleared (bounded memory; PID reuse only means fail-open).
+    static var maximumRememberedPIDs: Int { 32 }
+
+    /// Role of the element that holds the page URL (no SDK constant).
+    private static var webAreaRole: String { "AXWebArea" }
+
+    private let accessibility: AX
+    private let frontmostApplication: @MainActor () -> (bundleIdentifier: String, pid: pid_t)?
+    private let enablesManualAccessibility: @MainActor (SupportedBrowser) -> Bool
+    private let now: @MainActor () -> ContinuousClock.Instant
+
+    /// PIDs on which `AXManualAccessibility` was set. Read by tests.
+    private(set) var manualAccessibilityPIDs: Set<pid_t> = []
+
+    init(
+        accessibility: AX,
+        frontmostApplication: @escaping @MainActor () -> (bundleIdentifier: String, pid: pid_t)? = {
+            guard let app = NSWorkspace.shared.frontmostApplication, let id = app.bundleIdentifier else { return nil }
+            return (id, app.processIdentifier)
+        },
+        enablesManualAccessibility: @escaping @MainActor (SupportedBrowser) -> Bool = { $0.enablesManualAccessibility },
+        now: @escaping @MainActor () -> ContinuousClock.Instant = { ContinuousClock.now }
+    ) {
+        self.accessibility = accessibility
+        self.frontmostApplication = frontmostApplication
+        self.enablesManualAccessibility = enablesManualAccessibility
+        self.now = now
+    }
+
+    func currentHost() -> String? {
+        guard let front = frontmostApplication(),
+              let browser = SupportedBrowser(rawValue: front.bundleIdentifier) else { return nil }
+        let deadline = now() + Self.budget
+        let application = accessibility.applicationElement(pid: front.pid)
+        if let host = readHost(application: application, deadline: deadline) {
+            return host
+        }
+        guard enablesManualAccessibility(browser), !manualAccessibilityPIDs.contains(front.pid) else { return nil }
+        if manualAccessibilityPIDs.count >= Self.maximumRememberedPIDs {
+            manualAccessibilityPIDs.removeAll()
+        }
+        manualAccessibilityPIDs.insert(front.pid)
+        accessibility.enableManualAccessibility(on: application)
+        return readHost(application: application, deadline: deadline)
+    }
+
+    /// Cheap path (focused window's document), then breadth-first search for the web area's URL.
+    /// Never reads the children of a web area, so no page content is touched.
+    private func readHost(application: AX.Element, deadline: ContinuousClock.Instant) -> String? {
+        guard now() < deadline,
+              let window = accessibility.element(kAXFocusedWindowAttribute as String, of: application) else { return nil }
+        if now() < deadline,
+           let url = accessibility.url(kAXDocumentAttribute as String, of: window),
+           let host = SupportedBrowser.pageHost(from: url) {
+            return host
+        }
+
+        var queue: [(element: AX.Element, depth: Int)] = [(window, 0)]
+        var head = 0
+        var visited = 0
+        while head < queue.count, visited < Self.maximumVisitedNodes, now() < deadline {
+            let (node, depth) = queue[head]
+            head += 1
+            visited += 1
+            if accessibility.string(kAXRoleAttribute as String, of: node) == Self.webAreaRole {
+                if now() < deadline,
+                   let url = accessibility.url(kAXURLAttribute as String, of: node),
+                   let host = SupportedBrowser.pageHost(from: url) {
+                    return host
+                }
+                continue
+            }
+            if depth < Self.maximumDepth, now() < deadline {
+                for child in accessibility.children(of: node, limit: Self.maximumChildrenPerNode) {
+                    queue.append((child, depth + 1))
+                }
+            }
+        }
+        return nil
+    }
 }
