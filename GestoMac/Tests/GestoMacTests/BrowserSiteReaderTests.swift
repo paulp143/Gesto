@@ -154,7 +154,7 @@ struct BrowserSiteReaderCurrentHostTests {
     @Test("the focused window's document gives the host without searching")
     func cheapPathReadsWindowDocument() throws {
         let fake = FakeBrowserAccessibility()
-        addWebTree(fake, windowDocument: try #require(URL(string: "https://www.example.com/x?y")))
+        addWebTree(fake, windowDocument: URL(string: "https://www.example.com/x?y")!)
         let reader = makeReader(fake)
         #expect(reader.currentHost() == "www.example.com")
         #expect(!fake.calls.contains { $0.hasPrefix("AXRole@") || $0.hasPrefix("children@") })
@@ -163,7 +163,7 @@ struct BrowserSiteReaderCurrentHostTests {
     @Test("the web area URL is found when the window has no document")
     func fallbackFindsWebAreaURL() throws {
         let fake = FakeBrowserAccessibility()
-        addWebTree(fake, webAreaURL: try #require(URL(string: "https://docs.example.com/p")))
+        addWebTree(fake, webAreaURL: URL(string: "https://docs.example.com/p")!)
         let reader = makeReader(fake)
         #expect(reader.currentHost() == "docs.example.com")
     }
@@ -171,7 +171,7 @@ struct BrowserSiteReaderCurrentHostTests {
     @Test("the children of a web area are never read")
     func webAreaChildrenAreNeverRead() throws {
         let fake = FakeBrowserAccessibility()
-        addWebTree(fake, webAreaURL: try #require(URL(string: "about:blank")))
+        addWebTree(fake, webAreaURL: URL(string: "about:blank")!)
         fake.childMap[103] = [104]
         fake.strings[104] = ["AXRole": "AXStaticText"]
         _ = makeReader(fake).currentHost()
@@ -188,7 +188,7 @@ struct BrowserSiteReaderCurrentHostTests {
     @Test("a web area without an http(s) URL gives nil")
     func nonHTTPWebAreaGivesNil() throws {
         let fake = FakeBrowserAccessibility()
-        addWebTree(fake, webAreaURL: try #require(URL(string: "about:blank")))
+        addWebTree(fake, webAreaURL: URL(string: "about:blank")!)
         #expect(makeReader(fake).currentHost() == nil)
     }
 
@@ -215,7 +215,7 @@ struct BrowserSiteReaderCurrentHostTests {
         fake.elements[10] = ["AXFocusedWindow": 100]
         for depth in 0..<12 { fake.childMap[100 + depth] = [101 + depth] }
         fake.strings[112] = ["AXRole": "AXWebArea"]
-        fake.urls[112] = ["AXURL": try #require(URL(string: "https://example.com/"))]
+        fake.urls[112] = ["AXURL": URL(string: "https://example.com/")!]
         #expect(makeReader(fake).currentHost() == nil)
     }
 
@@ -225,14 +225,14 @@ struct BrowserSiteReaderCurrentHostTests {
         fake.elements[10] = ["AXFocusedWindow": 100]
         for depth in 0..<10 { fake.childMap[100 + depth] = [101 + depth] }
         fake.strings[110] = ["AXRole": "AXWebArea"]
-        fake.urls[110] = ["AXURL": try #require(URL(string: "https://example.com/"))]
+        fake.urls[110] = ["AXURL": URL(string: "https://example.com/")!]
         #expect(makeReader(fake).currentHost() == "example.com")
     }
 
     @Test("the search stops when the time budget is spent")
     func searchStopsWhenBudgetIsSpent() throws {
         let fake = FakeBrowserAccessibility()
-        addWebTree(fake, webAreaURL: try #require(URL(string: "https://example.com/")))
+        addWebTree(fake, webAreaURL: URL(string: "https://example.com/")!)
         fake.stepPerCall = .milliseconds(30)
         #expect(makeReader(fake).currentHost() == nil)
         #expect(fake.calls.count <= 5)
@@ -253,7 +253,7 @@ struct BrowserSiteReaderCurrentHostTests {
     @Test("the retry after manual accessibility can succeed")
     func manualAccessibilityRetryCanSucceed() throws {
         let fake = FakeBrowserAccessibility()
-        let url = try #require(URL(string: "https://example.com/"))
+        let url = URL(string: "https://example.com/")!
         fake.onEnableManualAccessibility = { addWebTree(fake, webAreaURL: url) }
         let reader = makeReader(fake, front: { (bundleIdentifier: "com.google.Chrome", pid: 10) })
         #expect(reader.currentHost() == "example.com")
@@ -262,7 +262,7 @@ struct BrowserSiteReaderCurrentHostTests {
     @Test("a readable Chrome window never gets manual accessibility")
     func noManualAccessibilityWhenReadSucceeds() throws {
         let fake = FakeBrowserAccessibility()
-        addWebTree(fake, windowDocument: try #require(URL(string: "https://example.com/")))
+        addWebTree(fake, windowDocument: URL(string: "https://example.com/")!)
         let reader = makeReader(fake, front: { (bundleIdentifier: "com.google.Chrome", pid: 10) })
         #expect(reader.currentHost() == "example.com")
         #expect(fake.manualAccessibilityCalls.isEmpty)
