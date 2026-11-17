@@ -39,6 +39,27 @@ struct BrowserSiteReaderTests {
         let url = try #require(URL(string: raw))
         #expect(SupportedBrowser.pageHost(from: url) == nil)
     }
+
+    @Test("a missing host or a non-http scheme with a host gives nil", arguments: ["http:///p", "https://", "ftp://example.com/"])
+    func hostWithoutHTTPHostIsNil(_ raw: String) throws {
+        let url = try #require(URL(string: raw))
+        #expect(SupportedBrowser.pageHost(from: url) == nil)
+    }
+
+    @Test(
+        "a page host is understood by the site matcher",
+        arguments: [
+            ("http://[::1]:8080/", "::1"),
+            ("HTTPS://Example.COM./p", "example.com"),
+            ("https://docs.example.com/a?b#c", "example.com"),
+            ("https://user:pw@www.example.com/", "example.com"),
+        ]
+    )
+    func pageHostMatchesDisabledSites(_ raw: String, _ entry: String) throws {
+        let url = try #require(URL(string: raw))
+        let host = try #require(SupportedBrowser.pageHost(from: url))
+        #expect(DisabledSites.contains(host: host, in: [entry]))
+    }
 }
 
 /// Accessibility stand-in: elements are plain ids, the application element of a pid is the pid.
@@ -192,30 +213,95 @@ struct BrowserSiteReaderCurrentHostTests {
         #expect(makeReader(fake).currentHost() == nil)
     }
 
-    @Test("the search visits at most 120 nodes")
-    func searchRespectsNodeLimit() {
-        let fake = FakeBrowserAccessibility()
+    /// Window 100 with children 1...32 (visits 2...33). Only nodes 1, 2 and 3 have children, 32 each,
+    /// so node 3's child at index `i` is visit number 98 + i. Child `webAreaIndex` of node 3 is a web area.
+    private func addNodeLimitTree(_ fake: FakeBrowserAccessibility, webAreaIndex: Int) {
         fake.elements[10] = ["AXFocusedWindow": 100]
         fake.childMap[100] = Array(1...32)
-        for parent in 1...32 {
-            fake.childMap[parent] = (0..<32).map { 1000 + parent * 32 + $0 }
+        for node in 1...3 {
+            fake.childMap[node] = (0..<32).map { 1000 + node * 100 + $0 }
         }
-        // Only reachable after more than 120 visited nodes.
-        fake.childMap[32] = [9999]
+        fake.childMap[3]?[webAreaIndex] = 9999
         fake.strings[9999] = ["AXRole": "AXWebArea"]
         fake.urls[9999] = ["AXURL": URL(string: "https://example.com/")!]
-
-        #expect(makeReader(fake).currentHost() == nil)
-        #expect(fake.calls.filter { $0.hasPrefix("AXRole@") }.count <= 120)
     }
 
-    @Test("a web area at depth 12 is beyond the search depth")
-    func searchRespectsDepthLimit() throws {
+    @Test("the web area that is visit number 120 is still found")
+    func nodeLimitAllowsTheHundredAndTwentiethVisit() {
+        let fake = FakeBrowserAccessibility()
+        addNodeLimitTree(fake, webAreaIndex: 22)
+        #expect(makeReader(fake).currentHost() == "example.com")
+    }
+
+    @Test("the web area that is visit number 121 is not visited, and exactly 120 nodes are")
+    func nodeLimitStopsAfterHundredAndTwentyVisits() {
+        let fake = FakeBrowserAccessibility()
+        addNodeLimitTree(fake, webAreaIndex: 23)
+        #expect(makeReader(fake).currentHost() == nil)
+        #expect(fake.calls.filter { $0.hasPrefix("AXRole@") }.count == 120)
+    }
+
+    @Test("at most 32 children of a node are taken")
+    func childLimitIsThirtyTwo() {
+        for (index, expected) in [(31, "example.com"), (32, nil)] as [(Int, String?)] {
+            let fake = FakeBrowserAccessibility()
+            fake.elements[10] = ["AXFocusedWindow": 100]
+            var children = Array(1...40)
+            children[index] = 9999
+            fake.childMap[100] = children
+            fake.strings[9999] = ["AXRole": "AXWebArea"]
+            fake.urls[9999] = ["AXURL": URL(string: "https://example.com/")!]
+            #expect(makeReader(fake).currentHost() == expected, "web area at child \(index)")
+        }
+    }
+
+    @Test("a cycle in the tree ends at the depth limit: the window plus ten more visits")
+    func cycleEndsAtTheDepthLimit() {
         let fake = FakeBrowserAccessibility()
         fake.elements[10] = ["AXFocusedWindow": 100]
-        for depth in 0..<12 { fake.childMap[100 + depth] = [101 + depth] }
-        fake.strings[112] = ["AXRole": "AXWebArea"]
-        fake.urls[112] = ["AXURL": URL(string: "https://example.com/")!]
+        fake.childMap[100] = [100]
+        #expect(makeReader(fake).currentHost() == nil)
+        #expect(fake.calls.filter { $0.hasPrefix("AXRole@") }.count == 11)
+    }
+
+    @Test("the search is breadth-first: a shallow web area wins over a deeper one listed earlier")
+    func searchIsBreadthFirst() {
+        let fake = FakeBrowserAccessibility()
+        fake.elements[10] = ["AXFocusedWindow": 100]
+        fake.childMap[100] = [1, 2]
+        fake.childMap[1] = [3]
+        fake.strings[2] = ["AXRole": "AXWebArea"]
+        fake.urls[2] = ["AXURL": URL(string: "https://shallow.com/")!]
+        fake.strings[3] = ["AXRole": "AXWebArea"]
+        fake.urls[3] = ["AXURL": URL(string: "https://deep.com/")!]
+        #expect(makeReader(fake).currentHost() == "shallow.com")
+    }
+
+    @Test("a web area without an http(s) URL does not hide the next one")
+    func siblingAfterNonHTTPWebAreaIsFound() {
+        let fake = FakeBrowserAccessibility()
+        fake.elements[10] = ["AXFocusedWindow": 100]
+        fake.childMap[100] = [1, 2, 3]
+        for id in 1...3 { fake.strings[id] = ["AXRole": "AXWebArea"] }
+        fake.urls[1] = ["AXURL": URL(string: "about:blank")!]
+        fake.urls[3] = ["AXURL": URL(string: "https://example.com/")!]
+        #expect(makeReader(fake).currentHost() == "example.com")
+    }
+
+    @Test("a window document without a host falls back to the web area")
+    func nonHTTPWindowDocumentFallsBack() {
+        let fake = FakeBrowserAccessibility()
+        addWebTree(fake, windowDocument: URL(string: "about:blank")!, webAreaURL: URL(string: "https://example.com/")!)
+        #expect(makeReader(fake).currentHost() == "example.com")
+    }
+
+    @Test("a web area at depth 11 is beyond the search depth")
+    func searchRespectsDepthLimit() {
+        let fake = FakeBrowserAccessibility()
+        fake.elements[10] = ["AXFocusedWindow": 100]
+        for depth in 0..<11 { fake.childMap[100 + depth] = [101 + depth] }
+        fake.strings[111] = ["AXRole": "AXWebArea"]
+        fake.urls[111] = ["AXURL": URL(string: "https://example.com/")!]
         #expect(makeReader(fake).currentHost() == nil)
     }
 
@@ -229,13 +315,90 @@ struct BrowserSiteReaderCurrentHostTests {
         #expect(makeReader(fake).currentHost() == "example.com")
     }
 
-    @Test("the search stops when the time budget is spent")
-    func searchStopsWhenBudgetIsSpent() throws {
+    /// Window 100 is a web area with a good URL, so only the deadline guards decide how far the read gets.
+    private func addWindowWebArea(_ fake: FakeBrowserAccessibility, role: String) {
+        fake.elements[10] = ["AXFocusedWindow": 100]
+        fake.strings[100] = ["AXRole": role]
+        fake.urls[100] = ["AXURL": URL(string: "https://example.com/")!]
+        fake.childMap[100] = [101]
+    }
+
+    @Test("the window document is not read once the budget is spent after the window")
+    func budgetGuardsTheDocumentRead() {
         let fake = FakeBrowserAccessibility()
-        addWebTree(fake, webAreaURL: URL(string: "https://example.com/")!)
-        fake.stepPerCall = .milliseconds(30)
+        addWindowWebArea(fake, role: "AXWebArea")
+        fake.stepPerCall = .milliseconds(50)
         #expect(makeReader(fake).currentHost() == nil)
-        #expect(fake.calls.count <= 5)
+        #expect(fake.calls == ["AXFocusedWindow@10"])
+    }
+
+    @Test("a web area's URL is not read once the budget is spent after its role")
+    func budgetGuardsTheWebAreaURLRead() {
+        let fake = FakeBrowserAccessibility()
+        addWindowWebArea(fake, role: "AXWebArea")
+        fake.stepPerCall = .milliseconds(15)
+        #expect(makeReader(fake).currentHost() == nil)
+        #expect(fake.calls == ["AXFocusedWindow@10", "AXDocument@100", "AXRole@100"])
+    }
+
+    @Test("children are not read once the budget is spent after the role")
+    func budgetGuardsTheChildrenRead() {
+        let fake = FakeBrowserAccessibility()
+        addWindowWebArea(fake, role: "AXGroup")
+        fake.stepPerCall = .milliseconds(15)
+        #expect(makeReader(fake).currentHost() == nil)
+        #expect(fake.calls == ["AXFocusedWindow@10", "AXDocument@100", "AXRole@100"])
+    }
+
+    @Test("the budget is 40 ms and one messaging timeout is 20 ms")
+    func budgetConstants() {
+        #expect(BrowserSiteReader<FakeBrowserAccessibility>.budget == .milliseconds(40))
+        #expect(MacBrowserAccessibility.messagingTimeout == 0.02)
+    }
+
+    @Test("a spent budget skips manual accessibility and the retry, and the pid is not marked")
+    func spentBudgetSkipsManualAccessibility() {
+        let fake = FakeBrowserAccessibility()
+        fake.elements[10] = ["AXFocusedWindow": 100]
+        fake.stepPerCall = .milliseconds(60)
+        let reader = makeReader(fake, front: { (bundleIdentifier: "com.google.Chrome", pid: 10) })
+        #expect(reader.currentHost() == nil)
+        #expect(fake.manualAccessibilityCalls.isEmpty)
+        #expect(fake.calls.filter { $0 == "AXFocusedWindow@10" }.count == 1)
+        #expect(reader.manualAccessibilityPIDs.isEmpty)
+    }
+
+    @Test("after a spent budget the pid is not read again until the backoff has passed")
+    func unresponsiveBrowserIsNotReadAgainUntilBackoffPassed() {
+        let fake = FakeBrowserAccessibility()
+        addWebTree(fake, windowDocument: URL(string: "https://example.com/")!)
+        fake.stepPerCall = .milliseconds(60)
+        let reader = makeReader(fake)
+        #expect(reader.currentHost() == nil)
+        let callsAfterFirstRead = fake.calls.count
+
+        #expect(reader.currentHost() == nil)
+        #expect(fake.calls.count == callsAfterFirstRead)
+
+        fake.stepPerCall = .zero
+        fake.elapsed += .seconds(2)
+        #expect(reader.currentHost() == "example.com")
+    }
+
+    @Test("the backoff applies only to the unresponsive pid")
+    func backoffIsPerPID() {
+        let fake = FakeBrowserAccessibility()
+        fake.elements[10] = ["AXFocusedWindow": 100]
+        fake.stepPerCall = .milliseconds(60)
+        let box = PIDBox(10)
+        let reader = makeReader(fake, front: { (bundleIdentifier: "com.apple.Safari", pid: box.pid) })
+        #expect(reader.currentHost() == nil)
+
+        fake.stepPerCall = .zero
+        fake.urls[200] = ["AXDocument": URL(string: "https://other.com/")!]
+        fake.elements[11] = ["AXFocusedWindow": 200]
+        box.pid = 11
+        #expect(reader.currentHost() == "other.com")
     }
 
     @Test("Chrome gets manual accessibility once per pid, and only after a failed read")
@@ -306,15 +469,56 @@ struct BrowserSiteReaderCurrentHostTests {
         #expect(fake.manualAccessibilityCalls == [10, 11])
     }
 
-    @Test("remembered pids are bounded")
+    @Test("remembered pids are bounded: the set is cleared when it is full, and old pids are re-enabled")
     func rememberedPIDsAreBounded() {
         let fake = FakeBrowserAccessibility()
         let box = PIDBox(1)
         let reader = makeReader(fake, front: { (bundleIdentifier: "com.google.Chrome", pid: box.pid) })
-        for pid in 1...40 {
+        for pid in 1...32 {
             box.pid = pid_t(pid)
             _ = reader.currentHost()
         }
-        #expect(reader.manualAccessibilityPIDs.count <= 32)
+        #expect(reader.manualAccessibilityPIDs.count == 32)
+
+        box.pid = 33
+        _ = reader.currentHost()
+        #expect(reader.manualAccessibilityPIDs == [33])
+        #expect(fake.manualAccessibilityCalls.count == 33)
+
+        box.pid = 1
+        _ = reader.currentHost()
+        #expect(fake.manualAccessibilityCalls.count == 34)
+
+        box.pid = 33
+        _ = reader.currentHost()
+        #expect(fake.manualAccessibilityCalls.count == 34)
+    }
+
+    @Test("an invalid pid gives nil without any Accessibility call", arguments: [pid_t(0), pid_t(-1)])
+    func invalidPIDGivesNil(_ pid: pid_t) {
+        let fake = FakeBrowserAccessibility()
+        let reader = makeReader(fake, front: { (bundleIdentifier: "com.apple.Safari", pid: pid) })
+        #expect(reader.currentHost() == nil)
+        #expect(fake.calls.isEmpty)
+    }
+
+    @Test(
+        "browser look-alikes are no supported browsers",
+        arguments: ["com.google.Chrome.canary", "com.apple.SafariTechnologyPreview", "com.brave.Browser.beta"]
+    )
+    func lookAlikeBundleIdentifiersAreIgnored(_ identifier: String) {
+        let fake = FakeBrowserAccessibility()
+        addWebTree(fake, windowDocument: URL(string: "https://example.com/")!)
+        let reader = makeReader(fake, front: { (bundleIdentifier: identifier, pid: 10) })
+        #expect(reader.currentHost() == nil)
+        #expect(fake.calls.isEmpty)
+    }
+
+    @Test("the manual accessibility switch can also turn it on for Safari")
+    func manualAccessibilitySwitchCanTurnItOn() {
+        let fake = FakeBrowserAccessibility()
+        let reader = makeReader(fake, manual: { _ in true })
+        #expect(reader.currentHost() == nil)
+        #expect(fake.manualAccessibilityCalls == [10])
     }
 }
