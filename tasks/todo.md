@@ -10,5 +10,5 @@
 - [x] Task 8: Karten-Modell im `GlobalBindingsSettingsModel`
 - [x] Task 9: Gesten-Raster (Views)
 - [x] Task 10: Übrige Bereiche und Texte
-- [ ] Task 11: #40-Audit (Fallback ohne Liquid Glass)
+- [x] Task 11: #40-Audit (Fallback ohne Liquid Glass)
 - [ ] Task 12: Abnahme-Checkliste (manuell, vor `/ship`)

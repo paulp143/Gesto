@@ -778,7 +778,7 @@ Group {
   - [ ] Tests grün
   - [ ] `grep -rn "im Tab" GestoMac/Sources` leer
 
-### Task 11: #40-Audit (Fallback ohne Liquid Glass)
+### Task 11 (erledigt): #40-Audit (Fallback ohne Liquid Glass)
 
 - **Zweck & Ziel:** Nachweis, dass ohne macOS 26 keine Glas-APIs ungeschützt laufen und alles auf macOS 14/15 baut.
 - **Betroffene Dateien:** keine Codeänderung erwartet. Ergebnis kommt in die Commit-Nachricht und den PR-Text.
