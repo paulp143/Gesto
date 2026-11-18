@@ -20,6 +20,7 @@
 		0B9D3D9D2FC5BD609714B8A9 /* SettingsModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0DC5E5D0A0C5CBAD6E723A35 /* SettingsModelTests.swift */; };
 		0C85EE63705CFDB8F2C20B24 /* TutorialOnboarding.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8ACC4E0ECB5A732DC431C07 /* TutorialOnboarding.swift */; };
 		0D75FE75B2C30F31528691E3 /* TutorialWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6378D4E78AA28FD3FF2620B2 /* TutorialWindow.swift */; };
+		0DC3BFF62C615E1878AB406C /* OverlayBackgroundTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B3592F21D6315F5E29D8CDE /* OverlayBackgroundTests.swift */; };
 		0EA52E0F353E1D2EEBC1212C /* PermissionsSettingsPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = C953D1D9CF7A2F8D4C41A33D /* PermissionsSettingsPane.swift */; };
 		0F48CCE597A8EAE9DE619BF4 /* ActionPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = C52B4FA19FAA23ADBF4D4B4D /* ActionPresentation.swift */; };
 		1184472334C0ED9981509A13 /* CGEventBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B5A6E6C9306417B916845DB /* CGEventBridge.swift */; };
@@ -117,6 +118,7 @@
 		714170C694396A632263D07D /* Profiles in Resources */ = {isa = PBXBuildFile; fileRef = 509542DE691AE6A298208A45 /* Profiles */; };
 		719B76726209A07DA71DF586 /* SettingsTabTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EDB1114D137577F17FC644B8 /* SettingsTabTests.swift */; };
 		71D998FD224C32706945B036 /* FinderProfileTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 668833DCE61425B2E9ECEA9E /* FinderProfileTests.swift */; };
+		7357903C11D38C6BDBDEC2ED /* OverlayBackground.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F6785028B2A7E1EF353E0D7 /* OverlayBackground.swift */; };
 		73963D65D37C45E487F8468A /* GestureStatusPresentationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5386323A1E8E6582A448E306 /* GestureStatusPresentationTests.swift */; };
 		74E0AE777C4A01E51E90783E /* PermissionOnboarding.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09933A0B8F5FBF4E2EEBC1D3 /* PermissionOnboarding.swift */; };
 		78EC9553615F1E7F1F46853C /* GlobalBindingsSettingsModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 977899F5C5C197730AAA61E4 /* GlobalBindingsSettingsModel.swift */; };
@@ -163,6 +165,7 @@
 		9CA48009994187795DBAD146 /* TutorialOnboarding.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8ACC4E0ECB5A732DC431C07 /* TutorialOnboarding.swift */; };
 		A16611A577C6C0CCCB7F2ACA /* PlannedActionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D74AB7E3F721E0FE5592A99A /* PlannedActionTests.swift */; };
 		A30A3C30CBF48CF30A62C717 /* PlannedAction.swift in Sources */ = {isa = PBXBuildFile; fileRef = B60AC42749BECEA1A2E0E787 /* PlannedAction.swift */; };
+		A54452CEAE8D9E04B52AB497 /* OverlayBackground.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F6785028B2A7E1EF353E0D7 /* OverlayBackground.swift */; };
 		A6EFAAF0F3CA5DE136A42359 /* AppProfilesSettingsModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA8244B3C7C46ED50AFBF4B4 /* AppProfilesSettingsModel.swift */; };
 		A70409C4CB623072C6BF728F /* GestureOverview.swift in Sources */ = {isa = PBXBuildFile; fileRef = B59CA9F3BDD138C957DDFA52 /* GestureOverview.swift */; };
 		A87995AC1490E2B3F0B4E1C9 /* SystemMouseDownMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E91EDC981B47D5E64719348 /* SystemMouseDownMonitor.swift */; };
@@ -263,6 +266,7 @@
 		0C4B94BA898814F79E95A6C0 /* AppActivationCoordinatorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppActivationCoordinatorTests.swift; sourceTree = "<group>"; };
 		0CB4645B9DA4703E59DEEACF /* Gesto.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Gesto.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		0DC5E5D0A0C5CBAD6E723A35 /* SettingsModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsModelTests.swift; sourceTree = "<group>"; };
+		0F6785028B2A7E1EF353E0D7 /* OverlayBackground.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverlayBackground.swift; sourceTree = "<group>"; };
 		107257F7541510B3BF14F8C8 /* GestureCaptureControllerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GestureCaptureControllerTests.swift; sourceTree = "<group>"; };
 		10ABA3119E8BEAF2A64B562B /* GestureFeedbackControllerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GestureFeedbackControllerTests.swift; sourceTree = "<group>"; };
 		13370813D3CC197F69A371A9 /* SettingsModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsModel.swift; sourceTree = "<group>"; };
@@ -326,6 +330,7 @@
 		65A85C2238C1636E66A90ACB /* VSCodeProfileBehaviorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VSCodeProfileBehaviorTests.swift; sourceTree = "<group>"; };
 		668833DCE61425B2E9ECEA9E /* FinderProfileTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinderProfileTests.swift; sourceTree = "<group>"; };
 		66B186F52CF953308B9578F6 /* MacGestureEventTapMenuTapTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacGestureEventTapMenuTapTests.swift; sourceTree = "<group>"; };
+		6B3592F21D6315F5E29D8CDE /* OverlayBackgroundTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverlayBackgroundTests.swift; sourceTree = "<group>"; };
 		6D9F61F35A92890C878A586B /* StrokeRecordingController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StrokeRecordingController.swift; sourceTree = "<group>"; };
 		6F9CA4179C3C2A94FFAE6C4B /* UserShortcutsSettingsModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserShortcutsSettingsModelTests.swift; sourceTree = "<group>"; };
 		72C9D93A5AD5F6E852FBB9EF /* GesturePresentationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GesturePresentationTests.swift; sourceTree = "<group>"; };
@@ -521,6 +526,7 @@
 				60B09C02E013633FD5A54C6F /* MacGestureEventTapStrokeEndTests.swift */,
 				F438980C83D6DAB4CCFB84BA /* MacGestureEventTapTriggerPressTests.swift */,
 				4E0FF31D3944730D2E56459E /* MacSystemFunctionPerformerTests.swift */,
+				6B3592F21D6315F5E29D8CDE /* OverlayBackgroundTests.swift */,
 				DFE504BBAF0F447D9A12BDDD /* OverlayGeometryTests.swift */,
 				72FDFEEFC0ED18D6FBC3059A /* OverlayMaterialTests.swift */,
 				A0C22A4E7408960585789118 /* OverlayPanelTests.swift */,
@@ -611,6 +617,7 @@
 				514A6BBC50CB8AB99292C583 /* MacSystemFunctionPerformer.swift */,
 				376D124F9E68AE0851EB16B8 /* NewUserShortcutSheet.swift */,
 				2F7B237AF385FD3711C9DB96 /* OneShotTimer.swift */,
+				0F6785028B2A7E1EF353E0D7 /* OverlayBackground.swift */,
 				C9C7DCE715A4634C5C79F98E /* OverlayGeometry.swift */,
 				03CE54E02005EA4567EC15E6 /* OverlayMaterial.swift */,
 				594F188D4DF134AE4511FB81 /* OverlayPanel.swift */,
@@ -884,6 +891,8 @@
 				5F10E62061656E8414402E0A /* MacSystemFunctionPerformerTests.swift in Sources */,
 				6371B0800BC7ABFCC191CEEB /* NewUserShortcutSheet.swift in Sources */,
 				ABFB6ED5E2DAFE551BF02EDA /* OneShotTimer.swift in Sources */,
+				7357903C11D38C6BDBDEC2ED /* OverlayBackground.swift in Sources */,
+				0DC3BFF62C615E1878AB406C /* OverlayBackgroundTests.swift in Sources */,
 				0092B7A03CD1F93A7E01FF71 /* OverlayGeometry.swift in Sources */,
 				83C2122E0958B27690954C11 /* OverlayGeometryTests.swift in Sources */,
 				19DDF5E027B2922512E8B922 /* OverlayMaterial.swift in Sources */,
@@ -1000,6 +1009,7 @@
 				1C55ECBBAE604A67CE8C92A5 /* MacSystemFunctionPerformer.swift in Sources */,
 				6C8B41140800F2CB558FF02F /* NewUserShortcutSheet.swift in Sources */,
 				6A2963C3B277C01A2E3C93EA /* OneShotTimer.swift in Sources */,
+				A54452CEAE8D9E04B52AB497 /* OverlayBackground.swift in Sources */,
 				6480B0FAE91233C4EA2E1105 /* OverlayGeometry.swift in Sources */,
 				1935DA42AE43386360ED93A7 /* OverlayMaterial.swift in Sources */,
 				A909A376BF1B8EC9CAA8897A /* OverlayPanel.swift in Sources */,
