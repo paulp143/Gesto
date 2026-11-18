@@ -101,6 +101,31 @@ struct SettingsModelTests {
         #expect(recorder.values == [GestoSettings(showsHelpBarOnActivation: false)])
     }
 
+    @Test("liquid glass defaults to on")
+    func liquidGlassDefaultsToOn() {
+        let model = SettingsModel(store: SettingsStore(storage: InMemorySettingsStorage()))
+        #expect(model.liquidGlassEnabled == true)
+    }
+
+    @Test("writing liquid glass persists and mirrors")
+    func writingLiquidGlassPersists() {
+        let storage = InMemorySettingsStorage()
+        let model = SettingsModel(store: SettingsStore(storage: storage))
+        model.liquidGlassEnabled = false
+        #expect(model.settings.liquidGlassEnabled == false)
+        #expect(GestoSettings.decoded(from: storage.data).liquidGlassEnabled == false)
+    }
+
+    @Test("liquid glass change is forwarded once")
+    func liquidGlassChangeIsForwardedOnce() {
+        let model = SettingsModel(store: SettingsStore(storage: InMemorySettingsStorage()))
+        let recorder = ModelChangeRecorder()
+        model.onChange = { recorder.values.append($0) }
+        model.liquidGlassEnabled = false
+        model.liquidGlassEnabled = false
+        #expect(recorder.values == [GestoSettings(liquidGlassEnabled: false)])
+    }
+
     @Test("mirrors stored disabled actions")
     func mirrorsStoredDisabledActions() {
         let storage = InMemorySettingsStorage(data: Data(#"{"disabledActions":["undo"]}"#.utf8))
