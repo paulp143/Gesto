@@ -120,7 +120,7 @@ public enum ResettableSetting: CaseIterable, Hashable, Sendable {
   - [ ] 10 Tests grün, `PlatformPurityTests` grün
   - [ ] keine Warnungen
 
-### Task 2: `SettingsModel`-Wrapper für Reset
+### Task 2 (erledigt): `SettingsModel`-Wrapper für Reset
 
 - **Zweck & Ziel:** UI kann `isModified`/`reset` beobachtbar nutzen.
 - **Betroffene Dateien:**
