@@ -229,7 +229,17 @@ struct AppKitAppMenuPanelSurfaceTests {
         surface.show(apps, at: center)
 
         #expect(surface.panel === panel)
+        #expect(surface.appliedMaterial == .liquidGlass)
+        if #available(macOS 26, *) {
+            let glass = surface.panel?.contentView as? NSGlassEffectView
+            #expect(glass != nil)
+            #expect(glass?.contentView === surface.contentContainer)
+        } else {
+            #expect(surface.panel?.contentView is NSVisualEffectView)
+            #expect(surface.contentContainer?.superview === surface.panel?.contentView)
+        }
         #expect(zip(surface.iconViews, icons).allSatisfy { $0 === $1 })
+        #expect(surface.iconViews[0].superview === surface.contentContainer)
         for direction in MenuDirection.allCases {
             #expect(surface.iconViews[direction.slotIndex].frame == AppMenuPanelLayout.iconFrame(for: direction))
         }
@@ -238,8 +248,34 @@ struct AppKitAppMenuPanelSurfaceTests {
         surface.hide()
     }
 
-    @Test func unchangedMaterialKeepsTheBackground() {
-        let box = MenuMaterialBox(.visualEffect)
+    @Test func changingBackToVisualEffectReusesContent() {
+        let box = MenuMaterialBox(.liquidGlass)
+        let surface = AppKitAppMenuPanelSurface(icons: cache(), material: { box.value })
+        let apps = MenuSlots([.up: safari])
+        surface.show(apps, at: center)
+        let panel = surface.panel
+        let icons = surface.iconViews
+        let background = panel?.contentView
+        let updates = surface.iconUpdateCount
+
+        surface.hide()
+        box.value = .visualEffect
+        surface.show(apps, at: center)
+
+        #expect(surface.panel === panel)
+        #expect(surface.appliedMaterial == .visualEffect)
+        #expect(surface.panel?.contentView is NSVisualEffectView)
+        #expect(surface.panel?.contentView !== background)
+        #expect(surface.contentContainer?.superview === surface.panel?.contentView)
+        #expect(zip(surface.iconViews, icons).allSatisfy { $0 === $1 })
+        #expect(surface.iconViews[0].superview === surface.contentContainer)
+        #expect(surface.iconUpdateCount == updates)
+        surface.hide()
+    }
+
+    @Test(arguments: [OverlayMaterial.visualEffect, .liquidGlass])
+    func unchangedMaterialKeepsTheBackground(material: OverlayMaterial) {
+        let box = MenuMaterialBox(material)
         let surface = AppKitAppMenuPanelSurface(icons: cache(), material: { box.value })
         surface.show(MenuSlots([.up: safari]), at: center)
         let background = surface.panel?.contentView

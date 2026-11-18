@@ -90,4 +90,25 @@ struct OverlayBackgroundTests {
         OverlayBackground.detach(content, from: nil)
         #expect(content.superview == nil)
     }
+
+    @Test("detach ignores unrelated content on a glass view")
+    func detachUnrelatedViewLeavesGlassContentIntact() {
+        let content = NSView()
+        let other = NSView()
+        let result = make(.liquidGlass, content: content)
+        OverlayBackground.detach(other, from: result)
+        if #available(macOS 26, *), let glass = result as? NSGlassEffectView {
+            #expect(glass.contentView === content)
+        }
+        #expect(content.superview != nil)
+    }
+
+    @Test("detach from a plain NSView removes the content")
+    func detachFromPlainView() {
+        let container = NSView()
+        let content = NSView()
+        container.addSubview(content)
+        OverlayBackground.detach(content, from: container)
+        #expect(content.superview == nil)
+    }
 }

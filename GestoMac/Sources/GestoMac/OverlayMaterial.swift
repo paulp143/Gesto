@@ -13,7 +13,7 @@ enum OverlayMaterial: Equatable, Sendable {
         enabled && isSupported ? .liquidGlass : .visualEffect
     }
 
-    /// `true` on macOS 26 and newer. Evaluated once; the only availability check of the feature.
+    /// `true` on macOS 26 and newer. Evaluated once; the only policy availability check of the feature.
     static let isLiquidGlassSupported: Bool = {
         if #available(macOS 26, *) { return true } else { return false }
     }()
