@@ -299,6 +299,113 @@ final class GlobalBindingsSettingsModel {
         }
     }
 
+    /// Corner button of a gesture card (issue #95).
+    enum CardCornerAction: Equatable { case resetToDefault, remove }
+
+    /// Entries of a card's action menu. `.disabled` replaces the per-action switch (issue #95).
+    enum ActionMenuItem: Hashable { case action(ActionReference), disabled }
+
+    /// One gesture card of the grid (issue #95). Built from `Row`; views read only these values.
+    struct Card: Identifiable, Equatable {
+        let row: Row
+        let gestureSymbols: String
+        let gestureName: String
+        let cornerAction: CardCornerAction
+        let isActionDisabled: Bool
+        /// `nil` for removed rows, which have no menu.
+        let menuSelection: ActionMenuItem?
+        let menuTitle: String
+        let accessibilityLabel: String
+        var id: String { row.id }
+    }
+
+    static let disabledMenuTitle = "Deaktiviert"
+    static let reRecordMenuTitle = "Geste neu aufnehmen"
+    static let newCardTitle = "Neue Geste"
+    static let newCardSymbol = "plus"
+    static let gridSectionSymbol = "hand.draw"
+    static let quitConfirmationSectionSymbol = "checkmark.shield"
+
+    /// "Aktion (deaktiviert)"
+    static func disabledMenuLabel(actionTitle: String) -> String {
+        "\(actionTitle) (deaktiviert)"
+    }
+
+    /// "Hoch auf Standard zurücksetzen"
+    static func resetCardAccessibilityLabel(gestureName: String) -> String {
+        "\(gestureName) auf Standard zurücksetzen"
+    }
+
+    /// "Geste Hoch entfernen"
+    static func removeCardAccessibilityLabel(gestureName: String) -> String {
+        "Geste \(gestureName) entfernen"
+    }
+
+    /// "Hoch: Zurück, Kürzel ⌘[, deaktiviert"
+    static func cardAccessibilityLabel(gestureName: String, row: Row, isDisabled: Bool) -> String {
+        var label = "\(gestureName): \(row.actionTitle)"
+        if let shortcut = row.shortcutText { label += ", Kürzel \(shortcut)" }
+        if let caption = row.caption { label += ", \(caption)" }
+        if isDisabled { label += ", deaktiviert" }
+        return label
+    }
+
+    /// `.resetToDefault` for a changed or removed default gesture, otherwise `.remove`.
+    static func cornerAction(for row: Row) -> CardCornerAction {
+        row.canResetToDefault || row.state == .removed ? .resetToDefault : .remove
+    }
+
+    /// One card per row, in the order of `rows`. The grid calls this once per body.
+    var cards: [Card] {
+        rows.map { row in
+            let isDisabled = row.switchableAction.map { !settings.isActionEnabled($0) } ?? false
+            let menuSelection: ActionMenuItem?
+            if row.state == .removed {
+                menuSelection = nil
+            } else if isDisabled {
+                menuSelection = .disabled
+            } else {
+                menuSelection = row.reference.map { .action($0) }
+            }
+            let gestureName = GesturePresentation.readableName(for: row.gesture)
+            return Card(
+                row: row,
+                gestureSymbols: row.gesture.description,
+                gestureName: gestureName,
+                cornerAction: Self.cornerAction(for: row),
+                isActionDisabled: isDisabled,
+                menuSelection: menuSelection,
+                menuTitle: isDisabled ? Self.disabledMenuLabel(actionTitle: row.actionTitle) : row.actionTitle,
+                accessibilityLabel: Self.cardAccessibilityLabel(gestureName: gestureName, row: row, isDisabled: isDisabled)
+            )
+        }
+    }
+
+    /// Applies a menu choice of a card. Ignored while recording (issue #95).
+    func selectMenuItem(_ item: ActionMenuItem, for gesture: GestoGesture) {
+        guard !isRecording else { return }
+        guard let row = rows.first(where: { $0.gesture == gesture }) else { return }
+        switch item {
+        case .disabled:
+            guard let action = row.switchableAction else { return }
+            settings.setAction(action, enabled: false)
+        case .action(let reference):
+            if let action = row.switchableAction, reference.matches(row.reference), !settings.isActionEnabled(action) {
+                settings.setAction(action, enabled: true)
+            } else {
+                setAction(reference, for: gesture)
+            }
+        }
+    }
+
+    /// Runs the corner button of a card. Ignored while recording (issue #95).
+    func performCornerAction(_ action: CardCornerAction, for gesture: GestoGesture) {
+        switch action {
+        case .resetToDefault: resetBinding(for: gesture)
+        case .remove: removeBinding(for: gesture)
+        }
+    }
+
     var choiceGroups: [ChoiceGroup] { Self.choiceGroups(userShortcuts: settings.userShortcuts) }
 
     /// The action picker's choices: built-in actions, app menu, system functions and the given user
