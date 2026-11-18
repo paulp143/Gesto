@@ -140,11 +140,14 @@ final class MeasuringSiteSource: ActiveSiteSource {
     }
 
     func currentHost() -> String? {
+        // Asked before the read: the sample belongs to the browser that is read, even if the user
+        // switches app while a slow read is running.
+        let measured = browser()
         let start = now()
         let host = inner.currentHost()
         let end = now()
-        if let browser = browser() {
-            diagnostics.record(browser: browser, duration: end - start, detected: host != nil)
+        if let measured {
+            diagnostics.record(browser: measured, duration: end - start, detected: host != nil)
         }
         return host
     }

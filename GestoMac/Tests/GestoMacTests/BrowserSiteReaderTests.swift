@@ -521,4 +521,36 @@ struct BrowserSiteReaderCurrentHostTests {
         #expect(reader.currentHost() == nil)
         #expect(fake.manualAccessibilityCalls == [10])
     }
+
+    #if DEBUG
+    @Test("the debug switch turns AXManualAccessibility off for Chrome")
+    func debugSwitchOffSkipsManualAccessibility() {
+        let diagnostics = SiteDetectionDiagnostics()
+        diagnostics.isManualAccessibilityEnabled = false
+        let fake = FakeBrowserAccessibility()
+        fake.elements[10] = ["AXFocusedWindow": 100]
+        let reader = makeReader(
+            fake,
+            front: { (bundleIdentifier: "com.google.Chrome", pid: 10) },
+            manual: { diagnostics.allowsManualAccessibility(for: $0) }
+        )
+        #expect(reader.currentHost() == nil)
+        #expect(fake.manualAccessibilityCalls.isEmpty)
+        #expect(reader.manualAccessibilityPIDs.isEmpty)
+    }
+
+    @Test("the debug switch on sets AXManualAccessibility for Chrome")
+    func debugSwitchOnSetsManualAccessibility() {
+        let diagnostics = SiteDetectionDiagnostics()
+        let fake = FakeBrowserAccessibility()
+        fake.elements[10] = ["AXFocusedWindow": 100]
+        let reader = makeReader(
+            fake,
+            front: { (bundleIdentifier: "com.google.Chrome", pid: 10) },
+            manual: { diagnostics.allowsManualAccessibility(for: $0) }
+        )
+        #expect(reader.currentHost() == nil)
+        #expect(fake.manualAccessibilityCalls == [10])
+    }
+    #endif
 }
