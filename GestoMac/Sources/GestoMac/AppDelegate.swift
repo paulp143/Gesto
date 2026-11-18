@@ -376,6 +376,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// Status menu: blocks the website of the last app other than Gesto (the browser in front) and
+    /// confirms it in the HUD (issue #113). Deferred until the menu closed. Never logs the host.
+    func disableGesturesOnCurrentSite() {
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            let outcome = self.settingsModel.disableCurrentSite(host: self.manualSiteReader.currentHost())
+            self.gestureFeedback.showTransientText(BlockedSettingsModel.hudText(for: outcome))
+        }
+    }
+
     /// Re-checks permission and login-item state, then shows the window.
     private func presentSettingsWindow(tab: SettingsTab?) {
         refreshSettingsState()
