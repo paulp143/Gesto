@@ -452,7 +452,7 @@ Form {
   - [ ] alle Tests grün
   - [ ] Tour-Tests (`TutorialAppMenuStepTests`) grün
 
-### Task 7: Seitenleiste und Fenster
+### Task 7 (erledigt): Seitenleiste und Fenster
 
 - **Zweck & Ziel:** Der segmentierte Toolbar-Picker wird durch eine Sidebar ersetzt. Das Fenster bekommt das passende Format.
 - **Betroffene Dateien:**

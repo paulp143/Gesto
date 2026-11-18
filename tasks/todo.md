@@ -6,7 +6,7 @@
 - [x] Task 4: Gemeinsame Einstellungs-Komponenten
 - [x] Task 5: Neuer Bereich „Darstellung“
 - [x] Task 6: Tab „Darstellung“ einhängen, Allgemein verschlanken
-- [ ] Task 7: Seitenleiste und Fenster
+- [x] Task 7: Seitenleiste und Fenster
 - [ ] Task 8: Karten-Modell im `GlobalBindingsSettingsModel`
 - [ ] Task 9: Gesten-Raster (Views)
 - [ ] Task 10: Übrige Bereiche und Texte

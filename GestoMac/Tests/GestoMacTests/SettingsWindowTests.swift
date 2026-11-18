@@ -111,14 +111,17 @@ struct SettingsWindowTests {
             #expect(window.frameAutosaveName == "GestoSettingsWindow")
             #expect(window.delegate === handle)
             #expect(window.contentViewController is NSHostingController<SettingsView>)
+            #expect(window.styleMask.contains(.fullSizeContentView))
+            #expect(window.titlebarAppearsTransparent)
         }
     }
 
-    @Test("the SwiftUI toolbar with the tab switcher reaches the window")
-    func toolbarBridgingIsEnabled() throws {
+    @Test("no toolbar is bridged since the sidebar replaced the tab switcher (issue #95)")
+    func bridgesNoToolbar() throws {
         try withSettingsWindow { handle in
             let hosting = try #require(handle.window.contentViewController as? NSHostingController<SettingsView>)
-            #expect(hosting.sceneBridgingOptions.contains(.toolbars))
+            #expect(hosting.sceneBridgingOptions.isEmpty)
+            #expect(handle.window.toolbar == nil)
         }
     }
 
