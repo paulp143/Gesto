@@ -2,7 +2,7 @@
 
 - [x] Task 1: Core-Typ `ResettableSetting`
 - [x] Task 2: `SettingsModel`-Wrapper für Reset
-- [ ] Task 3: Lesbare Gestennamen
+- [x] Task 3: Lesbare Gestennamen
 - [ ] Task 4: Gemeinsame Einstellungs-Komponenten
 - [ ] Task 5: Neuer Bereich „Darstellung“
 - [ ] Task 6: Tab „Darstellung“ einhängen, Allgemein verschlanken

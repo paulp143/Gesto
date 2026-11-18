@@ -143,7 +143,7 @@ func reset(_ setting: ResettableSetting) { store.update { setting.reset(in: &$0)
   - [ ] 3 neue Tests grün
   - [ ] alle bestehenden grün
 
-### Task 3: Lesbare Gestennamen
+### Task 3 (erledigt): Lesbare Gestennamen
 
 - **Zweck & Ziel:** Text „Hoch, dann links“ für die Karten.
 - **Betroffene Dateien:**
