@@ -274,7 +274,7 @@ struct SettingsResetButton: View {
   - [ ] 5 Tests grün
   - [ ] keine Warnungen
 
-### Task 5: Neuer Bereich „Darstellung“
+### Task 5 (erledigt): Neuer Bereich „Darstellung“
 
 - **Zweck & Ziel:** Hilfeleiste und Liquid Glass in einen eigenen Bereich, mit Zeilen, Unterfeld und ↺.
 - **Betroffene Dateien:**

@@ -4,7 +4,7 @@
 - [x] Task 2: `SettingsModel`-Wrapper für Reset
 - [x] Task 3: Lesbare Gestennamen
 - [x] Task 4: Gemeinsame Einstellungs-Komponenten
-- [ ] Task 5: Neuer Bereich „Darstellung“
+- [x] Task 5: Neuer Bereich „Darstellung“
 - [ ] Task 6: Tab „Darstellung“ einhängen, Allgemein verschlanken
 - [ ] Task 7: Seitenleiste und Fenster
 - [ ] Task 8: Karten-Modell im `GlobalBindingsSettingsModel`
