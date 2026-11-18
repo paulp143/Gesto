@@ -14,6 +14,7 @@ struct GestoSettingsTests {
         #expect(GestoSettings.default.disabledActions.isEmpty)
         #expect(GestoSettings.default.helpBarDurationSeconds == 4)
         #expect(GestoSettings.default.showsHelpBarOnActivation == true)
+        #expect(GestoSettings.default.liquidGlassEnabled == true)
         #expect(GestoSettings() == .default)
     }
 
@@ -31,7 +32,7 @@ struct GestoSettingsTests {
     @Test("encoded JSON is stable")
     func encodedJSONIsStable() throws {
         let json = String(decoding: try GestoSettings.default.encodedData(), as: UTF8.self)
-        #expect(json == #"{"appProfiles":[],"disabledActions":[],"disabledApps":[],"disabledSites":[],"gesturesEnabled":true,"globalBindingOverrides":[],"helpBarDurationSeconds":4,"launcherApps":{},"quitConfirmation":{"enabled":true,"gesture":["up","down","up","right"]},"showsHelpBarOnActivation":true,"userShortcuts":[]}"#)
+        #expect(json == #"{"appProfiles":[],"disabledActions":[],"disabledApps":[],"disabledSites":[],"gesturesEnabled":true,"globalBindingOverrides":[],"helpBarDurationSeconds":4,"launcherApps":{},"liquidGlassEnabled":true,"quitConfirmation":{"enabled":true,"gesture":["up","down","up","right"]},"showsHelpBarOnActivation":true,"userShortcuts":[]}"#)
     }
 
     @Test("help bar on activation round-trips")
@@ -55,6 +56,30 @@ struct GestoSettingsTests {
     func nonBooleanHelpBarOnActivationTakesDefault(_ raw: String) {
         let settings = decode(#"{"helpBarDurationSeconds":9,"showsHelpBarOnActivation":\#(raw)}"#)
         #expect(settings.showsHelpBarOnActivation == true)
+        #expect(settings.helpBarDurationSeconds == 9)
+    }
+
+    @Test("liquid glass round-trips")
+    func liquidGlassRoundTrips() throws {
+        let settings = GestoSettings(liquidGlassEnabled: false)
+        #expect(GestoSettings.decoded(from: try settings.encodedData()) == settings)
+        #expect(settings.liquidGlassEnabled == false)
+    }
+
+    @Test("stored data without liquidGlassEnabled keeps it on and the other fields")
+    func missingLiquidGlassTakesDefault() {
+        let settings = decode(#"{"helpBarDurationSeconds":9}"#)
+        #expect(settings.liquidGlassEnabled == true)
+        #expect(settings.helpBarDurationSeconds == 9)
+    }
+
+    @Test(
+        "non-boolean liquidGlassEnabled takes the default and keeps siblings",
+        arguments: ["0", "1", #""false""#, "null", "[]", "{}"]
+    )
+    func nonBooleanLiquidGlassTakesDefault(_ raw: String) {
+        let settings = decode(#"{"helpBarDurationSeconds":9,"liquidGlassEnabled":\#(raw)}"#)
+        #expect(settings.liquidGlassEnabled == true)
         #expect(settings.helpBarDurationSeconds == 9)
     }
 
@@ -112,7 +137,7 @@ struct GestoSettingsTests {
     func disabledActionsEncodeSorted() throws {
         let settings = GestoSettings(disabledActions: [.undo, .closeWindow, .back])
         let json = String(decoding: try settings.encodedData(), as: UTF8.self)
-        #expect(json == #"{"appProfiles":[],"disabledActions":["back","closeWindow","undo"],"disabledApps":[],"disabledSites":[],"gesturesEnabled":true,"globalBindingOverrides":[],"helpBarDurationSeconds":4,"launcherApps":{},"quitConfirmation":{"enabled":true,"gesture":["up","down","up","right"]},"showsHelpBarOnActivation":true,"userShortcuts":[]}"#)
+        #expect(json == #"{"appProfiles":[],"disabledActions":["back","closeWindow","undo"],"disabledApps":[],"disabledSites":[],"gesturesEnabled":true,"globalBindingOverrides":[],"helpBarDurationSeconds":4,"launcherApps":{},"liquidGlassEnabled":true,"quitConfirmation":{"enabled":true,"gesture":["up","down","up","right"]},"showsHelpBarOnActivation":true,"userShortcuts":[]}"#)
     }
 
     @Test("stored data from before forward keeps forward on")
@@ -126,7 +151,7 @@ struct GestoSettingsTests {
     func forwardRoundTrips() throws {
         let settings = GestoSettings(disabledActions: [.forward, .back])
         let data = try settings.encodedData()
-        #expect(String(decoding: data, as: UTF8.self) == #"{"appProfiles":[],"disabledActions":["back","forward"],"disabledApps":[],"disabledSites":[],"gesturesEnabled":true,"globalBindingOverrides":[],"helpBarDurationSeconds":4,"launcherApps":{},"quitConfirmation":{"enabled":true,"gesture":["up","down","up","right"]},"showsHelpBarOnActivation":true,"userShortcuts":[]}"#)
+        #expect(String(decoding: data, as: UTF8.self) == #"{"appProfiles":[],"disabledActions":["back","forward"],"disabledApps":[],"disabledSites":[],"gesturesEnabled":true,"globalBindingOverrides":[],"helpBarDurationSeconds":4,"launcherApps":{},"liquidGlassEnabled":true,"quitConfirmation":{"enabled":true,"gesture":["up","down","up","right"]},"showsHelpBarOnActivation":true,"userShortcuts":[]}"#)
         #expect(GestoSettings.decoded(from: data) == settings)
     }
 
@@ -157,7 +182,7 @@ struct GestoSettingsTests {
         let settings = decode(#"{"appProfiles":[],"disabledActions":["undo","undo"]}"#)
         #expect(settings.disabledActions == [.undo])
         let json = String(decoding: try settings.encodedData(), as: UTF8.self)
-        #expect(json == #"{"appProfiles":[],"disabledActions":["undo"],"disabledApps":[],"disabledSites":[],"gesturesEnabled":true,"globalBindingOverrides":[],"helpBarDurationSeconds":4,"launcherApps":{},"quitConfirmation":{"enabled":true,"gesture":["up","down","up","right"]},"showsHelpBarOnActivation":true,"userShortcuts":[]}"#)
+        #expect(json == #"{"appProfiles":[],"disabledActions":["undo"],"disabledApps":[],"disabledSites":[],"gesturesEnabled":true,"globalBindingOverrides":[],"helpBarDurationSeconds":4,"launcherApps":{},"liquidGlassEnabled":true,"quitConfirmation":{"enabled":true,"gesture":["up","down","up","right"]},"showsHelpBarOnActivation":true,"userShortcuts":[]}"#)
     }
 
     @Test("mistyped disabledActions takes the default and keeps siblings", arguments: [#""undo""#, "3", "{}", "null", "true"])
@@ -172,7 +197,7 @@ struct GestoSettingsTests {
         var settings = decode(#"{"appProfiles":[],"disabledActions":["teleport"]}"#)
         settings.setAction(.redo, enabled: false)
         let json = String(decoding: try settings.encodedData(), as: UTF8.self)
-        #expect(json == #"{"appProfiles":[],"disabledActions":["redo"],"disabledApps":[],"disabledSites":[],"gesturesEnabled":true,"globalBindingOverrides":[],"helpBarDurationSeconds":4,"launcherApps":{},"quitConfirmation":{"enabled":true,"gesture":["up","down","up","right"]},"showsHelpBarOnActivation":true,"userShortcuts":[]}"#)
+        #expect(json == #"{"appProfiles":[],"disabledActions":["redo"],"disabledApps":[],"disabledSites":[],"gesturesEnabled":true,"globalBindingOverrides":[],"helpBarDurationSeconds":4,"launcherApps":{},"liquidGlassEnabled":true,"quitConfirmation":{"enabled":true,"gesture":["up","down","up","right"]},"showsHelpBarOnActivation":true,"userShortcuts":[]}"#)
     }
 
     @Test("every action is enabled by default", arguments: GestureAction.allCases)
@@ -228,7 +253,7 @@ struct GestoSettingsTests {
         settings.setLauncherApp(try app("com.b", "B"), for: .right)
         settings.setLauncherApp(try app("com.a", "A"), for: .up)
         let json = String(decoding: try settings.encodedData(), as: UTF8.self)
-        #expect(json == #"{"appProfiles":[],"disabledActions":[],"disabledApps":[],"disabledSites":[],"gesturesEnabled":true,"globalBindingOverrides":[],"helpBarDurationSeconds":4,"launcherApps":{"right":{"bundleIdentifier":"com.b","name":"B"},"up":{"bundleIdentifier":"com.a","name":"A"}},"quitConfirmation":{"enabled":true,"gesture":["up","down","up","right"]},"showsHelpBarOnActivation":true,"userShortcuts":[]}"#)
+        #expect(json == #"{"appProfiles":[],"disabledActions":[],"disabledApps":[],"disabledSites":[],"gesturesEnabled":true,"globalBindingOverrides":[],"helpBarDurationSeconds":4,"launcherApps":{"right":{"bundleIdentifier":"com.b","name":"B"},"up":{"bundleIdentifier":"com.a","name":"A"}},"liquidGlassEnabled":true,"quitConfirmation":{"enabled":true,"gesture":["up","down","up","right"]},"showsHelpBarOnActivation":true,"userShortcuts":[]}"#)
     }
 
     @Test("mistyped launcherApps takes the default and keeps siblings", arguments: ["[]", #""x""#, "3", "null", "true"])
@@ -511,7 +536,7 @@ struct GestoSettingsTests {
         let second = try settings.encodedData()
         #expect(first == second)
         let json = String(decoding: first, as: UTF8.self)
-        #expect(json == #"{"appProfiles":[],"disabledActions":[],"disabledApps":[],"disabledSites":["a.com","b.com"],"gesturesEnabled":true,"globalBindingOverrides":[],"helpBarDurationSeconds":4,"launcherApps":{},"quitConfirmation":{"enabled":true,"gesture":["up","down","up","right"]},"showsHelpBarOnActivation":true,"userShortcuts":[]}"#)
+        #expect(json == #"{"appProfiles":[],"disabledActions":[],"disabledApps":[],"disabledSites":["a.com","b.com"],"gesturesEnabled":true,"globalBindingOverrides":[],"helpBarDurationSeconds":4,"launcherApps":{},"liquidGlassEnabled":true,"quitConfirmation":{"enabled":true,"gesture":["up","down","up","right"]},"showsHelpBarOnActivation":true,"userShortcuts":[]}"#)
     }
 
     @Test("disabled sites are normalized on decode")

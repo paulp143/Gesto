@@ -89,12 +89,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return self.settingsModel.settings.tutorialBasicExercises(defaults: self.actionMap)
         }
     )
+    /// Material of the help bar and the app menu (issues #38, #39). Read on every show, never per event.
+    private var overlayMaterial: OverlayMaterial {
+        OverlayMaterial.resolve(
+            enabled: settingsModel.settings.liquidGlassEnabled,
+            isSupported: OverlayMaterial.isLiquidGlassSupported
+        )
+    }
     /// App menu panel. Its window is created when the menu opens for the first time.
-    private lazy var menuPanel = AppMenuPanelController(surface: AppKitAppMenuPanelSurface(icons: launcherIcons))
+    private lazy var menuPanel = AppMenuPanelController(
+        surface: AppKitAppMenuPanelSurface(
+            icons: launcherIcons,
+            material: { [weak self] in self?.overlayMaterial ?? .visualEffect }
+        )
+    )
     /// Help bar at the bottom of the screen (issue #28). Its window is created on the first show;
     /// while hidden it has no timer and no event tap.
     private lazy var helpBar = HelpBarController(
-        surface: AppKitHelpBarSurface(),
+        surface: AppKitHelpBarSurface(material: { [weak self] in self?.overlayMaterial ?? .visualEffect }),
         timer: TaskOneShotTimer(),
         mouseDownMonitor: SystemMouseDownMonitor()
     )
