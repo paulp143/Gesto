@@ -21,6 +21,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     #if DEBUG
     /// Debug-only fixture recording (issue #8). Created with the delegate so the menu can bind before launch.
     let strokeRecording = StrokeRecordingController()
+    /// Debug-only site detection measurements and the `AXManualAccessibility` switch (manual test #114).
+    let siteDiagnostics = SiteDetectionDiagnostics()
     #endif
     /// Gesto's settings window. Lazy so the factory can reference the models and `self`. The
     /// window itself is created only when the user opens it and released when it closes.
@@ -42,12 +44,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             ownBundleIdentifier: ownBundleIdentifier
         )
     ))
+    /// Whether a site reader may set `AXManualAccessibility`. Debug builds can switch it off for manual test #114.
+    private var manualAccessibilityRule: @MainActor (SupportedBrowser) -> Bool {
+        #if DEBUG
+        let diagnostics = siteDiagnostics
+        return { diagnostics.allowsManualAccessibility(for: $0) }
+        #else
+        return { $0.enablesManualAccessibility }
+        #endif
+    }
     /// Reads the page of the last app other than Gesto for the manual "Aktuelle Seite deaktivieren"
     /// (issue #113). A separate reader: the gate reader follows the frontmost app, which is Gesto
     /// while its settings window is open.
     private lazy var manualSiteReader = BrowserSiteReader(
         accessibility: MacBrowserAccessibility(),
-        frontmostApplication: { [weak self] in self?.foregroundApps.lastForeignApplication() }
+        frontmostApplication: { [weak self] in self?.foregroundApps.lastForeignApplication() },
+        enablesManualAccessibility: manualAccessibilityRule
     )
     /// Live stroke feedback: trail and direction HUD. Its windows are created on the first
     /// visible stroke only.
@@ -192,7 +204,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         launcherIcons.update(for: appliedLauncherApps)
         let launcher = appLauncher
         // Reads the frontmost browser's host only on a trigger press in a browser with blocked sites (issue #111).
-        let siteReader = BrowserSiteReader(accessibility: MacBrowserAccessibility())
+        let siteReader = BrowserSiteReader(accessibility: MacBrowserAccessibility(), enablesManualAccessibility: manualAccessibilityRule)
+        #if DEBUG
+        // Times each gate read for manual test #114; records browser, duration and detected only.
+        let siteSource: any ActiveSiteSource = MeasuringSiteSource(
+            wrapping: siteReader,
+            browser: { [weak self] in self?.foregroundApps.frontmostBundleIdentifier.flatMap(SupportedBrowser.init(rawValue:)) },
+            diagnostics: siteDiagnostics
+        )
+        #else
+        let siteSource: any ActiveSiteSource = siteReader
+        #endif
         let source = MacGestureEventTap(
             feedback: gestureFeedback,
             menu: AppMenuTracker(apps: appliedLauncherApps),
@@ -208,7 +230,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 // Deferred: LaunchServices never runs inside the event-tap callback.
                 Task { @MainActor in launcher.launch(app) }
             },
-            siteSource: siteReader,
+            siteSource: siteSource,
             blockState: gestureBlockState(for: settingsModel.settings),
             // Any right-button press (gesture, capture, app menu, context menu) closes the help bar.
             onTriggerPress: { [weak self] in self?.helpBar.hide() },
