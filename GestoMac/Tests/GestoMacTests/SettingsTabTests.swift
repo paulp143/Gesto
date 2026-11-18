@@ -5,13 +5,14 @@ import Testing
 struct SettingsTabTests {
     @Test("tabs are in display order")
     func tabsAreInDisplayOrder() {
-        #expect(SettingsTab.allCases == [.general, .gestures, .apps, .appMenu, .permissions])
+        #expect(SettingsTab.allCases == [.general, .gestures, .apps, .blocked, .appMenu, .permissions])
     }
 
     @Test("German titles", arguments: [
         (SettingsTab.general, "Allgemein"),
         (SettingsTab.gestures, "Gesten"),
         (SettingsTab.apps, "Apps"),
+        (SettingsTab.blocked, "Gesperrt"),
         (SettingsTab.appMenu, "App-Menü"),
         (SettingsTab.permissions, "Berechtigungen"),
     ])

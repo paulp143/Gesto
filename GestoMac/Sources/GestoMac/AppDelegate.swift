@@ -36,9 +36,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             gestureCapture: gestureCapture,
             profileApplicationPicker: OpenPanelApplicationPicker(message: AppProfilesSettingsModel.pickerMessage),
             bundledProfiles: { [weak self] in self?.bundledProfiles ?? [] },
-            startTutorial: { [weak self] in self?.startTutorial() }
+            startTutorial: { [weak self] in self?.startTutorial() },
+            blockedApplicationPicker: OpenPanelApplicationPicker(message: BlockedSettingsModel.pickerMessage),
+            currentSiteHost: { [weak self] in self?.manualSiteReader.currentHost() },
+            ownBundleIdentifier: ownBundleIdentifier
         )
     ))
+    /// Reads the page of the last app other than Gesto for the manual "Aktuelle Seite deaktivieren"
+    /// (issue #113). A separate reader: the gate reader follows the frontmost app, which is Gesto
+    /// while its settings window is open.
+    private lazy var manualSiteReader = BrowserSiteReader(
+        accessibility: MacBrowserAccessibility(),
+        frontmostApplication: { [weak self] in self?.foregroundApps.lastForeignApplication() }
+    )
     /// Live stroke feedback: trail and direction HUD. Its windows are created on the first
     /// visible stroke only.
     private lazy var gestureFeedback = GestureFeedbackController(
