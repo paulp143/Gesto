@@ -72,6 +72,13 @@ public struct GestoSettings: Codable, Sendable, Equatable {
     /// and `enableSite(_:)`.
     public internal(set) var disabledSites: Set<String>
 
+    /// Apps in which gestures are off (issue #106): every secondary-button press passes through to the
+    /// app. Default: empty. Stored as an array of {"bundleIdentifier","name"} in insertion order; a missing,
+    /// `null` or non-array value takes the default, invalid entries are dropped individually, and for a
+    /// repeated bundle identifier (case-insensitive) the first wins. Change it through
+    /// `disableApp(_:reservedBundleIdentifiers:)` and `enableApp(bundleIdentifier:)`.
+    public internal(set) var disabledApps: [LauncherApp]
+
     public init(
         gesturesEnabled: Bool = true,
         disabledActions: Set<GestureAction> = [],
@@ -82,7 +89,8 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         userShortcuts: [UserShortcut] = [],
         appProfiles: [StoredAppProfile] = [],
         quitConfirmation: QuitConfirmation = .default,
-        disabledSites: Set<String> = []
+        disabledSites: Set<String> = [],
+        disabledApps: [LauncherApp] = []
     ) {
         self.gesturesEnabled = gesturesEnabled
         self.disabledActions = disabledActions
@@ -94,11 +102,22 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         self.appProfiles = Self.uniqueByBundleIdentifier(appProfiles)
         self.quitConfirmation = quitConfirmation
         self.disabledSites = Self.normalizedSites(disabledSites)
+        self.disabledApps = Self.uniqueApps(disabledApps)
     }
 
     /// Normalizes every entry and drops the invalid ones.
     private static func normalizedSites(_ hosts: Set<String>) -> Set<String> {
         Set(hosts.compactMap { DisabledSites.normalize(host: $0) })
+    }
+
+    /// Keeps the first app per bundle identifier (case-insensitive).
+    private static func uniqueApps(_ apps: [LauncherApp]) -> [LauncherApp] {
+        var seen: Set<String> = []
+        var unique: [LauncherApp] = []
+        for app in apps where seen.insert(app.bundleIdentifier.lowercased()).inserted {
+            unique.append(app)
+        }
+        return unique
     }
 
     /// Keeps the first profile per bundle identifier (case-insensitive).
@@ -171,6 +190,7 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         case gesturesEnabled
         case disabledActions
         case disabledSites
+        case disabledApps
         case launcherApps
         case systemFunctionGestures
         case helpBarDurationSeconds
@@ -244,6 +264,13 @@ public struct GestoSettings: Codable, Sendable, Equatable {
             disabledSites = defaults.disabledSites
         }
 
+        // A non-array or `null` takes the default; inside the array only invalid entries drop.
+        if let entries = try? container.decodeIfPresent([LossyLauncherApp].self, forKey: .disabledApps) {
+            disabledApps = Self.uniqueApps(entries.compactMap(\.app))
+        } else {
+            disabledApps = defaults.disabledApps
+        }
+
         // Legacy field (issue #25), folded into `globalBindingOverrides` on decode and never written again (issue #72).
         if let entries = try? container.decodeIfPresent([String: LossyGesture].self, forKey: .systemFunctionGestures) {
             var legacy: [SystemFunction: Gesture] = [:]
@@ -271,6 +298,8 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         try container.encode(disabledActions.map(\.rawValue).sorted(), forKey: .disabledActions)
         // Sorted, because `Set` order is not deterministic.
         try container.encode(disabledSites.sorted(), forKey: .disabledSites)
+        // Stored order, because the user sees the list in the order it was added.
+        try container.encode(disabledApps, forKey: .disabledApps)
         try container.encode(helpBarDurationSeconds, forKey: .helpBarDurationSeconds)
         try container.encode(showsHelpBarOnActivation, forKey: .showsHelpBarOnActivation)
         var apps: [String: LauncherApp] = [:]

@@ -18,7 +18,8 @@ Available now:
 - App menu: opens at the pointer (default: ↓, configurable); click an icon to start or activate that app. You choose the apps in the settings (see below)
 - Live feedback while drawing: a trail follows the pointer, and a small HUD at the bottom of the screen shows the recognized directions as arrows plus the bound action, and below it up to three possible next gestures from the active profile (or global gestures)
 - System functions: volume, mute, brightness and Mission Control can be bound to any gesture in the unified global gestures list
-- Menu-bar app with a settings window (General, Gestures, App menu, Permissions), launch at login, and a pause switch
+- Blocked apps and websites: gestures stay off in chosen apps and on chosen websites (see below)
+- Menu-bar app with a settings window (General, Gestures, Apps, Blocked, App menu, Permissions), launch at login, and a pause switch
 - Shortcuts resolved for the current keyboard layout (e.g. German QWERTZ)
 - App profiles as JSON files: the profile of the frontmost app adds or overrides gestures (VS Code and Finder so far, see below)
 - Shortcut help bar at the bottom of the screen: shown whenever another app is activated and hidden when Gesto itself is activated (can be switched off in the General tab; duration 1–15 s, default 4 s)
@@ -341,6 +342,15 @@ Volume and brightness do not use the same mechanism, so they behave differently:
 | Mission Control | Opens the Mission Control app (`/System/Applications/Mission Control.app`). | None. |
 
 Gesto cannot tell whether a media key had an effect, so it logs nothing about it. The simulated keys carry a marker that Gesto's own event tap ignores.
+
+## Blocked apps and websites
+
+In the **Gesperrt** tab you can switch gestures off in chosen apps and on chosen websites. Right-click and right-drag then go straight to the app or page.
+
+- **Apps:** add them with **App hinzufügen …**. Gesto itself cannot be blocked. The help bar does not appear in blocked apps.
+- **Websites:** blocked by domain, subdomains included. Safari, Chrome and Brave are read through macOS Accessibility. Only the domain is stored, never the page address. If the page cannot be read, gestures stay on (fail-open).
+- **Current page:** **Aktuelle Seite deaktivieren** in the tab, or **Gesten auf dieser Seite deaktivieren** in the status menu, blocks the website of the last app other than Gesto.
+- Changes take effect on the next right-button press, without a restart.
 
 ## Permissions
 

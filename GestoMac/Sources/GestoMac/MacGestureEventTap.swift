@@ -44,6 +44,12 @@ final class MacGestureEventTap: GestureInputSource {
     private let onTriggerPress: @MainActor () -> Void
     /// Called once for every trigger stroke that ends without reaching `onGesture` (issue #77).
     private let onStrokeWithoutGesture: @MainActor () -> Void
+    /// Reads the host of the frontmost browser on a trigger press (issue #111). `nil` turns the site
+    /// rule off, so the press path then pays one nil check.
+    private let siteSource: (any ActiveSiteSource)?
+    /// Blocked app and sites for the frontmost app. Set by the app delegate on app activation and
+    /// settings change (issue #112), never per event.
+    var blockState: GestureBlockState
 
     #if DEBUG
     /// Active fixture recording (issue #8). `nil` when not recording, which is the only cost on
@@ -95,6 +101,8 @@ final class MacGestureEventTap: GestureInputSource {
     ///   - menuTapDriver: Creates and removes the auxiliary tap. `nil` uses the system tap, which
     ///     only exists while this tap is started. Tests pass a fake.
     ///   - onMenuSelection: Called for the app the user clicked in the menu.
+    ///   - siteSource: Reads the host of the frontmost browser (issue #111). `nil` turns the site rule off.
+    ///   - blockState: Blocked app and sites for the frontmost app. Defaults to nothing blocked.
     ///   - onGesture: Called synchronously on the main actor for every recognized
     ///     gesture that does not open the menu. Must return quickly; it runs inside the
     ///     event-tap callback.
@@ -108,6 +116,8 @@ final class MacGestureEventTap: GestureInputSource {
         menuCenter: @escaping @MainActor (GesturePoint) -> GesturePoint = { $0 },
         menuTapDriver: MenuTapDriver? = nil,
         onMenuSelection: @escaping @MainActor (LauncherApp) -> Void = { _ in },
+        siteSource: (any ActiveSiteSource)? = nil,
+        blockState: GestureBlockState = .unblocked,
         onTriggerPress: @escaping @MainActor () -> Void = {},
         onStrokeWithoutGesture: @escaping @MainActor () -> Void = {},
         onGesture: @escaping @MainActor (Gesture) -> Void
@@ -120,6 +130,8 @@ final class MacGestureEventTap: GestureInputSource {
         self.menuCenter = menuCenter
         self.menuTapDriver = menuTapDriver
         self.onMenuSelection = onMenuSelection
+        self.siteSource = siteSource
+        self.blockState = blockState
         self.onTriggerPress = onTriggerPress
         self.onStrokeWithoutGesture = onStrokeWithoutGesture
         self.onGesture = onGesture
@@ -183,8 +195,10 @@ final class MacGestureEventTap: GestureInputSource {
     /// Called from the event-tap callback on the main thread. Feeds the tracker and calls
     /// `onGesture` for a recognized gesture. Feedback goes to the presenter first, also while a
     /// fixture recording runs. In Debug builds, delivery is skipped while a fixture recording runs.
+    /// A trigger down in a blocked app or on a blocked website passes through (issue #111).
     func process(_ event: PointerEvent) -> StrokeDecision {
-        if event.phase == .down, tracker.trigger.matches(event) {
+        let isTriggerDown = event.phase == .down && tracker.trigger.matches(event)
+        if isTriggerDown {
             onTriggerPress()
         }
         // While the menu is engaged it sees the event first; an event it does not care about
@@ -194,6 +208,11 @@ final class MacGestureEventTap: GestureInputSource {
             if outcome.disposition != .notHandled {
                 return apply(outcome)
             }
+        }
+        // Only the down is checked. Without it the tracker stays idle, so drag and up pass through.
+        // Never while a capture waits: Gesto's own windows are frontmost then, and Gesto cannot be blocked.
+        if isTriggerDown, captureHandler == nil, !blockState.allowsGesture(siteSource: siteSource) {
+            return passThroughBlockedPress()
         }
         let outcome = tracker.handleWithFeedback(event)
         let decision = outcome.decision
@@ -239,6 +258,24 @@ final class MacGestureEventTap: GestureInputSource {
             break
         }
         return decision
+    }
+
+    /// Ends a stale stroke (lost up, issue #9) so the blocked press's drags cannot extend it, and
+    /// reports the press as a stroke without gesture (cancels a pending quit confirmation, issue #77).
+    private func passThroughBlockedPress() -> StrokeDecision {
+        if tracker.isStrokeActive {
+            // Feedback only for a stroke the user has seen; an invisible click radius stays silent.
+            let wasVisible = tracker.isStrokeVisible
+            tracker.cancel()
+            if wasVisible {
+                feedback?.present(.end(.discarded))
+            }
+        }
+        #if DEBUG
+        recorder?.cancelStroke()
+        #endif
+        onStrokeWithoutGesture()
+        return .passThrough
     }
 
     // MARK: - Gesture capture (issue #25)

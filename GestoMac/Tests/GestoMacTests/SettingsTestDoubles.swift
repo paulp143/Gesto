@@ -70,7 +70,10 @@ final class FakeLoginItemService: LoginItemService {
 func makeTestSettingsDependencies(
     profileApplicationPicker: any ApplicationPicker = FakeApplicationPicker(),
     bundledProfiles: @escaping @MainActor () -> [ActionProfile] = { [] },
-    startTutorial: @escaping @MainActor () -> Void = {}
+    startTutorial: @escaping @MainActor () -> Void = {},
+    blockedApplicationPicker: any ApplicationPicker = FakeApplicationPicker(),
+    currentSiteHost: @escaping @MainActor () -> String? = { nil },
+    ownBundleIdentifier: String? = "com.paulp143.gesto"
 ) -> SettingsDependencies {
     SettingsDependencies(
         status: GestureStatusModel(),
@@ -83,7 +86,10 @@ func makeTestSettingsDependencies(
         gestureCapture: GestureCaptureController(),
         profileApplicationPicker: profileApplicationPicker,
         bundledProfiles: bundledProfiles,
-        startTutorial: startTutorial
+        startTutorial: startTutorial,
+        blockedApplicationPicker: blockedApplicationPicker,
+        currentSiteHost: currentSiteHost,
+        ownBundleIdentifier: ownBundleIdentifier
     )
 }
 

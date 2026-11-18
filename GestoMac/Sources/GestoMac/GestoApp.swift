@@ -13,14 +13,16 @@ struct GestoApp: App {
                 recording: appDelegate.strokeRecording,
                 showHelpBar: { appDelegate.showHelpBarForFrontmostApp() },
                 openAccessibilitySettings: { appDelegate.openAccessibilitySettings() },
-                showSettingsWindow: { appDelegate.showSettingsWindow() }
+                showSettingsWindow: { appDelegate.showSettingsWindow() },
+                disableCurrentSite: { appDelegate.disableGesturesOnCurrentSite() }
             )
             #else
             StatusMenuContent(
                 model: appDelegate.statusModel,
                 settings: appDelegate.settingsModel,
                 openAccessibilitySettings: { appDelegate.openAccessibilitySettings() },
-                showSettingsWindow: { appDelegate.showSettingsWindow() }
+                showSettingsWindow: { appDelegate.showSettingsWindow() },
+                disableCurrentSite: { appDelegate.disableGesturesOnCurrentSite() }
             )
             #endif
         } label: {

@@ -29,6 +29,9 @@ public struct StrokeTracker: Sendable {
     /// `true` between a trigger down and the matching up (or `cancel()`).
     public var isStrokeActive: Bool { downPoint != nil }
 
+    /// `true` once the active stroke has left the click radius, so the user can see it (feedback shown).
+    public var isStrokeVisible: Bool { downPoint != nil && hasLeftClickRadius }
+
     /// Processes one pointer event and returns what the platform layer must do with it.
     public mutating func handle(_ event: PointerEvent) -> StrokeDecision {
         handleWithFeedback(event).decision

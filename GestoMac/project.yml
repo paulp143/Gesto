@@ -66,6 +66,7 @@ targets:
       - path: Sources/GestoMac/SpecialKeyCode.swift
       - path: Sources/GestoMac/BundleProfileStorage.swift
       - path: Sources/GestoMac/ApplicationPicker.swift
+      - path: Sources/GestoMac/ForegroundAppTracker.swift
       - path: Sources/GestoMac/MacSystemFunctionPerformer.swift
       - path: Sources/GestoMac/MacShortcutActionPerformer.swift
       - path: Sources/GestoMac/RoutingActionPerformer.swift
@@ -129,6 +130,8 @@ targets:
       - path: Sources/GestoMac/TutorialAppMenuStep.swift
       - path: Sources/GestoMac/TutorialSettingsStep.swift
       - path: Sources/GestoMac/BrowserSiteReader.swift
+      - path: Sources/GestoMac/BlockedSettingsModel.swift
+      - path: Sources/GestoMac/BlockedSettingsPane.swift
     dependencies:
       - package: GestoCore
     settings:

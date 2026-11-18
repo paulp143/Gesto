@@ -36,9 +36,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             gestureCapture: gestureCapture,
             profileApplicationPicker: OpenPanelApplicationPicker(message: AppProfilesSettingsModel.pickerMessage),
             bundledProfiles: { [weak self] in self?.bundledProfiles ?? [] },
-            startTutorial: { [weak self] in self?.startTutorial() }
+            startTutorial: { [weak self] in self?.startTutorial() },
+            blockedApplicationPicker: OpenPanelApplicationPicker(message: BlockedSettingsModel.pickerMessage),
+            currentSiteHost: { [weak self] in self?.manualSiteReader.currentHost() },
+            ownBundleIdentifier: ownBundleIdentifier
         )
     ))
+    /// Reads the page of the last app other than Gesto for the manual "Aktuelle Seite deaktivieren"
+    /// (issue #113). A separate reader: the gate reader follows the frontmost app, which is Gesto
+    /// while its settings window is open.
+    private lazy var manualSiteReader = BrowserSiteReader(
+        accessibility: MacBrowserAccessibility(),
+        frontmostApplication: { [weak self] in self?.foregroundApps.lastForeignApplication() }
+    )
     /// Live stroke feedback: trail and direction HUD. Its windows are created on the first
     /// visible stroke only.
     private lazy var gestureFeedback = GestureFeedbackController(
@@ -97,6 +107,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var workspaceActivationObserver: WorkspaceActivationObserver?
     /// Gesto's own bundle identifier, read once. Activating Gesto hides the help bar (issue #29).
     private let ownBundleIdentifier = Bundle.main.bundleIdentifier
+    /// Frontmost and last foreign app, from activation events (issues #112, #113).
+    private lazy var foregroundApps = ForegroundAppTracker(
+        ownBundleIdentifier: ownBundleIdentifier,
+        initialBundleIdentifier: NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+    )
     private var menuTrackingObserver: (any NSObjectProtocol)?
     private var appActivationObserver: (any NSObjectProtocol)?
 
@@ -176,6 +191,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         appliedLauncherApps = settingsModel.settings.launcherApps
         launcherIcons.update(for: appliedLauncherApps)
         let launcher = appLauncher
+        // Reads the frontmost browser's host only on a trigger press in a browser with blocked sites (issue #111).
+        let siteReader = BrowserSiteReader(accessibility: MacBrowserAccessibility())
         let source = MacGestureEventTap(
             feedback: gestureFeedback,
             menu: AppMenuTracker(apps: appliedLauncherApps),
@@ -191,6 +208,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 // Deferred: LaunchServices never runs inside the event-tap callback.
                 Task { @MainActor in launcher.launch(app) }
             },
+            siteSource: siteReader,
+            blockState: gestureBlockState(for: settingsModel.settings),
             // Any right-button press (gesture, capture, app menu, context menu) closes the help bar.
             onTriggerPress: { [weak self] in self?.helpBar.hide() },
             // Any trigger stroke that performs no gesture cancels a pending quit confirmation (issue #77).
@@ -246,6 +265,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.actionDispatcher?.apply(settings)
             self?.applyLauncherApps(settings.launcherApps)
             self?.applyProfiles(settings)
+            self?.applyGestureBlockState(settings)
         }
         inputController = controller
         // Fallback for a missed or lagging permission notification: re-check when the user opens
@@ -285,6 +305,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         eventTap?.setLauncherApps(apps)
     }
 
+    /// Block state for the frontmost app (issue #112). Called on settings changes and app activations only.
+    private func gestureBlockState(for settings: GestoSettings) -> GestureBlockState {
+        let identifier = foregroundApps.frontmostBundleIdentifier
+        return settings.gestureBlockState(
+            frontmostBundleIdentifier: identifier,
+            frontmostShowsWebsites: identifier.flatMap(SupportedBrowser.init(rawValue:)) != nil
+        )
+    }
+
+    /// Hands the current block state to the event tap.
+    private func applyGestureBlockState(_ settings: GestoSettings) {
+        eventTap?.blockState = gestureBlockState(for: settings)
+    }
+
+    /// One app activation: block state first, so the next press is already right, then profile and help bar.
+    private func handleWorkspaceActivation(_ bundleIdentifier: String?) {
+        foregroundApps.recordActivation(bundleIdentifier: bundleIdentifier)
+        applyGestureBlockState(settingsModel.settings)
+        activationCoordinator.handleAppActivation(bundleIdentifier: bundleIdentifier)
+    }
+
     /// Hands changed global bindings (defaults plus the user's changes, issue #72), changed user
     /// app profiles (issue #73), or bundled profile diffs changed (issue #74) to the profile switcher,
     /// which overlays every profile on the globals. Settings changes only, never per event.
@@ -312,7 +353,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         switcher.activate(bundleIdentifier: NSWorkspace.shared.frontmostApplication?.bundleIdentifier)
         profileSwitcher = switcher
         workspaceActivationObserver = WorkspaceActivationObserver { [weak self] bundleIdentifier in
-            self?.activationCoordinator.handleAppActivation(bundleIdentifier: bundleIdentifier)
+            self?.handleWorkspaceActivation(bundleIdentifier)
         }
     }
 
@@ -332,6 +373,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func showSettingsWindow(tab: SettingsTab? = nil) {
         Task { @MainActor [weak self] in
             self?.presentSettingsWindow(tab: tab)
+        }
+    }
+
+    /// Status menu: blocks the website of the last app other than Gesto (the browser in front) and
+    /// confirms it in the HUD (issue #113). Deferred until the menu closed. Never logs the host.
+    func disableGesturesOnCurrentSite() {
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            let outcome = self.settingsModel.disableCurrentSite(host: self.manualSiteReader.currentHost())
+            self.gestureFeedback.showTransientText(BlockedSettingsModel.hudText(for: outcome))
         }
     }
 
