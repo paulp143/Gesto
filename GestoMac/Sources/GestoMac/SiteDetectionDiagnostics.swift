@@ -116,4 +116,37 @@ final class SiteDetectionDiagnostics {
         Dictionary(uniqueKeysWithValues: SupportedBrowser.allCases.map { ($0, SiteReadStatistics()) })
     }
 }
+
+/// Debug decorator for the gate reader (manual test #114): times every read and records only
+/// browser, duration and detected yes/no. Never stores or logs the host.
+@MainActor
+final class MeasuringSiteSource: ActiveSiteSource {
+    private let inner: any ActiveSiteSource
+    private let browser: @MainActor () -> SupportedBrowser?
+    private let diagnostics: SiteDetectionDiagnostics
+    private let now: @MainActor () -> ContinuousClock.Instant
+
+    /// - Parameter browser: The frontmost supported browser, `nil` for any other app (then nothing is recorded).
+    init(
+        wrapping inner: any ActiveSiteSource,
+        browser: @escaping @MainActor () -> SupportedBrowser?,
+        diagnostics: SiteDetectionDiagnostics,
+        now: @escaping @MainActor () -> ContinuousClock.Instant = { ContinuousClock.now }
+    ) {
+        self.inner = inner
+        self.browser = browser
+        self.diagnostics = diagnostics
+        self.now = now
+    }
+
+    func currentHost() -> String? {
+        let start = now()
+        let host = inner.currentHost()
+        let end = now()
+        if let browser = browser() {
+            diagnostics.record(browser: browser, duration: end - start, detected: host != nil)
+        }
+        return host
+    }
+}
 #endif
