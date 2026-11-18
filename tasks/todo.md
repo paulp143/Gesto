@@ -1,6 +1,6 @@
 # Todo: Gesto – Einstellungen nach Gestura (#95) + Fallback ohne Liquid Glass (#40)
 
-- [ ] Task 1: Core-Typ `ResettableSetting`
+- [x] Task 1: Core-Typ `ResettableSetting`
 - [ ] Task 2: `SettingsModel`-Wrapper für Reset
 - [ ] Task 3: Lesbare Gestennamen
 - [ ] Task 4: Gemeinsame Einstellungs-Komponenten

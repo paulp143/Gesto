@@ -68,7 +68,7 @@ Gesto-Einstellungen heute: 6 Reiter als reine Symbole in einem segmentierten Too
 
 ---
 
-### Task 1: Core-Typ `ResettableSetting`
+### Task 1 (erledigt): Core-Typ `ResettableSetting`
 
 - **Zweck & Ziel:** Reine, testbare Logik, ob eine Einstellung aus Allgemein/Darstellung vom Standard abweicht, und wie man sie einzeln zurücksetzt.
 - **Betroffene Dateien:**
