@@ -1,5 +1,7 @@
 #if DEBUG
 import GestoCore
+import Observation
+import os
 import Testing
 @testable import Gesto
 
@@ -56,6 +58,55 @@ struct SiteReadStatisticsTests {
         #expect(statistics.count == 74)
         #expect(statistics.maximum == .milliseconds(100))
         #expect(statistics.median == .milliseconds(1))
+    }
+
+    @Test("after the ring wrapped, the median drops the oldest sample")
+    func medianAfterWrapAround() {
+        var statistics = SiteReadStatistics()
+        for milliseconds in 1...65 {
+            statistics.record(.milliseconds(milliseconds), detected: true)
+        }
+        #expect(statistics.count == 65)
+        #expect(statistics.last == .milliseconds(65))
+        #expect(statistics.maximum == .milliseconds(65))
+        // Window is 2...65 ms: the mean of 33 and 34 ms.
+        #expect(statistics.median == .microseconds(33_500))
+    }
+
+    @Test("median of a full ring without wrap and of an odd, partly filled ring")
+    func medianAtAndBelowCapacity() {
+        var full = SiteReadStatistics()
+        for milliseconds in 1...64 {
+            full.record(.milliseconds(milliseconds), detected: true)
+        }
+        #expect(full.median == .microseconds(32_500))
+
+        var partial = SiteReadStatistics()
+        for milliseconds in 1...63 {
+            partial.record(.milliseconds(milliseconds), detected: true)
+        }
+        #expect(partial.median == .milliseconds(32))
+    }
+
+    @Test("descending reads are sorted and only the newest 64 count")
+    func descendingReadsAreSorted() {
+        var statistics = SiteReadStatistics()
+        for milliseconds in stride(from: 65, through: 1, by: -1) {
+            statistics.record(.milliseconds(milliseconds), detected: true)
+        }
+        // Window is 64...1 ms (65 ms was evicted), but the maximum keeps it.
+        #expect(statistics.median == .microseconds(32_500))
+        #expect(statistics.maximum == .milliseconds(65))
+        #expect(statistics.last == .milliseconds(1))
+    }
+
+    @Test("the maximum survives smaller reads")
+    func maximumSurvivesSmallerReads() {
+        var statistics = SiteReadStatistics()
+        statistics.record(.milliseconds(9), detected: true)
+        statistics.record(.milliseconds(2), detected: true)
+        #expect(statistics.maximum == .milliseconds(9))
+        #expect(statistics.last == .milliseconds(2))
     }
 }
 @MainActor
@@ -125,6 +176,78 @@ struct SiteDetectionDiagnosticsTests {
             SiteDetectionDiagnostics.summary(for: .safari, statistics)
                 == "Safari: 2 Messungen, erkannt 1/2, Median 2,1 ms, max 3,0 ms, letzte 3,0 ms"
         )
+    }
+
+    @Test("summary names every browser", arguments: [
+        (SupportedBrowser.safari, "Safari: keine Messung"),
+        (SupportedBrowser.chrome, "Chrome: keine Messung"),
+        (SupportedBrowser.brave, "Brave: keine Messung"),
+    ])
+    func summaryNamesEveryBrowser(_ browser: SupportedBrowser, _ expected: String) {
+        #expect(SiteDetectionDiagnostics.summary(for: browser, SiteReadStatistics()) == expected)
+    }
+
+    @Test("formatted uses one decimal, a decimal comma and German grouping")
+    func formattedGermanNumbers() {
+        #expect(SiteDetectionDiagnostics.formatted(.zero) == "0,0 ms")
+        #expect(SiteDetectionDiagnostics.formatted(.microseconds(1)) == "0,0 ms")
+        #expect(SiteDetectionDiagnostics.formatted(.milliseconds(1234)) == "1.234,0 ms")
+    }
+
+    @Test("milliseconds keeps sub-millisecond precision")
+    func millisecondsKeepsSubMillisecondPrecision() {
+        #expect(abs(SiteDetectionDiagnostics.milliseconds(.microseconds(1)) - 0.001) < 1e-12)
+        #expect(abs(SiteDetectionDiagnostics.milliseconds(.nanoseconds(1)) - 0.000_001) < 1e-12)
+    }
+
+    @Test("reset clears every value, keeps the switch and starts counting again")
+    func resetDetails() {
+        let diagnostics = SiteDetectionDiagnostics()
+        diagnostics.isManualAccessibilityEnabled = false
+        diagnostics.record(browser: .chrome, duration: .milliseconds(9), detected: true)
+        diagnostics.reset()
+
+        let cleared = diagnostics.statistics(for: .chrome)
+        #expect(cleared.last == nil)
+        #expect(cleared.maximum == nil)
+        #expect(cleared.median == nil)
+        #expect(diagnostics.isManualAccessibilityEnabled == false)
+
+        diagnostics.record(browser: .chrome, duration: .milliseconds(2), detected: false)
+        let restarted = diagnostics.statistics(for: .chrome)
+        #expect(restarted.count == 1)
+        #expect(restarted.maximum == .milliseconds(2))
+        #expect(restarted.median == .milliseconds(2))
+    }
+
+    @Test("record, reset and the switch notify observers, so the menu updates")
+    func changesNotifyObservers() {
+        let diagnostics = SiteDetectionDiagnostics()
+        let changes = OSAllocatedUnfairLock(initialState: 0)
+
+        withObservationTracking {
+            _ = diagnostics.statistics(for: .chrome)
+        } onChange: {
+            changes.withLock { $0 += 1 }
+        }
+        diagnostics.record(browser: .chrome, duration: .milliseconds(1), detected: true)
+        #expect(changes.withLock { $0 } == 1)
+
+        withObservationTracking {
+            _ = diagnostics.statistics(for: .chrome)
+        } onChange: {
+            changes.withLock { $0 += 1 }
+        }
+        diagnostics.reset()
+        #expect(changes.withLock { $0 } == 2)
+
+        withObservationTracking {
+            _ = diagnostics.isManualAccessibilityEnabled
+        } onChange: {
+            changes.withLock { $0 += 1 }
+        }
+        diagnostics.isManualAccessibilityEnabled = false
+        #expect(changes.withLock { $0 } == 3)
     }
 }
 private func event(
@@ -274,6 +397,47 @@ struct MeasuringSiteSourceTests {
             onGesture: { _ in }
         )
         for event in rightStroke() { _ = tap.process(event) }
+        #expect(diagnostics.statistics(for: .safari).count == 0)
+    }
+
+    /// The browser that is frontmost; a test changes it while a read is running.
+    @MainActor
+    private final class FrontmostBox {
+        var browser: SupportedBrowser?
+
+        init(_ browser: SupportedBrowser?) {
+            self.browser = browser
+        }
+    }
+
+    /// Inner source that switches the frontmost browser while it reads, like a user changing app.
+    @MainActor
+    private final class SwitchingSource: ActiveSiteSource {
+        private let frontmost: FrontmostBox
+        private let switchTo: SupportedBrowser
+
+        init(frontmost: FrontmostBox, switchTo: SupportedBrowser) {
+            self.frontmost = frontmost
+            self.switchTo = switchTo
+        }
+
+        func currentHost() -> String? {
+            frontmost.browser = switchTo
+            return "docs.example.com"
+        }
+    }
+
+    @Test("the browser is taken before the read, so a switch during the read does not move the sample")
+    func browserIsTakenBeforeTheRead() {
+        let frontmost = FrontmostBox(.chrome)
+        let diagnostics = SiteDetectionDiagnostics()
+        let measuring = MeasuringSiteSource(
+            wrapping: SwitchingSource(frontmost: frontmost, switchTo: .safari),
+            browser: { frontmost.browser },
+            diagnostics: diagnostics
+        )
+        _ = measuring.currentHost()
+        #expect(diagnostics.statistics(for: .chrome).count == 1)
         #expect(diagnostics.statistics(for: .safari).count == 0)
     }
 }

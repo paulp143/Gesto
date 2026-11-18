@@ -207,9 +207,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let siteReader = BrowserSiteReader(accessibility: MacBrowserAccessibility(), enablesManualAccessibility: manualAccessibilityRule)
         #if DEBUG
         // Times each gate read for manual test #114; records browser, duration and detected only.
+        // The browser comes from `NSWorkspace`, the same source the reader uses, so a read is never
+        // attributed to another browser or dropped because the activation tracker is stale.
         let siteSource: any ActiveSiteSource = MeasuringSiteSource(
             wrapping: siteReader,
-            browser: { [weak self] in self?.foregroundApps.frontmostBundleIdentifier.flatMap(SupportedBrowser.init(rawValue:)) },
+            browser: { NSWorkspace.shared.frontmostApplication?.bundleIdentifier.flatMap(SupportedBrowser.init(rawValue:)) },
             diagnostics: siteDiagnostics
         )
         #else
