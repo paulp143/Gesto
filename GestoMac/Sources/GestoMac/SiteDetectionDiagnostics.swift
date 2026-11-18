@@ -40,4 +40,80 @@ struct SiteReadStatistics: Equatable, Sendable {
         return (sorted[middle - 1] + sorted[middle]) / 2
     }
 }
+
+/// Debug state for manual test #114: read statistics per browser and a runtime switch for
+/// `AXManualAccessibility`. Not persisted; every launch starts with the switch on and no data.
+@MainActor
+@Observable
+final class SiteDetectionDiagnostics {
+    static let headerTitle = "Seitenerkennung (Test #114)"
+    static let manualAccessibilityToggleTitle = "AXManualAccessibility setzen (Chrome, Brave)"
+    static let resetTitle = "Messwerte zurücksetzen"
+
+    /// Off: no reader sets `AXManualAccessibility`. A browser that already got it keeps its
+    /// Accessibility tree until it is restarted.
+    var isManualAccessibilityEnabled = true
+    private(set) var statistics: [SupportedBrowser: SiteReadStatistics]
+
+    init() {
+        statistics = Self.emptyStatistics()
+    }
+
+    /// Rule for both site readers: the browser's own setting, and the debug switch.
+    func allowsManualAccessibility(for browser: SupportedBrowser) -> Bool {
+        browser.enablesManualAccessibility && isManualAccessibilityEnabled
+    }
+
+    func record(browser: SupportedBrowser, duration: Duration, detected: Bool) {
+        statistics[browser, default: SiteReadStatistics()].record(duration, detected: detected)
+    }
+
+    func reset() {
+        statistics = Self.emptyStatistics()
+    }
+
+    func statistics(for browser: SupportedBrowser) -> SiteReadStatistics {
+        statistics[browser] ?? SiteReadStatistics()
+    }
+
+    /// Menu line, e.g. "Chrome: 12 Messungen, erkannt 11/12, Median 3,1 ms, max 18,4 ms, letzte 2,9 ms",
+    /// or "Chrome: keine Messung".
+    static func summary(for browser: SupportedBrowser, _ statistics: SiteReadStatistics) -> String {
+        let name = displayName(for: browser)
+        guard statistics.count > 0,
+              let median = statistics.median,
+              let maximum = statistics.maximum,
+              let last = statistics.last else {
+            return "\(name): keine Messung"
+        }
+        let reads = statistics.count == 1 ? "1 Messung" : "\(statistics.count) Messungen"
+        return "\(name): \(reads), erkannt \(statistics.detectedCount)/\(statistics.count), "
+            + "Median \(formatted(median)), max \(formatted(maximum)), letzte \(formatted(last))"
+    }
+
+    static func milliseconds(_ duration: Duration) -> Double {
+        let parts = duration.components
+        return Double(parts.seconds) * 1_000 + Double(parts.attoseconds) / 1_000_000_000_000_000
+    }
+
+    /// One decimal place, German decimal comma, e.g. "2,5 ms".
+    static func formatted(_ duration: Duration) -> String {
+        let value = milliseconds(duration).formatted(
+            .number.precision(.fractionLength(1)).locale(Locale(identifier: "de_DE"))
+        )
+        return "\(value) ms"
+    }
+
+    private static func displayName(for browser: SupportedBrowser) -> String {
+        switch browser {
+        case .safari: "Safari"
+        case .chrome: "Chrome"
+        case .brave: "Brave"
+        }
+    }
+
+    private static func emptyStatistics() -> [SupportedBrowser: SiteReadStatistics] {
+        Dictionary(uniqueKeysWithValues: SupportedBrowser.allCases.map { ($0, SiteReadStatistics()) })
+    }
+}
 #endif
