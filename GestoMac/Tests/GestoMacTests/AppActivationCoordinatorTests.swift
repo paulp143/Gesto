@@ -147,4 +147,33 @@ struct AppActivationCoordinatorTests {
         #expect(harness.helpBarSurface.calls.last == .hide)
         #expect(harness.feedbackSurface.calls.count == hudCallsBefore)
     }
+
+    @Test("activating a blocked app hides a visible help bar and does not show it (issue #106)")
+    func blockedAppHidesHelpBar() {
+        let harness = Harness()
+        harness.settings.disableApp(LauncherApp(bundleIdentifier: "com.a", name: "A")!, reservedBundleIdentifiers: [])
+        harness.coordinator.handleAppActivation(bundleIdentifier: "com.apple.finder")
+        #expect(harness.helpBar.isVisible)
+
+        harness.coordinator.handleAppActivation(bundleIdentifier: "com.a")
+        #expect(!harness.helpBar.isVisible)
+        #expect(harness.helpBarSurface.calls.last == .hide)
+    }
+
+    @Test("a blocked app still switches the profile and cancels a pending confirmation")
+    func blockedAppStillSwitchesProfileAndCancelsConfirmation() {
+        let harness = Harness()
+        harness.settings.disableApp(LauncherApp(bundleIdentifier: "com.a", name: "A")!, reservedBundleIdentifiers: [])
+        harness.coordinator.handleAppActivation(bundleIdentifier: "com.a")
+        #expect(harness.events == ["cancelConfirmation", "dismissMenu", "activateProfile:com.a"])
+    }
+
+    @Test("blocked app matches case-insensitively")
+    func blockedAppMatchesCaseInsensitive() {
+        let harness = Harness()
+        harness.settings.disableApp(LauncherApp(bundleIdentifier: "com.a", name: "A")!, reservedBundleIdentifiers: [])
+        harness.coordinator.handleAppActivation(bundleIdentifier: "com.apple.finder")
+        harness.coordinator.handleAppActivation(bundleIdentifier: "COM.A")
+        #expect(!harness.helpBar.isVisible)
+    }
 }

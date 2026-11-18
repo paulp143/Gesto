@@ -40,12 +40,17 @@ final class AppActivationCoordinator {
 
     /// One app activation (issues #12, #29). The profile switch runs first because it closes the app
     /// menu, which `showHelpBar` would otherwise refuse; then the help bar is shown or hidden.
+    /// A blocked app (issue #106) hides the help bar: gestures are off there, so its hints would be wrong.
     func handleAppActivation(bundleIdentifier: String?) {
         // A pending quit confirmation belongs to the app it was started in (issue #77).
         cancelPendingConfirmation()
         // An app switch closes the menu: it belongs to the app it was opened over.
         dismissMenu()
         activateProfile(bundleIdentifier)
+        if settings().isAppDisabled(bundleIdentifier: bundleIdentifier) {
+            helpBar.hide()
+            return
+        }
         switch HelpBarActivationPolicy.decision(
             forActivatedBundleIdentifier: bundleIdentifier,
             ownBundleIdentifier: ownBundleIdentifier,

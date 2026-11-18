@@ -27,11 +27,15 @@ struct StatusMenuContent: View {
     let openAccessibilitySettings: () -> Void
     /// Opens Gesto's own settings window.
     let showSettingsWindow: () -> Void
+    /// Blocks gestures on the website in the frontmost browser (issue #113).
+    let disableCurrentSite: () -> Void
 
     var body: some View {
         Text("Gesto \(GestoCore.version)")
         Text(GestureStatusPresentation.text(for: model.status))
         Toggle("Gesten erkennen", isOn: $settings.gesturesEnabled)
+        Divider()
+        Button(BlockedSettingsModel.statusMenuItemTitle, action: disableCurrentSite)
         if model.status == .permissionMissing {
             Divider()
             Text("Gesto braucht Zugriff auf die Bedienungshilfen:")

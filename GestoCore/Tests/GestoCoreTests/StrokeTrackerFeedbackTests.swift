@@ -137,3 +137,19 @@ struct StrokeTrackerFeedbackTests {
         }
     }
 }
+
+@Suite("StrokeTracker visibility")
+struct StrokeTrackerVisibilityTests {
+    @Test("a stroke is visible only after it left the click radius")
+    func visibleOnlyAfterLeavingClickRadius() {
+        var tracker = StrokeTracker()
+        #expect(tracker.isStrokeVisible == false)
+        _ = tracker.handle(feedbackEvent(.down, 100, 100))
+        #expect(tracker.isStrokeActive == true)
+        #expect(tracker.isStrokeVisible == false)
+        _ = tracker.handle(feedbackEvent(.dragged, 300, 100))
+        #expect(tracker.isStrokeVisible == true)
+        tracker.cancel()
+        #expect(tracker.isStrokeVisible == false)
+    }
+}

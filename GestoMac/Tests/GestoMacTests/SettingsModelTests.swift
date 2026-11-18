@@ -554,4 +554,62 @@ struct SettingsModelAppProfileTests {
         #expect(model.removeUserShortcut(id: "s1", bundledBundleIdentifiers: []) == true)
         #expect(makeModel(storage).settings.userShortcuts.isEmpty)
     }
+
+    @Test("disabling a site persists and normalizes it")
+    func disableSitePersists() {
+        let storage = InMemorySettingsStorage()
+        let model = SettingsModel(store: SettingsStore(storage: storage))
+        #expect(model.disableSite("WWW.Example.com") == "example.com")
+        #expect(SettingsModel(store: SettingsStore(storage: storage)).disabledSites == ["example.com"])
+    }
+
+    @Test("enabling a site removes it")
+    func enableSiteRemoves() {
+        let model = SettingsModel(store: SettingsStore(storage: InMemorySettingsStorage()))
+        model.disableSite("example.com")
+        model.enableSite("example.com")
+        #expect(model.disabledSites.isEmpty)
+    }
+
+    @Test("disableCurrentSite reports unreadable, added and covered")
+    func disableCurrentSiteOutcomes() {
+        let model = SettingsModel(store: SettingsStore(storage: InMemorySettingsStorage()))
+        #expect(model.disableCurrentSite(host: nil) == .unreadable)
+        #expect(model.disableCurrentSite(host: "example.com") == .added(host: "example.com"))
+        #expect(model.disableCurrentSite(host: "docs.example.com") == .alreadyCovered(host: "docs.example.com"))
+    }
+
+    @Test("onChange fires only for effective site and app changes")
+    func onChangeFiresOnlyOnEffectiveChange() {
+        let model = SettingsModel(store: SettingsStore(storage: InMemorySettingsStorage()))
+        let recorder = ModelChangeRecorder()
+        model.onChange = { recorder.values.append($0) }
+        _ = model.disableCurrentSite(host: "example.com")
+        #expect(recorder.values.count == 1)
+        _ = model.disableCurrentSite(host: "docs.example.com")
+        _ = model.disableCurrentSite(host: nil)
+        let app = LauncherApp(bundleIdentifier: "com.a", name: "A")!
+        model.disableApp(app, reservedBundleIdentifiers: [])
+        model.disableApp(app, reservedBundleIdentifiers: [])
+        #expect(recorder.values.count == 2)
+    }
+
+    @Test("disabling an app persists and enabling removes it")
+    func disableAppPersistsAndEnableRemoves() {
+        let storage = InMemorySettingsStorage()
+        let model = SettingsModel(store: SettingsStore(storage: storage))
+        let app = LauncherApp(bundleIdentifier: "com.a", name: "A")!
+        #expect(model.disableApp(app, reservedBundleIdentifiers: []) == .added)
+        #expect(SettingsModel(store: SettingsStore(storage: storage)).disabledApps == [app])
+        #expect(model.enableApp(bundleIdentifier: "COM.A") == true)
+        #expect(model.disabledApps.isEmpty)
+    }
+
+    @Test("a reserved app is refused and nothing is stored")
+    func disableAppReserved() {
+        let model = SettingsModel(store: SettingsStore(storage: InMemorySettingsStorage()))
+        let gesto = LauncherApp(bundleIdentifier: "com.paulp143.gesto", name: "Gesto")!
+        #expect(model.disableApp(gesto, reservedBundleIdentifiers: ["com.paulp143.gesto"]) == .reserved)
+        #expect(model.disabledApps.isEmpty)
+    }
 }
