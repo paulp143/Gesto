@@ -4,7 +4,8 @@ import GestoCore
 /// AppKit implementation of `AppMenuPanelSurface`: a click-through, non-activating, round panel
 /// with up to eight app icons on a ring. The panel and its views are created on the first `show`
 /// and reused, so an idle Gesto has no menu window. Icons are only reassigned when the apps
-/// changed since the last show. No animations, no timers.
+/// changed since the last show. No animations, no timers. Background material follows
+/// `material` (issues #38, #39).
 @MainActor
 final class AppKitAppMenuPanelSurface: AppMenuPanelSurface {
     private(set) var panel: OverlayPanel?
@@ -18,16 +19,24 @@ final class AppKitAppMenuPanelSurface: AppMenuPanelSurface {
     private var showsUnavailableIcon = false
     private var highlightedDirection: MenuDirection?
     private let icons: LauncherIconCache
+    /// Material of the current background, `nil` before the first show. Tests read it.
+    private(set) var appliedMaterial: OverlayMaterial?
+    /// Holds the icon views; moved between backgrounds when the material changes.
+    private(set) var contentContainer: NSView?
+    private let material: @MainActor () -> OverlayMaterial
 
     /// Alpha of an icon whose app could not be found.
     static let unavailableAlpha: CGFloat = 0.45
 
-    init(icons: LauncherIconCache) {
+    /// `material` is read on every show; the background is only rebuilt when it changed (issue #39).
+    init(icons: LauncherIconCache, material: @escaping @MainActor () -> OverlayMaterial = { .visualEffect }) {
         self.icons = icons
+        self.material = material
     }
 
     func show(_ apps: MenuSlots<LauncherApp>, at center: GesturePoint) {
         let panel = panel ?? makePanel()
+        applyMaterial(to: panel)
         panel.setFrame(Self.frame(centeredOn: center), display: false)
         setHighlight(nil)
         if apps != lastApps || showsUnavailableIcon {
@@ -102,24 +111,34 @@ final class AppKitAppMenuPanelSurface: AppMenuPanelSurface {
     private func makePanel() -> OverlayPanel {
         let size = AppMenuPanelLayout.panelSize
         let panel = OverlayPanel.make(contentRect: CGRect(origin: .zero, size: size))
-        let effect = NSVisualEffectView(frame: CGRect(origin: .zero, size: size))
-        effect.material = .hudWindow
-        effect.blendingMode = .behindWindow
-        effect.state = .active
-        effect.maskImage = Self.maskImage(diameter: size.width)
-        effect.autoresizingMask = [.width, .height]
+        let container = NSView(frame: CGRect(origin: .zero, size: size))
 
         for direction in MenuDirection.allCases {
             let view = NSImageView(frame: AppMenuPanelLayout.iconFrame(for: direction))
             view.imageScaling = .scaleProportionallyUpOrDown
             view.isHidden = true
             view.setAccessibilityElement(false)
-            effect.addSubview(view)
+            container.addSubview(view)
             iconViews.append(view)
         }
-        panel.contentView = effect
+        self.contentContainer = container
         self.panel = panel
         return panel
+    }
+
+    /// Swaps the panel background when the material changed since the last show. No-op otherwise.
+    private func applyMaterial(to panel: OverlayPanel) {
+        let wanted = material()
+        guard wanted != appliedMaterial, let container = contentContainer else { return }
+        OverlayBackground.detach(container, from: panel.contentView)
+        let diameter = AppMenuPanelLayout.panelSize.width
+        panel.contentView = OverlayBackground.make(
+            wanted,
+            embedding: container,
+            cornerRadius: diameter / 2,
+            visualEffectMask: { Self.maskImage(diameter: diameter) }
+        )
+        appliedMaterial = wanted
     }
 
     /// Circular mask for the panel background, built once per panel.
