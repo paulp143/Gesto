@@ -175,7 +175,7 @@ static let emptyGestureName = "Keine Geste"
   - [ ] Tests grün
   - [ ] bestehende `accessibilityLabel` unverändert
 
-### Task 4: Gemeinsame Einstellungs-Komponenten
+### Task 4 (erledigt): Gemeinsame Einstellungs-Komponenten
 
 - **Zweck & Ziel:** Einheitlicher Abschnittskopf, Zeile, Unterfeld und ↺-Knopf für alle Bereiche.
 - **Betroffene Dateien:**
