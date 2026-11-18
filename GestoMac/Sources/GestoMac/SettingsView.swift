@@ -73,6 +73,7 @@ private struct SettingsPaneContainer<Content: View>: NSViewRepresentable {
 
     func makeNSView(context: Context) -> NSHostingView<PaneRoot> {
         let host = NSHostingView(rootView: PaneRoot(isActive: isActive, content: content))
+        host.identifier = SettingsView.paneIdentifier
         host.isHidden = !isActive
         return host
     }
@@ -104,7 +105,7 @@ private struct SettingsPaneContainer<Content: View>: NSViewRepresentable {
     }
 }
 
-/// Root of the settings window: one tab per `SettingsTab`.
+/// Root of the settings window: a sidebar with one entry per `SettingsTab` and the selected pane (issue #95).
 struct SettingsView: View {
     @Bindable var selection: SettingsTabSelection
     let dependencies: SettingsDependencies
@@ -127,42 +128,36 @@ struct SettingsView: View {
         visited.union([old, new])
     }
 
-    /// VoiceOver name of the tab switcher.
-    static let tabPickerLabel = "Bereich"
-    static let windowWidth: CGFloat = 760
-    static let windowHeight: CGFloat = 540
+    /// VoiceOver name of the sidebar.
+    static let sidebarLabel = "Bereich"
+    static let sidebarWidth: CGFloat = 190
+    static let windowWidth: CGFloat = 860
+    static let windowHeight: CGFloat = 600
+    /// Width left for a pane next to the sidebar.
+    static var detailWidth: CGFloat { windowWidth - sidebarWidth }
+    /// Identifier of each pane's `NSHostingView`, so tests can find them among the split view's own hosting views.
+    static let paneIdentifier = NSUserInterfaceItemIdentifier("GestoSettingsPane")
 
     var body: some View {
-        ZStack {
-            ForEach(SettingsTab.allCases) { tab in
-                if Self.isPaneMounted(tab, visited: visitedTabs, selected: selection.tab) {
-                    SettingsPaneHost(tab: tab, dependencies: dependencies)
-                        .equatable()
-                        .settingsPaneActivity(tab == selection.tab)
-                }
+        NavigationSplitView(columnVisibility: .constant(.all)) {
+            List(SettingsTab.allCases, selection: $selection.sidebarTab) { tab in
+                Label(tab.title, systemImage: tab.systemImage)
             }
-        }
-        .padding()
-        .frame(width: Self.windowWidth, height: Self.windowHeight)
-        .toolbar {
-            // Native segmented control in the window toolbar: on macOS 26 and later the
-            // system draws it as a Liquid Glass capsule with a draggable thumb. Animation,
-            // keyboard, VoiceOver and "Bewegung reduzieren" come from the system.
-            ToolbarItem(placement: .principal) {
-                Picker(Self.tabPickerLabel, selection: $selection.tab) {
-                    ForEach(SettingsTab.allCases) { tab in
-                        // Icon only; the name shows as a tooltip on hover and is read by
-                        // VoiceOver. Icon plus text left the segmented control invisible.
-                        Label(tab.title, systemImage: tab.systemImage)
-                            .labelStyle(.iconOnly)
-                            .help(tab.title)
-                            .tag(tab)
+            .listStyle(.sidebar)
+            .accessibilityLabel(Self.sidebarLabel)
+            .navigationSplitViewColumnWidth(Self.sidebarWidth)
+        } detail: {
+            ZStack {
+                ForEach(SettingsTab.allCases) { tab in
+                    if Self.isPaneMounted(tab, visited: visitedTabs, selected: selection.tab) {
+                        SettingsPaneHost(tab: tab, dependencies: dependencies)
+                            .equatable()
+                            .settingsPaneActivity(tab == selection.tab)
                     }
                 }
-                .pickerStyle(.segmented)
-                .labelsHidden()
             }
         }
+        .frame(width: Self.windowWidth, height: Self.windowHeight)
         .onChange(of: selection.tab) { old, new in
             let updated = Self.visiting(visitedTabs, from: old, to: new)
             if updated != visitedTabs { visitedTabs = updated }
@@ -180,7 +175,7 @@ struct SettingsPaneHost: View, Equatable {
 
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool { lhs.tab == rhs.tab }
 
-    /// Plug-in point for the panes: #50/#103 (general), #51 (permissions), #52/#53/#56 (gestures), #73/#74 (apps), #113 (blocked) and #24 (app menu).
+    /// Plug-in point for the panes: #50/#103 (general), #95 (appearance), #51 (permissions), #52/#53/#56 (gestures), #73/#74 (apps), #113 (blocked) and #24 (app menu).
     var body: some View {
         switch tab {
         case .general:
@@ -206,6 +201,7 @@ struct SettingsPaneHost: View, Equatable {
                 picker: dependencies.profileApplicationPicker,
                 bundledProfiles: dependencies.bundledProfiles()
             )
+            .padding()
         case .blocked:
             BlockedSettingsPane(
                 settings: dependencies.settings,
