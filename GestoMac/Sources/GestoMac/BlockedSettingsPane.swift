@@ -52,7 +52,7 @@ struct BlockedSettingsPane: View {
                     model.addApp()
                 }
             } header: {
-                Text(BlockedSettingsModel.appsHeader)
+                SettingsSectionHeader(title: BlockedSettingsModel.appsHeader, systemImage: "app.badge")
             } footer: {
                 footer(BlockedSettingsModel.appsFooter, message: model.appMessage)
             }
@@ -76,7 +76,7 @@ struct BlockedSettingsPane: View {
                     model.disableCurrentSite()
                 }
             } header: {
-                Text(BlockedSettingsModel.sitesHeader)
+                SettingsSectionHeader(title: BlockedSettingsModel.sitesHeader, systemImage: "globe")
             } footer: {
                 footer(BlockedSettingsModel.sitesFooter, message: model.siteMessage)
             }

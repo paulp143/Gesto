@@ -8,6 +8,8 @@ struct PermissionsSettingsPane: View {
 
     static let explanation = "Gesto braucht Zugriff auf die Bedienungshilfen, um Gesten in allen Apps zu erkennen und Tastenkürzel zu senden."
     static let settingsPath = "Systemeinstellungen → Datenschutz & Sicherheit → Bedienungshilfen"
+    static let sectionTitle = "Bedienungshilfen"
+    static let sectionSymbol = "lock.shield"
 
     static func statusText(isGranted: Bool) -> String {
         isGranted ? "Zugriff auf die Bedienungshilfen ist erteilt." : "Zugriff auf die Bedienungshilfen fehlt."
@@ -33,6 +35,8 @@ struct PermissionsSettingsPane: View {
                     .font(.callout)
                     .foregroundStyle(.secondary)
                 Button("Bedienungshilfen öffnen …") { openAccessibilitySettings() }
+            } header: {
+                SettingsSectionHeader(title: Self.sectionTitle, systemImage: Self.sectionSymbol)
             }
         }
         .formStyle(.grouped)

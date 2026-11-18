@@ -741,7 +741,7 @@ Group {
   - [ ] alle Funktionen der alten Zeilen erreichbar
   - [ ] Tests grün
 
-### Task 10: Übrige Bereiche und Texte
+### Task 10 (erledigt): Übrige Bereiche und Texte
 
 - **Zweck & Ziel:** Einheitliche Köpfe und Zeilen in Berechtigungen, Gesperrt und App-Menü. Texte, die noch von „Tab“ oder „Schalter“ sprechen, werden angepasst.
 - **Betroffene Dateien:**
