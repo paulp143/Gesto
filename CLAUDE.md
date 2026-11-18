@@ -102,7 +102,7 @@ Diese Punkte sind noch nicht entschieden. Vor der Umsetzung nachfragen, nicht se
 
 - **Weitere Auslöser** für den Gestenmodus (z. B. Modifier-Taste) und deren Auswahl in den Einstellungen. Entschieden ist vorerst Rechtsklick ziehen (Trackpad: Zwei-Finger-Klick und ziehen), siehe Issue #5.
 - **„App schließen“ (⌘Q)** als globale Aktion: ob und wie. Entschieden sind die Kernaktionen (⌘[, ⌘Z, ⌘⇧Z, ⌘W, ⌘,); Neuladen ist nicht global, sondern kommt über App-Profile.
-- **KI-App-Profile** und **Liquid Glass**: ob und wann sie kommen.
+- **KI-App-Profile**: ob und wann sie kommen. Liquid Glass ist entschieden (Issues #38, #39).
 
 ## Repo-Sichtbarkeit
 

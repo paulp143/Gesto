@@ -15,9 +15,13 @@ concurrency:
 
 jobs:
   core-macos:
-    name: GestoCore (macOS)
-    runs-on: macos-latest
+    name: GestoCore (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-15]
     steps:
       - uses: actions/checkout@v4
 
@@ -48,11 +52,25 @@ jobs:
         run: swift test
 
   app-macos:
-    name: GestoMac app (macOS)
-    runs-on: macos-latest
+    # macos-15 runs the tests on an OS without Liquid Glass (issues #38, #39): the fallback paths
+    # (`OverlayMaterial.isLiquidGlassSupported == false`) are exercised there.
+    name: GestoMac app (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-15]
     steps:
       - uses: actions/checkout@v4
+
+      # The app references NSGlassEffectView (behind `#available(macOS 26, *)`), so it needs the
+      # macOS 26 SDK even when the tests run on macOS 15. Uses the newest installed Xcode 26.
+      - name: Select Xcode with the macOS 26 SDK
+        run: |
+          xcode=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1 || true)
+          if [ -n "$xcode" ]; then sudo xcode-select -s "$xcode"; fi
+          xcodebuild -version
 
       - name: Build app without signing
         working-directory: GestoMac
