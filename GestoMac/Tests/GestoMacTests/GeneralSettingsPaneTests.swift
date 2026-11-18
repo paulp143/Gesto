@@ -56,7 +56,7 @@ struct GeneralSettingsPaneTests {
     @Test("liquid glass hint depends on support")
     func liquidGlassHintDependsOnSupport() {
         #expect(GeneralSettingsPane.liquidGlassHint(isSupported: false) == "Erfordert macOS 26 oder neuer")
-        #expect(GeneralSettingsPane.liquidGlassHint(isSupported: true) == GeneralSettingsPane.liquidGlassHint)
+        #expect(GeneralSettingsPane.liquidGlassHint(isSupported: true) == "Gilt für die Hilfeleiste und das App-Menü.")
     }
 
     @Test("lays out with and without liquid glass support", arguments: [true, false])
@@ -69,18 +69,7 @@ struct GeneralSettingsPaneTests {
             isLiquidGlassSupported: isSupported
         ))
         #expect(host.view.fittingSize.height > 0)
-    }
-
-    @Test("unsupported switch does not change the setting")
-    func unsupportedSwitchDoesNotChangeTheSetting() {
-        let dependencies = makeTestSettingsDependencies()
-        let host = NSHostingController(rootView: GeneralSettingsPane(
-            settings: dependencies.settings,
-            launchAtLogin: dependencies.launchAtLogin,
-            startTutorial: {},
-            isLiquidGlassSupported: false
-        ))
-        _ = host.view.fittingSize
+        // Rendering with `isLiquidGlassSupported: false` must not mutate the persisted preference.
         #expect(dependencies.settings.liquidGlassEnabled == true)
     }
 }

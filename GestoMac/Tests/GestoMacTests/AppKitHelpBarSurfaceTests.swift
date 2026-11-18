@@ -161,6 +161,15 @@ struct AppKitHelpBarSurfaceTests {
         surface.show(["a", "b"])
 
         #expect(surface.panel === panel)
+        #expect(surface.appliedMaterial == .liquidGlass)
+        if #available(macOS 26, *) {
+            let glass = surface.panel?.contentView as? NSGlassEffectView
+            #expect(glass != nil)
+            #expect(glass?.contentView === surface.contentContainer)
+        } else {
+            #expect(surface.panel?.contentView is NSVisualEffectView)
+            #expect(surface.contentContainer?.superview === surface.panel?.contentView)
+        }
         #expect(zip(surface.entryLabels, labels).allSatisfy { $0 === $1 })
         #expect(surface.entryLabels[0].superview === surface.contentContainer)
         #expect(surface.entryLabels.prefix(2).map(\.frame) == frames)
@@ -168,10 +177,34 @@ struct AppKitHelpBarSurfaceTests {
         surface.hide()
     }
 
-    @Test("unchanged material keeps the background")
-    func unchangedMaterialKeepsTheBackground() {
+    @Test("changing back from liquid glass to visual effect reuses content")
+    func changingBackToVisualEffectReusesContent() {
         guard !NSScreen.screens.isEmpty else { return }
-        let box = HelpBarMaterialBox(.visualEffect)
+        let box = HelpBarMaterialBox(.liquidGlass)
+        let surface = AppKitHelpBarSurface(material: { box.value })
+        surface.show(["a", "b"])
+        let panel = surface.panel
+        let labels = surface.entryLabels
+        let background = panel?.contentView
+
+        surface.hide()
+        box.value = .visualEffect
+        surface.show(["a", "b"])
+
+        #expect(surface.panel === panel)
+        #expect(surface.appliedMaterial == .visualEffect)
+        #expect(surface.panel?.contentView is NSVisualEffectView)
+        #expect(surface.panel?.contentView !== background)
+        #expect(surface.contentContainer?.superview === surface.panel?.contentView)
+        #expect(zip(surface.entryLabels, labels).allSatisfy { $0 === $1 })
+        #expect(surface.entryLabels[0].superview === surface.contentContainer)
+        surface.hide()
+    }
+
+    @Test("unchanged material keeps the background", arguments: [OverlayMaterial.visualEffect, .liquidGlass])
+    func unchangedMaterialKeepsTheBackground(material: OverlayMaterial) {
+        guard !NSScreen.screens.isEmpty else { return }
+        let box = HelpBarMaterialBox(material)
         let surface = AppKitHelpBarSurface(material: { box.value })
         surface.show(["a"])
         let background = surface.panel?.contentView
