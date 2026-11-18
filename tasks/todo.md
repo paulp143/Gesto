@@ -8,7 +8,7 @@
 - [x] Task 6: Tab „Darstellung“ einhängen, Allgemein verschlanken
 - [x] Task 7: Seitenleiste und Fenster
 - [x] Task 8: Karten-Modell im `GlobalBindingsSettingsModel`
-- [ ] Task 9: Gesten-Raster (Views)
+- [x] Task 9: Gesten-Raster (Views)
 - [ ] Task 10: Übrige Bereiche und Texte
 - [ ] Task 11: #40-Audit (Fallback ohne Liquid Glass)
 - [ ] Task 12: Abnahme-Checkliste (manuell, vor `/ship`)

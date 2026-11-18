@@ -638,7 +638,7 @@ static func cardAccessibilityLabel(gestureName: String, row: Row, isDisabled: Bo
   - [ ] 16 Tests grün
   - [ ] bestehende Model-Tests unverändert grün
 
-### Task 9: Gesten-Raster (Views)
+### Task 9 (erledigt): Gesten-Raster (Views)
 
 - **Zweck & Ziel:** Die Liste der globalen Gesten wird zu einem Kartenraster.
 - **Betroffene Dateien:**
