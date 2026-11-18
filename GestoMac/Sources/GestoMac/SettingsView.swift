@@ -23,6 +23,12 @@ struct SettingsDependencies {
     let bundledProfiles: @MainActor () -> [ActionProfile]
     /// Opens the onboarding tutorial at step 1 regardless of the one-time flag (issue #103).
     let startTutorial: @MainActor () -> Void
+    /// Asks for an app to block in the "Gesperrt" tab (issue #113).
+    let blockedApplicationPicker: any ApplicationPicker
+    /// Host of the page in the last active app other than Gesto; `nil` if none is readable (issue #113).
+    let currentSiteHost: @MainActor () -> String?
+    /// Gesto's bundle identifier; Gesto itself cannot be blocked (issue #113).
+    let ownBundleIdentifier: String?
 }
 
 // MARK: - Pane activity
@@ -174,7 +180,7 @@ struct SettingsPaneHost: View, Equatable {
 
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool { lhs.tab == rhs.tab }
 
-    /// Plug-in point for the panes: #50/#103 (general), #51 (permissions), #52/#53/#56 (gestures), #73/#74 (apps) and #24 (app menu).
+    /// Plug-in point for the panes: #50/#103 (general), #51 (permissions), #52/#53/#56 (gestures), #73/#74 (apps), #113 (blocked) and #24 (app menu).
     var body: some View {
         switch tab {
         case .general:
@@ -197,6 +203,13 @@ struct SettingsPaneHost: View, Equatable {
                 capture: dependencies.gestureCapture,
                 picker: dependencies.profileApplicationPicker,
                 bundledProfiles: dependencies.bundledProfiles()
+            )
+        case .blocked:
+            BlockedSettingsPane(
+                settings: dependencies.settings,
+                picker: dependencies.blockedApplicationPicker,
+                currentHost: dependencies.currentSiteHost,
+                ownBundleIdentifier: dependencies.ownBundleIdentifier
             )
         case .appMenu:
             AppMenuSettingsPane(
