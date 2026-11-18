@@ -127,4 +127,154 @@ struct SiteDetectionDiagnosticsTests {
         )
     }
 }
+private func event(
+    _ phase: PointerEvent.Phase,
+    _ x: Double,
+    _ y: Double,
+    button: PointerButton = .secondary,
+    t: Double = 0
+) -> PointerEvent {
+    PointerEvent(phase, button: button, at: GesturePoint(x: x, y: y, timestamp: t))
+}
+
+/// Right-going secondary-button stroke from (100, 100) to (300, 100): down, drags, up.
+private func rightStroke() -> [PointerEvent] {
+    var events = [event(.down, 100, 100)]
+    for index in 1..<10 {
+        events.append(event(.dragged, 100 + Double(index) * 20, 100, t: Double(index) * 0.008))
+    }
+    events.append(event(.up, 300, 100, t: 0.08))
+    return events
+}
+
+/// Hands out the scripted instants in order, so a test controls the measured duration.
+@MainActor
+private final class StepClock {
+    var instants: [ContinuousClock.Instant]
+
+    init(_ instants: [ContinuousClock.Instant]) {
+        self.instants = instants
+    }
+
+    func next() -> ContinuousClock.Instant {
+        instants.removeFirst()
+    }
+}
+
+@MainActor
+@Suite("Measuring site source")
+struct MeasuringSiteSourceTests {
+    @Test("returns the inner host unchanged")
+    func returnsInnerHostUnchanged() {
+        let measuring = MeasuringSiteSource(
+            wrapping: FakeActiveSiteSource(host: "docs.example.com"),
+            browser: { .safari },
+            diagnostics: SiteDetectionDiagnostics()
+        )
+        #expect(measuring.currentHost() == "docs.example.com")
+    }
+
+    @Test("reads the inner source once per call")
+    func readsInnerOnce() {
+        let inner = FakeActiveSiteSource(host: "docs.example.com")
+        let measuring = MeasuringSiteSource(
+            wrapping: inner,
+            browser: { .safari },
+            diagnostics: SiteDetectionDiagnostics()
+        )
+        _ = measuring.currentHost()
+        #expect(inner.readCount == 1)
+    }
+
+    @Test("records the duration between the two clock reads")
+    func recordsDuration() {
+        let start = ContinuousClock.now
+        let clock = StepClock([start, start + .milliseconds(7)])
+        let diagnostics = SiteDetectionDiagnostics()
+        let measuring = MeasuringSiteSource(
+            wrapping: FakeActiveSiteSource(host: "docs.example.com"),
+            browser: { .safari },
+            diagnostics: diagnostics,
+            now: { clock.next() }
+        )
+        _ = measuring.currentHost()
+        #expect(diagnostics.statistics(for: .safari).last == .milliseconds(7))
+    }
+
+    @Test("a nil host counts as a read that was not detected")
+    func nilHostIsUndetected() {
+        let diagnostics = SiteDetectionDiagnostics()
+        let measuring = MeasuringSiteSource(
+            wrapping: FakeActiveSiteSource(host: nil),
+            browser: { .safari },
+            diagnostics: diagnostics
+        )
+        #expect(measuring.currentHost() == nil)
+        #expect(diagnostics.statistics(for: .safari).count == 1)
+        #expect(diagnostics.statistics(for: .safari).detectedCount == 0)
+    }
+
+    @Test("no supported browser records nothing but still returns the host")
+    func noBrowserRecordsNothing() {
+        let diagnostics = SiteDetectionDiagnostics()
+        let measuring = MeasuringSiteSource(
+            wrapping: FakeActiveSiteSource(host: "docs.example.com"),
+            browser: { nil },
+            diagnostics: diagnostics
+        )
+        #expect(measuring.currentHost() == "docs.example.com")
+        for browser in SupportedBrowser.allCases {
+            #expect(diagnostics.statistics(for: browser).count == 0)
+        }
+    }
+
+    @Test("a tap that does not check sites measures nothing")
+    func tapUnblockedMeasuresNothing() {
+        let diagnostics = SiteDetectionDiagnostics()
+        let measuring = MeasuringSiteSource(
+            wrapping: FakeActiveSiteSource(host: "example.com"),
+            browser: { .safari },
+            diagnostics: diagnostics
+        )
+        let tap = MacGestureEventTap(siteSource: measuring, blockState: .unblocked, onGesture: { _ in })
+        for event in rightStroke() { _ = tap.process(event) }
+        #expect(diagnostics.statistics(for: .safari).count == 0)
+    }
+
+    @Test("a tap measures once per press, not per drag")
+    func tapMeasuresOncePerPress() {
+        let diagnostics = SiteDetectionDiagnostics()
+        let measuring = MeasuringSiteSource(
+            wrapping: FakeActiveSiteSource(host: "other.org"),
+            browser: { .safari },
+            diagnostics: diagnostics
+        )
+        let tap = MacGestureEventTap(
+            siteSource: measuring,
+            blockState: GestureBlockState(sitesToCheck: ["example.com"]),
+            onGesture: { _ in }
+        )
+        for event in rightStroke() { _ = tap.process(event) }
+        #expect(diagnostics.statistics(for: .safari).count == 1)
+        for event in rightStroke() { _ = tap.process(event) }
+        #expect(diagnostics.statistics(for: .safari).count == 2)
+    }
+
+    @Test("a disabled app is not read, so nothing is measured")
+    func tapBlockedAppMeasuresNothing() {
+        let diagnostics = SiteDetectionDiagnostics()
+        let measuring = MeasuringSiteSource(
+            wrapping: FakeActiveSiteSource(host: "example.com"),
+            browser: { .safari },
+            diagnostics: diagnostics
+        )
+        let tap = MacGestureEventTap(
+            siteSource: measuring,
+            blockState: GestureBlockState(isFrontmostAppDisabled: true, sitesToCheck: ["example.com"]),
+            onGesture: { _ in }
+        )
+        for event in rightStroke() { _ = tap.process(event) }
+        #expect(diagnostics.statistics(for: .safari).count == 0)
+    }
+}
 #endif
