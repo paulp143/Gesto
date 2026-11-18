@@ -130,6 +130,7 @@ targets:
       - path: Sources/GestoMac/TutorialAppMenuStep.swift
       - path: Sources/GestoMac/TutorialSettingsStep.swift
       - path: Sources/GestoMac/BrowserSiteReader.swift
+      - path: Sources/GestoMac/BlockedSettingsModel.swift
     dependencies:
       - package: GestoCore
     settings:
