@@ -7,7 +7,7 @@
 - [x] Task 5: Neuer Bereich „Darstellung“
 - [x] Task 6: Tab „Darstellung“ einhängen, Allgemein verschlanken
 - [x] Task 7: Seitenleiste und Fenster
-- [ ] Task 8: Karten-Modell im `GlobalBindingsSettingsModel`
+- [x] Task 8: Karten-Modell im `GlobalBindingsSettingsModel`
 - [ ] Task 9: Gesten-Raster (Views)
 - [ ] Task 10: Übrige Bereiche und Texte
 - [ ] Task 11: #40-Audit (Fallback ohne Liquid Glass)

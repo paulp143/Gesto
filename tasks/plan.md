@@ -535,7 +535,7 @@ NavigationSplitView(columnVisibility: .constant(.all)) {
   - [ ] alle Tests grün
   - [ ] Lazy Mount unverändert
 
-### Task 8: Karten-Modell im `GlobalBindingsSettingsModel`
+### Task 8 (erledigt): Karten-Modell im `GlobalBindingsSettingsModel`
 
 - **Zweck & Ziel:** Alle Daten und Aktionen der Gestenkarten als testbare Logik.
 - **Betroffene Dateien:**
