@@ -14,7 +14,7 @@ struct GesturesSettingsPane: View {
     /// Own shortcuts of issue #75; kept in `@State` like the recording above.
     @State private var userShortcuts: UserShortcutsSettingsModel
 
-    static let pausedHint = "Gesten sind unter „Allgemein“ ausgeschaltet. Die Schalter hier gelten, sobald Gesten wieder erkannt werden."
+    static let pausedHint = "Gesten sind unter „Allgemein“ ausgeschaltet. Die Einstellungen hier gelten, sobald Gesten wieder erkannt werden."
 
     init(
         settings: SettingsModel,
@@ -87,7 +87,7 @@ struct GesturesSettingsPane: View {
                 }
             }
         } header: {
-            Text(section.title)
+            SettingsSectionHeader(title: section.title, systemImage: "clock")
         } footer: {
             if let footer = section.footer {
                 Text(footer)

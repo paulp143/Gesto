@@ -356,4 +356,51 @@ struct GesturesSettingsPaneTests {
         #expect(hosting.view.fittingSize.width > 0)
         #expect(hosting.view.fittingSize.height > 0)
     }
+
+    // MARK: Gesture grid (issue #95)
+
+    @Test("grid lays out with a disabled action card")
+    func gridLaysOutWithDisabledActionCard() {
+        let settings = makeSettings()
+        settings.setAction(.back, enabled: false)
+        #expect(layOutGlobalSection(settings: settings, model: makeQuitModel(settings: settings)).height > 0)
+    }
+
+    @Test("grid lays out with a removed default card")
+    func gridLaysOutWithRemovedDefaultCard() {
+        let settings = makeSettings()
+        let model = makeQuitModel(settings: settings)
+        model.removeBinding(for: Gesture(.left))
+        #expect(layOutGlobalSection(settings: settings, model: model).height > 0)
+    }
+
+    @Test("grid lays out while a card records")
+    func gridLaysOutWhileRecording() {
+        let settings = makeSettings()
+        let model = makeQuitModel(settings: settings)
+        model.toggleRecording(for: .row(Gesture(.left)))
+        #expect(layOutGlobalSection(settings: settings, model: model).height > 0)
+        model.cancelRecording()
+    }
+
+    @Test("grid symbols exist")
+    func gridSymbolsExist() {
+        let names = [
+            GlobalBindingsSettingsModel.gridSectionSymbol,
+            GlobalBindingsSettingsModel.quitConfirmationSectionSymbol,
+            GlobalBindingsSettingsModel.newCardSymbol,
+            "clock",
+            "keyboard",
+            "xmark",
+            SettingsResetButton.systemImage,
+        ]
+        for name in names {
+            #expect(NSImage(systemSymbolName: name, accessibilityDescription: nil) != nil)
+        }
+    }
+
+    @Test("paused hint no longer mentions switches")
+    func pausedHintHasNoSwitch() {
+        #expect(!GesturesSettingsPane.pausedHint.contains("Schalter"))
+    }
 }
