@@ -5,7 +5,7 @@
 - [x] Task 3: Lesbare Gestennamen
 - [x] Task 4: Gemeinsame Einstellungs-Komponenten
 - [x] Task 5: Neuer Bereich „Darstellung“
-- [ ] Task 6: Tab „Darstellung“ einhängen, Allgemein verschlanken
+- [x] Task 6: Tab „Darstellung“ einhängen, Allgemein verschlanken
 - [ ] Task 7: Seitenleiste und Fenster
 - [ ] Task 8: Karten-Modell im `GlobalBindingsSettingsModel`
 - [ ] Task 9: Gesten-Raster (Views)

@@ -1,24 +1,26 @@
 import Observation
 
-/// Sections of the settings window, in display order. Titles are German UI strings.
+/// Sections of the settings window, in sidebar order. Titles are German UI strings.
 enum SettingsTab: String, CaseIterable, Identifiable, Sendable {
     case general
+    case appearance
     case gestures
     case apps
-    case blocked
     case appMenu
+    case blocked
     case permissions
 
     var id: Self { self }
 
-    /// Tab title shown in the window and read by VoiceOver.
+    /// Tab title shown in the sidebar and read by VoiceOver.
     var title: String {
         switch self {
         case .general: "Allgemein"
+        case .appearance: "Darstellung"
         case .gestures: "Gesten"
         case .apps: "Apps"
-        case .blocked: "Gesperrt"
         case .appMenu: "App-Menü"
+        case .blocked: "Gesperrt"
         case .permissions: "Berechtigungen"
         }
     }
@@ -27,10 +29,11 @@ enum SettingsTab: String, CaseIterable, Identifiable, Sendable {
     var systemImage: String {
         switch self {
         case .general: "gearshape"
+        case .appearance: "paintbrush"
         case .gestures: "hand.draw"
         case .apps: "square.grid.2x2"
-        case .blocked: "nosign"
         case .appMenu: "circle.grid.cross"
+        case .blocked: "nosign"
         case .permissions: "lock.shield"
         }
     }
@@ -43,4 +46,10 @@ enum SettingsTab: String, CaseIterable, Identifiable, Sendable {
 @Observable
 final class SettingsTabSelection {
     var tab: SettingsTab = .general
+
+    /// Adapter for `List(selection:)`, which needs an optional. `nil` (deselect) keeps the current tab (issue #95).
+    var sidebarTab: SettingsTab? {
+        get { tab }
+        set { if let newValue { tab = newValue } }
+    }
 }

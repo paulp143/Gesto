@@ -371,7 +371,7 @@ Form {
   - [ ] Pane kompiliert und alle Tests grün
   - [ ] keine Animation
 
-### Task 6: Tab „Darstellung“ einhängen, Allgemein verschlanken
+### Task 6 (erledigt): Tab „Darstellung“ einhängen, Allgemein verschlanken
 
 - **Zweck & Ziel:** Neue Reihenfolge der Bereiche. Allgemein enthält nur noch Gesten an/aus, Anmeldung und Tutorial im neuen Zeilenlayout.
 - **Betroffene Dateien:**

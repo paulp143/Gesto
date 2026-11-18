@@ -189,6 +189,8 @@ struct SettingsPaneHost: View, Equatable {
                 launchAtLogin: dependencies.launchAtLogin,
                 startTutorial: dependencies.startTutorial
             )
+        case .appearance:
+            AppearanceSettingsPane(settings: dependencies.settings)
         case .gestures:
             GesturesSettingsPane(
                 settings: dependencies.settings,
