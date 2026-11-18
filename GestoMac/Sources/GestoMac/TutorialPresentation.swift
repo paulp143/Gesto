@@ -14,7 +14,7 @@ enum TutorialPresentation {
     /// Headline of the first step; the later steps use their own title.
     static let welcomeTitle = "Willkommen bei Gesto"
     /// Note below the app-menu grid while no error shows (issue #101).
-    static let appMenuLaterNote = "Du kannst die Apps jederzeit in den Einstellungen im Tab „App-Menü“ ändern."
+    static let appMenuLaterNote = "Du kannst die Apps jederzeit in den Einstellungen unter „App-Menü“ ändern."
 
     /// One row of the settings tour (issue #102).
     struct SettingsTourEntry: Equatable {
@@ -26,7 +26,7 @@ enum TutorialPresentation {
     static let settingsTour: [SettingsTourEntry] = [
         SettingsTourEntry(tab: .gestures, text: "Lege fest, welche Geste welche Aktion auslöst, schalte Aktionen ab und lege eigene Tastenkürzel an."),
         SettingsTourEntry(tab: .appMenu, text: "Wähle die bis zu acht Apps, die das App-Menü am Mauszeiger anbietet."),
-        SettingsTourEntry(tab: .general, text: "Pausiere die Gestenerkennung, stelle die Hilfeleiste ein und starte dieses Tutorial erneut."),
+        SettingsTourEntry(tab: .general, text: "Pausiere die Gestenerkennung und starte dieses Tutorial erneut."),
     ]
     /// Tab the "Einstellungen öffnen" button opens.
     static let settingsTourTab: SettingsTab = .gestures

@@ -44,4 +44,11 @@ struct SettingsComponentsTests {
         .formStyle(.grouped)
         #expect(height(view) > 0)
     }
+
+    @Test("header symbols of the remaining panes exist")
+    func remainingPaneSymbolsExist() {
+        for name in ["lock.shield", "app.badge", "globe"] {
+            #expect(NSImage(systemSymbolName: name, accessibilityDescription: nil) != nil)
+        }
+    }
 }
