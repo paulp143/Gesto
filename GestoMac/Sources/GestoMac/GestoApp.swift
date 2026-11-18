@@ -12,6 +12,7 @@ struct GestoApp: App {
                 settings: appDelegate.settingsModel,
                 recording: appDelegate.strokeRecording,
                 showHelpBar: { appDelegate.showHelpBarForFrontmostApp() },
+                siteDiagnostics: appDelegate.siteDiagnostics,
                 openAccessibilitySettings: { appDelegate.openAccessibilitySettings() },
                 showSettingsWindow: { appDelegate.showSettingsWindow() },
                 disableCurrentSite: { appDelegate.disableGesturesOnCurrentSite() }

@@ -348,19 +348,24 @@ Gesto cannot tell whether a media key had an effect, so it logs nothing about it
 In the **Gesperrt** tab you can switch gestures off in chosen apps and on chosen websites. Right-click and right-drag then go straight to the app or page.
 
 - **Apps:** add them with **App hinzufügen …**. Gesto itself cannot be blocked. The help bar does not appear in blocked apps.
-- **Websites:** blocked by domain, subdomains included. Safari, Chrome and Brave are read through macOS Accessibility. Only the domain is stored, never the page address. If the page cannot be read, gestures stay on (fail-open).
+- **Websites:** blocked by domain, subdomains included. Safari, Chrome and Brave are read through macOS Accessibility. Only the domain is stored, never the page address. If the page cannot be read, gestures stay on (fail-open). Other browsers (e.g. Firefox or Arc) are never read; gestures stay on there.
 - **Current page:** **Aktuelle Seite deaktivieren** in the tab, or **Gesten auf dieser Seite deaktivieren** in the status menu, blocks the website of the last app other than Gesto.
 - Changes take effect on the next right-button press, without a restart.
+- **On a blocked page:** only the press is checked. The right-drag reaches the page unchanged, and a tab switch counts from the next press.
+- **Limits:** unknown pages (start page, `about:` or `file:` pages, a browser that does not answer within about 40 ms) stay allowed. In the manual test Safari returned a page address in 14 of 17 reads; the other reads stayed allowed. Gesto sets `AXManualAccessibility` once per Chrome or Brave process when a read fails; Brave was read without it in the manual test, Chrome was not measured.
+- **Latency:** measured on a Mac16,1 with macOS 27.2.1, per right-button press in a browser with blocked sites: Safari median 8.4 ms, at most 42.6 ms; Brave median 0.5 ms, at most 8.5 ms. In other apps, or with no blocked site, Gesto reads nothing.
+- **Privacy:** Gesto reads the page address only on a right-button press in Safari, Chrome or Brave while at least one website is blocked, and keeps only the domain. It stores only the domains you block, on this Mac, transmits nothing and never writes page addresses or domains to the log.
+- **Debug builds:** the status menu shows "Seitenerkennung (Test #114)" with read count, detection rate and latency per browser, a switch for `AXManualAccessibility` and a reset button. Release builds contain none of this.
 
 ## Permissions
 
-Gesto needs **Accessibility** access to read global mouse events and send keyboard shortcuts to other apps. Grant it in:
+Gesto needs **Accessibility** access to read global mouse events, send keyboard shortcuts to other apps and, when websites are blocked, read the domain of the page in Safari, Chrome and Brave. Grant it in:
 
 System Settings → Privacy & Security → Accessibility
 
 Gesto asks once on first launch, shows the path in its menu, and starts gestures automatically once access is granted. No restart is needed.
 
-Gesto does not collect or transmit any data. Gesture data stays on your machine.
+Gesto does not collect or transmit any data. Gesture data stays on your machine. Blocked websites are stored as domain names only, on this Mac.
 
 ## Contributing
 
