@@ -132,6 +132,7 @@ targets:
       - path: Sources/GestoMac/BrowserSiteReader.swift
       - path: Sources/GestoMac/BlockedSettingsModel.swift
       - path: Sources/GestoMac/BlockedSettingsPane.swift
+      - path: Sources/GestoMac/SiteDetectionDiagnostics.swift
     dependencies:
       - package: GestoCore
     settings:
