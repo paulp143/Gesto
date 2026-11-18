@@ -22,6 +22,8 @@ struct StatusMenuContent: View {
     let recording: StrokeRecordingController
     /// Shows the help bar for the frontmost app (issue #28; manual trigger, works with automatic showing off).
     let showHelpBar: () -> Void
+    /// Site detection measurements for manual test #114.
+    let siteDiagnostics: SiteDetectionDiagnostics
     #endif
     /// Opens the Accessibility pane in System Settings.
     let openAccessibilitySettings: () -> Void
@@ -47,6 +49,8 @@ struct StatusMenuContent: View {
         StrokeRecordingMenuSection(controller: recording, canStart: model.status == .running)
         Button("Hilfeleiste zeigen", action: showHelpBar)
             .disabled(model.status != .running)
+        Divider()
+        SiteDetectionMenuSection(diagnostics: siteDiagnostics)
         #endif
         Divider()
         Button("Einstellungen …", action: showSettingsWindow)
@@ -75,6 +79,21 @@ struct StrokeRecordingMenuSection: View {
     static func countText(_ count: Int, isFull: Bool) -> String {
         let base = count == 1 ? "1 Mausbahn aufgezeichnet" : "\(count) Mausbahnen aufgezeichnet"
         return isFull ? base + " (Maximum erreicht)" : base
+    }
+}
+
+/// Debug-only menu section for manual test #114: one line per browser, the
+/// `AXManualAccessibility` switch and a reset. Shows no host.
+struct SiteDetectionMenuSection: View {
+    @Bindable var diagnostics: SiteDetectionDiagnostics
+
+    var body: some View {
+        Text(SiteDetectionDiagnostics.headerTitle)
+        ForEach(SupportedBrowser.allCases, id: \.self) { browser in
+            Text(SiteDetectionDiagnostics.summary(for: browser, diagnostics.statistics(for: browser)))
+        }
+        Toggle(SiteDetectionDiagnostics.manualAccessibilityToggleTitle, isOn: $diagnostics.isManualAccessibilityEnabled)
+        Button(SiteDetectionDiagnostics.resetTitle) { diagnostics.reset() }
     }
 }
 #endif
