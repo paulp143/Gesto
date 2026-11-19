@@ -11,6 +11,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Copies settings from the old bundle identifier once (issue #125). Declared first: property
     /// initializers run in order, so this finishes before the settings below are read.
+    /// Keep it above `settingsModel`.
     private let legacyDefaultsMigration: Void = { LegacyDefaultsMigration.run() }()
 
     /// Observed by the menu. Created with the delegate so it exists before the scene renders.

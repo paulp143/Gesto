@@ -28,6 +28,17 @@ struct LegacyDefaultsMigrationTests {
         #expect(LegacyDefaultsMigration.run(defaults: defaults, legacyDomain: legacy) == 2)
         #expect(defaults.data(forKey: "settings") == Data([1, 2, 3]))
         #expect(defaults.bool(forKey: "flag"))
+        #expect(defaults.bool(forKey: LegacyDefaultsMigration.markerKey))
+    }
+
+    @Test func doesNotCopyThePermissionPromptFlag() {
+        defer { cleanUp() }
+        seedLegacy([LegacyDefaultsMigration.accessibilityPromptShownKey: true, "settings": Data([1])])
+        let defaults = makeDefaults()
+
+        #expect(LegacyDefaultsMigration.run(defaults: defaults, legacyDomain: legacy) == 1)
+        #expect(!defaults.bool(forKey: LegacyDefaultsMigration.accessibilityPromptShownKey))
+        #expect(defaults.data(forKey: "settings") == Data([1]))
     }
 
     @Test func keepsExistingValues() {
@@ -57,5 +68,29 @@ struct LegacyDefaultsMigrationTests {
         let defaults = makeDefaults()
 
         #expect(LegacyDefaultsMigration.run(defaults: defaults, legacyDomain: legacy) == 0)
+        #expect(defaults.bool(forKey: LegacyDefaultsMigration.markerKey))
+    }
+
+    @Test func legacyDomainAppearingLaterIsNotImported() {
+        defer { cleanUp() }
+        let defaults = makeDefaults()
+        LegacyDefaultsMigration.run(defaults: defaults, legacyDomain: legacy)
+        seedLegacy(["settings": Data([1])])
+
+        #expect(LegacyDefaultsMigration.run(defaults: defaults, legacyDomain: legacy) == 0)
+        #expect(defaults.data(forKey: "settings") == nil)
+    }
+
+    @Test func partialOverlapKeepsFalsyExistingValues() {
+        defer { cleanUp() }
+        seedLegacy(["flag": true, "settings": Data([1]), "name": "old"])
+        let defaults = makeDefaults()
+        defaults.set(false, forKey: "flag")
+        defaults.set("", forKey: "name")
+
+        #expect(LegacyDefaultsMigration.run(defaults: defaults, legacyDomain: legacy) == 1)
+        #expect(!defaults.bool(forKey: "flag"))
+        #expect(defaults.string(forKey: "name") == "")
+        #expect(defaults.data(forKey: "settings") == Data([1]))
     }
 }
