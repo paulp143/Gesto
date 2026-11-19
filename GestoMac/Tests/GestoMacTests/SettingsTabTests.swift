@@ -5,11 +5,12 @@ import Testing
 struct SettingsTabTests {
     @Test("tabs are in display order")
     func tabsAreInDisplayOrder() {
-        #expect(SettingsTab.allCases == [.general, .gestures, .apps, .blocked, .appMenu, .permissions])
+        #expect(SettingsTab.allCases == [.general, .appearance, .gestures, .apps, .appMenu, .blocked, .permissions])
     }
 
     @Test("German titles", arguments: [
         (SettingsTab.general, "Allgemein"),
+        (SettingsTab.appearance, "Darstellung"),
         (SettingsTab.gestures, "Gesten"),
         (SettingsTab.apps, "Apps"),
         (SettingsTab.blocked, "Gesperrt"),
@@ -34,5 +35,22 @@ struct SettingsTabTests {
     @MainActor
     func selectionDefaultsToGeneral() {
         #expect(SettingsTabSelection().tab == .general)
+    }
+
+    @Test("sidebar nil keeps the current tab")
+    @MainActor
+    func sidebarNilKeepsTab() {
+        let selection = SettingsTabSelection()
+        selection.tab = .apps
+        selection.sidebarTab = nil
+        #expect(selection.tab == .apps)
+    }
+
+    @Test("sidebar selection sets the tab")
+    @MainActor
+    func sidebarSelectionSetsTab() {
+        let selection = SettingsTabSelection()
+        selection.sidebarTab = .apps
+        #expect(selection.tab == .apps)
     }
 }

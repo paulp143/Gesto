@@ -35,12 +35,13 @@ final class AppKitSettingsWindow: NSObject, SettingsWindowHandle, NSWindowDelega
     init(selection: SettingsTabSelection, dependencies: SettingsDependencies) {
         let hosting = NSHostingController(rootView: SettingsView(selection: selection, dependencies: dependencies))
         hosting.sizingOptions = [.preferredContentSize]
-        // Lets the SwiftUI `.toolbar` of `SettingsView` (the tab switcher) reach this window.
-        hosting.sceneBridgingOptions = [.toolbars]
+        // No toolbar: the sidebar of `SettingsView` replaced the tab switcher (issue #95).
+        hosting.sceneBridgingOptions = []
         let window = SettingsWindow(contentViewController: hosting)
-        window.styleMask = [.titled, .closable]
+        window.styleMask = [.titled, .closable, .fullSizeContentView]
+        window.titlebarAppearsTransparent = true
         window.title = Self.title
-        // The tab switcher in the toolbar needs the full title bar width; the title stays set
+        // The sidebar reaches under the transparent title bar; the title stays set
         // for VoiceOver and Mission Control.
         window.titleVisibility = .hidden
         // ARC owns the window; `true` would release it a second time on close.
@@ -51,11 +52,30 @@ final class AppKitSettingsWindow: NSObject, SettingsWindowHandle, NSWindowDelega
         self.window = window
         super.init()
         window.delegate = self
-        // Centered on first open; afterwards the saved frame is restored.
+        // The size is fixed before the window is centered. The hosting controller reports its preferred size
+        // only after layout; centering a window that is still far taller than it ends up and then letting
+        // it shrink around its bottom edge left the window at the bottom of the screen (issue #95).
+        window.setContentSize(Self.contentSize)
         window.center()
         if !window.setFrameAutosaveName(Self.frameAutosaveName) {
             Self.logger.error("Frame autosave name already in use; window position is neither restored nor saved")
         }
+        // A restored frame from an older layout may hang off the screen; it is replaced by a centered one.
+        window.setContentSize(Self.contentSize)
+        if !Self.isFullyVisible(window.frame, in: NSScreen.screens.map(\.visibleFrame)) {
+            window.center()
+        }
+    }
+
+    /// Fixed content size of the settings window.
+    static var contentSize: NSSize {
+        NSSize(width: SettingsView.windowWidth, height: SettingsView.windowHeight)
+    }
+
+    /// `true` if `frame` lies completely inside one of the screens' visible areas (menu bar and Dock excluded).
+    /// Within one point, so rounding of saved frames does not count as off-screen.
+    static func isFullyVisible(_ frame: NSRect, in visibleFrames: [NSRect]) -> Bool {
+        visibleFrames.contains { $0.insetBy(dx: -1, dy: -1).contains(frame) }
     }
 
     func show() {

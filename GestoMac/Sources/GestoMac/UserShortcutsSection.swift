@@ -20,7 +20,7 @@ struct UserShortcutsSection: View {
             }
             draftRow
         } header: {
-            Text(UserShortcutsSettingsModel.sectionTitle)
+            SettingsSectionHeader(title: UserShortcutsSettingsModel.sectionTitle, systemImage: "keyboard")
         } footer: {
             Text(UserShortcutsSettingsModel.footer)
                 .font(.callout)
