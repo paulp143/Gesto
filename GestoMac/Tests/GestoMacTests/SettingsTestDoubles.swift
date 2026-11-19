@@ -73,7 +73,7 @@ func makeTestSettingsDependencies(
     startTutorial: @escaping @MainActor () -> Void = {},
     blockedApplicationPicker: any ApplicationPicker = FakeApplicationPicker(),
     currentSiteHost: @escaping @MainActor () -> String? = { nil },
-    ownBundleIdentifier: String? = "com.paulp143.gesto"
+    ownBundleIdentifier: String? = "com.gesto.app"
 ) -> SettingsDependencies {
     SettingsDependencies(
         status: GestureStatusModel(),

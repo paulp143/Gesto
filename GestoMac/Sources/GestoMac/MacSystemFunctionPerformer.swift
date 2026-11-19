@@ -16,7 +16,7 @@ protocol SystemFunctionPerformer: AnyObject {
 /// display and Apple displays (see README, "System functions").
 @MainActor
 final class MacSystemFunctionPerformer: SystemFunctionPerformer {
-    nonisolated private static let logger = Logger(subsystem: "com.paulp143.gesto", category: "action")
+    nonisolated private static let logger = Logger(subsystem: "com.gesto.app", category: "action")
 
     static let missionControlBundleIdentifier = "com.apple.exposelauncher"
     static let missionControlFallbackPath = "/System/Applications/Mission Control.app"

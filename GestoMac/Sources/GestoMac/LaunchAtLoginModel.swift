@@ -9,7 +9,7 @@ import os
 @Observable
 final class LaunchAtLoginModel {
     static let failureMessage = "Der Anmeldestart konnte nicht geändert werden."
-    private static let logger = Logger(subsystem: "com.paulp143.gesto", category: "loginItem")
+    private static let logger = Logger(subsystem: "com.gesto.app", category: "loginItem")
 
     private(set) var status: LoginItemStatus = .disabled
     /// Set when the last change did not reach the requested state; cleared by the next change or

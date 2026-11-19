@@ -5,7 +5,7 @@ import os
 /// macOS `GestureActionPerformer`: sends the action's keyboard shortcut to the frontmost app.
 @MainActor
 final class MacShortcutActionPerformer: GestureActionPerformer {
-    private static let logger = Logger(subsystem: "com.paulp143.gesto", category: "action")
+    private static let logger = Logger(subsystem: "com.gesto.app", category: "action")
 
     private let frontmostPID: @MainActor () -> pid_t?
     private let frontmostBundleIdentifier: @MainActor () -> String?

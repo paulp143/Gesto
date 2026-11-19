@@ -3,7 +3,7 @@ import Testing
 
 @Suite("Help bar activation policy")
 struct HelpBarActivationPolicyTests {
-    private let own = "com.paulp143.gesto"
+    private let own = "com.gesto.app"
     private let finder = "com.apple.finder"
 
     @Test("another app shows the help bar while gestures run")
@@ -19,7 +19,7 @@ struct HelpBarActivationPolicyTests {
     @Test("activating Gesto itself hides the help bar regardless of case")
     func hidesWhenGestoItselfIsActivated() {
         #expect(decision(own) == .hide)
-        #expect(decision("COM.PAULP143.GESTO") == .hide)
+        #expect(decision("COM.GESTO.APP") == .hide)
     }
 
     @Test("a missing own identifier never hides for a nil activation")
@@ -43,7 +43,7 @@ struct HelpBarActivationPolicyTests {
 
     private func decision(
         _ bundleIdentifier: String?,
-        ownBundleIdentifier: String? = "com.paulp143.gesto",
+        ownBundleIdentifier: String? = "com.gesto.app",
         showsOnActivation: Bool = true,
         status: GestureInputStatus = .running
     ) -> HelpBarActivationDecision {

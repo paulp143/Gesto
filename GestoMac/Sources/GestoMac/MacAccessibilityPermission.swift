@@ -7,13 +7,13 @@ import os
 /// settings deep link and event-driven change detection (no polling).
 @MainActor
 final class MacAccessibilityPermission: NSObject, GestureInputPermission {
-    private static let logger = Logger(subsystem: "com.paulp143.gesto", category: "permission")
+    private static let logger = Logger(subsystem: "com.gesto.app", category: "permission")
     /// Undocumented distributed notification posted when the Accessibility trust list changes.
     private static let trustListChanged = Notification.Name("com.apple.accessibility.api")
     /// Value of `kAXTrustedCheckOptionPrompt`. The C global is declared without `const`
     /// (AXUIElement.h), so Swift 6 imports it as a mutable global and rejects the access.
     private static let promptOptionKey = "AXTrustedCheckOptionPrompt"
-    private static let promptShownDefaultsKey = "accessibilityPromptShown"
+    private static let promptShownDefaultsKey = LegacyDefaultsMigration.accessibilityPromptShownKey
     private static let settingsURLString = "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
     /// `AXIsProcessTrusted()` can lag behind the notification; one delayed re-check covers that.
     private static let recheckDelay: Duration = .seconds(1)

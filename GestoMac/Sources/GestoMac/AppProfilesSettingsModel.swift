@@ -50,7 +50,7 @@ final class AppProfilesSettingsModel: BindingListModel {
     /// Display names of the bundled profiles, resolved once in `init`. Key: lowercased identifier.
     @ObservationIgnored private let bundledNames: [String: String]
     @ObservationIgnored private var session = 0
-    nonisolated private static let logger = Logger(subsystem: "com.paulp143.gesto", category: "gesture")
+    nonisolated private static let logger = Logger(subsystem: "com.gesto.app", category: "gesture")
 
     static let title = "Apps"
     static let addButton = "App hinzufügen …"

@@ -15,7 +15,7 @@ enum CGEventBridge {
     /// 333 ms between points instead of 8 ms.
     static let secondsPerTick: Double = 1e-9
 
-    static let logger = Logger(subsystem: "com.paulp143.gesto", category: "eventTap")
+    static let logger = Logger(subsystem: "com.gesto.app", category: "eventTap")
 
     /// Maps mouse down/dragged/up events of any button to a `PointerEvent`; `nil` for all other
     /// event types. `location` is already in global coordinates, origin top-left, `y` down.
