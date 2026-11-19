@@ -13,7 +13,7 @@ struct BlockedSettingsModelTests {
         settings: SettingsModel,
         picker: FakeApplicationPicker = FakeApplicationPicker(),
         host: String? = nil,
-        ownBundleIdentifier: String? = "com.paulp143.gesto"
+        ownBundleIdentifier: String? = "com.gesto.app"
     ) -> BlockedSettingsModel {
         BlockedSettingsModel(
             settings: settings,
@@ -67,11 +67,11 @@ struct BlockedSettingsModelTests {
     @Test("Gesto itself cannot be blocked: error, nothing stored")
     func addAppOwnAppShowsErrorAndStoresNothing() {
         let settings = makeSettings()
-        let ownApp = LauncherApp(bundleIdentifier: "COM.PAULP143.GESTO", name: "Gesto")!
+        let ownApp = LauncherApp(bundleIdentifier: "COM.GESTO.APP", name: "Gesto")!
         let model = makeModel(
             settings: settings,
             picker: FakeApplicationPicker(result: .picked(ownApp)),
-            ownBundleIdentifier: "com.paulp143.gesto"
+            ownBundleIdentifier: "com.gesto.app"
         )
 
         model.addApp()
@@ -213,7 +213,7 @@ struct BlockedSettingsModelTests {
     @Test("Without an own bundle identifier any app can be blocked")
     func nilOwnIdentifierAcceptsAnyApp() {
         let settings = makeSettings()
-        let ownApp = LauncherApp(bundleIdentifier: "com.paulp143.gesto", name: "Gesto")!
+        let ownApp = LauncherApp(bundleIdentifier: "com.gesto.app", name: "Gesto")!
         let model = makeModel(
             settings: settings,
             picker: FakeApplicationPicker(result: .picked(ownApp)),
@@ -222,7 +222,7 @@ struct BlockedSettingsModelTests {
 
         model.addApp()
 
-        #expect(model.apps.map(\.bundleIdentifier) == ["com.paulp143.gesto"])
+        #expect(model.apps.map(\.bundleIdentifier) == ["com.gesto.app"])
         #expect(model.appMessage == nil)
     }
 }

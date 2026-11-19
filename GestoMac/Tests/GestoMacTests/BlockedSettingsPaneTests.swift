@@ -24,7 +24,7 @@ struct BlockedSettingsPaneTests {
             settings: settings,
             picker: FakeApplicationPicker(),
             currentHost: currentHost,
-            ownBundleIdentifier: "com.paulp143.gesto"
+            ownBundleIdentifier: "com.gesto.app"
         )
     }
 

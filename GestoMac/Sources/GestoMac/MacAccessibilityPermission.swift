@@ -7,7 +7,7 @@ import os
 /// settings deep link and event-driven change detection (no polling).
 @MainActor
 final class MacAccessibilityPermission: NSObject, GestureInputPermission {
-    private static let logger = Logger(subsystem: "com.paulp143.gesto", category: "permission")
+    private static let logger = Logger(subsystem: "com.gesto.app", category: "permission")
     /// Undocumented distributed notification posted when the Accessibility trust list changes.
     private static let trustListChanged = Notification.Name("com.apple.accessibility.api")
     /// Value of `kAXTrustedCheckOptionPrompt`. The C global is declared without `const`

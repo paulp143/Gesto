@@ -9,7 +9,7 @@ import os
 /// does not allocate and does not log.
 @MainActor
 final class MacGestureEventTap: GestureInputSource {
-    private static let logger = Logger(subsystem: "com.paulp143.gesto", category: "eventTap")
+    private static let logger = Logger(subsystem: "com.gesto.app", category: "eventTap")
 
     private var tracker: StrokeTracker
     private let onGesture: @MainActor (Gesture) -> Void
