@@ -37,8 +37,15 @@ done
 
 [ -n "${GH_REPO:-}" ] || { echo "error: GH_REPO must be set (owner/name)" >&2; exit 3; }
 
-if gh release view "$tag" >/dev/null 2>&1; then
-    echo "error: release $tag exists; delete it first: gh release delete $tag --yes" >&2
+# `gh release view <tag>` does not reliably find drafts, so list the releases (drafts are included for
+# users with push access) and compare the tag names exactly. A failing listing is an error: it must
+# not be mistaken for "no such release".
+if ! existing=$(gh release list --limit 1000 --json tagName --jq '.[].tagName'); then
+    echo "error: cannot list the releases of $GH_REPO" >&2
+    exit 1
+fi
+if printf '%s\n' "$existing" | grep -F -x -q -- "$tag"; then
+    echo "error: release $tag exists (draft or published); delete it first: gh release delete $tag --yes" >&2
     exit 1
 fi
 
