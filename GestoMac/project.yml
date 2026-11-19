@@ -59,6 +59,8 @@ targets:
     platform: macOS
     # No host app: launching Gesto would start the event tap and the permission prompt.
     # The tested sources are compiled directly into the bundle.
+    # Tests therefore must not `@testable import Gesto`: there is no app module to import here, and
+    # Xcode 27 fails with "Unable to resolve module dependency: 'Gesto'" (issue #142).
     sources:
       - path: Tests/GestoMacTests
       - path: Sources/GestoMac/ActionShortcut.swift
