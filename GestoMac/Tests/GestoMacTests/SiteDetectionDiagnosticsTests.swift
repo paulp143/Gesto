@@ -3,7 +3,6 @@ import GestoCore
 import Observation
 import os
 import Testing
-@testable import Gesto
 
 @Suite("Site read statistics")
 struct SiteReadStatisticsTests {
