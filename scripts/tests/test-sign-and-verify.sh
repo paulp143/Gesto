@@ -45,4 +45,47 @@ assert_output_contains "Identifier"
 # verify-signature.sh: usage error.
 assert_exit 2 "$verify" "$app"
 
+# import-certificate.sh and remove-keychain.sh. These cases must never create a keychain: every
+# one of them fails before `security create-keychain`. The real import is checked with the real
+# certificate in the dry run (docs/signing.md).
+import="$scripts_dir/release/import-certificate.sh"
+remove="$scripts_dir/release/remove-keychain.sh"
+keychain="$TEST_TMP/k.keychain-db"
+
+# No options.
+assert_exit 2 "$import"
+
+# The certificate and its password come from the environment.
+assert_exit 2 env -u SIGNING_CERTIFICATE_P12_BASE64 -u SIGNING_CERTIFICATE_PASSWORD \
+    "$import" --keychain "$keychain" --expected-sha1-file "$pin"
+assert_output_contains "must be set"
+
+# A relative keychain path could hit the keychains of the user.
+assert_exit 2 env SIGNING_CERTIFICATE_P12_BASE64=ZHVtbXk= SIGNING_CERTIFICATE_PASSWORD=x \
+    "$import" --keychain login.keychain-db --expected-sha1-file "$pin"
+assert_output_contains "absolute"
+
+# The pin file is missing or not a SHA-1.
+assert_exit 3 env SIGNING_CERTIFICATE_P12_BASE64=ZHVtbXk= SIGNING_CERTIFICATE_PASSWORD=x \
+    "$import" --keychain "$keychain" --expected-sha1-file "$TEST_TMP/missing.sha1"
+assert_output_contains "docs/signing.md"
+assert_exit 3 env SIGNING_CERTIFICATE_P12_BASE64=ZHVtbXk= SIGNING_CERTIFICATE_PASSWORD=x \
+    "$import" --keychain "$keychain" --expected-sha1-file "$TEST_TMP/bad.sha1"
+
+if [ -e "$keychain" ]; then
+    echo "FAIL: import-certificate.sh created a keychain although a check failed"
+    failures=$((failures + 1))
+fi
+
+# remove-keychain.sh is idempotent and only accepts absolute paths.
+assert_exit 0 "$remove" --keychain "$TEST_TMP/none.keychain-db"
+assert_exit 2 "$remove" --keychain login.keychain-db
+assert_exit 2 "$remove"
+
+# The scripts never print the secrets they handle.
+if grep -n -E 'echo.*SIGNING_CERTIFICATE|printf.*SIGNING_CERTIFICATE_PASSWORD' "$import" | grep -v 'must be set' | grep -q .; then
+    echo "FAIL: import-certificate.sh prints a secret"
+    failures=$((failures + 1))
+fi
+
 finish
