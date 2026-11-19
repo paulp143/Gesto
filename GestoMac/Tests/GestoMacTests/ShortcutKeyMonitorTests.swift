@@ -1,7 +1,6 @@
 import AppKit
 import GestoCore
 import Testing
-@testable import Gesto
 
 @MainActor
 @Suite("Shortcut key monitor")

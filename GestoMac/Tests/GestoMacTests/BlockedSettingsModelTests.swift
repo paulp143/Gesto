@@ -1,6 +1,5 @@
 import GestoCore
 import Testing
-@testable import Gesto
 
 @MainActor
 @Suite("Blocked settings model")
