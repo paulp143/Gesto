@@ -356,4 +356,106 @@ struct GesturesSettingsPaneTests {
         #expect(hosting.view.fittingSize.width > 0)
         #expect(hosting.view.fittingSize.height > 0)
     }
+
+    // MARK: Gesture grid (issue #95)
+
+    @Test("grid lays out with a disabled action card")
+    func gridLaysOutWithDisabledActionCard() {
+        let settings = makeSettings()
+        settings.setAction(.back, enabled: false)
+        #expect(layOutGlobalSection(settings: settings, model: makeQuitModel(settings: settings)).height > 0)
+    }
+
+    @Test("grid lays out with a removed default card")
+    func gridLaysOutWithRemovedDefaultCard() {
+        let settings = makeSettings()
+        let model = makeQuitModel(settings: settings)
+        model.removeBinding(for: Gesture(.left))
+        #expect(layOutGlobalSection(settings: settings, model: model).height > 0)
+    }
+
+    @Test("grid lays out while a card records")
+    func gridLaysOutWhileRecording() {
+        let settings = makeSettings()
+        let source = FakeGestureCaptureSource()
+        let capture = GestureCaptureController()
+        capture.attach(source)
+        let model = GlobalBindingsSettingsModel(settings: settings, defaults: .globalDefaults, capture: capture)
+        model.toggleRecording(for: .row(Gesture(.left)))
+        #expect(model.isRecording)
+        #expect(model.recordingTarget == .row(Gesture(.left)))
+        #expect(source.isCapturing)
+        #expect(layOutGlobalSection(settings: settings, model: model).height > 0)
+        model.cancelRecording()
+    }
+
+    @Test("grid symbols exist")
+    func gridSymbolsExist() {
+        let names = [
+            GlobalBindingsSettingsModel.gridSectionSymbol,
+            GlobalBindingsSettingsModel.quitConfirmationSectionSymbol,
+            GlobalBindingsSettingsModel.newCardSymbol,
+            "clock",
+            "keyboard",
+            "xmark",
+            SettingsResetButton.systemImage,
+        ]
+        for name in names {
+            #expect(NSImage(systemSymbolName: name, accessibilityDescription: nil) != nil)
+        }
+    }
+
+    @Test("paused hint no longer mentions switches")
+    func pausedHintHasNoSwitch() {
+        #expect(!GesturesSettingsPane.pausedHint.contains("Schalter"))
+    }
+
+    // MARK: Pane wiring (issue #95 review)
+
+    @Test("leaving the tab cancels an armed row recording")
+    func leavingTheTabCancelsRecording() {
+        let source = FakeGestureCaptureSource()
+        let capture = GestureCaptureController()
+        capture.attach(source)
+        let settings = makeSettings()
+        let model = GlobalBindingsSettingsModel(settings: settings, defaults: .globalDefaults, capture: capture)
+        let pane = GesturesSettingsPane(
+            settings: settings,
+            actionMap: .globalDefaults,
+            capture: capture,
+            globalBindings: model
+        )
+        let activity = PaneActivity()
+        let hosting = NSHostingController(rootView: PaneActivityHarness(pane: pane, activity: activity))
+        hosting.view.frame = CGRect(x: 0, y: 0, width: 560, height: 460)
+        hosting.view.layoutSubtreeIfNeeded()
+
+        model.toggleRecording(for: .row(Gesture(.left)))
+        #expect(source.isCapturing)
+
+        activity.isActive = false
+        let deadline = Date(timeIntervalSinceNow: 2)
+        while source.isCapturing, Date() < deadline {
+            RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.01))
+            hosting.view.layoutSubtreeIfNeeded()
+        }
+        #expect(!source.isCapturing)
+        #expect(!model.isRecording)
+    }
+}
+
+/// Drives `isSettingsPaneActive` the way the settings window does when the tab is left.
+@MainActor
+@Observable
+private final class PaneActivity {
+    var isActive = true
+}
+
+private struct PaneActivityHarness: View {
+    let pane: GesturesSettingsPane
+    let activity: PaneActivity
+
+    var body: some View {
+        pane.environment(\.isSettingsPaneActive, activity.isActive)
+    }
 }

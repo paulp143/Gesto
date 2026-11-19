@@ -75,13 +75,16 @@ struct SettingsViewTests {
             let deps = makeTestSettingsDependencies(profileApplicationPicker: picker)
             let selection = SettingsTabSelection()
             selection.tab = .apps
-            let view = SettingsView(selection: selection, dependencies: deps)
-            let hosting = NSHostingController(rootView: view)
+            let hosting = NSHostingController(rootView: SettingsView(selection: selection, dependencies: deps))
+            // Hosted in a window like the app does; a bare hosting controller keeps the split view alive.
+            let window = NSWindow(contentViewController: hosting)
+            window.isReleasedWhenClosed = false
             hosting.view.frame = CGRect(x: 0, y: 0, width: SettingsView.windowWidth, height: SettingsView.windowHeight)
             hosting.view.layoutSubtreeIfNeeded()
 
             selection.tab = .gestures
             hosting.view.layoutSubtreeIfNeeded()
+            window.close()
         }
 
         RunLoop.main.run(until: .now)
@@ -123,7 +126,7 @@ struct SettingsViewTests {
         hosting.view.layoutSubtreeIfNeeded()
 
         let initialHosts = descendantViews(of: hosting.view).filter {
-            String(describing: type(of: $0)).contains("NSHostingView")
+            $0.identifier == SettingsView.paneIdentifier
         }
         #expect(initialHosts.count == 1)
         #expect(initialHosts.allSatisfy { !$0.isHidden })
@@ -133,11 +136,17 @@ struct SettingsViewTests {
         settle(hosting.view) { hostViewCount(in: hosting.view) == 2 }
 
         let hostsAfterSwitch = descendantViews(of: hosting.view).filter {
-            String(describing: type(of: $0)).contains("NSHostingView")
+            $0.identifier == SettingsView.paneIdentifier
         }
         #expect(hostsAfterSwitch.count == 2)
         #expect(hostsAfterSwitch.filter(\.isHidden).count == 1)
         #expect(hostsAfterSwitch.filter { !$0.isHidden }.count == 1)
+    }
+
+    @Test("the detail width is the window width minus the sidebar")
+    func detailWidthLeavesRoomBesideSidebar() {
+        // Pinned to the layout budget: the apps pane and the grid are sized for this width.
+        #expect(SettingsView.detailWidth == 760)
     }
 
     /// Longest wait for a SwiftUI update to reach the AppKit hierarchy.
@@ -166,7 +175,7 @@ struct SettingsViewTests {
 
     private func hostViewCount(in root: NSView) -> Int {
         descendantViews(of: root).filter {
-            String(describing: type(of: $0)).contains("NSHostingView")
+            $0.identifier == SettingsView.paneIdentifier
         }.count
     }
 

@@ -66,6 +66,9 @@ targets:
       - path: Sources/GestoMac/SpecialKeyCode.swift
       - path: Sources/GestoMac/BundleProfileStorage.swift
       - path: Sources/GestoMac/ApplicationPicker.swift
+      - path: Sources/GestoMac/SettingsComponents.swift
+      - path: Sources/GestoMac/ActionPickerView.swift
+      - path: Sources/GestoMac/AppearanceSettingsPane.swift
       - path: Sources/GestoMac/ForegroundAppTracker.swift
       - path: Sources/GestoMac/MacSystemFunctionPerformer.swift
       - path: Sources/GestoMac/MacShortcutActionPerformer.swift
@@ -73,6 +76,7 @@ targets:
       - path: Sources/GestoMac/GestureCaptureController.swift
       - path: Sources/GestoMac/GlobalBindingsSettingsModel.swift
       - path: Sources/GestoMac/GlobalBindingsSection.swift
+      - path: Sources/GestoMac/GlobalBindingCardView.swift
       - path: Sources/GestoMac/BindingRowViews.swift
       - path: Sources/GestoMac/NewUserShortcutSheet.swift
       - path: Sources/GestoMac/AppProfilesSettingsModel.swift

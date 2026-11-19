@@ -19,4 +19,22 @@ struct GesturePresentationTests {
         #expect(GesturePresentation.accessibilityLabel(for: Gesture(.left)) == "nach links")
         #expect(GesturePresentation.accessibilityLabel(for: .empty) == "keine Geste")
     }
+
+    @Test("short words for card titles", arguments: [
+        (Direction.up, "hoch"),
+        (Direction.down, "runter"),
+        (Direction.left, "links"),
+        (Direction.right, "rechts"),
+    ])
+    func shortWords(_ direction: Direction, _ word: String) {
+        #expect(GesturePresentation.word(for: direction) == word)
+    }
+
+    @Test("readable gesture names")
+    func readableNames() {
+        #expect(GesturePresentation.readableName(for: Gesture(.up)) == "Hoch")
+        #expect(GesturePresentation.readableName(for: Gesture(.up, .left)) == "Hoch, dann links")
+        #expect(GesturePresentation.readableName(for: Gesture(.down, .right, .up)) == "Runter, dann rechts, dann hoch")
+        #expect(GesturePresentation.readableName(for: .empty) == "Keine Geste")
+    }
 }

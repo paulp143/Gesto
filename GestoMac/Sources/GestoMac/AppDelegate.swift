@@ -286,10 +286,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         // A menu-bar-only app gets no Dock icon, app switcher entry or focus for its windows.
         // While the settings or the tutorial window is open Gesto therefore behaves like a normal app.
-        settingsWindow.onWindowPresenceChange = { [weak self] _ in
+        settingsWindow.onWindowPresenceChange = { [weak self] isOpen in
             self?.updateRegularAppPresence()
             // A recording that waits for its stroke ends with the window.
-            self?.gestureCapture.cancelCapture(owner: .settings)
+            self?.gestureCapture.settingsWindowPresenceChanged(isOpen: isOpen)
         }
         tutorial.onWindowPresenceChange = { [weak self] _ in
             self?.updateRegularAppPresence()
