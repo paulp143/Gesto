@@ -142,7 +142,7 @@ How to create a profile for an AI app (shortcut-based, no API key or login in Ge
 - **Matching:** by bundle identifier, case-insensitive.
 - **Overlay:** a profile entry replaces only its own gesture. All other global gestures keep working.
 - **Actions:** either a known action name (`back`, `forward`, `undo`, `redo`, `closeWindow`, `openSettings`, `openAppMenu`) or a custom shortcut with a title. Custom shortcuts need a key from `a–z`, `0–9` or one of `- = [ ] \ ; ' , . /` or a backtick (`` ` ``), plus `command` or `control` as a modifier. Special keys are `leftArrow`, `rightArrow`, `upArrow`, `downArrow`, `tab`, `space`, `escape`, `pageUp`, `pageDown`, `home` and `end`. Arrows, `escape`, `pageUp`, `pageDown`, `home` and `end` need no modifier; `tab` and `space` need `command` or `control`, like printable keys. Example: `{ "key": "leftArrow", "modifiers": ["command", "option"] }`.
-- **Errors:** a broken entry is skipped, a broken file is ignored. Both are logged under the category `profile` in Console.app (subsystem `com.paulp143.gesto`). The app keeps running.
+- **Errors:** a broken entry is skipped, a broken file is ignored. Both are logged under the category `profile` in Console.app (subsystem `com.gesto.app`). The app keeps running.
 - **Duplicates:** if two files name the same bundle identifier, the first file in name order wins.
 - **Templates:** an entry with `"enabled": false` is loaded as an inactive template. It does not apply at runtime until you activate it in the **Apps** tab.
 
@@ -271,7 +271,7 @@ Open the settings (Gesto menu-bar icon) and go to the **App-Menü** tab. The int
 - Gesto stores only the bundle identifier and the name of each app, in its settings on your Mac. It resolves the app by its bundle identifier when you click, so an app that was moved or updated still starts.
 - An app that is no longer installed is shown dimmed ("nicht gefunden"). Clicking it logs a warning and plays the system beep.
 - The icons are loaded when you change the apps and when Gesto starts, never while you move the mouse. While the menu is open, Gesto also receives pointer moves for the hover enlargement (one cheap hit-test per move, redrawn only when the icon under the pointer changes). When the menu is closed Gesto sees no mouse movement at all.
-- Problems are reported in the log, with bundle identifiers marked private. To read them: `log show --predicate 'subsystem == "com.paulp143.gesto" AND category == "menu"' --last 5m`.
+- Problems are reported in the log, with bundle identifiers marked private. To read them: `log show --predicate 'subsystem == "com.gesto.app" AND category == "menu"' --last 5m`.
 
 Clicks are matched against the same ring geometry (`AppMenuRing` in `GestoCore`) that the panel draws, and the eight sectors come from `MenuDirectionClassifier`: 45° each, clicks closer than 28 pt to the centre or farther than 112 pt hit nothing.
 
@@ -364,6 +364,8 @@ Gesto needs **Accessibility** access to read global mouse events, send keyboard 
 System Settings → Privacy & Security → Accessibility
 
 Gesto asks once on first launch, shows the path in its menu, and starts gestures automatically once access is granted. No restart is needed.
+
+**Bundle identifier change:** Gesto's bundle identifier is `com.gesto.app` (earlier development builds used another one). macOS ties the Accessibility permission to it, so if you ran an earlier build, grant the permission once again for the new app (remove the old Gesto entry, then add and enable the new one). Your settings are copied from the old identifier automatically on the first launch.
 
 Gesto does not collect or transmit any data. Gesture data stays on your machine. Blocked websites are stored as domain names only, on this Mac.
 
