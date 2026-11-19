@@ -427,13 +427,13 @@ Modifier und Sonderzeichen liefert dieser Auszug nicht vollständig; sie stehen 
 
 ### Wo steht, was Gesto beim Laden gefunden hat?
 
-Fehler beim Laden eines mitgelieferten Profils stehen im System-Log unter dem Subsystem `com.paulp143.gesto`, Kategorie `profile`. Gesto lädt sie einmal beim Start. Zum Nachlesen:
+Fehler beim Laden eines mitgelieferten Profils stehen im System-Log unter dem Subsystem `com.gesto.app`, Kategorie `profile`. Gesto lädt sie einmal beim Start. Zum Nachlesen:
 
 ```bash
-/usr/bin/log show --last 10m --info --predicate 'subsystem == "com.paulp143.gesto" AND category == "profile"'
+/usr/bin/log show --last 10m --info --predicate 'subsystem == "com.gesto.app" AND category == "profile"'
 ```
 
-(`/usr/bin/log` mit vollem Pfad aufrufen: In zsh überdeckt ein Builtin den Befehl `log`.) Alternativ in Console.app nach `com.paulp143.gesto` filtern. Gesto meldet „Loaded N profiles“ und jeden Fehler im Format `datei.json: bindings[i]: Grund`.
+(`/usr/bin/log` mit vollem Pfad aufrufen: In zsh überdeckt ein Builtin den Befehl `log`.) Alternativ in Console.app nach `com.gesto.app` filtern. Gesto meldet „Loaded N profiles“ und jeden Fehler im Format `datei.json: bindings[i]: Grund`.
 
 ### Typische Meldungen
 

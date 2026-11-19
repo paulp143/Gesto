@@ -633,8 +633,8 @@ struct SettingsModelAppProfileTests {
     @Test("a reserved app is refused and nothing is stored")
     func disableAppReserved() {
         let model = SettingsModel(store: SettingsStore(storage: InMemorySettingsStorage()))
-        let gesto = LauncherApp(bundleIdentifier: "com.paulp143.gesto", name: "Gesto")!
-        #expect(model.disableApp(gesto, reservedBundleIdentifiers: ["com.paulp143.gesto"]) == .reserved)
+        let gesto = LauncherApp(bundleIdentifier: "com.gesto.app", name: "Gesto")!
+        #expect(model.disableApp(gesto, reservedBundleIdentifiers: ["com.gesto.app"]) == .reserved)
         #expect(model.disabledApps.isEmpty)
     }
 

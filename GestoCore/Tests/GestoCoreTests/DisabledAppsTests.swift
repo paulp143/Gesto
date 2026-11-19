@@ -82,7 +82,7 @@ struct DisabledAppsTests {
     @Test("disableApp rejects a reserved identifier case-insensitively")
     func disableAppRejectsReserved() {
         var settings = GestoSettings()
-        let outcome = settings.disableApp(app("COM.PAULP143.GESTO", "Gesto"), reservedBundleIdentifiers: ["com.paulp143.gesto"])
+        let outcome = settings.disableApp(app("COM.GESTO.APP", "Gesto"), reservedBundleIdentifiers: ["com.gesto.app"])
         #expect(outcome == .reserved)
         #expect(settings.disabledApps.isEmpty)
     }

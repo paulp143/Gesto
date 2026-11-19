@@ -5,7 +5,7 @@ import os
 /// Reads the profiles shipped in the app bundle (`Contents/Resources/Profiles/*.json`).
 /// Runs once at launch.
 struct BundleProfileStorage: ProfileStorage {
-    private static let logger = Logger(subsystem: "com.paulp143.gesto", category: "profile")
+    private static let logger = Logger(subsystem: "com.gesto.app", category: "profile")
 
     /// `nil` if the bundle has no Profiles folder.
     let directory: URL?

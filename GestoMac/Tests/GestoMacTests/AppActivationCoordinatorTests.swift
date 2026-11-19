@@ -38,7 +38,7 @@ struct AppActivationCoordinatorTests {
         var events: [String] = []
         var catalog: ProfileCatalog? = ProfileCatalog(global: ActionMap.globalDefaults, profiles: [])
 
-        init(ownBundleIdentifier: String? = "com.paulp143.gesto") {
+        init(ownBundleIdentifier: String? = "com.gesto.app") {
             self.ownBundleIdentifier = ownBundleIdentifier
             self.helpBar = HelpBarController(
                 surface: helpBarSurface,
@@ -92,7 +92,7 @@ struct AppActivationCoordinatorTests {
         harness.coordinator.handleAppActivation(bundleIdentifier: "com.apple.finder")
         #expect(harness.helpBar.isVisible)
 
-        harness.coordinator.handleAppActivation(bundleIdentifier: "COM.PAULP143.GESTO")
+        harness.coordinator.handleAppActivation(bundleIdentifier: "COM.GESTO.APP")
         #expect(!harness.helpBar.isVisible)
         #expect(harness.helpBarSurface.calls.last == .hide)
     }

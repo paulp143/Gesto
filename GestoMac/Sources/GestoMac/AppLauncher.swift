@@ -13,7 +13,7 @@ protocol AppLauncher: AnyObject {
 /// starts the app, or activates and reopens a running one.
 @MainActor
 final class WorkspaceAppLauncher: AppLauncher {
-    nonisolated private static let logger = Logger(subsystem: "com.paulp143.gesto", category: "menu")
+    nonisolated private static let logger = Logger(subsystem: "com.gesto.app", category: "menu")
 
     private let resolveURL: @MainActor (String) -> URL?
     /// Opens the app at the URL; calls `onFailure` if the system could not open it.

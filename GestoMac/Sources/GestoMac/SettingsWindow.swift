@@ -27,7 +27,7 @@ final class SettingsWindow: NSWindow {
 final class AppKitSettingsWindow: NSObject, SettingsWindowHandle, NSWindowDelegate {
     static let title = "Gesto-Einstellungen"
     static let frameAutosaveName = "GestoSettingsWindow"
-    private static let logger = Logger(subsystem: "com.paulp143.gesto", category: "settings")
+    private static let logger = Logger(subsystem: "com.gesto.app", category: "settings")
 
     let window: SettingsWindow
     var onClose: (@MainActor () -> Void)?
