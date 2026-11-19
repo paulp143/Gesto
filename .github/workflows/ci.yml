@@ -65,22 +65,61 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # The app references NSGlassEffectView (behind `#available(macOS 26, *)`), so it needs the
-      # macOS 26 SDK even when the tests run on macOS 15. Uses the newest installed Xcode 26.
       - name: Select Xcode with the macOS 26 SDK
-        run: |
-          xcode=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1 || true)
-          if [ -n "$xcode" ]; then sudo xcode-select -s "$xcode"; fi
-          xcodebuild -version
+        run: scripts/ci/select-xcode.sh
 
       - name: Build app without signing
         working-directory: GestoMac
         run: |
           xcodebuild -project Gesto.xcodeproj -scheme Gesto -configuration Debug \
-            -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO build
+            -destination 'platform=macOS' -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO build
+
+      - name: Check that the Debug build still contains the Debug-only markers
+        run: scripts/release/check-release-binary.sh --expect-debug GestoMac/build/DerivedData/Build/Products/Debug/Gesto.app
 
       - name: Run app unit tests without signing
         working-directory: GestoMac
         run: |
           xcodebuild -project Gesto.xcodeproj -scheme Gesto -configuration Debug \
-            -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO test
+            -destination 'platform=macOS' -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO test
+
+  app-release-macos:
+    # Release build as shipped: universal, without Debug-only code (issue #128).
+    name: GestoMac Release build
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select Xcode with the macOS 26 SDK
+        run: scripts/ci/select-xcode.sh
+
+      - name: Build universal Release app without signing
+        run: scripts/release/build-app.sh --version 0.0.1 --build 1 --output build/release
+
+      - name: Check that Debug-only features are absent
+        run: scripts/release/check-release-binary.sh build/release/Gesto.app
+
+  scripts:
+    # Tests of the release scripts (issues #128–#130).
+    name: Release scripts
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run script tests
+        run: scripts/tests/run-all.sh
+
+  scripts-lint:
+    name: Release scripts (shellcheck)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      # shellcheck is preinstalled on ubuntu-latest; nothing is added to the repo.
+      - name: Run shellcheck
+        run: shellcheck --shell=bash scripts/*/*.sh
