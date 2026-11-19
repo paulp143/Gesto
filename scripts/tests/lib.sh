@@ -29,6 +29,22 @@ assert_output_contains() {
     fi
 }
 
+# assert_file_contains <file> <text>: the file exists and contains the text.
+assert_file_contains() {
+    if ! grep -F -q -- "$2" "$1" 2>/dev/null; then
+        echo "FAIL: $1 does not contain '$2'"
+        failures=$((failures + 1))
+    fi
+}
+
+# assert_file_lacks <file> <text>: the file does not contain the text (a missing file passes).
+assert_file_lacks() {
+    if grep -F -q -- "$2" "$1" 2>/dev/null; then
+        echo "FAIL: $1 contains '$2'"
+        failures=$((failures + 1))
+    fi
+}
+
 # make_fake_app <dir> <name> <bundle-id>: creates <dir>/<name>.app with a real Mach-O executable.
 make_fake_app() {
     local app="$1/$2.app"
