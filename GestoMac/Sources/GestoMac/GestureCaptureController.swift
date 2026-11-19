@@ -106,3 +106,12 @@ final class GestureCaptureController {
         source?.cancelCapture()
     }
 }
+
+extension GestureCaptureController {
+    /// A settings-owned recording ends with the settings window (⌘W or close, issue #95). A tutorial
+    /// capture is untouched, and opening the window cancels nothing.
+    func settingsWindowPresenceChanged(isOpen: Bool) {
+        guard !isOpen else { return }
+        cancelCapture(owner: .settings)
+    }
+}

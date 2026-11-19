@@ -131,7 +131,7 @@ struct SettingsView: View {
     /// VoiceOver name of the sidebar.
     static let sidebarLabel = "Bereich"
     static let sidebarWidth: CGFloat = 190
-    static let windowWidth: CGFloat = 860
+    static let windowWidth: CGFloat = 950
     static let windowHeight: CGFloat = 600
     /// Width left for a pane next to the sidebar.
     static var detailWidth: CGFloat { windowWidth - sidebarWidth }

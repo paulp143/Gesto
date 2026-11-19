@@ -21,11 +21,12 @@ struct GesturesSettingsPane: View {
         actionMap: ActionMap,
         capture: GestureCaptureController,
         bundledBundleIdentifiers: [String] = [],
-        planned: [PlannedAction] = PlannedAction.catalog
+        planned: [PlannedAction] = PlannedAction.catalog,
+        globalBindings: GlobalBindingsSettingsModel? = nil
     ) {
         self.settings = settings
         self.plannedSection = GestureOverview.plannedSection(planned)
-        _globalBindings = State(initialValue: GlobalBindingsSettingsModel(
+        _globalBindings = State(initialValue: globalBindings ?? GlobalBindingsSettingsModel(
             settings: settings,
             defaults: actionMap,
             capture: capture

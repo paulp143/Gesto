@@ -166,6 +166,35 @@ struct GestureCaptureControllerTests {
         source.deliver(.gesture(Gesture(.up)))
         #expect(controller.owner == nil)
     }
+    @Test func closingTheSettingsWindowCancelsASettingsCapture() {
+        let source = FakeGestureCaptureSource()
+        let controller = GestureCaptureController()
+        controller.attach(source)
+        _ = controller.beginCapture(owner: .settings) { _ in }
+        controller.settingsWindowPresenceChanged(isOpen: false)
+        #expect(!source.isCapturing)
+        #expect(source.cancelCount == 1)
+    }
+
+    @Test func closingTheSettingsWindowKeepsATutorialCapture() {
+        let source = FakeGestureCaptureSource()
+        let controller = GestureCaptureController()
+        controller.attach(source)
+        _ = controller.beginCapture(owner: .tutorial) { _ in }
+        controller.settingsWindowPresenceChanged(isOpen: false)
+        #expect(source.isCapturing)
+        #expect(source.cancelCount == 0)
+    }
+
+    @Test func openingTheSettingsWindowCancelsNothing() {
+        let source = FakeGestureCaptureSource()
+        let controller = GestureCaptureController()
+        controller.attach(source)
+        _ = controller.beginCapture(owner: .settings) { _ in }
+        controller.settingsWindowPresenceChanged(isOpen: true)
+        #expect(source.isCapturing)
+        #expect(source.cancelCount == 0)
+    }
 }
 
 /// Lets deferred main-actor completions run.

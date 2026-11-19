@@ -60,7 +60,7 @@ struct AppearanceSettingsPaneTests {
     }
 
     @Test("sub panel with the duration is taller than without it")
-    func durationSubPanelIsHiddenWhenOff() {
+    func durationPanelAddsHeightWhenOn() {
         let on = makeTestSettingsDependencies()
         let off = makeTestSettingsDependencies()
         off.settings.showsHelpBarOnActivation = false

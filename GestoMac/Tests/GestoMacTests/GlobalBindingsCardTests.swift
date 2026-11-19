@@ -153,4 +153,35 @@ struct GlobalBindingsCardTests {
         #expect(f.model.rows.contains { $0.gesture == Gesture(.left) && $0.state == .standard })
         f.model.cancelRecording()
     }
+
+    @Test("removing a standard gesture asks first")
+    func removingStandardAsksFirst() throws {
+        let f = makeFixture()
+        let standard = try card(f.model, Gesture(.left))
+        #expect(GlobalBindingsSettingsModel.cornerActionNeedsConfirmation(.remove, for: standard.row))
+    }
+
+    @Test("resetting a changed gesture asks first")
+    func resettingChangedAsksFirst() throws {
+        let f = makeFixture()
+        f.settings.setGlobalBinding(.builtIn(.forward), for: Gesture(.left), defaults: .globalDefaults)
+        let changed = try card(f.model, Gesture(.left))
+        #expect(GlobalBindingsSettingsModel.cornerActionNeedsConfirmation(.resetToDefault, for: changed.row))
+    }
+
+    @Test("removing an added gesture asks first")
+    func removingAddedAsksFirst() throws {
+        let f = makeFixture()
+        f.settings.setGlobalBinding(.builtIn(.back), for: Gesture(.left, .down, .left), defaults: .globalDefaults)
+        let added = try card(f.model, Gesture(.left, .down, .left))
+        #expect(GlobalBindingsSettingsModel.cornerActionNeedsConfirmation(.remove, for: added.row))
+    }
+
+    @Test("restoring a removed default needs no confirmation")
+    func restoringRemovedDoesNotAsk() throws {
+        let f = makeFixture()
+        f.model.removeBinding(for: Gesture(.left))
+        let removed = try card(f.model, Gesture(.left))
+        #expect(!GlobalBindingsSettingsModel.cornerActionNeedsConfirmation(.resetToDefault, for: removed.row))
+    }
 }
