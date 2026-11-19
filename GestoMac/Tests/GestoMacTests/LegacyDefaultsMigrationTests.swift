@@ -1,6 +1,5 @@
 import Foundation
 import Testing
-@testable import Gesto
 
 @Suite("LegacyDefaultsMigration")
 struct LegacyDefaultsMigrationTests {
