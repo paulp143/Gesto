@@ -45,9 +45,27 @@ app=$(make_app debug-missing "${debug_markers[@]:0:10}")
 assert_exit 1 "$check" --expect-debug "$app"
 assert_output_contains "Seitenerkennung (Test #114)"
 
-# Not an app bundle, and a missing path.
+# Release mode: every single Debug marker is noticed, so that a marker dropped from the list in the
+# script fails here. The list is kept in sync with the script by hand (see the script).
+for marker in "${debug_markers[@]}"; do
+    app=$(make_app "leak-${marker// /-}" MacGestureEventTap StatusMenuContent "$marker")
+    assert_exit 1 "$check" "$app"
+    assert_output_contains "$marker"
+done
+
+# --expect-debug with a Debug dylib next to the executable: the markers are found there as well.
+app="$TEST_TMP/dylib.app"
+mkdir -p "$app/Contents/MacOS"
+printf '%s\n' "launcher only" > "$app/Contents/MacOS/Gesto"
+printf '%s\n' "${debug_markers[@]}" > "$app/Contents/MacOS/Gesto.debug.dylib"
+assert_exit 0 "$check" --expect-debug "$app"
+
+# Not an app bundle, a missing path, an unknown option and two apps are usage errors.
 mkdir -p "$TEST_TMP/empty.app"
 assert_exit 2 "$check" "$TEST_TMP/empty.app"
 assert_exit 2 "$check"
+assert_exit 2 "$check" --expect-debug
+assert_exit 2 "$check" --unknown "$TEST_TMP/release-ok.app"
+assert_exit 2 "$check" "$TEST_TMP/release-ok.app" "$TEST_TMP/debug-ok.app"
 
 finish

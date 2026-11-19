@@ -18,9 +18,8 @@ designated() {
 
 dr_a=$(designated "$a")
 dr_b=$(designated "$b")
-for pair in "$a:$dr_a" "$b:$dr_b"; do
-    [ -n "${pair#*:}" ] || { echo "error: ${pair%%:*} is not signed" >&2; exit 1; }
-done
+[ -n "$dr_a" ] || { echo "error: $a is not signed" >&2; exit 1; }
+[ -n "$dr_b" ] || { echo "error: $b is not signed" >&2; exit 1; }
 
 echo "A: designated => $dr_a"
 echo "B: designated => $dr_b"
