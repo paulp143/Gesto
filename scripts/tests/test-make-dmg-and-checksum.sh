@@ -1,5 +1,6 @@
 #!/bin/bash
 # Tests for scripts/release/make-dmg.sh and scripts/release/checksum.sh (issue #130).
+# shellcheck source=lib.sh
 source "$(dirname "$0")/lib.sh"
 
 make_dmg="$scripts_dir/release/make-dmg.sh"

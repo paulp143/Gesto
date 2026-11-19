@@ -1,6 +1,7 @@
 #!/bin/bash
 # Tests for scripts/release/publish-draft.sh (issue #130). No network: every case fails or stops
 # before the script would call gh.
+# shellcheck source=lib.sh
 source "$(dirname "$0")/lib.sh"
 
 publish="$scripts_dir/release/publish-draft.sh"

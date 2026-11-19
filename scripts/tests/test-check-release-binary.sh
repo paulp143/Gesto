@@ -1,5 +1,6 @@
 #!/bin/bash
 # Tests for scripts/release/check-release-binary.sh (issue #128).
+# shellcheck source=lib.sh
 source "$(dirname "$0")/lib.sh"
 
 check="$scripts_dir/release/check-release-binary.sh"

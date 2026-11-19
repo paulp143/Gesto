@@ -1,5 +1,6 @@
 #!/bin/bash
 # Tests for scripts/release/version.sh (issue #128).
+# shellcheck source=lib.sh
 source "$(dirname "$0")/lib.sh"
 
 version_sh="$scripts_dir/release/version.sh"

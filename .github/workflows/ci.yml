@@ -122,4 +122,4 @@ jobs:
 
       # shellcheck is preinstalled on ubuntu-latest; nothing is added to the repo.
       - name: Run shellcheck
-        run: shellcheck --shell=bash scripts/*/*.sh
+        run: shellcheck -x --shell=bash scripts/*/*.sh

@@ -1,6 +1,8 @@
 #!/bin/bash
 # Minimal assertions for the script tests (issues #128–#130). Source this file.
 scripts_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+# Used by the test files that source this one.
+export scripts_dir
 failures=0
 TEST_TMP=$(mktemp -d)
 trap 'rm -rf "$TEST_TMP"' EXIT
