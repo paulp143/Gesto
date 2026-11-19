@@ -107,7 +107,7 @@ scripts/release/remove-keychain.sh --keychain "$TMPDIR/gesto-test.keychain-db"
 unset SIGNING_CERTIFICATE_PASSWORD SIGNING_CERTIFICATE_P12_BASE64
 ```
 
-Der Schlüsselbundpfad muss absolut sein. Die Skripte lehnen einen Namen wie `login.keychain-db` ab, damit nie ein Schlüsselbund des Nutzers getroffen wird.
+Der Schlüsselbundpfad muss absolut sein, der Name muss `gesto-*.keychain-db` lauten, und der Pfad darf nicht in einem Ordner `Library/Keychains` liegen oder `..` enthalten. Die Skripte lehnen alles andere ab, damit nie ein Schlüsselbund des Nutzers angelegt oder gelöscht wird.
 
 ## Prüfen
 

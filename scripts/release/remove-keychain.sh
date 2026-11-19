@@ -1,8 +1,8 @@
 #!/bin/bash
 # Deletes the temporary signing keychain; safe to run when it does not exist (issue #130).
 # Usage: remove-keychain.sh --keychain ABSOLUTE_PATH
-# Only absolute paths are accepted, so that a name such as login.keychain-db can never resolve to a
-# keychain of the user.
+# Only an absolute path to a dedicated keychain (name gesto-*.keychain-db, not inside a
+# Library/Keychains folder) is accepted, so that no keychain of the user can ever be deleted.
 set -euo pipefail
 
 usage() {
@@ -21,6 +21,15 @@ done
 case "$keychain" in
     /*) ;;
     *) echo "error: the keychain path must be absolute" >&2; exit 2 ;;
+esac
+# Only a dedicated temporary keychain may be deleted: never one inside a Library/Keychains folder and
+# only with a name that starts with "gesto-", so that no keychain of the user can be meant.
+case "$keychain" in
+    *..*|*/Library/Keychains/*) echo "error: refusing to delete $keychain" >&2; exit 2 ;;
+esac
+case "$(basename "$keychain")" in
+    gesto-*.keychain-db) ;;
+    *) echo "error: the keychain name must match gesto-*.keychain-db" >&2; exit 2 ;;
 esac
 
 # delete-keychain also removes it from the search list.

@@ -31,6 +31,15 @@ case "$keychain" in
     /*) ;;
     *) echo "error: the keychain path must be absolute" >&2; exit 2 ;;
 esac
+# Only a dedicated temporary keychain may be created: never one inside a Library/Keychains folder and
+# only with a name that starts with "gesto-", so that no keychain of the user can be meant.
+case "$keychain" in
+    *..*|*/Library/Keychains/*) echo "error: refusing to use $keychain" >&2; exit 2 ;;
+esac
+case "$(basename "$keychain")" in
+    gesto-*.keychain-db) ;;
+    *) echo "error: the keychain name must match gesto-*.keychain-db" >&2; exit 2 ;;
+esac
 if [ -z "${SIGNING_CERTIFICATE_P12_BASE64:-}" ] || [ -z "${SIGNING_CERTIFICATE_PASSWORD:-}" ]; then
     echo "error: SIGNING_CERTIFICATE_P12_BASE64 and SIGNING_CERTIFICATE_PASSWORD must be set" >&2
     exit 2
