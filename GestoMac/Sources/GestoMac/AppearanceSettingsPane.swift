@@ -62,6 +62,7 @@ struct AppearanceSettingsPane: View {
                             HStack(spacing: 6) {
                                 Text(Self.durationText(seconds: settings.helpBarDurationSeconds))
                                     .monospacedDigit()
+                                    .accessibilityHidden(true)
                                 Stepper(
                                     Self.durationText(seconds: settings.helpBarDurationSeconds),
                                     value: $settings.helpBarDurationSeconds,

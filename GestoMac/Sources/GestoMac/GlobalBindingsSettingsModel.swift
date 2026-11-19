@@ -129,6 +129,12 @@ final class GlobalBindingsSettingsModel {
         "\(gesture) ist als Bestätigungsgeste für „App beenden“ festgelegt."
     }
 
+    static func quitConfirmationMovedHint(gesture: String) -> String {
+        "Bestätigungsgeste ist jetzt \(gesture), weil „App beenden“ ihre Geste zurückbekommen hat."
+    }
+
+    static let quitConfirmationDisabledHint = "Bestätigung ist ausgeschaltet, weil ihre Geste jetzt auch „App beenden“ auslöst."
+
     static func quitConfirmationSavedHint(gesture: String) -> String {
         "Gespeichert: \(gesture) bestätigt „App beenden“."
     }
@@ -355,6 +361,24 @@ final class GlobalBindingsSettingsModel {
         row.canResetToDefault || row.state == .removed ? .resetToDefault : .remove
     }
 
+    /// Removing and resetting discard a binding, so they ask first. Restoring a removed default needs no
+    /// question: it only brings the default back (issue #95).
+    static func cornerActionNeedsConfirmation(_ action: CardCornerAction, for row: Row) -> Bool {
+        switch action {
+        case .remove: true
+        case .resetToDefault: row.state != .removed
+        }
+    }
+
+    static let cardRemoveConfirmTitle = "Geste entfernen?"
+    static let cardResetConfirmTitle = "Auf Standard zurücksetzen?"
+    static let cardResetConfirmButton = "Zurücksetzen"
+    static let removedCardLabel = "entfernt"
+    static let removeCardHelpText = "Geste entfernen"
+    static let cardResetConfirmMessage = "Die eigene Belegung dieser Geste geht verloren."
+    static let cardAddedRemoveConfirmMessage = "Die Geste verschwindet und muss danach neu aufgenommen werden."
+    static let cardStandardRemoveConfirmMessage = "Die Geste hat danach keine Aktion mehr. Mit ↺ auf der Karte lässt sie sich wiederherstellen."
+
     /// One card per row, in the order of `rows`. The grid calls this once per body.
     var cards: [Card] {
         rows.map { row in
@@ -524,15 +548,32 @@ final class GlobalBindingsSettingsModel {
 
     func resetBinding(for gesture: GestoGesture) {
         guard !isRecording else { return }
+        let before = settings.quitConfirmation
         settings.resetGlobalBinding(for: gesture)
+        reportQuitConfirmationMove(from: before)
         if hint?.target == .row(gesture) {
             hint = nil
         }
     }
 
+    /// Tells the user when a reset moved the confirmation gesture (issue #95 review): the hint names the new gesture.
+    private func reportQuitConfirmationMove(from before: QuitConfirmation) {
+        let after = settings.quitConfirmation
+        if after.gesture != before.gesture {
+            quitConfirmationHint = QuitConfirmationHint(
+                text: Self.quitConfirmationMovedHint(gesture: after.gesture.description),
+                isError: false
+            )
+        } else if before.isEnabled, !after.isEnabled {
+            quitConfirmationHint = QuitConfirmationHint(text: Self.quitConfirmationDisabledHint, isError: false)
+        }
+    }
+
     func resetAll() {
         guard !isRecording else { return }
+        let before = settings.quitConfirmation
         settings.resetAllGlobalBindings()
+        reportQuitConfirmationMove(from: before)
         hint = nil
     }
 

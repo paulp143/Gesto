@@ -10,6 +10,8 @@ struct GlobalBindingsSection: View {
 
     var body: some View {
         let cards = model.cards
+        // Built once per render and shared by every card (issue #95 review).
+        let choiceGroups = model.choiceGroups
         Group {
             Section {
                 LazyVGrid(
@@ -18,9 +20,9 @@ struct GlobalBindingsSection: View {
                     spacing: 12
                 ) {
                     ForEach(cards) { card in
-                        GlobalBindingCardView(card: card, model: model, settings: settings)
+                        GlobalBindingCardView(card: card, model: model, choiceGroups: choiceGroups, settings: settings)
                     }
-                    NewBindingCardView(model: model)
+                    NewBindingCardView(model: model, choiceGroups: choiceGroups)
                 }
             } header: {
                 SettingsSectionHeader(
@@ -32,6 +34,16 @@ struct GlobalBindingsSection: View {
                     Text(GlobalBindingsSettingsModel.footer)
                         .font(.callout)
                         .foregroundStyle(.secondary)
+                    if model.isRecording, model.hint == nil {
+                        Text(GlobalBindingsSettingsModel.recordingHint)
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                    }
+                    if let hint = model.hint {
+                        Text(hint.text)
+                            .font(.callout)
+                            .foregroundStyle(hint.isError ? .red : .secondary)
+                    }
                     Button(GlobalBindingsSettingsModel.resetAllButton) {
                         showingResetAllConfirmation = true
                     }

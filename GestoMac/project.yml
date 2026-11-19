@@ -67,6 +67,7 @@ targets:
       - path: Sources/GestoMac/BundleProfileStorage.swift
       - path: Sources/GestoMac/ApplicationPicker.swift
       - path: Sources/GestoMac/SettingsComponents.swift
+      - path: Sources/GestoMac/ActionPickerView.swift
       - path: Sources/GestoMac/AppearanceSettingsPane.swift
       - path: Sources/GestoMac/ForegroundAppTracker.swift
       - path: Sources/GestoMac/MacSystemFunctionPerformer.swift

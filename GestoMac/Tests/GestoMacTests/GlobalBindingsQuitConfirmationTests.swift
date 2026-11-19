@@ -227,4 +227,38 @@ struct GlobalBindingsQuitConfirmationTests {
             isError: true
         ))
     }
+
+    @Test("a reset that moves the confirmation gesture says so")
+    func resetThatMovesConfirmationSaysSo() {
+        let f = makeFixture()
+        f.model.removeBinding(for: quit)
+        #expect(f.settings.setQuitConfirmationGesture(quit, defaults: .globalDefaults) == nil)
+        f.model.resetBinding(for: quit)
+        #expect(f.settings.quitConfirmation.gesture == QuitConfirmation.defaultGesture)
+        #expect(f.model.quitConfirmationHint == QuitConfirmationHint(
+            text: GlobalBindingsSettingsModel.quitConfirmationMovedHint(gesture: QuitConfirmation.defaultGesture.description),
+            isError: false
+        ))
+    }
+
+    @Test("a reset that leaves the confirmation alone shows no hint")
+    func resetWithoutCollisionShowsNoHint() {
+        let f = makeFixture()
+        f.model.resetBinding(for: Gesture(.left))
+        #expect(f.model.quitConfirmationHint == nil)
+    }
+
+    @Test("a reset that switches the confirmation off says so")
+    func resetThatDisablesConfirmationSaysSo() {
+        let f = makeFixture()
+        f.model.removeBinding(for: quit)
+        #expect(f.settings.setQuitConfirmationGesture(quit, defaults: .globalDefaults) == nil)
+        f.settings.setGlobalBinding(.builtIn(.quitApp), for: QuitConfirmation.defaultGesture, defaults: .globalDefaults)
+        f.model.resetBinding(for: quit)
+        #expect(f.settings.quitConfirmation.isEnabled == false)
+        #expect(f.model.quitConfirmationHint == QuitConfirmationHint(
+            text: GlobalBindingsSettingsModel.quitConfirmationDisabledHint,
+            isError: false
+        ))
+    }
 }

@@ -2,79 +2,126 @@ import GestoCore
 import SwiftUI
 
 /// One gesture card of the grid (issue #95). Layout only; data and actions come from `GlobalBindingsSettingsModel`.
+/// Every card has the same fixed size. Shortcut, origin and errors are not drawn inside the card: the
+/// shortcut and origin show as tooltip and in the VoiceOver label, errors show under the grid.
 struct GlobalBindingCardView: View {
     let card: GlobalBindingsSettingsModel.Card
     let model: GlobalBindingsSettingsModel
+    /// Computed once by the grid, not per card (issue #95 review).
+    let choiceGroups: [GlobalBindingsSettingsModel.ChoiceGroup]
     @Bindable var settings: SettingsModel
     @Environment(\.isSettingsPaneActive) private var isPaneActive
     @State private var isPresentingNewShortcut = false
+    @State private var isConfirmingCorner = false
 
-    static let minimumWidth: CGFloat = 180
+    static let minimumWidth: CGFloat = 150
+    static let height: CGFloat = 72
 
     private var row: GlobalBindingsSettingsModel.Row { card.row }
     private var isRecordingThisCard: Bool { model.recordingTarget == .row(row.gesture) }
 
-    private var rowHint: GlobalBindingsSettingsModel.Hint? {
-        guard let hint = model.hint, hint.target == .row(row.gesture) else { return nil }
-        return hint
+    /// Shortcut and origin, shown as tooltip.
+    private var detailText: String? {
+        let parts = [row.shortcutText.map { "Kürzel \($0)" }, row.caption].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: ", ")
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .firstTextBaseline) {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .center, spacing: 6) {
                 Text(card.gestureSymbols)
-                    .font(.body.weight(.semibold))
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
+                    .font(.callout.weight(.semibold))
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 1)
                     .background(.quaternary, in: RoundedRectangle(cornerRadius: 5))
                     .accessibilityHidden(true)
-                Spacer()
+                Spacer(minLength: 4)
                 cornerButton
             }
             Text(card.gestureName)
-                .font(.body.weight(.medium))
+                .font(.callout.weight(.medium))
                 .foregroundStyle(row.state == .removed ? .secondary : .primary)
+                .lineLimit(1)
+                .truncationMode(.tail)
             if row.state == .removed {
-                removedContent
+                Text(GlobalBindingsSettingsModel.removedCardLabel)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             } else {
                 activeContent
             }
         }
-        .padding(10)
-        .frame(maxWidth: .infinity, minHeight: 96, alignment: .topLeading)
+        .padding(8)
+        .frame(maxWidth: .infinity, minHeight: Self.height, maxHeight: Self.height, alignment: .topLeading)
         .background(.quinary, in: RoundedRectangle(cornerRadius: 8))
         .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color(nsColor: .separatorColor)))
+        .help(detailText ?? card.accessibilityLabel)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(card.accessibilityLabel)
+        .confirmationDialog(
+            cornerConfirmTitle,
+            isPresented: Binding(
+                get: { isPaneActive && isConfirmingCorner },
+                set: { isConfirmingCorner = $0 }
+            ),
+            titleVisibility: .visible
+        ) {
+            Button(cornerConfirmButton, role: .destructive) {
+                model.performCornerAction(card.cornerAction, for: row.gesture)
+            }
+        } message: {
+            Text(cornerConfirmMessage)
+        }
         .onChange(of: isPaneActive) { _, active in
             if !active {
                 isPresentingNewShortcut = false
+                isConfirmingCorner = false
             }
         }
+    }
+
+    private var cornerConfirmTitle: String {
+        card.cornerAction == .remove
+            ? GlobalBindingsSettingsModel.cardRemoveConfirmTitle
+            : GlobalBindingsSettingsModel.cardResetConfirmTitle
+    }
+
+    private var cornerConfirmButton: String {
+        card.cornerAction == .remove
+            ? GlobalBindingsSettingsModel.removeButton
+            : GlobalBindingsSettingsModel.cardResetConfirmButton
+    }
+
+    private var cornerConfirmMessage: String {
+        if card.cornerAction == .resetToDefault {
+            return GlobalBindingsSettingsModel.cardResetConfirmMessage
+        }
+        return row.state == .added
+            ? GlobalBindingsSettingsModel.cardAddedRemoveConfirmMessage
+            : GlobalBindingsSettingsModel.cardStandardRemoveConfirmMessage
     }
 
     /// ↺ for a changed or removed default gesture, ✕ otherwise.
     private var cornerButton: some View {
         let isReset = card.cornerAction == .resetToDefault
         return Button {
-            model.performCornerAction(card.cornerAction, for: row.gesture)
+            if GlobalBindingsSettingsModel.cornerActionNeedsConfirmation(card.cornerAction, for: row) {
+                isConfirmingCorner = true
+            } else {
+                model.performCornerAction(card.cornerAction, for: row.gesture)
+            }
         } label: {
             Image(systemName: isReset ? SettingsResetButton.systemImage : "xmark")
+                .font(.caption)
         }
         .buttonStyle(.borderless)
-        .help(isReset ? SettingsResetButton.helpText : "Geste entfernen")
+        .help(isReset ? SettingsResetButton.helpText : GlobalBindingsSettingsModel.removeCardHelpText)
         .accessibilityLabel(
             isReset
                 ? GlobalBindingsSettingsModel.resetCardAccessibilityLabel(gestureName: card.gestureName)
                 : GlobalBindingsSettingsModel.removeCardAccessibilityLabel(gestureName: card.gestureName)
         )
         .disabled(model.isRecording)
-    }
-
-    private var removedContent: some View {
-        Text(row.caption ?? "")
-            .font(.caption)
-            .foregroundStyle(.secondary)
     }
 
     @ViewBuilder
@@ -85,77 +132,39 @@ struct GlobalBindingCardView: View {
             }
             .controlSize(.small)
             .keyboardShortcut(.cancelAction)
-            Text(GlobalBindingsSettingsModel.recordingHint)
-                .font(.caption)
-                .foregroundStyle(.secondary)
         } else if let menuSelection = card.menuSelection {
             actionMenu(selection: menuSelection)
-        }
-        if let caption = row.caption {
-            Text(caption)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        }
-        if let shortcut = row.shortcutText {
-            Text(shortcut)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .monospacedDigit()
-        }
-        if let rowHint {
-            Text(rowHint.text)
-                .font(.caption)
-                .foregroundStyle(rowHint.isError ? .red : .secondary)
         }
     }
 
     private func actionMenu(selection: GlobalBindingsSettingsModel.ActionMenuItem) -> some View {
-        Menu {
-            Picker(selection: Binding(
-                get: { selection },
-                set: { model.selectMenuItem($0, for: row.gesture) }
-            )) {
-                ForEach(model.choiceGroups) { group in
-                    Section(group.title) {
-                        ForEach(group.choices) { choice in
-                            Text(choice.title).tag(GlobalBindingsSettingsModel.ActionMenuItem.action(choice.reference))
-                        }
-                    }
-                }
-                if row.state == .missingShortcut, let ref = row.reference {
-                    Text(ActionPresentation.missingShortcutTitle)
-                        .tag(GlobalBindingsSettingsModel.ActionMenuItem.action(ref))
-                }
-                if case .activateApp? = row.reference, let ref = row.reference {
-                    Text(row.actionTitle).tag(GlobalBindingsSettingsModel.ActionMenuItem.action(ref))
-                }
-                if row.switchableAction != nil {
-                    Section {
-                        Text(GlobalBindingsSettingsModel.disabledMenuTitle)
-                            .tag(GlobalBindingsSettingsModel.ActionMenuItem.disabled)
-                    }
-                }
-            } label: {
-                EmptyView()
-            }
-            .pickerStyle(.inline)
-            .labelsHidden()
-            Divider()
-            Button(GlobalBindingsSettingsModel.activateAppMenuTitle) {
+        var footer = [
+            ActionPickerFooterAction(title: GlobalBindingsSettingsModel.activateAppMenuTitle) {
                 model.pickAppToActivate(for: row.gesture)
-            }
-            Button(GlobalBindingsSettingsModel.newUserShortcutTitle) {
+            },
+            ActionPickerFooterAction(title: GlobalBindingsSettingsModel.newUserShortcutTitle) {
                 isPresentingNewShortcut = true
-            }
-            if row.isRecordable {
-                Button(GlobalBindingsSettingsModel.reRecordMenuTitle) {
-                    model.toggleRecording(for: .row(row.gesture))
-                }
-            }
-        } label: {
-            Text(card.menuTitle)
+            },
+        ]
+        if row.isRecordable {
+            footer.append(ActionPickerFooterAction(title: GlobalBindingsSettingsModel.reRecordMenuTitle) {
+                model.toggleRecording(for: .row(row.gesture))
+            })
         }
-        .fixedSize()
+        return ActionPickerButton(
+            title: card.menuTitle,
+            sections: {
+                ActionPickerLayout.sections(
+                    groups: choiceGroups,
+                    selection: selection,
+                    current: ActionPickerLayout.current(for: row),
+                    includesDisabled: row.switchableAction != nil
+                )
+            },
+            footerActions: footer,
+            onSelect: { model.selectMenuItem($0, for: row.gesture) }
+        )
+        .frame(maxWidth: .infinity, alignment: .leading)
         .disabled(model.isRecording)
         .sheet(isPresented: $isPresentingNewShortcut) {
             NewUserShortcutSheet(gesture: row.gesture, listModel: model, settings: settings)
@@ -163,66 +172,62 @@ struct GlobalBindingCardView: View {
     }
 }
 
-/// Dashed "+ Neue Geste" card at the end of the grid; replaces the former "Neue Geste" row (issue #95).
+/// Dashed "+ Neue Geste" card at the end of the grid, same size as the gesture cards (issue #95).
 struct NewBindingCardView: View {
     @Bindable var model: GlobalBindingsSettingsModel
+    let choiceGroups: [GlobalBindingsSettingsModel.ChoiceGroup]
 
     private var isRecordingNewBinding: Bool { model.recordingTarget == .newBinding }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 4) {
             Label(GlobalBindingsSettingsModel.newCardTitle, systemImage: GlobalBindingsSettingsModel.newCardSymbol)
-                .font(.body.weight(.medium))
-
-            Menu(model.newBindingTitle) {
-                Picker(selection: $model.newBindingAction) {
-                    ForEach(model.choiceGroups) { group in
-                        Section(group.title) {
-                            ForEach(group.choices) { choice in
-                                Text(choice.title).tag(choice.reference)
-                            }
+                .font(.callout.weight(.medium))
+                .lineLimit(1)
+            HStack(spacing: 6) {
+                ActionPickerButton(
+                    title: model.newBindingTitle,
+                    accessibilityLabel: GlobalBindingsSettingsModel.addLabel,
+                    sections: {
+                        var current: ActionPickerCurrent?
+                        if case .activateApp = model.newBindingAction {
+                            current = ActionPickerCurrent(reference: model.newBindingAction, title: model.newBindingTitle)
                         }
+                        return ActionPickerLayout.sections(
+                            groups: choiceGroups,
+                            selection: .action(model.newBindingAction),
+                            current: current
+                        )
+                    },
+                    footerActions: [
+                        ActionPickerFooterAction(title: GlobalBindingsSettingsModel.activateAppMenuTitle) {
+                            model.pickAppForNewBinding()
+                        },
+                    ],
+                    onSelect: { item in
+                        if case .action(let reference) = item { model.newBindingAction = reference }
                     }
-                    if case .activateApp = model.newBindingAction {
-                        Text(model.newBindingTitle).tag(model.newBindingAction)
-                    }
-                } label: {
-                    EmptyView()
-                }
-                .pickerStyle(.inline)
-                .labelsHidden()
-                Divider()
-                Button(GlobalBindingsSettingsModel.activateAppMenuTitle) {
-                    model.pickAppForNewBinding()
-                }
-            }
-            .fixedSize()
-            .disabled(model.isRecording)
-
-            if isRecordingNewBinding {
-                Button(GlobalBindingsSettingsModel.cancelButton) {
-                    model.toggleRecording()
-                }
-                .controlSize(.small)
-                .keyboardShortcut(.cancelAction)
-                Text(GlobalBindingsSettingsModel.recordingHint)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            } else {
-                Button(GlobalBindingsSettingsModel.recordButton) {
-                    model.toggleRecording()
-                }
-                .controlSize(.small)
+                )
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .disabled(model.isRecording)
-                if let hint = model.hint, hint.target == .newBinding {
-                    Text(hint.text)
-                        .font(.caption)
-                        .foregroundStyle(hint.isError ? .red : .secondary)
+
+                if isRecordingNewBinding {
+                    Button(GlobalBindingsSettingsModel.cancelButton) {
+                        model.toggleRecording()
+                    }
+                    .controlSize(.small)
+                    .keyboardShortcut(.cancelAction)
+                } else {
+                    Button(GlobalBindingsSettingsModel.recordButton) {
+                        model.toggleRecording()
+                    }
+                    .controlSize(.small)
+                    .disabled(model.isRecording)
                 }
             }
         }
-        .padding(10)
-        .frame(maxWidth: .infinity, minHeight: 96, alignment: .topLeading)
+        .padding(8)
+        .frame(maxWidth: .infinity, minHeight: GlobalBindingCardView.height, maxHeight: GlobalBindingCardView.height, alignment: .topLeading)
         .overlay(
             RoundedRectangle(cornerRadius: 8)
                 .strokeBorder(.secondary, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))

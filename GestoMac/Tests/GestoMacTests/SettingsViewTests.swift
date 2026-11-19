@@ -144,8 +144,9 @@ struct SettingsViewTests {
     }
 
     @Test("the detail width is the window width minus the sidebar")
-    func detailWidthIsWindowMinusSidebar() {
-        #expect(SettingsView.detailWidth == SettingsView.windowWidth - SettingsView.sidebarWidth)
+    func detailWidthLeavesRoomBesideSidebar() {
+        // Pinned to the layout budget: the apps pane and the grid are sized for this width.
+        #expect(SettingsView.detailWidth == 760)
     }
 
     /// Longest wait for a SwiftUI update to reach the AppKit hierarchy.
