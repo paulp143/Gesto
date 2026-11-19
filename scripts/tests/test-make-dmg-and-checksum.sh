@@ -37,6 +37,39 @@ if [ ! -f "$dmg.sha256" ] || ! (cd "$out_dir" && shasum -a 256 -c Gesto-9.9.9.dm
     failures=$((failures + 1))
 fi
 
+# The checksum line is a SHA-256 (64 hex digits), two spaces and the file name.
+if ! grep -E -q '^[0-9a-f]{64}  Gesto-9\.9\.9\.dmg$' "$dmg.sha256"; then
+    echo "FAIL: the checksum line is not in 'shasum -a 256' format"
+    failures=$((failures + 1))
+fi
+
+# A file name with spaces works too.
+cp "$dmg" "$out_dir/My Image.dmg"
+assert_exit 0 "$checksum" "$out_dir/My Image.dmg"
+if ! (cd "$out_dir" && shasum -a 256 -c "My Image.dmg.sha256" >/dev/null 2>&1); then
+    echo "FAIL: the checksum of a file name with spaces does not match"
+    failures=$((failures + 1))
+fi
+
+# sign.sh signs a disk image (a copy, so that the checksum above stays valid).
+cp "$dmg" "$TEST_TMP/Signed.dmg"
+assert_exit 0 "$sign" --identity - "$TEST_TMP/Signed.dmg"
+if ! codesign -dv "$TEST_TMP/Signed.dmg" 2>&1 | grep -q 'Signature=adhoc'; then
+    echo "FAIL: the disk image is not signed"
+    failures=$((failures + 1))
+fi
+
+# An app that was changed after signing fails the check inside the image, and the image is not left
+# mounted.
+tampered=$(make_fake_app "$TEST_TMP/tampered" Gesto com.gesto.test)
+"$sign" --identity - "$tampered" >/dev/null 2>&1
+printf 'x' >> "$tampered/Contents/MacOS/Gesto"
+assert_exit 1 "$make_dmg" --app "$tampered" --version 8.8.8 --output "$TEST_TMP/tampered-dist"
+if hdiutil info | grep -q "tampered-dist"; then
+    echo "FAIL: the image of the tampered app is still mounted"
+    failures=$((failures + 1))
+fi
+
 # Usage errors.
 assert_exit 2 "$make_dmg" --app /nonexistent/Gesto.app --version 1.0.0
 assert_exit 2 "$make_dmg" --app "$app" --version 1.0

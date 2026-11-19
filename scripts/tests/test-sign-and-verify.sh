@@ -37,7 +37,7 @@ assert_output_contains "docs/signing.md"
 pin="$TEST_TMP/pin.sha1"
 printf '%s\n' "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" > "$pin"
 assert_exit 1 "$verify" --identifier com.gesto.test --certificate-sha1-file "$pin" "$app"
-assert_output_contains "cdhash"
+assert_output_contains "ad-hoc signature"
 
 # verify-signature.sh: wrong identifier.
 assert_exit 1 "$verify" --identifier com.gesto.other --certificate-sha1-file "$pin" "$app"
@@ -45,6 +45,61 @@ assert_output_contains "Identifier"
 
 # verify-signature.sh: usage error.
 assert_exit 2 "$verify" "$app"
+
+# verify-signature.sh: a signature without the hardened runtime is rejected.
+no_runtime=$(make_fake_app "$TEST_TMP" NoRuntime com.gesto.test)
+codesign --force --sign - "$no_runtime" >/dev/null 2>&1
+assert_exit 1 "$verify" --identifier com.gesto.test --certificate-sha1-file "$pin" "$no_runtime"
+assert_output_contains "hardened runtime"
+
+# verify-signature.sh: an app that was changed after signing is rejected.
+broken=$(make_fake_app "$TEST_TMP" Broken com.gesto.test)
+"$sign" --identity - "$broken" >/dev/null 2>&1
+printf 'x' >> "$broken/Contents/MacOS/Broken"
+assert_exit 1 "$verify" --identifier com.gesto.test --certificate-sha1-file "$pin" "$broken"
+assert_output_contains "does not verify"
+
+# verify-signature.sh with explicit designated requirements that an ad-hoc signature can satisfy.
+# They reach the branches that a certificate-signed app reaches (identifier, pinned hash, success).
+# A real certificate is covered by the dry run of the release workflow (docs/signing.md).
+sign_with_requirement() {
+    codesign --force --sign - --options runtime --requirements "=designated => $2" "$1" >/dev/null 2>&1
+}
+pin_hash="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+printf '%s\n' "$(printf '%s' "$pin_hash" | tr '[:lower:]' '[:upper:]')" > "$TEST_TMP/pin-upper.sha1"
+
+# The requirement names the identifier but not the pinned certificate.
+only_id=$(make_fake_app "$TEST_TMP" OnlyId com.gesto.test)
+sign_with_requirement "$only_id" 'identifier "com.gesto.test"'
+assert_exit 1 "$verify" --identifier com.gesto.test --certificate-sha1-file "$pin" "$only_id"
+assert_output_contains "pinned certificate"
+
+# The requirement does not name the identifier at all.
+no_id=$(make_fake_app "$TEST_TMP" NoId com.gesto.test)
+sign_with_requirement "$no_id" 'true'
+assert_exit 1 "$verify" --identifier com.gesto.test --certificate-sha1-file "$pin" "$no_id"
+assert_output_contains "does not name"
+
+# The requirement names the pinned certificate but not the identifier: only the identifier check
+# can reject it, so it must not be skipped.
+pin_only=$(make_fake_app "$TEST_TMP" PinOnly com.gesto.test)
+sign_with_requirement "$pin_only" "certificate root = H\"$pin_hash\" or true"
+assert_exit 1 "$verify" --identifier com.gesto.test --certificate-sha1-file "$pin" "$pin_only"
+assert_output_contains "does not name"
+
+# The requirement names another certificate than the pinned one.
+wrong_pin=$(make_fake_app "$TEST_TMP" WrongPin com.gesto.test)
+sign_with_requirement "$wrong_pin" 'identifier "com.gesto.test" and (certificate root = H"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" or true)'
+assert_exit 1 "$verify" --identifier com.gesto.test --certificate-sha1-file "$pin" "$wrong_pin"
+assert_output_contains "pinned certificate"
+
+# The requirement names the identifier and the pinned certificate: success, also when the pin file
+# is written in upper case.
+good=$(make_fake_app "$TEST_TMP" Good com.gesto.test)
+sign_with_requirement "$good" "identifier \"com.gesto.test\" and (certificate root = H\"$pin_hash\" or true)"
+assert_exit 0 "$verify" --identifier com.gesto.test --certificate-sha1-file "$pin" "$good"
+assert_output_contains "designated =>"
+assert_exit 0 "$verify" --identifier com.gesto.test --certificate-sha1-file "$TEST_TMP/pin-upper.sha1" "$good"
 
 # import-certificate.sh and remove-keychain.sh. These cases must never create a keychain: every
 # one of them fails before `security create-keychain`. The real import is checked with the real

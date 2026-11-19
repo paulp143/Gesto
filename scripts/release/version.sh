@@ -9,6 +9,10 @@ tag=$1
 re='^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
 [[ "$tag" =~ $re ]] || { echo "error: tag '$tag' is not vX.Y.Z" >&2; exit 2; }
 
+git rev-parse --git-dir >/dev/null 2>&1 || {
+    echo "error: not inside a git repository" >&2
+    exit 3
+}
 [ "$(git rev-parse --is-shallow-repository)" = false ] || {
     echo "error: shallow clone; the build number needs the full history" >&2
     exit 3
