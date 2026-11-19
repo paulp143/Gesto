@@ -106,7 +106,7 @@ assert_exit 0 "$verify" --identifier com.gesto.test --certificate-sha1-file "$TE
 # certificate in the dry run (docs/signing.md).
 import="$scripts_dir/release/import-certificate.sh"
 remove="$scripts_dir/release/remove-keychain.sh"
-keychain="$TEST_TMP/k.keychain-db"
+keychain="$TEST_TMP/gesto-test.keychain-db"
 
 # No options.
 assert_exit 2 "$import"
@@ -116,9 +116,9 @@ assert_exit 2 env -u SIGNING_CERTIFICATE_P12_BASE64 -u SIGNING_CERTIFICATE_PASSW
     "$import" --keychain "$keychain" --expected-sha1-file "$pin"
 assert_output_contains "must be set"
 
-# A relative keychain path could hit the keychains of the user.
+# A relative keychain path is refused. The name is harmless on purpose, see the note below.
 assert_exit 2 env SIGNING_CERTIFICATE_P12_BASE64=ZHVtbXk= SIGNING_CERTIFICATE_PASSWORD=x \
-    "$import" --keychain login.keychain-db --expected-sha1-file "$pin"
+    "$import" --keychain gesto-relative-test.keychain-db --expected-sha1-file "$pin"
 assert_output_contains "absolute"
 
 # The pin file is missing or not a SHA-1.
@@ -134,9 +134,19 @@ if [ -e "$keychain" ]; then
 fi
 
 # remove-keychain.sh is idempotent and only accepts absolute paths.
-assert_exit 0 "$remove" --keychain "$TEST_TMP/none.keychain-db"
-assert_exit 2 "$remove" --keychain login.keychain-db
+assert_exit 0 "$remove" --keychain "$TEST_TMP/gesto-none.keychain-db"
+assert_exit 2 "$remove" --keychain gesto-relative-test.keychain-db
 assert_exit 2 "$remove"
+
+# Only a dedicated keychain may be created or deleted. IMPORTANT: these probes must only ever use
+# harmless paths under $TEST_TMP. Never use the name of a real keychain (such as the login keychain)
+# here: a regression in the guard, or a mutated copy of the script, would then act on it for real.
+for bad in "$TEST_TMP/login.keychain-db" "$TEST_TMP/gesto-test.keychain" \
+    "$TEST_TMP/Library/Keychains/gesto-test.keychain-db" "$TEST_TMP/../gesto-test.keychain-db"; do
+    assert_exit 2 env SIGNING_CERTIFICATE_P12_BASE64=ZHVtbXk= SIGNING_CERTIFICATE_PASSWORD=x \
+        "$import" --keychain "$bad" --expected-sha1-file "$pin"
+    assert_exit 2 "$remove" --keychain "$bad"
+done
 
 # The scripts never print the secrets they handle.
 if grep -n -E 'echo.*SIGNING_CERTIFICATE|printf.*SIGNING_CERTIFICATE_PASSWORD' "$import" | grep -v 'must be set' | grep -q .; then
