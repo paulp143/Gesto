@@ -2,7 +2,6 @@ import AppKit
 import GestoCore
 import SwiftUI
 import Testing
-@testable import Gesto
 
 @MainActor
 @Suite("Blocked settings pane")
