@@ -100,54 +100,32 @@ struct BindingRowView<Model: BindingListModel>: View {
                     .background(.quaternary, in: RoundedRectangle(cornerRadius: 5))
                     .accessibilityHidden(true)
 
-                Menu {
-                    Picker(
-                        selection: Binding(
-                            get: { row.reference ?? .builtIn(.back) },
-                            set: { model.setAction($0, for: row.gesture) }
+                ActionPickerButton(
+                    title: row.actionTitle,
+                    sections: {
+                        ActionPickerLayout.sections(
+                            groups: model.choiceGroups,
+                            selection: row.reference.map { .action($0) },
+                            current: ActionPickerLayout.current(for: row)
                         )
-                    ) {
-                        ForEach(model.choiceGroups) { group in
-                            Section(group.title) {
-                                ForEach(group.choices) { choice in
-                                    Text(choice.title).tag(choice.reference)
-                                }
-                            }
-                        }
-                        if row.state == .missingShortcut, let ref = row.reference {
-                            Text(ActionPresentation.missingShortcutTitle).tag(ref)
-                        }
-                        if case .activateApp? = row.reference, let ref = row.reference {
-                            Text(row.actionTitle).tag(ref)
-                        }
-                    } label: {
-                        EmptyView()
+                    },
+                    footerActions: [
+                        ActionPickerFooterAction(title: GlobalBindingsSettingsModel.activateAppMenuTitle) {
+                            model.pickAppToActivate(for: row.gesture)
+                        },
+                        ActionPickerFooterAction(title: GlobalBindingsSettingsModel.newUserShortcutTitle) {
+                            isPresentingNewShortcut = true
+                        },
+                    ],
+                    onSelect: { item in
+                        if case .action(let reference) = item { model.setAction(reference, for: row.gesture) }
                     }
-                    .pickerStyle(.inline)
-                    .labelsHidden()
-                    Divider()
-                    Button(GlobalBindingsSettingsModel.activateAppMenuTitle) {
-                        model.pickAppToActivate(for: row.gesture)
-                    }
-                    Button(GlobalBindingsSettingsModel.newUserShortcutTitle) {
-                        isPresentingNewShortcut = true
-                    }
-                } label: {
-                    Text(row.actionTitle)
-                }
-                .fixedSize()
+                )
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .disabled(model.isRecording)
                 .sheet(isPresented: $isPresentingNewShortcut) {
                     NewUserShortcutSheet(gesture: row.gesture, listModel: model, settings: settings)
                 }
-
-                if let caption = row.caption {
-                    Text(caption)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-
-                Spacer()
 
                 if let shortcutText = row.shortcutText {
                     Text(shortcutText)
@@ -200,6 +178,13 @@ struct BindingRowView<Model: BindingListModel>: View {
             }
             .accessibilityElement(children: .contain)
             .accessibilityLabel(row.accessibilityLabel)
+
+            if let caption = row.caption {
+                Text(caption)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+            }
 
             if isRecordingThisRow {
                 Text(GlobalBindingsSettingsModel.recordingHint)

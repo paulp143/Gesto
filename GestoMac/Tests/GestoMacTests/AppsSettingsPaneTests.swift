@@ -33,7 +33,7 @@ struct AppsSettingsPaneTests {
     @discardableResult
     private func layOut(_ pane: AppsSettingsPane) -> CGSize {
         let hosting = NSHostingController(rootView: pane)
-        hosting.view.frame = CGRect(x: 0, y: 0, width: SettingsView.windowWidth, height: SettingsView.windowHeight)
+        hosting.view.frame = CGRect(x: 0, y: 0, width: SettingsView.detailWidth, height: SettingsView.windowHeight)
         hosting.view.layoutSubtreeIfNeeded()
         return hosting.view.fittingSize
     }
@@ -52,7 +52,7 @@ struct AppsSettingsPaneTests {
 
     @Test func laysOutWithoutProfiles() {
         let size = layOut(makePane(settings: makeSettings()))
-        #expect(size.width <= SettingsView.windowWidth && size.height <= SettingsView.windowHeight)
+        #expect(size.width <= SettingsView.detailWidth && size.height <= SettingsView.windowHeight)
     }
 
     @Test func laysOutWithUserProfileAndBindings() {
@@ -165,7 +165,7 @@ struct AppsSettingsPaneTests {
         let settings = makeSettings()
         let pane = makePane(settings: settings).environment(\.isSettingsPaneActive, false)
         let hosting = NSHostingController(rootView: pane)
-        hosting.view.frame = CGRect(x: 0, y: 0, width: SettingsView.windowWidth, height: SettingsView.windowHeight)
+        hosting.view.frame = CGRect(x: 0, y: 0, width: SettingsView.detailWidth, height: SettingsView.windowHeight)
         hosting.view.layoutSubtreeIfNeeded()
         #expect(hosting.view.fittingSize.height > 0)
     }

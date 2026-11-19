@@ -101,6 +101,31 @@ struct SettingsModelTests {
         #expect(recorder.values == [GestoSettings(showsHelpBarOnActivation: false)])
     }
 
+    @Test("liquid glass defaults to on")
+    func liquidGlassDefaultsToOn() {
+        let model = SettingsModel(store: SettingsStore(storage: InMemorySettingsStorage()))
+        #expect(model.liquidGlassEnabled == true)
+    }
+
+    @Test("writing liquid glass persists and mirrors")
+    func writingLiquidGlassPersists() {
+        let storage = InMemorySettingsStorage()
+        let model = SettingsModel(store: SettingsStore(storage: storage))
+        model.liquidGlassEnabled = false
+        #expect(model.settings.liquidGlassEnabled == false)
+        #expect(GestoSettings.decoded(from: storage.data).liquidGlassEnabled == false)
+    }
+
+    @Test("liquid glass change is forwarded once")
+    func liquidGlassChangeIsForwardedOnce() {
+        let model = SettingsModel(store: SettingsStore(storage: InMemorySettingsStorage()))
+        let recorder = ModelChangeRecorder()
+        model.onChange = { recorder.values.append($0) }
+        model.liquidGlassEnabled = false
+        model.liquidGlassEnabled = false
+        #expect(recorder.values == [GestoSettings(liquidGlassEnabled: false)])
+    }
+
     @Test("mirrors stored disabled actions")
     func mirrorsStoredDisabledActions() {
         let storage = InMemorySettingsStorage(data: Data(#"{"disabledActions":["undo"]}"#.utf8))
@@ -611,5 +636,36 @@ struct SettingsModelAppProfileTests {
         let gesto = LauncherApp(bundleIdentifier: "com.paulp143.gesto", name: "Gesto")!
         #expect(model.disableApp(gesto, reservedBundleIdentifiers: ["com.paulp143.gesto"]) == .reserved)
         #expect(model.disabledApps.isEmpty)
+    }
+
+    @Test("isModified reflects the mirror")
+    func isModifiedReflectsMirror() {
+        let model = SettingsModel(store: SettingsStore(storage: InMemorySettingsStorage()))
+        #expect(model.isModified(.helpBar) == false)
+        model.helpBarDurationSeconds = 9
+        #expect(model.isModified(.helpBar))
+    }
+
+    @Test("reset persists, notifies once and clears isModified")
+    func resetPersistsAndClearsModified() {
+        let storage = InMemorySettingsStorage()
+        let model = SettingsModel(store: SettingsStore(storage: storage))
+        let recorder = ModelChangeRecorder()
+        model.liquidGlassEnabled = false
+        model.onChange = { recorder.values.append($0) }
+        model.reset(.liquidGlass)
+        #expect(model.liquidGlassEnabled == true)
+        #expect(GestoSettings.decoded(from: storage.data).liquidGlassEnabled == true)
+        #expect(recorder.values.count == 1)
+        #expect(model.isModified(.liquidGlass) == false)
+    }
+
+    @Test("reset on a default setting does not notify")
+    func resetOnDefaultDoesNotNotify() {
+        let model = SettingsModel(store: SettingsStore(storage: InMemorySettingsStorage()))
+        let recorder = ModelChangeRecorder()
+        model.onChange = { recorder.values.append($0) }
+        model.reset(.gesturesEnabled)
+        #expect(recorder.values.isEmpty)
     }
 }

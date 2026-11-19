@@ -1,47 +1,48 @@
 import GestoCore
 import SwiftUI
 
-/// "Allgemein" tab: pause gestures, help bar duration (issue #28), help bar on app activation (issue #29)
-/// launch at login (issue #50) and restarting the tutorial (issue #103).
+/// "Allgemein" tab: pause gestures (issue #95 layout), launch at login (issue #50) and restarting the
+/// tutorial (issue #103). Help bar and Liquid Glass moved to `AppearanceSettingsPane` (issue #95).
 struct GeneralSettingsPane: View {
     @Bindable var settings: SettingsModel
     @Bindable var launchAtLogin: LaunchAtLoginModel
     /// Opens the onboarding tutorial at step 1 (issue #103). Changes no setting.
     let startTutorial: @MainActor () -> Void
 
+    static let gesturesSectionTitle = "Gesten"
+    static let gesturesSectionSymbol = "hand.draw"
+    static let gesturesToggleTitle = "Gesten erkennen"
     static let gesturesHint = "Ausgeschaltet erkennt Gesto keine Gesten, und der Rechtsklick verhält sich wie ohne Gesto."
-    static let helpBarOnActivationTitle = "Hilfeleiste beim App-Wechsel zeigen"
-    static let helpBarHint = "So lange bleibt die Hilfeleiste am unteren Bildschirmrand stehen. Ein Klick schließt sie früher."
+    static let loginSectionTitle = "Anmeldung"
+    static let loginSectionSymbol = "power"
+    static let launchAtLoginTitle = "Bei Anmeldung starten"
     static let approvalHint = "Der Anmeldestart muss in den Systemeinstellungen unter Allgemein → Anmeldeobjekte erlaubt werden."
     static let tutorialSectionTitle = "Einführung"
+    static let tutorialSectionSymbol = "graduationcap"
     static let restartTutorialTitle = "Tutorial erneut starten"
     static let restartTutorialHint = "Zeigt die Einführung mit Grundgesten, App-Menü und Einstellungen noch einmal. Das Starten ändert nichts. Änderungen im Schritt App-Menü gelten wirklich."
-
-    /// "Hilfeleiste: 1 Sekunde", "Hilfeleiste: 4 Sekunden".
-    static func durationText(seconds: Int) -> String {
-        seconds == 1 ? "Hilfeleiste: 1 Sekunde" : "Hilfeleiste: \(seconds) Sekunden"
-    }
+    static let restartTutorialButton = "Starten"
 
     var body: some View {
         Form {
             Section {
-                Toggle("Gesten erkennen", isOn: $settings.gesturesEnabled)
-                Text(Self.gesturesHint)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-            }
-            Section {
-                Toggle(Self.helpBarOnActivationTitle, isOn: $settings.showsHelpBarOnActivation)
-                Stepper(value: $settings.helpBarDurationSeconds, in: GestoSettings.helpBarDurationRange) {
-                    Text(Self.durationText(seconds: settings.helpBarDurationSeconds))
+                SettingsRow(
+                    Self.gesturesToggleTitle,
+                    subtitle: Self.gesturesHint,
+                    reset: settings.isModified(.gesturesEnabled) ? resetGestures : nil
+                ) {
+                    Toggle(Self.gesturesToggleTitle, isOn: $settings.gesturesEnabled)
+                        .toggleStyle(.switch)
                 }
-                .disabled(!settings.showsHelpBarOnActivation)
-                Text(Self.helpBarHint)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
+            } header: {
+                SettingsSectionHeader(title: Self.gesturesSectionTitle, systemImage: Self.gesturesSectionSymbol)
             }
+
             Section {
-                Toggle("Bei Anmeldung starten", isOn: $launchAtLogin.isEnabled)
+                SettingsRow(Self.launchAtLoginTitle) {
+                    Toggle(Self.launchAtLoginTitle, isOn: $launchAtLogin.isEnabled)
+                        .toggleStyle(.switch)
+                }
                 if launchAtLogin.needsApproval {
                     Text(Self.approvalHint)
                         .font(.callout)
@@ -53,14 +54,24 @@ struct GeneralSettingsPane: View {
                         .font(.callout)
                         .foregroundStyle(.red)
                 }
+            } header: {
+                SettingsSectionHeader(title: Self.loginSectionTitle, systemImage: Self.loginSectionSymbol)
             }
-            Section(Self.tutorialSectionTitle) {
-                Button(Self.restartTutorialTitle) { startTutorial() }
-                Text(Self.restartTutorialHint)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
+
+            Section {
+                SettingsRow(Self.restartTutorialTitle, subtitle: Self.restartTutorialHint) {
+                    Button(Self.restartTutorialButton) { startTutorial() }
+                        .accessibilityLabel(Self.restartTutorialTitle)
+                }
+            } header: {
+                SettingsSectionHeader(title: Self.tutorialSectionTitle, systemImage: Self.tutorialSectionSymbol)
             }
         }
         .formStyle(.grouped)
+    }
+
+    /// Resets "Gesten erkennen" to its default (issue #95).
+    private var resetGestures: @MainActor () -> Void {
+        { settings.reset(.gesturesEnabled) }
     }
 }

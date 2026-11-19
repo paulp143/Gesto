@@ -75,13 +75,16 @@ struct SettingsViewTests {
             let deps = makeTestSettingsDependencies(profileApplicationPicker: picker)
             let selection = SettingsTabSelection()
             selection.tab = .apps
-            let view = SettingsView(selection: selection, dependencies: deps)
-            let hosting = NSHostingController(rootView: view)
+            let hosting = NSHostingController(rootView: SettingsView(selection: selection, dependencies: deps))
+            // Hosted in a window like the app does; a bare hosting controller keeps the split view alive.
+            let window = NSWindow(contentViewController: hosting)
+            window.isReleasedWhenClosed = false
             hosting.view.frame = CGRect(x: 0, y: 0, width: SettingsView.windowWidth, height: SettingsView.windowHeight)
             hosting.view.layoutSubtreeIfNeeded()
 
             selection.tab = .gestures
             hosting.view.layoutSubtreeIfNeeded()
+            window.close()
         }
 
         RunLoop.main.run(until: .now)
@@ -102,14 +105,15 @@ struct SettingsViewTests {
         #expect(bundledProfilesCalls == 1)
 
         selection.tab = .gestures
-        hosting.view.layoutSubtreeIfNeeded()
+        // SwiftUI applies the selection change in a later run-loop turn on some systems (macOS 15).
+        settle(hosting.view) { bundledProfilesCalls >= 2 }
         #expect(bundledProfilesCalls == 2)
 
         // Returning to already-visited tabs must not re-evaluate SettingsPaneHost.body.
         selection.tab = .apps
-        hosting.view.layoutSubtreeIfNeeded()
+        settle(hosting.view, until: { false }, timeout: Self.quietPeriod)
         selection.tab = .gestures
-        hosting.view.layoutSubtreeIfNeeded()
+        settle(hosting.view, until: { false }, timeout: Self.quietPeriod)
         #expect(bundledProfilesCalls == 2)
     }
 
@@ -122,21 +126,57 @@ struct SettingsViewTests {
         hosting.view.layoutSubtreeIfNeeded()
 
         let initialHosts = descendantViews(of: hosting.view).filter {
-            String(describing: type(of: $0)).contains("NSHostingView")
+            $0.identifier == SettingsView.paneIdentifier
         }
         #expect(initialHosts.count == 1)
         #expect(initialHosts.allSatisfy { !$0.isHidden })
 
         selection.tab = .permissions
-        hosting.view.layoutSubtreeIfNeeded()
-        RunLoop.main.run(until: .now)
+        // The second pane is mounted in a later run-loop turn on some systems (macOS 15).
+        settle(hosting.view) { hostViewCount(in: hosting.view) == 2 }
 
         let hostsAfterSwitch = descendantViews(of: hosting.view).filter {
-            String(describing: type(of: $0)).contains("NSHostingView")
+            $0.identifier == SettingsView.paneIdentifier
         }
         #expect(hostsAfterSwitch.count == 2)
         #expect(hostsAfterSwitch.filter(\.isHidden).count == 1)
         #expect(hostsAfterSwitch.filter { !$0.isHidden }.count == 1)
+    }
+
+    @Test("the detail width is the window width minus the sidebar")
+    func detailWidthLeavesRoomBesideSidebar() {
+        // Pinned to the layout budget: the apps pane and the grid are sized for this width.
+        #expect(SettingsView.detailWidth == 760)
+    }
+
+    /// Longest wait for a SwiftUI update to reach the AppKit hierarchy.
+    private static let settleTimeout: TimeInterval = 5
+    /// How long a "nothing may happen" check lets the run loop turn before it asserts.
+    private static let quietPeriod: TimeInterval = 0.2
+
+    /// Lets the main run loop turn and re-lays out `view` until `condition` holds or `timeout` passes.
+    /// Returns immediately once the condition holds, so a system that updates synchronously pays nothing.
+    private func settle(
+        _ view: NSView,
+        until condition: () -> Bool,
+        timeout: TimeInterval = SettingsViewTests.settleTimeout
+    ) {
+        let deadline = Date(timeIntervalSinceNow: timeout)
+        view.layoutSubtreeIfNeeded()
+        while !condition(), Date() < deadline {
+            RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.01))
+            view.layoutSubtreeIfNeeded()
+        }
+    }
+
+    private func settle(_ view: NSView, _ condition: () -> Bool) {
+        settle(view, until: condition)
+    }
+
+    private func hostViewCount(in root: NSView) -> Int {
+        descendantViews(of: root).filter {
+            $0.identifier == SettingsView.paneIdentifier
+        }.count
     }
 
     private func descendantViews(of root: NSView) -> [NSView] {

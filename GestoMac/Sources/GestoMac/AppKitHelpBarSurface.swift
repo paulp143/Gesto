@@ -2,6 +2,7 @@ import AppKit
 
 /// AppKit side of the help bar (issue #28): one click-through overlay panel with up to
 /// `HelpBarController.maximumEntries` labels. Created on the first show, then only ordered out.
+/// Background material follows `material` (issues #38, #39).
 @MainActor
 final class AppKitHelpBarSurface: HelpBarSurface {
     static let fontSize: CGFloat = 15
@@ -14,6 +15,16 @@ final class AppKitHelpBarSurface: HelpBarSurface {
 
     private(set) var panel: OverlayPanel?
     private(set) var entryLabels: [NSTextField] = []
+    /// Material of the current background, `nil` before the first show. Tests read it.
+    private(set) var appliedMaterial: OverlayMaterial?
+    /// Holds the labels; moved between backgrounds when the material changes.
+    private(set) var contentContainer: NSView?
+    private let material: @MainActor () -> OverlayMaterial
+
+    /// `material` is read on every show; the background is only rebuilt when it changed (issue #39).
+    init(material: @escaping @MainActor () -> OverlayMaterial = { .visualEffect }) {
+        self.material = material
+    }
 
     func show(_ lines: [String]) {
         let screens = NSScreen.screens
@@ -24,6 +35,7 @@ final class AppKitHelpBarSurface: HelpBarSurface {
         ) else { return }
 
         let panel = self.panel ?? makePanel()
+        applyMaterial(to: panel)
 
         let visibleLines = lines.prefix(entryLabels.count)
         for i in entryLabels.indices {
@@ -79,12 +91,7 @@ final class AppKitHelpBarSurface: HelpBarSurface {
 
     private func makePanel() -> OverlayPanel {
         let panel = OverlayPanel.make(contentRect: .zero)
-        let effect = NSVisualEffectView()
-        effect.material = .hudWindow
-        effect.blendingMode = .behindWindow
-        effect.state = .active
-        effect.maskImage = OverlayPanel.roundedMaskImage(cornerRadius: Self.cornerRadius)
-        effect.autoresizingMask = [.width, .height]
+        let container = NSView()
 
         var labels: [NSTextField] = []
         for _ in 0..<HelpBarController.maximumEntries {
@@ -94,13 +101,27 @@ final class AppKitHelpBarSurface: HelpBarSurface {
             label.lineBreakMode = .byTruncatingTail
             label.setAccessibilityElement(false)
             label.isHidden = true
-            effect.addSubview(label)
+            container.addSubview(label)
             labels.append(label)
         }
 
-        panel.contentView = effect
+        self.contentContainer = container
         self.panel = panel
         self.entryLabels = labels
         return panel
+    }
+
+    /// Swaps the panel background when the material changed since the last show. No-op otherwise.
+    private func applyMaterial(to panel: OverlayPanel) {
+        let wanted = material()
+        guard wanted != appliedMaterial, let container = contentContainer else { return }
+        OverlayBackground.detach(container, from: panel.contentView)
+        panel.contentView = OverlayBackground.make(
+            wanted,
+            embedding: container,
+            cornerRadius: Self.cornerRadius,
+            visualEffectMask: { OverlayPanel.roundedMaskImage(cornerRadius: Self.cornerRadius) }
+        )
+        appliedMaterial = wanted
     }
 }

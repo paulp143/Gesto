@@ -89,12 +89,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return self.settingsModel.settings.tutorialBasicExercises(defaults: self.actionMap)
         }
     )
+    /// Material of the help bar and the app menu (issues #38, #39). Read on every show, never per event.
+    private var overlayMaterial: OverlayMaterial {
+        OverlayMaterial.resolve(
+            enabled: settingsModel.settings.liquidGlassEnabled,
+            isSupported: OverlayMaterial.isLiquidGlassSupported
+        )
+    }
     /// App menu panel. Its window is created when the menu opens for the first time.
-    private lazy var menuPanel = AppMenuPanelController(surface: AppKitAppMenuPanelSurface(icons: launcherIcons))
+    private lazy var menuPanel = AppMenuPanelController(
+        surface: AppKitAppMenuPanelSurface(
+            icons: launcherIcons,
+            material: { [weak self] in self?.overlayMaterial ?? .visualEffect }
+        )
+    )
     /// Help bar at the bottom of the screen (issue #28). Its window is created on the first show;
     /// while hidden it has no timer and no event tap.
     private lazy var helpBar = HelpBarController(
-        surface: AppKitHelpBarSurface(),
+        surface: AppKitHelpBarSurface(material: { [weak self] in self?.overlayMaterial ?? .visualEffect }),
         timer: TaskOneShotTimer(),
         mouseDownMonitor: SystemMouseDownMonitor()
     )
@@ -274,10 +286,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         // A menu-bar-only app gets no Dock icon, app switcher entry or focus for its windows.
         // While the settings or the tutorial window is open Gesto therefore behaves like a normal app.
-        settingsWindow.onWindowPresenceChange = { [weak self] _ in
+        settingsWindow.onWindowPresenceChange = { [weak self] isOpen in
             self?.updateRegularAppPresence()
             // A recording that waits for its stroke ends with the window.
-            self?.gestureCapture.cancelCapture(owner: .settings)
+            self?.gestureCapture.settingsWindowPresenceChanged(isOpen: isOpen)
         }
         tutorial.onWindowPresenceChange = { [weak self] _ in
             self?.updateRegularAppPresence()

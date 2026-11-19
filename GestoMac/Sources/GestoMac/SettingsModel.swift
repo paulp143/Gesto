@@ -42,6 +42,23 @@ final class SettingsModel {
         set { store.update { $0.showsHelpBarOnActivation = newValue } }
     }
 
+    /// Binding target for "Liquid Glass verwenden" (issue #38). Writing persists; the help bar and the
+    /// app menu read the value on their next show.
+    var liquidGlassEnabled: Bool {
+        get { settings.liquidGlassEnabled }
+        set { store.update { $0.liquidGlassEnabled = newValue } }
+    }
+
+    /// `true` if the setting differs from its default (issue #95). Reads the observed mirror.
+    func isModified(_ setting: ResettableSetting) -> Bool {
+        setting.isModified(in: settings)
+    }
+
+    /// Resets one setting to its default through the store (issue #95).
+    func reset(_ setting: ResettableSetting) {
+        store.update { setting.reset(in: &$0) }
+    }
+
     /// Whether `action` may fire (issue #53). Reads the mirror, so SwiftUI tracks it.
     func isActionEnabled(_ action: GestureAction) -> Bool {
         settings.isActionEnabled(action)

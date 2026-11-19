@@ -55,8 +55,8 @@ struct AppMenuSettingsPane: View {
     @State private var model: AppMenuSettingsModel
 
     static let intro = "Das App-Menü öffnet sich mit der Geste ↓ am Mauszeiger. Klicke eine App an, um sie zu starten."
-    static let unboundIntro = "Dem App-Menü ist keine Geste zugeordnet. Lege sie im Tab „Gesten“ fest."
-    static let disabledHint = "„App-Menü öffnen“ ist im Tab „Gesten“ ausgeschaltet. Das Menü öffnet sich erst wieder, wenn der Schalter an ist."
+    static let unboundIntro = "Dem App-Menü ist keine Geste zugeordnet. Lege sie unter „Gesten“ fest."
+    static let disabledHint = "„App-Menü öffnen“ ist unter „Gesten“ deaktiviert. Das Menü öffnet sich erst wieder, wenn die Aktion dort wieder gewählt ist."
     static let emptySlot = "Leer"
     static let notFound = "nicht gefunden"
     static let chooseButton = "Auswählen…"
@@ -116,6 +116,8 @@ struct AppMenuSettingsPane: View {
                         .font(.callout)
                         .foregroundStyle(.secondary)
                 }
+            } header: {
+                SettingsSectionHeader(title: SettingsTab.appMenu.title, systemImage: SettingsTab.appMenu.systemImage)
             }
             Section {
                 ForEach(MenuDirection.allCases, id: \.self) { direction in
