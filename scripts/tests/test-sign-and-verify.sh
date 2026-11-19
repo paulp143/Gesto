@@ -1,5 +1,6 @@
 #!/bin/bash
 # Tests for scripts/release/sign.sh and scripts/release/verify-signature.sh (issues #129, #130).
+# shellcheck source=lib.sh
 source "$(dirname "$0")/lib.sh"
 
 sign="$scripts_dir/release/sign.sh"

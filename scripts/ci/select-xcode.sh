@@ -4,6 +4,6 @@
 # macOS 26 SDK even when the tests run on macOS 15.
 set -euo pipefail
 
-xcode=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1 || true)
+xcode=$(find /Applications -maxdepth 1 -name 'Xcode_26*.app' | sort -V | tail -1 || true)
 if [ -n "$xcode" ]; then sudo xcode-select -s "$xcode"; fi
 xcodebuild -version

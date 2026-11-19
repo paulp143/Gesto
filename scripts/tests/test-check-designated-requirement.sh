@@ -1,5 +1,6 @@
 #!/bin/bash
 # Tests for scripts/release/check-designated-requirement.sh (issue #129).
+# shellcheck source=lib.sh
 source "$(dirname "$0")/lib.sh"
 
 check="$scripts_dir/release/check-designated-requirement.sh"
