@@ -13,7 +13,7 @@ final class StrokeRecordingController {
     private(set) var isFull = false
 
     @ObservationIgnored private var tap: MacGestureEventTap?
-    private static let logger = Logger(subsystem: "com.paulp143.gesto", category: "recording")
+    private static let logger = Logger(subsystem: "com.gesto.app", category: "recording")
 
     /// Menu binding target: setting `true` starts, setting `false` stops and exports.
     var isRecordingRequested: Bool {

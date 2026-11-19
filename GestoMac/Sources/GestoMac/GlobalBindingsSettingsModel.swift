@@ -81,7 +81,7 @@ final class GlobalBindingsSettingsModel {
     @ObservationIgnored private let capture: GestureCaptureController
     @ObservationIgnored private let appPicker: any ApplicationPicker
     @ObservationIgnored private var session = 0
-    nonisolated private static let logger = Logger(subsystem: "com.paulp143.gesto", category: "gesture")
+    nonisolated private static let logger = Logger(subsystem: "com.gesto.app", category: "gesture")
 
     init(
         settings: SettingsModel,

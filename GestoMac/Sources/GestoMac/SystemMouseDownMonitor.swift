@@ -64,7 +64,7 @@ private func mouseDownMonitorCallback(
 /// `MouseDownMonitor` on a session event tap that exists only while started (issue #28).
 @MainActor
 final class SystemMouseDownMonitor: MouseDownMonitor {
-    private static let logger = Logger(subsystem: "com.paulp143.gesto", category: "helpBar")
+    private static let logger = Logger(subsystem: "com.gesto.app", category: "helpBar")
 
     private let driver: MouseDownTapDriver
     private var tap: AnyObject?

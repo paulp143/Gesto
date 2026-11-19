@@ -5,9 +5,13 @@ import os
 /// Owns the system-wide gesture input for the app's lifetime.
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    nonisolated private static let logger = Logger(subsystem: "com.paulp143.gesto", category: "gesture")
-    private static let profileLogger = Logger(subsystem: "com.paulp143.gesto", category: "profile")
-    private static let menuLogger = Logger(subsystem: "com.paulp143.gesto", category: "menu")
+    nonisolated private static let logger = Logger(subsystem: "com.gesto.app", category: "gesture")
+    private static let profileLogger = Logger(subsystem: "com.gesto.app", category: "profile")
+    private static let menuLogger = Logger(subsystem: "com.gesto.app", category: "menu")
+
+    /// Copies settings from the old bundle identifier once (issue #125). Declared first: property
+    /// initializers run in order, so this finishes before the settings below are read.
+    private let legacyDefaultsMigration: Void = { LegacyDefaultsMigration.run() }()
 
     /// Observed by the menu. Created with the delegate so it exists before the scene renders.
     let statusModel = GestureStatusModel()

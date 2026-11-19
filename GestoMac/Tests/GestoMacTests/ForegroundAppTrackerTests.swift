@@ -4,13 +4,13 @@ import Testing
 @MainActor
 @Suite("Foreground app tracker")
 struct ForegroundAppTrackerTests {
-    private let own = "com.paulp143.gesto"
+    private let own = "com.gesto.app"
 
     private func makeTracker(
         initial: String?,
         resolve: @escaping @MainActor (String) -> pid_t? = { _ in 42 }
     ) -> ForegroundAppTracker {
-        ForegroundAppTracker(ownBundleIdentifier: "com.paulp143.gesto", initialBundleIdentifier: initial, processIdentifier: resolve)
+        ForegroundAppTracker(ownBundleIdentifier: "com.gesto.app", initialBundleIdentifier: initial, processIdentifier: resolve)
     }
 
     @Test("an initial foreign app sets both properties")
@@ -30,8 +30,8 @@ struct ForegroundAppTrackerTests {
     @Test("Gesto's own activation keeps the last foreign app, case-insensitively")
     func ownActivationKeepsLastForeign() {
         let tracker = makeTracker(initial: "com.apple.Safari")
-        tracker.recordActivation(bundleIdentifier: "COM.PAULP143.GESTO")
-        #expect(tracker.frontmostBundleIdentifier == "COM.PAULP143.GESTO")
+        tracker.recordActivation(bundleIdentifier: "COM.GESTO.APP")
+        #expect(tracker.frontmostBundleIdentifier == "COM.GESTO.APP")
         #expect(tracker.lastForeignBundleIdentifier == "com.apple.Safari")
     }
 
