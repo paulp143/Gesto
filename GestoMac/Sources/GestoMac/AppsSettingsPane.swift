@@ -265,22 +265,21 @@ struct AppsSettingsPane: View {
                             .foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Menu(AppProfilesSettingsModel.chooseActionButton) {
-                        ForEach(model.choiceGroups) { group in
-                            Section(group.title) {
-                                ForEach(group.choices) { choice in
-                                    Button(choice.title) {
-                                        model.choosePendingAction(choice.reference)
-                                    }
-                                }
-                            }
+                    ActionPickerButton(
+                        title: AppProfilesSettingsModel.chooseActionButton,
+                        sections: {
+                            ActionPickerLayout.sections(groups: model.choiceGroups, selection: nil)
+                        },
+                        footerActions: [
+                            ActionPickerFooterAction(title: GlobalBindingsSettingsModel.activateAppMenuTitle) {
+                                model.pickAppForPendingGesture()
+                            },
+                        ],
+                        onSelect: { item in
+                            if case .action(let reference) = item { model.choosePendingAction(reference) }
                         }
-                        Divider()
-                        Button(GlobalBindingsSettingsModel.activateAppMenuTitle) {
-                            model.pickAppForPendingGesture()
-                        }
-                    }
-                    .fixedSize()
+                    )
+                    .frame(maxWidth: 220)
                     Button(AppProfilesSettingsModel.discardButton) {
                         model.discardPendingGesture()
                     }

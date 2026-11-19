@@ -170,4 +170,13 @@ struct AppMenuSettingsPaneTests {
         #expect(AppMenuSettingsPane.chooseAccessibilityLabel(.up) == "Oben: App auswählen")
         #expect(AppMenuSettingsPane.clearAccessibilityLabel(.downLeft) == "Unten links: App entfernen")
     }
+
+    @Test("hints point to Gesten without the switch wording (issue #95)")
+    func hintsPointToGestenWithoutSwitch() {
+        for text in [AppMenuSettingsPane.unboundIntro, AppMenuSettingsPane.disabledHint] {
+            #expect(text.contains("unter „Gesten“"))
+            #expect(!text.contains("im Tab"))
+            #expect(!text.contains("Schalter"))
+        }
+    }
 }

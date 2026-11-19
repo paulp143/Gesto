@@ -1,6 +1,7 @@
 import GestoCore
 import SwiftUI
 
+/// Gesture grid of the "Gesten" tab (issue #95) and the quit confirmation below it (issue #77).
 struct GlobalBindingsSection: View {
     let model: GlobalBindingsSettingsModel
     @Bindable var settings: SettingsModel
@@ -8,44 +9,68 @@ struct GlobalBindingsSection: View {
     @State private var showingResetAllConfirmation = false
 
     var body: some View {
-        let rows = model.rows
-        let quitAnchor = rows.first { $0.reference == .builtIn(.quitApp) }?.gesture
-        Section {
-            ForEach(rows) { row in
-                BindingRowView(row: row, model: model, settings: settings)
-                // Directly under the row of "App beenden" (issue #77).
-                if row.gesture == quitAnchor {
-                    QuitConfirmationRowView(model: model)
-                }
-            }
-            if quitAnchor == nil {
-                QuitConfirmationRowView(model: model)
-            }
-            NewBindingRowView(model: model)
-        } header: {
-            Text(GlobalBindingsSettingsModel.title)
-        } footer: {
-            VStack(alignment: .leading, spacing: 8) {
-                Text(GlobalBindingsSettingsModel.footer)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                Button(GlobalBindingsSettingsModel.resetAllButton) {
-                    showingResetAllConfirmation = true
-                }
-                .disabled(!model.hasChanges || model.isRecording)
-                .confirmationDialog(
-                    GlobalBindingsSettingsModel.resetAllConfirmTitle,
-                    isPresented: Binding(
-                        get: { isPaneActive && showingResetAllConfirmation },
-                        set: { showingResetAllConfirmation = $0 }
-                    )
+        let cards = model.cards
+        // Built once per render and shared by every card (issue #95 review).
+        let choiceGroups = model.choiceGroups
+        Group {
+            Section {
+                LazyVGrid(
+                    columns: [GridItem(.adaptive(minimum: GlobalBindingCardView.minimumWidth), spacing: 12, alignment: .top)],
+                    alignment: .leading,
+                    spacing: 12
                 ) {
-                    Button(GlobalBindingsSettingsModel.resetAllConfirmButton, role: .destructive) {
-                        model.resetAll()
+                    ForEach(cards) { card in
+                        GlobalBindingCardView(card: card, model: model, choiceGroups: choiceGroups, settings: settings)
                     }
-                } message: {
-                    Text(GlobalBindingsSettingsModel.resetAllConfirmMessage)
+                    NewBindingCardView(model: model, choiceGroups: choiceGroups)
                 }
+            } header: {
+                SettingsSectionHeader(
+                    title: GlobalBindingsSettingsModel.title,
+                    systemImage: GlobalBindingsSettingsModel.gridSectionSymbol
+                )
+            } footer: {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(GlobalBindingsSettingsModel.footer)
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                    if model.isRecording, model.hint == nil {
+                        Text(GlobalBindingsSettingsModel.recordingHint)
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                    }
+                    if let hint = model.hint {
+                        Text(hint.text)
+                            .font(.callout)
+                            .foregroundStyle(hint.isError ? .red : .secondary)
+                    }
+                    Button(GlobalBindingsSettingsModel.resetAllButton) {
+                        showingResetAllConfirmation = true
+                    }
+                    .disabled(!model.hasChanges || model.isRecording)
+                    .confirmationDialog(
+                        GlobalBindingsSettingsModel.resetAllConfirmTitle,
+                        isPresented: Binding(
+                            get: { isPaneActive && showingResetAllConfirmation },
+                            set: { showingResetAllConfirmation = $0 }
+                        )
+                    ) {
+                        Button(GlobalBindingsSettingsModel.resetAllConfirmButton, role: .destructive) {
+                            model.resetAll()
+                        }
+                    } message: {
+                        Text(GlobalBindingsSettingsModel.resetAllConfirmMessage)
+                    }
+                }
+            }
+
+            Section {
+                QuitConfirmationRowView(model: model)
+            } header: {
+                SettingsSectionHeader(
+                    title: GlobalBindingsSettingsModel.quitConfirmationTitle,
+                    systemImage: GlobalBindingsSettingsModel.quitConfirmationSectionSymbol
+                )
             }
         }
         .bindingDuplicateConfirmation(model: model, userShortcuts: settings.userShortcuts, isActive: isPaneActive)
@@ -108,68 +133,5 @@ private struct QuitConfirmationRowView: View {
             }
         }
         .accessibilityElement(children: .contain)
-    }
-}
-
-private struct NewBindingRowView: View {
-    @Bindable var model: GlobalBindingsSettingsModel
-
-    private var isRecordingNewBinding: Bool { model.recordingTarget == .newBinding }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 10) {
-                Text(GlobalBindingsSettingsModel.addLabel)
-
-                Menu(model.newBindingTitle) {
-                    Picker(selection: $model.newBindingAction) {
-                        ForEach(model.choiceGroups) { group in
-                            Section(group.title) {
-                                ForEach(group.choices) { choice in
-                                    Text(choice.title).tag(choice.reference)
-                                }
-                            }
-                        }
-                        if case .activateApp = model.newBindingAction {
-                            Text(model.newBindingTitle).tag(model.newBindingAction)
-                        }
-                    } label: {
-                        EmptyView()
-                    }
-                    .pickerStyle(.inline)
-                    .labelsHidden()
-                    Divider()
-                    Button(GlobalBindingsSettingsModel.activateAppMenuTitle) {
-                        model.pickAppForNewBinding()
-                    }
-                }
-                .fixedSize()
-                .disabled(model.isRecording)
-
-                Spacer()
-
-                if isRecordingNewBinding {
-                    Button(GlobalBindingsSettingsModel.cancelButton) {
-                        model.toggleRecording()
-                    }
-                    .keyboardShortcut(.cancelAction)
-                } else {
-                    Button(GlobalBindingsSettingsModel.recordButton) {
-                        model.toggleRecording()
-                    }
-                    .disabled(model.isRecording && !isRecordingNewBinding)
-                }
-            }
-
-            if isRecordingNewBinding {
-                Text(GlobalBindingsSettingsModel.recordingHint)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            } else if let hint = model.hint, hint.target == .newBinding {
-                Text(hint.text)
-                    .font(.caption)
-                    .foregroundStyle(hint.isError ? .red : .secondary)
-            }
-        }
     }
 }

@@ -79,6 +79,11 @@ public struct GestoSettings: Codable, Sendable, Equatable {
     /// `disableApp(_:reservedBundleIdentifiers:)` and `enableApp(bundleIdentifier:)`.
     public internal(set) var disabledApps: [LauncherApp]
 
+    /// `true`: the help bar and the app menu use Liquid Glass where the system supports it (issues #38, #39).
+    /// `false`: they keep the classic blurred background. Default: `true`. A missing, `null` or
+    /// non-boolean value takes the default. Has no effect on systems without Liquid Glass.
+    public var liquidGlassEnabled: Bool
+
     public init(
         gesturesEnabled: Bool = true,
         disabledActions: Set<GestureAction> = [],
@@ -90,7 +95,8 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         appProfiles: [StoredAppProfile] = [],
         quitConfirmation: QuitConfirmation = .default,
         disabledSites: Set<String> = [],
-        disabledApps: [LauncherApp] = []
+        disabledApps: [LauncherApp] = [],
+        liquidGlassEnabled: Bool = true
     ) {
         self.gesturesEnabled = gesturesEnabled
         self.disabledActions = disabledActions
@@ -103,6 +109,7 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         self.quitConfirmation = quitConfirmation
         self.disabledSites = Self.normalizedSites(disabledSites)
         self.disabledApps = Self.uniqueApps(disabledApps)
+        self.liquidGlassEnabled = liquidGlassEnabled
     }
 
     /// Normalizes every entry and drops the invalid ones.
@@ -191,6 +198,7 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         case disabledActions
         case disabledSites
         case disabledApps
+        case liquidGlassEnabled
         case launcherApps
         case systemFunctionGestures
         case helpBarDurationSeconds
@@ -271,6 +279,9 @@ public struct GestoSettings: Codable, Sendable, Equatable {
             disabledApps = defaults.disabledApps
         }
 
+        liquidGlassEnabled = (try? container.decodeIfPresent(Bool.self, forKey: .liquidGlassEnabled))
+            ?? defaults.liquidGlassEnabled
+
         // Legacy field (issue #25), folded into `globalBindingOverrides` on decode and never written again (issue #72).
         if let entries = try? container.decodeIfPresent([String: LossyGesture].self, forKey: .systemFunctionGestures) {
             var legacy: [SystemFunction: Gesture] = [:]
@@ -300,6 +311,7 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         try container.encode(disabledSites.sorted(), forKey: .disabledSites)
         // Stored order, because the user sees the list in the order it was added.
         try container.encode(disabledApps, forKey: .disabledApps)
+        try container.encode(liquidGlassEnabled, forKey: .liquidGlassEnabled)
         try container.encode(helpBarDurationSeconds, forKey: .helpBarDurationSeconds)
         try container.encode(showsHelpBarOnActivation, forKey: .showsHelpBarOnActivation)
         var apps: [String: LauncherApp] = [:]
