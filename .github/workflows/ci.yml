@@ -121,5 +121,6 @@ jobs:
       - uses: actions/checkout@v4
 
       # shellcheck is preinstalled on ubuntu-latest; nothing is added to the repo.
+      # -P SCRIPTDIR resolves "source=lib.sh" directives relative to the sourcing script.
       - name: Run shellcheck
-        run: shellcheck -x --shell=bash scripts/*/*.sh
+        run: shellcheck -x -P SCRIPTDIR --shell=bash scripts/*/*.sh
