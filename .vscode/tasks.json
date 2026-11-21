@@ -39,22 +39,6 @@
       "options": { "cwd": "${workspaceFolder}/GestoMac" },
       "group": "test",
       "problemMatcher": "$gcc"
-    },
-    {
-      "label": "GestoMac: release build (unsigned, universal)",
-      "type": "shell",
-      "command": "scripts/release/build-app.sh --version 0.0.0 --build 0",
-      "options": { "cwd": "${workspaceFolder}" },
-      "group": "build",
-      "problemMatcher": "$gcc"
-    },
-    {
-      "label": "Scripts: test",
-      "type": "shell",
-      "command": "scripts/tests/run-all.sh",
-      "options": { "cwd": "${workspaceFolder}" },
-      "group": "test",
-      "problemMatcher": []
     }
   ]
 }
