@@ -81,9 +81,3 @@ Mouse_recordings/
 Gestura-settings.json
 gesten-auswahl.md
 gesten-standard-vorschlag.md
-
-# Local planning notes (issue #126). Older versions stay in the history.
-tasks/
-
-# Exported signing certificates never go into the repo (docs/signing.md, issue #129)
-*.p12
