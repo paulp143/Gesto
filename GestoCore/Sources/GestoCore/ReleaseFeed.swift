@@ -28,11 +28,19 @@ public enum ReleaseFeed {
     /// Responses larger than this are rejected before decoding.
     public static let maximumResponseBytes = 1_048_576
 
+    /// Responses nested deeper than this are rejected before decoding. GitHub's release objects nest a few
+    /// levels; the JSON parsers recurse per level and overflow the stack on hostile input within 1 MiB.
+    public static let maximumNestingDepth = 64
+
+    /// "owner/name" of the GitHub repository. The one place the release page URL and the API endpoint of the
+    /// transport are derived from, so a rename cannot leave them out of sync.
+    public static let repositorySlug = "paulp143/Gesto"
+
     /// Release page for a version of this repository (`https://github.com/paulp143/Gesto/releases/tag/vX.Y.Z`).
     /// Release tags always carry the `v` prefix: `scripts/release/version.sh` accepts nothing else.
     /// `nil` only if the URL cannot be built, which cannot happen for a parsed version.
     public static func pageURL(for version: ReleaseVersion) -> URL? {
-        URL(string: "https://github.com/paulp143/Gesto/releases/tag/v\(version)")
+        URL(string: "https://github.com/\(repositorySlug)/releases/tag/v\(version)")
     }
 
     /// Accepts one release object (`/releases/latest`) or an array (`/releases`). Never throws.
@@ -40,7 +48,7 @@ public enum ReleaseFeed {
     /// wrong type, drops the entry. Unknown fields, including `html_url`, are ignored. The newest version
     /// wins; on a tie the first entry wins. The page URL is built from the version, see `pageURL(for:)`.
     public static func parse(_ data: Data) -> ReleaseFeedParseResult {
-        guard data.count <= maximumResponseBytes else { return .invalid }
+        guard data.count <= maximumResponseBytes, nestingDepth(of: data) <= maximumNestingDepth else { return .invalid }
         guard let top = try? JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed]) else {
             return .invalid
         }
@@ -60,6 +68,42 @@ public enum ReleaseFeed {
             next.version > best.version ? next : best
         }
         return .release(newest)
+    }
+}
+
+extension ReleaseFeed {
+    /// Deepest nesting of `[` and `{` outside strings, found in one linear pass without recursion. Does not
+    /// validate the JSON; it only has to be an upper bound for what the parsers will recurse into.
+    static func nestingDepth(of data: Data) -> Int {
+        var depth = 0
+        var deepest = 0
+        var inString = false
+        var escaped = false
+        for byte in data {
+            if inString {
+                if escaped {
+                    escaped = false
+                } else if byte == UInt8(ascii: "\\") {
+                    escaped = true
+                } else if byte == UInt8(ascii: "\"") {
+                    inString = false
+                }
+                continue
+            }
+            switch byte {
+            case UInt8(ascii: "\""):
+                inString = true
+            case UInt8(ascii: "["), UInt8(ascii: "{"):
+                depth += 1
+                deepest = max(deepest, depth)
+                if deepest > maximumNestingDepth { return deepest }
+            case UInt8(ascii: "]"), UInt8(ascii: "}"):
+                depth = max(0, depth - 1)
+            default:
+                break
+            }
+        }
+        return deepest
     }
 }
 

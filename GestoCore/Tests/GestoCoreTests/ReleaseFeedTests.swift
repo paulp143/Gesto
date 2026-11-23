@@ -140,4 +140,55 @@ struct ReleaseFeedTests {
         #expect(ReleaseFeed.parse(Data(json.utf8)) == (try release("0.2.0")))
     }
 
+    @Test func repositorySlugDecidesThePageURL() throws {
+        let version = try #require(ReleaseVersion("1.2.3"))
+        let page = try #require(ReleaseFeed.pageURL(for: version))
+        #expect(page.absoluteString == "https://github.com/\(ReleaseFeed.repositorySlug)/releases/tag/v1.2.3")
+    }
+
+    @Test func bodyOfExactlyTheMaximumSizeIsStillParsed() throws {
+        let json = #"{"tag_name":"v1.0.0"}"#
+        let padding = String(repeating: " ", count: ReleaseFeed.maximumResponseBytes - json.utf8.count)
+        let data = Data((json + padding).utf8)
+        #expect(data.count == ReleaseFeed.maximumResponseBytes)
+        #expect(ReleaseFeed.parse(data) == (try release("1.0.0")))
+    }
+
+    @Test("a tag_name of the wrong type or with stray characters drops the entry", arguments: [
+        #"{"tag_name":1}"#,
+        #"{"tag_name":null}"#,
+        #"{"tag_name":["v1.0.0"]}"#,
+        #"{"tag_name":" v1.0.0"}"#,
+        #"{"tag_name":"v1.0.0 "}"#,
+    ])
+    func wrongTypedOrPaddedTagDropsEntry(_ json: String) {
+        #expect(ReleaseFeed.parse(Data(json.utf8)) == .noEligibleRelease)
+    }
+
+    @Test func arrayOfOnlyDraftsAndPrereleasesHasNoEligibleRelease() {
+        let json = #"[{"tag_name":"v1.0.0","draft":true},{"tag_name":"v2.0.0","prerelease":true}]"#
+        #expect(ReleaseFeed.parse(Data(json.utf8)) == .noEligibleRelease)
+    }
+
+    @Test("very deep nesting is invalid and does not crash", arguments: ["[", #"{"a":"#])
+    func deepNestingIsInvalid(_ opener: String) {
+        let data = Data(String(repeating: opener, count: 100_000).utf8)
+        #expect(ReleaseFeed.parse(data) == .invalid)
+    }
+
+    @Test func nestingAtTheLimitIsStillParsed() throws {
+        let depth = ReleaseFeed.maximumNestingDepth
+        let json = String(repeating: "[", count: depth - 1) + #"{"tag_name":"v1.0.0"}"# + String(repeating: "]", count: depth - 1)
+        // Nested arrays are not release entries, so nothing is eligible; the point is that it is not rejected.
+        #expect(ReleaseFeed.parse(Data(json.utf8)) == .noEligibleRelease)
+        let tooDeep = String(repeating: "[", count: depth + 1) + String(repeating: "]", count: depth + 1)
+        #expect(ReleaseFeed.parse(Data(tooDeep.utf8)) == .invalid)
+    }
+
+    @Test("brackets inside strings do not count as nesting")
+    func bracketsInStringsAreIgnored() throws {
+        let noise = String(repeating: "[", count: 500) + #"\"\\"# + String(repeating: "{", count: 500)
+        let json = #"{"tag_name":"v1.0.0","note":"\#(noise)"}"#
+        #expect(ReleaseFeed.parse(Data(json.utf8)) == (try release("1.0.0")))
+    }
 }
