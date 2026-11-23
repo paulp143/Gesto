@@ -29,6 +29,7 @@ public enum ReleaseFeed {
     public static let maximumResponseBytes = 1_048_576
 
     /// Release page for a version of this repository (`https://github.com/paulp143/Gesto/releases/tag/vX.Y.Z`).
+    /// Release tags always carry the `v` prefix: `scripts/release/version.sh` accepts nothing else.
     /// `nil` only if the URL cannot be built, which cannot happen for a parsed version.
     public static func pageURL(for version: ReleaseVersion) -> URL? {
         URL(string: "https://github.com/paulp143/Gesto/releases/tag/v\(version)")
