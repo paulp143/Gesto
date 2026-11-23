@@ -415,4 +415,68 @@ struct UpdateCheckControllerTests {
         #expect(UpdateCheckState.finished(.upToDate(version)).availableUpdate == nil)
         #expect(UpdateCheckState.finished(.failed(.network)).availableUpdate == nil)
     }
+
+    @Test("a used-up launch check stays used up after the setting is switched off and on again")
+    func launchCheckStaysUsedUpAfterOffAndOn() async {
+        let transport = FakeReleaseFeedTransport(result: .success(newerRelease()))
+        let controller = UpdateCheckController(currentVersion: current, transport: transport, isEnabled: { true })
+        await controller.checkAtLaunch()
+        #expect(await transport.fetchCount == 1)
+        controller.settingDidChange(isEnabled: false)
+        controller.settingDidChange(isEnabled: true)
+        await controller.checkAtLaunch()
+        #expect(await transport.fetchCount == 1)
+        await controller.checkNow()
+        #expect(await transport.fetchCount == 2)
+    }
+
+    @Test("a result that arrives while the setting is off is dropped even without a settings callback")
+    func successWhileDisabledStaysIdle() async {
+        let transport = SuspendingReleaseFeedTransport()
+        let enabled = Flag(true)
+        let controller = UpdateCheckController(currentVersion: current, transport: transport, isEnabled: { enabled.value })
+        let check = Task { await controller.checkNow() }
+        await waitForFetch(transport)
+        enabled.value = false
+        await transport.resume(request: 1, with: newerRelease())
+        await check.value
+        #expect(controller.state == .idle)
+        #expect(controller.state.availableUpdate == nil)
+    }
+
+    @Test("a cancellation error from the transport, with nobody cancelling, is a network failure")
+    func transportCancellationErrorIsANetworkFailure() async {
+        let transport = FakeReleaseFeedTransport(result: .failure(CancellationError()))
+        let controller = UpdateCheckController(currentVersion: current, transport: transport, isEnabled: { true })
+        await controller.checkNow()
+        #expect(controller.state == .finished(.failed(.network)))
+    }
+
+    @Test("a repeated check hides the earlier update hint while it runs")
+    func repeatedCheckHidesTheHintWhileChecking() async throws {
+        let transport = FakeReleaseFeedTransport(result: .success(newerRelease()))
+        let controller = UpdateCheckController(currentVersion: current, transport: transport, isEnabled: { true })
+        let log = StateLog()
+        controller.onStateChange = { log.states.append($0) }
+        await controller.checkNow()
+        let first = try #require(controller.state.availableUpdate)
+        await controller.checkNow()
+        #expect(log.states == [
+            .checking, .finished(.updateAvailable(first)),
+            .checking, .finished(.updateAvailable(first)),
+        ])
+        #expect(log.states.filter { $0 == .checking }.allSatisfy { $0.availableUpdate == nil })
+    }
+
+    @Test("a repeated check with an unknown running version reports the failure once")
+    func unknownVersionIsReportedOnce() async {
+        let transport = FakeReleaseFeedTransport(result: .success(newerRelease()))
+        let controller = UpdateCheckController(currentVersion: nil, transport: transport, isEnabled: { true })
+        let log = StateLog()
+        controller.onStateChange = { log.states.append($0) }
+        await controller.checkNow()
+        await controller.checkNow()
+        #expect(log.states == [.finished(.failed(.unknownCurrentVersion))])
+        #expect(await transport.fetchCount == 0)
+    }
 }

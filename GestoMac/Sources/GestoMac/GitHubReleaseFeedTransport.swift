@@ -8,8 +8,9 @@ import GestoCore
 struct GitHubReleaseFeedTransport: ReleaseFeedTransport {
     typealias Fetch = @Sendable (URLRequest) async throws -> (Data, URLResponse)
 
-    /// Compile-time constant; the force unwrap cannot fail.
-    static let latestReleaseURL = URL(string: "https://api.github.com/repos/paulp143/Gesto/releases/latest")!
+    /// Built from `ReleaseFeed.repositorySlug`, like the release page URL; the force unwrap cannot fail for
+    /// a slug of the form "owner/name".
+    static let latestReleaseURL = URL(string: "https://api.github.com/repos/\(ReleaseFeed.repositorySlug)/releases/latest")!
     static let requestTimeoutSeconds: TimeInterval = 15
     static let resourceTimeoutSeconds: TimeInterval = 30
 
