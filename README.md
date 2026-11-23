@@ -16,6 +16,8 @@ Website: https://paulp143.github.io/Gesto/
 
 You can also find the download on the website: https://paulp143.github.io/Gesto/
 
+With Homebrew: `brew install --cask paulp143/gesto/gesto`. The [first-launch steps](#first-launch) below still apply.
+
 1. Download the latest `Gesto-X.Y.Z.dmg` and its `Gesto-X.Y.Z.dmg.sha256` from the [releases page](https://github.com/paulp143/Gesto/releases/latest).
 2. Optional: verify the download. Put both files in the same folder and run `shasum -a 256 -c Gesto-X.Y.Z.dmg.sha256` there. It must print `Gesto-X.Y.Z.dmg: OK`.
 3. Open the `.dmg` and drag Gesto into your Applications folder.
