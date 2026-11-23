@@ -19,13 +19,56 @@ System-wide mouse gestures for macOS. Draw a gesture with your mouse and trigger
 
 ## First launch
 
-Gesto is not notarized by Apple, so macOS blocks it the first time you open it. This is expected. To open it anyway:
+<!-- Keep in sync with README.md / docs/index.html; checked by scripts/tests/test-first-launch-guide.sh. One block per line. -->
+<!-- first-launch:start -->
 
-1. Try to open Gesto once. macOS shows a message that it could not verify the app. Close that message.
-2. Open System Settings → Privacy & Security, scroll down to the Security section and click "Open Anyway" next to the message about Gesto.
-3. Confirm with your password or Touch ID and open Gesto again.
+### Verify the download
 
-You do this once. Later starts, and updates signed with the same certificate, open normally.
+Every release includes a checksum file next to the disk image. Put `Gesto-X.Y.Z.dmg` and `Gesto-X.Y.Z.dmg.sha256` in the same folder, run this command there, and check that it prints `Gesto-X.Y.Z.dmg: OK`.
+
+```sh
+shasum -a 256 -c Gesto-X.Y.Z.dmg.sha256
+```
+
+### Install
+
+- Open the `.dmg` file.
+
+- Drag Gesto onto Applications.
+
+- Eject the disk image.
+
+### Allow the first launch
+
+1. Open Gesto from your Applications folder.
+
+2. macOS says it cannot verify Gesto. Click "Done".
+
+3. Open System Settings › Privacy & Security and scroll down to the Security section.
+
+4. Click "Open Anyway" next to the message about Gesto.
+
+5. Confirm with your password or Touch ID, then click "Open Anyway" or "Open" again if asked.
+
+The Open Anyway button only appears for a while after you try to open Gesto. If it is gone, open Gesto again.
+
+### Grant Accessibility access
+
+Gesto needs Accessibility access to see mouse movements and to send keyboard shortcuts to the app you are using. Gesto asks for it when it starts. If you missed the prompt, open System Settings › Privacy & Security › Accessibility and switch Gesto on.
+
+### Why is Gesto not notarized?
+
+Notarization needs a paid Apple Developer account, which this free project does not have. Every release is signed with the same own certificate, so the Accessibility permission stays in place when you update. Details (German): [docs/signing.md](docs/signing.md)
+
+### Advanced: Terminal
+
+Only run this after you have verified the checksum. It removes the quarantine flag and so skips the Gatekeeper check for this app.
+
+```sh
+xattr -d com.apple.quarantine /Applications/Gesto.app
+```
+
+<!-- first-launch:end -->
 
 ## Permissions
 

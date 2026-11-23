@@ -18,6 +18,34 @@
 <main>
 <section id="first-launch">
 <h2>First launch</h2>
+<!-- Keep in sync with README.md / docs/index.html; checked by scripts/tests/test-first-launch-guide.sh. One block per line. -->
+<!-- first-launch:start -->
+<h3>Verify the download</h3>
+<p>Every release includes a checksum file next to the disk image. Put <code>Gesto-X.Y.Z.dmg</code> and <code>Gesto-X.Y.Z.dmg.sha256</code> in the same folder, run this command there, and check that it prints <code>Gesto-X.Y.Z.dmg: OK</code>.</p>
+<pre><code>shasum -a 256 -c Gesto-X.Y.Z.dmg.sha256</code></pre>
+<h3>Install</h3>
+<ul>
+<li>Open the <code>.dmg</code> file.</li>
+<li>Drag Gesto onto Applications.</li>
+<li>Eject the disk image.</li>
+</ul>
+<h3>Allow the first launch</h3>
+<ol>
+<li>Open Gesto from your Applications folder.</li>
+<li>macOS says it cannot verify Gesto. Click &quot;Done&quot;.</li>
+<li>Open System Settings &rsaquo; Privacy &amp; Security and scroll down to the Security section.</li>
+<li>Click &quot;Open Anyway&quot; next to the message about Gesto.</li>
+<li>Confirm with your password or Touch ID, then click &quot;Open Anyway&quot; or &quot;Open&quot; again if asked.</li>
+</ol>
+<p>The Open Anyway button only appears for a while after you try to open Gesto. If it is gone, open Gesto again.</p>
+<h3>Grant Accessibility access</h3>
+<p>Gesto needs Accessibility access to see mouse movements and to send keyboard shortcuts to the app you are using. Gesto asks for it when it starts. If you missed the prompt, open System Settings &rsaquo; Privacy &amp; Security &rsaquo; Accessibility and switch Gesto on.</p>
+<h3>Why is Gesto not notarized?</h3>
+<p>Notarization needs a paid Apple Developer account, which this free project does not have. Every release is signed with the same own certificate, so the Accessibility permission stays in place when you update. Details (German): <a href="https://github.com/paulp143/Gesto/blob/main/docs/signing.md">docs/signing.md</a></p>
+<h3>Advanced: Terminal</h3>
+<p>Only run this after you have verified the checksum. It removes the quarantine flag and so skips the Gatekeeper check for this app.</p>
+<pre><code>xattr -d com.apple.quarantine /Applications/Gesto.app</code></pre>
+<!-- first-launch:end -->
 </section>
 </main>
 <footer>
