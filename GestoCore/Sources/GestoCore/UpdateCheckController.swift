@@ -65,7 +65,8 @@ public final class UpdateCheckController {
     }
 
     private func run() async {
-        guard isEnabled(), state != .checking else { return }
+        // A caller that is already cancelled (for example a closed settings view) starts no request.
+        guard isEnabled(), !Task.isCancelled, state != .checking else { return }
         guard let currentVersion else {
             setState(.finished(.failed(.unknownCurrentVersion)))
             return
@@ -73,6 +74,8 @@ public final class UpdateCheckController {
         generation += 1
         let requestGeneration = generation
         setState(.checking)
+        // A state callback may have switched the setting off meanwhile: then there is no request.
+        guard requestGeneration == generation else { return }
         let transport = self.transport
         let request = Task { try await transport.fetchLatestRelease() }
         inFlight = request

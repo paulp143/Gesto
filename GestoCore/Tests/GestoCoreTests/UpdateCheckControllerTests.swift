@@ -19,11 +19,20 @@ actor FakeReleaseFeedTransport: ReleaseFeedTransport {
 
 /// Waits inside `fetchLatestRelease` until the test resumes a request. Requests are numbered from 1 in
 /// the order they arrive. Cancelling a request records it and ends it with `CancellationError`, like
-/// URLSession does.
+/// URLSession does. With `ignoresCancellation` the request keeps waiting after a cancel and can still
+/// deliver a result later, like a transport that does not honor cancellation.
 actor SuspendingReleaseFeedTransport: ReleaseFeedTransport {
     private(set) var fetchCount = 0
+    /// Cancellations that ended a request.
     private(set) var cancelCount = 0
+    /// Cancellation signals received, whether or not the request honored them.
+    private(set) var cancelSignals = 0
+    private let ignoresCancellation: Bool
     private var continuations: [Int: CheckedContinuation<ReleaseFeedResponse, any Error>] = [:]
+
+    init(ignoresCancellation: Bool = false) {
+        self.ignoresCancellation = ignoresCancellation
+    }
 
     func fetchLatestRelease() async throws -> ReleaseFeedResponse {
         fetchCount += 1
@@ -36,7 +45,8 @@ actor SuspendingReleaseFeedTransport: ReleaseFeedTransport {
     }
 
     private func cancel(request id: Int) {
-        guard let continuation = continuations.removeValue(forKey: id) else { return }
+        cancelSignals += 1
+        guard !ignoresCancellation, let continuation = continuations.removeValue(forKey: id) else { return }
         cancelCount += 1
         continuation.resume(throwing: CancellationError())
     }
@@ -85,10 +95,10 @@ struct UpdateCheckControllerTests {
         Issue.record("the transport was asked fewer than \(count) times")
     }
 
-    /// Waits until the transport has seen `count` cancellations.
+    /// Waits until the transport has received `count` cancellation signals.
     private func waitForCancel(_ transport: SuspendingReleaseFeedTransport, count: Int = 1) async {
         for _ in 0..<1000 {
-            if await transport.cancelCount >= count { return }
+            if await transport.cancelSignals >= count { return }
             await Task.yield()
         }
         Issue.record("the transport saw fewer than \(count) cancellations")
@@ -209,6 +219,110 @@ struct UpdateCheckControllerTests {
         #expect(controller.state.availableUpdate?.version == ReleaseVersion(major: 0, minor: 4, patch: 0))
         #expect(await transport.fetchCount == 2)
         #expect(await transport.cancelCount == 1)
+    }
+
+    @Test("a cancelled run that ends while the newer request is pending leaves the state alone")
+    func supersededRunDoesNotTouchTheState() async {
+        let transport = SuspendingReleaseFeedTransport()
+        let enabled = Flag(true)
+        let controller = UpdateCheckController(currentVersion: current, transport: transport, isEnabled: { enabled.value })
+        let log = StateLog()
+        controller.onStateChange = { log.states.append($0) }
+        let first = Task { await controller.checkNow() }
+        await waitForFetch(transport)
+        enabled.value = false
+        controller.settingDidChange(isEnabled: false)
+        enabled.value = true
+        controller.settingDidChange(isEnabled: true)
+        let second = Task { await controller.checkNow() }
+        await waitForFetch(transport, count: 2)
+        await waitForCancel(transport)
+        await first.value
+        // The first run has ended; the second request is still pending.
+        #expect(controller.state == .checking)
+        await transport.resume(request: 2, with: newerRelease(tag: "v0.4.0"))
+        await second.value
+        #expect(controller.state.availableUpdate?.version == ReleaseVersion(major: 0, minor: 4, patch: 0))
+        #expect(!log.states.contains { if case .finished(.failed) = $0 { return true } else { return false } })
+    }
+
+    @Test("a stale success from a transport that ignores cancellation does not replace the state")
+    func staleSuccessDoesNotReplaceTheState() async {
+        let transport = SuspendingReleaseFeedTransport(ignoresCancellation: true)
+        let enabled = Flag(true)
+        let controller = UpdateCheckController(currentVersion: current, transport: transport, isEnabled: { enabled.value })
+        let first = Task { await controller.checkNow() }
+        await waitForFetch(transport)
+        enabled.value = false
+        controller.settingDidChange(isEnabled: false)
+        enabled.value = true
+        controller.settingDidChange(isEnabled: true)
+        let second = Task { await controller.checkNow() }
+        await waitForFetch(transport, count: 2)
+        await transport.resume(request: 1, with: newerRelease(tag: "v0.3.0"))
+        await first.value
+        #expect(controller.state == .checking)
+        await transport.resume(request: 2, with: newerRelease(tag: "v0.4.0"))
+        await second.value
+        #expect(controller.state.availableUpdate?.version == ReleaseVersion(major: 0, minor: 4, patch: 0))
+    }
+
+    @Test("a stale result after off and on again is dropped even without a new check")
+    func staleResultAfterOffThenOnIsDropped() async {
+        let transport = SuspendingReleaseFeedTransport(ignoresCancellation: true)
+        let enabled = Flag(true)
+        let controller = UpdateCheckController(currentVersion: current, transport: transport, isEnabled: { enabled.value })
+        let first = Task { await controller.checkNow() }
+        await waitForFetch(transport)
+        enabled.value = false
+        controller.settingDidChange(isEnabled: false)
+        enabled.value = true
+        controller.settingDidChange(isEnabled: true)
+        await transport.resume(request: 1, with: newerRelease())
+        await first.value
+        #expect(controller.state == .idle)
+        #expect(controller.state.availableUpdate == nil)
+    }
+
+    @Test("a caller that is already cancelled starts no request")
+    func cancelledCallerStartsNoRequest() async {
+        let transport = FakeReleaseFeedTransport(result: .success(newerRelease()))
+        let controller = UpdateCheckController(currentVersion: current, transport: transport, isEnabled: { true })
+        let check = Task { await controller.checkNow() }
+        check.cancel()
+        await check.value
+        #expect(await transport.fetchCount == 0)
+        #expect(controller.state == .idle)
+    }
+
+    @Test("a state callback that switches the setting off prevents the request")
+    func reentrantSwitchOffPreventsTheRequest() async {
+        let transport = FakeReleaseFeedTransport(result: .success(newerRelease()))
+        let enabled = Flag(true)
+        let controller = UpdateCheckController(currentVersion: current, transport: transport, isEnabled: { enabled.value })
+        controller.onStateChange = { [unowned controller] state in
+            if state == .checking {
+                enabled.value = false
+                controller.settingDidChange(isEnabled: false)
+            }
+        }
+        await controller.checkNow()
+        #expect(await transport.fetchCount == 0)
+        #expect(controller.state == .idle)
+    }
+
+    @Test("the launch check is used up even if the setting was off at launch")
+    func launchCheckIsConsumedWhenOff() async {
+        let transport = FakeReleaseFeedTransport(result: .success(newerRelease()))
+        let enabled = Flag(false)
+        let controller = UpdateCheckController(currentVersion: current, transport: transport, isEnabled: { enabled.value })
+        await controller.checkAtLaunch()
+        enabled.value = true
+        controller.settingDidChange(isEnabled: true)
+        await controller.checkAtLaunch()
+        #expect(await transport.fetchCount == 0)
+        await controller.checkNow()
+        #expect(await transport.fetchCount == 1)
     }
 
     @Test("an error that arrives while the setting is off leaves no stale failure")
