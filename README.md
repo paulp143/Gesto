@@ -6,11 +6,15 @@
 
 System-wide mouse gestures for macOS. Draw a gesture with your mouse and trigger an action in any app, without the keyboard.
 
+Website: https://paulp143.github.io/Gesto/
+
 ## Status
 
 > **Status:** Early public release (v0.1.0). Draw gestures with the right mouse button to trigger actions in any app: global core actions, an app menu, a shortcut help bar and app profiles for VS Code, Finder and Brave ship with the app. Expect rough edges; please report problems as [issues](https://github.com/paulp143/Gesto/issues).
 
 ## Download and installation
+
+You can also find the download on the website: https://paulp143.github.io/Gesto/
 
 1. Download the latest `Gesto-X.Y.Z.dmg` and its `Gesto-X.Y.Z.dmg.sha256` from the [releases page](https://github.com/paulp143/Gesto/releases/latest).
 2. Optional: verify the download. Put both files in the same folder and run `shasum -a 256 -c Gesto-X.Y.Z.dmg.sha256` there. It must print `Gesto-X.Y.Z.dmg: OK`.
