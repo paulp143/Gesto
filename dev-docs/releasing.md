@@ -32,3 +32,13 @@ Gesto ist nicht notarisiert, deshalb gilt auch bei Homebrew der Ablauf aus der A
 ## Offizieller Homebrew-Katalog
 
 Der offizielle Katalog `homebrew/cask` verlangt nach Web-Quellen eine Gatekeeper-taugliche, also notarisierte App und setzt das ab 2026-09-01 durch. **Das ist unbestätigt.** Deshalb gibt es vorerst nur den eigenen Tap. Prüfen, bevor eine Aufnahme in den offiziellen Katalog versucht wird.
+
+## Website prüfen
+
+Die Seite liegt in `docs/` und wird über GitHub Pages ausgeliefert. Vor jeder Änderung an `docs/` läuft `scripts/tests/run-all.sh`:
+
+- `test-site.sh` erlaubt in `docs/` nur eine feste Dateiliste, prüft das HTML mit einer Erlaubnisliste (`scripts/tests/site-html-check.py`: Tags, Attribute, Links, genau die erwartete Content-Security-Policy) und sperrt in `site.js` Netzwerk, Speicher, Codeauswertung und das Nachladen von Ressourcen.
+- `test-site-recognizer.sh` und `test-site-tryout.sh` führen `site.js` mit JavaScriptCore (`osascript`, nur macOS) aus. Die Erkennung der Geste ist ein Port von `GestureRecognizer.swift`; die Konstanten und die aufgezeichneten Striche aus `GestoCore/Tests/GestoCoreTests/Fixtures/` werden verglichen.
+- `test-first-launch-guide.sh` hält die Anleitung „First launch“ in README und Website textgleich.
+
+Grenze: Pages setzt keine eigenen Antwort-Header. Die Content-Security-Policy steht deshalb in einem `<meta>`-Tag und kann `frame-ancestors` nicht ausdrücken, die Seite lässt sich also von anderen Seiten einbetten. Auf der Seite gibt es nichts, das einen Zustand ändert; das Risiko beschränkt sich auf eine täuschend ähnliche Einbettung des Download-Knopfs.

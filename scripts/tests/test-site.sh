@@ -49,58 +49,59 @@ for file in "$docs_dir"/*.html "$docs_dir"/*.css "$docs_dir"/*.js; do
         assert_no_match "$file" '\b(localStorage|sessionStorage|indexedDB|document\.cookie)\b' "a storage API"
         assert_no_match "$file" '(^|[^.[:alnum:]_])eval[[:space:]]*\(|new[[:space:]]+Function' "dynamic code evaluation"
         assert_no_match "$file" '\bimport[[:space:]]*\(|^[[:space:]]*import[[:space:]]' "an import"
-        assert_no_match "$file" 'innerHTML|outerHTML|insertAdjacentHTML|document\.write' "HTML injection"
+        assert_no_match "$file" 'innerHTML|outerHTML|insertAdjacentHTML|document\.write|setHTMLUnsafe|DOMParser|createContextualFragment|srcdoc' "HTML injection"
+        assert_no_match "$file" '\b(location|navigator|postMessage|Worker|SharedWorker|WebAssembly|cookieStore|openDatabase|caches)\b' "an API that leaves the page"
+        assert_no_match "$file" 'window\.open|new[[:space:]]+(Image|Audio|Option)|\b(Image|Audio)[[:space:]]*\(' "a way to request a resource"
+        assert_no_match "$file" 'createElement|setAttribute|\.src\b|\.href\b|\bconstructor\b' "dynamic element creation"
+        assert_no_match "$file" '[]A-Za-z0-9_$)][[:space:]]*\[[[:space:]]*["'\'']' "property access by string"
+        assert_no_match "$file" '\b(setTimeout|setInterval)[[:space:]]*\([[:space:]]*["'\'']' "a timer that evaluates a string"
         ;;
     *.html)
         # No inline styles (blocked by the policy anyway) and no inline scripts.
         assert_no_match "$file" '[[:space:]]style=' "an inline style attribute"
-        scripts=$(grep -o '<script[^>]*>' "$file" || true)
-        if [ -n "$scripts" ] && [ "$scripts" != '<script src="site.js" defer>' ]; then
-            fail "$name has a script tag other than the one local script: $scripts"
-        fi
-        assert_no_match "$file" '<script[^>]*>[[:space:]]*[^<[:space:]]' "inline script code"
 
-        # Every src is a relative path inside docs/.
-        while IFS= read -r value; do
-            case "$value" in
-            *:* | /* | "")
-                fail "$name has a src that is not relative: $value"
-                ;;
-            *)
-                [ -f "$docs_dir/$value" ] || fail "$name: src target does not exist: $value"
-                ;;
-            esac
-        done < <(grep -o 'src="[^"]*"' "$file" | sed 's/^src="//; s/"$//')
-
-        # Every href is an anchor, a pinned https link, or an existing relative file.
-        while IFS= read -r value; do
-            case "$value" in
-            https://github.com/paulp143/* | https://www.apache.org/licenses/*) ;;
-            \#*) ;;
-            *:* | /* | "")
-                fail "$name has an href that is not allowed: $value"
-                ;;
-            *)
-                target=${value%%#*}
-                if [ -n "$target" ] && [ ! -f "$docs_dir/$target" ]; then
-                    fail "$name: href target does not exist: $value"
-                fi
-                ;;
-            esac
-        done < <(grep -o 'href="[^"]*"' "$file" | sed 's/^href="//; s/"$//')
         ;;
     esac
 done
 
+# Nothing else may sit in docs/: another page would have no Content-Security-Policy, and an image format
+# such as SVG can carry script.
+unexpected=$(cd "$docs_dir" && find . -type f \
+    ! -name '.nojekyll' ! -name index.html ! -name style.css ! -name site.js ! -name signing.md \
+    ! -path './images/*.png' | sort)
+if [ -n "$unexpected" ]; then
+    fail "docs/ holds files that are not on the list: $(echo "$unexpected" | tr '\n' ' ')"
+fi
+
+# The page itself: every tag, attribute and URL is on an allowlist, the policy is exactly the expected one.
+if ! command -v python3 >/dev/null 2>&1; then
+    fail "python3 is needed to check the HTML of the site"
+else
+    assert_exit 0 python3 -I "$scripts_dir/tests/site-html-check.py" "$docs_dir"
+fi
+
 index="$docs_dir/index.html"
-assert_file_contains "$index" '<meta name="viewport"'
-assert_file_contains "$index" 'http-equiv="Content-Security-Policy"'
-assert_file_contains "$index" "default-src 'none'"
-assert_file_contains "$index" "script-src 'self'"
-assert_no_match "$index" "unsafe-(inline|eval)" "an unsafe Content-Security-Policy source"
-assert_file_contains "$index" 'id="first-launch"'
 assert_file_contains "$index" '<html lang="en">'
-assert_file_contains "$docs_dir/style.css" 'prefers-reduced-motion'
 assert_file_contains "$docs_dir/site.js" 'prefers-reduced-motion'
+
+# The script and the style sheet agree on the ids and classes they share.
+css="$docs_dir/style.css"
+assert_file_contains "$css" '#try-canvas'
+assert_file_contains "$css" 'touch-action: none'
+assert_file_contains "$css" '.gesture-grid li.matched'
+assert_file_contains "$css" '.try-hint.is-ready.is-hidden'
+assert_file_contains "$css" '.try-hint.is-ready'
+assert_file_contains "$css" '.visually-hidden'
+for name in is-hidden is-ready matched; do
+    assert_file_contains "$docs_dir/site.js" "$name"
+done
+
+# Reduced motion switches off every animation and transition of the style sheet.
+reduced=$(awk '/@media \(prefers-reduced-motion: reduce\)/{found=1} found{print}' "$css")
+for needle in '.hero::before' '.hero::after' '.gesture-svg .stroke {' '.gesture-svg .head {' 'animation: none' 'transition: none' 'scroll-behavior: auto'; do
+    if ! printf '%s\n' "$reduced" | grep -F -q -- "$needle"; then
+        fail "the reduced-motion rules of style.css lack '$needle'"
+    fi
+done
 
 finish
