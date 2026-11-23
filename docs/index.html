@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#05070d">
 <title>Gesto – mouse gestures for macOS</title>
@@ -40,12 +41,12 @@
 <ul class="cards">
 <li><h3>Works in every app</h3><p>Global gestures work everywhere. Profiles for VS Code, Finder and Brave add shortcuts for those apps.</p></li>
 <li><h3>Yours to change</h3><p>Change every gesture in the settings and bind your own keyboard shortcuts.</p></li>
-<li><h3>Light and private</h3><p>A small menu-bar app that uses very little memory and processor time. It collects no data and makes no network connections.</p></li>
+<li><h3>Light and private</h3><p>A small menu-bar app that uses very little memory and processor time. It collects no data and makes no network connections in this version.</p></li>
 </ul>
 </section>
 <section id="gestures" class="block">
 <h2>Gestures</h2>
-<p class="lead">Eight gestures are ready to use. Change them any time in the settings.</p>
+<p class="lead">Here are eight of the default gestures. Gesto ships with more, and you can change every one of them in the settings.</p>
 <ul class="gesture-grid">
 <li data-gesture="L"><svg class="gesture-svg" viewBox="0 0 73 42" width="73" height="42" aria-hidden="true" focusable="false"><path class="stroke" pathLength="100" d="M59,21 L25,21"/><polygon class="head" points="14,21 25,28 25,14"/></svg><p class="gesture-keys">←</p><p class="gesture-action">Back</p></li>
 <li data-gesture="R"><svg class="gesture-svg" viewBox="0 0 73 42" width="73" height="42" aria-hidden="true" focusable="false"><path class="stroke" pathLength="100" d="M14,21 L48,21"/><polygon class="head" points="59,21 48,28 48,14"/></svg><p class="gesture-keys">→</p><p class="gesture-action">Forward</p></li>
@@ -62,10 +63,11 @@
 <h2>Try it</h2>
 <p class="lead">Draw a gesture in the box, just like you would with Gesto: hold the right mouse button and drag. On a trackpad, use a two-finger click and drag. Here the left button and a finger on a touch screen work too.</p>
 <div class="playground">
-<canvas id="try-canvas" role="img" aria-label="Drawing area for trying gestures"></canvas>
+<canvas id="try-canvas" role="img" aria-label="Drawing area for trying gestures. It works with a pointer only; the gestures are listed above."></canvas>
 <p id="try-hint" class="try-hint">Press and draw here</p>
 </div>
-<p id="try-result" class="try-result" aria-live="polite"><span class="try-keys"></span><span class="try-action"></span></p>
+<p id="try-result" class="try-result"><span class="try-keys"></span> <span class="try-action"></span></p>
+<p id="try-status" class="visually-hidden" aria-live="polite"></p>
 <noscript><p class="note">The try-out needs JavaScript. It draws only in this page and sends nothing anywhere.</p></noscript>
 </section>
 <section id="download" class="block download">
@@ -109,8 +111,8 @@
 </section>
 <section id="privacy" class="block">
 <h2>Privacy</h2>
-<p>Gesto does not collect or transmit any data, and it has no telemetry. It makes no network connections. Gesture data stays on your Mac. An optional update check, off by default, is planned; until it ships, nothing leaves your Mac.</p>
-<p>This website sets no cookies, loads nothing from other sites and has one small script of its own for the animated background. It is hosted on GitHub Pages, which may log visits like any web server.</p>
+<p>Gesto does not collect or transmit any data, and it has no telemetry. The app makes no network connections in this version. Gesture data stays on your Mac. An optional update check, off by default, is planned; until it ships, nothing leaves your Mac.</p>
+<p>This website sets no cookies, stores nothing in your browser and loads nothing from other sites. One small script of its own draws the animated background and runs the gesture try-out; it stores and sends nothing. GitHub Pages may log visits, and links to GitHub leave this site.</p>
 </section>
 <section id="license" class="block">
 <h2>License</h2>

@@ -88,7 +88,7 @@ To revoke it, remove or switch off Gesto in the same list. Gestures then stop wo
 
 ## Privacy
 
-Gesto does not collect or transmit any data. It makes no network connections. Gesture data stays on your machine, and blocked websites are stored as domain names only, on this Mac. An optional update check (off by default) is planned (#133); until it ships, nothing leaves your Mac.
+Gesto does not collect or transmit any data. The app makes no network connections in this version. Gesture data stays on your machine, and blocked websites are stored as domain names only, on this Mac. An optional update check (off by default) is planned (#133); until it ships, nothing leaves your Mac.
 
 ## Updating
 
