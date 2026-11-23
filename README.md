@@ -371,7 +371,7 @@ Gesto asks once on first launch, shows the path in its menu, and starts gestures
 
 Gesto does not collect or transmit any data. Gesture data stays on your machine. Blocked websites are stored as domain names only, on this Mac.
 
-The only exception is the optional update check. It is off by default (General → Updates → “Nach Updates suchen”). When you turn it on, Gesto sends one HTTPS request to `api.github.com` at launch and when you click “Jetzt prüfen”. GitHub sees your IP address. Gesto sends no cookies and no identifier except the app version in the User-Agent, and it never downloads anything automatically: an available update shows a hint in the settings and the menu bar menu, with a link to the release page. With the setting off, Gesto makes no network access at all.
+The only exception is the optional update check. It is off by default (General → Updates → “Nach Updates suchen”). When you turn it on, Gesto sends one HTTPS request to `api.github.com` at launch and when you click “Jetzt prüfen”. GitHub sees your IP address. Gesto sends no cookies and no account or device identifier, follows no redirects, and apart from the usual HTTP headers it sends only the app version in the User-Agent. It never downloads anything automatically: an available update shows a hint in the settings and the menu bar menu, with a link to the release page of this repository. With the setting off, Gesto makes no network access at all, and turning it off cancels a request that is still running.
 
 ## Contributing
 
