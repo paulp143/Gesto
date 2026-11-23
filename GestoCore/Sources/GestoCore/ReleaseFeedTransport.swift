@@ -1,0 +1,21 @@
+import Foundation // Data only; available on Linux via swift-corelibs-foundation.
+
+/// Raw answer of the release endpoint (issue #133).
+public struct ReleaseFeedResponse: Equatable, Sendable {
+    public let statusCode: Int
+    public let body: Data
+    /// Value of `x-ratelimit-remaining`; nil if missing or not an integer.
+    public let rateLimitRemaining: Int?
+
+    public init(statusCode: Int, body: Data, rateLimitRemaining: Int?) {
+        self.statusCode = statusCode
+        self.body = body
+        self.rateLimitRemaining = rateLimitRemaining
+    }
+}
+
+/// Performs the single update request (issue #133). Implementations must not retry, poll or cache.
+public protocol ReleaseFeedTransport: Sendable {
+    /// Throws on transport failure (offline, timeout, TLS).
+    func fetchLatestRelease() async throws -> ReleaseFeedResponse
+}
