@@ -45,6 +45,12 @@ struct GitHubReleaseFeedTransportTests {
         #expect(request.httpShouldHandleCookies == false)
     }
 
+    @Test("the endpoint is derived from the shared repository slug")
+    func endpointUsesTheRepositorySlug() {
+        #expect(GitHubReleaseFeedTransport.latestReleaseURL.absoluteString
+            == "https://api.github.com/repos/\(ReleaseFeed.repositorySlug)/releases/latest")
+    }
+
     @Test("the User-Agent is just Gesto without a version")
     func userAgentWithoutVersion() {
         let transport = GitHubReleaseFeedTransport(appVersion: nil) { _ in (Data(), httpResponse(status: 200)) }
