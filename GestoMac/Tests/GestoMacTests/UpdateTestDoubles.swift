@@ -28,6 +28,6 @@ final class OpenedURLs {
 
 /// A 200 answer whose newest release is `tag`.
 func releaseResponse(tag: String) -> ReleaseFeedResponse {
-    let json = #"{"tag_name":"\#(tag)","html_url":"https://github.com/paulp143/Gesto/releases/tag/\#(tag)"}"#
+    let json = #"{"tag_name":"\#(tag)"}"#
     return ReleaseFeedResponse(statusCode: 200, body: Data(json.utf8), rateLimitRemaining: nil)
 }

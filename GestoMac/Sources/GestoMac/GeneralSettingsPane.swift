@@ -2,7 +2,8 @@ import GestoCore
 import SwiftUI
 
 /// "Allgemein" tab: pause gestures (issue #95 layout), launch at login (issue #50), the opt-in update
-/// check (issue #133) and restarting the tutorial (issue #103). Help bar and Liquid Glass moved to `AppearanceSettingsPane` (issue #95).
+/// check (issue #133) and restarting the tutorial (issue #103). Help bar and Liquid Glass moved to
+/// `AppearanceSettingsPane` (issue #95).
 struct GeneralSettingsPane: View {
     @Bindable var settings: SettingsModel
     @Bindable var launchAtLogin: LaunchAtLoginModel
@@ -76,7 +77,10 @@ struct GeneralSettingsPane: View {
                     Button(UpdateCheckModel.checkNowTitle) {
                         Task { await updateCheck.checkNow() }
                     }
-                    .disabled(!settings.checksForUpdates || updateCheck.state == .checking)
+                    .disabled(UpdateCheckModel.checkNowDisabled(
+                        settingEnabled: settings.checksForUpdates,
+                        state: updateCheck.state
+                    ))
                 }
                 if updateCheck.availableUpdate != nil {
                     Button(UpdateCheckModel.openPageTitle) { updateCheck.openReleasePage() }
