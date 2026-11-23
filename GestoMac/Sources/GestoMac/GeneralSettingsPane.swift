@@ -1,11 +1,13 @@
 import GestoCore
 import SwiftUI
 
-/// "Allgemein" tab: pause gestures (issue #95 layout), launch at login (issue #50) and restarting the
-/// tutorial (issue #103). Help bar and Liquid Glass moved to `AppearanceSettingsPane` (issue #95).
+/// "Allgemein" tab: pause gestures (issue #95 layout), launch at login (issue #50), the opt-in update
+/// check (issue #133) and restarting the tutorial (issue #103). Help bar and Liquid Glass moved to `AppearanceSettingsPane` (issue #95).
 struct GeneralSettingsPane: View {
     @Bindable var settings: SettingsModel
     @Bindable var launchAtLogin: LaunchAtLoginModel
+    /// State and actions of the opt-in update check (issue #133).
+    @Bindable var updateCheck: UpdateCheckModel
     /// Opens the onboarding tutorial at step 1 (issue #103). Changes no setting.
     let startTutorial: @MainActor () -> Void
 
@@ -59,6 +61,31 @@ struct GeneralSettingsPane: View {
             }
 
             Section {
+                SettingsRow(
+                    UpdateCheckModel.toggleTitle,
+                    subtitle: UpdateCheckModel.toggleHint,
+                    reset: settings.isModified(.updateCheck) ? resetUpdateCheck : nil
+                ) {
+                    Toggle(UpdateCheckModel.toggleTitle, isOn: $settings.checksForUpdates)
+                        .toggleStyle(.switch)
+                }
+                SettingsRow(
+                    UpdateCheckModel.checkNowTitle,
+                    subtitle: UpdateCheckModel.statusText(for: updateCheck.state)
+                ) {
+                    Button(UpdateCheckModel.checkNowTitle) {
+                        Task { await updateCheck.checkNow() }
+                    }
+                    .disabled(!settings.checksForUpdates || updateCheck.state == .checking)
+                }
+                if updateCheck.availableUpdate != nil {
+                    Button(UpdateCheckModel.openPageTitle) { updateCheck.openReleasePage() }
+                }
+            } header: {
+                SettingsSectionHeader(title: UpdateCheckModel.sectionTitle, systemImage: UpdateCheckModel.sectionSymbol)
+            }
+
+            Section {
                 SettingsRow(Self.restartTutorialTitle, subtitle: Self.restartTutorialHint) {
                     Button(Self.restartTutorialButton) { startTutorial() }
                         .accessibilityLabel(Self.restartTutorialTitle)
@@ -68,6 +95,11 @@ struct GeneralSettingsPane: View {
             }
         }
         .formStyle(.grouped)
+    }
+
+    /// Resets "Nach Updates suchen" to its default, off (issue #133).
+    private var resetUpdateCheck: @MainActor () -> Void {
+        { settings.reset(.updateCheck) }
     }
 
     /// Resets "Gesten erkennen" to its default (issue #95).
