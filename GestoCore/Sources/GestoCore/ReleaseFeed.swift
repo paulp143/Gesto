@@ -1,9 +1,10 @@
-import Foundation // Data, JSONDecoder, JSONSerialization, URL, URLComponents; available on Linux via swift-corelibs-foundation.
+import Foundation // Data, JSONDecoder, JSONSerialization, URL; available on Linux via swift-corelibs-foundation.
 
 /// Newest stable release found in a GitHub response (issue #132).
 public struct ReleaseInfo: Equatable, Sendable {
     public let version: ReleaseVersion
-    /// Release page (GitHub `html_url`); always https on host github.com.
+    /// Release page of exactly this repository, built from the validated version. The `html_url` of the
+    /// response is never used, so a forged response cannot point the user to another page.
     public let pageURL: URL
 
     public init(version: ReleaseVersion, pageURL: URL) {
@@ -27,10 +28,16 @@ public enum ReleaseFeed {
     /// Responses larger than this are rejected before decoding.
     public static let maximumResponseBytes = 1_048_576
 
+    /// Release page for a version of this repository (`https://github.com/paulp143/Gesto/releases/tag/vX.Y.Z`).
+    /// `nil` only if the URL cannot be built, which cannot happen for a parsed version.
+    public static func pageURL(for version: ReleaseVersion) -> URL? {
+        URL(string: "https://github.com/paulp143/Gesto/releases/tag/v\(version)")
+    }
+
     /// Accepts one release object (`/releases/latest`) or an array (`/releases`). Never throws.
-    /// Per entry: `tag_name` must parse as `ReleaseVersion`; `html_url` must be https on host
-    /// github.com; `draft` or `prerelease` set to true, or of the wrong type, drops the entry. Unknown
-    /// fields are ignored. The newest version wins; on a tie the first entry wins.
+    /// Per entry: `tag_name` must parse as `ReleaseVersion`; `draft` or `prerelease` set to true, or of the
+    /// wrong type, drops the entry. Unknown fields, including `html_url`, are ignored. The newest version
+    /// wins; on a tie the first entry wins. The page URL is built from the version, see `pageURL(for:)`.
     public static func parse(_ data: Data) -> ReleaseFeedParseResult {
         guard data.count <= maximumResponseBytes else { return .invalid }
         guard let top = try? JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed]) else {
@@ -61,7 +68,6 @@ private struct LossyRelease: Decodable {
 
     private enum CodingKeys: String, CodingKey {
         case tagName = "tag_name"
-        case htmlURL = "html_url"
         case draft
         case prerelease
     }
@@ -72,8 +78,7 @@ private struct LossyRelease: Decodable {
               Self.isFlagFalse(container, .prerelease),
               let tag = try? container.decodeIfPresent(String.self, forKey: .tagName),
               let version = ReleaseVersion(tag),
-              let html = try? container.decodeIfPresent(String.self, forKey: .htmlURL),
-              let url = Self.githubPageURL(html)
+              let url = ReleaseFeed.pageURL(for: version)
         else {
             info = nil
             return
@@ -87,17 +92,5 @@ private struct LossyRelease: Decodable {
         if (try? container.decodeNil(forKey: key)) == true { return true }
         guard let value = try? container.decode(Bool.self, forKey: key) else { return false }
         return !value
-    }
-
-    /// The URL if it is https on exactly github.com without credentials or a port.
-    private static func githubPageURL(_ string: String) -> URL? {
-        guard let components = URLComponents(string: string),
-              components.scheme == "https",
-              components.host == "github.com",
-              components.user == nil,
-              components.password == nil,
-              components.port == nil
-        else { return nil }
-        return components.url
     }
 }

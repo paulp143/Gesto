@@ -63,6 +63,11 @@ struct UpdateCheckTests {
         #expect(outcome(response(403, remaining: nil)) == .failed(.unexpectedResponse))
     }
 
+    @Test func redirectIsUnexpected() {
+        #expect(outcome(response(301)) == .failed(.unexpectedResponse))
+        #expect(outcome(response(304)) == .failed(.unexpectedResponse))
+    }
+
     @Test func serverErrorIsUnexpected() {
         #expect(outcome(response(500)) == .failed(.unexpectedResponse))
     }

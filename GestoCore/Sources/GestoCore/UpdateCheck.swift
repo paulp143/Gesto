@@ -24,9 +24,7 @@ public enum UpdateCheck {
     public static func outcome(for response: ReleaseFeedResponse, currentVersion: ReleaseVersion) -> UpdateCheckOutcome {
         switch response.statusCode {
         case 200:
-            guard response.body.count <= ReleaseFeed.maximumResponseBytes else {
-                return .failed(.unexpectedResponse)
-            }
+            // `ReleaseFeed.parse` rejects bodies over `maximumResponseBytes` as invalid.
             switch ReleaseFeed.parse(response.body) {
             case .release(let info):
                 return info.version > currentVersion ? .updateAvailable(info) : .upToDate(currentVersion)
