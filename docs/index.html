@@ -3,57 +3,69 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
-<meta name="color-scheme" content="light dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#05070d">
 <title>Gesto – mouse gestures for macOS</title>
 <meta name="description" content="Draw a gesture with the mouse and trigger an action in any Mac app. Free, open source, no data collection.">
 <link rel="stylesheet" href="style.css">
+<script src="site.js" defer></script>
 </head>
 <body>
-<header>
-<img src="images/gesto-logo-256.png" width="128" height="128" alt="Gesto app icon">
-<h1>Gesto</h1>
-<p>System-wide mouse gestures for macOS. Draw a gesture with your mouse and trigger an action in any app, without the keyboard.</p>
+<header class="nav">
+<a class="brand" href="#top"><img src="images/gesto-logo-256.png" width="32" height="32" alt="Gesto app icon"><span>Gesto</span></a>
 <nav aria-label="Sections">
 <a href="#gestures">Gestures</a>
 <a href="#download">Download</a>
 <a href="#first-launch">First launch</a>
 <a href="#privacy">Privacy</a>
 </nav>
+<a class="btn btn-small" href="https://github.com/paulp143/Gesto/releases/latest">Download</a>
 </header>
-<main>
-<section id="about">
+<main id="top">
+<section class="hero">
+<canvas id="hero-canvas" aria-hidden="true"></canvas>
+<div class="hero-copy">
+<p class="eyebrow">Mouse gestures for macOS</p>
+<h1>Draw a line.<br><span class="glow">Get things done.</span></h1>
+<p class="lead">Hold the right mouse button, draw a short gesture, and Gesto triggers the action in the app you are using. Small, fast and private.</p>
+<p class="actions"><a class="btn btn-primary" href="https://github.com/paulp143/Gesto/releases/latest">Download for Mac</a><a class="btn btn-ghost" href="#gestures">See the gestures</a></p>
+<p class="meta">Free and open source · macOS 14 or later · Apple silicon and Intel</p>
+</div>
+</section>
+<section id="about" class="block">
 <h2>What is Gesto?</h2>
-<p>Hold the right mouse button (on a trackpad: a two-finger click) and drag to draw a gesture, then release. Gesto triggers an action in the app you are using, such as going back, undoing, closing a window or opening your favorite apps. A plain right-click without a gesture still works, so context menus are not affected.</p>
-<p>Gesto is a small menu-bar app that uses very little memory and processor time. It needs macOS 14 or later and runs on Apple silicon and Intel Macs.</p>
+<p class="lead">Hold the right mouse button (on a trackpad: a two-finger click) and drag. A short stroke is all it takes to go back, undo, close a window or open your favorite apps. A plain right-click still works, so context menus are not affected.</p>
+<ul class="cards">
+<li><h3>Works in every app</h3><p>Global gestures work everywhere. Profiles for VS Code, Finder and Brave add shortcuts for those apps.</p></li>
+<li><h3>Yours to change</h3><p>Change every gesture in the settings and bind your own keyboard shortcuts.</p></li>
+<li><h3>Light and private</h3><p>A small menu-bar app that uses very little memory and processor time. It collects no data and makes no network connections.</p></li>
+</ul>
 </section>
-<section id="gestures">
+<section id="gestures" class="block">
 <h2>Gestures</h2>
-<table>
-<thead>
-<tr><th scope="col">Gesture</th><th scope="col">Action</th></tr>
-</thead>
-<tbody>
-<tr><td>←</td><td>Back</td></tr>
-<tr><td>→</td><td>Forward</td></tr>
-<tr><td>↑ ←</td><td>Undo</td></tr>
-<tr><td>↑ →</td><td>Redo</td></tr>
-<tr><td>↓ →</td><td>Close window</td></tr>
-<tr><td>↑ ↓</td><td>Open Gesto settings</td></tr>
-<tr><td>↓</td><td>Open the app menu</td></tr>
-<tr><td>↑ ↓ ↑ ←</td><td>Quit the app (confirm with ↑ ↓ ↑ →)</td></tr>
-</tbody>
-</table>
-<p>Gesto ships with its own profiles for VS Code, Finder and Brave. You can change every gesture in the settings and bind your own keyboard shortcuts.</p>
+<p class="lead">Eight gestures are ready to use. Change them any time in the settings.</p>
+<ul class="gesture-grid">
+<li><svg class="gesture-svg" viewBox="0 0 73 42" width="73" height="42" aria-hidden="true" focusable="false"><path class="stroke" pathLength="100" d="M59,21 L25,21"/><polygon class="head" points="14,21 25,28 25,14"/></svg><p class="gesture-keys">←</p><p class="gesture-action">Back</p></li>
+<li><svg class="gesture-svg" viewBox="0 0 73 42" width="73" height="42" aria-hidden="true" focusable="false"><path class="stroke" pathLength="100" d="M14,21 L48,21"/><polygon class="head" points="59,21 48,28 48,14"/></svg><p class="gesture-keys">→</p><p class="gesture-action">Forward</p></li>
+<li><svg class="gesture-svg" viewBox="0 0 73 69" width="73" height="69" aria-hidden="true" focusable="false"><path class="stroke" pathLength="100" d="M59,55 L59,21 L25,21"/><polygon class="head" points="14,21 25,28 25,14"/></svg><p class="gesture-keys">↑ ←</p><p class="gesture-action">Undo</p></li>
+<li><svg class="gesture-svg" viewBox="0 0 73 69" width="73" height="69" aria-hidden="true" focusable="false"><path class="stroke" pathLength="100" d="M14,55 L14,21 L48,21"/><polygon class="head" points="59,21 48,28 48,14"/></svg><p class="gesture-keys">↑ →</p><p class="gesture-action">Redo</p></li>
+<li><svg class="gesture-svg" viewBox="0 0 73 69" width="73" height="69" aria-hidden="true" focusable="false"><path class="stroke" pathLength="100" d="M14,14 L14,48 L48,48"/><polygon class="head" points="59,48 48,55 48,41"/></svg><p class="gesture-keys">↓ →</p><p class="gesture-action">Close window</p></li>
+<li><svg class="gesture-svg" viewBox="0 0 45 73" width="45" height="73" aria-hidden="true" focusable="false"><path class="stroke" pathLength="100" d="M14,48 L14,14 L24,14 L24,48"/><polygon class="head" points="24,59 31,48 17,48"/></svg><p class="gesture-keys">↑ ↓</p><p class="gesture-action">Open Gesto settings</p></li>
+<li><svg class="gesture-svg" viewBox="0 0 42 73" width="42" height="73" aria-hidden="true" focusable="false"><path class="stroke" pathLength="100" d="M21,14 L21,48"/><polygon class="head" points="21,59 28,48 14,48"/></svg><p class="gesture-keys">↓</p><p class="gesture-action">Open the app menu</p></li>
+<li><svg class="gesture-svg" viewBox="0 0 73 69" width="73" height="69" aria-hidden="true" focusable="false"><path class="stroke" pathLength="100" d="M39,55 L39,21 L49,21 L49,55 L59,55 L59,21 L25,21"/><polygon class="head" points="14,21 25,28 25,14"/></svg><p class="gesture-keys">↑ ↓ ↑ ←</p><p class="gesture-action">Quit the app (confirm with ↑ ↓ ↑ →)</p></li>
+</ul>
+<p class="note">Gesto ships with its own profiles for VS Code, Finder and Brave. You can bind your own keyboard shortcuts to any gesture.</p>
 </section>
-<section id="download">
+<section id="download" class="block download">
 <h2>Download</h2>
-<p><a class="button" href="https://github.com/paulp143/Gesto/releases/latest">Download the latest release</a></p>
+<p><a class="btn btn-primary" href="https://github.com/paulp143/Gesto/releases/latest">Download the latest release</a></p>
 <p>Not notarized: see <a href="#first-launch">First launch</a> below.</p>
 <p>With Homebrew: <code>brew install --cask paulp143/gesto/gesto</code>. The first-launch steps below still apply.</p>
 </section>
 <section id="first-launch">
 <h2>First launch</h2>
+<div class="panel">
 <!-- Keep in sync with README.md / docs/index.html; checked by scripts/tests/test-first-launch-guide.sh. One block per line. -->
 <!-- first-launch:start -->
 <h3>Verify the download</h3>
@@ -82,13 +94,14 @@
 <p>Only run this after you have verified the checksum. It removes the quarantine flag and so skips the Gatekeeper check for this app.</p>
 <pre><code>xattr -d com.apple.quarantine /Applications/Gesto.app</code></pre>
 <!-- first-launch:end -->
+</div>
 </section>
-<section id="privacy">
+<section id="privacy" class="block">
 <h2>Privacy</h2>
 <p>Gesto does not collect or transmit any data, and it has no telemetry. It makes no network connections. Gesture data stays on your Mac. An optional update check, off by default, is planned; until it ships, nothing leaves your Mac.</p>
-<p>This website sets no cookies, runs no scripts and loads nothing from other sites. It is hosted on GitHub Pages, which may log visits like any web server.</p>
+<p>This website sets no cookies, loads nothing from other sites and has one small script of its own for the animated background. It is hosted on GitHub Pages, which may log visits like any web server.</p>
 </section>
-<section id="license">
+<section id="license" class="block">
 <h2>License</h2>
 <p>Gesto is open source under the <a href="https://github.com/paulp143/Gesto/blob/main/LICENSE">Apache License 2.0</a>.</p>
 </section>
