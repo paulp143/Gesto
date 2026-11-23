@@ -24,7 +24,8 @@ public enum UpdateCheck {
     public static func outcome(for response: ReleaseFeedResponse, currentVersion: ReleaseVersion) -> UpdateCheckOutcome {
         switch response.statusCode {
         case 200:
-            // `ReleaseFeed.parse` rejects bodies over `maximumResponseBytes` as invalid.
+            // `ReleaseFeed.parse` rejects bodies over `maximumResponseBytes` as invalid. The transport stops reading
+            // after that many bytes, so such a body never sits in memory in full.
             switch ReleaseFeed.parse(response.body) {
             case .release(let info):
                 return info.version > currentVersion ? .updateAvailable(info) : .upToDate(currentVersion)

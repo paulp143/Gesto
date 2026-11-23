@@ -3,7 +3,8 @@ import GestoCore
 
 /// URLSession transport for the opt-in update check (issue #133). It makes one GET request to GitHub's
 /// "latest release" endpoint. Each check uses its own ephemeral session: no cache, no cookies, no
-/// credentials, no redirects, and the session is released right after the request. Nothing is logged:
+/// credentials, no redirects, a response body capped at 1 MiB, and the session is released right after the
+/// request. Nothing is logged:
 /// neither the URL nor the response.
 struct GitHubReleaseFeedTransport: ReleaseFeedTransport {
     typealias Fetch = @Sendable (URLRequest) async throws -> (Data, URLResponse)
@@ -65,17 +66,35 @@ struct GitHubReleaseFeedTransport: ReleaseFeedTransport {
         return configuration
     }
 
-    /// A session with `makeSessionConfiguration()` that refuses redirects. The caller invalidates it.
-    static func makeSession() -> URLSession {
-        URLSession(configuration: makeSessionConfiguration(), delegate: NoRedirectDelegate(), delegateQueue: nil)
+    /// A session that refuses redirects. The caller invalidates it. The default configuration is
+    /// `makeSessionConfiguration()`; tests pass one with a stub protocol.
+    static func makeSession(configuration: URLSessionConfiguration = makeSessionConfiguration()) -> URLSession {
+        URLSession(configuration: configuration, delegate: NoRedirectDelegate(), delegateQueue: nil)
     }
 
     /// One session per check; it is invalidated as soon as the request ends.
     @Sendable
     static func fetchWithEphemeralSession(_ request: URLRequest) async throws -> (Data, URLResponse) {
-        let session = makeSession()
-        defer { session.finishTasksAndInvalidate() }
-        return try await session.data(for: request)
+        try await fetch(request, configuration: makeSessionConfiguration())
+    }
+
+    /// Reads the body only up to `ReleaseFeed.maximumResponseBytes + 1` bytes, then stops and cancels the
+    /// request. A longer body is therefore never held in memory; `ReleaseFeed.parse` rejects what it gets
+    /// because it is over the limit.
+    static func fetch(
+        _ request: URLRequest,
+        configuration: URLSessionConfiguration
+    ) async throws -> (Data, URLResponse) {
+        let session = makeSession(configuration: configuration)
+        defer { session.invalidateAndCancel() }
+        let (bytes, response) = try await session.bytes(for: request)
+        var body = Data()
+        let limit = ReleaseFeed.maximumResponseBytes
+        for try await byte in bytes {
+            body.append(byte)
+            if body.count > limit { break }
+        }
+        return (body, response)
     }
 }
 
