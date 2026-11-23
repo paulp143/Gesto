@@ -78,6 +78,8 @@ Build the macOS app:
 open GestoMac/Gesto.xcodeproj
 ```
 
+Local builds report version `0.0.0`, so with the update check turned on they always show an available update.
+
 Then build and run from Xcode. After changing `GestoMac/project.yml` or adding files to the target, regenerate the project with `cd GestoMac && xcodegen generate`. Run the app unit tests from the command line (no signing needed):
 
 ```bash
@@ -368,6 +370,8 @@ Gesto asks once on first launch, shows the path in its menu, and starts gestures
 **Bundle identifier change:** Gesto's bundle identifier is `com.gesto.app` (earlier development builds used another one). macOS ties the Accessibility permission to it, so if you ran an earlier build, grant the permission once again for the new app (remove the old Gesto entry, then add and enable the new one). Your settings are copied from the old identifier automatically on the first launch.
 
 Gesto does not collect or transmit any data. Gesture data stays on your machine. Blocked websites are stored as domain names only, on this Mac.
+
+The only exception is the optional update check. It is off by default (General → Updates → “Nach Updates suchen”). When you turn it on, Gesto sends one HTTPS request to `api.github.com` at launch and when you click “Jetzt prüfen”. GitHub sees your IP address. Gesto sends no cookies and no identifier except the app version in the User-Agent, and it never downloads anything automatically: an available update shows a hint in the settings and the menu bar menu, with a link to the release page. With the setting off, Gesto makes no network access at all.
 
 ## Contributing
 

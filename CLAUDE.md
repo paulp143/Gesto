@@ -78,6 +78,7 @@ Signierung und Debugging laufen über Xcode. Die Build- und Test-Befehle oben si
 ## Datenschutz
 
 - Gesto erhebt und überträgt **keine Daten**. Gestendaten bleiben auf dem Gerät. Keine Netzwerkzugriffe, keine Telemetrie, keine Analytics-Bibliotheken ohne ausdrückliche Freigabe.
+- **Einzige Ausnahme: die optionale Update-Prüfung (#132/#133).** Standardmäßig aus. Eingeschaltet sendet Gesto beim Start und auf Knopfdruck eine HTTPS-Anfrage an `api.github.com`, ohne Cookies, Cache oder Kennungen außer `User-Agent: Gesto/<Version>`. Es wird nichts automatisch geladen. Mit ausgeschalteter Einstellung findet kein Netzwerkzugriff statt; ein Test belegt das.
 - Keine Dritt-Abhängigkeiten hinzufügen, ohne Nutzen und Performance-Kosten zu nennen und Freigabe einzuholen.
 
 ## Workflow
