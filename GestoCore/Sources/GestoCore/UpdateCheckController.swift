@@ -12,7 +12,8 @@ public enum UpdateCheckState: Equatable, Sendable {
 }
 
 /// Runs the opt-in update check (issue #133). With `isEnabled()` false the transport is never called,
-/// so a switched-off setting means no network access at all. There is no timer and no retry.
+/// so a switched-off setting means no network access at all: switching it off also cancels a request
+/// that is still running and discards its result. There is no timer and no retry.
 @MainActor
 public final class UpdateCheckController {
     public private(set) var state: UpdateCheckState = .idle
@@ -22,6 +23,12 @@ public final class UpdateCheckController {
     private let currentVersion: ReleaseVersion?
     private let transport: any ReleaseFeedTransport
     private let isEnabled: @MainActor () -> Bool
+    /// The request that is running, so switching the setting off can cancel it.
+    private var inFlight: Task<ReleaseFeedResponse, any Error>?
+    /// Incremented for every request and whenever the setting is switched off. A request whose number is
+    /// no longer current was superseded and must not touch the state.
+    private var generation = 0
+    private var hasCheckedAtLaunch = false
 
     /// `currentVersion` is nil if the running app's version is unknown; then no request is made.
     public init(
@@ -34,8 +41,11 @@ public final class UpdateCheckController {
         self.isEnabled = isEnabled
     }
 
-    /// Called once per launch. No-op unless `isEnabled()`.
+    /// The check at launch. Runs at most once per controller, whatever the caller does; later calls are
+    /// no-ops. No-op unless `isEnabled()`.
     public func checkAtLaunch() async {
+        guard !hasCheckedAtLaunch else { return }
+        hasCheckedAtLaunch = true
         await run()
     }
 
@@ -44,11 +54,14 @@ public final class UpdateCheckController {
         await run()
     }
 
-    /// Off: back to `.idle`, so no update hint stays visible. On: nothing, there is no automatic check.
+    /// Off: cancels a running request and goes back to `.idle`, so no update hint stays visible. On:
+    /// nothing, there is no automatic check.
     public func settingDidChange(isEnabled: Bool) {
-        if !isEnabled {
-            setState(.idle)
-        }
+        guard !isEnabled else { return }
+        generation += 1
+        inFlight?.cancel()
+        inFlight = nil
+        setState(.idle)
     }
 
     private func run() async {
@@ -57,22 +70,39 @@ public final class UpdateCheckController {
             setState(.finished(.failed(.unknownCurrentVersion)))
             return
         }
+        generation += 1
+        let requestGeneration = generation
         setState(.checking)
-        let response: ReleaseFeedResponse
-        do {
-            response = try await transport.fetchLatestRelease()
-        } catch {
-            setState(isEnabled() ? .finished(.failed(.network)) : .idle)
+        let transport = self.transport
+        let request = Task { try await transport.fetchLatestRelease() }
+        inFlight = request
+        let result = await withTaskCancellationHandler {
+            await request.result
+        } onCancel: {
+            request.cancel()
+        }
+        // Switched off meanwhile: `settingDidChange` already reset the state. Do not touch it.
+        guard requestGeneration == generation else { return }
+        inFlight = nil
+        // The caller gave up (for example the settings view closed): no result, no failure message.
+        if Task.isCancelled {
+            setState(.idle)
             return
         }
         guard isEnabled() else {
             setState(.idle)
             return
         }
-        setState(.finished(UpdateCheck.outcome(for: response, currentVersion: currentVersion)))
+        switch result {
+        case .success(let response):
+            setState(.finished(UpdateCheck.outcome(for: response, currentVersion: currentVersion)))
+        case .failure:
+            setState(.finished(.failed(.network)))
+        }
     }
 
     private func setState(_ new: UpdateCheckState) {
+        guard new != state else { return }
         state = new
         onStateChange?(new)
     }
