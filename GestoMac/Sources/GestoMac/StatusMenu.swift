@@ -12,7 +12,7 @@ struct StatusMenuIcon: View {
     }
 }
 
-/// Menu content: version, status, pause toggle, permission hint, settings and quit.
+/// Menu content: version, status, pause toggle, update hint, permission hint, settings and quit.
 struct StatusMenuContent: View {
     let model: GestureStatusModel
     /// Persisted settings; the pause toggle binds to it.
@@ -30,6 +30,8 @@ struct StatusMenuContent: View {
     let showSettingsWindow: () -> Void
     /// Blocks gestures on the website in the frontmost browser (issue #113).
     let disableCurrentSite: () -> Void
+    /// Shows a hint when the opt-in update check found a newer release (issue #133).
+    let updateCheck: UpdateCheckModel
 
     var body: some View {
         Text(AppVersion.menuTitle(for: Bundle.main.infoDictionary))
@@ -37,6 +39,10 @@ struct StatusMenuContent: View {
         Toggle("Gesten erkennen", isOn: $settings.gesturesEnabled)
         Divider()
         Button(BlockedSettingsModel.statusMenuItemTitle, action: disableCurrentSite)
+        if let release = updateCheck.availableUpdate {
+            Divider()
+            Button(UpdateCheckModel.menuTitle(for: release)) { updateCheck.openReleasePage() }
+        }
         if model.status == .permissionMissing {
             Divider()
             Text("Gesto braucht Zugriff auf die Bedienungshilfen:")

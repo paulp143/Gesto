@@ -311,6 +311,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.applyLauncherApps(settings.launcherApps)
             self?.applyProfiles(settings)
             self?.applyGestureBlockState(settings)
+            self?.updateCheck.settingsDidChange(settings)
         }
         inputController = controller
         // Fallback for a missed or lagging permission notification: re-check when the user opens
@@ -340,6 +341,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             presentSettingsWindow(tab: .permissions)
         }
         controller.activate()
+        // Update check (issue #133): once per launch, and only if the user turned it on. With the
+        // setting off this returns without a request.
+        Task { @MainActor [weak self] in
+            await self?.updateCheck.checkAtLaunch()
+        }
     }
 
     /// Hands changed menu apps to the icon cache and the event tap. Closes an open menu.
