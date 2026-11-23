@@ -3,8 +3,8 @@ import GestoCore
 
 /// URLSession transport for the opt-in update check (issue #133). It makes one GET request to GitHub's
 /// "latest release" endpoint. Each check uses its own ephemeral session: no cache, no cookies, no
-/// credentials, and the session is released right after the request. Nothing is logged: neither the
-/// URL nor the response.
+/// credentials, no redirects, and the session is released right after the request. Nothing is logged:
+/// neither the URL nor the response.
 struct GitHubReleaseFeedTransport: ReleaseFeedTransport {
     typealias Fetch = @Sendable (URLRequest) async throws -> (Data, URLResponse)
 
@@ -64,11 +64,30 @@ struct GitHubReleaseFeedTransport: ReleaseFeedTransport {
         return configuration
     }
 
+    /// A session with `makeSessionConfiguration()` that refuses redirects. The caller invalidates it.
+    static func makeSession() -> URLSession {
+        URLSession(configuration: makeSessionConfiguration(), delegate: NoRedirectDelegate(), delegateQueue: nil)
+    }
+
     /// One session per check; it is invalidated as soon as the request ends.
     @Sendable
     static func fetchWithEphemeralSession(_ request: URLRequest) async throws -> (Data, URLResponse) {
-        let session = URLSession(configuration: makeSessionConfiguration())
+        let session = makeSession()
         defer { session.finishTasksAndInvalidate() }
         return try await session.data(for: request)
+    }
+}
+
+/// Refuses every redirect, so the one request really goes to api.github.com only. The 3xx answer comes
+/// back as a normal response, which the update check reports as an unexpected response.
+final class NoRedirectDelegate: NSObject, URLSessionTaskDelegate {
+    func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest,
+        completionHandler: @escaping @Sendable (URLRequest?) -> Void
+    ) {
+        completionHandler(nil)
     }
 }

@@ -64,6 +64,40 @@ struct GitHubReleaseFeedTransportTests {
         #expect(configuration.timeoutIntervalForResource == 30)
     }
 
+    @Test("the real session stores nothing and refuses redirects")
+    func makeSessionUsesTheStrictConfiguration() {
+        let session = GitHubReleaseFeedTransport.makeSession()
+        defer { session.invalidateAndCancel() }
+        #expect(session.delegate is NoRedirectDelegate)
+        #expect(session.configuration.urlCache == nil)
+        #expect(session.configuration.httpCookieStorage == nil)
+        #expect(session.configuration.httpCookieAcceptPolicy == .never)
+        #expect(session.configuration.timeoutIntervalForRequest == 15)
+    }
+
+    @Test("a redirect is refused")
+    func redirectIsRefused() async throws {
+        let session = GitHubReleaseFeedTransport.makeSession()
+        defer { session.invalidateAndCancel() }
+        let task = session.dataTask(with: GitHubReleaseFeedTransport.makeRequest(userAgent: "Gesto"))
+        let response = try #require(HTTPURLResponse(
+            url: GitHubReleaseFeedTransport.latestReleaseURL,
+            statusCode: 301,
+            httpVersion: "HTTP/1.1",
+            headerFields: ["Location": "https://example.com/"]
+        ))
+        let target = URLRequest(url: try #require(URL(string: "https://example.com/")))
+        let answer: URLRequest? = await withCheckedContinuation { continuation in
+            NoRedirectDelegate().urlSession(
+                session,
+                task: task,
+                willPerformHTTPRedirection: response,
+                newRequest: target
+            ) { continuation.resume(returning: $0) }
+        }
+        #expect(answer == nil)
+    }
+
     @Test("status, body and rate limit are passed on")
     func mapsStatusAndRateLimit() async throws {
         let body = Data("{}".utf8)
