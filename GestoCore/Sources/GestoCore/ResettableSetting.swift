@@ -1,4 +1,4 @@
-/// Settings of the "Allgemein" and "Darstellung" panes that can be reset one by one (issue #95).
+/// Settings of the "Allgemein" and "Darstellung" panes that can be reset one by one (issue #95; update check issue #133).
 public enum ResettableSetting: CaseIterable, Hashable, Sendable {
     /// `GestoSettings.gesturesEnabled`.
     case gesturesEnabled
@@ -6,6 +6,8 @@ public enum ResettableSetting: CaseIterable, Hashable, Sendable {
     case helpBar
     /// `GestoSettings.liquidGlassEnabled`.
     case liquidGlass
+    /// `GestoSettings.checksForUpdates` (issue #133).
+    case updateCheck
 
     /// `true` if any field of this setting differs from `GestoSettings.default`.
     public func isModified(in settings: GestoSettings) -> Bool {
@@ -18,6 +20,8 @@ public enum ResettableSetting: CaseIterable, Hashable, Sendable {
                 || settings.helpBarDurationSeconds != defaults.helpBarDurationSeconds
         case .liquidGlass:
             return settings.liquidGlassEnabled != defaults.liquidGlassEnabled
+        case .updateCheck:
+            return settings.checksForUpdates != defaults.checksForUpdates
         }
     }
 
@@ -32,6 +36,8 @@ public enum ResettableSetting: CaseIterable, Hashable, Sendable {
             settings.setHelpBarDuration(seconds: defaults.helpBarDurationSeconds)
         case .liquidGlass:
             settings.liquidGlassEnabled = defaults.liquidGlassEnabled
+        case .updateCheck:
+            settings.checksForUpdates = defaults.checksForUpdates
         }
     }
 }
