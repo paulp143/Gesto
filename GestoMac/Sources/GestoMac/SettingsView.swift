@@ -29,6 +29,8 @@ struct SettingsDependencies {
     let currentSiteHost: @MainActor () -> String?
     /// Gesto's bundle identifier; Gesto itself cannot be blocked (issue #113).
     let ownBundleIdentifier: String?
+    /// The opt-in update check shown in the general tab (issue #133).
+    let updateCheck: UpdateCheckModel
 }
 
 // MARK: - Pane activity
@@ -182,6 +184,7 @@ struct SettingsPaneHost: View, Equatable {
             GeneralSettingsPane(
                 settings: dependencies.settings,
                 launchAtLogin: dependencies.launchAtLogin,
+                updateCheck: dependencies.updateCheck,
                 startTutorial: dependencies.startTutorial
             )
         case .appearance:
