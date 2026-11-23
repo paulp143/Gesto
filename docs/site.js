@@ -232,3 +232,285 @@
     resize();
     update();
 })();
+
+// Try-out for the gestures section (issue #134): draw a gesture in the box and see the directions that
+// Gesto recognizes and the action bound to them. Everything stays in the page: nothing is sent or stored.
+(function () {
+    'use strict';
+
+    var canvas = document.getElementById('try-canvas');
+    var hint = document.getElementById('try-hint');
+    var result = document.getElementById('try-result');
+    if (!canvas || !canvas.getContext || !result) {
+        return;
+    }
+    var context = canvas.getContext('2d');
+    if (!context) {
+        return;
+    }
+    var keysElement = result.querySelector('.try-keys');
+    var actionElement = result.querySelector('.try-action');
+
+    // recognizer:start
+    // Port of GestoCore/Sources/GestoCore/GestureRecognizer.swift with its default configuration
+    // (RecognizerConfiguration.swift): 20 points minimum segment, 10 degrees ambiguity band, 8 directions.
+    var MIN_SEGMENT = 20;
+    var AMBIGUITY_RATIO = Math.tan((45 - 10) * Math.PI / 180);
+    var MAX_DIRECTIONS = 8;
+    var ARROWS = { L: '←', R: '→', U: '↑', D: '↓' };
+    // The default global gestures shown in the gestures section (ActionMap.globalDefaults).
+    var GESTURES = {
+        L: 'Back',
+        R: 'Forward',
+        UL: 'Undo',
+        UR: 'Redo',
+        DR: 'Close window',
+        UD: 'Open Gesto settings',
+        D: 'Open the app menu',
+        UDUL: 'Quit the app (Gesto asks you to confirm with ↑ ↓ ↑ →)'
+    };
+
+    // Screen convention: y grows downward, so up means a decreasing y.
+    function classify(dx, dy, previous) {
+        var absX = Math.abs(dx);
+        var absY = Math.abs(dy);
+        var horizontal = dx >= 0 ? 'R' : 'L';
+        var vertical = dy >= 0 ? 'D' : 'U';
+        if (absY <= absX * AMBIGUITY_RATIO) { return horizontal; }
+        if (absX <= absY * AMBIGUITY_RATIO) { return vertical; }
+        if (previous === horizontal || previous === vertical) { return previous; }
+        return absX >= absY ? horizontal : vertical;
+    }
+
+    function createRecognizer() {
+        var anchor = null;
+        var directions = [];
+        var overflowed = false;
+        return {
+            append: function (x, y) {
+                if (overflowed || !isFinite(x) || !isFinite(y)) { return; }
+                if (!anchor) {
+                    anchor = { x: x, y: y };
+                    return;
+                }
+                var dx = x - anchor.x;
+                var dy = y - anchor.y;
+                if (dx * dx + dy * dy < MIN_SEGMENT * MIN_SEGMENT) { return; }
+                var last = directions.length ? directions[directions.length - 1] : null;
+                var direction = classify(dx, dy, last);
+                if (last !== direction) {
+                    if (directions.length >= MAX_DIRECTIONS) {
+                        overflowed = true;
+                        directions = [];
+                        return;
+                    }
+                    directions.push(direction);
+                }
+                anchor = { x: x, y: y };
+            },
+            directions: function () { return overflowed ? '' : directions.join(''); },
+            isOverflowed: function () { return overflowed; },
+            reset: function () {
+                anchor = null;
+                directions = [];
+                overflowed = false;
+            },
+            finish: function () {
+                var gesture = overflowed ? '' : directions.join('');
+                this.reset();
+                return gesture;
+            }
+        };
+    }
+    // recognizer:end
+
+    var MAX_POINTS = 3000;
+    var FADE_SECONDS = 0.7;
+    var recognizer = createRecognizer();
+    var points = [];
+    var drawing = false;
+    var activePointer = null;
+    var fadeStart = 0;
+    var fadeFrame = 0;
+    var matchTimer = 0;
+    var width = 0;
+    var height = 0;
+
+    function resize() {
+        var ratio = Math.min(window.devicePixelRatio || 1, 2);
+        width = canvas.clientWidth;
+        height = canvas.clientHeight;
+        canvas.width = Math.round(width * ratio);
+        canvas.height = Math.round(height * ratio);
+        context.setTransform(ratio, 0, 0, ratio, 0, 0);
+        render(1);
+    }
+
+    function render(alpha) {
+        context.clearRect(0, 0, width, height);
+        if (points.length < 1 || alpha <= 0) { return; }
+        context.lineWidth = 5;
+        context.lineCap = 'round';
+        context.lineJoin = 'round';
+        context.strokeStyle = 'rgba(95, 150, 255, ' + alpha.toFixed(3) + ')';
+        context.shadowColor = 'rgba(70, 130, 255, ' + alpha.toFixed(3) + ')';
+        context.shadowBlur = 16;
+        context.beginPath();
+        context.moveTo(points[0][0], points[0][1]);
+        for (var i = 1; i < points.length; i++) {
+            context.lineTo(points[i][0], points[i][1]);
+        }
+        if (points.length === 1) {
+            context.lineTo(points[0][0] + 0.1, points[0][1]);
+        }
+        context.stroke();
+        context.shadowBlur = 0;
+    }
+
+    function showHint() {
+        if (hint) { hint.classList.remove('is-hidden'); }
+    }
+
+    function stopFade() {
+        if (fadeFrame) {
+            window.cancelAnimationFrame(fadeFrame);
+            fadeFrame = 0;
+        }
+    }
+
+    function fade(now) {
+        var progress = (now / 1000 - fadeStart) / FADE_SECONDS;
+        if (progress >= 1) {
+            fadeFrame = 0;
+            points = [];
+            render(0);
+            showHint();
+            return;
+        }
+        render(1 - progress);
+        fadeFrame = window.requestAnimationFrame(fade);
+    }
+
+    function startFade() {
+        stopFade();
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            points = [];
+            render(0);
+            showHint();
+            return;
+        }
+        fadeStart = performance.now() / 1000;
+        fadeFrame = window.requestAnimationFrame(fade);
+    }
+
+    function spell(sequence) {
+        var symbols = [];
+        for (var i = 0; i < sequence.length; i++) {
+            symbols.push(ARROWS[sequence.charAt(i)]);
+        }
+        return symbols.join(' ');
+    }
+
+    function show(keys, action) {
+        keysElement.textContent = keys;
+        actionElement.textContent = action;
+    }
+
+    function highlight(sequence) {
+        var cards = document.querySelectorAll('[data-gesture]');
+        window.clearTimeout(matchTimer);
+        for (var i = 0; i < cards.length; i++) {
+            cards[i].classList.toggle('matched', cards[i].getAttribute('data-gesture') === sequence);
+        }
+        if (sequence) {
+            matchTimer = window.setTimeout(function () { highlight(''); }, 1600);
+        }
+    }
+
+    function addPoint(event) {
+        var rect = canvas.getBoundingClientRect();
+        var x = event.clientX - rect.left;
+        var y = event.clientY - rect.top;
+        recognizer.append(x, y);
+        if (points.length < MAX_POINTS) {
+            points.push([x, y]);
+        }
+    }
+
+    function showLive() {
+        var sequence = recognizer.directions();
+        if (recognizer.isOverflowed()) {
+            show('', 'Too many direction changes. Gesto ignores scribbles.');
+        } else if (sequence) {
+            show(spell(sequence), GESTURES[sequence] || '');
+        }
+    }
+
+    function showFinal(sequence, overflowed) {
+        if (overflowed) {
+            show('', 'Too many direction changes. Gesto ignores scribbles.');
+        } else if (!sequence) {
+            show('', 'No gesture. A plain right-click still opens the context menu in Gesto.');
+        } else if (GESTURES[sequence]) {
+            show(spell(sequence), GESTURES[sequence]);
+            highlight(sequence);
+        } else {
+            show(spell(sequence), 'Not one of the gestures above. In Gesto you can bind it to any action.');
+        }
+    }
+
+    function end(event, cancelled) {
+        if (!drawing || event.pointerId !== activePointer) { return; }
+        drawing = false;
+        activePointer = null;
+        try {
+            if (canvas.hasPointerCapture(event.pointerId)) {
+                canvas.releasePointerCapture(event.pointerId);
+            }
+        } catch (error) {
+            // Nothing to release.
+        }
+        var overflowed = recognizer.isOverflowed();
+        var sequence = recognizer.finish();
+        if (cancelled) {
+            show('', '');
+        } else {
+            showFinal(sequence, overflowed);
+        }
+        startFade();
+    }
+
+    canvas.addEventListener('pointerdown', function (event) {
+        if (drawing) { return; }
+        if (event.pointerType === 'mouse' && event.button !== 0 && event.button !== 2) { return; }
+        event.preventDefault();
+        try {
+            canvas.setPointerCapture(event.pointerId);
+        } catch (error) {
+            // The pointer is already gone: draw without capture.
+        }
+        drawing = true;
+        activePointer = event.pointerId;
+        stopFade();
+        points = [];
+        recognizer.reset();
+        highlight('');
+        if (hint) { hint.classList.add('is-hidden'); }
+        show('', '');
+        addPoint(event);
+        render(1);
+    });
+    canvas.addEventListener('pointermove', function (event) {
+        if (!drawing || event.pointerId !== activePointer) { return; }
+        addPoint(event);
+        showLive();
+        render(1);
+    });
+    canvas.addEventListener('pointerup', function (event) { end(event, false); });
+    canvas.addEventListener('pointercancel', function (event) { end(event, true); });
+    // The right button is the gesture button: keep the browser's context menu out of the way here.
+    canvas.addEventListener('contextmenu', function (event) { event.preventDefault(); });
+    window.addEventListener('resize', resize);
+
+    resize();
+})();
