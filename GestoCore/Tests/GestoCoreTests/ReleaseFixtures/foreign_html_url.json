@@ -1,0 +1,16 @@
+{
+  "url": "https://api.github.com/repos/paulp143/Gesto/releases/1",
+  "html_url": "https://example.com/releases/v0.2.0",
+  "id": 1,
+  "tag_name": "v0.2.0",
+  "name": "Gesto 0.2.0",
+  "draft": false,
+  "prerelease": false,
+  "published_at": "2026-12-01T10:00:00Z",
+  "assets": [
+    {
+      "name": "Gesto-0.2.0.dmg",
+      "browser_download_url": "https://github.com/paulp143/Gesto/releases/download/v0.2.0/Gesto-0.2.0.dmg"
+    }
+  ]
+}
