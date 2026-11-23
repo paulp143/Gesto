@@ -28,12 +28,17 @@ final class UpdateCheckModel {
     }
 
     /// Production wiring: the version from the Info dictionary, the GitHub transport, the gate on
-    /// `settings.checksForUpdates` and `NSWorkspace` to open the release page.
-    static func live(settings: SettingsModel, infoDictionary: [String: Any]?) -> UpdateCheckModel {
+    /// `settings.checksForUpdates` and `NSWorkspace` to open the release page. Tests pass a fake
+    /// `transport`; the gate stays the production one.
+    static func live(
+        settings: SettingsModel,
+        infoDictionary: [String: Any]?,
+        transport: (any ReleaseFeedTransport)? = nil
+    ) -> UpdateCheckModel {
         let version = AppVersion.shortVersion(in: infoDictionary)
         let controller = UpdateCheckController(
             currentVersion: version.flatMap { ReleaseVersion($0) },
-            transport: GitHubReleaseFeedTransport(appVersion: version),
+            transport: transport ?? GitHubReleaseFeedTransport(appVersion: version),
             isEnabled: { [weak settings] in settings?.checksForUpdates ?? false }
         )
         return UpdateCheckModel(controller: controller, openURL: { NSWorkspace.shared.open($0) })
@@ -69,6 +74,11 @@ final class UpdateCheckModel {
     static let toggleHint = "Beim Start und auf Knopfdruck fragt Gesto per HTTPS bei GitHub nach der neuesten Version. GitHub sieht dabei deine IP-Adresse. Sonst wird nichts gesendet, und nichts wird automatisch geladen."
     static let checkNowTitle = "Jetzt prüfen"
     static let openPageTitle = "Download-Seite öffnen"
+
+    /// `true` if "Jetzt prüfen" must be disabled: the setting is off, or a check is already running.
+    static func checkNowDisabled(settingEnabled: Bool, state: UpdateCheckState) -> Bool {
+        !settingEnabled || state == .checking
+    }
 
     /// One short status line for the settings pane; `nil` while nothing was checked.
     static func statusText(for state: UpdateCheckState) -> String? {

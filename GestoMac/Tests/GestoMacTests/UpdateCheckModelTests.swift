@@ -115,6 +115,62 @@ struct UpdateCheckModelTests {
         #expect(model.state == .idle)
     }
 
+    @Test("the production wiring fetches nothing with the default settings")
+    func liveWiringDefaultSettingsNeverFetch() async {
+        let settings = makeSettings()
+        let transport = FakeReleaseFeedTransport(result: .success(releaseResponse(tag: "v0.3.0")))
+        let model = UpdateCheckModel.live(
+            settings: settings,
+            infoDictionary: ["CFBundleShortVersionString": "0.2.0"],
+            transport: transport
+        )
+        await model.checkAtLaunch()
+        await model.checkNow()
+        #expect(await transport.fetchCount == 0)
+        #expect(model.state == .idle)
+        settings.checksForUpdates = true
+        await model.checkNow()
+        #expect(await transport.fetchCount == 1)
+        #expect(model.availableUpdate != nil)
+    }
+
+    @Test("the production wiring treats a released settings model as off")
+    func liveWiringWithReleasedSettingsIsOff() async {
+        var settings: SettingsModel? = makeSettings()
+        settings?.checksForUpdates = true
+        let transport = FakeReleaseFeedTransport(result: .success(releaseResponse(tag: "v0.3.0")))
+        let model = UpdateCheckModel.live(
+            settings: settings!,
+            infoDictionary: ["CFBundleShortVersionString": "0.2.0"],
+            transport: transport
+        )
+        settings = nil
+        await model.checkNow()
+        #expect(await transport.fetchCount == 0)
+    }
+
+    @Test("the production wiring does not fetch without a valid app version")
+    func liveWiringWithoutVersionDoesNotFetch() async {
+        let settings = makeSettings()
+        settings.checksForUpdates = true
+        let transport = FakeReleaseFeedTransport(result: .success(releaseResponse(tag: "v0.3.0")))
+        for info: [String: Any]? in [nil, [:], ["CFBundleShortVersionString": "0.2"]] {
+            let model = UpdateCheckModel.live(settings: settings, infoDictionary: info, transport: transport)
+            await model.checkNow()
+            #expect(model.state == .finished(.failed(.unknownCurrentVersion)))
+        }
+        #expect(await transport.fetchCount == 0)
+    }
+
+    @Test("Jetzt prüfen is disabled while the setting is off or a check runs")
+    func checkNowDisabledPredicate() {
+        #expect(UpdateCheckModel.checkNowDisabled(settingEnabled: false, state: .idle))
+        #expect(UpdateCheckModel.checkNowDisabled(settingEnabled: false, state: .checking))
+        #expect(UpdateCheckModel.checkNowDisabled(settingEnabled: true, state: .checking))
+        #expect(!UpdateCheckModel.checkNowDisabled(settingEnabled: true, state: .idle))
+        #expect(!UpdateCheckModel.checkNowDisabled(settingEnabled: true, state: .finished(.noPublishedRelease)))
+    }
+
     @Test("the binding persists the setting")
     func bindingPersists() {
         let storage = InMemorySettingsStorage()
