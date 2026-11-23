@@ -14,8 +14,43 @@
 <img src="images/gesto-logo-256.png" width="128" height="128" alt="Gesto app icon">
 <h1>Gesto</h1>
 <p>System-wide mouse gestures for macOS. Draw a gesture with your mouse and trigger an action in any app, without the keyboard.</p>
+<nav aria-label="Sections">
+<a href="#gestures">Gestures</a>
+<a href="#download">Download</a>
+<a href="#first-launch">First launch</a>
+<a href="#privacy">Privacy</a>
+</nav>
 </header>
 <main>
+<section id="about">
+<h2>What is Gesto?</h2>
+<p>Hold the right mouse button (on a trackpad: a two-finger click) and drag to draw a gesture, then release. Gesto triggers an action in the app you are using, such as going back, undoing, closing a window or opening your favorite apps. A plain right-click without a gesture still works, so context menus are not affected.</p>
+<p>Gesto is a small menu-bar app that uses very little memory and processor time. It needs macOS 14 or later and runs on Apple silicon and Intel Macs.</p>
+</section>
+<section id="gestures">
+<h2>Gestures</h2>
+<table>
+<thead>
+<tr><th scope="col">Gesture</th><th scope="col">Action</th></tr>
+</thead>
+<tbody>
+<tr><td>←</td><td>Back</td></tr>
+<tr><td>→</td><td>Forward</td></tr>
+<tr><td>↑ ←</td><td>Undo</td></tr>
+<tr><td>↑ →</td><td>Redo</td></tr>
+<tr><td>↓ →</td><td>Close window</td></tr>
+<tr><td>↑ ↓</td><td>Open Gesto settings</td></tr>
+<tr><td>↓</td><td>Open the app menu</td></tr>
+<tr><td>↑ ↓ ↑ ←</td><td>Quit the app (confirm with ↑ ↓ ↑ →)</td></tr>
+</tbody>
+</table>
+<p>Gesto ships with its own profiles for VS Code, Finder and Brave. You can change every gesture in the settings and bind your own keyboard shortcuts.</p>
+</section>
+<section id="download">
+<h2>Download</h2>
+<p><a class="button" href="https://github.com/paulp143/Gesto/releases/latest">Download the latest release</a></p>
+<p>Not notarized: see <a href="#first-launch">First launch</a> below.</p>
+</section>
 <section id="first-launch">
 <h2>First launch</h2>
 <!-- Keep in sync with README.md / docs/index.html; checked by scripts/tests/test-first-launch-guide.sh. One block per line. -->
@@ -47,9 +82,18 @@
 <pre><code>xattr -d com.apple.quarantine /Applications/Gesto.app</code></pre>
 <!-- first-launch:end -->
 </section>
+<section id="privacy">
+<h2>Privacy</h2>
+<p>Gesto does not collect or transmit any data, and it has no telemetry. It makes no network connections. Gesture data stays on your Mac. An optional update check, off by default, is planned; until it ships, nothing leaves your Mac.</p>
+<p>This website sets no cookies, runs no scripts and loads nothing from other sites. It is hosted on GitHub Pages, which may log visits like any web server.</p>
+</section>
+<section id="license">
+<h2>License</h2>
+<p>Gesto is open source under the <a href="https://github.com/paulp143/Gesto/blob/main/LICENSE">Apache License 2.0</a>.</p>
+</section>
 </main>
 <footer>
-<p><a href="https://github.com/paulp143/Gesto">Source on GitHub</a></p>
+<p><a href="https://github.com/paulp143/Gesto">Source on GitHub</a> · <a href="https://github.com/paulp143/Gesto/issues">Report an issue</a></p>
 </footer>
 </body>
 </html>
