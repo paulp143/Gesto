@@ -10,8 +10,13 @@ struct UpdateCheckTests {
         Data(#"{"tag_name":"\#(tag)","html_url":"https://github.com/paulp143/Gesto/releases/tag/\#(tag)"}"#.utf8)
     }
 
-    private func response(_ status: Int, body: Data = Data(), remaining: Int? = nil) -> ReleaseFeedResponse {
-        ReleaseFeedResponse(statusCode: status, body: body, rateLimitRemaining: remaining)
+    private func response(
+        _ status: Int,
+        body: Data = Data(),
+        remaining: Int? = nil,
+        retryAfter: Bool = false
+    ) -> ReleaseFeedResponse {
+        ReleaseFeedResponse(statusCode: status, body: body, rateLimitRemaining: remaining, hasRetryAfter: retryAfter)
     }
 
     private func outcome(_ response: ReleaseFeedResponse) -> UpdateCheckOutcome {
@@ -63,6 +68,28 @@ struct UpdateCheckTests {
         #expect(outcome(response(403, remaining: nil)) == .failed(.unexpectedResponse))
     }
 
+    @Test("a 403 with Retry-After is the secondary rate limit, whatever x-ratelimit-remaining says")
+    func forbiddenWithRetryAfterIsRateLimited() {
+        #expect(outcome(response(403, remaining: nil, retryAfter: true)) == .failed(.rateLimited))
+        #expect(outcome(response(403, remaining: 5, retryAfter: true)) == .failed(.rateLimited))
+    }
+
+    @Test("Retry-After on another status does not make it a rate limit")
+    func retryAfterOnOtherStatusIsIgnored() {
+        #expect(outcome(response(503, retryAfter: true)) == .failed(.unexpectedResponse))
+    }
+
+    @Test("the last allowed request (remaining 0) still delivers its answer")
+    func successWithNoRemainingStillCounts() {
+        #expect(outcome(response(200, body: releaseJSON(tag: "v0.3.0"), remaining: 0)).isUpdateAvailable)
+    }
+
+    @Test func otherServerErrorsAreUnexpected() {
+        for status in [401, 410, 451, 502, 503] {
+            #expect(outcome(response(status)) == .failed(.unexpectedResponse))
+        }
+    }
+
     @Test func redirectIsUnexpected() {
         #expect(outcome(response(301)) == .failed(.unexpectedResponse))
         #expect(outcome(response(304)) == .failed(.unexpectedResponse))
@@ -70,5 +97,12 @@ struct UpdateCheckTests {
 
     @Test func serverErrorIsUnexpected() {
         #expect(outcome(response(500)) == .failed(.unexpectedResponse))
+    }
+}
+
+private extension UpdateCheckOutcome {
+    var isUpdateAvailable: Bool {
+        if case .updateAvailable = self { return true }
+        return false
     }
 }

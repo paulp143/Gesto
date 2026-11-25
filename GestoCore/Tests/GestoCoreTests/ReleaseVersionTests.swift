@@ -21,6 +21,7 @@ struct ReleaseVersionTests {
         "", "v", "1.2", "1.2.3.4", "V1.2.3", "01.2.3", "1.02.3", "1.2.03",
         "+1.2.3", "-1.2.3", "1.2.3-rc1", "1.2.3+5", " 1.2.3", "1.2.3\n",
         "\u{FF11}.2.3", "1..3", "99999999999999999999.0.0",
+        "vv1.2.3", "v 1.2.3", "v1.2.3 ", "1.2.3.", "9223372036854775808.0.0", "\u{FF10}.0.0",
     ])
     func rejectsInvalid(_ input: String) {
         #expect(ReleaseVersion(input) == nil)
@@ -34,6 +35,19 @@ struct ReleaseVersionTests {
         #expect(b < c)
         #expect(try #require(ReleaseVersion("1.2.3")) < #require(ReleaseVersion("1.2.4")))
         #expect(!(try #require(ReleaseVersion("1.2.3")) < #require(ReleaseVersion("1.2.3"))))
+    }
+
+    @Test func parsesTheLargestInteger() {
+        #expect(ReleaseVersion("9223372036854775807.0.0")?.major == Int.max)
+    }
+
+    @Test func majorDominatesTheOrder() throws {
+        let older = try #require(ReleaseVersion("1.99.99"))
+        let newer = try #require(ReleaseVersion("2.0.0"))
+        #expect(older < newer)
+        #expect(!(newer < older))
+        #expect(older != newer)
+        #expect(Set([older, newer, try #require(ReleaseVersion("v2.0.0"))]).count == 2)
     }
 
     @Test func descriptionHasNoPrefix() {

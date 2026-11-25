@@ -65,7 +65,8 @@ public final class UpdateCheckController {
     }
 
     private func run() async {
-        // A caller that is already cancelled (for example a closed settings view) starts no request.
+        // A caller that is already cancelled starts no request. (The settings pane's task is never cancelled in
+        // production; the guard keeps the controller correct for any caller.)
         guard isEnabled(), !Task.isCancelled, state != .checking else { return }
         guard let currentVersion else {
             setState(.finished(.failed(.unknownCurrentVersion)))
@@ -87,7 +88,7 @@ public final class UpdateCheckController {
         // Switched off meanwhile: `settingDidChange` already reset the state. Do not touch it.
         guard requestGeneration == generation else { return }
         inFlight = nil
-        // The caller gave up (for example the settings view closed): no result, no failure message.
+        // The caller was cancelled meanwhile: no result, no failure message.
         if Task.isCancelled {
             setState(.idle)
             return

@@ -20,7 +20,7 @@ public enum UpdateCheckOutcome: Equatable, Sendable {
 public enum UpdateCheck {
     /// 200: parse the body; a newer stable release is an update, anything else is up to date or empty.
     /// 404: no published release (also what GitHub answers while the repository is private).
-    /// 429, or 403 with no requests remaining: rate limited. Everything else: unexpected.
+    /// 429, or 403 with no requests remaining or a `Retry-After` header: rate limited. Everything else: unexpected.
     public static func outcome(for response: ReleaseFeedResponse, currentVersion: ReleaseVersion) -> UpdateCheckOutcome {
         switch response.statusCode {
         case 200:
@@ -38,7 +38,7 @@ public enum UpdateCheck {
             return .noPublishedRelease
         case 429:
             return .failed(.rateLimited)
-        case 403 where response.rateLimitRemaining == 0:
+        case 403 where response.rateLimitRemaining == 0 || response.hasRetryAfter:
             return .failed(.rateLimited)
         default:
             return .failed(.unexpectedResponse)
