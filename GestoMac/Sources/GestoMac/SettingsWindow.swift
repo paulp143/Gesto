@@ -32,11 +32,21 @@ final class AppKitSettingsWindow: NSObject, SettingsWindowHandle, NSWindowDelega
     let window: SettingsWindow
     var onClose: (@MainActor () -> Void)?
 
-    init(selection: SettingsTabSelection, dependencies: SettingsDependencies) {
+    /// The hosting controller of the settings window, configured like the app shows it. Tests use it so they
+    /// exercise the same sizing and toolbar bridging as production (issue #136).
+    static func makeHostingController(
+        selection: SettingsTabSelection,
+        dependencies: SettingsDependencies
+    ) -> NSHostingController<SettingsView> {
         let hosting = NSHostingController(rootView: SettingsView(selection: selection, dependencies: dependencies))
         hosting.sizingOptions = [.preferredContentSize]
         // No toolbar: the sidebar of `SettingsView` replaced the tab switcher (issue #95).
         hosting.sceneBridgingOptions = []
+        return hosting
+    }
+
+    init(selection: SettingsTabSelection, dependencies: SettingsDependencies) {
+        let hosting = Self.makeHostingController(selection: selection, dependencies: dependencies)
         let window = SettingsWindow(contentViewController: hosting)
         window.styleMask = [.titled, .closable, .fullSizeContentView]
         window.titlebarAppearsTransparent = true
