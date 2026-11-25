@@ -112,12 +112,8 @@
     function drawStroke(stroke, progress, alpha) {
         var segments = stroke.path.length - 1;
         var reach = progress * segments;
-        context.lineWidth = 3;
         context.lineCap = 'round';
         context.lineJoin = 'round';
-        context.strokeStyle = 'rgba(95, 150, 255, ' + alpha.toFixed(3) + ')';
-        context.shadowColor = 'rgba(70, 130, 255, ' + (alpha * 0.9).toFixed(3) + ')';
-        context.shadowBlur = 12;
         context.beginPath();
         context.moveTo(stroke.path[0][0], stroke.path[0][1]);
         var tipX = stroke.path[0][0];
@@ -135,6 +131,13 @@
             context.lineTo(tipX, tipY);
             reach -= 1;
         }
+        // The glow is a wider, fainter stroke under the line. Canvas shadow blur would be redrawn on every
+        // frame of the hero animation and is the most expensive 2D operation.
+        context.lineWidth = 9;
+        context.strokeStyle = 'rgba(70, 130, 255, ' + (alpha * 0.18).toFixed(3) + ')';
+        context.stroke();
+        context.lineWidth = 3;
+        context.strokeStyle = 'rgba(95, 150, 255, ' + alpha.toFixed(3) + ')';
         context.stroke();
         if (progress > 0 && (dx !== 0 || dy !== 0)) {
             context.beginPath();
@@ -145,7 +148,6 @@
             context.closePath();
             context.fill();
         }
-        context.shadowBlur = 0;
     }
 
     // The still frame for reduced motion: drawn from strokes that are made once per size, so it does not

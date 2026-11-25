@@ -13,10 +13,10 @@ Ablauf für einen neuen Release `vX.Y.Z` und die Pflege des Homebrew-Taps (Issue
 
 Der Tap ist das öffentliche Repository `paulp143/homebrew-gesto` mit dem Ordner `Casks/`. Es wird von Hand gepflegt, damit nichts automatisch nach außen geht.
 
-1. Prüfsumme des veröffentlichten Releases laden:
-   `gh release download vX.Y.Z -p 'Gesto-X.Y.Z.dmg.sha256' -D /tmp/gesto-release`
+1. Prüfsumme des veröffentlichten Releases in einen frischen Ordner laden und mit der Release-Seite vergleichen:
+   `dir=$(mktemp -d) && gh release download vX.Y.Z -p 'Gesto-X.Y.Z.dmg.sha256' -D "$dir"`
 2. Cask schreiben:
-   `scripts/release/make-cask.sh --version X.Y.Z --checksum-file /tmp/gesto-release/Gesto-X.Y.Z.dmg.sha256 --output ../homebrew-gesto/Casks/gesto.rb`
+   `scripts/release/make-cask.sh --version X.Y.Z --checksum-file "$dir/Gesto-X.Y.Z.dmg.sha256" --output ../homebrew-gesto/Casks/gesto.rb`
 3. Im Tap committen und pushen: `git commit -am "Update gesto to X.Y.Z" && git push`.
 4. Testen: `brew update && brew upgrade --cask gesto`.
 
