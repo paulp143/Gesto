@@ -115,6 +115,25 @@ struct UpdateCheckModelTests {
         #expect(model.state == .idle)
     }
 
+    @Test("only a change of the update check setting reaches the controller")
+    func unrelatedSettingsChangesAreIgnored() async throws {
+        let settings = makeSettings()
+        settings.checksForUpdates = true
+        let transport = FakeReleaseFeedTransport(result: .success(releaseResponse(tag: "v0.3.0")))
+        let model = makeModel(settings: settings, transport: transport)
+        await model.checkNow()
+        #expect(model.availableUpdate != nil)
+        // An unrelated change while the setting is still on keeps the hint.
+        model.settingsDidChange(settings.settings)
+        #expect(model.availableUpdate != nil)
+        // Switching off clears it, and a later unrelated change does not bring anything back.
+        settings.checksForUpdates = false
+        model.settingsDidChange(settings.settings)
+        #expect(model.state == .idle)
+        model.settingsDidChange(settings.settings)
+        #expect(model.state == .idle)
+    }
+
     @Test("the production wiring fetches nothing with the default settings")
     func liveWiringDefaultSettingsNeverFetch() async {
         let settings = makeSettings()

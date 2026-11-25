@@ -12,6 +12,9 @@ final class UpdateCheckModel {
     private(set) var state: UpdateCheckState
     @ObservationIgnored private let controller: UpdateCheckController
     @ObservationIgnored private let openURL: @MainActor (URL) -> Void
+    /// The last value of the setting that was passed on, so unrelated settings changes do not reach the controller.
+    /// `nil` until the first change, which is always passed on: the model does not know the initial value.
+    @ObservationIgnored private var forwardedEnabled: Bool?
     private static let logger = Logger(subsystem: "com.gesto.app", category: "update")
 
     init(controller: UpdateCheckController, openURL: @escaping @MainActor (URL) -> Void) {
@@ -57,8 +60,11 @@ final class UpdateCheckModel {
         await controller.checkNow()
     }
 
-    /// Forwards a settings change; switching the setting off clears the update hint.
+    /// Forwards a change of the update check setting; switching it off clears the update hint. Other settings
+    /// changes are ignored.
     func settingsDidChange(_ settings: GestoSettings) {
+        guard settings.checksForUpdates != forwardedEnabled else { return }
+        forwardedEnabled = settings.checksForUpdates
         controller.settingDidChange(isEnabled: settings.checksForUpdates)
     }
 

@@ -4,8 +4,7 @@ import GestoCore
 /// URLSession transport for the opt-in update check (issue #133). It makes one GET request to GitHub's
 /// "latest release" endpoint. Each check uses its own ephemeral session: no cache, no cookies, no
 /// credentials, no redirects, a response body capped at 1 MiB, and the session is released right after the
-/// request. Nothing is logged:
-/// neither the URL nor the response.
+/// request. Nothing is logged: neither the URL nor the response.
 struct GitHubReleaseFeedTransport: ReleaseFeedTransport {
     typealias Fetch = @Sendable (URLRequest) async throws -> (Data, URLResponse)
 
@@ -34,7 +33,10 @@ struct GitHubReleaseFeedTransport: ReleaseFeedTransport {
         let remaining = http.value(forHTTPHeaderField: "x-ratelimit-remaining").flatMap {
             Int($0.trimmingCharacters(in: .whitespaces))
         }
-        return ReleaseFeedResponse(statusCode: http.statusCode, body: data, rateLimitRemaining: remaining)
+        let hasRetryAfter = http.value(forHTTPHeaderField: "retry-after") != nil
+        return ReleaseFeedResponse(
+            statusCode: http.statusCode, body: data, rateLimitRemaining: remaining, hasRetryAfter: hasRetryAfter
+        )
     }
 
     /// GET with the GitHub JSON media type, no cache and no cookies.
@@ -78,9 +80,11 @@ struct GitHubReleaseFeedTransport: ReleaseFeedTransport {
         try await fetch(request, configuration: makeSessionConfiguration())
     }
 
-    /// Reads the body only up to `ReleaseFeed.maximumResponseBytes + 1` bytes, then stops and cancels the
-    /// request. A longer body is therefore never held in memory; `ReleaseFeed.parse` rejects what it gets
-    /// because it is over the limit.
+    /// Reads the body only for a 200 answer, since the outcome of every other status does not depend on it,
+    /// and only if the server does not announce more than `ReleaseFeed.maximumResponseBytes` up front. In
+    /// those cases the body stays empty, which `ReleaseFeed.parse` rejects as invalid. Otherwise it reads up
+    /// to `maximumResponseBytes + 1` bytes, then stops and cancels the request. A longer body is therefore
+    /// never held in memory; `ReleaseFeed.parse` rejects what it gets because it is over the limit.
     static func fetch(
         _ request: URLRequest,
         configuration: URLSessionConfiguration
@@ -88,8 +92,11 @@ struct GitHubReleaseFeedTransport: ReleaseFeedTransport {
         let session = makeSession(configuration: configuration)
         defer { session.invalidateAndCancel() }
         let (bytes, response) = try await session.bytes(for: request)
-        var body = Data()
         let limit = ReleaseFeed.maximumResponseBytes
+        var body = Data()
+        guard let http = response as? HTTPURLResponse, http.statusCode == 200,
+              http.expectedContentLength <= Int64(limit)
+        else { return (body, response) }
         for try await byte in bytes {
             body.append(byte)
             if body.count > limit { break }
