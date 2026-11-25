@@ -147,6 +147,8 @@ targets:
       - path: Sources/GestoMac/SiteDetectionDiagnostics.swift
       - path: Sources/GestoMac/LegacyDefaultsMigration.swift
       - path: Sources/GestoMac/AppVersion.swift
+      - path: Sources/GestoMac/GitHubReleaseFeedTransport.swift
+      - path: Sources/GestoMac/UpdateCheckModel.swift
     dependencies:
       - package: GestoCore
     settings:

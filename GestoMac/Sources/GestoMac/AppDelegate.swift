@@ -21,6 +21,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Launch at login (issue #50). Reads the system state only when the settings window opens
     /// or the app becomes active.
     let launchAtLogin = LaunchAtLoginModel(service: SMAppServiceLoginItem())
+    /// Opt-in update check (issue #133). Lazy because it reads `settingsModel`. With the setting off
+    /// it never makes a request.
+    lazy var updateCheck = UpdateCheckModel.live(settings: settingsModel, infoDictionary: Bundle.main.infoDictionary)
     /// Global bindings (issue #52): base of every profile, shown in the gestures tab.
     private let actionMap = ActionMap.globalDefaults
     #if DEBUG
@@ -46,7 +49,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             startTutorial: { [weak self] in self?.startTutorial() },
             blockedApplicationPicker: OpenPanelApplicationPicker(message: BlockedSettingsModel.pickerMessage),
             currentSiteHost: { [weak self] in self?.manualSiteReader.currentHost() },
-            ownBundleIdentifier: ownBundleIdentifier
+            ownBundleIdentifier: ownBundleIdentifier,
+            updateCheck: updateCheck
         )
     ))
     /// Whether a site reader may set `AXManualAccessibility`. Debug builds can switch it off for manual test #114.
@@ -307,6 +311,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.applyLauncherApps(settings.launcherApps)
             self?.applyProfiles(settings)
             self?.applyGestureBlockState(settings)
+            self?.updateCheck.settingsDidChange(settings)
         }
         inputController = controller
         // Fallback for a missed or lagging permission notification: re-check when the user opens
@@ -336,6 +341,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             presentSettingsWindow(tab: .permissions)
         }
         controller.activate()
+        // Update check (issue #133): once per launch, and only if the user turned it on. With the
+        // setting off this returns without a request.
+        Task { @MainActor [weak self] in
+            await self?.updateCheck.checkAtLaunch()
+        }
     }
 
     /// Hands changed menu apps to the icon cache and the event tap. Closes an open menu.

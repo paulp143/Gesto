@@ -88,11 +88,15 @@ To revoke it, remove or switch off Gesto in the same list. Gestures then stop wo
 
 ## Privacy
 
-Gesto does not collect or transmit any data. The app makes no network connections in this version. Gesture data stays on your machine, and blocked websites are stored as domain names only, on this Mac. An optional update check (off by default) is planned (#133); until it ships, nothing leaves your Mac.
+Gesto does not collect or transmit any data. The app makes no network connections, with one optional exception described below. Gesture data stays on your machine, and blocked websites are stored as domain names only, on this Mac.
+
+The only exception is the optional update check. It is off by default (General → Updates → “Nach Updates suchen”). When you turn it on, Gesto sends one HTTPS request to `api.github.com` at launch and when you click “Jetzt prüfen”. GitHub sees your IP address. Gesto sends no cookies and no account or device identifier, follows no redirects, and apart from the usual HTTP headers it sends only the app version in the User-Agent. It never downloads anything automatically: an available update shows a hint in the settings and the menu bar menu, with a link to the release page of this repository. With the setting off, Gesto makes no network access at all, and turning it off cancels a request that is still running.
 
 ## Updating
 
 Download the new `.dmg`, quit Gesto and replace the app in Applications. The Accessibility permission stays in place because every release is signed with the same certificate. If you ran an early development build with another bundle identifier, remove its old Accessibility entry and enable the new one once.
+
+If you turned on the update check in Settings › General, Gesto shows a hint with a link to the download page when a new version is published.
 
 ## Uninstalling
 
@@ -455,6 +459,8 @@ cd GestoMac
 xcodebuild -project Gesto.xcodeproj -scheme Gesto -configuration Debug \
   -destination 'platform=macOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO test
 ```
+
+Local builds report version `0.0.0`, so with the update check turned on they always show an available update.
 
 ## Contributing
 
