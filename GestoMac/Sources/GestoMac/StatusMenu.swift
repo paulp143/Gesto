@@ -1,4 +1,3 @@
-import GestoCore
 import SwiftUI
 
 /// Menu-bar icon: `hand.draw` while running, `pause.circle` while paused, `hand.raised.slash`
@@ -33,7 +32,7 @@ struct StatusMenuContent: View {
     let disableCurrentSite: () -> Void
 
     var body: some View {
-        Text("Gesto \(GestoCore.version)")
+        Text(AppVersion.menuTitle(for: Bundle.main.infoDictionary))
         Text(GestureStatusPresentation.text(for: model.status))
         Toggle("Gesten erkennen", isOn: $settings.gesturesEnabled)
         Divider()
