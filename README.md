@@ -6,7 +6,100 @@
 
 System-wide mouse gestures for macOS. Draw a gesture with your mouse and trigger an action in any app, without the keyboard.
 
-> **Status:** Early development. The core and a first macOS app work: you can draw gestures with the right mouse button and trigger the global core actions. App profiles for VS Code and Finder ship with the app, an app menu launches your favorite apps (↓), and a shortcut help bar at the bottom of the screen appears automatically on app activation.
+Website: https://paulp143.github.io/Gesto/
+
+## Status
+
+> **Status:** Early public release (v0.1.0). Draw gestures with the right mouse button to trigger actions in any app: global core actions, an app menu, a shortcut help bar and app profiles for VS Code, Finder and Brave ship with the app. Expect rough edges; please report problems as [issues](https://github.com/paulp143/Gesto/issues).
+
+## Download and installation
+
+You can also find the download on the website: https://paulp143.github.io/Gesto/
+
+With Homebrew: `brew install --cask paulp143/gesto/gesto`. The [first-launch steps](#first-launch) below still apply.
+
+1. Download the latest `Gesto-X.Y.Z.dmg` and its `Gesto-X.Y.Z.dmg.sha256` from the [releases page](https://github.com/paulp143/Gesto/releases/latest).
+2. Optional: verify the download. Put both files in the same folder and run `shasum -a 256 -c Gesto-X.Y.Z.dmg.sha256` there. It must print `Gesto-X.Y.Z.dmg: OK`.
+3. Open the `.dmg` and drag Gesto into your Applications folder.
+4. Start Gesto from Applications. Because Gesto is not notarized, macOS blocks the first start; see [First launch](#first-launch).
+
+## First launch
+
+<!-- Keep in sync with README.md / docs/index.html; checked by scripts/tests/test-first-launch-guide.sh. One block per line. -->
+<!-- first-launch:start -->
+
+### Verify the download
+
+Every release includes a checksum file next to the disk image. Put `Gesto-X.Y.Z.dmg` and `Gesto-X.Y.Z.dmg.sha256` in the same folder, run this command there, and check that it prints `Gesto-X.Y.Z.dmg: OK`.
+
+```sh
+shasum -a 256 -c Gesto-X.Y.Z.dmg.sha256
+```
+
+### Install
+
+- Open the `.dmg` file.
+
+- Drag Gesto onto Applications.
+
+- Eject the disk image.
+
+### Allow the first launch
+
+1. Open Gesto from your Applications folder.
+
+2. macOS says it cannot verify Gesto. Click "Done".
+
+3. Open System Settings › Privacy & Security and scroll down to the Security section.
+
+4. Click "Open Anyway" next to the message about Gesto.
+
+5. Confirm with your password or Touch ID, then click "Open Anyway" or "Open" again if asked.
+
+The Open Anyway button only appears for a while after you try to open Gesto. If it is gone, open Gesto again.
+
+### Grant Accessibility access
+
+Gesto needs Accessibility access to see mouse movements and to send keyboard shortcuts to the app you are using. Gesto asks for it when it starts. If you missed the prompt, open System Settings › Privacy & Security › Accessibility and switch Gesto on.
+
+### Why is Gesto not notarized?
+
+Notarization needs a paid Apple Developer account, which this free project does not have. Every release is signed with the same own certificate, so the Accessibility permission stays in place when you update. Details (German): [docs/signing.md](docs/signing.md)
+
+### Advanced: Terminal
+
+Only run this after you have verified the checksum. It removes the quarantine flag and so skips the Gatekeeper check for this app.
+
+```sh
+xattr -d com.apple.quarantine /Applications/Gesto.app
+```
+
+<!-- first-launch:end -->
+
+## Permissions
+
+Gesto needs **Accessibility** access to read global mouse events, send keyboard shortcuts to other apps and, when websites are blocked, read the domain of the page in Safari, Chrome and Brave. Grant it in:
+
+System Settings → Privacy & Security → Accessibility
+
+Gesto asks once on first launch, shows the path in its menu, and starts gestures automatically once access is granted. No restart is needed.
+
+To revoke it, remove or switch off Gesto in the same list. Gestures then stop working until you grant it again.
+
+## Privacy
+
+Gesto does not collect or transmit any data. The app makes no network connections in this version. Gesture data stays on your machine, and blocked websites are stored as domain names only, on this Mac. An optional update check (off by default) is planned (#133); until it ships, nothing leaves your Mac.
+
+## Updating
+
+Download the new `.dmg`, quit Gesto and replace the app in Applications. The Accessibility permission stays in place because every release is signed with the same certificate. If you ran an early development build with another bundle identifier, remove its old Accessibility entry and enable the new one once.
+
+## Uninstalling
+
+1. In Gesto's settings, switch off "launch at login" (General), then quit Gesto from its menu-bar icon.
+2. Delete Gesto from Applications.
+3. Remove your settings: `defaults delete com.gesto.app`
+4. Remove Gesto from System Settings → Privacy & Security → Accessibility.
 
 ## Features
 
@@ -39,52 +132,6 @@ Open the settings from the Gesto menu-bar icon.
 On the first launch with Accessibility access (or as soon as access is granted), Gesto opens a short tutorial: "Grundgesten" (practise right-click dragging, →, ←, ↑, ↓, back and undo), then "App-Menü" (a 3×3 grid laid out like the app menu: click a slot to pick an app, × clears it; stored like in the App menu tab, "Weiter" also works without picking) and "Einstellungen" (one line each about the Gestures, App menu and General tabs, plus a button that opens the settings). While the tutorial window is active, every gesture counts, even outside the window, and triggers no action. Each attempt is confirmed; a wrong gesture, a plain click or too many direction changes show a hint. Back and undo use your current gestures; an action you removed or switched off is left out.
 
 The tutorial appears only once per installation, also across updates. Finishing, "Überspringen" or closing the window ends it for good. The state is a single flag in the local user defaults (`tutorialFinished`); nothing is sent anywhere. Settings → General → "Tutorial erneut starten" opens it again at step 1 at any time; this does not change the flag.
-
-## Requirements
-
-- macOS 14 or later
-- Xcode 16 or later (for building the macOS app)
-- Swift 6 toolchain
-
-## Project structure
-
-```
-Gesto/
-├── GestoCore/        # Platform-independent core: gesture recognition, action mapping, profiles
-├── GestoMac/         # macOS app: event tap, keyboard shortcuts, permissions, UI
-│   └── project.yml   # XcodeGen spec, source of truth for the Xcode project
-├── Profiles/         # App profiles as JSON files, copied into the app bundle (VS Code and Finder so far)
-├── docs/             # Reference documentation (German), e.g. creating AI app profiles
-└── gesto_features.md # Product scope, gesture list, order of work
-```
-
-Core tests and fixtures (recorded mouse paths, profile files) live in `GestoCore/Tests/`.
-
-`GestoCore` has no dependency on AppKit or other Apple UI frameworks. This keeps it testable from the command line and reusable for a future Windows version.
-
-## Development
-
-Test the core without Xcode:
-
-```bash
-cd GestoCore
-swift build
-swift test
-```
-
-Build the macOS app:
-
-```bash
-open GestoMac/Gesto.xcodeproj
-```
-
-Then build and run from Xcode. After changing `GestoMac/project.yml` or adding files to the target, regenerate the project with `cd GestoMac && xcodegen generate`. Run the app unit tests from the command line (no signing needed):
-
-```bash
-cd GestoMac
-xcodebuild -project Gesto.xcodeproj -scheme Gesto -configuration Debug \
-  -destination 'platform=macOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO test
-```
 
 ## Gesture recognition
 
@@ -137,7 +184,7 @@ Debug builds of the app have a "Mausbahnen aufzeichnen" toggle in the menu-bar m
 
 A profile is one JSON file per app in `Profiles/`. When an app becomes active, Gesto uses its profile; otherwise the global gestures apply.
 
-How to create a profile for an AI app (shortcut-based, no API key or login in Gesto): [docs/ki-app-profile.md](docs/ki-app-profile.md) (German).
+How to create a profile for an AI app (shortcut-based, no API key or login in Gesto): [dev-docs/ki-app-profile.md](dev-docs/ki-app-profile.md) (German).
 
 - **Matching:** by bundle identifier, case-insensitive.
 - **Overlay:** a profile entry replaces only its own gesture. All other global gestures keep working.
@@ -357,21 +404,65 @@ In the **Gesperrt** tab you can switch gestures off in chosen apps and on chosen
 - **Privacy:** Gesto reads the page address only on a right-button press in Safari, Chrome or Brave while at least one website is blocked, and keeps only the domain. It stores only the domains you block, on this Mac, transmits nothing and never writes page addresses or domains to the log.
 - **Debug builds:** the status menu shows "Seitenerkennung (Test #114)" with read count, detection rate and latency per browser, a switch for `AXManualAccessibility` and a reset button. Release builds contain none of this.
 
-## Permissions
+## Screenshots
 
-Gesto needs **Accessibility** access to read global mouse events, send keyboard shortcuts to other apps and, when websites are blocked, read the domain of the page in Safari, Chrome and Brave. Grant it in:
+<!-- screenshots: docs/images/*.png, added by the maintainer -->
 
-System Settings → Privacy & Security → Accessibility
+## Requirements
 
-Gesto asks once on first launch, shows the path in its menu, and starts gestures automatically once access is granted. No restart is needed.
+- macOS 14 or later, Apple silicon or Intel (the app is a universal binary)
+- To build from source: Xcode 26 or 27, [XcodeGen](https://github.com/yonaskolb/XcodeGen) and a Swift 6 toolchain
 
-**Bundle identifier change:** Gesto's bundle identifier is `com.gesto.app` (earlier development builds used another one). macOS ties the Accessibility permission to it, so if you ran an earlier build, grant the permission once again for the new app (remove the old Gesto entry, then add and enable the new one). Your settings are copied from the old identifier automatically on the first launch.
+## Building from source
 
-Gesto does not collect or transmit any data. Gesture data stays on your machine. Blocked websites are stored as domain names only, on this Mac.
+### Project structure
+
+```
+Gesto/
+├── GestoCore/        # Platform-independent core: gesture recognition, action mapping, profiles
+├── GestoMac/         # macOS app: event tap, keyboard shortcuts, permissions, UI
+│   └── project.yml   # XcodeGen spec, source of truth for the Xcode project
+├── Profiles/         # App profiles as JSON files, copied into the app bundle (VS Code and Finder so far)
+├── docs/             # Website (GitHub Pages) and the signing guide
+├── dev-docs/         # Internal developer notes (German), e.g. creating AI app profiles
+└── gesto_features.md # Product scope, gesture list, order of work
+```
+
+Core tests and fixtures (recorded mouse paths, profile files) live in `GestoCore/Tests/`.
+
+`GestoCore` has no dependency on AppKit or other Apple UI frameworks. This keeps it testable from the command line and reusable for a future Windows version.
+
+### Development
+
+Test the core without Xcode:
+
+```bash
+cd GestoCore
+swift build
+swift test
+```
+
+Build the macOS app:
+
+```bash
+open GestoMac/Gesto.xcodeproj
+```
+
+Then build and run from Xcode. After changing `GestoMac/project.yml` or adding files to the target, regenerate the project with `cd GestoMac && xcodegen generate`. Run the app unit tests from the command line (no signing needed):
+
+```bash
+cd GestoMac
+xcodebuild -project Gesto.xcodeproj -scheme Gesto -configuration Debug \
+  -destination 'platform=macOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO test
+```
 
 ## Contributing
 
-The repository is currently private and for personal use. Please open an issue before starting larger changes.
+Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) and open an issue before starting larger changes.
+
+## Security
+
+Please report vulnerabilities privately; see [SECURITY.md](SECURITY.md).
 
 ## License
 
