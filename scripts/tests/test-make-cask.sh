@@ -29,6 +29,14 @@ assert_file_contains "$out" 'com.paulp143.gesto.plist'
 assert_file_contains "$out" '#first-launch'
 assert_file_lacks "$out" 'no-quarantine'
 
+# The generated file is valid Ruby (the cask format is Ruby), so a quoting or heredoc slip is caught here.
+if command -v ruby >/dev/null 2>&1; then
+    assert_exit 0 ruby -c "$out"
+else
+    echo "FAIL: ruby is needed to check the syntax of the generated cask"
+    failures=$((failures + 1))
+fi
+
 # Two runs write identical files.
 assert_exit 0 "$make_cask" --version 1.2.3 --checksum-file "$TEST_TMP/good.sha256" --output "$TEST_TMP/second.rb"
 if ! cmp -s "$out" "$TEST_TMP/second.rb"; then
