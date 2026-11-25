@@ -73,11 +73,24 @@ func makeTestSettingsDependencies(
     startTutorial: @escaping @MainActor () -> Void = {},
     blockedApplicationPicker: any ApplicationPicker = FakeApplicationPicker(),
     currentSiteHost: @escaping @MainActor () -> String? = { nil },
-    ownBundleIdentifier: String? = "com.gesto.app"
+    ownBundleIdentifier: String? = "com.gesto.app",
+    updateCheck: UpdateCheckModel? = nil
 ) -> SettingsDependencies {
-    SettingsDependencies(
+    let settings = SettingsModel(store: SettingsStore(storage: InMemorySettingsStorage()))
+    // Without an explicit model the update check answers 404 from a fake; tests never use the network.
+    let updateCheck = updateCheck ?? UpdateCheckModel(
+        controller: UpdateCheckController(
+            currentVersion: ReleaseVersion(major: 1, minor: 0, patch: 0),
+            transport: FakeReleaseFeedTransport(result: .success(
+                ReleaseFeedResponse(statusCode: 404, body: Data(), rateLimitRemaining: nil)
+            )),
+            isEnabled: { settings.checksForUpdates }
+        ),
+        openURL: { _ in }
+    )
+    return SettingsDependencies(
         status: GestureStatusModel(),
-        settings: SettingsModel(store: SettingsStore(storage: InMemorySettingsStorage())),
+        settings: settings,
         launchAtLogin: LaunchAtLoginModel(service: FakeLoginItemService()),
         actionMap: .globalDefaults,
         openAccessibilitySettings: {},
@@ -89,7 +102,8 @@ func makeTestSettingsDependencies(
         startTutorial: startTutorial,
         blockedApplicationPicker: blockedApplicationPicker,
         currentSiteHost: currentSiteHost,
-        ownBundleIdentifier: ownBundleIdentifier
+        ownBundleIdentifier: ownBundleIdentifier,
+        updateCheck: updateCheck
     )
 }
 
