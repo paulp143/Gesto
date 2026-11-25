@@ -82,6 +82,11 @@ fi
 
 index="$docs_dir/index.html"
 assert_file_contains "$index" '<html lang="en">'
+
+# The page must not promise "no network" while the opt-in update check exists (issue #133).
+assert_file_lacks "$index" 'no network connections'
+assert_file_lacks "$index" 'is planned'
+assert_file_contains "$index" 'optional update check, off by default'
 assert_file_contains "$docs_dir/site.js" 'prefers-reduced-motion'
 
 # The script and the style sheet agree on the ids and classes they share.
