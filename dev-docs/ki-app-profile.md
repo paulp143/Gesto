@@ -77,7 +77,7 @@ Aktionen wie „Text senden“, „Datei analysieren“ oder „Ergebnis öffnen
 - **Accessibility-Berechtigung für Gesto:** Systemeinstellungen → Datenschutz & Sicherheit → Bedienungshilfen. Ohne sie liest Gesto keine Mausereignisse und sendet keine Tastendrücke an andere Apps. Gesto fragt beim ersten Start.
 - **Die KI-App ist installiert** und du kennst ihre Tastenkürzel.
 
-Zusätzliche Berechtigungen für Gesto sind nicht nötig. Gesto braucht kein Netzwerk und macht keine Netzwerkzugriffe.
+Zusätzliche Berechtigungen für Gesto sind nicht nötig. Gesto braucht kein Netzwerk. Einzige Ausnahme ist die optionale Update-Prüfung (#132/#133), die standardmäßig aus ist.
 
 ### Voraussetzungen an die KI-App
 
@@ -487,7 +487,7 @@ Fehler beim Laden eines mitgelieferten Profils stehen im System-Log unter dem Su
 
 - **Gesto speichert und verarbeitet keine API-Keys** für KI-Apps und führt dafür **keinen Login** und keine eigene Authentifizierung durch. Ein Profil enthält nur Gesten, Tasten und Titel.
 - **Zugangsdaten bleiben in der KI-App.** Weder Profile noch Kürzel noch Einstellungen von Gesto enthalten Passwörter, Tokens, private Schlüssel oder Sitzungsdaten. Schreibe nie solche Werte in ein Profil, ein Beispiel, einen Titel, einen Kommentar oder einen Pull Request.
-- **Gesto sendet keine Daten.** Es gibt keine Netzwerkzugriffe, keine Telemetrie und keine Analytics. Gestendaten bleiben auf dem Gerät.
+- **Gesto sendet keine Daten.** Es gibt keine Netzwerkzugriffe außer der optionalen Update-Prüfung (#132/#133, standardmäßig aus), keine Telemetrie und keine Analytics. Gestendaten bleiben auf dem Gerät.
 - **Ein Profil kann keinen Text tippen und keine Nachricht abschicken.** Zeichentasten, Tab und Leertaste brauchen ⌘ oder ⌃; Return und F-Tasten sind nicht unterstützt. Aus diesem Grund kann ein Profil in einer KI-App keinen Prompt senden.
 - **Prüfe, was ein Kürzel in der App wirklich auslöst.** Ein Kürzel kann in der KI-App mehr bewirken, als der Name vermuten lässt: etwa Aufnahme starten, Daten senden oder Dateien öffnen. Lies die Kürzelübersicht der App (Claude Desktop: ⌘/) und beschreibe im Pull Request, was jedes Kürzel tut. Nimm keine Kürzel auf, die Daten löschen, ohne dass die App vorher nachfragt.
 - **Berechtigungen minimal halten.** Gesto braucht nur Accessibility. Im Profil gibt es keinen Dateizugriff. Die Aktion „App aktivieren“ startet nur eine App und gibt ihr nichts mit.
@@ -521,7 +521,7 @@ Fehler beim Laden eines mitgelieferten Profils stehen im System-Log unter dem Su
 
 - Das Profilformat ist über `formatVersion` versioniert. Eine Änderung an der Version steht im Commit und im PR-Text.
 - Es gibt keine eigene Changelog-Datei. Kürzeländerungen eines Profils stehen im PR-Text und im README-Abschnitt des Profils.
-- Die Datenschutzlinie (keine Daten, kein Netzwerk) gilt unverändert.
+- Die Datenschutzlinie (keine Daten, kein Netzwerk außer der optionalen Update-Prüfung) gilt unverändert.
 
 ### Umgang mit Änderungen an externen KI-Apps
 
@@ -582,7 +582,7 @@ Commit-Nachrichten kurz, im Imperativ und auf Englisch, z. B. `Add Claude Deskto
 | Korrektheit | Funktioniert jedes Kürzel in der echten App, auch im anderen Modus? Gibt es keine doppelten Gesten oder Titel? |
 | Sicherheit | Keine Zugangsdaten, kein Kürzel, das Daten löscht oder sendet, ohne dass die App nachfragt? Keine Systemkürzel? |
 | Plattform | Kürzel mit US- und deutschem Layout geprüft? Nichts, was nur auf einer Tastatur geht? |
-| Datenschutz | Kein Netzwerk, keine Telemetrie, keine neue Abhängigkeit? |
+| Datenschutz | Kein Netzwerk (außer der optionalen Update-Prüfung), keine Telemetrie, keine neue Abhängigkeit? |
 | Dokumentation | Diese Seite und die README sind angepasst? Beispiele stimmen mit dem Decoder überein? |
 
 ---
