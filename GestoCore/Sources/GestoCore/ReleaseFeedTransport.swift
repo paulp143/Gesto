@@ -6,11 +6,15 @@ public struct ReleaseFeedResponse: Equatable, Sendable {
     public let body: Data
     /// Value of `x-ratelimit-remaining`; nil if missing or not an integer.
     public let rateLimitRemaining: Int?
+    /// True if the answer has a `Retry-After` header. GitHub sends it with its secondary rate limit, which
+    /// answers 403 without `x-ratelimit-remaining` being 0.
+    public let hasRetryAfter: Bool
 
-    public init(statusCode: Int, body: Data, rateLimitRemaining: Int?) {
+    public init(statusCode: Int, body: Data, rateLimitRemaining: Int?, hasRetryAfter: Bool = false) {
         self.statusCode = statusCode
         self.body = body
         self.rateLimitRemaining = rateLimitRemaining
+        self.hasRetryAfter = hasRetryAfter
     }
 }
 

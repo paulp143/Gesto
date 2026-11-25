@@ -380,6 +380,38 @@ struct UpdateCheckControllerTests {
         #expect(controller.state.availableUpdate == nil)
     }
 
+    @Test("a failed check is followed by a successful one that ends up to date")
+    func recoversAfterFailure() async {
+        let failing = FakeReleaseFeedTransport(result: .failure(TestFailure()))
+        let log = StateLog()
+        let controller = UpdateCheckController(currentVersion: current, transport: failing, isEnabled: { true })
+        controller.onStateChange = { log.states.append($0) }
+        await controller.checkNow()
+        #expect(controller.state == .finished(.failed(.network)))
+
+        let upToDate = ReleaseFeedResponse(
+            statusCode: 200, body: Data(#"{"tag_name":"v0.2.0"}"#.utf8), rateLimitRemaining: nil
+        )
+        let working = FakeReleaseFeedTransport(result: .success(upToDate))
+        let second = UpdateCheckController(currentVersion: current, transport: working, isEnabled: { true })
+        await second.checkNow()
+        #expect(second.state == .finished(.upToDate(ReleaseVersion(major: 0, minor: 2, patch: 0)!)))
+    }
+
+    @Test("switching the setting off clears every kind of finished state", arguments: [
+        ReleaseFeedResponse(statusCode: 404, body: Data(), rateLimitRemaining: nil),
+        ReleaseFeedResponse(statusCode: 429, body: Data(), rateLimitRemaining: nil),
+        ReleaseFeedResponse(statusCode: 200, body: Data(#"{"tag_name":"v0.2.0"}"#.utf8), rateLimitRemaining: nil),
+    ])
+    func switchingOffClearsFailedAndEmptyStates(_ response: ReleaseFeedResponse) async {
+        let transport = FakeReleaseFeedTransport(result: .success(response))
+        let controller = UpdateCheckController(currentVersion: current, transport: transport, isEnabled: { true })
+        await controller.checkNow()
+        #expect(controller.state != .idle)
+        controller.settingDidChange(isEnabled: false)
+        #expect(controller.state == .idle)
+    }
+
     @Test("switching the setting on does not check")
     func settingOnDoesNotCheck() async {
         let transport = FakeReleaseFeedTransport(result: .success(newerRelease()))
