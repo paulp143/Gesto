@@ -9,6 +9,10 @@ Ablauf für einen neuen Release `vX.Y.Z` und die Pflege des Homebrew-Taps (Issue
 3. Den Workflow „Release“ abwarten. Er baut die universelle App, signiert sie, erzeugt `Gesto-X.Y.Z.dmg` samt `Gesto-X.Y.Z.dmg.sha256` und legt einen Entwurf an.
 4. Den Entwurf auf GitHub prüfen und veröffentlichen.
 
+## Testreleases
+
+Ein **veröffentlichtes** Release wird `releases/latest` und löst bei allen Nutzern mit eingeschalteter Update-Prüfung einen Hinweis aus. Testreleases (z. B. `v0.0.1`) bleiben deshalb Entwürfe und werden danach mit `gh release delete vX.Y.Z --yes --cleanup-tag` gelöscht. Entwürfe ignorieren sowohl die GitHub-API als auch `ReleaseFeed`. Ohne `--cleanup-tag` bleibt der Tag stehen, und `--generate-notes` des nächsten Releases vergleicht gegen ihn.
+
 ## Homebrew-Tap aktualisieren
 
 Der Tap ist das öffentliche Repository `paulp143/homebrew-gesto` mit dem Ordner `Casks/`. Es wird von Hand gepflegt, damit nichts automatisch nach außen geht.

@@ -82,6 +82,18 @@ fi
 
 index="$docs_dir/index.html"
 assert_file_contains "$index" '<html lang="en">'
+
+# The page must not promise "no network" while the opt-in update check exists (issue #133).
+assert_no_match "$index" 'no network connection|never connects' "a claim of no network connections"
+assert_no_match "$index" 'is planned|will be added' "a promise of a feature that exists"
+assert_file_contains "$index" 'optional update check, off by default'
+# The README says the same (privacy section), and its old wording must not come back.
+readme="$scripts_dir/../README.md"
+assert_no_match "$readme" 'makes no network connections in this version|is planned \(#133\)' "the old privacy wording"
+assert_file_contains "$readme" 'The only exception is the optional update check'
+assert_file_contains "$readme" 'api.github.com'
+# The address named in the texts is the one the app asks.
+assert_file_contains "$scripts_dir/../GestoMac/Sources/GestoMac/GitHubReleaseFeedTransport.swift" 'https://api.github.com/repos/'
 assert_file_contains "$docs_dir/site.js" 'prefers-reduced-motion'
 
 # The script and the style sheet agree on the ids and classes they share.

@@ -84,6 +84,11 @@ public struct GestoSettings: Codable, Sendable, Equatable {
     /// non-boolean value takes the default. Has no effect on systems without Liquid Glass.
     public var liquidGlassEnabled: Bool
 
+    /// `true`: Gesto asks GitHub for the newest release at launch and on "Jetzt prüfen" (issue #133).
+    /// This is the app's only network access. Default: `false`. A missing, `null` or non-boolean value
+    /// takes the default.
+    public var checksForUpdates: Bool
+
     public init(
         gesturesEnabled: Bool = true,
         disabledActions: Set<GestureAction> = [],
@@ -96,7 +101,8 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         quitConfirmation: QuitConfirmation = .default,
         disabledSites: Set<String> = [],
         disabledApps: [LauncherApp] = [],
-        liquidGlassEnabled: Bool = true
+        liquidGlassEnabled: Bool = true,
+        checksForUpdates: Bool = false
     ) {
         self.gesturesEnabled = gesturesEnabled
         self.disabledActions = disabledActions
@@ -110,6 +116,7 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         self.disabledSites = Self.normalizedSites(disabledSites)
         self.disabledApps = Self.uniqueApps(disabledApps)
         self.liquidGlassEnabled = liquidGlassEnabled
+        self.checksForUpdates = checksForUpdates
     }
 
     /// Normalizes every entry and drops the invalid ones.
@@ -199,6 +206,7 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         case disabledSites
         case disabledApps
         case liquidGlassEnabled
+        case checksForUpdates
         case launcherApps
         case systemFunctionGestures
         case helpBarDurationSeconds
@@ -281,6 +289,8 @@ public struct GestoSettings: Codable, Sendable, Equatable {
 
         liquidGlassEnabled = (try? container.decodeIfPresent(Bool.self, forKey: .liquidGlassEnabled))
             ?? defaults.liquidGlassEnabled
+        checksForUpdates = (try? container.decodeIfPresent(Bool.self, forKey: .checksForUpdates))
+            ?? defaults.checksForUpdates
 
         // Legacy field (issue #25), folded into `globalBindingOverrides` on decode and never written again (issue #72).
         if let entries = try? container.decodeIfPresent([String: LossyGesture].self, forKey: .systemFunctionGestures) {
@@ -312,6 +322,7 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         // Stored order, because the user sees the list in the order it was added.
         try container.encode(disabledApps, forKey: .disabledApps)
         try container.encode(liquidGlassEnabled, forKey: .liquidGlassEnabled)
+        try container.encode(checksForUpdates, forKey: .checksForUpdates)
         try container.encode(helpBarDurationSeconds, forKey: .helpBarDurationSeconds)
         try container.encode(showsHelpBarOnActivation, forKey: .showsHelpBarOnActivation)
         var apps: [String: LauncherApp] = [:]
