@@ -5,7 +5,7 @@
 # shellcheck source=lib.sh
 source "$(dirname "$0")/lib.sh"
 
-docs_dir="$scripts_dir/../docs"
+docs_dir="${SITE_DOCS_DIR:-$scripts_dir/../docs}"
 
 # assert_no_match <file> <extended regex> <description>: the file has no line matching the pattern.
 assert_no_match() {
