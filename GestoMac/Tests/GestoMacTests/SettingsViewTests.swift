@@ -68,25 +68,36 @@ struct SettingsViewTests {
 
     @Test func closingReleasesVisitedPaneModels() {
         weak var weakPicker: FakeApplicationPicker?
+        weak var weakHosting: NSHostingController<SettingsView>?
         autoreleasepool {
             let picker = FakeApplicationPicker()
             weakPicker = picker
             let deps = makeTestSettingsDependencies(profileApplicationPicker: picker)
             let selection = SettingsTabSelection()
             selection.tab = .apps
-            let hosting = NSHostingController(rootView: SettingsView(selection: selection, dependencies: deps))
+            // Built like the app builds it (sizing and toolbar bridging), so the test sees the same teardown.
+            let hosting = AppKitSettingsWindow.makeHostingController(selection: selection, dependencies: deps)
+            weakHosting = hosting
             // Hosted in a window like the app does; a bare hosting controller keeps the split view alive.
+            // A plain NSWindow, not AppKitSettingsWindow: that one claims the frame autosave name, which
+            // SettingsWindowTests relies on.
             let window = NSWindow(contentViewController: hosting)
             window.isReleasedWhenClosed = false
             hosting.view.frame = CGRect(x: 0, y: 0, width: SettingsView.windowWidth, height: SettingsView.windowHeight)
             hosting.view.layoutSubtreeIfNeeded()
+            #expect(hostViewCount(in: hosting.view) == 1)
 
             selection.tab = .gestures
-            hosting.view.layoutSubtreeIfNeeded()
+            // The second pane is mounted in a later run-loop turn on some systems (macOS 15).
+            settle(hosting.view) { hostViewCount(in: hosting.view) == 2 }
+            #expect(hostViewCount(in: hosting.view) == 2)
             window.close()
         }
 
-        RunLoop.main.run(until: .now)
+        // macOS 15 tears the split view down in a later run-loop turn, so wait instead of turning once.
+        runMainLoop { weakPicker == nil && weakHosting == nil }
+        // A living hosting controller points at AppKit; a freed controller with a living picker at SwiftUI.
+        #expect(weakHosting == nil)
         #expect(weakPicker == nil)
     }
 
@@ -166,6 +177,21 @@ struct SettingsViewTests {
             RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.01))
             view.layoutSubtreeIfNeeded()
         }
+    }
+
+    /// Lets the main run loop turn until `condition` holds or `timeout` passes, without laying out a view.
+    private func runMainLoop(
+        until condition: () -> Bool,
+        timeout: TimeInterval = SettingsViewTests.settleTimeout
+    ) {
+        let deadline = Date(timeIntervalSinceNow: timeout)
+        while !condition(), Date() < deadline {
+            RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.01))
+        }
+    }
+
+    private func runMainLoop(_ condition: () -> Bool) {
+        runMainLoop(until: condition)
     }
 
     private func settle(_ view: NSView, _ condition: () -> Bool) {
