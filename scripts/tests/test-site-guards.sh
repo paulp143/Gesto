@@ -108,4 +108,7 @@ expect_rejected "an SVG file in docs/" 'not on the list'
 fresh_copy; cp "$html" "$copy/other.html"
 expect_rejected "a second HTML page in docs/" 'not on the list'
 
+fresh_copy; edit "$html" 'The only network access is an optional update check, off by default. When' 'It makes no network connections in this version. When'
+expect_rejected "a privacy text that denies the update check" 'no network connections'
+
 finish
