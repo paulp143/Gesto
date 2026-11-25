@@ -87,11 +87,11 @@ struct ReleaseFeedTests {
     ])
     func htmlURLIsNeverUsed(_ htmlURL: String) throws {
         let json = #"{"tag_name":"v1.0.0","html_url":"\#(htmlURL)"}"#
-        #expect(ReleaseFeed.parse(Data(json.utf8)) == (try release("1.0.0")))
+        #expect(try ReleaseFeed.parse(Data(json.utf8)) == release("1.0.0"))
     }
 
     @Test func missingHtmlURLIsFine() throws {
-        #expect(ReleaseFeed.parse(Data(#"{"tag_name":"v1.0.0"}"#.utf8)) == (try release("1.0.0")))
+        #expect(try ReleaseFeed.parse(Data(#"{"tag_name":"v1.0.0"}"#.utf8)) == release("1.0.0"))
     }
 
     @Test func pageURLIsPinnedToThisRepository() throws {
@@ -103,17 +103,17 @@ struct ReleaseFeedTests {
         let json = """
         [{"tag_name":"v0.1.0"},{"tag_name":"v0.3.0"},{"tag_name":"v0.2.0"}]
         """
-        #expect(ReleaseFeed.parse(Data(json.utf8)) == (try release("0.3.0")))
+        #expect(try ReleaseFeed.parse(Data(json.utf8)) == release("0.3.0"))
     }
 
     @Test func olderEntryAfterNewerOneLoses() throws {
         let json = #"[{"tag_name":"v0.3.0"},{"tag_name":"v0.1.0"}]"#
-        #expect(ReleaseFeed.parse(Data(json.utf8)) == (try release("0.3.0")))
+        #expect(try ReleaseFeed.parse(Data(json.utf8)) == release("0.3.0"))
     }
 
     @Test func duplicateVersionsCollapseToOneResult() throws {
         let json = #"[{"tag_name":"v1.0.0"},{"tag_name":"1.0.0"}]"#
-        #expect(ReleaseFeed.parse(Data(json.utf8)) == (try release("1.0.0")))
+        #expect(try ReleaseFeed.parse(Data(json.utf8)) == release("1.0.0"))
     }
 
     @Test("a flag of the wrong type drops the entry", arguments: [
@@ -127,7 +127,7 @@ struct ReleaseFeedTests {
 
     @Test func nullFlagsCountAsFalse() throws {
         let json = #"{"tag_name":"v1.0.0","draft":null,"prerelease":null}"#
-        #expect(ReleaseFeed.parse(Data(json.utf8)) == (try release("1.0.0")))
+        #expect(try ReleaseFeed.parse(Data(json.utf8)) == release("1.0.0"))
     }
 
     @Test("top-level values that are not objects or arrays are invalid", arguments: ["null", #""x""#, "true"])
@@ -137,7 +137,7 @@ struct ReleaseFeedTests {
 
     @Test func nonObjectElementsAreSkipped() throws {
         let json = #"[1,null,"x",{"tag_name":"v0.2.0"}]"#
-        #expect(ReleaseFeed.parse(Data(json.utf8)) == (try release("0.2.0")))
+        #expect(try ReleaseFeed.parse(Data(json.utf8)) == release("0.2.0"))
     }
 
     @Test func repositorySlugDecidesThePageURL() throws {
@@ -151,7 +151,7 @@ struct ReleaseFeedTests {
         let padding = String(repeating: " ", count: ReleaseFeed.maximumResponseBytes - json.utf8.count)
         let data = Data((json + padding).utf8)
         #expect(data.count == ReleaseFeed.maximumResponseBytes)
-        #expect(ReleaseFeed.parse(data) == (try release("1.0.0")))
+        #expect(try ReleaseFeed.parse(data) == release("1.0.0"))
     }
 
     @Test("a tag_name of the wrong type or with stray characters drops the entry", arguments: [
@@ -189,6 +189,6 @@ struct ReleaseFeedTests {
     func bracketsInStringsAreIgnored() throws {
         let noise = String(repeating: "[", count: 500) + #"\"\\"# + String(repeating: "{", count: 500)
         let json = #"{"tag_name":"v1.0.0","note":"\#(noise)"}"#
-        #expect(ReleaseFeed.parse(Data(json.utf8)) == (try release("1.0.0")))
+        #expect(try ReleaseFeed.parse(Data(json.utf8)) == release("1.0.0"))
     }
 }

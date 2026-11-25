@@ -33,8 +33,11 @@ struct ReleaseVersionTests {
         let c = try #require(ReleaseVersion("1.0.0"))
         #expect(a < b)
         #expect(b < c)
-        #expect(try #require(ReleaseVersion("1.2.3")) < #require(ReleaseVersion("1.2.4")))
-        #expect(!(try #require(ReleaseVersion("1.2.3")) < #require(ReleaseVersion("1.2.3"))))
+        let patchOne = try #require(ReleaseVersion("1.2.3"))
+        let patchTwo = try #require(ReleaseVersion("1.2.4"))
+        let patchOneAgain = try #require(ReleaseVersion("1.2.3"))
+        #expect(patchOne < patchTwo)
+        #expect(!(patchOne < patchOneAgain))
     }
 
     @Test func parsesTheLargestInteger() {
@@ -47,7 +50,8 @@ struct ReleaseVersionTests {
         #expect(older < newer)
         #expect(!(newer < older))
         #expect(older != newer)
-        #expect(Set([older, newer, try #require(ReleaseVersion("v2.0.0"))]).count == 2)
+        let prefixed = try #require(ReleaseVersion("v2.0.0"))
+        #expect(Set([older, newer, prefixed]).count == 2)
     }
 
     @Test func descriptionHasNoPrefix() {
