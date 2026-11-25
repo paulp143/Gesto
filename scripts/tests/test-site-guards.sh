@@ -111,4 +111,14 @@ expect_rejected "a second HTML page in docs/" 'not on the list'
 fresh_copy; edit "$html" 'The only network access is an optional update check, off by default. When' 'It makes no network connections in this version. When'
 expect_rejected "a privacy text that denies the update check" 'no network connections'
 
+fresh_copy; edit "$html" 'optional update check, off by default' 'update check that is planned for later'
+expect_rejected "a privacy text that promises the update check" 'a promise of a feature'
+
+fresh_copy; edit "$html" 'It collects no data. The only network access is an optional update check, off by default.' 'It collects no data.'
+edit "$html" 'The only network access is an optional update check, off by default. When' 'When'
+expect_rejected "a page that no longer names the update check" 'optional update check, off by default'
+
+fresh_copy; edit "$html" 'The only network access is an optional update check, off by default. When' 'It makes No Network Connection at all. When'
+expect_rejected "a differently worded denial of any network access" 'no network connections'
+
 finish
