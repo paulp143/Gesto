@@ -67,3 +67,112 @@ struct ActiveSiteGateTests {
         #expect(!ActiveSiteGate.gesturesAllowed(source: subdomain, disabledSites: sites))
     }
 }
+
+/// Counts host and page reads separately, so tests can prove which read happens.
+@MainActor
+private final class FakePageSource: ActiveSiteSource {
+    var host: String?
+    var path: String?
+    private(set) var hostReadCount = 0
+    private(set) var pageReadCount = 0
+
+    init(host: String?, path: String? = nil) {
+        self.host = host
+        self.path = path
+    }
+
+    func currentHost() -> String? {
+        hostReadCount += 1
+        return host
+    }
+
+    func currentPage() -> ActivePage? {
+        pageReadCount += 1
+        return host.map { ActivePage(host: $0, path: path) }
+    }
+}
+
+@MainActor
+@Suite("ActiveSiteGate links")
+struct ActiveSiteGateLinkTests {
+    private let sites: Set<String> = ["example.com"]
+    private let links = BlockedLinks([BlockedSite(host: "youtube.com", path: "/watch")!])
+
+    @Test("an unknown page allows gestures")
+    func unknownPage() {
+        #expect(ActiveSiteGate.gesturesAllowed(page: nil, disabledSites: sites, disabledLinks: links))
+    }
+
+    @Test("a covered domain disallows gestures with or without a path")
+    func domainBlocks() {
+        #expect(!ActiveSiteGate.gesturesAllowed(page: ActivePage(host: "docs.example.com", path: nil), disabledSites: sites, disabledLinks: links))
+        #expect(!ActiveSiteGate.gesturesAllowed(page: ActivePage(host: "example.com", path: "/a"), disabledSites: sites, disabledLinks: links))
+    }
+
+    @Test("a covered link disallows gestures")
+    func linkBlocks() {
+        let page = ActivePage(host: "www.youtube.com", path: "/watch/x")
+        #expect(!ActiveSiteGate.gesturesAllowed(page: page, disabledSites: [], disabledLinks: links))
+    }
+
+    @Test("other paths, the root and an unknown path allow gestures")
+    func otherPagesAllow() {
+        #expect(ActiveSiteGate.gesturesAllowed(page: ActivePage(host: "youtube.com", path: "/feed"), disabledSites: [], disabledLinks: links))
+        #expect(ActiveSiteGate.gesturesAllowed(page: ActivePage(host: "youtube.com", path: ""), disabledSites: [], disabledLinks: links))
+        #expect(ActiveSiteGate.gesturesAllowed(page: ActivePage(host: "youtube.com", path: nil), disabledSites: [], disabledLinks: links))
+        #expect(ActiveSiteGate.gesturesAllowed(page: ActivePage(host: "music.youtube.com", path: "/watch"), disabledSites: [], disabledLinks: links))
+    }
+
+    @Test("without sites and links nothing is read")
+    func nothingConfigured() {
+        let source = FakePageSource(host: "example.com", path: "/a")
+        #expect(ActiveSiteGate.gesturesAllowed(source: source, disabledSites: [], disabledLinks: .none))
+        #expect(source.hostReadCount == 0)
+        #expect(source.pageReadCount == 0)
+    }
+
+    @Test("with domains only exactly one host read happens and no page read")
+    func domainsOnlyReadsHost() {
+        let source = FakePageSource(host: "example.com", path: "/a")
+        #expect(!ActiveSiteGate.gesturesAllowed(source: source, disabledSites: sites, disabledLinks: .none))
+        #expect(source.hostReadCount == 1)
+        #expect(source.pageReadCount == 0)
+    }
+
+    @Test("with links only exactly one page read happens and no host read")
+    func linksOnlyReadsPage() {
+        let source = FakePageSource(host: "youtube.com", path: "/watch/abc")
+        #expect(!ActiveSiteGate.gesturesAllowed(source: source, disabledSites: [], disabledLinks: links))
+        #expect(source.pageReadCount == 1)
+        #expect(source.hostReadCount == 0)
+
+        source.path = "/feed"
+        #expect(ActiveSiteGate.gesturesAllowed(source: source, disabledSites: [], disabledLinks: links))
+        #expect(source.pageReadCount == 2)
+    }
+
+    @Test("with domains and links one page read decides both")
+    func domainsAndLinks() {
+        let domain = FakePageSource(host: "example.com", path: nil)
+        #expect(!ActiveSiteGate.gesturesAllowed(source: domain, disabledSites: sites, disabledLinks: links))
+        #expect(domain.pageReadCount == 1)
+        #expect(domain.hostReadCount == 0)
+
+        let link = FakePageSource(host: "youtube.com", path: "/watch")
+        #expect(!ActiveSiteGate.gesturesAllowed(source: link, disabledSites: sites, disabledLinks: links))
+        #expect(link.pageReadCount == 1)
+    }
+
+    @Test("a failed read allows gestures")
+    func failedReadAllows() {
+        let source = FakePageSource(host: nil)
+        #expect(ActiveSiteGate.gesturesAllowed(source: source, disabledSites: sites, disabledLinks: links))
+    }
+
+    @Test("a source that only knows the host reports a page without a path")
+    func defaultPageHasNoPath() {
+        let source = FakeActiveSiteSource(host: "example.com")
+        #expect(source.currentPage() == ActivePage(host: "example.com", path: nil))
+        #expect(FakeActiveSiteSource(host: nil).currentPage() == nil)
+    }
+}
