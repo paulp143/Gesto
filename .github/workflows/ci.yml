@@ -15,6 +15,9 @@ concurrency:
 
 jobs:
   core-macos:
+    # macOS minutes bill at 10x in a private repo. GestoCore is already proven on Linux for every pull
+    # request, so the macOS legs run only after merge (push to main) or on demand (workflow_dispatch).
+    if: github.event_name != 'pull_request'
     name: GestoCore (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
@@ -53,14 +56,16 @@ jobs:
 
   app-macos:
     # macos-15 runs the tests on an OS without Liquid Glass (issues #38, #39): the fallback paths
-    # (`OverlayMaterial.isLiquidGlassSupported == false`) are exercised there.
+    # (`OverlayMaterial.isLiquidGlassSupported == false`) are exercised there. Pull requests run only
+    # macos-latest to save macOS minutes; the full matrix runs on main and via workflow_dispatch
+    # ("Run workflow" on the branch) before merging a change that touches OS-dependent UI code.
     name: GestoMac app (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, macos-15]
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["macos-latest"]' || '["macos-latest","macos-15"]') }}
     steps:
       - uses: actions/checkout@v4
 
@@ -85,7 +90,9 @@ jobs:
             CODE_SIGNING_ALLOWED=NO test
 
   app-release-macos:
-    # Release build as shipped: universal, without Debug-only code (issue #128).
+    # Release build as shipped: universal, without Debug-only code (issue #128). A universal build is the
+    # most expensive job, so it runs only after merge or on demand, not for every pull request push.
+    if: github.event_name != 'pull_request'
     name: GestoMac Release build
     runs-on: macos-latest
     timeout-minutes: 30
