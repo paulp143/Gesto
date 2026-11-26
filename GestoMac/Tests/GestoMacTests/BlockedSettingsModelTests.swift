@@ -582,6 +582,53 @@ struct BlockedSettingsModelEntriesTests {
         #expect(model.canSubmitSiteInput)
     }
 
+    @Test("Only invisible characters cannot be submitted, so the Add button stays off")
+    func invisibleOnlyCannotSubmit() {
+        let model = makeModel(settings: makeSettings())
+        for text in ["\u{200B}", "\u{FEFF}", "\u{00A0} "] {
+            model.siteInput = text
+            #expect(!model.canSubmitSiteInput, "text: \(text.unicodeScalars.map(\.value))")
+        }
+    }
+
+    @Test("Pausing a selected row keeps it selected, an unknown site does nothing")
+    func pausingKeepsSelection() {
+        let settings = makeSettings()
+        settings.addSite(watch)
+        let model = makeModel(settings: settings)
+        model.selectedSite = watch
+        model.setSite(watch, blocked: false)
+        #expect(model.selectedSite == watch)
+
+        let other = BlockedSite(host: "unknown.org")!
+        model.setSite(other, blocked: false)
+        #expect(model.siteRows.count == 1)
+        #expect(model.siteMessage == nil)
+    }
+
+    @Test("Removing an app clears the selection whatever the case of the identifier")
+    func removeAppCaseInsensitive() {
+        let settings = makeSettings()
+        let model = makeModel(settings: settings)
+        model.selectedAppID = "com.apple.finder"
+        model.removeApp(bundleIdentifier: "COM.APPLE.FINDER")
+        #expect(model.selectedAppID == nil)
+    }
+
+    @Test("A full list shows its own error for typed and current sites and the HUD says so")
+    func fullListMessage() {
+        let settings = makeSettings()
+        for index in 0..<GestoSettings.maximumBlockedSites {
+            settings.addSite(BlockedSite(host: "h\(index).com")!)
+        }
+        let model = makeModel(settings: settings)
+        model.siteInput = "new.com"
+        #expect(model.submitSiteInput() == true)
+        #expect(model.siteMessage == BlockedSettingsModel.Message(text: BlockedSettingsModel.siteLimitMessage, isError: true))
+        #expect(settings.blockedSites.count == GestoSettings.maximumBlockedSites)
+        #expect(BlockedSettingsModel.hudText(for: .limitReached) == "Liste der gesperrten Websites ist voll")
+    }
+
     // MARK: Icons and texts
 
     @Test("Icons load only when one is asked for")

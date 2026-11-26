@@ -160,6 +160,28 @@ struct BlockedSiteEntriesTests {
         #expect(settings.addSite(site("a.com")) == .resumed(site("a.com")))
     }
 
+    @Test("a full list refuses new entries but still resumes and reports covered ones")
+    func limitReached() {
+        var settings = GestoSettings(blockedSites: (0..<GestoSettings.maximumBlockedSites).map {
+            BlockedSiteEntry(site: site("h\($0).com"), isPaused: $0 == 0)
+        })
+        #expect(settings.blockedSites.count == GestoSettings.maximumBlockedSites)
+        #expect(settings.addSite(site("new.com")) == .limitReached(site("new.com")))
+        #expect(settings.addSite(site("h1.com")) == .alreadyCovered(site("h1.com")))
+        #expect(settings.addSite(site("h0.com")) == .resumed(site("h0.com")))
+        #expect(settings.blockedSites.count == GestoSettings.maximumBlockedSites)
+        #expect(settings.disableCurrentSite(host: "new.com") == .limitReached)
+    }
+
+    @Test("a link on a subdomain of an active domain is covered, a link on a subdomain of a link is not")
+    func parentCoverage() {
+        var settings = make([("a.com", nil, false), ("b.com", "/x", false)])
+        #expect(settings.addSite(site("sub.a.com", "/x")) == .alreadyCovered(site("sub.a.com", "/x")))
+        #expect(settings.addSite(site("sub.b.com", "/x/y")) == .added(site("sub.b.com", "/x/y")))
+        #expect(settings.addSite(site("b.com", "/x/y")) == .alreadyCovered(site("b.com", "/x/y")))
+        #expect(settings.addSite(site("b.com", "/xy")) == .added(site("b.com", "/xy")))
+    }
+
     @Test("a new site is added at its sorted position")
     func addsNewSite() {
         var settings = make([("a.com", nil, false), ("c.com", nil, false)])

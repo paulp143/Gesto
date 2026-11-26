@@ -208,4 +208,40 @@ struct BlockedEntriesCodingTests {
         settings.enableSite("a.com")
         #expect(settings.blockedSites.map(\.site.displayName) == ["a.com/x", "b.com"])
     }
+
+    @Test("duplicates with different pause state keep the first one, in either order")
+    func duplicatesKeepFirstPauseState() throws {
+        let pausedFirst = decode(#"{"disabledSites":[{"host":"a.com","paused":true},"a.com"]}"#)
+        #expect(pausedFirst.blockedSites == [try site("a.com", paused: true)])
+        let activeFirst = decode(#"{"disabledSites":["a.com",{"host":"a.com","paused":true}]}"#)
+        #expect(activeFirst.blockedSites == [try site("a.com")])
+    }
+
+    @Test("links that normalize to the same entry collapse")
+    func duplicateNormalizedLinks() throws {
+        let settings = decode(#"{"disabledSites":[{"host":"A.com","path":"/x/../y"},{"host":"a.com","path":"/y"}]}"#)
+        #expect(settings.blockedSites == [try site("a.com", "/y")])
+    }
+
+    @Test("bracketed IPv6 hosts decode and survive a round trip")
+    func bracketedIPv6() throws {
+        let settings = decode(#"{"disabledSites":["[::1]",{"host":"[fe80::1]","path":"/a"}]}"#)
+        #expect(settings.blockedSites == [try site("::1"), try site("fe80::1", "/a")])
+        let decoded = GestoSettings.decoded(from: try settings.encodedData())
+        #expect(decoded.blockedSites == settings.blockedSites)
+    }
+
+    @Test("a stored path over the limit is dropped, one at the limit is kept")
+    func storedPathLimit() throws {
+        let atLimit = "/" + String(repeating: "a", count: BlockedSite.maximumPathLength - 1)
+        let json = #"{"disabledSites":[{"host":"a.com","path":"\#(atLimit)"},{"host":"b.com","path":"\#(atLimit)a"}]}"#
+        #expect(decode(json).blockedSites.map(\.site.host) == ["a.com"])
+    }
+
+    @Test("more than the maximum number of entries is cut when decoding")
+    func entryCapOnDecode() {
+        let entries = (0..<(GestoSettings.maximumBlockedSites + 50)).map { #"{"host":"a.com","path":"/p\#($0)"}"# }
+        let settings = decode(#"{"disabledSites":[\#(entries.joined(separator: ","))]}"#)
+        #expect(settings.blockedSites.count == GestoSettings.maximumBlockedSites)
+    }
 }

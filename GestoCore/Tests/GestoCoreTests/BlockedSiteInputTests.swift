@@ -165,4 +165,41 @@ struct BlockedSiteInputTests {
     func semicolon() throws {
         #expect(try BlockedSiteInput.parse("example.com/a;b=1").get().path == "/a;b=1")
     }
+
+    @Test("a backslash is rejected, because browsers read it as a slash",
+          arguments: ["https://example.com\\@evil.com/", "https://evil.com\\@example.com", "http://example.com\\.evil.com", "example.com\\docs"])
+    func backslash(_ input: String) {
+        #expect(BlockedSiteInput.parse(input) == .failure(.invalidAddress), "input: \(input)")
+    }
+
+    @Test("an email address is not a website, userinfo after a scheme still is stripped", arguments: ["me@example.com", "a@b.co/x"])
+    func emailAddress(_ input: String) {
+        #expect(BlockedSiteInput.parse(input) == .failure(.invalidAddress), "input: \(input)")
+    }
+
+    @Test("a huge input is rejected as too long, also made of multi-byte characters")
+    func hugeInput() {
+        #expect(BlockedSiteInput.parse(String(repeating: "a", count: 1_000_000)) == .failure(.tooLong))
+        #expect(BlockedSiteInput.parse("example.com/" + String(repeating: "ü", count: 3000)) == .failure(.tooLong))
+    }
+
+    @Test("host case is lowercased and path case kept")
+    func caseHandling() throws {
+        let site = try BlockedSiteInput.parse("HTTP://Example.COM/Path").get()
+        #expect(site.host == "example.com")
+        #expect(site.path == "/Path")
+    }
+
+    @Test("ports and brackets", arguments: ["example.com:99999999", "http://[::1]:80x", "[::1", "//", "https://"])
+    func badAuthorities(_ input: String) {
+        #expect(BlockedSiteInput.parse(input) == .failure(.invalidAddress), "input: \(input)")
+    }
+
+    @Test("a lone slash and question mark path give a domain, a trailing dot is dropped")
+    func domainForms() throws {
+        #expect(try BlockedSiteInput.parse("example.com/?").get().path == nil)
+        let site = try BlockedSiteInput.parse("example.com./a").get()
+        #expect(site.host == "example.com")
+        #expect(site.path == "/a")
+    }
 }

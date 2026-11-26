@@ -175,4 +175,25 @@ struct ActiveSiteGateLinkTests {
         #expect(source.currentPage() == ActivePage(host: "example.com", path: nil))
         #expect(FakeActiveSiteSource(host: nil).currentPage() == nil)
     }
+
+@Suite("ActiveSiteGate page forms")
+struct ActiveSitePageFormTests {
+    private let links = BlockedLinks([BlockedSite(host: "youtube.com", path: "/watch")!])
+
+    @Test("uppercase hosts, a trailing dot and a raw query still match")
+    func normalizedBeforeMatching() {
+        #expect(!ActiveSiteGate.gesturesAllowed(page: ActivePage(host: "WWW.YouTube.com.", path: "/watch?v=1"), disabledSites: [], disabledLinks: links))
+    }
+
+    @Test("a host that does not normalize allows gestures, also with links")
+    func unnormalizableHost() {
+        #expect(ActiveSiteGate.gesturesAllowed(page: ActivePage(host: "not a host", path: "/watch"), disabledSites: [], disabledLinks: links))
+    }
+
+    @Test("the root path allows gestures even with a link on that host")
+    func rootPath() {
+        #expect(ActiveSiteGate.gesturesAllowed(page: ActivePage(host: "youtube.com", path: ""), disabledSites: [], disabledLinks: links))
+        #expect(ActiveSiteGate.gesturesAllowed(page: ActivePage(host: "youtube.com", path: "/"), disabledSites: [], disabledLinks: links))
+    }
+}
 }

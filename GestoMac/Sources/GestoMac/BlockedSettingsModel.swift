@@ -41,6 +41,7 @@ final class BlockedSettingsModel {
     static let sitesHeader = "Websites"
     static let emptySitesText = "Keine gesperrten Websites."
     static let sitesFooter = "Eine Domain sperrt die Website mit allen Subdomains, ein Link nur diese Seite und die Seiten darunter. Gespeichert wird nur, was du hier einträgst; „Aktuelle Seite“ speichert nur den Domain-Namen. Gesto merkt sich nie, welche Seiten du besuchst. Erkannt werden Safari, Chrome und Brave. Ausgeschaltete Einträge bleiben in der Liste, sperren aber nichts."
+    static let siteLimitMessage = "Die Liste ist voll. Es sind höchstens \(GestoSettings.maximumBlockedSites) Websites möglich."
     static let noSiteMessage = "Keine Website erkannt. Öffne die Seite in Safari, Chrome oder Brave und versuche es erneut."
     static let statusMenuItemTitle = "Gesten auf dieser Seite deaktivieren"
     static let removeAppTitle = "Ausgewählte App entfernen"
@@ -184,9 +185,9 @@ final class BlockedSettingsModel {
         siteInputError = nil
     }
 
-    /// `true` unless the field is empty or only whitespace.
+    /// `true` unless the field is empty or only whitespace and invisible characters.
     var canSubmitSiteInput: Bool {
-        siteInput.contains { !$0.isWhitespace }
+        BlockedSiteInput.parse(siteInput) != .failure(.empty)
     }
 
     /// What the typed text would block, or `nil` for an empty or invalid text.
@@ -224,6 +225,7 @@ final class BlockedSettingsModel {
         case .added(let site): Message(text: siteAddedMessage(site.displayName), isError: false)
         case .alreadyCovered(let site): Message(text: siteAlreadyMessage(site.displayName), isError: false)
         case .resumed(let site): Message(text: siteResumedMessage(site.displayName), isError: false)
+        case .limitReached: Message(text: siteLimitMessage, isError: true)
         }
     }
 
@@ -241,6 +243,7 @@ final class BlockedSettingsModel {
         case .alreadyCovered(let host): Message(text: siteAlreadyMessage(host), isError: false)
         case .resumed(let host): Message(text: siteResumedMessage(host), isError: false)
         case .unreadable: Message(text: noSiteMessage, isError: true)
+        case .limitReached: Message(text: siteLimitMessage, isError: true)
         }
     }
 
@@ -251,6 +254,7 @@ final class BlockedSettingsModel {
         case .alreadyCovered(let host): "Gesten auf \(host) bereits deaktiviert"
         case .resumed(let host): "Gesten auf \(host) wieder deaktiviert"
         case .unreadable: "Keine Website erkannt"
+        case .limitReached: "Liste der gesperrten Websites ist voll"
         }
     }
 

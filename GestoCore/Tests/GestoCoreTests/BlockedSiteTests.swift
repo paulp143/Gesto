@@ -39,6 +39,13 @@ struct LinkPathTests {
         ("/a//../b", "/a/b"),
         ("/.hidden", "/.hidden"),
         ("/a...", "/a..."),
+        ("/a/../..", ""),
+        ("/%2e%2E", ""),
+        ("/a/%2E%2e", ""),
+        ("//a", "//a"),
+        ("/a\u{0}b", "/a%00b"),
+        ("/%41%", "/%41%25"),
+        ("/%", "/%25"),
         // "%2F" is not a slash, so it is kept and differs from "/".
         ("/a%2fb", "/a%2Fb"),
     ]
@@ -280,4 +287,49 @@ struct BlockedLinksHardeningTests {
         #expect(links.contains(host: "a.com", path: atLimit))
         #expect(!links.contains(host: "a.com", path: atLimit + "a"))
     }
+
+@Suite("Blocked links matching")
+struct BlockedLinksMatchingTests {
+    private func links(_ paths: [String], host: String = "a.com") throws -> BlockedLinks {
+        BlockedLinks(try paths.map { try #require(BlockedSite(host: host, path: $0)) })
+    }
+
+    @Test("a link covers its path and the paths below, never a parent or a sibling prefix")
+    func prefixes() throws {
+        let links = try links(["/a/b"])
+        #expect(links.contains(host: "a.com", path: "/a/b"))
+        #expect(links.contains(host: "a.com", path: "/a/b/c/d"))
+        #expect(!links.contains(host: "a.com", path: "/a"))
+        #expect(!links.contains(host: "a.com", path: "/a/bc"))
+        #expect(!links.contains(host: "a.com", path: "/x/a/b"))
+    }
+
+    @Test("the entry of a parent path is found among many")
+    func manyEntries() throws {
+        let links = try links((0..<500).map { "/p\($0)" } + ["/deep/x"])
+        #expect(links.contains(host: "a.com", path: "/deep/x/y/z"))
+        #expect(links.contains(host: "a.com", path: "/p499/q"))
+        #expect(!links.contains(host: "a.com", path: "/p500"))
+    }
+
+    @Test("a worst-case page path against many links stays fast")
+    func worstCaseIsBounded() throws {
+        let links = try links((0..<1000).map { "/p\($0)" })
+        let path = "/p1/" + String(repeating: "a/", count: (BlockedLinks.maximumPagePathLength - 4) / 2)
+        let clock = ContinuousClock()
+        let elapsed = clock.measure {
+            for _ in 0..<100 { _ = links.contains(host: "a.com", path: path) }
+        }
+        // 100 presses; the bound is generous (a press must not feel slow), not a benchmark.
+        #expect(elapsed < .seconds(2))
+    }
+
+    @Test("a link on a subdomain is not matched from the parent host and the reverse")
+    func exactHost() throws {
+        let links = try links(["/x"], host: "sub.a.com")
+        #expect(!links.contains(host: "a.com", path: "/x"))
+        #expect(!links.contains(host: "other.sub.a.com", path: "/x"))
+        #expect(links.contains(host: "SUB.a.com.", path: "/x/y"))
+    }
+}
 }
