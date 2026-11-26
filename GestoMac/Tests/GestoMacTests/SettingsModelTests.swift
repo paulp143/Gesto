@@ -669,3 +669,121 @@ struct SettingsModelAppProfileTests {
         #expect(recorder.values.isEmpty)
     }
 }
+
+@MainActor
+@Suite("SettingsModel blocked entries")
+struct SettingsModelBlockedEntriesTests {
+    private let watch = BlockedSite(host: "youtube.com", path: "/watch")!
+    private let example = BlockedSite(host: "example.com")!
+    private let safari = LauncherApp(bundleIdentifier: "com.apple.Safari", name: "Safari")!
+
+    private func makeModel(_ storage: InMemorySettingsStorage = InMemorySettingsStorage()) -> (SettingsModel, ModelChangeRecorder) {
+        let model = SettingsModel(store: SettingsStore(storage: storage))
+        let recorder = ModelChangeRecorder()
+        model.onChange = { recorder.values.append($0) }
+        return (model, recorder)
+    }
+
+    @Test("addSite persists a link, mirrors it and fires onChange once; a repeat does not fire")
+    func addSitePersistsLink() {
+        let storage = InMemorySettingsStorage()
+        let (model, recorder) = makeModel(storage)
+        #expect(model.addSite(watch) == .added(watch))
+        #expect(model.blockedSites == [BlockedSiteEntry(site: watch)])
+        #expect(GestoSettings.decoded(from: storage.data).blockedSites == [BlockedSiteEntry(site: watch)])
+        #expect(recorder.values.count == 1)
+
+        #expect(model.addSite(watch) == .alreadyCovered(watch))
+        #expect(recorder.values.count == 1)
+    }
+
+    @Test("addSite resumes a paused entry")
+    func addSiteResumes() {
+        let (model, recorder) = makeModel()
+        model.addSite(example)
+        model.setSitePaused(example, paused: true)
+        recorder.values.removeAll()
+        #expect(model.addSite(example) == .resumed(example))
+        #expect(model.blockedSites == [BlockedSiteEntry(site: example)])
+        #expect(recorder.values.count == 1)
+    }
+
+    @Test("setSitePaused persists, mirrors and fires once; an identical call and an unknown site do not fire")
+    func setSitePaused() {
+        let storage = InMemorySettingsStorage()
+        let (model, recorder) = makeModel(storage)
+        model.addSite(watch)
+        recorder.values.removeAll()
+
+        model.setSitePaused(watch, paused: true)
+        #expect(model.blockedSites == [BlockedSiteEntry(site: watch, isPaused: true)])
+        #expect(GestoSettings.decoded(from: storage.data).blockedSites == [BlockedSiteEntry(site: watch, isPaused: true)])
+        #expect(model.disabledSites.isEmpty)
+        #expect(recorder.values.count == 1)
+
+        model.setSitePaused(watch, paused: true)
+        model.setSitePaused(example, paused: true)
+        #expect(recorder.values.count == 1)
+
+        model.setSitePaused(watch, paused: false)
+        #expect(model.blockedSites == [BlockedSiteEntry(site: watch)])
+        #expect(recorder.values.count == 2)
+    }
+
+    @Test("removeSite removes the entry and fires once; an unknown site does not fire")
+    func removeSite() {
+        let (model, recorder) = makeModel()
+        model.addSite(watch)
+        model.addSite(example)
+        recorder.values.removeAll()
+
+        model.removeSite(watch)
+        #expect(model.blockedSites == [BlockedSiteEntry(site: example)])
+        #expect(recorder.values.count == 1)
+
+        model.removeSite(watch)
+        #expect(recorder.values.count == 1)
+    }
+
+    @Test("setAppPaused persists, mirrors and fires once; identical and unknown calls do not fire")
+    func setAppPaused() {
+        let storage = InMemorySettingsStorage()
+        let (model, recorder) = makeModel(storage)
+        model.disableApp(safari, reservedBundleIdentifiers: [])
+        recorder.values.removeAll()
+
+        model.setAppPaused(bundleIdentifier: "COM.APPLE.SAFARI", paused: true)
+        #expect(model.blockedApps == [BlockedAppEntry(app: safari, isPaused: true)])
+        #expect(GestoSettings.decoded(from: storage.data).blockedApps == [BlockedAppEntry(app: safari, isPaused: true)])
+        #expect(model.disabledApps.isEmpty)
+        #expect(recorder.values.count == 1)
+
+        model.setAppPaused(bundleIdentifier: "com.apple.Safari", paused: true)
+        model.setAppPaused(bundleIdentifier: "com.unknown", paused: true)
+        #expect(recorder.values.count == 1)
+
+        model.setAppPaused(bundleIdentifier: "com.apple.Safari", paused: false)
+        #expect(model.blockedApps == [BlockedAppEntry(app: safari)])
+        #expect(recorder.values.count == 2)
+    }
+
+    @Test("disableApp on a paused app resumes it")
+    func disableAppResumes() {
+        let (model, _) = makeModel()
+        model.disableApp(safari, reservedBundleIdentifiers: [])
+        model.setAppPaused(bundleIdentifier: safari.bundleIdentifier, paused: true)
+        #expect(model.disableApp(safari, reservedBundleIdentifiers: []) == .resumed)
+        #expect(model.disabledApps == [safari])
+    }
+
+    @Test("the entries survive a restart")
+    func survivesRestart() {
+        let storage = InMemorySettingsStorage()
+        let (model, _) = makeModel(storage)
+        model.addSite(watch)
+        model.addSite(example)
+        model.setSitePaused(example, paused: true)
+        let restarted = SettingsModel(store: SettingsStore(storage: storage))
+        #expect(restarted.blockedSites == [BlockedSiteEntry(site: example, isPaused: true), BlockedSiteEntry(site: watch)])
+    }
+}
