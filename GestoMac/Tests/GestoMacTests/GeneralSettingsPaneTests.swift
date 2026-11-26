@@ -1,4 +1,5 @@
 import AppKit
+import GestoCore
 import SwiftUI
 import Testing
 
@@ -29,6 +30,7 @@ struct GeneralSettingsPaneTests {
             GeneralSettingsPane.gesturesSectionSymbol,
             GeneralSettingsPane.loginSectionSymbol,
             GeneralSettingsPane.tutorialSectionSymbol,
+            UpdateCheckModel.sectionSymbol,
         ]
         for name in names {
             #expect(NSImage(systemSymbolName: name, accessibilityDescription: nil) != nil)
@@ -53,6 +55,40 @@ struct GeneralSettingsPaneTests {
         let host = NSHostingController(rootView: GeneralSettingsPane(
             settings: dependencies.settings,
             launchAtLogin: dependencies.launchAtLogin,
+            updateCheck: dependencies.updateCheck,
+            startTutorial: {}
+        ))
+        #expect(host.view.fittingSize.height > 0)
+    }
+
+    @Test("update section texts are German and the hint names the request (issue #133)")
+    func updateTextsAreGerman() {
+        #expect(UpdateCheckModel.sectionTitle == "Updates")
+        #expect(UpdateCheckModel.toggleTitle == "Nach Updates suchen")
+        #expect(UpdateCheckModel.checkNowTitle == "Jetzt prüfen")
+        #expect(UpdateCheckModel.openPageTitle == "Download-Seite öffnen")
+    }
+
+    @Test("lays out with an available update and the setting on")
+    func laysOutWithAvailableUpdate() async {
+        let settings = SettingsModel(store: SettingsStore(storage: InMemorySettingsStorage()))
+        settings.checksForUpdates = true
+        let transport = FakeReleaseFeedTransport(result: .success(releaseResponse(tag: "v9.0.0")))
+        let updateCheck = UpdateCheckModel(
+            controller: UpdateCheckController(
+                currentVersion: ReleaseVersion(major: 0, minor: 1, patch: 0),
+                transport: transport,
+                isEnabled: { settings.checksForUpdates }
+            ),
+            openURL: { _ in }
+        )
+        await updateCheck.checkNow()
+        #expect(updateCheck.availableUpdate != nil)
+        let dependencies = makeTestSettingsDependencies()
+        let host = NSHostingController(rootView: GeneralSettingsPane(
+            settings: settings,
+            launchAtLogin: dependencies.launchAtLogin,
+            updateCheck: updateCheck,
             startTutorial: {}
         ))
         #expect(host.view.fittingSize.height > 0)
