@@ -44,10 +44,11 @@ final class MacGestureEventTap: GestureInputSource {
     private let onTriggerPress: @MainActor () -> Void
     /// Called once for every trigger stroke that ends without reaching `onGesture` (issue #77).
     private let onStrokeWithoutGesture: @MainActor () -> Void
-    /// Reads the host of the frontmost browser on a trigger press (issue #111). `nil` turns the site
-    /// rule off, so the press path then pays one nil check.
+    /// Reads the host of the frontmost browser on a trigger press (issue #111), or host and path while
+    /// the block state holds active links. `nil` turns the site rule off, so the press path then pays
+    /// one nil check.
     private let siteSource: (any ActiveSiteSource)?
-    /// Blocked app and sites for the frontmost app. Set by the app delegate on app activation and
+    /// Blocked app, sites and links for the frontmost app. Set by the app delegate on app activation and
     /// settings change (issue #112), never per event.
     var blockState: GestureBlockState
 
