@@ -74,7 +74,10 @@ final class BlockedSettingsModel {
     var selectedSite: BlockedSite?
 
     /// The text of the "add website" field, and what is wrong with it after a failed submit.
-    var siteInput = ""
+    var siteInput = "" {
+        // An error belongs to the text it was raised for; typing on makes it stale.
+        didSet { if siteInputError != nil, siteInput != oldValue { siteInputError = nil } }
+    }
     private(set) var siteInputError: String?
 
     @ObservationIgnored private let settings: SettingsModel

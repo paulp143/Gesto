@@ -99,4 +99,70 @@ struct BlockedSiteInputTests {
             #expect(BlockedSiteInput.parse(site.displayName) == .success(site), "input: \(input)")
         }
     }
+
+    @Test("scheme typos are invalid addresses, not hosts called http or https",
+          arguments: ["https:/example.com/docs", "http:/", "https:", "http:", "https//example.com", "http//example.com/a", "https:example.com", "HTTPS:/x.com"])
+    func schemeTypos(_ input: String) {
+        #expect(BlockedSiteInput.parse(input) == .failure(.invalidAddress), "input: \(input)")
+    }
+
+    @Test("other schemes without // stay unsupported", arguments: ["mailto:a@b.com", "javascript:alert(1)", "about:blank", "data:text/html,x"])
+    func otherSchemes(_ input: String) {
+        #expect(BlockedSiteInput.parse(input) == .failure(.unsupportedScheme), "input: \(input)")
+    }
+
+    @Test("a host with an empty port still works")
+    func emptyPort() throws {
+        #expect(try BlockedSiteInput.parse("localhost:").get().host == "localhost")
+    }
+
+    @Test("invisible characters inside the text are rejected",
+          arguments: ["example.com/a\u{00A0}b", "example.com/a\u{200B}b", "exa\u{FEFF}mple.com", "example.com/\u{2028}x", "example.com/\u{00AD}x", "example.com/a\u{3000}b"])
+    func invisibleInside(_ input: String) {
+        #expect(BlockedSiteInput.parse(input) == .failure(.invalidAddress), "input: \(input.unicodeScalars.map(\.value))")
+    }
+
+    @Test("invisible characters around the text are trimmed")
+    func invisibleAround() throws {
+        let site = try BlockedSiteInput.parse("\u{00A0}\u{200B}example.com/docs\u{FEFF}\u{00A0}").get()
+        #expect(site.host == "example.com")
+        #expect(site.path == "/docs")
+        #expect(BlockedSiteInput.parse("\u{00A0}\u{200B}") == .failure(.empty))
+    }
+
+    @Test("a bare IPv6 literal with letters is a host, not a scheme", arguments: ["fe80::1", "FE80::1/a", "abcd::", "dead:beef::1"])
+    func bareIPv6(_ input: String) throws {
+        let site = try BlockedSiteInput.parse(input).get()
+        #expect(site.host.contains(":"))
+    }
+
+    @Test("an IPv6 literal that is invalid is an invalid address", arguments: ["fe80:::1", "fe80::g1"])
+    func badIPv6(_ input: String) {
+        #expect(BlockedSiteInput.parse(input) != .success(try! BlockedSiteInput.parse("::1").get()))
+        if case .success = BlockedSiteInput.parse(input) { Issue.record("accepted \(input)") }
+    }
+
+    @Test("dot segments in the input are resolved")
+    func dotSegments() throws {
+        let site = try BlockedSiteInput.parse("example.com/a/../b").get()
+        #expect(site.path == "/b")
+        #expect(try BlockedSiteInput.parse("example.com/a/..").get().path == nil)
+    }
+
+    @Test("characters browsers encode give the encoded path", arguments: ["example.com/a|b", "example.com/a%7Cb"])
+    func encodedPathCharacters(_ input: String) throws {
+        #expect(try BlockedSiteInput.parse(input).get().path == "/a%7Cb")
+    }
+
+    @Test("userinfo with a colon does not leak into the host")
+    func userinfo() throws {
+        #expect(try BlockedSiteInput.parse("https://user:pass@example.com/a").get().host == "example.com")
+        // Without a scheme "user:pass@…" cannot be told from "mailto:a@b.com", which must stay rejected.
+        #expect(BlockedSiteInput.parse("mailto:a@b.com") == .failure(.unsupportedScheme))
+    }
+
+    @Test("a semicolon parameter stays in the path")
+    func semicolon() throws {
+        #expect(try BlockedSiteInput.parse("example.com/a;b=1").get().path == "/a;b=1")
+    }
 }

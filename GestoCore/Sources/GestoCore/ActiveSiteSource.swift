@@ -57,9 +57,9 @@ public enum ActiveSiteGate {
     /// Rule for domains and links. `true` for `nil` (unknown page, fail-open); `false` if the host is
     /// covered by `disabledSites`, or if `path` is known and covered by `disabledLinks`.
     public static func gesturesAllowed(page: ActivePage?, disabledSites: Set<String>, disabledLinks: BlockedLinks) -> Bool {
-        guard let page else { return true }
-        if DisabledSites.contains(host: page.host, in: disabledSites) { return false }
-        if let path = page.path, disabledLinks.contains(host: page.host, path: path) { return false }
+        guard let page, let candidate = DisabledSites.normalized(page.host) else { return true }
+        if DisabledSites.contains(candidate: candidate, in: disabledSites) { return false }
+        if let path = page.path, disabledLinks.contains(normalizedHost: candidate.host, path: path) { return false }
         return true
     }
 

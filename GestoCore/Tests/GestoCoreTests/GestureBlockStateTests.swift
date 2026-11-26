@@ -147,6 +147,19 @@ struct BlockedSiteEntriesTests {
         GestoSettings(blockedSites: entries.map { BlockedSiteEntry(site: site($0.0, $0.1), isPaused: $0.2) })
     }
 
+    @Test("a paused identical link under an active domain is resumed, not reported as covered")
+    func pausedLinkUnderActiveDomainResumes() {
+        var settings = make([("a.com", nil, false), ("a.com", "/x", true)])
+        #expect(settings.addSite(site("a.com", "/x")) == .resumed(site("a.com", "/x")))
+        #expect(settings.blockedSites.map(\.isPaused) == [false, false])
+    }
+
+    @Test("a paused domain with an active link on it is resumed by adding the domain")
+    func pausedDomainWithActiveLinkResumes() {
+        var settings = make([("a.com", nil, true), ("a.com", "/x", false)])
+        #expect(settings.addSite(site("a.com")) == .resumed(site("a.com")))
+    }
+
     @Test("a new site is added at its sorted position")
     func addsNewSite() {
         var settings = make([("a.com", nil, false), ("c.com", nil, false)])
@@ -348,5 +361,26 @@ struct GestureBlockStateLinkTests {
     func nilSource() {
         let state = GestureBlockState(linksToCheck: BlockedLinks([BlockedSite(host: "a.com", path: "/x")!]))
         #expect(state.allowsGesture(siteSource: nil))
+    }
+
+    @Test("active domains with only paused links read the host, never the path")
+    func activeDomainsPausedLinks() {
+        let state = settings([("a.com", nil, false), ("b.com", "/x", true)])
+            .gestureBlockState(frontmostBundleIdentifier: "com.apple.Safari", frontmostShowsWebsites: true)
+        #expect(state.linksToCheck.isEmpty)
+        let source = FakePageSource(host: "b.com", path: "/x")
+        #expect(state.allowsGesture(siteSource: source))
+        #expect(source.hostReadCount == 1)
+        #expect(source.pageReadCount == 0)
+    }
+
+    @Test("an IPv6 link blocks from the browser's bracketed host to the hit")
+    func ipv6EndToEnd() throws {
+        let site = try BlockedSiteInput.parse("[fe80::1]:8080/admin").get()
+        let state = GestoSettings(blockedSites: [BlockedSiteEntry(site: site)])
+            .gestureBlockState(frontmostBundleIdentifier: "com.apple.Safari", frontmostShowsWebsites: true)
+        #expect(!state.allowsGesture(siteSource: FakePageSource(host: "[fe80::1]", path: "/admin/x")))
+        #expect(!state.allowsGesture(siteSource: FakePageSource(host: "fe80::1", path: "/admin")))
+        #expect(state.allowsGesture(siteSource: FakePageSource(host: "[fe80::1]", path: "/other")))
     }
 }

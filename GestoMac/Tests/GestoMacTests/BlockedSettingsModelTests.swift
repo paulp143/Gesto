@@ -148,7 +148,7 @@ struct BlockedSettingsModelTests {
 
         model.disableCurrentSite()
 
-        #expect(settings.disabledSites.isEmpty)
+        #expect(settings.settings.disabledSites.isEmpty)
         #expect(model.siteMessage == BlockedSettingsModel.Message(
             text: BlockedSettingsModel.noSiteMessage,
             isError: true
@@ -308,7 +308,7 @@ struct BlockedSettingsModelEntriesTests {
 
         model.setApp(bundleIdentifier: "com.apple.finder", blocked: false)
         #expect(model.appRows.map(\.isBlocked) == [false])
-        #expect(settings.disabledApps.isEmpty)
+        #expect(settings.settings.disabledApps.isEmpty)
         #expect(model.appMessage == nil)
 
         model.setApp(bundleIdentifier: "com.apple.finder", blocked: true)
@@ -434,6 +434,28 @@ struct BlockedSettingsModelEntriesTests {
         #expect(!model.canSubmitSiteInput)
         #expect(model.submitSiteInput() == false)
         #expect(model.siteInputError == nil)
+        #expect(settings.blockedSites.isEmpty)
+    }
+
+    @Test("Typing on clears the error of the previous submit")
+    func typingClearsError() {
+        let model = makeModel(settings: makeSettings())
+        model.siteInput = "exa mple.com"
+        #expect(model.submitSiteInput() == false)
+        #expect(model.siteInputError != nil)
+
+        model.siteInput = "exa mple.com "
+        #expect(model.siteInputError == nil)
+    }
+
+    @Test("A scheme typo is reported as an invalid address and stores nothing")
+    func schemeTypoSubmit() {
+        let settings = makeSettings()
+        let model = makeModel(settings: settings)
+        model.siteInput = "https:/example.com/docs"
+        #expect(model.siteInputPreview == nil)
+        #expect(model.submitSiteInput() == false)
+        #expect(model.siteInputError == "Das ist keine gültige Domain oder Adresse.")
         #expect(settings.blockedSites.isEmpty)
     }
 
