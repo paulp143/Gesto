@@ -35,13 +35,11 @@ final class BlockedSettingsModel {
     static let appsHeader = "Apps"
     static let emptyAppsText = "Keine gesperrten Apps."
     static let addAppTitle = "App hinzufügen …"
-    static let removeTitle = "Entfernen"
     static let pickerMessage = "App auswählen, in der Gesten aus sein sollen"
     static let appsFooter = "In diesen Apps erreicht das Rechts-Ziehen immer die App selbst. Die Hilfeleiste erscheint dort nicht. Ausgeschaltete Einträge bleiben in der Liste, sperren aber nichts."
     static let ownAppMessage = "Gesto selbst kann nicht gesperrt werden."
     static let sitesHeader = "Websites"
     static let emptySitesText = "Keine gesperrten Websites."
-    static let disableCurrentSiteTitle = "Aktuelle Seite deaktivieren"
     static let sitesFooter = "Eine Domain sperrt die Website mit allen Subdomains, ein Link nur diese Seite und die Seiten darunter. Gespeichert wird nur, was du hier einträgst; „Aktuelle Seite“ speichert nur den Domain-Namen. Gesto merkt sich nie, welche Seiten du besuchst. Erkannt werden Safari, Chrome und Brave. Ausgeschaltete Einträge bleiben in der Liste, sperren aber nichts."
     static let noSiteMessage = "Keine Website erkannt. Öffne die Seite in Safari, Chrome oder Brave und versuche es erneut."
     static let statusMenuItemTitle = "Gesten auf dieser Seite deaktivieren"
@@ -59,7 +57,6 @@ final class BlockedSettingsModel {
     static let invalidAddressMessage = "Das ist keine gültige Domain oder Adresse."
     static let tooLongMessage = "Der Link ist zu lang."
 
-    static func removeAccessibilityLabel(_ name: String) -> String { "\(name) entfernen" }
     static func toggleAccessibilityLabel(_ name: String) -> String { "\(name) sperren" }
     static func domainPreview(_ host: String) -> String { "Domain \(host) mit allen Subdomains" }
     static func linkPreview(_ title: String) -> String { "Link \(title) und die Seiten darunter" }
