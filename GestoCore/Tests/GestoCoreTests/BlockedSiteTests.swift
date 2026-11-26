@@ -20,11 +20,38 @@ struct LinkPathTests {
         ("/%2", "/%252"),
         ("/a/b/c", "/a/b/c"),
         ("/Docs", "/Docs"),
+        // Characters browsers may report raw or encoded converge on the encoded form.
+        ("/a|b", "/a%7Cb"),
+        ("/a%7cb", "/a%7Cb"),
+        ("/{x}", "/%7Bx%7D"),
+        ("/a^b\\c", "/a%5Eb%5Cc"),
+        ("/\"q\"<>`", "/%22q%22%3C%3E%60"),
+        ("/a[1]", "/a%5B1%5D"),
+        // Dot segments are resolved like a browser does.
+        ("/a/../b", "/b"),
+        ("/a/./b", "/a/b"),
+        ("/a/b/..", "/a"),
+        ("/a/..", ""),
+        ("/../a", "/a"),
+        ("/a/%2e%2E/b", "/b"),
+        ("/a/.%2e/b", "/b"),
+        ("/a/%2e/b", "/a/b"),
+        ("/a//../b", "/a/b"),
+        ("/.hidden", "/.hidden"),
+        ("/a...", "/a..."),
+        // "%2F" is not a slash, so it is kept and differs from "/".
+        ("/a%2fb", "/a%2Fb"),
     ]
 
     @Test("paths are canonicalized", arguments: normalizationCases)
     func normalizesPath(_ testCase: (input: String, expected: String)) {
         #expect(DisabledSites.normalize(path: testCase.input) == testCase.expected)
+    }
+
+    @Test("%2F stays different from a slash")
+    func encodedSlashDiffersFromSlash() {
+        #expect(DisabledSites.normalize(path: "/a%2Fb") != DisabledSites.normalize(path: "/a/b"))
+        #expect(!DisabledSites.path("/a%2Fb", isWithin: "/a"))
     }
 
     @Test("paths are case-sensitive")
@@ -216,5 +243,41 @@ struct BlockedEntryTests {
         #expect(!appEntry.isPaused)
         appEntry.isPaused = true
         #expect(appEntry == BlockedAppEntry(app: .finder, isPaused: true))
+    }
+}
+
+@Suite("Blocked links hardening")
+struct BlockedLinksHardeningTests {
+    @Test("IPv6 display names keep their brackets and parse back")
+    func ipv6DisplayName() throws {
+        let site = try #require(BlockedSite(host: "fe80::1", path: "/a"))
+        #expect(site.displayName == "[fe80::1]/a")
+        #expect(BlockedSiteInput.parse(site.displayName) == .success(site))
+        let domain = try #require(BlockedSite(host: "::1"))
+        #expect(domain.displayName == "[::1]")
+        #expect(BlockedSiteInput.parse(domain.displayName) == .success(domain))
+    }
+
+    @Test("a link with characters browsers encode matches the encoded page")
+    func encodedCharacters() throws {
+        let links = BlockedLinks([try #require(BlockedSite(host: "a.com", path: "/x|y/{z}"))])
+        #expect(links.contains(host: "a.com", path: "/x%7Cy/%7Bz%7D/deeper"))
+        #expect(links.contains(host: "a.com", path: "/x|y/{z}"))
+    }
+
+    @Test("a page below a dot segment is compared after resolving it")
+    func dotSegmentsInPage() throws {
+        let links = BlockedLinks([try #require(BlockedSite(host: "a.com", path: "/docs"))])
+        #expect(links.contains(host: "a.com", path: "/x/../docs/a"))
+        #expect(!links.contains(host: "a.com", path: "/docs/../x"))
+    }
+
+    @Test("a page path over the limit is never blocked as a link, one at the limit is")
+    func pagePathLimit() throws {
+        let links = BlockedLinks([try #require(BlockedSite(host: "a.com", path: "/docs"))])
+        let prefix = "/docs/"
+        let atLimit = prefix + String(repeating: "a", count: BlockedLinks.maximumPagePathLength - prefix.utf8.count)
+        #expect(links.contains(host: "a.com", path: atLimit))
+        #expect(!links.contains(host: "a.com", path: atLimit + "a"))
     }
 }

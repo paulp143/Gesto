@@ -26,8 +26,12 @@ public struct BlockedSite: Sendable, Hashable, Comparable {
 
     public var isLink: Bool { path != nil }
 
-    /// "example.com" or "youtube.com/watch".
-    public var displayName: String { path.map { host + $0 } ?? host }
+    /// "example.com", "youtube.com/watch" or "[::1]/a". IPv6 hosts keep their brackets, so the text can
+    /// be typed into the "add website" field again.
+    public var displayName: String {
+        let shown = host.utf8.contains(UInt8(ascii: ":")) ? "[" + host + "]" : host
+        return path.map { shown + $0 } ?? shown
+    }
 
     /// Ordered by (host, path ?? ""), so a list of only domains sorts exactly like the old
     /// `[String].sorted()` and a domain sorts before its links.
@@ -82,13 +86,24 @@ public struct BlockedLinks: Sendable, Equatable {
 
     public var isEmpty: Bool { pathsByHost.isEmpty }
 
+    /// Longest page path (bytes, as the browser reports it) that is still compared. A longer one is
+    /// never blocked as a link, so one huge URL cannot slow down a press.
+    public static let maximumPagePathLength = 8192
+
     /// Normalizes `host` (exact match, no subdomains) and `path`, then `true` if any stored path for
     /// that host covers it. `false` when empty (checked first), for an unknown host, for the root page,
     /// or for a host that does not normalize.
     public func contains(host: String, path: String) -> Bool {
         if pathsByHost.isEmpty { return false }
-        guard let normalizedHost = DisabledSites.normalize(host: host),
-              let entries = pathsByHost[normalizedHost] else { return false }
+        if pathsByHost.isEmpty { return false }
+        guard let normalizedHost = DisabledSites.normalize(host: host) else { return false }
+        return contains(normalizedHost: normalizedHost, path: path)
+    }
+
+    /// `contains(host:path:)` for a host that is already normalized.
+    func contains(normalizedHost: String, path: String) -> Bool {
+        if pathsByHost.isEmpty || path.utf8.count > Self.maximumPagePathLength { return false }
+        guard let entries = pathsByHost[normalizedHost] else { return false }
         let normalizedPath = DisabledSites.normalize(path: path)
         if normalizedPath.isEmpty { return false }
         return entries.contains { DisabledSites.path(normalizedPath, isWithin: $0) }

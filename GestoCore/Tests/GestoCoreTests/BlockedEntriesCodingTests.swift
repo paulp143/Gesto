@@ -74,6 +74,13 @@ struct BlockedEntriesCodingTests {
         #expect(settings.blockedSites == [try site("a.com")])
     }
 
+    @Test("objects that are really plain domains decode as domains and are written back as strings")
+    func objectDomains() throws {
+        let settings = decode(#"{"disabledSites":[{"host":"a.com","path":"/"},{"host":"b.com","path":""},{"host":"c.com","paused":false}]}"#)
+        #expect(settings.blockedSites == [try site("a.com"), try site("b.com"), try site("c.com")])
+        #expect(try fragment(settings, "disabledSites") == #"["a.com","b.com","c.com"]"#)
+    }
+
     @Test("a repeated site keeps the first entry")
     func duplicateSitesFirstWins() throws {
         let settings = decode(#"{"disabledSites":["a.com",{"host":"www.a.com","paused":true}]}"#)

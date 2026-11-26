@@ -585,7 +585,7 @@ struct SettingsModelAppProfileTests {
         let storage = InMemorySettingsStorage()
         let model = SettingsModel(store: SettingsStore(storage: storage))
         #expect(model.disableSite("WWW.Example.com") == "example.com")
-        #expect(SettingsModel(store: SettingsStore(storage: storage)).disabledSites == ["example.com"])
+        #expect(SettingsModel(store: SettingsStore(storage: storage)).settings.disabledSites == ["example.com"])
     }
 
     @Test("enabling a site removes it")
@@ -593,7 +593,7 @@ struct SettingsModelAppProfileTests {
         let model = SettingsModel(store: SettingsStore(storage: InMemorySettingsStorage()))
         model.disableSite("example.com")
         model.enableSite("example.com")
-        #expect(model.disabledSites.isEmpty)
+        #expect(model.settings.disabledSites.isEmpty)
     }
 
     @Test("disableCurrentSite reports unreadable, added and covered")
@@ -625,9 +625,9 @@ struct SettingsModelAppProfileTests {
         let model = SettingsModel(store: SettingsStore(storage: storage))
         let app = LauncherApp(bundleIdentifier: "com.a", name: "A")!
         #expect(model.disableApp(app, reservedBundleIdentifiers: []) == .added)
-        #expect(SettingsModel(store: SettingsStore(storage: storage)).disabledApps == [app])
+        #expect(SettingsModel(store: SettingsStore(storage: storage)).settings.disabledApps == [app])
         #expect(model.enableApp(bundleIdentifier: "COM.A") == true)
-        #expect(model.disabledApps.isEmpty)
+        #expect(model.settings.disabledApps.isEmpty)
     }
 
     @Test("a reserved app is refused and nothing is stored")
@@ -635,7 +635,7 @@ struct SettingsModelAppProfileTests {
         let model = SettingsModel(store: SettingsStore(storage: InMemorySettingsStorage()))
         let gesto = LauncherApp(bundleIdentifier: "com.gesto.app", name: "Gesto")!
         #expect(model.disableApp(gesto, reservedBundleIdentifiers: ["com.gesto.app"]) == .reserved)
-        #expect(model.disabledApps.isEmpty)
+        #expect(model.settings.disabledApps.isEmpty)
     }
 
     @Test("isModified reflects the mirror")
@@ -718,7 +718,7 @@ struct SettingsModelBlockedEntriesTests {
         model.setSitePaused(watch, paused: true)
         #expect(model.blockedSites == [BlockedSiteEntry(site: watch, isPaused: true)])
         #expect(GestoSettings.decoded(from: storage.data).blockedSites == [BlockedSiteEntry(site: watch, isPaused: true)])
-        #expect(model.disabledSites.isEmpty)
+        #expect(model.settings.disabledSites.isEmpty)
         #expect(recorder.values.count == 1)
 
         model.setSitePaused(watch, paused: true)
@@ -755,7 +755,7 @@ struct SettingsModelBlockedEntriesTests {
         model.setAppPaused(bundleIdentifier: "COM.APPLE.SAFARI", paused: true)
         #expect(model.blockedApps == [BlockedAppEntry(app: safari, isPaused: true)])
         #expect(GestoSettings.decoded(from: storage.data).blockedApps == [BlockedAppEntry(app: safari, isPaused: true)])
-        #expect(model.disabledApps.isEmpty)
+        #expect(model.settings.disabledApps.isEmpty)
         #expect(recorder.values.count == 1)
 
         model.setAppPaused(bundleIdentifier: "com.apple.Safari", paused: true)
@@ -773,7 +773,7 @@ struct SettingsModelBlockedEntriesTests {
         model.disableApp(safari, reservedBundleIdentifiers: [])
         model.setAppPaused(bundleIdentifier: safari.bundleIdentifier, paused: true)
         #expect(model.disableApp(safari, reservedBundleIdentifiers: []) == .resumed)
-        #expect(model.disabledApps == [safari])
+        #expect(model.settings.disabledApps == [safari])
     }
 
     @Test("the entries survive a restart")

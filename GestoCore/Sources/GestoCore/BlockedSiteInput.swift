@@ -22,16 +22,19 @@ public enum BlockedSiteInput {
     /// Accepted: `example.com`, `www.example.com`, `https://example.com/docs?x=1#top`, `//example.com`,
     /// `localhost:3000`, `[::1]:8080`. Only `http` and `https` schemes are allowed.
     public static func parse(_ text: String) -> Result<BlockedSite, BlockedSiteInputError> {
-        let all = Array(text.utf8)
-        var start = all.startIndex
-        var end = all.endIndex
-        while start < end, isWhitespace(all[start]) { start += 1 }
-        while end > start, isWhitespace(all[end - 1]) { end -= 1 }
-        let bytes = all[start..<end]
+        let scalars = Array(text.unicodeScalars)
+        var first = scalars.startIndex
+        var last = scalars.endIndex
+        while first < last, isInvisible(scalars[first]) { first += 1 }
+        while last > first, isInvisible(scalars[last - 1]) { last -= 1 }
+        let trimmed = scalars[first..<last]
 
-        if bytes.isEmpty { return .failure(.empty) }
+        if trimmed.isEmpty { return .failure(.empty) }
+        // Invisible characters inside the text (no-break space, zero-width space, ...) would end up
+        // percent-encoded in the path and make a link that never matches.
+        if trimmed.contains(where: isInvisible) { return .failure(.invalidAddress) }
+        let bytes = Array(String(String.UnicodeScalarView(trimmed)).utf8)[...]
         if bytes.count > maximumInputLength { return .failure(.tooLong) }
-        if bytes.contains(where: { $0 <= 0x20 || $0 == 0x7F }) { return .failure(.invalidAddress) }
 
         let rest: ArraySlice<UInt8>
         if let separator = schemeSeparator(in: bytes), isSchemeToken(bytes[..<separator], allowDot: true) {
@@ -39,11 +42,14 @@ public enum BlockedSiteInput {
             rest = bytes[bytes.index(separator, offsetBy: 3)...]
         } else if bytes.starts(with: [slash, slash]) {
             rest = bytes.dropFirst(2)
-        } else if let colon = bytes.firstIndex(of: colonByte),
-                  isSchemeToken(bytes[..<colon], allowDot: false),
-                  !isPortLike(bytes[bytes.index(after: colon)...]) {
-            // "https:example.com" is a typo, any other scheme ("mailto:", "javascript:") is not a website.
-            return .failure(isHTTPScheme(bytes[..<colon]) ? .invalidAddress : .unsupportedScheme)
+        } else if isBareIPv6(bytes) {
+            rest = bytes
+        } else if let colon = bytes.firstIndex(of: colonByte), isSchemeToken(bytes[..<colon], allowDot: false) {
+            // "https:example.com" and "https:/example.com" are typos, any other scheme ("mailto:",
+            // "javascript:") is not a website. Only "host:port" continues.
+            if isHTTPScheme(bytes[..<colon]) { return .failure(.invalidAddress) }
+            guard isPortLike(bytes[bytes.index(after: colon)...]) else { return .failure(.unsupportedScheme) }
+            rest = bytes
         } else {
             rest = bytes
         }
@@ -72,6 +78,8 @@ public enum BlockedSiteInput {
             hostBytes = authority
         }
 
+        // "https//example.com" (colon forgotten) would otherwise become a host called "https".
+        if isHTTPScheme(hostBytes) { return .failure(.invalidAddress) }
         let host = String(decoding: hostBytes, as: UTF8.self)
         guard DisabledSites.normalize(host: host) != nil else { return .failure(.invalidAddress) }
 
@@ -89,8 +97,28 @@ public enum BlockedSiteInput {
     private static let openBracket = UInt8(ascii: "[")
     private static let closeBracket = UInt8(ascii: "]")
 
-    private static func isWhitespace(_ byte: UInt8) -> Bool {
-        byte == 0x20 || byte == 0x09 || byte == 0x0A || byte == 0x0D
+    /// Whitespace, control and format characters (no-break space, zero-width space, BOM, ...).
+    private static func isInvisible(_ scalar: Unicode.Scalar) -> Bool {
+        if scalar.properties.isWhitespace { return true }
+        switch scalar.properties.generalCategory {
+        case .control, .format, .lineSeparator, .paragraphSeparator, .spaceSeparator: return true
+        default: return false
+        }
+    }
+
+    /// An IPv6 literal without brackets (`fe80::1`): up to the first `/`, `?` or `#` only hex digits,
+    /// `:` and `.`, with at least two colons. Without this its first group would pass as a scheme.
+    private static func isBareIPv6(_ bytes: ArraySlice<UInt8>) -> Bool {
+        let end = bytes.firstIndex(where: { $0 == slash || $0 == questionMark || $0 == hash }) ?? bytes.endIndex
+        let head = bytes[..<end]
+        var colons = 0
+        for byte in head {
+            if byte == colonByte { colons += 1 }
+            else if !(isDigit(byte) || byte == UInt8(ascii: ".")
+                      || (byte >= UInt8(ascii: "a") && byte <= UInt8(ascii: "f"))
+                      || (byte >= UInt8(ascii: "A") && byte <= UInt8(ascii: "F"))) { return false }
+        }
+        return colons >= 2
     }
 
     private static func isDigit(_ byte: UInt8) -> Bool {
@@ -131,8 +159,8 @@ public enum BlockedSiteInput {
         digits.count <= 5 && digits.allSatisfy(isDigit)
     }
 
-    /// Digits up to the end or up to `/`, `?` or `#`: the text after a `:` is a port, so the `:` does not
-    /// end a scheme.
+    /// Digits up to the end or up to `/`, `?` or `#` (possibly none, as in `localhost:`): the text after a
+    /// `:` is a port, so the `:` does not end a scheme.
     private static func isPortLike(_ tail: ArraySlice<UInt8>) -> Bool {
         let end = tail.firstIndex(where: { $0 == slash || $0 == questionMark || $0 == hash }) ?? tail.endIndex
         return tail[..<end].allSatisfy(isDigit)

@@ -255,9 +255,6 @@ final class SettingsModel {
         store.update { $0.resetBundledProfile(base) }
     }
 
-    /// Blocked websites (issue #113). Reads the mirror, so SwiftUI tracks it.
-    var disabledSites: Set<String> { settings.disabledSites }
-
     /// Blocks `host` (normalized). Returns the stored host, `nil` if it does not normalize.
     @discardableResult
     func disableSite(_ host: String) -> String? {
@@ -301,8 +298,6 @@ final class SettingsModel {
         return outcome
     }
 
-    /// Blocked apps in insertion order (issue #113). Reads the mirror, so SwiftUI tracks it.
-    var disabledApps: [LauncherApp] { settings.disabledApps }
 
     /// Blocked app entries with their pause state, in insertion order. Reads the mirror, so SwiftUI
     /// tracks it.
