@@ -15,7 +15,8 @@ struct GestoApp: App {
                 siteDiagnostics: appDelegate.siteDiagnostics,
                 openAccessibilitySettings: { appDelegate.openAccessibilitySettings() },
                 showSettingsWindow: { appDelegate.showSettingsWindow() },
-                disableCurrentSite: { appDelegate.disableGesturesOnCurrentSite() }
+                disableCurrentSite: { appDelegate.disableGesturesOnCurrentSite() },
+                updateCheck: appDelegate.updateCheck
             )
             #else
             StatusMenuContent(
@@ -23,7 +24,8 @@ struct GestoApp: App {
                 settings: appDelegate.settingsModel,
                 openAccessibilitySettings: { appDelegate.openAccessibilitySettings() },
                 showSettingsWindow: { appDelegate.showSettingsWindow() },
-                disableCurrentSite: { appDelegate.disableGesturesOnCurrentSite() }
+                disableCurrentSite: { appDelegate.disableGesturesOnCurrentSite() },
+                updateCheck: appDelegate.updateCheck
             )
             #endif
         } label: {

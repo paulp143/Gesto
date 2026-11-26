@@ -49,6 +49,13 @@ final class SettingsModel {
         set { store.update { $0.liquidGlassEnabled = newValue } }
     }
 
+    /// Binding target for "Nach Updates suchen" (issue #133). Writing persists. Switching it on does not
+    /// check by itself; the check runs at the next launch or on "Jetzt prüfen".
+    var checksForUpdates: Bool {
+        get { settings.checksForUpdates }
+        set { store.update { $0.checksForUpdates = newValue } }
+    }
+
     /// `true` if the setting differs from its default (issue #95). Reads the observed mirror.
     func isModified(_ setting: ResettableSetting) -> Bool {
         setting.isModified(in: settings)
