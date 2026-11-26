@@ -31,6 +31,8 @@ final class BlockedSettingsModel {
     static func alreadyBlockedMessage(name: String) -> String { "\(name) ist bereits gesperrt." }
     static func siteAddedMessage(_ host: String) -> String { "Gesten auf \(host) deaktiviert." }
     static func siteAlreadyMessage(_ host: String) -> String { "Gesten auf \(host) sind bereits deaktiviert." }
+    static func siteResumedMessage(_ title: String) -> String { "Gesten auf \(title) wieder deaktiviert." }
+    static func appResumedMessage(name: String) -> String { "\(name) ist wieder gesperrt." }
 
     private(set) var appMessage: Message?
     private(set) var siteMessage: Message?
@@ -86,6 +88,7 @@ final class BlockedSettingsModel {
         switch outcome {
         case .added(let host): Message(text: siteAddedMessage(host), isError: false)
         case .alreadyCovered(let host): Message(text: siteAlreadyMessage(host), isError: false)
+        case .resumed(let host): Message(text: siteResumedMessage(host), isError: false)
         case .unreadable: Message(text: noSiteMessage, isError: true)
         }
     }
@@ -95,6 +98,7 @@ final class BlockedSettingsModel {
         switch outcome {
         case .added(let host): "Gesten auf \(host) deaktiviert"
         case .alreadyCovered(let host): "Gesten auf \(host) bereits deaktiviert"
+        case .resumed(let host): "Gesten auf \(host) wieder deaktiviert"
         case .unreadable: "Keine Website erkannt"
         }
     }
@@ -109,6 +113,7 @@ final class BlockedSettingsModel {
             switch settings.disableApp(app, reservedBundleIdentifiers: ownBundleIdentifier.map { [$0] } ?? []) {
             case .added: appMessage = nil
             case .alreadyDisabled: appMessage = Message(text: Self.alreadyBlockedMessage(name: app.name), isError: false)
+            case .resumed: appMessage = Message(text: Self.appResumedMessage(name: app.name), isError: false)
             case .reserved: appMessage = Message(text: Self.ownAppMessage, isError: true)
             }
         }

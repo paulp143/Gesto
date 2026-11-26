@@ -209,6 +209,16 @@ struct BlockedSettingsModelTests {
         #expect(BlockedSettingsModel.hudText(for: .unreadable) == "Keine Website erkannt")
     }
 
+    @Test("A paused domain that is blocked again gets its own hint and HUD text")
+    func resumedSiteTexts() {
+        #expect(BlockedSettingsModel.hudText(for: .resumed(host: "example.com")) == "Gesten auf example.com wieder deaktiviert")
+        #expect(BlockedSettingsModel.siteMessage(for: .resumed(host: "example.com")) == BlockedSettingsModel.Message(
+            text: "Gesten auf example.com wieder deaktiviert.",
+            isError: false
+        ))
+        #expect(BlockedSettingsModel.appResumedMessage(name: "Finder") == "Finder ist wieder gesperrt.")
+    }
+
     @Test("Without an own bundle identifier any app can be blocked")
     func nilOwnIdentifierAcceptsAnyApp() {
         let settings = makeSettings()

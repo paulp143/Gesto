@@ -136,3 +136,117 @@ struct GestureBlockStateTests {
         #expect(settings.disableCurrentSite(host: "example.com") == .alreadyCovered(host: "example.com"))
     }
 }
+
+@Suite("Blocked site entries")
+struct BlockedSiteEntriesTests {
+    private func site(_ host: String, _ path: String? = nil) -> BlockedSite {
+        BlockedSite(host: host, path: path)!
+    }
+
+    private func make(_ entries: [(String, String?, Bool)]) -> GestoSettings {
+        GestoSettings(blockedSites: entries.map { BlockedSiteEntry(site: site($0.0, $0.1), isPaused: $0.2) })
+    }
+
+    @Test("a new site is added at its sorted position")
+    func addsNewSite() {
+        var settings = make([("a.com", nil, false), ("c.com", nil, false)])
+        #expect(settings.addSite(site("b.com")) == .added(site("b.com")))
+        #expect(settings.blockedSites.map(\.site.displayName) == ["a.com", "b.com", "c.com"])
+    }
+
+    @Test("an identical active entry is already covered")
+    func identicalActive() {
+        var settings = make([("a.com", "/x", false)])
+        #expect(settings.addSite(site("a.com", "/x")) == .alreadyCovered(site("a.com", "/x")))
+        #expect(settings.blockedSites.count == 1)
+    }
+
+    @Test("an identical paused entry is resumed")
+    func identicalPaused() {
+        var settings = make([("a.com", nil, true)])
+        #expect(settings.addSite(site("www.a.com")) == .resumed(site("a.com")))
+        #expect(settings.blockedSites.map(\.isPaused) == [false])
+    }
+
+    @Test("a site below an active domain is already covered")
+    func coveredByActiveDomain() {
+        var settings = make([("a.com", nil, false)])
+        #expect(settings.addSite(site("a.com", "/docs")) == .alreadyCovered(site("a.com", "/docs")))
+        #expect(settings.addSite(site("docs.a.com")) == .alreadyCovered(site("docs.a.com")))
+        #expect(settings.addSite(site("docs.a.com", "/x")) == .alreadyCovered(site("docs.a.com", "/x")))
+        #expect(settings.blockedSites.count == 1)
+    }
+
+    @Test("a paused domain covers nothing")
+    func pausedDomainDoesNotCover() {
+        var settings = make([("a.com", nil, true)])
+        #expect(settings.addSite(site("a.com", "/docs")) == .added(site("a.com", "/docs")))
+        #expect(settings.addSite(site("docs.a.com")) == .added(site("docs.a.com")))
+    }
+
+    @Test("a link is covered by an active link on the same host with a shorter or equal path")
+    func coveredByActiveLink() {
+        var settings = make([("a.com", "/docs", false)])
+        #expect(settings.addSite(site("a.com", "/docs/a")) == .alreadyCovered(site("a.com", "/docs/a")))
+        #expect(settings.addSite(site("www.a.com", "/docs/a/b")) == .alreadyCovered(site("a.com", "/docs/a/b")))
+        #expect(settings.blockedSites.count == 1)
+    }
+
+    @Test("a link that is not covered is added")
+    func notCoveredByLink() {
+        var settings = make([("a.com", "/docs/a", false), ("a.com", "/paused", true)])
+        #expect(settings.addSite(site("a.com", "/docsx")) == .added(site("a.com", "/docsx")))
+        #expect(settings.addSite(site("a.com", "/docs")) == .added(site("a.com", "/docs")))
+        #expect(settings.addSite(site("a.com", "/paused/x")) == .added(site("a.com", "/paused/x")))
+        #expect(settings.addSite(site("b.com", "/docs")) == .added(site("b.com", "/docs")))
+    }
+
+    @Test("adding a domain keeps the links below it")
+    func domainKeepsLinks() {
+        var settings = make([("a.com", "/x", false)])
+        #expect(settings.addSite(site("a.com")) == .added(site("a.com")))
+        #expect(settings.blockedSites.map(\.site.displayName) == ["a.com", "a.com/x"])
+    }
+
+    @Test("setSitePaused pauses, resumes and reports unknown sites")
+    func setSitePaused() {
+        var settings = make([("a.com", nil, false), ("a.com", "/x", false)])
+        #expect(settings.setSitePaused(site("a.com", "/x"), true) == true)
+        #expect(settings.blockedSites.map(\.isPaused) == [false, true])
+        #expect(settings.setSitePaused(site("a.com", "/x"), true) == true)
+        #expect(settings.blockedSites.map(\.isPaused) == [false, true])
+        #expect(settings.setSitePaused(site("a.com", "/x"), false) == true)
+        #expect(settings.blockedSites.map(\.isPaused) == [false, false])
+        #expect(settings.setSitePaused(site("b.com"), true) == false)
+    }
+
+    @Test("removeSite removes an entry and reports unknown sites")
+    func removeSite() {
+        var settings = make([("a.com", nil, true), ("a.com", "/x", false)])
+        #expect(settings.removeSite(site("a.com")) == true)
+        #expect(settings.blockedSites.map(\.site.displayName) == ["a.com/x"])
+        #expect(settings.removeSite(site("a.com")) == false)
+        #expect(settings.removeSite(site("a.com", "/x")) == true)
+        #expect(settings.blockedSites.isEmpty)
+    }
+
+    @Test("disableCurrentSite resumes a paused domain")
+    func disableCurrentSiteResumes() {
+        var settings = make([("example.com", nil, true)])
+        #expect(settings.disableCurrentSite(host: "www.example.com") == .resumed(host: "example.com"))
+        #expect(settings.disabledSites == ["example.com"])
+    }
+
+    @Test("disableCurrentSite reports a subdomain of an active domain as covered")
+    func disableCurrentSiteCovered() {
+        var settings = make([("example.com", nil, false)])
+        #expect(settings.disableCurrentSite(host: "docs.example.com") == .alreadyCovered(host: "docs.example.com"))
+    }
+
+    @Test("activeBlockedLinks holds only active links")
+    func activeLinks() {
+        let settings = make([("a.com", nil, false), ("b.com", "/x", false), ("c.com", "/y", true)])
+        #expect(settings.activeBlockedLinks == BlockedLinks([site("b.com", "/x")]))
+        #expect(GestoSettings().activeBlockedLinks.isEmpty)
+    }
+}
