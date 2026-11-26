@@ -1,5 +1,6 @@
 #!/bin/bash
-# Builds the universal Release app without signing and checks version and architectures (issue #128).
+# Builds the universal Release app without signing and checks version, identity and architectures
+# (issues #128, #141). The identity check keeps Release on com.gesto.app / Gesto / AppIcon.
 # Usage: build-app.sh --version X.Y.Z --build N [--output DIR]
 # Prints the path of the built Gesto.app. Default output: <repo>/build/release (git-ignored).
 set -euo pipefail
@@ -49,6 +50,11 @@ if [ "$actual_version" != "$version" ] || [ "$actual_build" != "$build" ]; then
     echo "error: Info.plist has $actual_version ($actual_build), expected $version ($build)" >&2
     exit 1
 fi
+
+# Release must keep the release identity; only Debug builds get com.gesto.app.debug (issue #141).
+# Output goes to stderr so that stdout still ends with the app path.
+"$repo_root/scripts/release/check-app-identity.sh" \
+    --identifier com.gesto.app --name Gesto --icon AppIcon "$output/Gesto.app" >&2
 
 archs=$(lipo -archs "$output/Gesto.app/Contents/MacOS/Gesto")
 for arch in arm64 x86_64; do

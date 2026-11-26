@@ -82,6 +82,9 @@ jobs:
       - name: Check that the Debug build still contains the Debug-only markers
         run: scripts/release/check-release-binary.sh --expect-debug GestoMac/build/DerivedData/Build/Products/Debug/Gesto.app
 
+      - name: Check that the Debug build has its own identity
+        run: scripts/release/check-app-identity.sh --identifier com.gesto.app.debug --name "Gesto Debug" --icon AppIcon-Debug GestoMac/build/DerivedData/Build/Products/Debug/Gesto.app
+
       - name: Run app unit tests without signing
         working-directory: GestoMac
         run: |
