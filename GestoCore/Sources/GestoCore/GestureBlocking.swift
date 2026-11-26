@@ -58,8 +58,8 @@ extension GestoSettings {
     public mutating func disableApp(_ app: LauncherApp, reservedBundleIdentifiers: [String]) -> AppDisableOutcome {
         let key = app.bundleIdentifier.lowercased()
         if reservedBundleIdentifiers.contains(where: { $0.lowercased() == key }) { return .reserved }
-        if isAppDisabled(bundleIdentifier: app.bundleIdentifier) { return .alreadyDisabled }
-        disabledApps.append(app)
+        if blockedApps.contains(where: { $0.app.bundleIdentifier.lowercased() == key }) { return .alreadyDisabled }
+        blockedApps.append(BlockedAppEntry(app: app))
         return .added
     }
 
@@ -67,10 +67,10 @@ extension GestoSettings {
     @discardableResult
     public mutating func enableApp(bundleIdentifier: String) -> Bool {
         let key = bundleIdentifier.lowercased()
-        guard let index = disabledApps.firstIndex(where: { $0.bundleIdentifier.lowercased() == key }) else {
+        guard let index = blockedApps.firstIndex(where: { $0.app.bundleIdentifier.lowercased() == key }) else {
             return false
         }
-        disabledApps.remove(at: index)
+        blockedApps.remove(at: index)
         return true
     }
 
