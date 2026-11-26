@@ -47,13 +47,52 @@ else
     echo "FAIL: generator output has a different file list"
     failures=$((failures + 1))
 fi
-# The generator is deterministic: its output equals the committed set.
+# The committed set is what the generator produces. Compared as decoded pixels, because the PNG
+# encoder of another macOS version (for example on the CI runner) may write different bytes.
+png_tool="$scripts_dir/tests/png-tool.swift"
 for png in "$TEST_TMP"/out.appiconset/icon_*.png; do
     name=$(basename "$png")
-    if ! cmp -s "$png" "$debug_set/$name"; then
-        echo "FAIL: committed $name is not what the generator produces"
+    if [ "$(swift "$png_tool" digest "$png")" != "$(swift "$png_tool" digest "$debug_set/$name")" ]; then
+        echo "FAIL: committed $name does not have the pixels the generator produces"
         failures=$((failures + 1))
     fi
 done
+
+# Generator behaviour on known pixels: transparent, white, grey, navy, half-transparent navy.
+probe="$TEST_TMP/probe.appiconset"
+mkdir -p "$probe"
+cp "$source_set/Contents.json" "$probe/"
+swift "$png_tool" make "$probe/icon_16.png" 0,0,0,0 255,255,255,255 128,128,128,255 20,40,120,255 20,40,120,128
+assert_exit 0 swift "$generator" "$probe" "$TEST_TMP/probe-out.appiconset"
+swift "$png_tool" pixels "$TEST_TMP/probe-out.appiconset/icon_16.png" > "$TEST_TMP/probe-pixels"
+# expect_pixel <line> <description> <awk condition on r g b a>
+expect_pixel() {
+    if sed -n "${1}p" "$TEST_TMP/probe-pixels" | awk -F, "{ r=\$1; g=\$2; b=\$3; a=\$4; exit !($3) }"; then
+        echo "ok: $2"
+    else
+        echo "FAIL: $2 (got $(sed -n "${1}p" "$TEST_TMP/probe-pixels"))"
+        failures=$((failures + 1))
+    fi
+}
+expect_pixel 1 "transparent pixel stays transparent" 'a == 0'
+expect_pixel 2 "white stays white" 'r == 255 && g == 255 && b == 255 && a == 255'
+expect_pixel 3 "grey stays grey" 'r == 128 && g == 128 && b == 128 && a == 255'
+expect_pixel 4 "navy turns orange" 'r > g && g > b && a == 255'
+expect_pixel 5 "half-transparent navy turns orange and keeps its alpha" 'r > g && g > b && a >= 127 && a <= 129'
+
+# A file that is not an image fails the run and leaves no temporary file behind.
+broken="$TEST_TMP/broken.appiconset"
+mkdir -p "$broken"
+cp "$source_set/Contents.json" "$broken/"
+echo "not a png" > "$broken/icon_16.png"
+assert_exit 1 swift "$generator" "$broken" "$TEST_TMP/broken-out.appiconset"
+if find "$TEST_TMP/broken-out.appiconset" -name '*.tmp' 2>/dev/null | grep -q .; then
+    echo "FAIL: generator left a temporary file behind"
+    failures=$((failures + 1))
+fi
+
+# A source set without Contents.json is rejected.
+mkdir -p "$TEST_TMP/no-contents.appiconset"
+assert_exit 1 swift "$generator" "$TEST_TMP/no-contents.appiconset" "$TEST_TMP/no-contents-out.appiconset"
 
 finish
