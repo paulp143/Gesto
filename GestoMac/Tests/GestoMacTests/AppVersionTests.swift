@@ -49,4 +49,30 @@ struct AppVersionTests {
         #expect(AppVersion.shortVersion(in: info) == "0.1.0")
         #expect(AppVersion.buildNumber(in: info) == "482")
     }
+
+    @Test("The bundle name replaces the default name (Debug builds are Gesto Debug)")
+    func titleWithBundleName() {
+        let info: [String: Any] = [
+            "CFBundleName": "Gesto Debug", "CFBundleShortVersionString": "0.1.0", "CFBundleVersion": "482",
+        ]
+        #expect(AppVersion.menuTitle(for: info) == "Gesto Debug 0.1.0 (482)")
+    }
+
+    @Test("Bundle name without a version is the whole title")
+    func titleWithBundleNameOnly() {
+        let info: [String: Any] = ["CFBundleName": "Gesto Debug"]
+        #expect(AppVersion.menuTitle(for: info) == "Gesto Debug")
+    }
+
+    @Test("Empty bundle name falls back to Gesto")
+    func titleWithEmptyBundleName() {
+        let info: [String: Any] = ["CFBundleName": "", "CFBundleShortVersionString": "0.1.0"]
+        #expect(AppVersion.menuTitle(for: info) == "Gesto 0.1.0")
+    }
+
+    @Test("Bundle name that is not a string falls back to Gesto")
+    func titleWithNonStringBundleName() {
+        let info: [String: Any] = ["CFBundleName": NSNumber(value: 7), "CFBundleShortVersionString": "0.1.0"]
+        #expect(AppVersion.menuTitle(for: info) == "Gesto 0.1.0")
+    }
 }
