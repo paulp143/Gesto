@@ -22,6 +22,9 @@ public enum BlockedSiteInput {
     /// Accepted: `example.com`, `www.example.com`, `https://example.com/docs?x=1#top`, `//example.com`,
     /// `localhost:3000`, `[::1]:8080`. Only `http` and `https` schemes are allowed.
     public static func parse(_ text: String) -> Result<BlockedSite, BlockedSiteInputError> {
+        // Checked first (O(1) for native strings) so a huge paste is not copied scalar by scalar.
+        if text.utf8.count > maximumInputLength * 4 { return .failure(.tooLong) }
+
         let scalars = Array(text.unicodeScalars)
         var first = scalars.startIndex
         var last = scalars.endIndex
@@ -33,15 +36,21 @@ public enum BlockedSiteInput {
         // Invisible characters inside the text (no-break space, zero-width space, ...) would end up
         // percent-encoded in the path and make a link that never matches.
         if trimmed.contains(where: isInvisible) { return .failure(.invalidAddress) }
+        // Browsers read "\" as "/" in http(s) URLs, so "example.com\@evil.com" would be a different host
+        // here than in the browser.
+        if trimmed.contains("\\") { return .failure(.invalidAddress) }
         let bytes = Array(String(String.UnicodeScalarView(trimmed)).utf8)[...]
         if bytes.count > maximumInputLength { return .failure(.tooLong) }
 
         let rest: ArraySlice<UInt8>
+        var hasExplicitAuthority = false
         if let separator = schemeSeparator(in: bytes), isSchemeToken(bytes[..<separator], allowDot: true) {
             guard isHTTPScheme(bytes[..<separator]) else { return .failure(.unsupportedScheme) }
             rest = bytes[bytes.index(separator, offsetBy: 3)...]
+            hasExplicitAuthority = true
         } else if bytes.starts(with: [slash, slash]) {
             rest = bytes.dropFirst(2)
+            hasExplicitAuthority = true
         } else if isBareIPv6(bytes) {
             rest = bytes
         } else if let colon = bytes.firstIndex(of: colonByte), isSchemeToken(bytes[..<colon], allowDot: false) {
@@ -59,6 +68,8 @@ public enum BlockedSiteInput {
         let remainder = rest[authorityEnd...]
 
         if let at = authority.lastIndex(of: atSign) {
+            // "me@example.com" is an email address, not a website.
+            if !hasExplicitAuthority { return .failure(.invalidAddress) }
             authority = authority[authority.index(after: at)...]
         }
 

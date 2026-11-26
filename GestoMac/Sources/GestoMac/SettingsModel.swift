@@ -298,7 +298,6 @@ final class SettingsModel {
         return outcome
     }
 
-
     /// Blocked app entries with their pause state, in insertion order. Reads the mirror, so SwiftUI
     /// tracks it.
     var blockedApps: [BlockedAppEntry] { settings.blockedApps }

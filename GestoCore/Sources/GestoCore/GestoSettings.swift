@@ -140,12 +140,17 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         self.checksForUpdates = checksForUpdates
     }
 
-    /// Keeps the first entry per site and sorts by `BlockedSite`.
+    /// Most website entries a settings file can hold. Further entries are dropped on load and refused
+    /// by `addSite`, so a damaged or hand-edited file cannot make the list unbounded.
+    public static let maximumBlockedSites = 1000
+
+    /// Keeps the first entry per site (at most `maximumBlockedSites`) and sorts by `BlockedSite`.
     private static func uniqueSortedSites(_ entries: [BlockedSiteEntry]) -> [BlockedSiteEntry] {
         var seen: Set<BlockedSite> = []
         var unique: [BlockedSiteEntry] = []
         for entry in entries where seen.insert(entry.site).inserted {
             unique.append(entry)
+            if unique.count == maximumBlockedSites { break }
         }
         return unique.sorted { $0.site < $1.site }
     }

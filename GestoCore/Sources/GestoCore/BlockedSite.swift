@@ -68,7 +68,7 @@ public struct BlockedAppEntry: Sendable, Hashable {
 public struct BlockedLinks: Sendable, Equatable {
     public static let none = BlockedLinks()
 
-    private var pathsByHost: [String: [String]]
+    private var pathsByHost: [String: Set<String>]
 
     public init() {
         pathsByHost = [:]
@@ -76,10 +76,10 @@ public struct BlockedLinks: Sendable, Equatable {
 
     /// Keeps only links; domains are ignored.
     public init(_ sites: some Sequence<BlockedSite>) {
-        var grouped: [String: [String]] = [:]
+        var grouped: [String: Set<String>] = [:]
         for site in sites {
             guard let path = site.path else { continue }
-            grouped[site.host, default: []].append(path)
+            grouped[site.host, default: []].insert(path)
         }
         pathsByHost = grouped
     }
@@ -95,18 +95,24 @@ public struct BlockedLinks: Sendable, Equatable {
     /// or for a host that does not normalize.
     public func contains(host: String, path: String) -> Bool {
         if pathsByHost.isEmpty { return false }
-        if pathsByHost.isEmpty { return false }
         guard let normalizedHost = DisabledSites.normalize(host: host) else { return false }
         return contains(normalizedHost: normalizedHost, path: path)
     }
 
     /// `contains(host:path:)` for a host that is already normalized.
     func contains(normalizedHost: String, path: String) -> Bool {
-        if pathsByHost.isEmpty || path.utf8.count > Self.maximumPagePathLength { return false }
+        if path.utf8.count > Self.maximumPagePathLength { return false }
         guard let entries = pathsByHost[normalizedHost] else { return false }
         let normalizedPath = DisabledSites.normalize(path: path)
         if normalizedPath.isEmpty { return false }
-        return entries.contains { DisabledSites.path(normalizedPath, isWithin: $0) }
+        // Cost grows with the number of path segments of the page, not with the number of entries:
+        // the page path and each of its parents (cut at a "/") is looked up in the set.
+        var prefix = normalizedPath[...]
+        while true {
+            if entries.contains(String(prefix)) { return true }
+            guard let slash = prefix.lastIndex(of: "/"), slash != prefix.startIndex else { return false }
+            prefix = prefix[..<slash]
+        }
     }
 }
 
@@ -118,4 +124,6 @@ public enum SiteAddOutcome: Equatable, Sendable {
     case alreadyCovered(BlockedSite)
     /// The identical entry existed paused and is now active again.
     case resumed(BlockedSite)
+    /// The list holds `GestoSettings.maximumBlockedSites` entries; nothing changed.
+    case limitReached(BlockedSite)
 }

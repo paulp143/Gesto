@@ -20,6 +20,8 @@ public enum SiteDisableOutcome: Equatable, Sendable {
     case unreadable
     /// The domain was listed but paused and is disabled again.
     case resumed(host: String)
+    /// The list is full (`GestoSettings.maximumBlockedSites`); nothing changed.
+    case limitReached
 }
 
 /// What the event tap checks on a trigger press (issues #106, #111). Recomputed on app activation
@@ -122,6 +124,7 @@ extension GestoSettings {
         if let path = site.path, activeBlockedLinks.contains(host: site.host, path: path) {
             return .alreadyCovered(site)
         }
+        guard blockedSites.count < Self.maximumBlockedSites else { return .limitReached(site) }
         insertBlockedSite(BlockedSiteEntry(site: site))
         return .added(site)
     }
@@ -152,6 +155,7 @@ extension GestoSettings {
         case .added: return .added(host: site.host)
         case .alreadyCovered: return .alreadyCovered(host: site.host)
         case .resumed: return .resumed(host: site.host)
+        case .limitReached: return .limitReached
         }
     }
 
