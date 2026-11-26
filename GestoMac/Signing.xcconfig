@@ -14,6 +14,12 @@ CODE_SIGN_STYLE = Automatic
 // Gesto.debug.dylib at launch ("different Team IDs"). ENABLE_DEBUG_DYLIB = NO avoids that
 // dylib; it is only needed for SwiftUI previews.
 //
+// Debug builds use their own bundle identifier com.gesto.app.debug (project.yml), so they no
+// longer share the Accessibility entry with an installed release. Debug copies with different
+// signatures (Xcode with this identity vs. unsigned command-line builds) still share
+// com.gesto.app.debug, and System Settings hides the entry for the one that asked second
+// (issue #141). See README, "Debug builds and the Accessibility permission".
+//
 // For an Apple Development team instead:
 //
 //     DEVELOPMENT_TEAM = <team id>

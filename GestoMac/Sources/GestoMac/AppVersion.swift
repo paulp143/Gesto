@@ -14,10 +14,12 @@ enum AppVersion {
     }
 
     /// "Gesto 0.1.0 (482)"; "Gesto 0.1.0" without a build number; "Gesto" without a version.
+    /// The name is `CFBundleName` ("Gesto Debug" in Debug builds), "Gesto" if it is missing.
     static func menuTitle(for infoDictionary: [String: Any]?) -> String {
-        guard let version = shortVersion(in: infoDictionary) else { return "Gesto" }
-        guard let build = buildNumber(in: infoDictionary) else { return "Gesto \(version)" }
-        return "Gesto \(version) (\(build))"
+        let name = nonEmptyString(infoDictionary?["CFBundleName"]) ?? "Gesto"
+        guard let version = shortVersion(in: infoDictionary) else { return name }
+        guard let build = buildNumber(in: infoDictionary) else { return "\(name) \(version)" }
+        return "\(name) \(version) (\(build))"
     }
 
     private static func nonEmptyString(_ value: Any?) -> String? {

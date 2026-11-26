@@ -36,12 +36,12 @@ assert_output_contains "control marker"
 # --expect-debug: all Debug markers present.
 debug_markers=(StrokeRecordingController StrokeRecordingMenuSection FixtureDirectoryWriter
     FixtureExportError SiteDetectionDiagnostics SiteDetectionMenuSection SiteReadStatistics
-    MeasuringSiteSource "Mausbahnen aufzeichnen" "Hilfeleiste zeigen" "Seitenerkennung (Test #114)")
+    MeasuringSiteSource DebugMenuBarIcon "Mausbahnen aufzeichnen" "Hilfeleiste zeigen" "Seitenerkennung (Test #114)")
 app=$(make_app debug-ok "${debug_markers[@]}")
 assert_exit 0 "$check" --expect-debug "$app"
 
 # --expect-debug: one marker missing means the marker list is out of date.
-app=$(make_app debug-missing "${debug_markers[@]:0:10}")
+app=$(make_app debug-missing "${debug_markers[@]:0:11}")
 assert_exit 1 "$check" --expect-debug "$app"
 assert_output_contains "Seitenerkennung (Test #114)"
 
