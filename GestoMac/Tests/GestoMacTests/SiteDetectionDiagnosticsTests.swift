@@ -440,4 +440,69 @@ struct MeasuringSiteSourceTests {
         #expect(diagnostics.statistics(for: .safari).count == 0)
     }
 }
+@MainActor
+@Suite("Measuring site source pages")
+struct MeasuringSiteSourcePageTests {
+    @Test("the page of the inner source is returned unchanged, with its path")
+    func returnsInnerPage() {
+        let measuring = MeasuringSiteSource(
+            wrapping: FakeActiveSiteSource(host: "docs.example.com", path: "/a/b"),
+            browser: { .safari },
+            diagnostics: SiteDetectionDiagnostics()
+        )
+        #expect(measuring.currentPage() == ActivePage(host: "docs.example.com", path: "/a/b"))
+    }
+
+    @Test("a page read asks the inner source for the page once and never for the host")
+    func readsInnerPageOnce() {
+        let inner = FakeActiveSiteSource(host: "docs.example.com", path: "/a")
+        let measuring = MeasuringSiteSource(
+            wrapping: inner,
+            browser: { .safari },
+            diagnostics: SiteDetectionDiagnostics()
+        )
+        _ = measuring.currentPage()
+        #expect(inner.pageReadCount == 1)
+        #expect(inner.readCount == 0)
+    }
+
+    @Test("a page read records one sample with the duration and the detected flag")
+    func recordsOneSample() {
+        let start = ContinuousClock.now
+        let clock = StepClock([start, start + .milliseconds(9)])
+        let diagnostics = SiteDetectionDiagnostics()
+        let measuring = MeasuringSiteSource(
+            wrapping: FakeActiveSiteSource(host: "example.com", path: "/a"),
+            browser: { .chrome },
+            diagnostics: diagnostics,
+            now: { clock.next() }
+        )
+        _ = measuring.currentPage()
+        #expect(diagnostics.statistics(for: .chrome).count == 1)
+        #expect(diagnostics.statistics(for: .chrome).detectedCount == 1)
+        #expect(diagnostics.statistics(for: .chrome).last == .milliseconds(9))
+    }
+
+    @Test("an unreadable page counts as not detected, and no browser records nothing")
+    func undetectedAndNoBrowser() {
+        let diagnostics = SiteDetectionDiagnostics()
+        let undetected = MeasuringSiteSource(
+            wrapping: FakeActiveSiteSource(host: nil),
+            browser: { .safari },
+            diagnostics: diagnostics
+        )
+        #expect(undetected.currentPage() == nil)
+        #expect(diagnostics.statistics(for: .safari).count == 1)
+        #expect(diagnostics.statistics(for: .safari).detectedCount == 0)
+
+        let noBrowser = MeasuringSiteSource(
+            wrapping: FakeActiveSiteSource(host: "example.com", path: "/a"),
+            browser: { nil },
+            diagnostics: diagnostics
+        )
+        #expect(noBrowser.currentPage() == ActivePage(host: "example.com", path: "/a"))
+        #expect(diagnostics.statistics(for: .safari).count == 1)
+    }
+}
+
 #endif

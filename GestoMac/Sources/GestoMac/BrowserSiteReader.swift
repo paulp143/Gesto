@@ -26,6 +26,14 @@ enum SupportedBrowser: String, CaseIterable, Sendable {
         guard let host = url.host(percentEncoded: true), !host.isEmpty else { return nil }
         return host
     }
+
+    /// Host (as in `pageHost(from:)`) and percent-encoded path of an http(s) page URL, `nil` under the
+    /// same conditions as `pageHost(from:)`. The path is `""` for a URL without one. Query and fragment
+    /// are not part of it. Never logs.
+    static func page(from url: URL) -> ActivePage? {
+        guard let host = pageHost(from: url) else { return nil }
+        return ActivePage(host: host, path: url.path(percentEncoded: true))
+    }
 }
 
 /// The Accessibility calls `BrowserSiteReader` needs. Implemented by `MacBrowserAccessibility`;
@@ -48,13 +56,15 @@ protocol BrowserAccessibility: AnyObject {
 }
 
 /// macOS `ActiveSiteSource`: reads the host of the frontmost Safari, Chrome or Brave window via
-/// Accessibility (issue #110). Only the host leaves this type; nothing is stored except the PIDs
-/// that got `AXManualAccessibility` and the PID of a browser that did not answer in time, and
-/// nothing is logged.
+/// Accessibility (issue #110). Only the host leaves this type through `currentHost()`; the path
+/// leaves it only through `currentPage()`, which the gate calls only while an active link entry
+/// exists. Nothing is stored except the PIDs that got `AXManualAccessibility` and the PID of a
+/// browser that did not answer in time, and nothing is logged.
 ///
 /// It runs synchronously, so it must stay short: every Accessibility call starts only while the
 /// budget is left, and one call can still take up to `MacBrowserAccessibility.messagingTimeout`.
-/// The worst case of one `currentHost()` is therefore `budget` plus one messaging timeout (60 ms).
+/// The worst case of one `currentHost()` or `currentPage()` is therefore `budget` plus one
+/// messaging timeout (60 ms).
 /// A browser that spent the whole budget is not read again for `unresponsiveBackoff`, so a hung
 /// browser cannot stall every right-button press.
 @MainActor
@@ -101,39 +111,54 @@ final class BrowserSiteReader<AX: BrowserAccessibility>: ActiveSiteSource {
     }
 
     func currentHost() -> String? {
+        read(SupportedBrowser.pageHost(from:))
+    }
+
+    func currentPage() -> ActivePage? {
+        read(SupportedBrowser.page(from:))
+    }
+
+    /// The shared read behind `currentHost()` and `currentPage()`: the same Accessibility calls, the same
+    /// budget, Chromium retry and backoff. `extract` turns the page URL into the value that leaves
+    /// this type.
+    private func read<Value>(_ extract: (URL) -> Value?) -> Value? {
         guard let front = frontmostApplication(), front.pid > 0,
               let browser = SupportedBrowser(rawValue: front.bundleIdentifier) else { return nil }
         if let unresponsive, unresponsive.pid == front.pid, now() < unresponsive.until { return nil }
 
         let deadline = now() + Self.budget
         let application = accessibility.applicationElement(pid: front.pid)
-        var host = readHost(application: application, deadline: deadline)
+        var value = readValue(application: application, deadline: deadline, extract: extract)
         // Chromium builds its tree only on request. Skipped when the budget is already spent, so the
         // attribute call itself cannot overrun it, and the PID is marked only once the call was made.
-        if host == nil, now() < deadline, enablesManualAccessibility(browser),
+        if value == nil, now() < deadline, enablesManualAccessibility(browser),
            !manualAccessibilityPIDs.contains(front.pid) {
             if manualAccessibilityPIDs.count >= Self.maximumRememberedPIDs {
                 manualAccessibilityPIDs.removeAll()
             }
             accessibility.enableManualAccessibility(on: application)
             manualAccessibilityPIDs.insert(front.pid)
-            host = readHost(application: application, deadline: deadline)
+            value = readValue(application: application, deadline: deadline, extract: extract)
         }
-        if host == nil, now() >= deadline {
+        if value == nil, now() >= deadline {
             unresponsive = (front.pid, now() + Self.unresponsiveBackoff)
         }
-        return host
+        return value
     }
 
     /// Cheap path (focused window's document), then breadth-first search for the web area's URL.
     /// Never reads the children of a web area, so no page content is touched.
-    private func readHost(application: AX.Element, deadline: ContinuousClock.Instant) -> String? {
+    private func readValue<Value>(
+        application: AX.Element,
+        deadline: ContinuousClock.Instant,
+        extract: (URL) -> Value?
+    ) -> Value? {
         guard now() < deadline,
               let window = accessibility.element(kAXFocusedWindowAttribute as String, of: application) else { return nil }
         if now() < deadline,
            let url = accessibility.url(kAXDocumentAttribute as String, of: window),
-           let host = SupportedBrowser.pageHost(from: url) {
-            return host
+           let value = extract(url) {
+            return value
         }
 
         var queue: [(element: AX.Element, depth: Int)] = [(window, 0)]
@@ -146,8 +171,8 @@ final class BrowserSiteReader<AX: BrowserAccessibility>: ActiveSiteSource {
             if accessibility.string(kAXRoleAttribute as String, of: node) == Self.webAreaRole {
                 if now() < deadline,
                    let url = accessibility.url(kAXURLAttribute as String, of: node),
-                   let host = SupportedBrowser.pageHost(from: url) {
-                    return host
+                   let value = extract(url) {
+                    return value
                 }
                 continue
             }
