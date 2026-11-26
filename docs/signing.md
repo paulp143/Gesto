@@ -91,6 +91,8 @@ ENABLE_DEBUG_DYLIB = NO
 
 `ENABLE_DEBUG_DYLIB = NO` ist nötig, weil ein selbstsigniertes Zertifikat keine Team-ID hat und die Hardened Runtime die `Gesto.debug.dylib` sonst beim Start ablehnt („different Team IDs“). Details stehen in `GestoMac/Signing.xcconfig`.
 
+Debug-Builds haben den eigenen Bundle-Identifier `com.gesto.app.debug` und damit einen eigenen Eintrag unter Bedienungshilfen; Release-Builds bleiben bei `com.gesto.app`.
+
 **Release-Build wie in der CI** (Skripte): Das Passwort wird nur im Speicher der Shell gehalten.
 
 ```bash
