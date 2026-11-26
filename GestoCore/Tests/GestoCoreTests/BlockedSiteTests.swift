@@ -58,3 +58,163 @@ struct LinkPathTests {
         #expect(!DisabledSites.path("", isWithin: ""))
     }
 }
+
+@Suite("BlockedSite")
+struct BlockedSiteTests {
+    @Test("host and path are normalized")
+    func normalizesParts() throws {
+        let site = try #require(BlockedSite(host: "WWW.Example.com", path: "/docs/?x=1"))
+        #expect(site.host == "example.com")
+        #expect(site.path == "/docs")
+        #expect(site.isLink)
+    }
+
+    @Test("a missing path gives a domain")
+    func domain() throws {
+        let site = try #require(BlockedSite(host: "example.com"))
+        #expect(site.path == nil)
+        #expect(!site.isLink)
+    }
+
+    @Test("a root path gives a domain", arguments: ["/", "", "//", "/?q=1", "#top"])
+    func rootPathIsDomain(_ path: String) throws {
+        let site = try #require(BlockedSite(host: "example.com", path: path))
+        #expect(site.path == nil)
+    }
+
+    @Test("an invalid host gives nil", arguments: ["", "exa mple.com", "https://example.com", "a..b"])
+    func invalidHost(_ host: String) {
+        #expect(BlockedSite(host: host) == nil)
+        #expect(BlockedSite(host: host, path: "/a") == nil)
+    }
+
+    @Test("the path length is capped after normalization")
+    func pathLengthLimit() {
+        let atLimit = "/" + String(repeating: "a", count: BlockedSite.maximumPathLength - 1)
+        #expect(BlockedSite(host: "example.com", path: atLimit) != nil)
+        #expect(BlockedSite(host: "example.com", path: atLimit + "a") == nil)
+    }
+
+    @Test("displayName joins host and path")
+    func displayName() throws {
+        #expect(try #require(BlockedSite(host: "example.com")).displayName == "example.com")
+        #expect(try #require(BlockedSite(host: "youtube.com", path: "/watch")).displayName == "youtube.com/watch")
+    }
+
+    @Test("domains sort exactly like the old string sort")
+    func domainsSortLikeStrings() throws {
+        let hosts = ["b.com", "a.com", "a.co", "a-b.com", "z.org", "a.com.au"]
+        let sites = try hosts.map { try #require(BlockedSite(host: $0)) }
+        #expect(sites.sorted().map(\.host) == hosts.sorted())
+    }
+
+    @Test("a domain sorts before its links")
+    func domainBeforeLinks() throws {
+        let domain = try #require(BlockedSite(host: "example.com"))
+        let link = try #require(BlockedSite(host: "example.com", path: "/a"))
+        #expect(domain < link)
+        #expect(!(link < domain))
+    }
+
+    @Test("sites are equal when host and path are equal")
+    func equality() throws {
+        let one = try #require(BlockedSite(host: "www.example.com", path: "/a/"))
+        let two = try #require(BlockedSite(host: "example.com", path: "/a"))
+        #expect(one == two)
+        #expect(one.hashValue == two.hashValue)
+    }
+}
+
+@Suite("BlockedLinks")
+struct BlockedLinksTests {
+    private static func links(_ entries: [(String, String?)]) throws -> BlockedLinks {
+        BlockedLinks(try entries.map { try #require(BlockedSite(host: $0.0, path: $0.1)) })
+    }
+
+    @Test("no links is empty and matches nothing")
+    func empty() {
+        #expect(BlockedLinks.none.isEmpty)
+        #expect(BlockedLinks().isEmpty)
+        #expect(!BlockedLinks.none.contains(host: "example.com", path: "/a"))
+    }
+
+    @Test("domains passed to init are ignored")
+    func ignoresDomains() throws {
+        let links = try Self.links([("example.com", nil)])
+        #expect(links.isEmpty)
+        #expect(!links.contains(host: "example.com", path: "/a"))
+    }
+
+    @Test("the host matches exactly after normalization, subdomains do not match")
+    func exactHost() throws {
+        let links = try Self.links([("youtube.com", "/watch")])
+        #expect(links.contains(host: "youtube.com", path: "/watch"))
+        #expect(links.contains(host: "www.youtube.com", path: "/watch/x"))
+        #expect(!links.contains(host: "music.youtube.com", path: "/watch"))
+        #expect(!links.contains(host: "notyoutube.com", path: "/watch"))
+    }
+
+    @Test("paths match on segment boundaries")
+    func segmentBoundaries() throws {
+        let links = try Self.links([("example.com", "/docs")])
+        #expect(links.contains(host: "example.com", path: "/docs"))
+        #expect(links.contains(host: "example.com", path: "/docs/"))
+        #expect(links.contains(host: "example.com", path: "/docs/a/b"))
+        #expect(!links.contains(host: "example.com", path: "/docsx"))
+        #expect(!links.contains(host: "example.com", path: "/other"))
+    }
+
+    @Test("the page path is normalized before matching")
+    func normalizesPagePath() throws {
+        let links = try Self.links([("example.com", "/M%C3%BCller")])
+        #expect(links.contains(host: "example.com", path: "/M%c3%bcller/x"))
+        #expect(links.contains(host: "example.com", path: "/Müller"))
+        #expect(!links.contains(host: "example.com", path: "/müller"))
+    }
+
+    @Test("the root page never matches")
+    func rootNeverMatches() throws {
+        let links = try Self.links([("example.com", "/a")])
+        #expect(!links.contains(host: "example.com", path: ""))
+        #expect(!links.contains(host: "example.com", path: "/"))
+    }
+
+    @Test("several links on one host and on several hosts")
+    func several() throws {
+        let links = try Self.links([("a.com", "/x"), ("a.com", "/y"), ("b.com", "/z")])
+        #expect(links.contains(host: "a.com", path: "/y/1"))
+        #expect(links.contains(host: "b.com", path: "/z"))
+        #expect(!links.contains(host: "b.com", path: "/x"))
+    }
+
+    @Test("an IP address host works and a bad host does not match")
+    func ipHost() throws {
+        let links = try Self.links([("192.168.0.1", "/admin")])
+        #expect(links.contains(host: "192.168.0.1", path: "/admin/users"))
+        #expect(!links.contains(host: "exa mple.com", path: "/admin"))
+        #expect(!links.contains(host: "", path: "/admin"))
+    }
+
+    @Test("equal contents are equal")
+    func equatable() throws {
+        #expect(try Self.links([("a.com", "/x")]) == Self.links([("www.a.com", "/x/")]))
+        #expect(try Self.links([("a.com", "/x")]) != Self.links([("a.com", "/y")]))
+    }
+}
+
+@Suite("Blocked entries")
+struct BlockedEntryTests {
+    @Test("entries are active by default and pausing is a value change")
+    func pausing() throws {
+        let site = try #require(BlockedSite(host: "example.com"))
+        var entry = BlockedSiteEntry(site: site)
+        #expect(!entry.isPaused)
+        entry.isPaused = true
+        #expect(entry == BlockedSiteEntry(site: site, isPaused: true))
+
+        var appEntry = BlockedAppEntry(app: .finder)
+        #expect(!appEntry.isPaused)
+        appEntry.isPaused = true
+        #expect(appEntry == BlockedAppEntry(app: .finder, isPaused: true))
+    }
+}
