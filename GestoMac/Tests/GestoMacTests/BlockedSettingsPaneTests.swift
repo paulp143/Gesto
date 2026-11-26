@@ -23,7 +23,9 @@ struct BlockedSettingsPaneTests {
             settings: settings,
             picker: FakeApplicationPicker(),
             currentHost: currentHost,
-            ownBundleIdentifier: "com.gesto.app"
+            ownBundleIdentifier: "com.gesto.app",
+            // No LaunchServices lookups in tests.
+            icons: LauncherIconCache(loadIcon: { _ in nil }, fallbackIcon: { NSImage() })
         )
     }
 
@@ -61,6 +63,44 @@ struct BlockedSettingsPaneTests {
     func laysOutAfterFailedRead() {
         let size = layOutSize(makePane(settings: makeSettings(), currentHost: { nil }))
         #expect(size.height > 0)
+    }
+
+    @Test("lays out with paused apps, links and paused sites")
+    func laysOutWithPausedEntriesAndLinks() {
+        let settings = makeSettings()
+        settings.disableApp(LauncherApp(bundleIdentifier: "com.apple.finder", name: "Finder")!, reservedBundleIdentifiers: [])
+        settings.disableApp(LauncherApp(bundleIdentifier: "com.apple.Safari", name: "Safari")!, reservedBundleIdentifiers: [])
+        settings.setAppPaused(bundleIdentifier: "com.apple.Safari", paused: true)
+        let watch = BlockedSite(host: "youtube.com", path: "/watch")!
+        let example = BlockedSite(host: "example.com")!
+        settings.addSite(watch)
+        settings.addSite(example)
+        settings.setSitePaused(example, paused: true)
+
+        let size = layOutSize(makePane(settings: settings))
+        #expect(size.height > 0)
+    }
+
+    @Test("ten entries are not taller than six: the lists scroll")
+    func listsAreCapped() {
+        func height(entries: Int) -> CGFloat {
+            let settings = makeSettings()
+            for index in 0..<entries {
+                settings.disableApp(LauncherApp(bundleIdentifier: "com.example.app\(index)", name: "App \(index)")!, reservedBundleIdentifiers: [])
+                settings.addSite(BlockedSite(host: "site\(index).example")!)
+            }
+            return layOutSize(makePane(settings: settings)).height
+        }
+        #expect(height(entries: 10) <= height(entries: 6))
+    }
+
+    @Test("the list height grows with the rows up to six and an empty list is as tall as one row")
+    func listHeightIsCapped() {
+        #expect(BlockedSettingsPane.listHeight(rowCount: 0) == BlockedSettingsPane.listHeight(rowCount: 1))
+        #expect(BlockedSettingsPane.listHeight(rowCount: 2) > BlockedSettingsPane.listHeight(rowCount: 1))
+        #expect(BlockedSettingsPane.listHeight(rowCount: 6) > BlockedSettingsPane.listHeight(rowCount: 5))
+        #expect(BlockedSettingsPane.listHeight(rowCount: 7) == BlockedSettingsPane.listHeight(rowCount: 6))
+        #expect(BlockedSettingsPane.listHeight(rowCount: 100) == BlockedSettingsPane.listHeight(rowCount: 6))
     }
 
     @Test("layout does not read the current host")

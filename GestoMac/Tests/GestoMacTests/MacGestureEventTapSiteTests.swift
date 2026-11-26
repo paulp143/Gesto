@@ -271,3 +271,132 @@ struct MacGestureEventTapSiteTests {
     }
     #endif
 }
+
+@MainActor
+@Suite("Event tap blocked links")
+struct MacGestureEventTapLinkTests {
+    private let watchLink = BlockedSite(host: "youtube.com", path: "/watch")!
+
+    private func state(links: [BlockedSite] = [], sites: Set<String> = []) -> GestureBlockState {
+        GestureBlockState(sitesToCheck: sites, linksToCheck: BlockedLinks(links))
+    }
+
+    private func makeTap(log: SiteLog, source: FakeActiveSiteSource?, state: GestureBlockState) -> MacGestureEventTap {
+        MacGestureEventTap(
+            siteSource: source,
+            blockState: state,
+            onTriggerPress: { log.triggerPresses += 1 },
+            onStrokeWithoutGesture: { log.strokesWithoutGesture += 1 },
+            onGesture: { log.gestures.append($0) }
+        )
+    }
+
+    private func feed(_ events: [PointerEvent], into tap: MacGestureEventTap) {
+        for event in events { _ = tap.process(event) }
+    }
+
+    @Test("a blocked link passes the whole stroke through")
+    func blockedLinkPassesWholeStrokeThrough() {
+        let log = SiteLog()
+        let source = FakeActiveSiteSource(host: "www.youtube.com", path: "/watch/abc")
+        let tap = makeTap(log: log, source: source, state: state(links: [watchLink]))
+        for event in rightStroke() {
+            #expect(tap.process(event) == .passThrough)
+        }
+        #expect(log.gestures.isEmpty)
+    }
+
+    @Test("another path on the same host delivers its gesture")
+    func otherPathDelivers() {
+        let log = SiteLog()
+        let source = FakeActiveSiteSource(host: "youtube.com", path: "/feed")
+        let tap = makeTap(log: log, source: source, state: state(links: [watchLink]))
+        feed(rightStroke(), into: tap)
+        #expect(log.gestures == [Gesture(.right)])
+    }
+
+    @Test("a subdomain of a link host and a page without a path deliver")
+    func subdomainAndUnknownPathDeliver() {
+        for source in [FakeActiveSiteSource(host: "music.youtube.com", path: "/watch"), FakeActiveSiteSource(host: "youtube.com", path: nil)] {
+            let log = SiteLog()
+            let tap = makeTap(log: log, source: source, state: state(links: [watchLink]))
+            feed(rightStroke(), into: tap)
+            #expect(log.gestures == [Gesture(.right)])
+        }
+    }
+
+    @Test("with links only, a press reads the page once and never the host")
+    func linksOnlyReadsPageOnce() {
+        let log = SiteLog()
+        let source = FakeActiveSiteSource(host: "youtube.com", path: "/watch")
+        let tap = makeTap(log: log, source: source, state: state(links: [watchLink]))
+        feed(rightStroke(), into: tap)
+        #expect(source.pageReadCount == 1)
+        #expect(source.readCount == 0)
+    }
+
+    @Test("with domains only, a press reads the host once and never the path")
+    func domainsOnlyNeverReadsPath() {
+        let log = SiteLog()
+        let source = FakeActiveSiteSource(host: "example.com", path: "/a")
+        let tap = makeTap(log: log, source: source, state: state(sites: ["other.com"]))
+        feed(rightStroke(), into: tap)
+        #expect(source.readCount == 1)
+        #expect(source.pageReadCount == 0)
+    }
+
+    @Test("with domains and links, one page read decides both")
+    func domainsAndLinksReadPageOnce() {
+        let log = SiteLog()
+        let source = FakeActiveSiteSource(host: "example.com", path: "/a")
+        let tap = makeTap(log: log, source: source, state: state(links: [watchLink], sites: ["example.com"]))
+        for event in rightStroke() {
+            #expect(tap.process(event) == .passThrough)
+        }
+        #expect(source.pageReadCount == 1)
+        #expect(source.readCount == 0)
+    }
+
+    @Test("an empty state reads nothing")
+    func emptyStateReadsNothing() {
+        let log = SiteLog()
+        let source = FakeActiveSiteSource(host: "youtube.com", path: "/watch")
+        let tap = makeTap(log: log, source: source, state: .unblocked)
+        feed(rightStroke(), into: tap)
+        #expect(source.readCount == 0)
+        #expect(source.pageReadCount == 0)
+        #expect(log.gestures == [Gesture(.right)])
+    }
+
+    @Test("paused entries never block and never cause a read")
+    func pausedEntriesDoNothing() throws {
+        let settings = GestoSettings(blockedSites: [
+            BlockedSiteEntry(site: watchLink, isPaused: true),
+            BlockedSiteEntry(site: try #require(BlockedSite(host: "example.com")), isPaused: true),
+        ])
+        let log = SiteLog()
+        let source = FakeActiveSiteSource(host: "youtube.com", path: "/watch")
+        let state = settings.gestureBlockState(frontmostBundleIdentifier: "com.apple.Safari", frontmostShowsWebsites: true)
+        let tap = makeTap(log: log, source: source, state: state)
+        feed(rightStroke(), into: tap)
+        #expect(source.readCount == 0)
+        #expect(source.pageReadCount == 0)
+        #expect(log.gestures == [Gesture(.right)])
+    }
+
+    @Test("an active link from the settings blocks and a state change applies on the next press")
+    func settingsLinkBlocksAndStateChangeApplies() throws {
+        var settings = GestoSettings()
+        settings.addSite(watchLink)
+        let log = SiteLog()
+        let source = FakeActiveSiteSource(host: "youtube.com", path: "/watch/x")
+        let tap = makeTap(log: log, source: source, state: settings.gestureBlockState(frontmostBundleIdentifier: "com.apple.Safari", frontmostShowsWebsites: true))
+        feed(rightStroke(), into: tap)
+        #expect(log.gestures.isEmpty)
+
+        settings.setSitePaused(watchLink, true)
+        tap.blockState = settings.gestureBlockState(frontmostBundleIdentifier: "com.apple.Safari", frontmostShowsWebsites: true)
+        feed(rightStroke(), into: tap)
+        #expect(log.gestures == [Gesture(.right)])
+    }
+}

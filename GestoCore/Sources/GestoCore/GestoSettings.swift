@@ -65,19 +65,35 @@ public struct GestoSettings: Codable, Sendable, Equatable {
     public var quitConfirmation: QuitConfirmation
 
     /// Websites on which gestures are off (issue #108): the secondary-button drag passes through to the
-    /// page. Normalized hosts only (`DisabledSites.normalize`); an entry also covers its subdomains.
-    /// Never paths, queries or titles. Default: empty. Stored as a sorted array of strings; a missing,
-    /// `null` or non-array value takes the default, invalid entries are dropped individually and
-    /// entries that collapse after normalization are kept once. Change it through `disableSite(_:)`
-    /// and `enableSite(_:)`.
-    public internal(set) var disabledSites: Set<String>
+    /// page. Each entry is a domain (normalized host, also covers its subdomains) or a link the user typed
+    /// in (exact host plus path, see `BlockedSite`), and can be paused: it then stays in the list but
+    /// blocks nothing. Sorted by `BlockedSite`, unique by site (the first entry wins). Default: empty.
+    /// Stored under the key "disabledSites" as a sorted array whose elements are a string (an active
+    /// domain, the format of earlier versions) or an object {"host", "path"?, "paused"?} (a link or a
+    /// paused entry). A missing, `null` or non-array value takes the default, invalid elements are
+    /// dropped individually. Change it through `disableSite(_:)` and `enableSite(_:)`; never paths of
+    /// visited pages are stored, only what the user entered.
+    public internal(set) var blockedSites: [BlockedSiteEntry]
 
     /// Apps in which gestures are off (issue #106): every secondary-button press passes through to the
-    /// app. Default: empty. Stored as an array of {"bundleIdentifier","name"} in insertion order; a missing,
-    /// `null` or non-array value takes the default, invalid entries are dropped individually, and for a
-    /// repeated bundle identifier (case-insensitive) the first wins. Change it through
-    /// `disableApp(_:reservedBundleIdentifiers:)` and `enableApp(bundleIdentifier:)`.
-    public internal(set) var disabledApps: [LauncherApp]
+    /// app. An entry can be paused: it then stays in the list but blocks nothing. Default: empty. Stored
+    /// under the key "disabledApps" as an array of {"bundleIdentifier","name","paused"?} in insertion
+    /// order ("paused" only when `true`); a missing, `null` or non-array value takes the default, invalid
+    /// entries are dropped individually, and for a repeated bundle identifier (case-insensitive) the
+    /// first wins. Change it through `disableApp(_:reservedBundleIdentifiers:)` and
+    /// `enableApp(bundleIdentifier:)`.
+    public internal(set) var blockedApps: [BlockedAppEntry]
+
+    /// Hosts of the active domain entries of `blockedSites`. Paused entries and links are not included.
+    /// Never call it per event: it builds a new set; the event path uses the precomputed block state.
+    public var disabledSites: Set<String> {
+        Set(blockedSites.lazy.filter { !$0.isPaused && !$0.site.isLink }.map(\.site.host))
+    }
+
+    /// Active apps of `blockedApps` in insertion order. Paused apps are not included.
+    public var disabledApps: [LauncherApp] {
+        blockedApps.filter { !$0.isPaused }.map(\.app)
+    }
 
     /// `true`: the help bar and the app menu use Liquid Glass where the system supports it (issues #38, #39).
     /// `false`: they keep the classic blurred background. Default: `true`. A missing, `null` or
@@ -102,7 +118,9 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         disabledSites: Set<String> = [],
         disabledApps: [LauncherApp] = [],
         liquidGlassEnabled: Bool = true,
-        checksForUpdates: Bool = false
+        checksForUpdates: Bool = false,
+        blockedSites: [BlockedSiteEntry] = [],
+        blockedApps: [BlockedAppEntry] = []
     ) {
         self.gesturesEnabled = gesturesEnabled
         self.disabledActions = disabledActions
@@ -113,25 +131,44 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         self.userShortcuts = Self.uniqueByID(userShortcuts)
         self.appProfiles = Self.uniqueByBundleIdentifier(appProfiles)
         self.quitConfirmation = quitConfirmation
-        self.disabledSites = Self.normalizedSites(disabledSites)
-        self.disabledApps = Self.uniqueApps(disabledApps)
+        // `blockedSites` / `blockedApps` come first, so a paused entry wins over the same plain one.
+        self.blockedSites = Self.uniqueSortedSites(
+            blockedSites + disabledSites.compactMap { BlockedSite(host: $0).map { BlockedSiteEntry(site: $0) } }
+        )
+        self.blockedApps = Self.uniqueAppEntries(blockedApps + disabledApps.map { BlockedAppEntry(app: $0) })
         self.liquidGlassEnabled = liquidGlassEnabled
         self.checksForUpdates = checksForUpdates
     }
 
-    /// Normalizes every entry and drops the invalid ones.
-    private static func normalizedSites(_ hosts: Set<String>) -> Set<String> {
-        Set(hosts.compactMap { DisabledSites.normalize(host: $0) })
+    /// Most website entries a settings file can hold. Further entries are dropped on load and refused
+    /// by `addSite`, so a damaged or hand-edited file cannot make the list unbounded.
+    public static let maximumBlockedSites = 1000
+
+    /// Keeps the first entry per site (at most `maximumBlockedSites`) and sorts by `BlockedSite`.
+    private static func uniqueSortedSites(_ entries: [BlockedSiteEntry]) -> [BlockedSiteEntry] {
+        var seen: Set<BlockedSite> = []
+        var unique: [BlockedSiteEntry] = []
+        for entry in entries where seen.insert(entry.site).inserted {
+            unique.append(entry)
+            if unique.count == maximumBlockedSites { break }
+        }
+        return unique.sorted { $0.site < $1.site }
     }
 
-    /// Keeps the first app per bundle identifier (case-insensitive).
-    private static func uniqueApps(_ apps: [LauncherApp]) -> [LauncherApp] {
+    /// Keeps the first entry per bundle identifier (case-insensitive).
+    private static func uniqueAppEntries(_ entries: [BlockedAppEntry]) -> [BlockedAppEntry] {
         var seen: Set<String> = []
-        var unique: [LauncherApp] = []
-        for app in apps where seen.insert(app.bundleIdentifier.lowercased()).inserted {
-            unique.append(app)
+        var unique: [BlockedAppEntry] = []
+        for entry in entries where seen.insert(entry.app.bundleIdentifier.lowercased()).inserted {
+            unique.append(entry)
         }
         return unique
+    }
+
+    /// Inserts `entry` at its sorted position. The caller made sure its site is not listed yet.
+    mutating func insertBlockedSite(_ entry: BlockedSiteEntry) {
+        let index = blockedSites.firstIndex { entry.site < $0.site } ?? blockedSites.endIndex
+        blockedSites.insert(entry, at: index)
     }
 
     /// Keeps the first profile per bundle identifier (case-insensitive).
@@ -185,19 +222,25 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         }
     }
 
-    /// Turns the secondary-button gesture off on the website `host` (issue #108). Returns the stored
-    /// host, or `nil` (no change) if `host` does not normalize. Idempotent.
+    /// Turns the secondary-button gesture off on the website `host` (issue #108): inserts the exact
+    /// domain entry, or makes it active again if it was paused. Returns the stored host, or `nil` (no
+    /// change) if `host` does not normalize. Idempotent.
     @discardableResult
     public mutating func disableSite(_ host: String) -> String? {
-        guard let normalized = DisabledSites.normalize(host: host) else { return nil }
-        disabledSites.insert(normalized)
-        return normalized
+        guard let site = BlockedSite(host: host) else { return nil }
+        if let index = blockedSites.firstIndex(where: { $0.site == site }) {
+            blockedSites[index].isPaused = false
+        } else {
+            insertBlockedSite(BlockedSiteEntry(site: site))
+        }
+        return site.host
     }
 
-    /// Removes the entry equal to the normalized form of `host`. Parent or child entries stay. Idempotent.
+    /// Removes the domain entry equal to the normalized form of `host` (paused or not). Parent or
+    /// child entries and links on the host stay. Idempotent.
     public mutating func enableSite(_ host: String) {
-        guard let normalized = DisabledSites.normalize(host: host) else { return }
-        disabledSites.remove(normalized)
+        guard let site = BlockedSite(host: host) else { return }
+        blockedSites.removeAll { $0.site == site }
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -274,17 +317,17 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         }
 
         // A non-array or `null` takes the default; inside the array only invalid entries drop.
-        if let entries = try? container.decodeIfPresent([LossySiteHost].self, forKey: .disabledSites) {
-            disabledSites = Set(entries.compactMap(\.host))
+        if let entries = try? container.decodeIfPresent([LossyBlockedSite].self, forKey: .disabledSites) {
+            blockedSites = Self.uniqueSortedSites(entries.compactMap(\.entry))
         } else {
-            disabledSites = defaults.disabledSites
+            blockedSites = defaults.blockedSites
         }
 
         // A non-array or `null` takes the default; inside the array only invalid entries drop.
-        if let entries = try? container.decodeIfPresent([LossyLauncherApp].self, forKey: .disabledApps) {
-            disabledApps = Self.uniqueApps(entries.compactMap(\.app))
+        if let entries = try? container.decodeIfPresent([LossyBlockedApp].self, forKey: .disabledApps) {
+            blockedApps = Self.uniqueAppEntries(entries.compactMap(\.entry))
         } else {
-            disabledApps = defaults.disabledApps
+            blockedApps = defaults.blockedApps
         }
 
         liquidGlassEnabled = (try? container.decodeIfPresent(Bool.self, forKey: .liquidGlassEnabled))
@@ -317,10 +360,18 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         try container.encode(gesturesEnabled, forKey: .gesturesEnabled)
         // Sorted, because `Set` order is not deterministic.
         try container.encode(disabledActions.map(\.rawValue).sorted(), forKey: .disabledActions)
-        // Sorted, because `Set` order is not deterministic.
-        try container.encode(disabledSites.sorted(), forKey: .disabledSites)
+        // Sorted by `BlockedSite`. An active domain is a plain string, exactly as earlier versions wrote
+        // it; links and paused entries are objects.
+        var sites = container.nestedUnkeyedContainer(forKey: .disabledSites)
+        for entry in blockedSites {
+            if entry.site.isLink || entry.isPaused {
+                try sites.encode(EncodedBlockedSite(entry))
+            } else {
+                try sites.encode(entry.site.host)
+            }
+        }
         // Stored order, because the user sees the list in the order it was added.
-        try container.encode(disabledApps, forKey: .disabledApps)
+        try container.encode(blockedApps.map(EncodedBlockedApp.init), forKey: .disabledApps)
         try container.encode(liquidGlassEnabled, forKey: .liquidGlassEnabled)
         try container.encode(checksForUpdates, forKey: .checksForUpdates)
         try container.encode(helpBarDurationSeconds, forKey: .helpBarDurationSeconds)
@@ -365,13 +416,61 @@ private struct LossyAction: Decodable {
     }
 }
 
-/// One array element that never fails to decode: non-strings and strings that do not normalize
-/// give `nil` and are dropped by the caller.
-private struct LossySiteHost: Decodable {
-    let host: String?
+/// One array element that never fails to decode: a string is an active domain, an object
+/// {"host", "path"?, "paused"?} a link or paused entry. Anything else (non-string and non-object
+/// elements, a missing or invalid host, a non-string path, a path that is too long) gives `nil` and is
+/// dropped by the caller. A `null` or non-boolean "paused" counts as `false`, a `null` path as a domain.
+private struct LossyBlockedSite: Decodable {
+    let entry: BlockedSiteEntry?
+
+    private enum CodingKeys: String, CodingKey {
+        case host
+        case path
+        case paused
+    }
 
     init(from decoder: any Decoder) throws {
-        host = (try? decoder.singleValueContainer().decode(String.self)).flatMap(DisabledSites.normalize(host:))
+        if let host = try? decoder.singleValueContainer().decode(String.self) {
+            entry = BlockedSite(host: host).map { BlockedSiteEntry(site: $0) }
+            return
+        }
+        guard let container = try? decoder.container(keyedBy: CodingKeys.self),
+              let host = try? container.decode(String.self, forKey: .host) else {
+            entry = nil
+            return
+        }
+        var path: String?
+        if container.contains(.path), (try? container.decodeNil(forKey: .path)) != true {
+            guard let value = try? container.decode(String.self, forKey: .path) else {
+                entry = nil
+                return
+            }
+            path = value
+        }
+        let paused = (try? container.decodeIfPresent(Bool.self, forKey: .paused)) ?? false
+        entry = BlockedSite(host: host, path: path).map { BlockedSiteEntry(site: $0, isPaused: paused) }
+    }
+}
+
+/// Encoded form of a link or paused website entry. `path` and `paused` are written only when set.
+private struct EncodedBlockedSite: Encodable {
+    let entry: BlockedSiteEntry
+
+    init(_ entry: BlockedSiteEntry) {
+        self.entry = entry
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case host
+        case path
+        case paused
+    }
+
+    func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(entry.site.host, forKey: .host)
+        try container.encodeIfPresent(entry.site.path, forKey: .path)
+        try container.encodeIfPresent(entry.isPaused ? true : nil, forKey: .paused)
     }
 }
 
@@ -382,6 +481,47 @@ private struct LossyLauncherApp: Decodable {
 
     init(from decoder: any Decoder) throws {
         app = try? LauncherApp(from: decoder)
+    }
+}
+
+/// One `disabledApps` element that never fails to decode: anything that is not a valid `LauncherApp`
+/// gives `nil` and is dropped by the caller. A missing, `null` or non-boolean "paused" counts as `false`.
+private struct LossyBlockedApp: Decodable {
+    let entry: BlockedAppEntry?
+
+    private enum CodingKeys: String, CodingKey {
+        case paused
+    }
+
+    init(from decoder: any Decoder) throws {
+        guard let app = try? LauncherApp(from: decoder) else {
+            entry = nil
+            return
+        }
+        let paused = (try? decoder.container(keyedBy: CodingKeys.self).decodeIfPresent(Bool.self, forKey: .paused)) ?? false
+        entry = BlockedAppEntry(app: app, isPaused: paused)
+    }
+}
+
+/// Encoded form of an app entry: the `LauncherApp` fields, plus "paused" only when `true`.
+private struct EncodedBlockedApp: Encodable {
+    let entry: BlockedAppEntry
+
+    init(_ entry: BlockedAppEntry) {
+        self.entry = entry
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case bundleIdentifier
+        case name
+        case paused
+    }
+
+    func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(entry.app.bundleIdentifier, forKey: .bundleIdentifier)
+        try container.encode(entry.app.name, forKey: .name)
+        try container.encodeIfPresent(entry.isPaused ? true : nil, forKey: .paused)
     }
 }
 

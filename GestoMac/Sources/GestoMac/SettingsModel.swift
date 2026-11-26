@@ -255,9 +255,6 @@ final class SettingsModel {
         store.update { $0.resetBundledProfile(base) }
     }
 
-    /// Blocked websites (issue #113). Reads the mirror, so SwiftUI tracks it.
-    var disabledSites: Set<String> { settings.disabledSites }
-
     /// Blocks `host` (normalized). Returns the stored host, `nil` if it does not normalize.
     @discardableResult
     func disableSite(_ host: String) -> String? {
@@ -271,6 +268,28 @@ final class SettingsModel {
         store.update { $0.enableSite(host) }
     }
 
+    /// Blocked website entries (domains and links) with their pause state, sorted. Reads the mirror,
+    /// so SwiftUI tracks it.
+    var blockedSites: [BlockedSiteEntry] { settings.blockedSites }
+
+    /// Adds a domain or link; see `GestoSettings.addSite(_:)`.
+    @discardableResult
+    func addSite(_ site: BlockedSite) -> SiteAddOutcome {
+        var outcome = SiteAddOutcome.alreadyCovered(site)
+        store.update { outcome = $0.addSite(site) }
+        return outcome
+    }
+
+    /// Pauses or resumes the listed `site`. No change for an unknown site.
+    func setSitePaused(_ site: BlockedSite, paused: Bool) {
+        store.update { $0.setSitePaused(site, paused) }
+    }
+
+    /// Removes the listed `site`, paused or not. No change for an unknown site.
+    func removeSite(_ site: BlockedSite) {
+        store.update { $0.removeSite(site) }
+    }
+
     /// Blocks the host read from the browser; see `GestoSettings.disableCurrentSite(host:)`.
     @discardableResult
     func disableCurrentSite(host: String?) -> SiteDisableOutcome {
@@ -279,10 +298,16 @@ final class SettingsModel {
         return outcome
     }
 
-    /// Blocked apps in insertion order (issue #113). Reads the mirror, so SwiftUI tracks it.
-    var disabledApps: [LauncherApp] { settings.disabledApps }
+    /// Blocked app entries with their pause state, in insertion order. Reads the mirror, so SwiftUI
+    /// tracks it.
+    var blockedApps: [BlockedAppEntry] { settings.blockedApps }
 
-    /// Blocks `app` unless it is reserved or already blocked.
+    /// Pauses or resumes the listed app (case-insensitive). No change for an unknown app.
+    func setAppPaused(bundleIdentifier: String, paused: Bool) {
+        store.update { $0.setAppPaused(bundleIdentifier: bundleIdentifier, paused) }
+    }
+
+    /// Blocks `app` unless it is reserved or already blocked; a paused app is blocked again.
     @discardableResult
     func disableApp(_ app: LauncherApp, reservedBundleIdentifiers: [String]) -> AppDisableOutcome {
         var outcome = AppDisableOutcome.reserved

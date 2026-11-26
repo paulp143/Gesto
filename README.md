@@ -78,7 +78,7 @@ xattr -d com.apple.quarantine /Applications/Gesto.app
 
 ## Permissions
 
-Gesto needs **Accessibility** access to read global mouse events, send keyboard shortcuts to other apps and, when websites are blocked, read the domain of the page in Safari, Chrome and Brave. Grant it in:
+Gesto needs **Accessibility** access to read global mouse events, send keyboard shortcuts to other apps and, when websites are blocked, read the address of the page in Safari, Chrome and Brave. Grant it in:
 
 System Settings → Privacy & Security → Accessibility
 
@@ -88,7 +88,7 @@ To revoke it, remove or switch off Gesto in the same list. Gestures then stop wo
 
 ## Privacy
 
-Gesto does not collect or transmit any data. The app makes no network connections, with one optional exception described below. Gesture data stays on your machine, and blocked websites are stored as domain names only, on this Mac.
+Gesto does not collect or transmit any data. The app makes no network connections, with one optional exception described below. Gesture data stays on your machine, and of the websites only the domains and links you block yourself are stored, on this Mac.
 
 The only exception is the optional update check. It is off by default (General → Updates → “Nach Updates suchen”). When you turn it on, Gesto sends one HTTPS request to `api.github.com` at launch and when you click “Jetzt prüfen”. GitHub sees your IP address. Gesto sends no cookies and no account or device identifier, follows no redirects, and apart from the usual HTTP headers it sends only the app version in the User-Agent. It never downloads anything automatically: an available update shows a hint in the settings and the menu bar menu, with a link to the release page of this repository. With the setting off, Gesto makes no network access at all, and turning it off cancels a request that is still running.
 
@@ -398,14 +398,16 @@ Gesto cannot tell whether a media key had an effect, so it logs nothing about it
 
 In the **Gesperrt** tab you can switch gestures off in chosen apps and on chosen websites. Right-click and right-drag then go straight to the app or page.
 
-- **Apps:** add them with **App hinzufügen …**. Gesto itself cannot be blocked. The help bar does not appear in blocked apps.
-- **Websites:** blocked by domain, subdomains included. Safari, Chrome and Brave are read through macOS Accessibility. Only the domain is stored, never the page address. If the page cannot be read, gestures stay on (fail-open). Other browsers (e.g. Firefox or Arc) are never read; gestures stay on there.
-- **Current page:** **Aktuelle Seite deaktivieren** in the tab, or **Gesten auf dieser Seite deaktivieren** in the status menu, blocks the website of the last app other than Gesto.
+- **Lists:** apps and websites are two lists like the ones in System Settings. Every entry has a switch: switched off, it stays in the list but blocks nothing. Select a row and click **−** to remove it.
+- **Apps:** **+** below the app list opens the app picker. Gesto itself cannot be blocked. The help bar does not appear in blocked apps.
+- **Websites:** **+** below the website list opens a menu with **Website eingeben …** (type or paste a domain or a link) and **Aktuelle Seite**. Safari, Chrome and Brave are read through macOS Accessibility. If the page cannot be read, gestures stay on (fail-open). Other browsers (e.g. Firefox or Arc) are never read; gestures stay on there.
+- **Domain or link:** the input is recognized by its path. `example.com` (or any URL without a path) is a **domain** and blocks the website with all its subdomains. An input with a path, such as `youtube.com/watch`, is a **link**: it blocks that exact host (no subdomains) and the pages below that path (`/watch` and `/watch/x`, not `/watchlist`). Scheme, port, `www.`, query and fragment are ignored (a link cannot target a hash-routed page such as `/app/#/inbox`), so pasting `https://www.youtube.com/watch?v=abc` blocks every page under `/watch`. Paths are compared as written (case-sensitive). The list holds at most 1000 websites.
+- **Current page:** **Aktuelle Seite** in the **+** menu, or **Gesten auf dieser Seite deaktivieren** in the status menu, blocks the domain of the website of the last app other than Gesto.
 - Changes take effect on the next right-button press, without a restart.
 - **On a blocked page:** only the press is checked. The right-drag reaches the page unchanged, and a tab switch counts from the next press.
 - **Limits:** unknown pages (start page, `about:` or `file:` pages, a browser that does not answer within about 40 ms) stay allowed. In the manual test Safari returned a page address in 14 of 17 reads; the other reads stayed allowed. Gesto sets `AXManualAccessibility` once per Chrome or Brave process when a read fails; Brave was read without it in the manual test, Chrome was not measured.
-- **Latency:** measured on a Mac16,1 with macOS 27.2.1, per right-button press in a browser with blocked sites: Safari median 8.4 ms, at most 42.6 ms; Brave median 0.5 ms, at most 8.5 ms. In other apps, or with no blocked site, Gesto reads nothing.
-- **Privacy:** Gesto reads the page address only on a right-button press in Safari, Chrome or Brave while at least one website is blocked, and keeps only the domain. It stores only the domains you block, on this Mac, transmits nothing and never writes page addresses or domains to the log.
+- **Latency:** measured on a Mac16,1 with macOS 27.2.1, per right-button press in a browser with blocked sites: Safari median 8.4 ms, at most 42.6 ms; Brave median 0.5 ms, at most 8.5 ms. In other apps, or with no blocked site, Gesto reads nothing. A blocked link needs the same Accessibility read as a blocked domain, no additional call.
+- **Privacy:** Gesto reads the page address only on a right-button press in Safari, Chrome or Brave while at least one website is blocked. It uses the domain, and the path only while a link is blocked, and keeps neither: nothing about the pages you visit is stored. It stores only the domains and links you enter (or the domain of the current page you block), on this Mac, transmits nothing and never writes page addresses, domains or paths to the log. Paused entries cause no read.
 - **Debug builds:** the status menu shows "Seitenerkennung (Test #114)" with read count, detection rate and latency per browser, a switch for `AXManualAccessibility` and a reset button. Release builds contain none of this.
 
 ## Screenshots

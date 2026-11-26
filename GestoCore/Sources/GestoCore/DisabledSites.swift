@@ -1,7 +1,8 @@
-/// Host normalization and matching for "disable gestures on this website" (issue #107).
+/// Host and link-path normalization and matching for "disable gestures on this website" (issue #107).
 ///
-/// Only hosts are handled, never paths, queries or titles. Pure Swift (no Foundation): `contains`
-/// runs once per secondary-button down while a supported browser is frontmost.
+/// Hosts are handled for domain entries; paths only for link entries the user typed in (never queries,
+/// fragments or titles). Pure Swift (no Foundation): `contains` runs once per secondary-button down
+/// while a supported browser is frontmost.
 public enum DisabledSites {
     /// Maximum length of a normalized host name (RFC 1035).
     public static let maximumHostLength = 253
@@ -30,6 +31,13 @@ public enum DisabledSites {
     public static func contains(host: String, in sites: Set<String>) -> Bool {
         if sites.isEmpty { return false }
         guard let candidate = normalized(host) else { return false }
+        return contains(candidate: candidate, in: sites)
+    }
+
+    /// `contains(host:in:)` for a host that was already normalized, so a caller that also needs the
+    /// normalized host (link matching) normalizes it only once per press.
+    static func contains(candidate: (host: String, isIPAddress: Bool), in sites: Set<String>) -> Bool {
+        if sites.isEmpty { return false }
         if sites.contains(candidate.host) { return true }
         if candidate.isIPAddress { return false }
         var suffix = Substring(candidate.host)
@@ -40,8 +48,107 @@ public enum DisabledSites {
         return false
     }
 
+    /// Canonical link path. Cuts at the first `?` or `#`; prefixes `/` if missing; percent-encodes bytes
+    /// outside 0x21...0x7E and the characters `"` `<` `>` `[` `\` `]` `^` `` ` `` `{` `|` `}` as `%XX`
+    /// (uppercase), so a path the browser reports raw or encoded gives the same result; uppercases the
+    /// hex digits of valid `%hh` escapes; a `%` not followed by two hex digits becomes `%25`; resolves
+    /// the dot segments `.` and `..` (also written `%2E`) like a browser does; removes all trailing `/`.
+    /// Returns `""` for the root. Case-sensitive, no decoding of other escapes, no `//` collapsing.
+    /// Idempotent.
+    public static func normalize(path: String) -> String {
+        var bytes = Array(path.utf8)
+        if let cut = bytes.firstIndex(where: { $0 == UInt8(ascii: "?") || $0 == UInt8(ascii: "#") }) {
+            bytes.removeSubrange(cut...)
+        }
+        guard !bytes.isEmpty else { return "" }
+
+        var result: [UInt8] = []
+        result.reserveCapacity(bytes.count + 1)
+        if bytes[0] != UInt8(ascii: "/") { result.append(UInt8(ascii: "/")) }
+
+        var index = 0
+        while index < bytes.count {
+            let byte = bytes[index]
+            if byte == UInt8(ascii: "%") {
+                if index + 2 < bytes.count, isHexDigit(bytes[index + 1]), isHexDigit(bytes[index + 2]) {
+                    result.append(byte)
+                    result.append(uppercaseHex(bytes[index + 1]))
+                    result.append(uppercaseHex(bytes[index + 2]))
+                    index += 3
+                    continue
+                }
+                result.append(contentsOf: [UInt8(ascii: "%"), UInt8(ascii: "2"), UInt8(ascii: "5")])
+            } else if byte < 0x21 || byte > 0x7E || isEncodedPathCharacter(byte) {
+                result.append(UInt8(ascii: "%"))
+                result.append(hexDigit(byte >> 4))
+                result.append(hexDigit(byte & 0x0F))
+            } else {
+                result.append(byte)
+            }
+            index += 1
+        }
+
+        return resolvingDotSegments(result)
+    }
+
+    /// Characters a path may not contain raw: browsers differ in whether they report them encoded.
+    private static func isEncodedPathCharacter(_ byte: UInt8) -> Bool {
+        switch byte {
+        case UInt8(ascii: "\""), UInt8(ascii: "<"), UInt8(ascii: ">"), UInt8(ascii: "["), UInt8(ascii: "\\"),
+             UInt8(ascii: "]"), UInt8(ascii: "^"), UInt8(ascii: "`"), UInt8(ascii: "{"), UInt8(ascii: "|"),
+             UInt8(ascii: "}"):
+            true
+        default:
+            false
+        }
+    }
+
+    /// `path` starts with "/" and is already encoded. Drops `.` segments, lets `..` remove the segment
+    /// before it (at the root it removes nothing), and strips trailing "/".
+    private static func resolvingDotSegments(_ path: [UInt8]) -> String {
+        let slash = UInt8(ascii: "/")
+        var kept: [ArraySlice<UInt8>] = []
+        for segment in path.dropFirst().split(separator: slash, omittingEmptySubsequences: false) {
+            if isDotSegment(segment) { continue }
+            if isDoubleDotSegment(segment) {
+                if !kept.isEmpty { kept.removeLast() }
+                continue
+            }
+            kept.append(segment)
+        }
+        var result: [UInt8] = []
+        result.reserveCapacity(path.count)
+        for segment in kept {
+            result.append(slash)
+            result.append(contentsOf: segment)
+        }
+        while result.last == slash { result.removeLast() }
+        return String(decoding: result, as: UTF8.self)
+    }
+
+    private static func isDotSegment(_ segment: ArraySlice<UInt8>) -> Bool {
+        segment.elementsEqual(".".utf8) || segment.elementsEqual("%2E".utf8)
+    }
+
+    private static func isDoubleDotSegment(_ segment: ArraySlice<UInt8>) -> Bool {
+        segment.elementsEqual("..".utf8) || segment.elementsEqual(".%2E".utf8)
+            || segment.elementsEqual("%2E.".utf8) || segment.elementsEqual("%2E%2E".utf8)
+    }
+
+    /// `true` if `path` equals `entryPath` or lies below it on a segment boundary (`/docs` covers
+    /// `/docs` and `/docs/a`, not `/docsx`). Both must be normalized; `entryPath` must be non-empty,
+    /// otherwise nothing is covered.
+    public static func path(_ path: String, isWithin entryPath: String) -> Bool {
+        if entryPath.isEmpty { return false }
+        if path == entryPath { return true }
+        let candidate = path.utf8
+        let entry = entryPath.utf8
+        guard candidate.count > entry.count, candidate.starts(with: entry) else { return false }
+        return candidate[candidate.index(candidate.startIndex, offsetBy: entry.count)] == UInt8(ascii: "/")
+    }
+
     /// Normalized host plus whether it is an IP literal (IP literals never suffix-match).
-    private static func normalized(_ host: String) -> (host: String, isIPAddress: Bool)? {
+    static func normalized(_ host: String) -> (host: String, isIPAddress: Bool)? {
         let bytes = Array(host.utf8)
         guard !bytes.isEmpty, bytes.count <= 255 else { return nil }
 
@@ -90,6 +197,15 @@ public enum DisabledSites {
 
     private static func isLowercaseLetter(_ byte: UInt8) -> Bool {
         byte >= UInt8(ascii: "a") && byte <= UInt8(ascii: "z")
+    }
+
+    private static func uppercaseHex(_ byte: UInt8) -> UInt8 {
+        byte >= UInt8(ascii: "a") && byte <= UInt8(ascii: "f") ? byte - 0x20 : byte
+    }
+
+    /// Uppercase hex digit for a nibble (0...15).
+    private static func hexDigit(_ nibble: UInt8) -> UInt8 {
+        nibble < 10 ? UInt8(ascii: "0") + nibble : UInt8(ascii: "A") + nibble - 10
     }
 
     private static func isHexDigit(_ byte: UInt8) -> Bool {
