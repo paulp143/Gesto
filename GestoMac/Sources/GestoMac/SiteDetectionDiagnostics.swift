@@ -118,7 +118,7 @@ final class SiteDetectionDiagnostics {
 }
 
 /// Debug decorator for the gate reader (manual test #114): times every read and records only
-/// browser, duration and detected yes/no. Never stores or logs the host.
+/// browser, duration and detected yes/no. Never stores or logs the host or the path.
 @MainActor
 final class MeasuringSiteSource: ActiveSiteSource {
     private let inner: any ActiveSiteSource
@@ -140,16 +140,25 @@ final class MeasuringSiteSource: ActiveSiteSource {
     }
 
     func currentHost() -> String? {
+        measure { inner.currentHost() }
+    }
+
+    /// Forwarded to the inner source (not the protocol default), so a path read reaches the real reader.
+    func currentPage() -> ActivePage? {
+        measure { inner.currentPage() }
+    }
+
+    private func measure<Value>(_ read: () -> Value?) -> Value? {
         // Asked before the read: the sample belongs to the browser that is read, even if the user
         // switches app while a slow read is running.
         let measured = browser()
         let start = now()
-        let host = inner.currentHost()
+        let value = read()
         let end = now()
         if let measured {
-            diagnostics.record(browser: measured, duration: end - start, detected: host != nil)
+            diagnostics.record(browser: measured, duration: end - start, detected: value != nil)
         }
-        return host
+        return value
     }
 }
 #endif

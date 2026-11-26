@@ -554,3 +554,162 @@ struct BrowserSiteReaderCurrentHostTests {
     }
     #endif
 }
+
+@Suite("BrowserSiteReader page")
+struct BrowserSitePageTests {
+    @Test(
+        "the page of an http(s) URL is its host and its percent-encoded path, nothing else",
+        arguments: [
+            ("https://www.example.com/a/b?c#d", "www.example.com", "/a/b"),
+            ("https://x.com", "x.com", ""),
+            ("https://x.com/", "x.com", "/"),
+            ("http://x.com/M%c3%bc", "x.com", "/M%c3%bc"),
+            ("http://user:pw@sub.example.com:8080/p/q", "sub.example.com", "/p/q"),
+            ("https://example.com/a%2Fb", "example.com", "/a%2Fb"),
+        ]
+    )
+    func pageFromHTTPURLs(_ raw: String, _ host: String, _ path: String) throws {
+        let url = try #require(URL(string: raw))
+        #expect(SupportedBrowser.page(from: url) == ActivePage(host: host, path: path))
+    }
+
+    @Test(
+        "other schemes and a missing host give no page",
+        arguments: ["about:blank", "file:///tmp/a", "chrome://newtab/", "ftp://example.com/p", "http:///p", "https://"]
+    )
+    func noPageForOtherURLs(_ raw: String) throws {
+        let url = try #require(URL(string: raw))
+        #expect(SupportedBrowser.page(from: url) == nil)
+    }
+
+    @Test("a page from the reader matches a blocked link")
+    func pageMatchesBlockedLink() throws {
+        let url = try #require(URL(string: "https://www.youtube.com/watch?v=abc"))
+        let page = try #require(SupportedBrowser.page(from: url))
+        let links = BlockedLinks([try #require(BlockedSite(host: "youtube.com", path: "/watch"))])
+        #expect(!ActiveSiteGate.gesturesAllowed(page: page, disabledSites: [], disabledLinks: links))
+    }
+}
+
+@MainActor
+@Suite("BrowserSiteReader current page")
+struct BrowserSiteReaderCurrentPageTests {
+    @Test("a non-browser frontmost app gives nil without any Accessibility call")
+    func nonBrowserGivesNil() {
+        let fake = FakeBrowserAccessibility()
+        addWebTree(fake, windowDocument: URL(string: "https://www.example.com/a")!)
+        let reader = makeReader(fake, front: { (bundleIdentifier: "com.apple.finder", pid: 10) })
+        #expect(reader.currentPage() == nil)
+        #expect(fake.calls.isEmpty)
+    }
+
+    @Test("the focused window's document gives host and path without searching")
+    func cheapPath() {
+        let fake = FakeBrowserAccessibility()
+        addWebTree(fake, windowDocument: URL(string: "https://www.example.com/x/y?z")!)
+        #expect(makeReader(fake).currentPage() == ActivePage(host: "www.example.com", path: "/x/y"))
+        #expect(!fake.calls.contains { $0.hasPrefix("AXRole@") || $0.hasPrefix("children@") })
+    }
+
+    @Test("the web area URL is used when the window has no document")
+    func webAreaFallback() {
+        let fake = FakeBrowserAccessibility()
+        addWebTree(fake, webAreaURL: URL(string: "https://docs.example.com/p/q")!)
+        #expect(makeReader(fake).currentPage() == ActivePage(host: "docs.example.com", path: "/p/q"))
+    }
+
+    @Test("a window document without a host falls back to the web area")
+    func nonHTTPDocumentFallsBack() {
+        let fake = FakeBrowserAccessibility()
+        addWebTree(fake, windowDocument: URL(string: "about:blank")!, webAreaURL: URL(string: "https://a.com/z")!)
+        #expect(makeReader(fake).currentPage() == ActivePage(host: "a.com", path: "/z"))
+    }
+
+    @Test("a web area without an http(s) URL gives nil")
+    func nonHTTPWebArea() {
+        let fake = FakeBrowserAccessibility()
+        addWebTree(fake, webAreaURL: URL(string: "about:blank")!)
+        #expect(makeReader(fake).currentPage() == nil)
+    }
+
+    @Test("the children of a web area are never read")
+    func webAreaChildrenAreNeverRead() {
+        let fake = FakeBrowserAccessibility()
+        addWebTree(fake, webAreaURL: URL(string: "https://a.com/p")!)
+        fake.childMap[103] = [104]
+        fake.strings[104] = ["AXRole": "AXStaticText"]
+        _ = makeReader(fake).currentPage()
+        #expect(!fake.calls.contains("children@103"))
+        #expect(!fake.calls.contains("AXRole@104"))
+    }
+
+    @Test("it makes exactly the same Accessibility calls as currentHost")
+    func sameCallsAsCurrentHost() {
+        let url = URL(string: "https://docs.example.com/p/q")!
+        let hostFake = FakeBrowserAccessibility()
+        addWebTree(hostFake, webAreaURL: url)
+        let pageFake = FakeBrowserAccessibility()
+        addWebTree(pageFake, webAreaURL: url)
+        #expect(makeReader(hostFake).currentHost() == "docs.example.com")
+        #expect(makeReader(pageFake).currentPage()?.host == "docs.example.com")
+        #expect(pageFake.calls == hostFake.calls)
+        #expect(!pageFake.calls.isEmpty)
+    }
+
+    @Test("the window document is not read once the budget is spent after the window")
+    func budgetGuardsTheDocumentRead() {
+        let fake = FakeBrowserAccessibility()
+        addWebTree(fake, windowDocument: URL(string: "https://example.com/a")!)
+        fake.stepPerCall = .milliseconds(50)
+        #expect(makeReader(fake).currentPage() == nil)
+        #expect(fake.calls == ["AXFocusedWindow@10"])
+    }
+
+    @Test("after a spent budget the pid is not read again until the backoff has passed")
+    func backoffAppliesToPages() {
+        let fake = FakeBrowserAccessibility()
+        addWebTree(fake, windowDocument: URL(string: "https://example.com/a/b")!)
+        fake.stepPerCall = .milliseconds(60)
+        let reader = makeReader(fake)
+        #expect(reader.currentPage() == nil)
+        let callsAfterFirstRead = fake.calls.count
+
+        #expect(reader.currentPage() == nil)
+        #expect(fake.calls.count == callsAfterFirstRead)
+
+        fake.stepPerCall = .zero
+        fake.elapsed += .seconds(2)
+        #expect(reader.currentPage() == ActivePage(host: "example.com", path: "/a/b"))
+    }
+
+    @Test("a host read and a page read share the backoff")
+    func backoffIsShared() {
+        let fake = FakeBrowserAccessibility()
+        addWebTree(fake, windowDocument: URL(string: "https://example.com/a")!)
+        fake.stepPerCall = .milliseconds(60)
+        let reader = makeReader(fake)
+        #expect(reader.currentHost() == nil)
+        let callsAfterFirstRead = fake.calls.count
+        #expect(reader.currentPage() == nil)
+        #expect(fake.calls.count == callsAfterFirstRead)
+    }
+
+    @Test("Chrome gets manual accessibility once per pid when the page read fails")
+    func chromeManualAccessibility() {
+        let fake = FakeBrowserAccessibility()
+        let reader = makeReader(fake, front: { (bundleIdentifier: "com.google.Chrome", pid: 10) })
+        #expect(reader.currentPage() == nil)
+        #expect(fake.manualAccessibilityCalls == [10])
+        #expect(reader.currentPage() == nil)
+        #expect(fake.manualAccessibilityCalls == [10])
+    }
+
+    @Test("the retry after manual accessibility can return a page")
+    func manualAccessibilityRetry() {
+        let fake = FakeBrowserAccessibility()
+        let url = URL(string: "https://example.com/deep/link")!
+        fake.onEnableManualAccessibility = { addWebTree(fake, webAreaURL: url) }
+        let reader = makeReader(fake, front: { (bundleIdentifier: "com.google.Chrome", pid: 10) })
+        #expect(reader.currentPage() == ActivePage(host: "example.com", path: "/deep/link"))
+    }
+}
