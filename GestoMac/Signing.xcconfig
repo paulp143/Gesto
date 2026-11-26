@@ -14,6 +14,10 @@ CODE_SIGN_STYLE = Automatic
 // Gesto.debug.dylib at launch ("different Team IDs"). ENABLE_DEBUG_DYLIB = NO avoids that
 // dylib; it is only needed for SwiftUI previews.
 //
+// Release builds use another certificate but the same bundle identifier. With both on one Mac, the
+// Accessibility entry belongs to whichever signature asked first, and System Settings hides it for
+// the other one (issue #141). See README, "Accessibility permission while developing".
+//
 // For an Apple Development team instead:
 //
 //     DEVELOPMENT_TEAM = <team id>
