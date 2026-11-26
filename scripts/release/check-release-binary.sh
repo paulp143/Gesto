@@ -26,11 +26,11 @@ done
 # Swift stores string literals shorter than 16 UTF-8 bytes inline in code, so the markers are type
 # names or literals of at least 16 bytes. Keep in sync with the #if DEBUG code (issue #128):
 # FixtureDirectoryWriter.swift, StrokeRecordingController.swift, SiteDetectionDiagnostics.swift,
-# StatusMenu.swift, AppDelegate.swift, GestoApp.swift, MacGestureEventTap.swift.
+# StatusMenu.swift, AppDelegate.swift, GestoApp.swift, MacGestureEventTap.swift, DebugMenuBarIcon.swift.
 # Do not use StrokeRecorder: it lives in GestoCore and is part of other names.
 debug_markers=(StrokeRecordingController StrokeRecordingMenuSection FixtureDirectoryWriter
     FixtureExportError SiteDetectionDiagnostics SiteDetectionMenuSection SiteReadStatistics
-    MeasuringSiteSource "Mausbahnen aufzeichnen" "Hilfeleiste zeigen" "Seitenerkennung (Test #114)")
+    MeasuringSiteSource DebugMenuBarIcon "Mausbahnen aufzeichnen" "Hilfeleiste zeigen" "Seitenerkennung (Test #114)")
 # Present in every build; proves the binary is searchable at all.
 control_markers=(MacGestureEventTap StatusMenuContent)
 

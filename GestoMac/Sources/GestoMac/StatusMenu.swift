@@ -3,12 +3,25 @@ import SwiftUI
 /// Menu-bar icon: `hand.draw` while running, `pause.circle` while paused, `hand.raised.slash`
 /// otherwise. The VoiceOver label carries the status because the icon is the only status
 /// indicator while the menu is closed.
+/// Debug builds draw the symbol in orange (`DebugMenuBarIcon`).
 struct StatusMenuIcon: View {
     let model: GestureStatusModel
 
     var body: some View {
+        #if DEBUG
+        let symbolName = GestureStatusPresentation.symbolName(for: model.status)
+        Group {
+            if let image = DebugMenuBarIcon.image(symbolName: symbolName) {
+                Image(nsImage: image)
+            } else {
+                Image(systemName: symbolName)
+            }
+        }
+        .accessibilityLabel(DebugMenuBarIcon.accessibilityLabel(for: model.status))
+        #else
         Image(systemName: GestureStatusPresentation.symbolName(for: model.status))
             .accessibilityLabel("Gesto, " + GestureStatusPresentation.text(for: model.status))
+        #endif
     }
 }
 
