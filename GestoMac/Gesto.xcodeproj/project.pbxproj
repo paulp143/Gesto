@@ -1230,6 +1230,8 @@
 				);
 				MARKETING_VERSION = 0.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.gesto.app.debug;
+				PRODUCT_MODULE_NAME = Gesto;
+				PRODUCT_NAME = "Gesto Debug";
 				SDKROOT = macosx;
 			};
 			name = Debug;
