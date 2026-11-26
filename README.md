@@ -462,16 +462,27 @@ xcodebuild -project Gesto.xcodeproj -scheme Gesto -configuration Debug \
 
 Local builds report version `0.0.0`, so with the update check turned on they always show an available update.
 
-#### Accessibility permission while developing
+#### Debug builds and the Accessibility permission
 
-macOS stores the Accessibility permission per bundle identifier together with the signing certificate of the copy that asked first. Every build of Gesto uses `com.gesto.app`, so a release in Applications, an Xcode build signed with a local certificate and unsigned builds under `build/` all share one entry. If another copy is signed differently, System Settings hides that entry: Gesto shows the prompt, but it does not appear in the Accessibility list (issue #141). A Mac with only the release in Applications is not affected.
+Debug builds are a separate app: "Gesto Debug" with the bundle identifier `com.gesto.app.debug`, an orange app icon, an orange menu bar symbol and the menu title "Gesto Debug …". Release builds and the app in Applications stay `com.gesto.app`. The two get separate Accessibility entries, settings (UserDefaults domain) and login items, so a Debug build never overwrites the permission of the installed release.
 
-To get back to a clean state, quit Gesto, delete the build copies you no longer need (`build/`, `GestoMac/build/`) and reset the entry:
+Debug settings start empty. To copy the release settings once, quit both builds and run:
 
 ```bash
-tccutil reset Accessibility com.gesto.app
-tccutil reset ListenEvent com.gesto.app
-defaults delete com.gesto.app accessibilityPromptShown   # Gesto asks only once otherwise
+defaults export com.gesto.app - | defaults import com.gesto.app.debug -
+defaults delete com.gesto.app.debug accessibilityPromptShown   # otherwise Gesto Debug never asks
+```
+
+Run only one of the two at a time. Both would react to every gesture otherwise.
+
+macOS stores the Accessibility permission per bundle identifier together with the signing certificate of the copy that asked first. If another copy under the same identifier is signed differently, System Settings hides that entry: Gesto shows the prompt, but it does not appear in the Accessibility list (issue #141). This still applies between Debug copies, for example an Xcode build with your local certificate and an unsigned build under `build/` or `GestoMac/build/`. A Mac with only the release in Applications is not affected.
+
+To get back to a clean state, quit Gesto, delete the build copies you no longer need and reset the entry. Use `com.gesto.app.debug` for the Debug build and `com.gesto.app` for the release:
+
+```bash
+tccutil reset Accessibility com.gesto.app.debug
+tccutil reset ListenEvent com.gesto.app.debug
+defaults delete com.gesto.app.debug accessibilityPromptShown   # Gesto asks only once otherwise
 ```
 
 Then start the copy you want to use and confirm the prompt. A build signed with another certificate needs the same reset before it gets access.
