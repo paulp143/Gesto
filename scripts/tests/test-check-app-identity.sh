@@ -54,9 +54,26 @@ assert_output_contains "<missing>"
 app=$(make_app release com.gesto.app Gesto Gesto AppIcon)
 assert_exit 0 "$check" --identifier com.gesto.app --name Gesto --icon AppIcon "$app"
 
+# --forbid-icon: the asset catalog must not contain the named icon set (the Debug icon in Release).
+app=$(make_app car-clean com.gesto.app Gesto Gesto AppIcon)
+mkdir -p "$app/Contents/Resources"
+printf '%s\n' AppIcon > "$app/Contents/Resources/Assets.car"
+assert_exit 0 "$check" --identifier com.gesto.app --name Gesto --icon AppIcon --forbid-icon AppIcon-Debug "$app"
+
+app=$(make_app car-leak com.gesto.app Gesto Gesto AppIcon)
+mkdir -p "$app/Contents/Resources"
+printf '%s\n' AppIcon AppIcon-Debug > "$app/Contents/Resources/Assets.car"
+assert_exit 1 "$check" --identifier com.gesto.app --name Gesto --icon AppIcon --forbid-icon AppIcon-Debug "$app"
+assert_output_contains "AppIcon-Debug"
+
+# An app without an asset catalog has nothing to leak.
+app=$(make_app no-car com.gesto.app Gesto Gesto AppIcon)
+assert_exit 0 "$check" --identifier com.gesto.app --name Gesto --icon AppIcon --forbid-icon AppIcon-Debug "$app"
+
 # Usage errors.
 assert_exit 2 "$check"
 assert_exit 2 "$check" --identifier
+assert_exit 2 "$check" --identifier com.gesto.app --name Gesto --icon AppIcon --forbid-icon "$app"
 assert_exit 2 "$check" --bogus x --identifier a --name b --icon c "$app"
 assert_exit 2 "$check" --identifier com.gesto.app --name Gesto --icon AppIcon "$app" "$app"
 assert_exit 2 "$check" --identifier com.gesto.app --name Gesto --icon AppIcon "$TEST_TMP/missing.app"
