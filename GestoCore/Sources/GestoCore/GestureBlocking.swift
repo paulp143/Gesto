@@ -25,27 +25,32 @@ public enum SiteDisableOutcome: Equatable, Sendable {
 /// What the event tap checks on a trigger press (issues #106, #111). Recomputed on app activation
 /// and settings change only, never per event.
 public struct GestureBlockState: Sendable, Equatable {
-    /// `true` if the frontmost app is in `GestoSettings.disabledApps`.
+    /// `true` if the frontmost app is an active entry of `GestoSettings.blockedApps`.
     public var isFrontmostAppDisabled: Bool
     /// Disabled sites to check on a press. Empty unless the frontmost app shows websites, so other
     /// apps never trigger a site read.
     public var sitesToCheck: Set<String>
+    /// Active link entries to check on a press. Empty unless the frontmost app shows websites; while
+    /// empty, the press path is exactly the host-only one.
+    public var linksToCheck: BlockedLinks
 
     /// Nothing blocked.
     public static let unblocked = GestureBlockState()
 
-    public init(isFrontmostAppDisabled: Bool = false, sitesToCheck: Set<String> = []) {
+    public init(isFrontmostAppDisabled: Bool = false, sitesToCheck: Set<String> = [], linksToCheck: BlockedLinks = .none) {
         self.isFrontmostAppDisabled = isFrontmostAppDisabled
         self.sitesToCheck = sitesToCheck
+        self.linksToCheck = linksToCheck
     }
 
     /// App rule first (no read), then the site rule via `ActiveSiteGate` (reads only if
-    /// `sitesToCheck` is non-empty). A `nil` source turns the site rule off. Fail-open for unknown sites.
+    /// `sitesToCheck` or `linksToCheck` is non-empty; the path only if `linksToCheck` is non-empty).
+    /// A `nil` source turns the site rule off. Fail-open for unknown sites.
     @MainActor
     public func allowsGesture(siteSource: (any ActiveSiteSource)?) -> Bool {
         if isFrontmostAppDisabled { return false }
         guard let siteSource else { return true }
-        return ActiveSiteGate.gesturesAllowed(source: siteSource, disabledSites: sitesToCheck)
+        return ActiveSiteGate.gesturesAllowed(source: siteSource, disabledSites: sitesToCheck, disabledLinks: linksToCheck)
     }
 }
 
@@ -156,12 +161,14 @@ extension GestoSettings {
         BlockedLinks(blockedSites.lazy.filter { !$0.isPaused }.map(\.site))
     }
 
-    /// Block state for the frontmost app. `sitesToCheck` is `disabledSites` only if
-    /// `frontmostShowsWebsites` (a supported browser), else empty.
+    /// Block state for the frontmost app. `sitesToCheck` is `disabledSites` and `linksToCheck` the
+    /// `activeBlockedLinks` only if `frontmostShowsWebsites` (a supported browser), else empty.
+    /// Paused entries are in neither.
     public func gestureBlockState(frontmostBundleIdentifier: String?, frontmostShowsWebsites: Bool) -> GestureBlockState {
         GestureBlockState(
             isFrontmostAppDisabled: isAppDisabled(bundleIdentifier: frontmostBundleIdentifier),
-            sitesToCheck: frontmostShowsWebsites ? disabledSites : []
+            sitesToCheck: frontmostShowsWebsites ? disabledSites : [],
+            linksToCheck: frontmostShowsWebsites ? activeBlockedLinks : .none
         )
     }
 }

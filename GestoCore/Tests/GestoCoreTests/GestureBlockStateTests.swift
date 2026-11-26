@@ -250,3 +250,103 @@ struct BlockedSiteEntriesTests {
         #expect(GestoSettings().activeBlockedLinks.isEmpty)
     }
 }
+
+/// Counts host and page reads separately.
+@MainActor
+private final class FakePageSource: ActiveSiteSource {
+    var host: String?
+    var path: String?
+    private(set) var hostReadCount = 0
+    private(set) var pageReadCount = 0
+
+    init(host: String?, path: String? = nil) {
+        self.host = host
+        self.path = path
+    }
+
+    func currentHost() -> String? {
+        hostReadCount += 1
+        return host
+    }
+
+    func currentPage() -> ActivePage? {
+        pageReadCount += 1
+        return host.map { ActivePage(host: $0, path: path) }
+    }
+}
+
+@MainActor
+@Suite("Gesture block state with links")
+struct GestureBlockStateLinkTests {
+    private func settings(_ entries: [(String, String?, Bool)]) -> GestoSettings {
+        GestoSettings(blockedSites: entries.map { BlockedSiteEntry(site: BlockedSite(host: $0.0, path: $0.1)!, isPaused: $0.2) })
+    }
+
+    @Test("nothing is blocked by default")
+    func unblockedHasNoLinks() {
+        #expect(GestureBlockState.unblocked.linksToCheck.isEmpty)
+        #expect(GestureBlockState().linksToCheck == .none)
+    }
+
+    @Test("only paused entries leave both sets empty and nothing is read")
+    func pausedOnly() {
+        let state = settings([("a.com", nil, true), ("b.com", "/x", true)])
+            .gestureBlockState(frontmostBundleIdentifier: "com.apple.Safari", frontmostShowsWebsites: true)
+        #expect(state.sitesToCheck.isEmpty)
+        #expect(state.linksToCheck.isEmpty)
+        let source = FakePageSource(host: "a.com", path: "/x")
+        #expect(state.allowsGesture(siteSource: source))
+        #expect(source.hostReadCount == 0)
+        #expect(source.pageReadCount == 0)
+    }
+
+    @Test("links are checked with one page read and no host read")
+    func linksOnly() {
+        let state = settings([("youtube.com", "/watch", false)])
+            .gestureBlockState(frontmostBundleIdentifier: "com.apple.Safari", frontmostShowsWebsites: true)
+        #expect(state.sitesToCheck.isEmpty)
+        #expect(!state.linksToCheck.isEmpty)
+
+        let blocked = FakePageSource(host: "youtube.com", path: "/watch/abc")
+        #expect(!state.allowsGesture(siteSource: blocked))
+        #expect(blocked.pageReadCount == 1)
+        #expect(blocked.hostReadCount == 0)
+
+        let allowed = FakePageSource(host: "youtube.com", path: "/feed")
+        #expect(state.allowsGesture(siteSource: allowed))
+    }
+
+    @Test("domains only still take the host-only read")
+    func domainsOnly() {
+        let state = settings([("example.com", nil, false)])
+            .gestureBlockState(frontmostBundleIdentifier: "com.apple.Safari", frontmostShowsWebsites: true)
+        #expect(state.sitesToCheck == ["example.com"])
+        #expect(state.linksToCheck.isEmpty)
+        let source = FakePageSource(host: "example.com", path: "/a")
+        #expect(!state.allowsGesture(siteSource: source))
+        #expect(source.hostReadCount == 1)
+        #expect(source.pageReadCount == 0)
+    }
+
+    @Test("an app that shows no websites checks neither sites nor links")
+    func nonBrowser() {
+        let state = settings([("a.com", nil, false), ("b.com", "/x", false)])
+            .gestureBlockState(frontmostBundleIdentifier: "com.apple.finder", frontmostShowsWebsites: false)
+        #expect(state.sitesToCheck.isEmpty)
+        #expect(state.linksToCheck.isEmpty)
+    }
+
+    @Test("a disabled app blocks before any read")
+    func appFirst() {
+        let state = GestureBlockState(isFrontmostAppDisabled: true, sitesToCheck: [], linksToCheck: BlockedLinks([BlockedSite(host: "a.com", path: "/x")!]))
+        let source = FakePageSource(host: "a.com", path: "/x")
+        #expect(!state.allowsGesture(siteSource: source))
+        #expect(source.pageReadCount == 0)
+    }
+
+    @Test("a nil source turns the link rule off")
+    func nilSource() {
+        let state = GestureBlockState(linksToCheck: BlockedLinks([BlockedSite(host: "a.com", path: "/x")!]))
+        #expect(state.allowsGesture(siteSource: nil))
+    }
+}
