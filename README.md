@@ -462,6 +462,36 @@ xcodebuild -project Gesto.xcodeproj -scheme Gesto -configuration Debug \
 
 Local builds report version `0.0.0`, so with the update check turned on they always show an available update.
 
+#### Debug builds and the Accessibility permission
+
+Debug builds are a separate app: `Gesto Debug.app` with the bundle identifier `com.gesto.app.debug`, an orange app icon, an orange menu bar symbol and the menu title "Gesto Debug …". Release builds and the app in Applications stay `com.gesto.app`. The two get separate Accessibility entries, settings (UserDefaults domain) and login items, so a Debug build never overwrites the permission of the installed release.
+
+Debug settings start empty. To copy the release settings once, quit both builds and run the commands below. `defaults import` replaces the whole target domain, so keep the order of the two identifiers: the release (`com.gesto.app`) is only read, the Debug domain is overwritten. The import only runs if the export worked.
+
+```bash
+defaults export com.gesto.app "$TMPDIR/gesto-release.plist" &&
+    defaults import com.gesto.app.debug "$TMPDIR/gesto-release.plist"
+defaults delete com.gesto.app.debug accessibilityPromptShown   # otherwise Gesto Debug never asks
+```
+
+Run only one of the two at a time. Both would react to every gesture otherwise.
+
+The Dock and the app switcher show an app under its file name, so the Debug build is named `Gesto Debug.app` there. An older Debug build named `Gesto.app` under `DerivedData/…/Debug/` can be deleted; it has the same bundle identifier and would otherwise compete for the Accessibility entry (issue #141).
+
+macOS stores the Accessibility permission per bundle identifier together with the signing certificate of the copy that asked first. If another copy under the same identifier is signed differently, System Settings hides that entry: Gesto shows the prompt, but it does not appear in the Accessibility list (issue #141). This still applies between Debug copies, for example an Xcode build with your local certificate and an unsigned build under `build/` or `GestoMac/build/`. A Mac with only the release in Applications is not affected.
+
+To get back to a clean state, quit Gesto, delete the build copies you no longer need and reset the entry. Use `com.gesto.app.debug` for the Debug build and `com.gesto.app` for the release:
+
+```bash
+tccutil reset Accessibility com.gesto.app.debug
+tccutil reset ListenEvent com.gesto.app.debug
+defaults delete com.gesto.app.debug accessibilityPromptShown   # Gesto asks only once otherwise
+```
+
+Then start the copy you want to use and confirm the prompt. A build signed with another certificate needs the same reset before it gets access.
+
+Resetting `com.gesto.app` removes the permission of the installed release as well; it asks again on its next start.
+
 ## Contributing
 
 Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) and open an issue before starting larger changes.
