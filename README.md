@@ -466,10 +466,11 @@ Local builds report version `0.0.0`, so with the update check turned on they alw
 
 Debug builds are a separate app: `Gesto Debug.app` with the bundle identifier `com.gesto.app.debug`, an orange app icon, an orange menu bar symbol and the menu title "Gesto Debug …". Release builds and the app in Applications stay `com.gesto.app`. The two get separate Accessibility entries, settings (UserDefaults domain) and login items, so a Debug build never overwrites the permission of the installed release.
 
-Debug settings start empty. To copy the release settings once, quit both builds and run:
+Debug settings start empty. To copy the release settings once, quit both builds and run the commands below. `defaults import` replaces the whole target domain, so keep the order of the two identifiers: the release (`com.gesto.app`) is only read, the Debug domain is overwritten. The import only runs if the export worked.
 
 ```bash
-defaults export com.gesto.app - | defaults import com.gesto.app.debug -
+defaults export com.gesto.app "$TMPDIR/gesto-release.plist" &&
+    defaults import com.gesto.app.debug "$TMPDIR/gesto-release.plist"
 defaults delete com.gesto.app.debug accessibilityPromptShown   # otherwise Gesto Debug never asks
 ```
 
@@ -488,6 +489,8 @@ defaults delete com.gesto.app.debug accessibilityPromptShown   # Gesto asks only
 ```
 
 Then start the copy you want to use and confirm the prompt. A build signed with another certificate needs the same reset before it gets access.
+
+Resetting `com.gesto.app` removes the permission of the installed release as well; it asks again on its next start.
 
 ## Contributing
 
