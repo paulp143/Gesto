@@ -28,23 +28,23 @@ struct BlockedSettingsPane: View {
                     .foregroundStyle(.secondary)
             }
             Section {
-                if model.apps.isEmpty {
+                if model.appRows.isEmpty {
                     Text(BlockedSettingsModel.emptyAppsText)
                         .foregroundStyle(.secondary)
                 } else {
-                    ForEach(model.apps, id: \.bundleIdentifier) { app in
+                    ForEach(model.appRows) { row in
                         HStack(spacing: 10) {
                             VStack(alignment: .leading) {
-                                Text(app.name)
-                                Text(app.bundleIdentifier)
+                                Text(row.app.name)
+                                Text(row.app.bundleIdentifier)
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                             }
                             Spacer()
                             Button(BlockedSettingsModel.removeTitle) {
-                                model.removeApp(bundleIdentifier: app.bundleIdentifier)
+                                model.removeApp(bundleIdentifier: row.id)
                             }
-                            .accessibilityLabel(BlockedSettingsModel.removeAccessibilityLabel(app.name))
+                            .accessibilityLabel(BlockedSettingsModel.removeAccessibilityLabel(row.app.name))
                         }
                     }
                 }
@@ -57,18 +57,18 @@ struct BlockedSettingsPane: View {
                 footer(BlockedSettingsModel.appsFooter, message: model.appMessage)
             }
             Section {
-                if model.sites.isEmpty {
+                if model.siteRows.isEmpty {
                     Text(BlockedSettingsModel.emptySitesText)
                         .foregroundStyle(.secondary)
                 } else {
-                    ForEach(model.sites, id: \.self) { host in
+                    ForEach(model.siteRows) { row in
                         HStack(spacing: 10) {
-                            Text(host)
+                            Text(row.title)
                             Spacer()
                             Button(BlockedSettingsModel.removeTitle) {
-                                model.removeSite(host)
+                                model.removeSite(row.id)
                             }
-                            .accessibilityLabel(BlockedSettingsModel.removeAccessibilityLabel(host))
+                            .accessibilityLabel(BlockedSettingsModel.removeAccessibilityLabel(row.title))
                         }
                     }
                 }
