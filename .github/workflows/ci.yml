@@ -55,6 +55,24 @@ jobs:
         working-directory: GestoCore
         run: swift test -Xswiftc -warnings-as-errors
 
+  linux-spike:
+    # GestoLinux (issue #165): pure logic and Linux glue, built and tested without warnings.
+    name: GestoLinux (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container:
+      image: swift:6.0
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build
+        working-directory: GestoLinux
+        run: swift build -Xswiftc -warnings-as-errors
+
+      - name: Test
+        working-directory: GestoLinux
+        run: swift test -Xswiftc -warnings-as-errors
+
   app-macos:
     # macos-15 runs the tests on an OS without Liquid Glass (issues #38, #39): the fallback paths
     # (`OverlayMaterial.isLiquidGlassSupported == false`) are exercised there. Pull requests run only
