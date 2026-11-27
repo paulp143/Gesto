@@ -218,6 +218,77 @@ struct GestureFrameEngineTests {
         #expect(output.isEmpty)
     }
 
+    @Test func secondRightDownWithoutUpRestartsTheStroke() {
+        var engine = Self.engine()
+        let result = Self.run(&engine, [
+            Self.frame([Self.button(EventCode.btnRight, 1)]),
+            Self.frame(Self.rel(50, 0)),
+            Self.frame([Self.button(EventCode.btnRight, 1)]),
+            Self.frame([Self.button(EventCode.btnRight, 0)]),
+        ])
+        // The second down restarts the stroke at the current position, so the release is a plain
+        // click: a balanced press and release reaches the twin and nothing stays held.
+        #expect(result.end == .withoutGesture)
+        let rightEvents = result.output.filter { $0.type == EventType.key && $0.code == EventCode.btnRight }.map(\.value)
+        #expect(rightEvents == [1, 0])
+        #expect(!engine.isStrokeActive)
+    }
+
+    @Test func orphanRightUpPassesThrough() {
+        var engine = Self.engine()
+        let result = Self.run(&engine, [Self.frame([Self.button(EventCode.btnRight, 0)])])
+        #expect(result.output == Self.frame([Self.button(EventCode.btnRight, 0)]))
+        #expect(result.end == nil)
+    }
+
+    @Test func rightDownAndUpInOneFrameReplaysAClick() {
+        var engine = Self.engine()
+        let result = Self.run(&engine, [
+            Self.frame([Self.button(EventCode.btnRight, 1), Self.button(EventCode.btnRight, 0)]),
+        ])
+        #expect(result.end == .withoutGesture)
+        #expect(!engine.isStrokeActive)
+        let rightEvents = result.output.filter { $0.type == EventType.key && $0.code == EventCode.btnRight }.map(\.value)
+        #expect(rightEvents == [1, 0])
+    }
+
+    @Test func motionInTheReleaseFrameCountsTowardsTheGesture() {
+        var engine = Self.engine()
+        let result = Self.run(&engine, [
+            Self.frame([Self.button(EventCode.btnRight, 1)]),
+            Self.frame(Self.rel(120, 0) + [Self.button(EventCode.btnRight, 0)]),
+        ])
+        #expect(result.end == .gesture(Gesture(.right)))
+        #expect(!Self.containsRightButton(result.output))
+        #expect(result.output.contains { $0.type == EventType.rel && $0.code == EventCode.relX })
+    }
+
+    @Test func wheelDuringAStrokeDoesNotChangeTheGesture() {
+        var engine = Self.engine()
+        let wheel = InputEvent(type: EventType.rel, code: EventCode.relWheel, value: 1)
+        let result = Self.run(&engine, [
+            Self.frame([Self.button(EventCode.btnRight, 1)]),
+            Self.frame(Self.rel(100, 0) + [wheel]),
+            Self.frame([Self.button(EventCode.btnRight, 0)]),
+        ])
+        #expect(result.end == .gesture(Gesture(.right)))
+        #expect(result.output.contains(wheel))
+    }
+
+    @Test func leftButtonInterleavedWithAStrokeIsForwarded() {
+        var engine = Self.engine()
+        let result = Self.run(&engine, [
+            Self.frame([Self.button(EventCode.btnRight, 1)]),
+            Self.frame([Self.button(EventCode.btnLeft, 1)]),
+            Self.frame(Self.rel(100, 0)),
+            Self.frame([Self.button(EventCode.btnLeft, 0), Self.button(EventCode.btnRight, 0)]),
+        ])
+        #expect(result.end == .gesture(Gesture(.right)))
+        let leftValues = result.output.filter { $0.type == EventType.key && $0.code == EventCode.btnLeft }.map(\.value)
+        #expect(leftValues == [1, 0])
+        #expect(!Self.containsRightButton(result.output))
+    }
+
     @Test func twoFramesAppendToTheSameOutput() {
         var engine = Self.engine()
         var output: [InputEvent] = []

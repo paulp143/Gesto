@@ -55,4 +55,29 @@ struct InputFrameAssemblerTests {
         #expect(assembler.append(.synReport()) == .complete)
         #expect(assembler.frame == [Self.motion, .synReport()])
     }
+
+    @Test func secondSynDroppedWhileDiscardingStaysIncomplete() {
+        var assembler = InputFrameAssembler()
+        #expect(assembler.append(Self.dropped) == .dropped)
+        #expect(assembler.append(Self.dropped) == .incomplete)
+        #expect(assembler.append(.synReport()) == .incomplete)
+        #expect(assembler.append(Self.motion) == .incomplete)
+        #expect(assembler.append(.synReport()) == .complete)
+    }
+
+    @Test func synDroppedAsFirstEventOfAFrameIsReported() {
+        var assembler = InputFrameAssembler()
+        #expect(assembler.append(Self.dropped) == .dropped)
+        #expect(assembler.frame.isEmpty)
+    }
+
+    @Test func otherSynCodesDoNotCompleteAFrame() {
+        var assembler = InputFrameAssembler()
+        let config = InputEvent(type: EventType.syn, code: 1, value: 0) // SYN_CONFIG
+        let mtReport = InputEvent(type: EventType.syn, code: 2, value: 0) // SYN_MT_REPORT
+        #expect(assembler.append(config) == .incomplete)
+        #expect(assembler.append(mtReport) == .incomplete)
+        #expect(assembler.append(.synReport()) == .complete)
+        #expect(assembler.frame == [config, mtReport, .synReport()])
+    }
 }

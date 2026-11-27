@@ -19,7 +19,13 @@ public final class LinuxGestureInputSource: GestureInputSource {
 
     private var stopPipe: (read: Int32, write: Int32)?
     private var finished: DispatchSemaphore?
-    public private(set) var isRunning = false
+    /// Identifies the current reader thread; exit notices of an earlier one are ignored.
+    private var generation = 0
+    private var readerEnded = false
+
+    /// `false` once the reader thread has ended on its own (for example after a failed `poll`), so the
+    /// owner can notice that the source is no longer serving the mouse.
+    public var isRunning: Bool { stopPipe != nil && !readerEnded }
 
     public init(
         configuration: RecognizerConfiguration,
@@ -34,7 +40,10 @@ public final class LinuxGestureInputSource: GestureInputSource {
     }
 
     public func start() throws(GestureInputError) {
-        guard !isRunning else { return }
+        if stopPipe != nil {
+            if isRunning { return }
+            stop()
+        }
         // Fail early and visibly when mirroring is impossible; reading alone would only look broken.
         if grabsDevices, access("/dev/uinput", W_OK) != 0 { throw .eventHookUnavailable }
 
@@ -45,12 +54,17 @@ public final class LinuxGestureInputSource: GestureInputSource {
         let pipeEnds = (read: descriptors[0], write: descriptors[1])
 
         let handler = onStrokeEnd
+        generation += 1
+        let startedGeneration = generation
         let loopConfiguration = ReaderLoopConfiguration(
             stopReadFD: pipeEnds.read,
             recognizer: configuration,
             grabsDevices: grabsDevices,
             log: log,
-            onStrokeEnd: { end in Task { @MainActor in handler(end) } }
+            onStrokeEnd: { end in Task { @MainActor in handler(end) } },
+            onExit: { [weak self] in
+                Task { @MainActor in self?.readerDidExit(generation: startedGeneration) }
+            }
         )
         let done = DispatchSemaphore(value: 0)
         let thread = Thread {
@@ -63,11 +77,25 @@ public final class LinuxGestureInputSource: GestureInputSource {
 
         stopPipe = pipeEnds
         finished = done
-        isRunning = true
+        readerEnded = false
+    }
+
+    private func readerDidExit(generation exited: Int) {
+        guard exited == generation, stopPipe != nil else { return }
+        readerEnded = true
+        log("the evdev reader stopped on its own; Gesto no longer serves the mouse")
     }
 
     public func stop() {
-        guard isRunning, let pipeEnds = stopPipe, let done = finished else { return }
+        _ = stopAndReportTimeout()
+    }
+
+    /// Stops the reader thread. Returns `false` if it did not finish within the timeout; the process
+    /// exit then releases the grabs. A source that was never started counts as stopped.
+    @discardableResult
+    func stopAndReportTimeout() -> Bool {
+        guard let pipeEnds = stopPipe, let done = finished else { return true }
+        generation += 1
         var byte: UInt8 = 1
         _ = Glibc.write(pipeEnds.write, &byte, 1)
         let stopped = done.wait(timeout: .now() + Self.stopTimeoutSeconds) == .success
@@ -79,7 +107,8 @@ public final class LinuxGestureInputSource: GestureInputSource {
         if stopped { _ = Glibc.close(pipeEnds.read) }
         stopPipe = nil
         finished = nil
-        isRunning = false
+        readerEnded = false
+        return stopped
     }
 }
 #endif

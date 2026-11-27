@@ -80,7 +80,11 @@ final class EvdevDevice {
     func read(into buffer: UnsafeMutableBufferPointer<input_event>) -> ReadResult {
         guard let base = buffer.baseAddress else { return .wouldBlock }
         let count = Glibc.read(fd, base, buffer.count * MemoryLayout<input_event>.stride)
-        if count >= 0 { return .events(count / MemoryLayout<input_event>.stride) }
+        if count >= 0 {
+            // A zero-byte read must not look like progress, or the drain loop would spin on it.
+            let events = count / MemoryLayout<input_event>.stride
+            return events > 0 ? .events(events) : .wouldBlock
+        }
         switch errno {
         case EAGAIN: return .wouldBlock
         case ENODEV: return .deviceGone

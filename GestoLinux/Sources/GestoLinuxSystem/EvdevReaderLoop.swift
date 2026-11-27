@@ -15,6 +15,8 @@ struct ReaderLoopConfiguration: Sendable {
     let log: @Sendable (String) -> Void
     /// Called on the reader thread for every finished stroke.
     let onStrokeEnd: @Sendable (StrokeEnd) -> Void
+    /// Called on the reader thread when `run()` returns, for a requested stop and for a fatal error alike.
+    let onExit: @Sendable () -> Void
 }
 
 /// The poll loop on the reader thread: reads every mouse, feeds the strokes and mirrors the events
@@ -77,6 +79,7 @@ struct EvdevReaderLoop {
         watcher = InotifyWatcher(directory: Self.inputDirectory)
         if watcher == nil { configuration.log("hotplug unavailable: cannot watch \(Self.inputDirectory)") }
         scanExistingDevices()
+        if devices.isEmpty { configuration.log("no mouse found; waiting for one to be plugged in") }
         rebuildPollFDs()
 
         loop: while true {
@@ -105,6 +108,7 @@ struct EvdevReaderLoop {
         devices.removeAll()
         watcher?.close()
         configuration.log(histogram.summary)
+        configuration.onExit()
     }
 
     // MARK: Devices
@@ -112,14 +116,21 @@ struct EvdevReaderLoop {
     private mutating func scanExistingDevices() {
         guard let names = try? FileManager.default.contentsOfDirectory(atPath: Self.inputDirectory) else { return }
         for name in names.sorted() where EventNodeName.isEventNode(name) {
-            addDevice(path: "\(Self.inputDirectory)/\(name)")
+            let path = "\(Self.inputDirectory)/\(name)"
+            if !devices.contains(where: { $0.source.path == path }) { addDevice(path: path) }
         }
     }
 
     private mutating func handleHotplug() {
         guard let watcher else { return }
         let mask = UInt32(IN_CREATE | IN_ATTRIB)
-        for event in watcher.readEvents() where event.mask & mask != 0 && EventNodeName.isEventNode(event.name) {
+        let events = watcher.readEvents()
+        if events.contains(where: { $0.mask & UInt32(IN_Q_OVERFLOW) != 0 }) {
+            // Events were lost: a new device may have been missed, so look at the directory again.
+            configuration.log("inotify queue overflowed; rescanning \(Self.inputDirectory)")
+            scanExistingDevices()
+        }
+        for event in events where event.mask & mask != 0 && EventNodeName.isEventNode(event.name) {
             let path = "\(Self.inputDirectory)/\(event.name)"
             // EACCES right after IN_CREATE is normal; udev's later IN_ATTRIB retries.
             if !devices.contains(where: { $0.source.path == path }) { addDevice(path: path) }
