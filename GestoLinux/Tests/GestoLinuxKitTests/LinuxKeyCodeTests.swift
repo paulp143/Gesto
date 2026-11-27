@@ -75,4 +75,20 @@ struct LinuxKeyCodeTests {
         let stroke = try #require(LinuxKeyStroke(combination))
         #expect(stroke.events.count == 4)
     }
+
+    @Test func releaseEventsReleaseKeyAndEveryModifier() throws {
+        let stroke = try #require(LinuxKeyStroke(Self.combination("z", [.command, .shift])))
+        #expect(stroke.releaseEvents == [
+            InputEvent(type: EventType.key, code: LinuxKeyCode.leftCtrl, value: 0),
+            InputEvent(type: EventType.key, code: LinuxKeyCode.leftShift, value: 0),
+            InputEvent(type: EventType.key, code: 44, value: 0),
+            .synReport(),
+        ])
+    }
+
+    @Test func releaseAllModifiersCoversCtrlShiftAltMeta() {
+        let codes = LinuxKeyStroke.releaseAllModifiersEvents.filter { $0.type == EventType.key }.map(\.code)
+        #expect(codes == [LinuxKeyCode.leftCtrl, LinuxKeyCode.leftShift, LinuxKeyCode.leftAlt, LinuxKeyCode.leftMeta])
+        #expect(LinuxKeyStroke.releaseAllModifiersEvents.last == .synReport())
+    }
 }
