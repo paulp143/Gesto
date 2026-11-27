@@ -12,13 +12,18 @@ public final class UInputKeyboard {
     }
 
     /// Sends `stroke` with a single write. A failed write loses the gesture; the pointer is unaffected.
-    /// Returns whether the write succeeded so the caller can log it.
+    /// A write that failed halfway could have left a modifier pressed, so all keys of the stroke are
+    /// released (best effort). Returns whether the write succeeded so the caller can log it.
     @discardableResult
     public func send(_ stroke: LinuxKeyStroke) -> Bool {
-        device.write(stroke.events)
+        if device.write(stroke.events) { return true }
+        _ = device.write(stroke.releaseEvents)
+        return false
     }
 
+    /// Releases the modifiers, then destroys the device.
     public func close() {
+        _ = device.write(LinuxKeyStroke.releaseAllModifiersEvents)
         device.destroy()
     }
 }

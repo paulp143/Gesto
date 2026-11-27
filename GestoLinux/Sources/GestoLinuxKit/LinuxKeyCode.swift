@@ -108,6 +108,21 @@ public struct LinuxKeyStroke: Equatable, Sendable {
         self.key = code
     }
 
+    /// Key up for the key and every modifier, then SYN_REPORT. Sent after a failed or partial write so
+    /// no Ctrl, Shift or Alt stays pressed on the virtual keyboard.
+    public var releaseEvents: [InputEvent] {
+        Self.releaseEvents(for: modifiers + [key])
+    }
+
+    /// Key up for Ctrl, Shift, Alt and Meta, then SYN_REPORT. Sent before the keyboard is destroyed.
+    public static var releaseAllModifiersEvents: [InputEvent] {
+        releaseEvents(for: [LinuxKeyCode.leftCtrl, LinuxKeyCode.leftShift, LinuxKeyCode.leftAlt, LinuxKeyCode.leftMeta])
+    }
+
+    private static func releaseEvents(for codes: [UInt16]) -> [InputEvent] {
+        codes.map { InputEvent(type: EventType.key, code: $0, value: 0) } + [.synReport()]
+    }
+
     /// Modifiers down, SYN, key down, SYN, key up, SYN, modifiers up in reverse order, SYN.
     public var events: [InputEvent] {
         func key(_ code: UInt16, _ value: Int32) -> InputEvent {
