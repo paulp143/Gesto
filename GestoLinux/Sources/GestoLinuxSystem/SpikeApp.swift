@@ -22,7 +22,9 @@ public final class SpikeApp {
         }
         if options.timeoutSeconds > 0 {
             // SIGALRM's default action ends the process; the kernel then releases every grab and
-            // destroys the virtual devices, so a hung spike can never leave the mouse dead.
+            // destroys the virtual devices, so a hung spike can never leave the mouse dead. A process
+            // stopped by SIGSTOP (which cannot be ignored) only dies once it is continued; Ctrl+Z is
+            // handled below, and `kill -9` from SSH always works.
             _ = alarm(options.timeoutSeconds)
             log("dead-man timer: \(options.timeoutSeconds) s")
         }
@@ -66,6 +68,10 @@ public final class SpikeApp {
             log("not running (status: \(controller.status))")
             exit(1)
         }
+
+        // Ctrl+Z (also the undo gesture ↑← in a focused terminal) would freeze the process while the
+        // mouse is grabbed. Ignored, the process keeps serving the mouse; so do background reads and writes.
+        for number in [SIGTSTP, SIGTTIN, SIGTTOU] { signal(number, SIG_IGN) }
 
         for number in [SIGINT, SIGTERM] {
             signal(number, SIG_IGN)
