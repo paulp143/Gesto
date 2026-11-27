@@ -55,7 +55,9 @@ final class EvdevDevice {
         _ = gesto_evdev_get_id(fd, &identifier)
 
         return DeviceCapabilities(
-            name: String(decoding: nameBytes.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self),
+            name: DeviceCapabilities.sanitizedName(
+                String(decoding: nameBytes.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
+            ),
             busType: identifier.bustype, vendor: identifier.vendor, product: identifier.product, version: identifier.version,
             eventTypes: eventTypes, keys: keys, relativeAxes: relative, miscEvents: misc, properties: properties
         )

@@ -35,6 +35,43 @@ struct DeviceCapabilitiesTests {
         #expect(keyboard.role == .other)
     }
 
+    @Test(arguments: [16, 28, 30, 44, 57])
+    func combinedKeyboardAndMouseIsOther(typingKey: Int) {
+        var combo = Self.usbMouse(name: "Logitech K400 Plus")
+        combo.keys = EvdevBitSet(bits: [Int(EventCode.btnLeft), Int(EventCode.btnRight), typingKey])
+        #expect(combo.hasPointerMotion)
+        #expect(combo.hasKeyboardKeys)
+        #expect(combo.role == .other)
+    }
+
+    @Test func mouseWithMediaKeysIsStillMouse() {
+        // Gaming mice report extra buttons (BTN_SIDE, BTN_EXTRA, KEY_VOLUMEUP...) but no typing keys.
+        var mouse = Self.usbMouse()
+        mouse.keys = EvdevBitSet(bits: [Int(EventCode.btnLeft), Int(EventCode.btnRight), 0x113, 0x114, 115, 114])
+        #expect(!mouse.hasKeyboardKeys)
+        #expect(mouse.role == .mouse)
+    }
+
+    @Test func ownDeviceWinsOverKeyboardKeys() {
+        var twin = Self.usbMouse(name: VirtualDeviceIdentity.keyboardName)
+        twin.keys = EvdevBitSet(bits: Array(1...248))
+        #expect(twin.role == .ownVirtualDevice)
+    }
+
+    @Test func mouseWithoutVerticalAxisIsOther() {
+        var mouse = Self.usbMouse()
+        mouse.relativeAxes = EvdevBitSet(bits: [Int(EventCode.relX)])
+        #expect(!mouse.hasPointerMotion)
+        #expect(mouse.role == .other)
+    }
+
+    @Test func nameWithControlCharactersIsSanitized() {
+        #expect(DeviceCapabilities.sanitizedName("Evil\u{1B}[2J\u{07}Mouse") == "Evil?[2J?Mouse")
+        #expect(DeviceCapabilities.sanitizedName("Logitech USB Optical Mouse") == "Logitech USB Optical Mouse")
+        #expect(DeviceCapabilities.sanitizedName("Maus Ünïcode 🖱") == "Maus Ünïcode 🖱")
+        #expect(DeviceCapabilities.sanitizedName("a\nb\u{2028}c") == "a?b?c")
+    }
+
     @Test func mouseWithoutRightButtonIsOther() {
         var mouse = Self.usbMouse()
         mouse.keys = EvdevBitSet(bits: [Int(EventCode.btnLeft)])

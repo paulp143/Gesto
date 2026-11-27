@@ -62,18 +62,46 @@ public enum VirtualDeviceIdentity {
 }
 
 public extension DeviceCapabilities {
-    /// Own twins are recognized by name first, then a device counts as a mouse if it has relative
-    /// X/Y motion and a right button but no absolute axes (touchpads, tablets) and no finger touch.
-    var role: DeviceRole {
-        if name.hasPrefix(VirtualDeviceIdentity.namePrefix) { return .ownVirtualDevice }
-        let hasPointerMotion = eventTypes.contains(Int(EventType.rel))
+    /// Relative X/Y motion: what a mouse or pointing stick reports.
+    var hasPointerMotion: Bool {
+        eventTypes.contains(Int(EventType.rel))
             && relativeAxes.contains(Int(EventCode.relX))
             && relativeAxes.contains(Int(EventCode.relY))
+    }
+
+    /// Letter, Enter or Space keys. Combo receivers and KVM switches expose a mouse and a keyboard
+    /// as one device; grabbing it would route every key press through Gesto (and a failure would
+    /// take the keyboard down with it), so such devices are never grabbed.
+    var hasKeyboardKeys: Bool {
+        EventCode.typingKeys.contains { keys.contains(Int($0)) }
+    }
+
+    /// Own twins are recognized by name first, then a device counts as a mouse if it has relative
+    /// X/Y motion and a right button but no absolute axes (touchpads, tablets), no finger touch and
+    /// no typing keys.
+    var role: DeviceRole {
+        if name.hasPrefix(VirtualDeviceIdentity.namePrefix) { return .ownVirtualDevice }
+        if hasKeyboardKeys { return .other }
         let hasRightButton = keys.contains(Int(EventCode.btnRight))
         let isTouchDevice = eventTypes.contains(Int(EventType.abs))
             || keys.contains(Int(EventCode.btnTouch))
             || keys.contains(Int(EventCode.btnToolFinger))
         return hasPointerMotion && hasRightButton && !isTouchDevice ? .mouse : .other
+    }
+
+    /// Replaces control characters, which a hostile or broken device name could use to rewrite the
+    /// terminal of a root process, with "?".
+    static func sanitizedName(_ raw: String) -> String {
+        var result = String.UnicodeScalarView()
+        for scalar in raw.unicodeScalars {
+            switch scalar.properties.generalCategory {
+            case .control, .format, .lineSeparator, .paragraphSeparator, .privateUse, .unassigned, .surrogate:
+                result.append("?")
+            default:
+                result.append(scalar)
+            }
+        }
+        return String(result)
     }
 }
 
