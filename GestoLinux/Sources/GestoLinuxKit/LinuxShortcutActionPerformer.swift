@@ -2,8 +2,9 @@ import GestoCore
 
 /// Performs Gesto actions on Linux by sending key strokes through a virtual keyboard.
 ///
-/// No deferral is needed (unlike macOS): the reader thread has already forwarded the mouse frame
-/// before the stroke end hops to the main actor, so the key strokes cannot overtake the button-up.
+/// No deferral is needed (unlike macOS): the reader thread reports a stroke end only after the
+/// batch that contained it was written to the mouse twin, so the key strokes cannot overtake the
+/// button-up.
 @MainActor
 public final class LinuxShortcutActionPerformer: GestureActionPerformer {
     private let send: @MainActor (LinuxKeyStroke) -> Void

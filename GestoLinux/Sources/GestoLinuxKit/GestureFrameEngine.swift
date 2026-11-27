@@ -33,9 +33,13 @@ public struct GestureFrameEngine: Sendable {
     private var isRightHeld = false
     /// `true` from a swallowed right down until its up: BTN_RIGHT events must not reach the twin.
     private var dropsRightButton = false
+    /// Key and button codes the twin currently holds down. Lets `resynchronize` release them after
+    /// SYN_DROPPED: a lost release would otherwise leave the compositor dragging forever.
+    private var pressedKeys: [UInt16] = []
 
     public init(tracker: StrokeTracker = StrokeTracker()) {
         self.tracker = tracker
+        pressedKeys.reserveCapacity(8)
     }
 
     public var isStrokeActive: Bool { tracker.isStrokeActive }
@@ -109,6 +113,7 @@ public struct GestureFrameEngine: Sendable {
             }
             output.append(event)
             copied += 1
+            if event.type == EventType.key { trackKey(event) }
         }
         if copied > 0, endsWithSync { output.append(last) }
         if replay { output.append(contentsOf: Self.replayFrames(seconds: last.seconds, microseconds: last.microseconds)) }
@@ -122,6 +127,34 @@ public struct GestureFrameEngine: Sendable {
         dropsRightButton = false
         isRightHeld = false
         return wasActive
+    }
+
+    /// The kernel dropped events (SYN_DROPPED): the stroke state and the pressed-key state of the twin
+    /// cannot be trusted. Cancels the stroke and appends a release for every key the twin holds down,
+    /// followed by a SYN_REPORT. Returns `true` if a stroke was active.
+    public mutating func resynchronize(into output: inout [InputEvent]) -> Bool {
+        let wasActive = cancelStroke()
+        if !pressedKeys.isEmpty {
+            for code in pressedKeys {
+                output.append(InputEvent(type: EventType.key, code: code, value: 0))
+            }
+            output.append(.synReport())
+            pressedKeys.removeAll(keepingCapacity: true)
+        }
+        return wasActive
+    }
+
+    /// Values: 1 press, 0 release; 2 (autorepeat) changes nothing.
+    private mutating func trackKey(_ event: InputEvent) {
+        let index = pressedKeys.firstIndex(of: event.code)
+        switch event.value {
+        case 1:
+            if index == nil { pressedKeys.append(event.code) }
+        case 0:
+            if let index { pressedKeys.remove(at: index) }
+        default:
+            break
+        }
     }
 
     /// Applies the motion collected so far to the position and feeds it to the tracker as a drag.
