@@ -1,4 +1,5 @@
 #if os(Linux)
+import Foundation
 import Glibc
 import GestoLinuxKit
 import GestoLinuxSystem
@@ -10,7 +11,7 @@ do {
     print(SpikeOptions.usage)
     exit(0)
 } catch {
-    print("\(error)\n\n\(SpikeOptions.usage)")
+    FileHandle.standardError.write(Data("\(error)\n\n\(SpikeOptions.usage)\n".utf8))
     exit(64)
 }
 SpikeApp(options: options).run()

@@ -14,9 +14,14 @@ esac
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 image="${GESTO_LINUX_IMAGE:-swift:6.0}"
+# The name goes to `docker run`; reject anything that could be read as an option.
+if [[ ! "$image" =~ ^[A-Za-z0-9][A-Za-z0-9._/:@-]*$ ]]; then
+    echo "invalid image name: $image" >&2
+    exit 64
+fi
 
 docker run --rm --memory 4g --memory-swap 4g --cpus 2 \
-    -v "$repo_root":/src -v gesto-linux-build:/build -w /src \
+    -v "$repo_root":/src:ro -v gesto-linux-build:/build -w /src \
     -e PACKAGES="$packages" "$image" bash -c '
         set -euo pipefail
         for package in $PACKAGES; do
