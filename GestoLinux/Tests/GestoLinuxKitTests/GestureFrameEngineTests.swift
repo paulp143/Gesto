@@ -1,0 +1,201 @@
+import GestoCore
+import Testing
+@testable import GestoLinuxKit
+
+@Suite("GestureFrameEngine")
+struct GestureFrameEngineTests {
+    // MARK: Helpers
+
+    private static func rel(_ dx: Int32, _ dy: Int32) -> [InputEvent] {
+        var events: [InputEvent] = []
+        if dx != 0 { events.append(InputEvent(type: EventType.rel, code: EventCode.relX, value: dx)) }
+        if dy != 0 { events.append(InputEvent(type: EventType.rel, code: EventCode.relY, value: dy)) }
+        return events
+    }
+
+    private static func button(_ code: UInt16, _ value: Int32) -> InputEvent {
+        InputEvent(type: EventType.key, code: code, value: value)
+    }
+
+    private static func scan() -> InputEvent {
+        InputEvent(type: EventType.msc, code: EventCode.mscScan, value: 0x90002)
+    }
+
+    /// A frame ends with SYN_REPORT.
+    private static func frame(_ events: [InputEvent]) -> [InputEvent] {
+        events + [.synReport()]
+    }
+
+    private static func engine(segment: Double = 20, maximumDirections: Int = 8) -> GestureFrameEngine {
+        GestureFrameEngine(tracker: StrokeTracker(
+            configuration: RecognizerConfiguration(minimumSegmentLength: segment, maximumDirections: maximumDirections)
+        ))
+    }
+
+    /// Runs frames through the engine and returns the combined output and the last non-nil end.
+    private static func run(_ engine: inout GestureFrameEngine, _ frames: [[InputEvent]]) -> (output: [InputEvent], end: StrokeEnd?) {
+        var output: [InputEvent] = []
+        var end: StrokeEnd?
+        for frame in frames {
+            if let result = engine.process(frame, into: &output) { end = result }
+        }
+        return (output, end)
+    }
+
+    private static func containsRightButton(_ events: [InputEvent]) -> Bool {
+        events.contains { $0.type == EventType.key && $0.code == EventCode.btnRight }
+    }
+
+    // MARK: Tests
+
+    @Test func motionOnlyFrameIsForwardedUnchanged() {
+        var engine = Self.engine()
+        let input = Self.frame(Self.rel(5, -3))
+        let result = Self.run(&engine, [input])
+        #expect(result.output == input)
+        #expect(result.end == nil)
+    }
+
+    @Test func rightDownDropsButtonAndScanButKeepsMotion() {
+        var engine = Self.engine()
+        let result = Self.run(&engine, [Self.frame([Self.scan(), Self.button(EventCode.btnRight, 1)] + Self.rel(3, 0))])
+        #expect(result.output == Self.frame(Self.rel(3, 0)))
+        #expect(engine.isStrokeActive)
+    }
+
+    @Test func rightDownAloneWritesNoEmptyFrame() {
+        var engine = Self.engine()
+        let result = Self.run(&engine, [Self.frame([Self.scan(), Self.button(EventCode.btnRight, 1)])])
+        #expect(result.output.isEmpty)
+    }
+
+    @Test func clickWithoutMotionReplaysAndEndsWithoutGesture() {
+        var engine = Self.engine()
+        let result = Self.run(&engine, [
+            Self.frame([Self.button(EventCode.btnRight, 1)]),
+            Self.frame([Self.button(EventCode.btnRight, 0)]),
+        ])
+        #expect(result.output == GestureFrameEngine.replayFrames)
+        #expect(result.end == .withoutGesture)
+        #expect(!engine.isStrokeActive)
+    }
+
+    @Test func clickWithinRadiusReplaysAndForwardsMotion() {
+        var engine = Self.engine()
+        let result = Self.run(&engine, [
+            Self.frame([Self.button(EventCode.btnRight, 1)]),
+            Self.frame(Self.rel(10, 0)),
+            Self.frame([Self.button(EventCode.btnRight, 0)]),
+        ])
+        #expect(result.output == Self.frame(Self.rel(10, 0)) + GestureFrameEngine.replayFrames)
+        #expect(result.end == .withoutGesture)
+    }
+
+    @Test func leftStrokeDeliversLeftGestureWithoutRightButton() {
+        var engine = Self.engine()
+        var frames = [Self.frame([Self.button(EventCode.btnRight, 1)])]
+        for _ in 0..<5 { frames.append(Self.frame(Self.rel(-20, 0))) }
+        frames.append(Self.frame([Self.button(EventCode.btnRight, 0)]))
+        let result = Self.run(&engine, frames)
+        #expect(result.end == .gesture(Gesture(.left)))
+        #expect(!Self.containsRightButton(result.output))
+        #expect(result.output.filter { $0.type == EventType.rel && $0.code == EventCode.relX }.count == 5)
+    }
+
+    @Test func downThenRightDeliversDownRight() {
+        var engine = Self.engine()
+        let result = Self.run(&engine, [
+            Self.frame([Self.button(EventCode.btnRight, 1)]),
+            Self.frame(Self.rel(0, 100)),
+            Self.frame(Self.rel(100, 0)),
+            Self.frame([Self.button(EventCode.btnRight, 0)]),
+        ])
+        #expect(result.end == .gesture(Gesture(.down, .right)))
+    }
+
+    @Test func overflowEndsWithoutGestureAndWithoutReplay() {
+        var engine = Self.engine(maximumDirections: 2)
+        let result = Self.run(&engine, [
+            Self.frame([Self.button(EventCode.btnRight, 1)]),
+            Self.frame(Self.rel(100, 0)),
+            Self.frame(Self.rel(0, 100)),
+            Self.frame(Self.rel(-100, 0)),
+            Self.frame([Self.button(EventCode.btnRight, 0)]),
+        ])
+        #expect(result.end == .withoutGesture)
+        #expect(!Self.containsRightButton(result.output))
+    }
+
+    @Test func otherButtonsAndWheelsPassWhileIdleAndDuringStroke() {
+        var engine = Self.engine()
+        let others = [
+            Self.button(EventCode.btnLeft, 1),
+            Self.button(EventCode.btnMiddle, 1),
+            InputEvent(type: EventType.rel, code: EventCode.relWheel, value: 1),
+            InputEvent(type: EventType.rel, code: EventCode.relWheelHiRes, value: 120),
+        ]
+        let idle = Self.run(&engine, [Self.frame(others)])
+        #expect(idle.output == Self.frame(others))
+        _ = Self.run(&engine, [Self.frame([Self.button(EventCode.btnRight, 1)])])
+        let during = Self.run(&engine, [Self.frame(others)])
+        #expect(during.output == Self.frame(others))
+    }
+
+    @Test func autorepeatOfRightButtonIsDroppedDuringStroke() {
+        var engine = Self.engine()
+        _ = Self.run(&engine, [Self.frame([Self.button(EventCode.btnRight, 1)])])
+        let result = Self.run(&engine, [Self.frame([Self.button(EventCode.btnRight, 2)] + Self.rel(1, 0))])
+        #expect(!Self.containsRightButton(result.output))
+        #expect(result.output.contains { $0.type == EventType.rel && $0.code == EventCode.relX })
+    }
+
+    @Test func motionBeforeRightDownInSameFrameIsNotPartOfTheStroke() {
+        var engine = Self.engine()
+        let result = Self.run(&engine, [
+            Self.frame(Self.rel(50, 0) + [Self.button(EventCode.btnRight, 1)]),
+            Self.frame([Self.button(EventCode.btnRight, 0)]),
+        ])
+        #expect(result.end == .withoutGesture)
+        #expect(result.output.suffix(4) == GestureFrameEngine.replayFrames[...])
+    }
+
+    @Test func cancelStrokeForwardsTheLaterPhysicalUp() {
+        var engine = Self.engine()
+        _ = Self.run(&engine, [Self.frame([Self.button(EventCode.btnRight, 1)])])
+        // `cancelStroke()` mutates, so it cannot be called inside the `#expect` autoclosure.
+        let firstCancel = engine.cancelStroke()
+        let secondCancel = engine.cancelStroke()
+        #expect(firstCancel)
+        #expect(!secondCancel)
+        let result = Self.run(&engine, [Self.frame([Self.button(EventCode.btnRight, 0)])])
+        #expect(result.output == Self.frame([Self.button(EventCode.btnRight, 0)]))
+        #expect(result.end == nil)
+    }
+
+    @Test func twoFramesAppendToTheSameOutput() {
+        var engine = Self.engine()
+        var output: [InputEvent] = []
+        _ = engine.process(Self.frame(Self.rel(1, 0)), into: &output)
+        _ = engine.process(Self.frame(Self.rel(2, 0)), into: &output)
+        #expect(output == Self.frame(Self.rel(1, 0)) + Self.frame(Self.rel(2, 0)))
+    }
+
+    @Test func segmentLengthEightyCountsReplaysAtSixtyAndDeliversAtOneTwenty() {
+        var shortEngine = Self.engine(segment: 80)
+        let shortResult = Self.run(&shortEngine, [
+            Self.frame([Self.button(EventCode.btnRight, 1)]),
+            Self.frame(Self.rel(60, 0)),
+            Self.frame([Self.button(EventCode.btnRight, 0)]),
+        ])
+        #expect(shortResult.end == .withoutGesture)
+        #expect(shortResult.output.suffix(4) == GestureFrameEngine.replayFrames[...])
+
+        var longEngine = Self.engine(segment: 80)
+        let longResult = Self.run(&longEngine, [
+            Self.frame([Self.button(EventCode.btnRight, 1)]),
+            Self.frame(Self.rel(120, 0)),
+            Self.frame([Self.button(EventCode.btnRight, 0)]),
+        ])
+        #expect(longResult.end == .gesture(Gesture(.right)))
+    }
+}
