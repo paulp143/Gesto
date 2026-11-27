@@ -14,13 +14,17 @@ public enum StrokeEnd: Sendable, Equatable {
 /// it; a plain click is replayed when the button is released. evdev reports raw counts, so
 /// coordinates here are relative to the stroke's down point, not screen points.
 public struct GestureFrameEngine: Sendable {
-    /// Plain right click replayed after a stroke that never left the click radius.
-    public static let replayFrames: [InputEvent] = [
-        InputEvent(type: EventType.key, code: EventCode.btnRight, value: 1),
-        .synReport(),
-        InputEvent(type: EventType.key, code: EventCode.btnRight, value: 0),
-        .synReport(),
-    ]
+    /// Plain right click replayed after a stroke that never left the click radius. All events carry
+    /// the time of the frame that triggered the replay, so latency measurements against the kernel
+    /// timestamps stay valid (a timestamp of 0 would look like hours of delay).
+    public static func replayFrames(seconds: Int = 0, microseconds: Int = 0) -> [InputEvent] {
+        [
+            InputEvent(type: EventType.key, code: EventCode.btnRight, value: 1, seconds: seconds, microseconds: microseconds),
+            .synReport(seconds: seconds, microseconds: microseconds),
+            InputEvent(type: EventType.key, code: EventCode.btnRight, value: 0, seconds: seconds, microseconds: microseconds),
+            .synReport(seconds: seconds, microseconds: microseconds),
+        ]
+    }
 
     private var tracker: StrokeTracker
     /// Position relative to the down point, in raw counts. Reset on every right down.
@@ -107,7 +111,7 @@ public struct GestureFrameEngine: Sendable {
             copied += 1
         }
         if copied > 0, endsWithSync { output.append(last) }
-        if replay { output.append(contentsOf: Self.replayFrames) }
+        if replay { output.append(contentsOf: Self.replayFrames(seconds: last.seconds, microseconds: last.microseconds)) }
         return end
     }
 
