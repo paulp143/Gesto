@@ -172,6 +172,52 @@ struct GestureFrameEngineTests {
         #expect(result.end == nil)
     }
 
+    @Test func resynchronizeReleasesKeysTheTwinHoldsDown() {
+        var engine = Self.engine()
+        var output: [InputEvent] = []
+        _ = engine.process(Self.frame([Self.button(EventCode.btnLeft, 1), Self.button(EventCode.btnMiddle, 1)]), into: &output)
+        _ = engine.process(Self.frame([Self.button(EventCode.btnMiddle, 0)]), into: &output)
+        output.removeAll()
+        let wasActive = engine.resynchronize(into: &output)
+        #expect(!wasActive)
+        #expect(output == Self.frame([Self.button(EventCode.btnLeft, 0)]))
+        // A second resynchronize has nothing left to release.
+        output.removeAll()
+        _ = engine.resynchronize(into: &output)
+        #expect(output.isEmpty)
+    }
+
+    @Test func resynchronizeCancelsTheStrokeAndDoesNotReleaseTheHeldBackRightButton() {
+        var engine = Self.engine()
+        var output: [InputEvent] = []
+        _ = engine.process(Self.frame([Self.button(EventCode.btnRight, 1)]), into: &output)
+        let wasActive = engine.resynchronize(into: &output)
+        #expect(wasActive)
+        #expect(output.isEmpty) // the twin never saw the right press
+        #expect(!engine.isStrokeActive)
+    }
+
+    @Test func autorepeatDoesNotDuplicateTrackedKeys() {
+        var engine = Self.engine()
+        var output: [InputEvent] = []
+        _ = engine.process(Self.frame([Self.button(EventCode.btnLeft, 1)]), into: &output)
+        _ = engine.process(Self.frame([Self.button(EventCode.btnLeft, 2)]), into: &output)
+        _ = engine.process(Self.frame([Self.button(EventCode.btnLeft, 1)]), into: &output)
+        output.removeAll()
+        _ = engine.resynchronize(into: &output)
+        #expect(output == Self.frame([Self.button(EventCode.btnLeft, 0)]))
+    }
+
+    @Test func replayedClickLeavesNothingPressed() {
+        var engine = Self.engine()
+        var output: [InputEvent] = []
+        _ = engine.process(Self.frame([Self.button(EventCode.btnRight, 1)]), into: &output)
+        _ = engine.process(Self.frame([Self.button(EventCode.btnRight, 0)]), into: &output)
+        output.removeAll()
+        _ = engine.resynchronize(into: &output)
+        #expect(output.isEmpty)
+    }
+
     @Test func twoFramesAppendToTheSameOutput() {
         var engine = Self.engine()
         var output: [InputEvent] = []

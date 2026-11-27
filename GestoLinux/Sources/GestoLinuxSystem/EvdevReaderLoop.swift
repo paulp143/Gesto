@@ -54,6 +54,9 @@ struct EvdevReaderLoop {
     private var histogram = LatencyHistogram()
     /// Events for the twin of the device being served. Reused; never reallocated on the hot path.
     private var output: [InputEvent] = []
+    /// Stroke ends of the batch being served. Fired only after the batch was written to the twin, so
+    /// a shortcut can never overtake the mouse events that preceded it.
+    private var pendingEnds: [StrokeEnd] = []
     /// Index 0: stop pipe. Then the watcher, if any. Then one entry per device, in `devices` order.
     private var pollFDs: [pollfd] = []
     private var deviceOffset = 1
@@ -61,6 +64,7 @@ struct EvdevReaderLoop {
     init(configuration: ReaderLoopConfiguration) {
         self.configuration = configuration
         output.reserveCapacity(Self.bufferCapacity)
+        pendingEnds.reserveCapacity(4)
     }
 
     /// Returns after a stop request or a fatal poll error. Ungrabs, destroys the twins and logs the
@@ -206,6 +210,8 @@ struct EvdevReaderLoop {
                 }
             }
             forward(from: device)
+            for end in pendingEnds { configuration.onStrokeEnd(end) }
+            pendingEnds.removeAll(keepingCapacity: true)
         } else if revents & Int32(POLLERR | POLLHUP | POLLNVAL) != 0 {
             isAlive = false
         }
@@ -222,13 +228,14 @@ struct EvdevReaderLoop {
             break
         case .complete:
             if let end = device.engine.process(device.assembler.frame, into: &output) {
-                configuration.onStrokeEnd(end)
+                pendingEnds.append(end)
             }
             device.assembler.clear()
         case .dropped:
-            // The kernel buffer overflowed: the stroke state cannot be trusted. The physical button-up
-            // may later pass through as an orphan, harmless as on macOS.
-            if device.engine.cancelStroke() { configuration.onStrokeEnd(.withoutGesture) }
+            // The kernel buffer overflowed: the stroke state cannot be trusted and a button-up may be
+            // lost. Release whatever the twin holds down; a physical button-up that arrives later
+            // passes through as an orphan, harmless as on macOS.
+            if device.engine.resynchronize(into: &output) { pendingEnds.append(.withoutGesture) }
         }
     }
 
