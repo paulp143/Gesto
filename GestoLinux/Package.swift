@@ -10,5 +10,8 @@ let package = Package(
     targets: [
         .target(name: "GestoLinuxKit", dependencies: [core]),
         .testTarget(name: "GestoLinuxKitTests", dependencies: ["GestoLinuxKit", core]),
+        .target(name: "CLinuxInput"),
+        .target(name: "GestoLinuxSystem", dependencies: ["GestoLinuxKit", "CLinuxInput", core]),
+        .testTarget(name: "GestoLinuxSystemTests", dependencies: ["GestoLinuxSystem", "GestoLinuxKit", "CLinuxInput", core]),
     ]
 )
