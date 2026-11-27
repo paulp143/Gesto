@@ -26,6 +26,7 @@ private let usLayoutRows: [LayoutRow] = [
     LayoutRow(action: .undo, character: "z", keyCode: 6),
     LayoutRow(action: .redo, character: "z", keyCode: 6),
     LayoutRow(action: .closeTab, character: "w", keyCode: 13),
+    LayoutRow(action: .reopenTab, character: "t", keyCode: 17),
     LayoutRow(action: .closeWindow, character: "w", keyCode: 13),
     LayoutRow(action: .hideApp, character: "h", keyCode: 4),
     LayoutRow(action: .openSettings, character: ",", keyCode: 43),
@@ -54,6 +55,7 @@ private let germanLayoutRows: [LayoutRow] = [
     LayoutRow(action: .undo, character: "z", keyCode: 16),
     LayoutRow(action: .redo, character: "z", keyCode: 16),
     LayoutRow(action: .closeTab, character: "w", keyCode: 13),
+    LayoutRow(action: .reopenTab, character: "t", keyCode: 17),
     LayoutRow(action: .closeWindow, character: "w", keyCode: 13),
     LayoutRow(action: .hideApp, character: "h", keyCode: 4),
     LayoutRow(action: .openSettings, character: ",", keyCode: 43),
@@ -485,7 +487,7 @@ struct KeyboardLayoutResolverTests {
         let withCharacters = Set(GestureAction.allCases.filter {
             !(ActionShortcut.shortcut(for: $0)?.characters.isEmpty ?? true)
         })
-        #expect(withCharacters.count == 22)
+        #expect(withCharacters.count == 23)
         #expect(Set(usLayoutRows.map(\.action)) == withCharacters)
         #expect(Set(germanLayoutRows.map(\.action)) == withCharacters)
         #expect(usLayoutRows.count == withCharacters.count)

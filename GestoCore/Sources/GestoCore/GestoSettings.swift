@@ -250,6 +250,9 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         case disabledApps
         case liquidGlassEnabled
         case checksForUpdates
+        /// Marker written by every save: the one-time carry-over of the "close window" switch to
+        /// "close tab" has happened. Absent in data written before ←→ closed tabs.
+        case closeTabSwitchMigrated
         case launcherApps
         case systemFunctionGestures
         case helpBarDurationSeconds
@@ -270,6 +273,13 @@ public struct GestoSettings: Codable, Sendable, Equatable {
             disabledActions = Set(entries.compactMap(\.action))
         } else {
             disabledActions = defaults.disabledActions
+        }
+        // One-time carry-over: before ←→ closed tabs, "Fenster schließen" was the only ⌘W gesture
+        // switch. Whoever switched it off meant "no ⌘W by gesture", so "Tab schließen" starts off too.
+        // The marker makes this run once; afterwards the two switches are independent.
+        let closeTabSwitchMigrated = ((try? container.decodeIfPresent(Bool.self, forKey: .closeTabSwitchMigrated)) ?? nil) == true
+        if !closeTabSwitchMigrated, disabledActions.contains(.closeWindow) {
+            disabledActions.insert(.closeTab)
         }
         // A non-object or `null` takes the default; inside the object only invalid entries drop.
         if let entries = try? container.decodeIfPresent([String: LossyLauncherApp].self, forKey: .launcherApps) {
@@ -374,6 +384,8 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         try container.encode(blockedApps.map(EncodedBlockedApp.init), forKey: .disabledApps)
         try container.encode(liquidGlassEnabled, forKey: .liquidGlassEnabled)
         try container.encode(checksForUpdates, forKey: .checksForUpdates)
+        // Always true: whatever is saved has passed the one-time close tab carry-over (see `init(from:)`).
+        try container.encode(true, forKey: .closeTabSwitchMigrated)
         try container.encode(helpBarDurationSeconds, forKey: .helpBarDurationSeconds)
         try container.encode(showsHelpBarOnActivation, forKey: .showsHelpBarOnActivation)
         var apps: [String: LauncherApp] = [:]

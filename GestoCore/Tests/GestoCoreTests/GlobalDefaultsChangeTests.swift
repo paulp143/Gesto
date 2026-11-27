@@ -69,4 +69,52 @@ struct GlobalDefaultsChangeTests {
         )
         #expect(resolver.resolve(Self.downRight) == .enabled(.builtIn(.hideApp)))
     }
+
+    // MARK: - One-time carry-over of the "close window" switch to "close tab"
+
+    @Test func disabledCloseWindowCarriesOverToCloseTab() {
+        let settings = Self.settings(#"{"disabledActions":["closeWindow"]}"#)
+        #expect(!settings.isActionEnabled(.closeTab))
+        let resolver = ActionResolver(
+            bindings: settings.globalBindings(defaults: .globalDefaults),
+            disabledActions: settings.disabledActions
+        )
+        #expect(resolver.resolve(Self.leftRight) == .disabled(.closeTab))
+    }
+
+    @Test func enabledCloseWindowLeavesCloseTabOn() {
+        let settings = Self.settings(#"{"disabledActions":["undo"]}"#)
+        #expect(settings.isActionEnabled(.closeTab))
+    }
+
+    @Test func carryOverRunsOnlyOnce() throws {
+        var settings = Self.settings(#"{"disabledActions":["closeWindow"]}"#)
+        #expect(!settings.isActionEnabled(.closeTab))
+        // The user switches "Tab schließen" back on; "Fenster schließen" stays disabled and must not
+        // switch it off again on the next load.
+        settings.setAction(.closeTab, enabled: true)
+        let reloaded = GestoSettings.decoded(from: try settings.encodedData())
+        #expect(reloaded.isActionEnabled(.closeTab))
+        #expect(!reloaded.isActionEnabled(.closeWindow))
+    }
+
+    @Test func markerIsAlwaysWritten() throws {
+        let json = String(decoding: try GestoSettings.default.encodedData(), as: UTF8.self)
+        #expect(json.contains(#""closeTabSwitchMigrated":true"#))
+    }
+
+    @Test func existingMarkerSuppressesTheCarryOver() {
+        let settings = Self.settings(#"{"closeTabSwitchMigrated":true,"disabledActions":["closeWindow"]}"#)
+        #expect(settings.isActionEnabled(.closeTab))
+    }
+
+    // MARK: - Reopen closed tab
+
+    @Test func rightLeftReopensTheClosedTabByDefault() {
+        let settings = Self.settings(#"{"globalBindingOverrides":[]}"#)
+        #expect(settings.globalReference(for: Gesture(.right, .left), defaults: .globalDefaults) == .builtIn(.reopenTab))
+        // The neighbours stay as they were.
+        #expect(settings.globalReference(for: Gesture(.right), defaults: .globalDefaults) == .builtIn(.forward))
+        #expect(settings.globalReference(for: Gesture(.right, .left, .up), defaults: .globalDefaults) == .builtIn(.openHelp))
+    }
 }

@@ -27,7 +27,6 @@ struct BraveProfileTests {
             Gesture(.up, .left): customSpecial("Previous Tab", .leftArrow, [.option, .command]),
             Gesture(.up, .right): customSpecial("Next Tab", .rightArrow, [.option, .command]),
             Gesture(.left, .up): custom("Reload", "r", [.command]),
-            Gesture(.left, .right): custom("Close Tab", "w", [.command]),
             Gesture(.right, .left): custom("Reopen Closed Tab", "t", [.shift, .command]),
             Gesture(.right, .up): custom("New Tab", "t", [.command]),
         ])
@@ -41,11 +40,10 @@ struct BraveProfileTests {
         ])
     }
 
-    /// The profile entry for ←→ replaces the global close tab gesture; both send ⌘W.
-    @Test func closeTabProfileEntryWinsOverGlobal() throws {
+    /// ←→ has no profile entry: the global "Tab schließen" action applies, so its switch works in Brave.
+    @Test func closeTabComesFromTheGlobalAction() {
         let bindings = Self.loadCatalog().bindings(forBundleIdentifier: Self.bundleIdentifier)
-        #expect(bindings.action(for: Gesture(.left, .right)) == (try Self.custom("Close Tab", "w", [.command])))
-        #expect(ActionBindings(.globalDefaults).action(for: Gesture(.left, .right)) == .builtIn(.closeTab))
+        #expect(bindings.action(for: Gesture(.left, .right)) == .builtIn(.closeTab))
     }
 
     @Test func shipsUnderBundleIdentifierFileName() {
@@ -54,7 +52,7 @@ struct BraveProfileTests {
         #expect(profile?.bundleIdentifier == Self.bundleIdentifier)
     }
 
-    @Test func activeBindingsAreTheSix() throws {
+    @Test func activeBindingsAreTheFive() throws {
         let profile = try #require(Self.loadCatalog().profile(forBundleIdentifier: Self.bundleIdentifier))
         #expect(profile.bindings == (try Self.expectedBindings()))
     }

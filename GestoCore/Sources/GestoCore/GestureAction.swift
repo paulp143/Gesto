@@ -9,6 +9,8 @@ public enum GestureAction: String, Sendable, Codable, CaseIterable {
     case redo
     /// Closes the active tab with ⌘W; apps without tabs close the window. Default ←→.
     case closeTab
+    /// Reopens the last closed tab with ⇧⌘T (browsers, VS Code), the undo of `closeTab`. Default →←.
+    case reopenTab
     /// ⌘W like `closeTab`. No default gesture since ←→ closes tabs and ↓→ hides the app; still
     /// bindable and decodable, so stored settings keep working.
     case closeWindow

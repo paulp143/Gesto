@@ -20,14 +20,13 @@ struct VSCodeProfileTests {
         return .custom(CustomAction(title: title, keys: keys))
     }
 
-    /// The seven VS Code gestures exactly as documented in README.md (App profiles > VS Code).
+    /// The six VS Code gestures exactly as documented in README.md (App profiles > VS Code).
     static func expectedBindings() throws -> ActionBindings {
         let hyper: ShortcutModifiers = [.control, .option, .command]
         return try ActionBindings([
             Gesture(.left): custom("Go Back", "-", [.control]),
             Gesture(.right): custom("Go Forward", "-", [.control, .shift]),
             Gesture(.down, .up): custom("Reload Window", "r", hyper),
-            Gesture(.left, .right): custom("Close Tab", "w", [.command]),
             Gesture(.right, .down): custom("Run in Terminal", "t", hyper),
             Gesture(.right, .up): custom("Duplicate Workspace", "d", hyper),
             Gesture(.left, .down): custom("New File", "n", hyper),
@@ -63,8 +62,8 @@ struct VSCodeProfileTests {
         #expect(bindings.action(for: Gesture(.up, .left)) == .builtIn(.undo))
         #expect(bindings.action(for: Gesture(.up, .right)) == .builtIn(.redo))
         #expect(bindings.action(for: Gesture(.down, .right)) == .builtIn(.hideApp))
-        // ←→ is "Close Tab" in the profile and overrides the global close tab gesture.
-        #expect(bindings.action(for: Gesture(.left, .right)) == expectedProfile.action(for: Gesture(.left, .right)))
+        // ←→ has no profile entry: the global "Tab schließen" action applies in VS Code.
+        #expect(bindings.action(for: Gesture(.left, .right)) == .builtIn(.closeTab))
         #expect(bindings.action(for: Gesture(.up, .down)) == .builtIn(.openSettings))
         #expect(bindings.action(for: Gesture(.down)) == .builtIn(.openAppMenu))
     }
@@ -77,7 +76,6 @@ struct VSCodeProfileTests {
 
     @Test(arguments: [
         (Gesture(.down, .up), "⌃⌥⌘R"),
-        (Gesture(.left, .right), "⌘W"),
         (Gesture(.right, .down), "⌃⌥⌘T"),
         (Gesture(.right, .up), "⌃⌥⌘D"),
         (Gesture(.left, .down), "⌃⌥⌘N"),

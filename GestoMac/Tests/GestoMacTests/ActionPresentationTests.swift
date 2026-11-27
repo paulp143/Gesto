@@ -9,6 +9,7 @@ struct ActionPresentationTests {
         (GestureAction.undo, "Rückgängig"),
         (GestureAction.redo, "Wiederholen"),
         (GestureAction.closeTab, "Tab schließen"),
+        (GestureAction.reopenTab, "Tab wieder öffnen"),
         (GestureAction.closeWindow, "Fenster schließen"),
         (GestureAction.hideApp, "App ausblenden"),
         (GestureAction.openSettings, "Einstellungen öffnen"),

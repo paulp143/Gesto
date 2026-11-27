@@ -53,6 +53,12 @@ struct ActionShortcut: Equatable {
                 fallbackKeyCode: CGKeyCode(kVK_ANSI_W),
                 modifiers: [.maskCommand]
             )
+        case .reopenTab:
+            ActionShortcut(
+                characters: Array("t".utf16),
+                fallbackKeyCode: CGKeyCode(kVK_ANSI_T),
+                modifiers: [.maskCommand, .maskShift]
+            )
         case .closeWindow:
             ActionShortcut(
                 characters: Array("w".utf16),

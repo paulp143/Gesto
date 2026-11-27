@@ -10,6 +10,7 @@ enum ActionPresentation {
         case .undo: "Rückgängig"
         case .redo: "Wiederholen"
         case .closeTab: "Tab schließen"
+        case .reopenTab: "Tab wieder öffnen"
         case .closeWindow: "Fenster schließen"
         case .hideApp: "App ausblenden"
         case .openSettings: "Einstellungen öffnen"
