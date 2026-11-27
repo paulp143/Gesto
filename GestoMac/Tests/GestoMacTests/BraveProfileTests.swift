@@ -41,6 +41,13 @@ struct BraveProfileTests {
         ])
     }
 
+    /// The profile entry for ←→ replaces the global close tab gesture; both send ⌘W.
+    @Test func closeTabProfileEntryWinsOverGlobal() throws {
+        let bindings = Self.loadCatalog().bindings(forBundleIdentifier: Self.bundleIdentifier)
+        #expect(bindings.action(for: Gesture(.left, .right)) == (try Self.custom("Close Tab", "w", [.command])))
+        #expect(ActionBindings(.globalDefaults).action(for: Gesture(.left, .right)) == .builtIn(.closeTab))
+    }
+
     @Test func shipsUnderBundleIdentifierFileName() {
         let profile = Self.loadCatalog().profile(forBundleIdentifier: Self.bundleIdentifier)
         #expect(profile?.source == "com.brave.Browser.json")

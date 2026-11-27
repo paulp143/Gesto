@@ -19,7 +19,9 @@ struct ActionShortcutTests {
         Row(action: .forward, character: "]", keyCode: kVK_ANSI_RightBracket, modifiers: [.maskCommand]),
         Row(action: .undo, character: "z", keyCode: kVK_ANSI_Z, modifiers: [.maskCommand]),
         Row(action: .redo, character: "z", keyCode: kVK_ANSI_Z, modifiers: [.maskCommand, .maskShift]),
+        Row(action: .closeTab, character: "w", keyCode: kVK_ANSI_W, modifiers: [.maskCommand]),
         Row(action: .closeWindow, character: "w", keyCode: kVK_ANSI_W, modifiers: [.maskCommand]),
+        Row(action: .hideApp, character: "h", keyCode: kVK_ANSI_H, modifiers: [.maskCommand]),
         Row(action: .openSettings, character: ",", keyCode: kVK_ANSI_Comma, modifiers: [.maskCommand]),
         Row(action: .newWindow, character: "n", keyCode: kVK_ANSI_N, modifiers: [.maskCommand]),
         Row(action: .save, character: "s", keyCode: kVK_ANSI_S, modifiers: [.maskCommand]),
@@ -123,12 +125,21 @@ struct ActionShortcutTests {
         #expect(redo.modifiers.contains(.maskShift))
     }
 
+    @Test("close tab sends the same shortcut as close window")
+    func closeTabSendsTheSameShortcutAsCloseWindow() throws {
+        let closeTab = try #require(ActionShortcut.shortcut(for: .closeTab))
+        let closeWindow = try #require(ActionShortcut.shortcut(for: .closeWindow))
+        #expect(closeTab == closeWindow)
+    }
+
     @Test("display text per action", arguments: [
         (GestureAction.back, "⌘[ / ⌘Ö"),
         (GestureAction.forward, "⌘] / ⌘Ä"),
         (GestureAction.undo, "⌘Z"),
         (GestureAction.redo, "⇧⌘Z"),
+        (GestureAction.closeTab, "⌘W"),
         (GestureAction.closeWindow, "⌘W"),
+        (GestureAction.hideApp, "⌘H"),
         (GestureAction.openSettings, "⌘,"),
         (GestureAction.newWindow, "⌘N"),
         (GestureAction.save, "⌘S"),

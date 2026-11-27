@@ -16,6 +16,7 @@ enum Fixtures {
         "up_left", "up_right", "down_right", "up_down",
         "right_wobbly", "diagonal_dominant", "diagonal_ambiguous",
         "diagonal_ambiguous_vertical", "jitter", "right_pause_right", "right_hook",
+        "left_right", "left_short_return",
     ]
 
     static func directory() throws -> URL {
