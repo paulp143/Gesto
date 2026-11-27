@@ -57,12 +57,14 @@ struct VSCodeProfileTests {
         let expectedProfile = try Self.expectedBindings()
         let expected = ActionBindings(.globalDefaults).overlaid(with: expectedProfile)
         #expect(bindings == expected)
-        #expect(bindings.actions.count == ActionBindings(.globalDefaults).actions.count + 4)
+        #expect(bindings.actions.count == ActionBindings(.globalDefaults).actions.count + 3)
         #expect(bindings.action(for: Gesture(.left)) == expectedProfile.action(for: Gesture(.left)))
         #expect(bindings.action(for: Gesture(.right)) == expectedProfile.action(for: Gesture(.right)))
         #expect(bindings.action(for: Gesture(.up, .left)) == .builtIn(.undo))
         #expect(bindings.action(for: Gesture(.up, .right)) == .builtIn(.redo))
-        #expect(bindings.action(for: Gesture(.down, .right)) == .builtIn(.closeWindow))
+        #expect(bindings.action(for: Gesture(.down, .right)) == .builtIn(.hideApp))
+        // ←→ is "Close Tab" in the profile and overrides the global close tab gesture.
+        #expect(bindings.action(for: Gesture(.left, .right)) == expectedProfile.action(for: Gesture(.left, .right)))
         #expect(bindings.action(for: Gesture(.up, .down)) == .builtIn(.openSettings))
         #expect(bindings.action(for: Gesture(.down)) == .builtIn(.openAppMenu))
     }

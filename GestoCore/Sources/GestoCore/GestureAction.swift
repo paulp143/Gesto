@@ -7,7 +7,13 @@ public enum GestureAction: String, Sendable, Codable, CaseIterable {
     case forward
     case undo
     case redo
+    /// Closes the active tab with ⌘W; apps without tabs close the window. Default ←→.
+    case closeTab
+    /// ⌘W like `closeTab`. No default gesture since ←→ closes tabs and ↓→ hides the app; still
+    /// bindable and decodable, so stored settings keep working.
     case closeWindow
+    /// Hides the frontmost app with ⌘H (macOS "Hide <App>"). Default ↓→.
+    case hideApp
     case openSettings
     /// Opens the app menu at the pointer (issue #21). Handled by the input source, never by a performer.
     case openAppMenu

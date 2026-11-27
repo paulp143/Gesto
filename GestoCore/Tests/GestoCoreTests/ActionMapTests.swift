@@ -8,7 +8,8 @@ struct ActionMapTests {
         (Gesture(.right), .forward),
         (Gesture(.up, .left), .undo),
         (Gesture(.up, .right), .redo),
-        (Gesture(.down, .right), .closeWindow),
+        (Gesture(.down, .right), .hideApp),
+        (Gesture(.left, .right), .closeTab),
         (Gesture(.up, .down), .openSettings),
         (Gesture(.down), .openAppMenu),
     ] as [(Gesture, GestureAction)])
@@ -16,8 +17,27 @@ struct ActionMapTests {
         #expect(ActionMap.globalDefaults.action(for: gesture) == expected)
     }
 
-    @Test func defaultsCoverAllActions() {
-        #expect(Set(ActionMap.globalDefaults.bindings.values) == Set(GestureAction.allCases))
+    /// `closeWindow` has no default gesture since ←→ closes tabs and ↓→ hides the app; it stays a
+    /// bindable action so stored settings keep decoding.
+    @Test func defaultsCoverAllActionsExceptCloseWindow() {
+        #expect(
+            Set(ActionMap.globalDefaults.bindings.values)
+                == Set(GestureAction.allCases).subtracting([.closeWindow])
+        )
+    }
+
+    @Test func closeWindowHasNoDefaultGesture() {
+        #expect(!ActionMap.globalDefaults.bindings.values.contains(.closeWindow))
+    }
+
+    @Test func leftRightClosesTabWithoutShadowingNeighbours() {
+        let defaults = ActionMap.globalDefaults
+        #expect(defaults.action(for: Gesture(.left, .right)) == .closeTab)
+        #expect(defaults.action(for: Gesture(.left)) == .back)
+        #expect(defaults.action(for: Gesture(.left, .right, .down)) == .toggleSidebar)
+        #expect(defaults.reference(for: Gesture(.left, .right, .up)) == .activateApp(.finder))
+        #expect(defaults.action(for: Gesture(.right, .left, .up)) == .openHelp)
+        #expect(defaults.action(for: Gesture(.right, .left)) == nil)
     }
 
     @Test func unknownGestureGivesNil() {
@@ -45,7 +65,8 @@ struct ActionMapTests {
 
     @Test func actionRawValuesAreStable() {
         #expect(GestureAction.allCases.map(\.rawValue) == [
-            "back", "forward", "undo", "redo", "closeWindow", "openSettings", "openAppMenu", "quitApp",
+            "back", "forward", "undo", "redo", "closeTab", "closeWindow", "hideApp", "openSettings",
+            "openAppMenu", "quitApp",
             "newWindow", "save", "saveAs", "newFolder", "rename",
             "selectAll", "copy", "paste", "cut", "italic",
             "toggleSidebar", "openHelp", "spotlight", "find", "switchApp",

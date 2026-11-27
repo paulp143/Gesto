@@ -16,7 +16,8 @@ struct GestureOverviewTests {
     @Test("global rows follow the action order")
     func globalRowsFollowActionOrder() {
         let rows = defaultSections[0].rows
-        #expect(rows.map(\.action) == GestureAction.allCases)
+        // Close window has no default gesture, so it has no row.
+        #expect(rows.map(\.action) == GestureAction.allCases.filter { $0 != .closeWindow })
         #expect(rows.count == ActionMap.globalDefaults.bindings.count)
     }
 
