@@ -1,0 +1,137 @@
+import GestoCore
+
+/// How a stroke ended: with a recognized gesture, or as a click, overflow or cancel without one.
+public enum StrokeEnd: Sendable, Equatable {
+    case gesture(Gesture)
+    case withoutGesture
+}
+
+/// Feeds the evdev frames of one mouse into GestoCore's `StrokeTracker` and produces the events
+/// for the virtual twin device.
+///
+/// Motion, wheels and all other buttons are always forwarded, so the cursor keeps moving while a
+/// gesture is drawn (as on macOS). Only the right button is held back while the tracker swallows
+/// it; a plain click is replayed when the button is released. evdev reports raw counts, so
+/// coordinates here are relative to the stroke's down point, not screen points.
+public struct GestureFrameEngine: Sendable {
+    /// Plain right click replayed after a stroke that never left the click radius.
+    public static let replayFrames: [InputEvent] = [
+        InputEvent(type: EventType.key, code: EventCode.btnRight, value: 1),
+        .synReport(),
+        InputEvent(type: EventType.key, code: EventCode.btnRight, value: 0),
+        .synReport(),
+    ]
+
+    private var tracker: StrokeTracker
+    /// Position relative to the down point, in raw counts. Reset on every right down.
+    private var x: Double = 0
+    private var y: Double = 0
+    private var isRightHeld = false
+    /// `true` from a swallowed right down until its up: BTN_RIGHT events must not reach the twin.
+    private var dropsRightButton = false
+
+    public init(tracker: StrokeTracker = StrokeTracker()) {
+        self.tracker = tracker
+    }
+
+    public var isStrokeActive: Bool { tracker.isStrokeActive }
+
+    /// `frame` ends with SYN_REPORT. Appends forwarded and replayed events to `output`; never clears it.
+    public mutating func process(_ frame: [InputEvent], into output: inout [InputEvent]) -> StrokeEnd? {
+        guard let last = frame.last else { return nil }
+        let timestamp = last.timestamp
+        var pendingX = 0.0
+        var pendingY = 0.0
+        var dropRightInFrame = false
+        var replay = false
+        var end: StrokeEnd?
+
+        // Pass 1: decide what the tracker does with this frame.
+        for event in frame {
+            switch (event.type, event.code) {
+            case (EventType.rel, EventCode.relX):
+                pendingX += Double(event.value)
+            case (EventType.rel, EventCode.relY):
+                pendingY += Double(event.value)
+            case (EventType.key, EventCode.btnRight):
+                flush(&pendingX, &pendingY, timestamp)
+                switch event.value {
+                case 1:
+                    // Motion earlier in the frame happened before the press and is no part of the stroke.
+                    pendingX = 0
+                    pendingY = 0
+                    x = 0
+                    y = 0
+                    isRightHeld = true
+                    if case .suppress = tracker.handle(Self.pointer(.down, x, y, timestamp)) {
+                        dropsRightButton = true
+                        dropRightInFrame = true
+                    }
+                case 0:
+                    isRightHeld = false
+                    switch tracker.handle(Self.pointer(.up, x, y, timestamp)) {
+                    case .replayClick:
+                        replay = true
+                        end = .withoutGesture
+                    case .deliver(let gesture):
+                        end = .gesture(gesture)
+                    case .suppress:
+                        end = .withoutGesture
+                    case .passThrough:
+                        break
+                    }
+                    if dropsRightButton {
+                        dropRightInFrame = true
+                        dropsRightButton = false
+                    }
+                default:
+                    // Autorepeat (value 2) never reaches the tracker.
+                    if dropsRightButton { dropRightInFrame = true }
+                }
+            default:
+                break
+            }
+        }
+        flush(&pendingX, &pendingY, timestamp)
+
+        // Pass 2: copy everything except the held-back right button and its scan code.
+        let endsWithSync = last.type == EventType.syn && last.code == EventCode.synReport
+        var copied = 0
+        for event in frame {
+            if event.type == EventType.syn, event.code == EventCode.synReport { continue }
+            if dropRightInFrame {
+                if event.type == EventType.key, event.code == EventCode.btnRight { continue }
+                if event.type == EventType.msc, event.code == EventCode.mscScan { continue }
+            }
+            output.append(event)
+            copied += 1
+        }
+        if copied > 0, endsWithSync { output.append(last) }
+        if replay { output.append(contentsOf: Self.replayFrames) }
+        return end
+    }
+
+    /// Device lost or SYN_DROPPED. Returns `true` if a stroke was active.
+    public mutating func cancelStroke() -> Bool {
+        let wasActive = tracker.isStrokeActive
+        tracker.cancel()
+        dropsRightButton = false
+        isRightHeld = false
+        return wasActive
+    }
+
+    /// Applies the motion collected so far to the position and feeds it to the tracker as a drag.
+    /// The decision is ignored: motion is always forwarded.
+    private mutating func flush(_ pendingX: inout Double, _ pendingY: inout Double, _ timestamp: Double) {
+        guard isRightHeld, pendingX != 0 || pendingY != 0 else { return }
+        x += pendingX
+        y += pendingY
+        pendingX = 0
+        pendingY = 0
+        _ = tracker.handle(Self.pointer(.dragged, x, y, timestamp))
+    }
+
+    private static func pointer(_ phase: PointerEvent.Phase, _ x: Double, _ y: Double, _ timestamp: Double) -> PointerEvent {
+        PointerEvent(phase, button: .secondary, at: GesturePoint(x: x, y: y, timestamp: timestamp))
+    }
+}
