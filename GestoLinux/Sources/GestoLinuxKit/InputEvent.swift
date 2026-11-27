@@ -44,6 +44,8 @@ public enum EventCode {
     public static let relWheel: UInt16 = 8
     public static let relWheelHiRes: UInt16 = 11
     public static let relHWheelHiRes: UInt16 = 12
+    /// Keys no mouse has; any of them marks a device as a keyboard (KEY_Q, KEY_ENTER, KEY_A, KEY_SPACE, KEY_Z).
+    public static let typingKeys: [UInt16] = [16, 28, 30, 57, 44]
     public static let btnLeft: UInt16 = 0x110
     public static let btnRight: UInt16 = 0x111
     public static let btnMiddle: UInt16 = 0x112

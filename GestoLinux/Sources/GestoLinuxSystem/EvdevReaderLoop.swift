@@ -127,6 +127,10 @@ struct EvdevReaderLoop {
         guard let source = EvdevDevice.open(path: path) else { return }
         // Capability ioctls only; nothing is read from devices that are not mice (keyboards in particular).
         guard let capabilities = source.capabilities(), capabilities.role == .mouse else {
+            if let capabilities = source.capabilities(), capabilities.role == .other,
+               capabilities.hasPointerMotion, capabilities.hasKeyboardKeys {
+                configuration.log("skipping \(capabilities.name) (\(path)): it has keyboard keys, so it is never grabbed")
+            }
             source.close()
             return
         }
