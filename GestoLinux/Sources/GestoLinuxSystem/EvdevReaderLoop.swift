@@ -236,7 +236,8 @@ struct EvdevReaderLoop {
         output.removeAll { !device.spec.forwards($0) }
         guard let last = output.last else { return }
         if twin.write(output) {
-            if device.usesMonotonicClock {
+            // Timestamp 0 means "no kernel time" (synthetic events); it would poison the histogram.
+            if device.usesMonotonicClock, last.timestamp > 0 {
                 histogram.record(microseconds: MonotonicClock.nowMicroseconds() - Int(last.timestamp * 1_000_000))
             }
         } else {

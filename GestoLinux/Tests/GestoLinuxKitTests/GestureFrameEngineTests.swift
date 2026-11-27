@@ -75,7 +75,7 @@ struct GestureFrameEngineTests {
             Self.frame([Self.button(EventCode.btnRight, 1)]),
             Self.frame([Self.button(EventCode.btnRight, 0)]),
         ])
-        #expect(result.output == GestureFrameEngine.replayFrames)
+        #expect(result.output == GestureFrameEngine.replayFrames())
         #expect(result.end == .withoutGesture)
         #expect(!engine.isStrokeActive)
     }
@@ -87,7 +87,7 @@ struct GestureFrameEngineTests {
             Self.frame(Self.rel(10, 0)),
             Self.frame([Self.button(EventCode.btnRight, 0)]),
         ])
-        #expect(result.output == Self.frame(Self.rel(10, 0)) + GestureFrameEngine.replayFrames)
+        #expect(result.output == Self.frame(Self.rel(10, 0)) + GestureFrameEngine.replayFrames())
         #expect(result.end == .withoutGesture)
     }
 
@@ -156,7 +156,7 @@ struct GestureFrameEngineTests {
             Self.frame([Self.button(EventCode.btnRight, 0)]),
         ])
         #expect(result.end == .withoutGesture)
-        #expect(result.output.suffix(4) == GestureFrameEngine.replayFrames[...])
+        #expect(result.output.suffix(4) == GestureFrameEngine.replayFrames()[...])
     }
 
     @Test func cancelStrokeForwardsTheLaterPhysicalUp() {
@@ -180,6 +180,16 @@ struct GestureFrameEngineTests {
         #expect(output == Self.frame(Self.rel(1, 0)) + Self.frame(Self.rel(2, 0)))
     }
 
+    @Test func replayedClickCarriesTheTimestampOfTheReleaseFrame() {
+        var engine = Self.engine()
+        var output: [InputEvent] = []
+        _ = engine.process([Self.button(EventCode.btnRight, 1), .synReport(seconds: 100, microseconds: 5)], into: &output)
+        let end = engine.process([Self.button(EventCode.btnRight, 0), .synReport(seconds: 100, microseconds: 250)], into: &output)
+        #expect(end == .withoutGesture)
+        #expect(output == GestureFrameEngine.replayFrames(seconds: 100, microseconds: 250))
+        #expect(output.allSatisfy { $0.seconds == 100 && $0.microseconds == 250 })
+    }
+
     @Test func segmentLengthEightyCountsReplaysAtSixtyAndDeliversAtOneTwenty() {
         var shortEngine = Self.engine(segment: 80)
         let shortResult = Self.run(&shortEngine, [
@@ -188,7 +198,7 @@ struct GestureFrameEngineTests {
             Self.frame([Self.button(EventCode.btnRight, 0)]),
         ])
         #expect(shortResult.end == .withoutGesture)
-        #expect(shortResult.output.suffix(4) == GestureFrameEngine.replayFrames[...])
+        #expect(shortResult.output.suffix(4) == GestureFrameEngine.replayFrames()[...])
 
         var longEngine = Self.engine(segment: 80)
         let longResult = Self.run(&longEngine, [
