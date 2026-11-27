@@ -90,6 +90,12 @@ let specs: [FixtureSpec] = [
     FixtureSpec(name: "left_right", waypoints: [(300, 200), (150, 200), (300, 200)], stepsPerLeg: 30, noise: 1.5, seed: 16, expected: ["left", "right"], expectedAction: "closeTab"),
     // The return leg stays under the 20 px direction threshold, so the stroke is still a plain left.
     FixtureSpec(name: "left_short_return", waypoints: [(300, 100), (150, 100), (165, 100)], stepsPerLeg: 30, noise: 1.0, seed: 17, expected: ["left"], expectedAction: "back"),
+    // Documented side effects, not bugs (README: "Side effects of ←→ and →←"): a return of 45 px is past the
+    // 20 px threshold plus the lag of the last anchor (up to about 25 px), so a Back stroke with a
+    // recoil becomes ←→. Returns between 20 and about 45 px depend on where the last anchor fell. An aborted ←→↑ (last leg 8 px) is ←→ too.
+    FixtureSpec(name: "left_overshoot_return", waypoints: [(300, 100), (150, 100), (195, 100)], stepsPerLeg: 30, noise: 1.0, seed: 18, expected: ["left", "right"], expectedAction: "closeTab"),
+    FixtureSpec(name: "left_right_short_up", waypoints: [(300, 200), (150, 200), (300, 200), (300, 192)], stepsPerLeg: 30, noise: 1.0, seed: 19, expected: ["left", "right"], expectedAction: "closeTab"),
+    FixtureSpec(name: "right_left", waypoints: [(150, 200), (300, 200), (150, 200)], stepsPerLeg: 30, noise: 1.5, seed: 20, expected: ["right", "left"], expectedAction: "reopenTab"),
 ]
 
 guard CommandLine.arguments.count == 2 else {

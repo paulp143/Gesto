@@ -66,7 +66,7 @@ struct ShippedProfileConsistencyTests {
         let bindings = try Self.shippedBindings(for: VSCodeProfileTests.bundleIdentifier)
         let rows = try Self.checkReadmeTable(section, against: bindings)
         #expect(rows == bindings.actions.count, "README lists \(rows) rows for \(bindings.actions.count) bindings")
-        #expect(rows == 7)
+        #expect(rows == 6)
     }
 
     @Test func readmeKeybindingsSnippetCoversTheCustomChords() throws {
@@ -119,7 +119,7 @@ struct ShippedProfileConsistencyTests {
         let profile = try #require(ShippedProfilesTests.loadCatalog().profile(forBundleIdentifier: BraveProfileTests.bundleIdentifier))
         let rows = try Self.checkReadmeTable(section, against: profile.bindings)
         #expect(rows == profile.bindings.actions.count, "README lists \(rows) rows for \(profile.bindings.actions.count) bindings")
-        #expect(rows == 6)
+        #expect(rows == 5)
         #expect(profile.templates.actions.count == 3)
         for action in profile.templates.actions.values {
             if case .custom(let custom) = action {

@@ -91,6 +91,6 @@ struct VSCodeProfileBehaviorTests {
 
     @Test func hudTitlesAreTheProfileTitles() throws {
         let titles = try VSCodeProfileTests.expectedBindings().actions.values.map(ActionPresentation.title(for:))
-        #expect(Set(titles) == ["Go Back", "Go Forward", "Reload Window", "Close Tab", "Run in Terminal", "Duplicate Workspace", "New File"])
+        #expect(Set(titles) == ["Go Back", "Go Forward", "Reload Window", "Run in Terminal", "Duplicate Workspace", "New File"])
     }
 }

@@ -10,6 +10,7 @@ struct ActionMapTests {
         (Gesture(.up, .right), .redo),
         (Gesture(.down, .right), .hideApp),
         (Gesture(.left, .right), .closeTab),
+        (Gesture(.right, .left), .reopenTab),
         (Gesture(.up, .down), .openSettings),
         (Gesture(.down), .openAppMenu),
     ] as [(Gesture, GestureAction)])
@@ -37,7 +38,7 @@ struct ActionMapTests {
         #expect(defaults.action(for: Gesture(.left, .right, .down)) == .toggleSidebar)
         #expect(defaults.reference(for: Gesture(.left, .right, .up)) == .activateApp(.finder))
         #expect(defaults.action(for: Gesture(.right, .left, .up)) == .openHelp)
-        #expect(defaults.action(for: Gesture(.right, .left)) == nil)
+        #expect(defaults.action(for: Gesture(.right, .left)) == .reopenTab)
     }
 
     @Test func unknownGestureGivesNil() {
@@ -65,7 +66,7 @@ struct ActionMapTests {
 
     @Test func actionRawValuesAreStable() {
         #expect(GestureAction.allCases.map(\.rawValue) == [
-            "back", "forward", "undo", "redo", "closeTab", "closeWindow", "hideApp", "openSettings",
+            "back", "forward", "undo", "redo", "closeTab", "reopenTab", "closeWindow", "hideApp", "openSettings",
             "openAppMenu", "quitApp",
             "newWindow", "save", "saveAs", "newFolder", "rename",
             "selectAll", "copy", "paste", "cut", "italic",
