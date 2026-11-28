@@ -145,6 +145,22 @@ static void place_window(GtkWidget *window, int x, int y) {
     XFlush(display);
 }
 
+/* Gives a hidden window the size of its current content before it is shown. GTK keeps the size from the
+   last layout of a realized toplevel, so content set while hidden would otherwise be clipped. Returns the
+   size in device pixels. */
+static void fit_hidden_window(GtkWidget *window, int *width, int *height) {
+    int scale = gtk_widget_get_scale_factor(window);
+    natural_size(window, width, height);
+    gtk_window_set_default_size(GTK_WINDOW(window), *width / scale, *height / scale);
+}
+
+/* Moves and resizes in one request, so the first visible frame already has the final geometry. */
+static void place_and_size_window(GtkWidget *window, int x, int y, int width, int height) {
+    Display *display = x_display();
+    XMoveResizeWindow(display, x_window(window), x, y, (unsigned int)width, (unsigned int)height);
+    XFlush(display);
+}
+
 static void place_hud(void) {
     int width, height;
     natural_size(hud_window, &width, &height);
@@ -282,12 +298,13 @@ void gesto_help_bar_show(const char *title, const char *const *arrows, const cha
     int pointer_x = 0, pointer_y = 0;
     pointer_position(&pointer_x, &pointer_y);
     GdkRectangle monitor = monitor_at(pointer_x, pointer_y);
-    gtk_widget_set_visible(help_window, TRUE);
     int width, height;
-    natural_size(help_window, &width, &height);
+    gtk_widget_set_visible(help_window, FALSE);
+    fit_hidden_window(help_window, &width, &height);
     int x = monitor.x + (monitor.width - width) / 2;
     int y = monitor.y + monitor.height - height - HELP_BAR_BOTTOM_MARGIN;
-    place_window(help_window, x, y);
+    gtk_widget_set_visible(help_window, TRUE);
+    place_and_size_window(help_window, x, y, width, height);
     clear_input_region(help_window);
     help_timer = g_timeout_add_seconds(seconds, help_bar_expired, NULL);
 }
