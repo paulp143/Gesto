@@ -78,7 +78,7 @@ let specs: [FixtureSpec] = [
     FixtureSpec(name: "down", waypoints: [(200, 100), (200, 300)], stepsPerLeg: 40, noise: 1.5, seed: 4, expected: ["down"], expectedAction: "openAppMenu"),
     FixtureSpec(name: "up_left", waypoints: [(300, 300), (300, 150), (150, 150)], stepsPerLeg: 30, noise: 1.5, seed: 5, expected: ["up", "left"], expectedAction: "undo"),
     FixtureSpec(name: "up_right", waypoints: [(150, 300), (150, 150), (300, 150)], stepsPerLeg: 30, noise: 1.5, seed: 6, expected: ["up", "right"], expectedAction: "redo"),
-    FixtureSpec(name: "down_right", waypoints: [(150, 150), (150, 300), (300, 300)], stepsPerLeg: 30, noise: 1.5, seed: 7, expected: ["down", "right"], expectedAction: "closeWindow"),
+    FixtureSpec(name: "down_right", waypoints: [(150, 150), (150, 300), (300, 300)], stepsPerLeg: 30, noise: 1.5, seed: 7, expected: ["down", "right"], expectedAction: "hideApp"),
     FixtureSpec(name: "up_down", waypoints: [(200, 300), (200, 150), (200, 300)], stepsPerLeg: 30, noise: 1.5, seed: 8, expected: ["up", "down"], expectedAction: "openSettings"),
     FixtureSpec(name: "right_wobbly", waypoints: [(100, 100), (120, 106), (140, 100), (160, 94), (180, 100), (200, 106), (220, 100), (240, 94), (260, 100), (280, 106), (300, 100)], stepsPerLeg: 4, noise: 1.0, seed: 9, expected: ["right"], expectedAction: "forward"),
     FixtureSpec(name: "diagonal_dominant", waypoints: [(100, 100), (220, 160)], stepsPerLeg: 30, noise: 1.0, seed: 10, expected: ["right"], expectedAction: "forward"),
@@ -87,6 +87,15 @@ let specs: [FixtureSpec] = [
     FixtureSpec(name: "jitter", waypoints: [(200, 200), (206, 203), (198, 205), (203, 197), (200, 200)], stepsPerLeg: 6, noise: 1.0, seed: 12, expected: [], expectedAction: nil),
     FixtureSpec(name: "right_pause_right", waypoints: [(100, 100), (200, 100), (200, 100), (320, 100)], stepsPerLeg: 20, noise: 1.0, seed: 13, expected: ["right"], expectedAction: "forward"),
     FixtureSpec(name: "right_hook", waypoints: [(100, 100), (250, 100), (250, 108)], stepsPerLeg: 30, noise: 1.0, seed: 14, expected: ["right"], expectedAction: "forward"),
+    FixtureSpec(name: "left_right", waypoints: [(300, 200), (150, 200), (300, 200)], stepsPerLeg: 30, noise: 1.5, seed: 16, expected: ["left", "right"], expectedAction: "closeTab"),
+    // The return leg stays under the 20 px direction threshold, so the stroke is still a plain left.
+    FixtureSpec(name: "left_short_return", waypoints: [(300, 100), (150, 100), (165, 100)], stepsPerLeg: 30, noise: 1.0, seed: 17, expected: ["left"], expectedAction: "back"),
+    // Documented side effects, not bugs (README: "Side effects of ←→ and →←"): a return of 45 px is past the
+    // 20 px threshold plus the lag of the last anchor (up to about 25 px), so a Back stroke with a
+    // recoil becomes ←→. Returns between 20 and about 45 px depend on where the last anchor fell. An aborted ←→↑ (last leg 8 px) is ←→ too.
+    FixtureSpec(name: "left_overshoot_return", waypoints: [(300, 100), (150, 100), (195, 100)], stepsPerLeg: 30, noise: 1.0, seed: 18, expected: ["left", "right"], expectedAction: "closeTab"),
+    FixtureSpec(name: "left_right_short_up", waypoints: [(300, 200), (150, 200), (300, 200), (300, 192)], stepsPerLeg: 30, noise: 1.0, seed: 19, expected: ["left", "right"], expectedAction: "closeTab"),
+    FixtureSpec(name: "right_left", waypoints: [(150, 200), (300, 200), (150, 200)], stepsPerLeg: 30, noise: 1.5, seed: 20, expected: ["right", "left"], expectedAction: "reopenTab"),
 ]
 
 guard CommandLine.arguments.count == 2 else {

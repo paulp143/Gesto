@@ -286,7 +286,7 @@
         R: 'Forward',
         UL: 'Undo',
         UR: 'Redo',
-        DR: 'Close window',
+        DR: 'Hide app',
         UD: 'Open Gesto settings',
         D: 'Open the app menu',
         UDUL: 'Quit the app (confirm with ↑ ↓ ↑ →)'
