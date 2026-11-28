@@ -50,7 +50,9 @@ public final class SpikeApp {
         let source = LinuxGestureInputSource(
             configuration: RecognizerConfiguration(minimumSegmentLength: options.segmentLength),
             grabsDevices: options.grabsDevices,
+            reportsProgress: false,
             log: log,
+            onStrokeProgress: { _ in },
             onStrokeEnd: { end in
                 switch end {
                 case .gesture(let gesture):
