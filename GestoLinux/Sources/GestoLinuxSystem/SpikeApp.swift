@@ -30,13 +30,19 @@ public final class SpikeApp {
         }
         log("Release all mouse buttons. Press Ctrl+C to stop.")
 
-        let permission = LinuxInputPermission(probe: .system, printAdvice: { log($0) })
+        let permission = LinuxInputPermission(
+            probe: .system,
+            observe: { _ in },
+            stopObserving: {},
+            showAdvice: { log($0.explanation) },
+            openSettings: {}
+        )
         let keyboard: UInputKeyboard
         do {
             keyboard = try UInputKeyboard()
         } catch {
             log("cannot create the virtual keyboard: \(error)")
-            log(LinuxInputPermission.advice)
+            log(LinuxAccessState(SystemAccess.facts()).explanation)
             exit(1)
         }
 

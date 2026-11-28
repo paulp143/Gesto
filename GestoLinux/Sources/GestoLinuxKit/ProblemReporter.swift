@@ -1,7 +1,7 @@
 /// Problems the user must see (issue #168). Titles and bodies are German UI text.
 public enum LinuxProblem: Hashable, Sendable {
-    /// Gesto cannot read mice or write `/dev/uinput`.
-    case inputAccessMissing
+    /// Gesto cannot read mice or write `/dev/uinput`; the state says why.
+    case inputAccessMissing(LinuxAccessState)
     /// The virtual keyboard could not be created.
     case keyboardUnavailable
     /// A shortcut could not be written to the virtual keyboard.
@@ -20,8 +20,8 @@ public enum LinuxProblem: Hashable, Sendable {
 
     public var body: String {
         switch self {
-        case .inputAccessMissing:
-            "Richte den Zugriff mit setup-permissions.sh ein (Gesto-Einstellungen, Allgemein)."
+        case .inputAccessMissing(let state):
+            state.explanation
         case .keyboardUnavailable:
             "Die virtuelle Tastatur fehlt. Prüfe den Zugriff in den Gesto-Einstellungen."
         case .keyboardWriteFailed:

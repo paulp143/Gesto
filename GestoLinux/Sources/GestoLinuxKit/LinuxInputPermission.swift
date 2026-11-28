@@ -1,55 +1,59 @@
 import GestoCore
 
 /// Linux has no permission prompt. Access means: `/dev/uinput` is writable and at least one
-/// `/dev/input/event*` node is readable.
+/// `/dev/input/event*` node is readable. The one-time setup is a udev rule (issue #171); changes are
+/// observed through events (inotify in the platform layer), never polled.
 @MainActor
 public final class LinuxInputPermission: GestureInputPermission {
-    /// The two system checks, injected so tests need no real devices.
+    /// The system check, injected so tests need no real devices. Runs on the main actor, only on events.
     public struct Probe: Sendable {
-        public var canWriteUInput: @Sendable () -> Bool
-        public var canReadAnyEventDevice: @Sendable () -> Bool
+        public var facts: @MainActor @Sendable () -> LinuxAccessFacts
 
-        public init(
-            canWriteUInput: @escaping @Sendable () -> Bool,
-            canReadAnyEventDevice: @escaping @Sendable () -> Bool
-        ) {
-            self.canWriteUInput = canWriteUInput
-            self.canReadAnyEventDevice = canReadAnyEventDevice
+        public init(facts: @escaping @MainActor @Sendable () -> LinuxAccessFacts) {
+            self.facts = facts
         }
     }
 
-    /// Printed when access is missing.
-    public static let advice = """
-    Gesto needs read access to /dev/input/event* and write access to /dev/uinput.
-    For the spike, run it with sudo. A permanent setup (udev rule plus the "input" group) is issue #171.
-    Warning: members of the "input" group can read every keyboard, which is keylogger-level access.
-    """
-
     private let probe: Probe
-    private let printAdvice: @MainActor (String) -> Void
+    private let observe: @MainActor (@escaping @MainActor () -> Void) -> Void
+    private let stopObservingChanges: @MainActor () -> Void
+    private let showAdvice: @MainActor (LinuxAccessState) -> Void
+    private let openSettingsAction: @MainActor () -> Void
     public private(set) var hasRequestedGrant = false
 
-    public init(probe: Probe, printAdvice: @escaping @MainActor (String) -> Void) {
+    public init(
+        probe: Probe,
+        observe: @escaping @MainActor (@escaping @MainActor () -> Void) -> Void,
+        stopObserving: @escaping @MainActor () -> Void,
+        showAdvice: @escaping @MainActor (LinuxAccessState) -> Void,
+        openSettings: @escaping @MainActor () -> Void
+    ) {
         self.probe = probe
-        self.printAdvice = printAdvice
+        self.observe = observe
+        self.stopObservingChanges = stopObserving
+        self.showAdvice = showAdvice
+        self.openSettingsAction = openSettings
     }
 
-    public var isGranted: Bool {
-        probe.canWriteUInput() && probe.canReadAnyEventDevice()
-    }
+    public var state: LinuxAccessState { LinuxAccessState(probe.facts()) }
+
+    public var isGranted: Bool { state == .granted }
 
     public func requestGrant() {
         hasRequestedGrant = true
-        printAdvice(Self.advice)
+        showAdvice(state)
     }
 
     public func openSettings() {
         hasRequestedGrant = true
-        printAdvice(Self.advice)
+        openSettingsAction()
     }
 
-    /// Linux sends no change events; the spike is restarted after the rights are fixed.
-    public func startObserving(_ onChange: @escaping @MainActor () -> Void) {}
+    public func startObserving(_ onChange: @escaping @MainActor () -> Void) {
+        observe(onChange)
+    }
 
-    public func stopObserving() {}
+    public func stopObserving() {
+        stopObservingChanges()
+    }
 }

@@ -4,14 +4,25 @@ import Glibc
 import GestoLinuxKit
 
 public extension LinuxInputPermission.Probe {
-    /// access(2) on `/dev/uinput` (write) and on any `/dev/input/event*` node (read).
-    static let system = LinuxInputPermission.Probe(
-        canWriteUInput: { access("/dev/uinput", W_OK) == 0 },
-        canReadAnyEventDevice: {
-            guard let names = try? FileManager.default.contentsOfDirectory(atPath: "/dev/input") else { return false }
-            return names.contains { EventNodeName.isEventNode($0) && access("/dev/input/\($0)", R_OK) == 0 }
-        }
-    )
+    /// access(2) on `/dev/uinput`, the Gesto udev rule and any `/dev/input/event*` node (read).
+    static let system = LinuxInputPermission.Probe(facts: { SystemAccess.facts() })
+}
+
+/// The access checks behind `LinuxInputPermission.Probe.system`; also used by the settings window.
+public enum SystemAccess {
+    public static func facts() -> LinuxAccessFacts {
+        LinuxAccessFacts(
+            uinputExists: access("/dev/uinput", F_OK) == 0,
+            uinputWritable: access("/dev/uinput", W_OK) == 0,
+            ruleInstalled: access(LinuxAccessSetup.rulePath, F_OK) == 0,
+            anyEventNodeReadable: anyEventNodeReadable()
+        )
+    }
+
+    private static func anyEventNodeReadable() -> Bool {
+        guard let names = try? FileManager.default.contentsOfDirectory(atPath: "/dev/input") else { return false }
+        return names.contains { EventNodeName.isEventNode($0) && access("/dev/input/\($0)", R_OK) == 0 }
+    }
 }
 
 enum MonotonicClock {
