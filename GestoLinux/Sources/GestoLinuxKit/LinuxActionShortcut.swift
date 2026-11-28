@@ -40,3 +40,41 @@ public enum LinuxActionShortcut {
         KeyCombination(key: key, modifiers: extra.union(.control))!
     }
 }
+
+/// evdev key per system function (issue #168). The `switch` has no `default`, so a new
+/// `SystemFunction` fails to compile until it is mapped here.
+public enum LinuxSystemFunctionKey {
+    public static func code(for function: SystemFunction) -> UInt16? {
+        switch function {
+        case .volumeUp: LinuxKeyCode.volumeUp
+        case .volumeDown: LinuxKeyCode.volumeDown
+        case .toggleMute: LinuxKeyCode.mute
+        case .playPause: LinuxKeyCode.playPause
+        case .brightnessUp: LinuxKeyCode.brightnessUp
+        case .brightnessDown: LinuxKeyCode.brightnessDown
+        // Linux desktops have no common key for an overview of all windows.
+        case .missionControl: nil
+        }
+    }
+}
+
+/// Global defaults on Linux (issue #170): `ActionMap.globalDefaults` without the actions Linux cannot
+/// perform, so the help bar and the HUD never offer a gesture that does nothing.
+public enum LinuxActionMap {
+    public static let defaults = ActionMap(
+        ActionMap.globalDefaults.bindings.filter { isPerformable(.builtIn($0.value)) },
+        systemBindings: ActionMap.globalDefaults.systemBindings.filter { isPerformable(.system($0.value)) },
+        appBindings: [:]
+    )
+
+    /// `true` if Linux can perform `action`: a shortcut, a system key, or handled by Gesto itself.
+    public static func isPerformable(_ action: BoundAction) -> Bool {
+        switch action {
+        case .builtIn(.openGestoSettings): true
+        case .builtIn(let builtIn): LinuxActionShortcut.keys(for: builtIn) != nil
+        case .system(let function): LinuxSystemFunctionKey.code(for: function) != nil
+        case .custom(let custom): LinuxKeyStroke(custom.keys) != nil
+        case .activateApp: false
+        }
+    }
+}
