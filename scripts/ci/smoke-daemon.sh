@@ -1,6 +1,6 @@
 #!/bin/bash
 # Smoke test of the Linux daemon (issue #172): starts `gesto --no-agent` without input rights, checks that
-# it reports the missing permission, refuses a second instance, reacts to the settings file and ends
+# it reports the missing permission, reacts to the settings file, refuses a second instance and ends
 # cleanly on SIGTERM. No devices are needed, so it runs in Docker and CI.
 # Usage: smoke-daemon.sh <path-to-gesto>
 set -euo pipefail
@@ -40,6 +40,12 @@ unset DISPLAY WAYLAND_DISPLAY XDG_SESSION_TYPE
 pid=$!
 wait_for_log "status: permissionMissing"
 kill -0 "$pid" 2>/dev/null || fail "the daemon exited although it should wait for rights"
+
+# A change of settings.json (replaced by rename, like the settings window does) pauses the gestures.
+[ -d "$XDG_CONFIG_HOME/gesto" ] || fail "the daemon did not create $XDG_CONFIG_HOME/gesto"
+printf '{"gesturesEnabled": false}' > "$XDG_CONFIG_HOME/gesto/settings.json.tmp" || fail "cannot write the settings file"
+mv "$XDG_CONFIG_HOME/gesto/settings.json.tmp" "$XDG_CONFIG_HOME/gesto/settings.json" || fail "cannot replace the settings file"
+wait_for_log "status: paused"
 
 second_status=0
 "$gesto" --no-agent 2>"$work/second.log" || second_status=$?

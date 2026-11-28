@@ -23,6 +23,14 @@ struct LinuxSettingsFileTests {
         #expect(names == ["settings.json", "settings.lock"])
     }
 
+    @Test func saveCreatesMissingParentDirectories() throws {
+        let directory = try Self.temporaryDirectory()
+        defer { try? FileManager.default.removeItem(atPath: directory) }
+        let file = LinuxSettingsFile(directory: directory + "/config/gesto")
+        #expect(file.save(Data("{}".utf8)))
+        #expect(file.load() == Data("{}".utf8))
+    }
+
     @Test func fileModeIs0600() throws {
         let directory = try Self.temporaryDirectory()
         defer { try? FileManager.default.removeItem(atPath: directory) }

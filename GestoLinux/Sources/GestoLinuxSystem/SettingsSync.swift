@@ -25,7 +25,7 @@ public final class SettingsSync {
     /// Creates the directory if needed and starts watching it. Idempotent.
     public func start() {
         guard inotify == nil else { return }
-        if mkdir(file.directory, 0o700) != 0, errno != EEXIST {
+        guard LinuxSettingsFile.ensureDirectory(file.directory) else {
             log("cannot create \(file.directory); settings changes from the settings window are not seen")
             return
         }
