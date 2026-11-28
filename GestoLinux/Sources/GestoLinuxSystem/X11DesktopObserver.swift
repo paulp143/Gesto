@@ -23,7 +23,7 @@ public final class X11DesktopObserver: ActiveAppSource {
     private var root: xcb_window_t = 0
     private var activeWindowAtom: xcb_atom_t = 0
     private var rulesNamesAtom: xcb_atom_t = 0
-    private var source: (any DispatchSourceRead)?
+    private var source: MainQueueReadSource?
     private var onChange: (@MainActor (String?) -> Void)?
 
     public init(log: @escaping @Sendable (String) -> Void) {
@@ -65,12 +65,9 @@ public final class X11DesktopObserver: ActiveAppSource {
         if dumpsWMClass { log("active app: \(currentAppIdentifier ?? "none")") }
         onChange(currentAppIdentifier)
 
-        let source = DispatchSource.makeReadSource(fileDescriptor: xcb_get_file_descriptor(connection), queue: .main)
-        source.setEventHandler { [weak self] in
-            Task { @MainActor in self?.drain() }
+        source = MainQueueReadSource(fileDescriptor: xcb_get_file_descriptor(connection)) { [weak self] in
+            self?.drain()
         }
-        source.resume()
-        self.source = source
         // Replies above may have queued events without making the descriptor readable again.
         drain()
         return true
