@@ -1,18 +1,22 @@
-/// Command-line options of `gesto-linux-spike`.
-public struct SpikeOptions: Equatable, Sendable {
+/// Command-line options of the `gesto` daemon (formerly `gesto-linux-spike`).
+public struct DaemonOptions: Equatable, Sendable {
     /// `false` with `--no-grab`: read only, leave the real mouse untouched (the context menu then
     /// appears while drawing, which is expected in that mode).
     public var grabsDevices = true
     /// Minimum segment length in raw evdev counts (`--segment-length`).
     public var segmentLength: Double = 80
     /// Dead-man timer in seconds (`--timeout`); the kernel ends the process afterwards and releases
-    /// every grab. `0` switches it off.
-    public var timeoutSeconds: UInt32 = 120
+    /// every grab. `0` switches it off, which is the default for the daemon (the spike used 120 s).
+    public var timeoutSeconds: UInt32 = 0
+    /// `--print-active-app`: logs the WM_CLASS of every activated window (X11), for writing profiles.
+    public var printsActiveApp = false
+    /// `false` with `--no-agent`: run without the tray, HUD and help bar process.
+    public var startsAgent = true
 
     public init() {}
 
     /// `arguments` without `argv[0]`.
-    public init(arguments: [String]) throws(SpikeOptionsError) {
+    public init(arguments: [String]) throws(DaemonOptionsError) {
         var index = 0
         while index < arguments.count {
             let argument = arguments[index]
@@ -21,6 +25,10 @@ public struct SpikeOptions: Equatable, Sendable {
                 throw .helpRequested
             case "--no-grab":
                 grabsDevices = false
+            case "--print-active-app":
+                printsActiveApp = true
+            case "--no-agent":
+                startsAgent = false
             case "--segment-length", "--timeout":
                 guard index + 1 < arguments.count else { throw .missingValue(argument) }
                 index += 1
@@ -42,19 +50,21 @@ public struct SpikeOptions: Equatable, Sendable {
     }
 
     public static let usage = """
-    Usage: gesto-linux-spike [options]
+    Usage: gesto [options]
 
       --no-grab               Read only; do not grab or mirror the mouse (default: grab)
       --segment-length <n>    Minimum stroke segment in raw counts (default: 80)
-      --timeout <seconds>     Dead-man timer, 0 = off (default: 120)
+      --timeout <seconds>     Dead-man timer, 0 = off (default: 0)
+      --print-active-app      Log the WM_CLASS of every activated window (X11), for profiles
+      --no-agent              Run without tray, HUD and help bar
       -h, --help              Show this help
 
-    Run with sudo. Release all mouse buttons before starting.
+    Release all mouse buttons before starting. Missing rights: see setup-permissions.sh.
     """
 }
 
-/// Errors of `SpikeOptions.init(arguments:)`.
-public enum SpikeOptionsError: Error, Equatable, Sendable {
+/// Errors of `DaemonOptions.init(arguments:)`.
+public enum DaemonOptionsError: Error, Equatable, Sendable {
     case helpRequested
     case unknownArgument(String)
     case missingValue(String)
