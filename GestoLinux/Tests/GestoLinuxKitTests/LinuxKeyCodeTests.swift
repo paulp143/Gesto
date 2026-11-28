@@ -91,4 +91,38 @@ struct LinuxKeyCodeTests {
         #expect(codes == [LinuxKeyCode.leftCtrl, LinuxKeyCode.leftShift, LinuxKeyCode.leftAlt, LinuxKeyCode.leftMeta])
         #expect(LinuxKeyStroke.releaseAllModifiersEvents.last == .synReport())
     }
+    @Test func ctrlZOnGermanSendsKeyY() throws {
+        let stroke = try #require(LinuxKeyStroke(Self.combination("z", .control), layout: .german))
+        #expect(stroke.key == 21)
+        #expect(stroke.modifiers == [LinuxKeyCode.leftCtrl])
+    }
+
+    @Test func ctrlZOnUSSendsKeyZ() throws {
+        let stroke = try #require(LinuxKeyStroke(Self.combination("z", .control), layout: .us))
+        #expect(stroke.key == 44)
+    }
+
+    @Test func rawKeyHasNoModifiers() {
+        let stroke = LinuxKeyStroke(rawKey: LinuxKeyCode.volumeUp)
+        #expect(stroke.modifiers.isEmpty)
+        #expect(stroke.events == [
+            InputEvent(type: EventType.key, code: LinuxKeyCode.volumeUp, value: 1),
+            .synReport(),
+            InputEvent(type: EventType.key, code: LinuxKeyCode.volumeUp, value: 0),
+            .synReport(),
+        ])
+    }
+
+    @Test func mediaCodesMatchKernelHeader() {
+        #expect(LinuxKeyCode.mute == 113)
+        #expect(LinuxKeyCode.volumeDown == 114)
+        #expect(LinuxKeyCode.volumeUp == 115)
+        #expect(LinuxKeyCode.playPause == 164)
+        #expect(LinuxKeyCode.brightnessDown == 224)
+        #expect(LinuxKeyCode.brightnessUp == 225)
+        for code in [LinuxKeyCode.mute, LinuxKeyCode.volumeDown, LinuxKeyCode.volumeUp,
+                     LinuxKeyCode.playPause, LinuxKeyCode.brightnessDown, LinuxKeyCode.brightnessUp] {
+            #expect(LinuxKeyCode.virtualKeyboardKeys.contains(code))
+        }
+    }
 }
