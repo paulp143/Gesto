@@ -41,9 +41,9 @@ public final class SpikeApp {
         }
 
         let performer = LinuxShortcutActionPerformer(
-            send: { stroke in
-                if !keyboard.send(stroke) { log("keyboard write failed; the gesture was lost") }
-            },
+            send: { keyboard.send($0) },
+            openGestoSettings: {},
+            onSendFailure: { log("keyboard write failed; the gesture was lost") },
             log: { log($0) }
         )
         let dispatcher = GestureActionDispatcher(resolver: ActionResolver(map: .globalDefaults), performer: performer)
