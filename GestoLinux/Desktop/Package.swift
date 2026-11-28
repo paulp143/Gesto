@@ -11,6 +11,10 @@ import PackageDescription
 let package = Package(
     name: "GestoLinuxDesktop",
     platforms: [.macOS(.v14)], // must match GestoLinux and GestoCore
+    products: [
+        // Manual check of the overlay's focus behavior (task 5); removed in task 37.
+        .executable(name: "gesto-hud-probe", targets: ["GestoHudProbe"]),
+    ],
     targets: [
         .systemLibrary(name: "CGtk4", pkgConfig: "gtk4-x11", providers: [.apt(["libgtk-4-dev"])]),
         .target(
@@ -18,5 +22,6 @@ let package = Package(
             dependencies: ["CGtk4"],
             linkerSettings: [.linkedLibrary("X11")]
         ),
+        .executableTarget(name: "GestoHudProbe", dependencies: ["CGestoGtk"]),
     ]
 )

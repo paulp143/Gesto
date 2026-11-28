@@ -34,6 +34,19 @@ int gesto_spawn_async(const char *const *argv, gesto_int_cb on_exit, void *ctx, 
 void gesto_main_loop_run(void);
 void gesto_main_loop_quit(void);
 
+/*
+ * Overlay (X11 only): the HUD near the pointer and the help bar at the bottom of the screen. Both windows
+ * are override-redirect, never take the keyboard focus and let clicks pass through.
+ */
+/* 1 if GDK uses the X11 backend (overlay available), else 0. Call once after gesto_init(). */
+int gesto_overlay_init(void);
+void gesto_hud_show(void);
+void gesto_hud_update(const char *arrows, const char *label);
+void gesto_hud_hide(void);
+void gesto_hud_text(const char *text, unsigned milliseconds);
+void gesto_help_bar_show(const char *title, const char *const *arrows, const char *const *labels, int count, unsigned seconds);
+void gesto_help_bar_hide(void);
+
 #endif
 
 #endif
