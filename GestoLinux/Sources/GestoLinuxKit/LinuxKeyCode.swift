@@ -4,11 +4,20 @@ import GestoCore
 ///
 /// Codes are physical key positions. The compositor applies the active layout, so shortcuts
 /// whose letter sits elsewhere on other layouts (Z on QWERTZ) need a layout mapping later.
+/// `LinuxKeyboardLayout` provides that mapping (issue #170); this table is its US part.
 public enum LinuxKeyCode {
     public static let leftCtrl: UInt16 = 29
     public static let leftShift: UInt16 = 42
     public static let leftAlt: UInt16 = 56
     public static let leftMeta: UInt16 = 125
+
+    // Media and brightness keys for system functions (issue #168).
+    public static let mute: UInt16 = 113
+    public static let volumeDown: UInt16 = 114
+    public static let volumeUp: UInt16 = 115
+    public static let playPause: UInt16 = 164
+    public static let brightnessDown: UInt16 = 224
+    public static let brightnessUp: UInt16 = 225
 
     /// KEY_ESC...KEY_MICMUTE. The virtual keyboard enables all of them, because udev tags a
     /// device as a keyboard only if keys 1–31 are present.
@@ -92,11 +101,11 @@ public struct LinuxKeyStroke: Equatable, Sendable {
     public let key: UInt16
 
     /// `.command` and `.control` both become Ctrl, `.option` becomes Alt, `.shift` stays Shift.
-    /// `nil` if the key has no evdev code.
-    public init?(_ combination: KeyCombination) {
+    /// Printable keys are placed for `layout`. `nil` if the key has no evdev code.
+    public init?(_ combination: KeyCombination, layout: LinuxKeyboardLayout = .us) {
         let code: UInt16?
         switch combination.key {
-        case .character(let character): code = LinuxKeyCode.code(for: character)
+        case .character(let character): code = layout.code(for: character)
         case .special(let special): code = LinuxKeyCode.code(for: special)
         }
         guard let code else { return nil }
@@ -106,6 +115,12 @@ public struct LinuxKeyStroke: Equatable, Sendable {
         if combination.modifiers.contains(.option) { modifiers.append(LinuxKeyCode.leftAlt) }
         self.modifiers = modifiers
         self.key = code
+    }
+
+    /// A single key without modifiers (media and brightness keys).
+    public init(rawKey: UInt16) {
+        self.modifiers = []
+        self.key = rawKey
     }
 
     /// Key up for the key and every modifier, then SYN_REPORT. Sent after a failed or partial write so
