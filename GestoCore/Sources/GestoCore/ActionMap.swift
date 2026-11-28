@@ -48,14 +48,16 @@ public struct ActionMap: Sendable, Equatable {
         return result
     }
 
-    /// Default global bindings (24 built-ins + 6 system functions + 1 app; ↑↓↑→ is `QuitConfirmation.defaultGesture`).
+    /// Default global bindings (27 built-ins + 6 system functions + 1 app; ↑↓↑→ is `QuitConfirmation.defaultGesture`).
     public static let globalDefaults = ActionMap(
         [
             Gesture(.left): .back,
             Gesture(.right): .forward,
             Gesture(.up, .left): .undo,
             Gesture(.up, .right): .redo,
-            Gesture(.down, .right): .closeWindow,
+            Gesture(.down, .right): .hideApp,
+            Gesture(.left, .right): .closeTab,
+            Gesture(.right, .left): .reopenTab,
             Gesture(.up, .down): .openSettings,
             Gesture(.down): .openAppMenu,
             Gesture(.up, .down, .up, .left): .quitApp,

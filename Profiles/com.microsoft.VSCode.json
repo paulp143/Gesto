@@ -19,11 +19,6 @@
       "shortcut": { "key": "r", "modifiers": ["control", "option", "command"] }
     },
     {
-      "gesture": ["left", "right"],
-      "title": "Close Tab",
-      "shortcut": { "key": "w", "modifiers": ["command"] }
-    },
-    {
       "gesture": ["right", "down"],
       "title": "Run in Terminal",
       "shortcut": { "key": "t", "modifiers": ["control", "option", "command"] }

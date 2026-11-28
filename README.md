@@ -111,7 +111,7 @@ Available now:
 
 - Four-direction gesture recognition with fixed angle sectors and a minimum stroke length
 - Configurable global gestures: map any gesture to built-in actions, the app menu, system functions, or custom shortcuts. Multiple gestures can trigger the same action
-- Global core actions: back, forward, undo, redo, close window, open settings, open app menu (each can be switched off individually)
+- Global core actions: back, forward, undo, redo, close tab, reopen tab, hide app, open settings, open app menu (each can be switched off individually); close window has no default gesture but can be bound
 - App menu: opens at the pointer (default: ↓, configurable); click an icon to start or activate that app. You choose the apps in the settings (see below)
 - Live feedback while drawing: a trail follows the pointer, and a small HUD at the bottom of the screen shows the recognized directions as arrows plus the bound action, and below it up to three possible next gestures from the active profile (or global gestures)
 - System functions: volume, mute, brightness and Mission Control can be bound to any gesture in the unified global gestures list
@@ -139,7 +139,7 @@ The tutorial appears only once per installation, also across updates. Finishing,
 
 ## Gesture recognition
 
-`GestoCore` turns a stroke of mouse points into a sequence of the directions ↑ ↓ ← → and resolves it to an abstract action (`back`, `forward`, `undo`, `redo`, `closeWindow`, `openSettings`, `openAppMenu`). Recognition happens when the stroke ends.
+`GestoCore` turns a stroke of mouse points into a sequence of the directions ↑ ↓ ← → and resolves it to an abstract action (`back`, `forward`, `undo`, `redo`, `closeTab`, `reopenTab`, `hideApp`, `openSettings`, `openAppMenu`). Recognition happens when the stroke ends.
 
 Coordinates use the screen convention: origin top-left, `y` grows downward.
 
@@ -155,13 +155,17 @@ Non-finite parameter values fall back to the defaults.
 
 If macOS disables the event tap during a stroke (timeout or secure input), or a mouse-up gets lost, the stroke is discarded and triggers no action. The next right-button press starts a new stroke.
 
-Default bindings (`ActionMap.globalDefaults`) and the shortcuts GestoMac sends to the frontmost app: ← back (⌘[), → forward (⌘]), ↑← undo (⌘Z), ↑→ redo (⌘⇧Z), ↓→ close window (⌘W), ↑↓ open settings (⌘,), ↓ open the app menu (no shortcut, see "App menu"), ↑↓↑← quit app (⌘Q, confirmed by ↑↓↑→, see "Quit confirmation"). Unbound gestures do nothing.
+Default bindings (`ActionMap.globalDefaults`) and the shortcuts GestoMac sends to the frontmost app: ← back (⌘[), → forward (⌘]), ↑← undo (⌘Z), ↑→ redo (⌘⇧Z), ↓→ hide app (⌘H), ←→ close tab (⌘W; apps without tabs close the window), →← reopen the last closed tab (⇧⌘T), ↑↓ open settings (⌘,), ↓ open the app menu (no shortcut, see "App menu"), ↑↓↑← quit app (⌘Q, confirmed by ↑↓↑→, see "Quit confirmation"). Unbound gestures do nothing.
 
 **Side effects of ← and →:** they send ⌘[ and ⌘] to the frontmost app, also where these shortcuts edit instead of navigating: in Xcode and many other text editors they indent or outdent the current line. A slightly sloppy right or left drag is enough to trigger them. Undo (↑←) reverts it. Both can be switched off individually in the settings ("Vorwärts" and "Zurück"), and profiles can override them (VS Code does).
 
 Shortcuts are resolved for the current keyboard layout each time a gesture fires, so switching layouts takes effect with the next gesture, without restarting Gesto. US and German are supported and covered by tests for every built-in action: ⌘Z hits the Z key on German (QWERTZ) keyboards too; Back tries "[" first and then "ö", Forward tries "]" first and then "ä", because Finder and Safari use ⌘Ö and ⌘Ä on German keyboards; Help tries "ß" first and then "/". These characters are fixed in Gesto; it does not read the target app's menus. If a layout can type none of the candidates (e.g. Back and Forward on French), the US key position is used.
 
 Gesto sends ⌘W without its own confirmation and relies on the target app to ask before discarding unsaved work (e.g. the save sheet). Apps without such a prompt, like most browsers, close the tab or window immediately.
+
+**Side effects of ←→ and →←:** a ← or → drag that swings back by roughly 20 to 40 px or more is recognized as ←→ or →← (the exact length depends on where the last recognized segment started), and an aborted ←→↑ (Finder) or ←→↓ (toggle sidebar) whose last stroke is too short counts as ←→. ←→ then closes the tab (⌘W). →← reopens the last closed tab (⇧⌘T), so it is the undo of ←→ in browsers and VS Code. The 20 px direction threshold is unchanged. Both gestures can be switched off individually in the settings ("Tab schließen" and "Tab wieder öffnen").
+
+**Upgrading:** before ←→ closed tabs, "Fenster schließen" was the only switch for gestures that send ⌘W. If you had switched it off, "Tab schließen" starts off too, once, so that no ⌘W gesture comes back unasked. You can switch it on in the settings; it stays on afterwards.
 
 ### Test paths
 
@@ -192,7 +196,7 @@ How to create a profile for an AI app (shortcut-based, no API key or login in Ge
 
 - **Matching:** by bundle identifier, case-insensitive.
 - **Overlay:** a profile entry replaces only its own gesture. All other global gestures keep working.
-- **Actions:** either a known action name (`back`, `forward`, `undo`, `redo`, `closeWindow`, `openSettings`, `openAppMenu`) or a custom shortcut with a title. Custom shortcuts need a key from `a–z`, `0–9` or one of `- = [ ] \ ; ' , . /` or a backtick (`` ` ``), plus `command` or `control` as a modifier. Special keys are `leftArrow`, `rightArrow`, `upArrow`, `downArrow`, `tab`, `space`, `escape`, `pageUp`, `pageDown`, `home` and `end`. Arrows, `escape`, `pageUp`, `pageDown`, `home` and `end` need no modifier; `tab` and `space` need `command` or `control`, like printable keys. Example: `{ "key": "leftArrow", "modifiers": ["command", "option"] }`.
+- **Actions:** either a known action name (`back`, `forward`, `undo`, `redo`, `closeTab`, `reopenTab`, `closeWindow`, `hideApp`, `openSettings`, `openAppMenu`) or a custom shortcut with a title. Custom shortcuts need a key from `a–z`, `0–9` or one of `- = [ ] \ ; ' , . /` or a backtick (`` ` ``), plus `command` or `control` as a modifier. Special keys are `leftArrow`, `rightArrow`, `upArrow`, `downArrow`, `tab`, `space`, `escape`, `pageUp`, `pageDown`, `home` and `end`. Arrows, `escape`, `pageUp`, `pageDown`, `home` and `end` need no modifier; `tab` and `space` need `command` or `control`, like printable keys. Example: `{ "key": "leftArrow", "modifiers": ["command", "option"] }`.
 - **Errors:** a broken entry is skipped, a broken file is ignored. Both are logged under the category `profile` in Console.app (subsystem `com.gesto.app`). The app keeps running.
 - **Duplicates:** if two files name the same bundle identifier, the first file in name order wins.
 - **Templates:** an entry with `"enabled": false` is loaded as an inactive template. It does not apply at runtime until you activate it in the **Apps** tab.
@@ -213,12 +217,11 @@ Gestures are lists of `up`, `down`, `left`, `right` without two equal neighbors,
 
 ### VS Code
 
-`Profiles/com.microsoft.VSCode.json` adds seven gestures in VS Code. ← (Go Back) and → (Go Forward) replace the global ← (Back) and → (Forward). The other global gestures keep working.
+`Profiles/com.microsoft.VSCode.json` adds six gestures in VS Code. ← (Go Back) and → (Go Forward) replace the global ← (Back) and → (Forward). The other global gestures keep working.
 
 | Gesture | HUD title | Shortcut | VS Code command |
 |---|---|---|---|
 | ↓↑ | Reload Window | ⌃⌥⌘R | `workbench.action.reloadWindow` |
-| ←→ | Close Tab | ⌘W | Close Editor (default, no setup) |
 | →↓ | Run in Terminal | ⌃⌥⌘T | `workbench.action.terminal.runSelectedText` |
 | →↑ | Duplicate Workspace | ⌃⌥⌘D | `workbench.action.duplicateWorkspaceInNewWindow` |
 | ←↓ | New File | ⌃⌥⌘N | `workbench.action.files.newUntitledFile` |
@@ -238,8 +241,8 @@ Gestures are lists of `up`, `down`, `left`, `right` without two equal neighbors,
 
 - **Go Back:** replaces the global ← (⌘[), which is "Outdent Line" in VS Code and would change your code. ⌃- is VS Code's default shortcut for navigating back through the cursor history. The "Zurück" switch in the settings does not apply to Go Back in VS Code, and the Gestures tab in the settings still lists the global ← (⌘[).
 - **Go Forward:** replaces the global → (⌘]), which is "Indent Line" in VS Code and would change your code. ⌃⇧- is VS Code's default shortcut for navigating forward through the cursor history. The "Vorwärts" switch in the settings does not apply to Go Forward in VS Code, and the Gestures tab in the settings still lists the global → (⌘]).
-- **Close Tab:** sends ⌘W. VS Code closes the active editor and asks before discarding unsaved changes. The global ↓→ (close window, also ⌘W) stays active. The "Fenster schließen" switch in the settings does not turn off Close Tab.
-- **Run in Terminal:** runs the selected editor text as shell commands in the active terminal, immediately, with your user's rights and **without a confirmation from Gesto**, exactly like the VS Code command. It only fires while the editor has focus and text is selected. Check the selection first: →↓ is the mirror image of ↓→ (close window), so a mix-up runs the selected text, and text from untrusted sources (a cloned README, a pasted snippet) can contain harmful commands. There is no undo. To turn the gesture off, remove the `ctrl+alt+cmd+t` entry from your keybindings.
+- **Close Tab:** has no profile entry. The global ←→ (close tab, ⌘W) closes the active editor, and VS Code asks before discarding unsaved changes. The "Tab schließen" switch in the settings applies.
+- **Run in Terminal:** runs the selected editor text as shell commands in the active terminal, immediately, with your user's rights and **without a confirmation from Gesto**, exactly like the VS Code command. It only fires while the editor has focus and text is selected. Check the selection first: →↓ is the mirror image of ↓→ (hide app), so a mix-up runs the selected text, and text from untrusted sources (a cloned README, a pasted snippet) can contain harmful commands. There is no undo. To turn the gesture off, remove the `ctrl+alt+cmd+t` entry from your keybindings.
 - **Duplicate Workspace:** opens a new window with the same folders.
 - **New File:** opens an untitled file. To choose the file type, change `languageId` in the keybindings entry (for example `markdown` or `python`). The default is `plaintext`. Gesto has no picker for this.
 - VS Code Insiders (`com.microsoft.VSCodeInsiders`) has no profile. The ⌃⌥⌘ shortcuts are not known to clash with macOS or VS Code defaults, but ⌃⌘D is "Look Up" in macOS, so check ⌃⌥⌘D and your own hotkey tools for clashes.
@@ -260,19 +263,18 @@ No setup is needed: all three are Finder's default shortcuts. The gestures act o
 - **Next folder:** the global → (Forward) sends ⌘] (⌘Ä on German keyboards), which is Go > Forward in Finder. The profile has no entry for it. The "Vorwärts" switch in the settings turns it off in Finder too.
 - **Get Info:** sends ⌘I without checking the selection. With items selected, Finder opens one info window per item, so many selected items open many windows. With nothing selected, Finder shows the info of the current folder.
 - **Move (cut and paste):** Finder has no cut for files, so moving takes two gestures. Select the items and draw ←↓ (Copy), then open the target folder and draw →↓ (Move Item Here). Gesto keeps no state between the two gestures and never pastes on its own. Finder removes the items from their old place only as part of the move. If the clipboard holds no Finder items or the move fails, nothing happens and the originals stay where they were. Gesto deletes nothing. If an item with the same name exists in the target, Finder asks before replacing it. ↑← (Undo, ⌘Z) undoes the move in Finder. Gesto adds no confirmation of its own here, because Finder asks on name conflicts, undo is available and Gesto keeps no state.
-- Mix-ups are harmless: →↓ is the mirror image of ↓→ (close window), ↓↑ of ↑↓ (Finder settings).
+- Mix-ups are harmless: →↓ is the mirror image of ↓→ (hide app), ↓↑ of ↑↓ (Finder settings).
 - Open and save dialogs in other apps belong to those apps and keep their gestures. The Gestures tab in the settings lists only the global gestures.
 
 ### Brave
 
-`Profiles/com.brave.Browser.json` adds six active Chromium gestures in Brave (following Gestura) and three inactive templates. ← (Back) and → (Forward) stay global, and scrolling and site menus are not included.
+`Profiles/com.brave.Browser.json` adds five active Chromium gestures in Brave (following Gestura) and three inactive templates. ← (Back), → (Forward) and ←→ (Close Tab) stay global, and scrolling and site menus are not included.
 
 | Gesture | HUD title | Shortcut | Brave menu item |
 |---|---|---|---|
 | ↑← | Previous Tab | ⌥⌘← | Window > Select Previous Tab |
 | ↑→ | Next Tab | ⌥⌘→ | Window > Select Next Tab |
 | ←↑ | Reload | ⌘R | View > Reload This Page |
-| ←→ | Close Tab | ⌘W | File > Close Tab |
 | →← | Reopen Closed Tab | ⇧⌘T | File > Reopen Closed Tab |
 | →↑ | New Tab | ⌘T | File > New Tab |
 
@@ -333,7 +335,7 @@ All global gestures are listed and configured in the **Gesten** tab of the setti
 ### Action per gesture
 
 Every row in the global gesture list has an action picker:
-- **Built-in actions:** Back, Forward, Undo, Redo, Close Window, Open Settings, Open App Menu, and Quit App.
+- **Built-in actions:** Back, Forward, Undo, Redo, Close Tab, Reopen Tab, Close Window, Hide App, Open Settings, Open App Menu, and Quit App.
 - **System functions:** Volume Up, Volume Down, Mute, Brightness Up, Brightness Down, and Mission Control.
 - **Activate app („App aktivieren…”):** Opens a file dialog to choose any `.app` bundle. Stored as bundle identifier and display name, resolved at perform time so moved or updated apps still open. Launches the app if not running or brings it to the front if running, and shows a transient HUD notice („App nicht verfügbar: \<Name\>“) if the app is missing or cannot be opened. Has no disable toggle; by default **←→↑** activates Finder. Available in both global gestures and app profiles.
 - **User shortcuts:** Custom key combinations created in the **Eigene Tastenkürzel** section (see below).
