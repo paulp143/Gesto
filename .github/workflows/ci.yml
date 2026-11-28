@@ -55,8 +55,9 @@ jobs:
         working-directory: GestoCore
         run: swift test -Xswiftc -warnings-as-errors
 
-  linux-spike:
+  linux:
     # GestoLinux (issue #165): pure logic and Linux glue, built and tested without warnings.
+    # GTK 4 and xcb are system libraries of the Linux desktop layer (issue #172). Linux runners only, no macOS minutes.
     name: GestoLinux (Linux)
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -64,6 +65,9 @@ jobs:
       image: swift:6.0
     steps:
       - uses: actions/checkout@v4
+
+      - name: Install GTK 4 and xcb
+        run: apt-get update && apt-get install -y --no-install-recommends libgtk-4-dev libxcb1-dev pkg-config
 
       - name: Build
         working-directory: GestoLinux
