@@ -1,0 +1,53 @@
+import Testing
+@testable import GestoLinuxKit
+
+@MainActor
+@Suite("ProblemReporter")
+struct ProblemReporterTests {
+    final class Sink {
+        var delivered: [LinuxProblem] = []
+    }
+
+    nonisolated static let allProblems: [LinuxProblem] = [.inputAccessMissing, .keyboardUnavailable, .keyboardWriteFailed, .readerStopped]
+
+    @Test func reportsOnceUntilResolved() {
+        let sink = Sink()
+        let reporter = ProblemReporter { sink.delivered.append($0) }
+        reporter.report(.keyboardWriteFailed)
+        reporter.report(.keyboardWriteFailed)
+        #expect(sink.delivered == [.keyboardWriteFailed])
+        #expect(reporter.active == [.keyboardWriteFailed])
+    }
+
+    @Test func resolveAllowsReportAgain() {
+        let sink = Sink()
+        let reporter = ProblemReporter { sink.delivered.append($0) }
+        reporter.report(.readerStopped)
+        reporter.resolve(.readerStopped)
+        #expect(reporter.active.isEmpty)
+        reporter.report(.readerStopped)
+        #expect(sink.delivered == [.readerStopped, .readerStopped])
+    }
+
+    @Test func distinctProblemsBothDelivered() {
+        let sink = Sink()
+        let reporter = ProblemReporter { sink.delivered.append($0) }
+        reporter.report(.keyboardUnavailable)
+        reporter.report(.inputAccessMissing)
+        #expect(sink.delivered == [.keyboardUnavailable, .inputAccessMissing])
+    }
+
+    @Test func resolveInputAccessClearsOnlyAccessProblems() {
+        let reporter = ProblemReporter { _ in }
+        reporter.report(.inputAccessMissing)
+        reporter.report(.keyboardUnavailable)
+        reporter.resolveInputAccess()
+        #expect(reporter.active == [.keyboardUnavailable])
+    }
+
+    @Test(arguments: allProblems)
+    func everyProblemHasTitleAndBody(problem: LinuxProblem) {
+        #expect(!problem.title.isEmpty)
+        #expect(!problem.body.isEmpty)
+    }
+}
