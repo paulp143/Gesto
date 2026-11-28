@@ -25,6 +25,11 @@ public final class DaemonApp {
     private var switcher: ProfileSwitcher?
     private var sync: SettingsSync?
     private var permissionObserver: LinuxPermissionObserver?
+    private var performer: LinuxShortcutActionPerformer?
+    /// X11 only; follows the active window and the XKB layout (issues #169, #170).
+    private var x11Observer: X11DesktopObserver?
+    private var activeApp: (any ActiveAppSource)?
+    private var currentLayout: LinuxKeyboardLayout?
     /// Every loaded profile (the user's folder and the bundled one), switchable in the settings (issue #74).
     private var profileBases: [BundledProfileBase] = []
 
@@ -54,6 +59,7 @@ public final class DaemonApp {
             onSendFailure: { reporter.report(.keyboardWriteFailed) },
             log: { log($0) }
         )
+        self.performer = performer
         let dispatcher = GestureActionDispatcher(resolver: ActionResolver(map: LinuxActionMap.defaults), performer: performer)
         self.dispatcher = dispatcher
         let source = LinuxGestureInputSource(
@@ -96,6 +102,7 @@ public final class DaemonApp {
         self.controller = controller
 
         startSettingsAndProfiles(dispatcher: dispatcher)
+        startActiveApp()
 
         log("Release all mouse buttons. Press Ctrl+C to stop.")
         controller.activate()
@@ -162,6 +169,61 @@ public final class DaemonApp {
         sync.start()
     }
 
+    // MARK: Active app and layout
+
+    /// Follows the active window under X11, so the profile of that app applies. Everywhere else the
+    /// global bindings apply for good. Also resolves the keyboard layout for the shortcuts.
+    private func startActiveApp() {
+        let environment = ProcessInfo.processInfo.environment
+        let session = LinuxSession(environment: environment)
+        log("session: \(session)")
+        if options.printsActiveApp, !session.supportsActiveApp {
+            log("--print-active-app needs an X11 session")
+        }
+        activeApp = NoActiveAppSource()
+        if session.supportsActiveApp {
+            let observer = X11DesktopObserver(log: log)
+            observer.dumpsWMClass = options.printsActiveApp
+            observer.onKeyboardLayoutChange = { [unowned self] _ in self.updateKeyboardLayout() }
+            x11Observer = observer
+            // The first call carries the active app at start; later calls only actual changes.
+            let started = observer.start { [unowned self] identifier in
+                self.dispatcher?.cancelPendingConfirmation()
+                self.switcher?.activate(bundleIdentifier: identifier)
+                if self.options.printsActiveApp {
+                    let profile = self.switcher?.activeProfile?.bundleIdentifier
+                    self.log("profile: \(profile ?? "global bindings")")
+                }
+            }
+            if started {
+                activeApp = observer
+            } else {
+                x11Observer = nil
+                switcher?.activate(bundleIdentifier: nil)
+            }
+        }
+        updateKeyboardLayout()
+    }
+
+    /// X11: override > first layout of the X server > system default. Elsewhere: override > system default.
+    private func updateKeyboardLayout() {
+        let environment = ProcessInfo.processInfo.environment
+        let layout: LinuxKeyboardLayout
+        if let observer = x11Observer {
+            layout = XKBLayoutNames.resolve(
+                override: environment["GESTO_KEYBOARD_LAYOUT"],
+                x11Layout: observer.keyboardLayoutName,
+                systemDefault: StaticKeyboardLayout.systemDefaultLayoutName()
+            )
+        } else {
+            layout = StaticKeyboardLayout.resolve(environment: environment)
+        }
+        guard layout != currentLayout else { return }
+        currentLayout = layout
+        performer?.layout = layout
+        log("keyboard layout: \(layout)")
+    }
+
     private func catalog(for settings: GestoSettings) -> ProfileCatalog {
         settings.profileCatalog(global: settings.globalBindings(defaults: LinuxActionMap.defaults), bundled: profileBases)
     }
@@ -220,6 +282,7 @@ public final class DaemonApp {
     private func shutdown() -> Never {
         controller?.deactivate()
         permissionObserver?.stop()
+        activeApp?.stop()
         sync?.stop()
         closeKeyboard()
         exit(0)
