@@ -29,24 +29,27 @@ struct BlockedEntriesCodingTests {
     @Test("a legacy array of strings decodes to active domains")
     func legacySites() throws {
         let settings = decode(#"{"disabledSites":["b.com","www.a.com"]}"#)
-        #expect(settings.blockedSites == [try site("a.com"), try site("b.com")])
+        let expected = [try site("a.com"), try site("b.com")]
+        #expect(settings.blockedSites == expected)
         #expect(settings.disabledSites == ["a.com", "b.com"])
     }
 
     @Test("legacy apps without a paused flag decode as active")
     func legacyApps() throws {
         let settings = decode(#"{"disabledApps":[{"bundleIdentifier":"com.x.a","name":"COM.X.A"}]}"#)
-        #expect(settings.blockedApps == [try app("com.x.a")])
+        let expected = [try app("com.x.a")]
+        #expect(settings.blockedApps == expected)
     }
 
     @Test("strings, link objects and paused objects can be mixed")
     func mixedSites() throws {
         let settings = decode(#"{"disabledSites":["a.com",{"host":"n.org","paused":true},{"host":"y.com","path":"/w/"}]}"#)
-        #expect(settings.blockedSites == [
+        let expected = [
             try site("a.com"),
             try site("n.org", paused: true),
             try site("y.com", "/w"),
-        ])
+        ]
+        #expect(settings.blockedSites == expected)
     }
 
     @Test("unusable elements are dropped one by one")
@@ -65,26 +68,30 @@ struct BlockedEntriesCodingTests {
         ]}
         """
         let settings = decode(json)
-        #expect(settings.blockedSites == [try site("p.com")])
+        let expected = [try site("p.com")]
+        #expect(settings.blockedSites == expected)
     }
 
     @Test("a null path counts as a domain and a null paused flag as active")
     func nullFields() throws {
         let settings = decode(#"{"disabledSites":[{"host":"a.com","path":null,"paused":null}]}"#)
-        #expect(settings.blockedSites == [try site("a.com")])
+        let expected = [try site("a.com")]
+        #expect(settings.blockedSites == expected)
     }
 
     @Test("objects that are really plain domains decode as domains and are written back as strings")
     func objectDomains() throws {
         let settings = decode(#"{"disabledSites":[{"host":"a.com","path":"/"},{"host":"b.com","path":""},{"host":"c.com","paused":false}]}"#)
-        #expect(settings.blockedSites == [try site("a.com"), try site("b.com"), try site("c.com")])
+        let expected = [try site("a.com"), try site("b.com"), try site("c.com")]
+        #expect(settings.blockedSites == expected)
         #expect(try fragment(settings, "disabledSites") == #"["a.com","b.com","c.com"]"#)
     }
 
     @Test("a repeated site keeps the first entry")
     func duplicateSitesFirstWins() throws {
         let settings = decode(#"{"disabledSites":["a.com",{"host":"www.a.com","paused":true}]}"#)
-        #expect(settings.blockedSites == [try site("a.com")])
+        let expected = [try site("a.com")]
+        #expect(settings.blockedSites == expected)
     }
 
     @Test("a non-array or null value takes the default", arguments: [#"{"disabledSites":"x"}"#, #"{"disabledSites":null}"#, #"{"disabledSites":{}}"#])
@@ -182,7 +189,8 @@ struct BlockedEntriesCodingTests {
             disabledSites: ["a.com", "WWW.b.com", "not a host"],
             blockedSites: [try site("a.com", paused: true), try site("c.com", "/x")]
         )
-        #expect(settings.blockedSites == [try site("a.com", paused: true), try site("b.com"), try site("c.com", "/x")])
+        let expected = [try site("a.com", paused: true), try site("b.com"), try site("c.com", "/x")]
+        #expect(settings.blockedSites == expected)
     }
 
     @Test("blockedApps come first and disabledApps are added as active apps")
@@ -201,7 +209,8 @@ struct BlockedEntriesCodingTests {
     func disableAndEnableSite() throws {
         var settings = GestoSettings(blockedSites: [try site("a.com", paused: true), try site("a.com", "/x")])
         #expect(settings.disableSite("www.a.com") == "a.com")
-        #expect(settings.blockedSites == [try site("a.com"), try site("a.com", "/x")])
+        let expected = [try site("a.com"), try site("a.com", "/x")]
+        #expect(settings.blockedSites == expected)
         #expect(settings.disableSite("b.com") == "b.com")
         #expect(settings.blockedSites.map(\.site.displayName) == ["a.com", "a.com/x", "b.com"])
         #expect(settings.disableSite("not a host") == nil)
@@ -212,21 +221,25 @@ struct BlockedEntriesCodingTests {
     @Test("duplicates with different pause state keep the first one, in either order")
     func duplicatesKeepFirstPauseState() throws {
         let pausedFirst = decode(#"{"disabledSites":[{"host":"a.com","paused":true},"a.com"]}"#)
-        #expect(pausedFirst.blockedSites == [try site("a.com", paused: true)])
+        let expectedPausedFirst = [try site("a.com", paused: true)]
+        #expect(pausedFirst.blockedSites == expectedPausedFirst)
         let activeFirst = decode(#"{"disabledSites":["a.com",{"host":"a.com","paused":true}]}"#)
-        #expect(activeFirst.blockedSites == [try site("a.com")])
+        let expectedActiveFirst = [try site("a.com")]
+        #expect(activeFirst.blockedSites == expectedActiveFirst)
     }
 
     @Test("links that normalize to the same entry collapse")
     func duplicateNormalizedLinks() throws {
         let settings = decode(#"{"disabledSites":[{"host":"A.com","path":"/x/../y"},{"host":"a.com","path":"/y"}]}"#)
-        #expect(settings.blockedSites == [try site("a.com", "/y")])
+        let expected = [try site("a.com", "/y")]
+        #expect(settings.blockedSites == expected)
     }
 
     @Test("bracketed IPv6 hosts decode and survive a round trip")
     func bracketedIPv6() throws {
         let settings = decode(#"{"disabledSites":["[::1]",{"host":"[fe80::1]","path":"/a"}]}"#)
-        #expect(settings.blockedSites == [try site("::1"), try site("fe80::1", "/a")])
+        let expected = [try site("::1"), try site("fe80::1", "/a")]
+        #expect(settings.blockedSites == expected)
         let decoded = GestoSettings.decoded(from: try settings.encodedData())
         #expect(decoded.blockedSites == settings.blockedSites)
     }

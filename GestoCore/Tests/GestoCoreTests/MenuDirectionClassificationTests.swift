@@ -253,7 +253,9 @@ struct MenuDirectionClassificationTests {
     }
 
     @Test func subnormalVectorProducesNoDirection() {
-        #expect(classify(1e-320, 0) == nil)
+        // Built from a constant instead of the literal `1e-320`: the literal underflows and
+        // the Linux compiler warns about the lost precision. The value is still subnormal.
+        #expect(classify(Double.leastNormalMagnitude / 2, 0) == nil)
     }
 
     @Test func nonFiniteOriginOrPointProducesNoDirection() {
