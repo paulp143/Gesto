@@ -7,7 +7,7 @@ let package = Package(
     name: "GestoLinux",
     platforms: [.macOS(.v14)], // must match GestoCore, otherwise the macOS build fails
     products: [
-        .executable(name: "gesto-linux-spike", targets: ["GestoLinuxSpike"]),
+        .executable(name: "gesto", targets: ["GestoLinuxDaemon"]),
     ],
     dependencies: [.package(path: "../GestoCore")],
     targets: [
@@ -21,7 +21,7 @@ let package = Package(
             name: "GestoLinuxSystem",
             dependencies: ["GestoLinuxKit", "CLinuxInput", .target(name: "CXCB", condition: .when(platforms: [.linux])), core]
         ),
-        .executableTarget(name: "GestoLinuxSpike", dependencies: ["GestoLinuxSystem", "GestoLinuxKit"]),
+        .executableTarget(name: "GestoLinuxDaemon", dependencies: ["GestoLinuxSystem", "GestoLinuxKit"]),
         .testTarget(name: "GestoLinuxSystemTests", dependencies: ["GestoLinuxSystem", "GestoLinuxKit", "CLinuxInput", core]),
     ]
 )

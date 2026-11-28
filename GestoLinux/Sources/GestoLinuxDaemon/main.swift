@@ -14,7 +14,10 @@ do {
     FileHandle.standardError.write(Data("\(error)\n\n\(DaemonOptions.usage)\n".utf8))
     exit(64)
 }
-SpikeApp(options: options).run()
+DaemonApp(options: options).run()
 #else
-print("gesto-linux-spike runs on Linux only.")
+import Foundation
+
+FileHandle.standardError.write(Data("gesto runs on Linux only.\n".utf8))
+exit(1)
 #endif

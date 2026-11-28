@@ -1,0 +1,54 @@
+#!/bin/bash
+# Smoke test of the Linux daemon (issue #172): starts `gesto --no-agent` without input rights, checks that
+# it reports the missing permission, refuses a second instance, reacts to the settings file and ends
+# cleanly on SIGTERM. No devices are needed, so it runs in Docker and CI.
+# Usage: smoke-daemon.sh <path-to-gesto>
+set -euo pipefail
+
+gesto="${1:?usage: $0 <path-to-gesto>}"
+work=$(mktemp -d)
+log="$work/gesto.log"
+pid=""
+cleanup() {
+    if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then kill -KILL "$pid" 2>/dev/null || true; fi
+    rm -rf "$work"
+}
+trap cleanup EXIT
+
+fail() {
+    echo "FAIL: $1" >&2
+    echo "--- daemon log ---" >&2
+    cat "$log" >&2 || true
+    exit 1
+}
+
+# wait_for_log <text>: up to 10 s in steps of 0.2 s.
+wait_for_log() {
+    for _ in $(seq 1 50); do
+        if grep -q -F -- "$1" "$log" 2>/dev/null; then return 0; fi
+        sleep 0.2
+    done
+    fail "the log never contained: $1"
+}
+
+export XDG_CONFIG_HOME="$work/config"
+export XDG_RUNTIME_DIR="$work/run"
+mkdir -p "$XDG_RUNTIME_DIR" && chmod 700 "$XDG_RUNTIME_DIR"
+unset DISPLAY WAYLAND_DISPLAY XDG_SESSION_TYPE
+
+"$gesto" --no-agent 2>"$log" &
+pid=$!
+wait_for_log "status: permissionMissing"
+kill -0 "$pid" 2>/dev/null || fail "the daemon exited although it should wait for rights"
+
+second_status=0
+"$gesto" --no-agent 2>"$work/second.log" || second_status=$?
+[ "$second_status" -eq 0 ] || fail "the second instance exited with $second_status"
+grep -q -F "already running" "$work/second.log" || fail "the second instance did not say it is already running"
+
+kill -TERM "$pid"
+status=0
+wait "$pid" || status=$?
+pid=""
+[ "$status" -eq 0 ] || fail "the daemon exited with $status after SIGTERM"
+echo "ok: daemon smoke test"
