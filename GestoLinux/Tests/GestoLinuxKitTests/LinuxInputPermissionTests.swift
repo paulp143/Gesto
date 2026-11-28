@@ -16,46 +16,124 @@ struct LinuxInputPermissionTests {
         func stop() { isRunning = false }
     }
 
-    private final class Printed {
-        var messages: [String] = []
+    /// Mutable facts and recorded callbacks. Main-actor isolated, so the @Sendable probe may read it.
+    @MainActor
+    private final class World {
+        var facts = LinuxAccessFacts(uinputExists: true, uinputWritable: false, ruleInstalled: false, anyEventNodeReadable: false)
+        var advice: [LinuxAccessState] = []
+        var observer: (@MainActor () -> Void)?
+        var stopCount = 0
+        var settingsOpened = 0
     }
 
-    private static func permission(uinput: Bool, devices: Bool, printed: Printed) -> LinuxInputPermission {
+    private static func granted() -> LinuxAccessFacts {
+        LinuxAccessFacts(uinputExists: true, uinputWritable: true, ruleInstalled: true, anyEventNodeReadable: true)
+    }
+
+    private static func permission(_ world: World) -> LinuxInputPermission {
         LinuxInputPermission(
-            probe: LinuxInputPermission.Probe(canWriteUInput: { uinput }, canReadAnyEventDevice: { devices }),
-            printAdvice: { printed.messages.append($0) }
+            probe: LinuxInputPermission.Probe(facts: { world.facts }),
+            observe: { world.observer = $0 },
+            stopObserving: { world.stopCount += 1 },
+            showAdvice: { world.advice.append($0) },
+            openSettings: { world.settingsOpened += 1 }
         )
     }
 
-    @Test(arguments: [(true, true, true), (true, false, false), (false, true, false), (false, false, false)])
-    func grantedRequiresBothProbes(uinput: Bool, devices: Bool, expected: Bool) {
-        #expect(Self.permission(uinput: uinput, devices: devices, printed: Printed()).isGranted == expected)
+    nonisolated static let factCombinations: [LinuxAccessFacts] = (0..<16).map { bits in
+        LinuxAccessFacts(uinputExists: bits & 1 != 0, uinputWritable: bits & 2 != 0,
+                         ruleInstalled: bits & 4 != 0, anyEventNodeReadable: bits & 8 != 0)
     }
 
-    @Test func requestGrantPrintsAdviceAndRecordsIt() {
-        let printed = Printed()
-        let permission = Self.permission(uinput: false, devices: false, printed: printed)
+    @Test(arguments: factCombinations)
+    func stateMatrix(facts: LinuxAccessFacts) {
+        let expected: LinuxAccessState
+        if facts.uinputWritable && facts.anyEventNodeReadable {
+            expected = .granted
+        } else if !facts.uinputExists {
+            expected = .uinputMissing
+        } else if facts.ruleInstalled {
+            expected = .reloginNeeded
+        } else {
+            expected = .setupNeeded
+        }
+        #expect(LinuxAccessState(facts) == expected)
+    }
+
+    @Test(arguments: [(true, true, true), (true, false, false), (false, true, false), (false, false, false)])
+    func grantedRequiresBothRights(uinput: Bool, devices: Bool, expected: Bool) {
+        let world = World()
+        world.facts = LinuxAccessFacts(uinputExists: true, uinputWritable: uinput, ruleInstalled: false, anyEventNodeReadable: devices)
+        #expect(Self.permission(world).isGranted == expected)
+    }
+
+    @Test func explanationNamesSetupScript() {
+        #expect(LinuxAccessState.setupNeeded.explanation.contains(LinuxAccessSetup.scriptName))
+        #expect(LinuxAccessState.uinputMissing.explanation.contains(LinuxAccessSetup.scriptName))
+    }
+
+    @Test(arguments: [LinuxAccessState.granted, .setupNeeded, .uinputMissing, .reloginNeeded])
+    func explanationNeverMentionsInputGroup(state: LinuxAccessState) {
+        #expect(!state.explanation.contains("input\""))
+        #expect(!state.explanation.lowercased().contains("gruppe"))
+        #expect(!state.explanation.isEmpty)
+    }
+
+    @Test func requestGrantShowsAdviceAndRecordsIt() {
+        let world = World()
+        let permission = Self.permission(world)
         #expect(!permission.hasRequestedGrant)
         permission.requestGrant()
         #expect(permission.hasRequestedGrant)
-        #expect(printed.messages == [LinuxInputPermission.advice])
+        #expect(world.advice == [.setupNeeded])
+    }
+
+    @Test func openSettingsCallsClosure() {
+        let world = World()
+        Self.permission(world).openSettings()
+        #expect(world.settingsOpened == 1)
+    }
+
+    @Test func observeForwardsChanges() {
+        let world = World()
+        let permission = Self.permission(world)
+        var calls = 0
+        permission.startObserving { calls += 1 }
+        world.observer?()
+        #expect(calls == 1)
+        permission.stopObserving()
+        #expect(world.stopCount == 1)
     }
 
     @Test func controllerRunsWhenGranted() {
+        let world = World()
+        world.facts = Self.granted()
         let source = FakeSource()
-        let controller = GestureInputController(source: source, permission: Self.permission(uinput: true, devices: true, printed: Printed()))
+        let controller = GestureInputController(source: source, permission: Self.permission(world))
         controller.activate()
         #expect(controller.status == .running)
         #expect(source.startCount == 1)
     }
 
     @Test func controllerReportsPermissionMissingAndNeverStartsTheSource() {
+        let world = World()
         let source = FakeSource()
-        let printed = Printed()
-        let controller = GestureInputController(source: source, permission: Self.permission(uinput: false, devices: true, printed: printed))
+        let controller = GestureInputController(source: source, permission: Self.permission(world))
         controller.activate()
         #expect(controller.status == .permissionMissing)
         #expect(source.startCount == 0)
-        #expect(printed.messages == [LinuxInputPermission.advice])
+        #expect(world.advice == [.setupNeeded])
+    }
+
+    @Test func controllerStartsAfterObservedGrant() {
+        let world = World()
+        let source = FakeSource()
+        let controller = GestureInputController(source: source, permission: Self.permission(world))
+        controller.activate()
+        #expect(controller.status == .permissionMissing)
+        world.facts = Self.granted()
+        world.observer?()
+        #expect(controller.status == .running)
+        #expect(source.startCount == 1)
     }
 }

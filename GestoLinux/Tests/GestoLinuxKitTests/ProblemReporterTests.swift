@@ -8,7 +8,7 @@ struct ProblemReporterTests {
         var delivered: [LinuxProblem] = []
     }
 
-    nonisolated static let allProblems: [LinuxProblem] = [.inputAccessMissing, .keyboardUnavailable, .keyboardWriteFailed, .readerStopped]
+    nonisolated static let allProblems: [LinuxProblem] = [.inputAccessMissing(.setupNeeded), .inputAccessMissing(.reloginNeeded), .keyboardUnavailable, .keyboardWriteFailed, .readerStopped]
 
     @Test func reportsOnceUntilResolved() {
         let sink = Sink()
@@ -33,13 +33,14 @@ struct ProblemReporterTests {
         let sink = Sink()
         let reporter = ProblemReporter { sink.delivered.append($0) }
         reporter.report(.keyboardUnavailable)
-        reporter.report(.inputAccessMissing)
-        #expect(sink.delivered == [.keyboardUnavailable, .inputAccessMissing])
+        reporter.report(.inputAccessMissing(.setupNeeded))
+        #expect(sink.delivered == [.keyboardUnavailable, .inputAccessMissing(.setupNeeded)])
     }
 
     @Test func resolveInputAccessClearsOnlyAccessProblems() {
         let reporter = ProblemReporter { _ in }
-        reporter.report(.inputAccessMissing)
+        reporter.report(.inputAccessMissing(.setupNeeded))
+        reporter.report(.inputAccessMissing(.reloginNeeded))
         reporter.report(.keyboardUnavailable)
         reporter.resolveInputAccess()
         #expect(reporter.active == [.keyboardUnavailable])
