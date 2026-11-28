@@ -51,11 +51,19 @@ struct LinuxShortcutActionPerformerTests {
         #expect(recorder.messages.count == 2)
     }
 
-    @Test func dispatcherSendsCtrlWForDownRight() {
+    @Test func dispatcherSendsCtrlWForLeftRight() {
+        let recorder = Recorder()
+        let dispatcher = GestureActionDispatcher(resolver: ActionResolver(map: .globalDefaults), performer: Self.make(recorder))
+        _ = dispatcher.dispatch(Gesture(.left, .right))
+        #expect(recorder.strokes == [Self.ctrl("w")])
+    }
+
+    /// ↓→ is "hide app" since #163, which has no Linux shortcut, so nothing is sent.
+    @Test func dispatcherSendsNothingForDownRight() {
         let recorder = Recorder()
         let dispatcher = GestureActionDispatcher(resolver: ActionResolver(map: .globalDefaults), performer: Self.make(recorder))
         _ = dispatcher.dispatch(Gesture(.down, .right))
-        #expect(recorder.strokes == [Self.ctrl("w")])
+        #expect(recorder.strokes.isEmpty)
     }
 
     @Test func quitGestureWaitsForConfirmationAndSendsNothing() {

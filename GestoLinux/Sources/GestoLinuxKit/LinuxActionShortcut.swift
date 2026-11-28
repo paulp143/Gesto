@@ -11,6 +11,9 @@ public enum LinuxActionShortcut {
         case .undo: ctrl("z")
         case .redo: ctrl("z", .shift)
         case .closeWindow: ctrl("w")
+        // Browsers and most tabbed apps on Linux use the same keys as on macOS, with Ctrl for ⌘.
+        case .closeTab: ctrl("w")
+        case .reopenTab: ctrl("t", .shift)
         case .newWindow: ctrl("n")
         case .save: ctrl("s")
         case .saveAs: ctrl("s", .shift)
@@ -23,6 +26,8 @@ public enum LinuxActionShortcut {
         case .find: ctrl("f")
         // Quitting without a frontmost-app check is unsafe; the Mac layer guards it by process ID.
         case .quitApp: nil
+        // Hiding an app has no common shortcut on Linux desktops.
+        case .hideApp: nil
         // Handled by Gesto itself, not by a shortcut.
         case .openSettings, .openAppMenu, .openGestoSettings: nil
         // No equivalent key in `SpecialKey`, or the desktop environment defines it.

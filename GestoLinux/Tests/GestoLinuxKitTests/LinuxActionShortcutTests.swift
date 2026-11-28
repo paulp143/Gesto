@@ -12,6 +12,19 @@ struct LinuxActionShortcutTests {
         #expect(Self.stroke(.closeWindow) == LinuxKeyStroke(KeyCombination(key: "w", modifiers: .control)!))
     }
 
+    @Test func closeTabIsCtrlW() {
+        #expect(Self.stroke(.closeTab) == LinuxKeyStroke(KeyCombination(key: "w", modifiers: .control)!))
+    }
+
+    @Test func reopenTabIsCtrlShiftT() {
+        #expect(Self.stroke(.reopenTab) == LinuxKeyStroke(KeyCombination(key: "t", modifiers: [.control, .shift])!))
+    }
+
+    /// Hiding an app has no common shortcut on Linux desktops.
+    @Test func hideAppIsNil() {
+        #expect(LinuxActionShortcut.keys(for: .hideApp) == nil)
+    }
+
     @Test func backIsAltLeft() throws {
         let stroke = try #require(Self.stroke(.back))
         #expect(stroke.modifiers == [LinuxKeyCode.leftAlt])
