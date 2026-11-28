@@ -27,7 +27,7 @@ Am besten in einem **neuen Benutzerkonto** ohne Vorkonfiguration.
 
 ## 4. Gesten
 
-- [ ] Safari: zurück, vor, Tab schließen, App-Menü.
+- [ ] Safari: zurück, vor, Tab schließen (←→), Tab wieder öffnen (→←), App ausblenden (↓→), App-Menü.
 - [ ] Finder: dieselben Gesten plus die Finder-Aktionen.
 - [ ] VS Code: dieselben Gesten plus die Editor-Aktionen.
 

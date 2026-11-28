@@ -10,15 +10,15 @@ struct ActionResolverTests {
     }
 
     @Test func disabledActionResolvesToDisabled() {
-        let resolver = ActionResolver(map: .globalDefaults, disabledActions: [.closeWindow])
+        let resolver = ActionResolver(map: .globalDefaults, disabledActions: [.hideApp])
         let resolution = resolver.resolve(Gesture(.down, .right))
-        #expect(resolution == .disabled(.closeWindow))
+        #expect(resolution == .disabled(.hideApp))
         #expect(resolution.actionToPerform == nil)
     }
 
     @Test func disablingOneActionKeepsOthers() {
-        let resolver = ActionResolver(map: .globalDefaults, disabledActions: [.closeWindow])
-        for (gesture, action) in ActionMap.globalDefaults.bindings where action != .closeWindow {
+        let resolver = ActionResolver(map: .globalDefaults, disabledActions: [.hideApp])
+        for (gesture, action) in ActionMap.globalDefaults.bindings where action != .hideApp {
             #expect(resolver.resolve(gesture) == .enabled(.builtIn(action)))
         }
     }
@@ -58,7 +58,7 @@ struct ActionResolverTests {
     }
 
     @Test func resolveStaysFarBelowTheHotPathBudget() {
-        let resolver = ActionResolver(map: .globalDefaults, disabledActions: [.closeWindow])
+        let resolver = ActionResolver(map: .globalDefaults, disabledActions: [.hideApp])
         let gestures = [Gesture(.up, .left), Gesture(.down, .right), Gesture(.up), Gesture(.left)]
         let iterations = 10_000
         var enabledCount = 0

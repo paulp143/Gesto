@@ -3,7 +3,7 @@
     "down",
     "right"
   ],
-  "expectedAction" : "closeWindow",
+  "expectedAction" : "hideApp",
   "name" : "down_right",
   "points" : [
     {

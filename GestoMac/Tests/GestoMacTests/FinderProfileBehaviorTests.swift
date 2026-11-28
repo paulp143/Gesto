@@ -136,7 +136,8 @@ struct FinderProfileBehaviorTests {
         #expect(dispatcher.resolver.resolve(Gesture(.left)) == .disabled(.back))
         #expect(dispatcher.resolver.resolve(Gesture(.right)) == .disabled(.forward))
         #expect(dispatcher.resolver.resolve(Gesture(.up, .left)) == .disabled(.undo))
-        #expect(dispatcher.resolver.resolve(Gesture(.down, .right)) == .disabled(.closeWindow))
+        #expect(dispatcher.resolver.resolve(Gesture(.down, .right)) == .disabled(.hideApp))
+        #expect(dispatcher.resolver.resolve(Gesture(.left, .right)) == .disabled(.closeTab))
     }
 
     /// Issue #20: moving is two independent gestures. Copy never pastes on its own, and

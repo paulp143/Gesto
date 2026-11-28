@@ -73,7 +73,7 @@ struct DefaultBindingsValidationTests {
         let builtInKeys = Set(defaults.bindings.keys)
         let systemKeys = Set(defaults.systemBindings.keys)
         let appKeys = Set(defaults.appBindings.keys)
-        #expect(defaults.allReferences.count == 32)
+        #expect(defaults.allReferences.count == 34)
         #expect(!defaults.systemBindings.values.contains(.missionControl))
         #expect(builtInKeys.isDisjoint(with: systemKeys))
         #expect(builtInKeys.isDisjoint(with: appKeys))

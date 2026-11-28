@@ -27,7 +27,6 @@ struct BraveProfileTests {
             Gesture(.up, .left): customSpecial("Previous Tab", .leftArrow, [.option, .command]),
             Gesture(.up, .right): customSpecial("Next Tab", .rightArrow, [.option, .command]),
             Gesture(.left, .up): custom("Reload", "r", [.command]),
-            Gesture(.left, .right): custom("Close Tab", "w", [.command]),
             Gesture(.right, .left): custom("Reopen Closed Tab", "t", [.shift, .command]),
             Gesture(.right, .up): custom("New Tab", "t", [.command]),
         ])
@@ -41,13 +40,19 @@ struct BraveProfileTests {
         ])
     }
 
+    /// ←→ has no profile entry: the global "Tab schließen" action applies, so its switch works in Brave.
+    @Test func closeTabComesFromTheGlobalAction() {
+        let bindings = Self.loadCatalog().bindings(forBundleIdentifier: Self.bundleIdentifier)
+        #expect(bindings.action(for: Gesture(.left, .right)) == .builtIn(.closeTab))
+    }
+
     @Test func shipsUnderBundleIdentifierFileName() {
         let profile = Self.loadCatalog().profile(forBundleIdentifier: Self.bundleIdentifier)
         #expect(profile?.source == "com.brave.Browser.json")
         #expect(profile?.bundleIdentifier == Self.bundleIdentifier)
     }
 
-    @Test func activeBindingsAreTheSix() throws {
+    @Test func activeBindingsAreTheFive() throws {
         let profile = try #require(Self.loadCatalog().profile(forBundleIdentifier: Self.bundleIdentifier))
         #expect(profile.bindings == (try Self.expectedBindings()))
     }
