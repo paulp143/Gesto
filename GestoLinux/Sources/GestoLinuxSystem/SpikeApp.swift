@@ -8,10 +8,10 @@ import GestoLinuxKit
 /// then runs until SIGINT or SIGTERM. Gestures resolve through `ActionMap.globalDefaults`.
 @MainActor
 public final class SpikeApp {
-    private let options: SpikeOptions
+    private let options: DaemonOptions
     private var signalSources: [any DispatchSourceSignal] = []
 
-    public init(options: SpikeOptions) {
+    public init(options: DaemonOptions) {
         self.options = options
     }
 

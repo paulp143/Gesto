@@ -4,14 +4,14 @@ import Glibc
 import GestoLinuxKit
 import GestoLinuxSystem
 
-let options: SpikeOptions
+let options: DaemonOptions
 do {
-    options = try SpikeOptions(arguments: Array(CommandLine.arguments.dropFirst()))
-} catch SpikeOptionsError.helpRequested {
-    print(SpikeOptions.usage)
+    options = try DaemonOptions(arguments: Array(CommandLine.arguments.dropFirst()))
+} catch DaemonOptionsError.helpRequested {
+    print(DaemonOptions.usage)
     exit(0)
 } catch {
-    FileHandle.standardError.write(Data("\(error)\n\n\(SpikeOptions.usage)\n".utf8))
+    FileHandle.standardError.write(Data("\(error)\n\n\(DaemonOptions.usage)\n".utf8))
     exit(64)
 }
 SpikeApp(options: options).run()
