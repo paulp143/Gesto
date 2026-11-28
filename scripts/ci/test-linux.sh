@@ -41,5 +41,9 @@ docker run --rm --memory 4g --memory-swap 4g --cpus 2 \
                 echo "== $package: test"
                 swift test --package-path "$package" --scratch-path "$scratch" -j 2 -Xswiftc -warnings-as-errors
             fi
+            if [ "$package" = "GestoLinux" ]; then
+                echo "== $package: daemon smoke test"
+                scripts/ci/smoke-daemon.sh "$scratch/debug/gesto"
+            fi
         done
     '

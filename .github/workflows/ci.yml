@@ -78,6 +78,11 @@ jobs:
         working-directory: GestoLinux
         run: swift test -Xswiftc -warnings-as-errors
 
+      - name: Smoke-test the daemon
+        # Starts gesto without input rights: it must report the missing permission, refuse a second
+        # instance and end cleanly (issue #172).
+        run: scripts/ci/smoke-daemon.sh GestoLinux/.build/debug/gesto
+
       - name: Build desktop package
         # GTK processes (issue #172); a separate package so macOS builds of GestoLinux need no pkg-config.
         working-directory: GestoLinux/Desktop
