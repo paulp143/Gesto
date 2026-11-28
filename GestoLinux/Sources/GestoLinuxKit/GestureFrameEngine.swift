@@ -36,10 +36,21 @@ public struct GestureFrameEngine: Sendable {
     /// Key and button codes the twin currently holds down. Lets `resynchronize` release them after
     /// SYN_DROPPED: a lost release would otherwise leave the compositor dragging forever.
     private var pressedKeys: [UInt16] = []
+    /// Last progress of the current frame for the HUD; read and cleared by `takeProgress()`.
+    private var progress: StrokeProgress?
+    /// Directions of the current stroke, in order. Capacity reserved once, reset on every right down.
+    private var directions: [Direction] = []
 
     public init(tracker: StrokeTracker = StrokeTracker()) {
         self.tracker = tracker
         pressedKeys.reserveCapacity(8)
+        directions.reserveCapacity(RecognizerConfiguration.defaultMaximumDirections)
+    }
+
+    /// The last progress since the previous call, or `nil`. Allocates only when a direction was added.
+    public mutating func takeProgress() -> StrokeProgress? {
+        defer { progress = nil }
+        return progress
     }
 
     public var isStrokeActive: Bool { tracker.isStrokeActive }
@@ -74,6 +85,8 @@ public struct GestureFrameEngine: Sendable {
                     if case .suppress = tracker.handle(Self.pointer(.down, x, y, timestamp)) {
                         dropsRightButton = true
                         dropRightInFrame = true
+                        directions.removeAll(keepingCapacity: true)
+                        progress = .pressed
                     }
                 case 0:
                     isRightHeld = false
@@ -158,14 +171,21 @@ public struct GestureFrameEngine: Sendable {
     }
 
     /// Applies the motion collected so far to the position and feeds it to the tracker as a drag.
-    /// The decision is ignored: motion is always forwarded.
+    /// The decision is ignored: motion is always forwarded. The feedback becomes the HUD progress.
     private mutating func flush(_ pendingX: inout Double, _ pendingY: inout Double, _ timestamp: Double) {
         guard isRightHeld, pendingX != 0 || pendingY != 0 else { return }
         x += pendingX
         y += pendingY
         pendingX = 0
         pendingY = 0
-        _ = tracker.handle(Self.pointer(.dragged, x, y, timestamp))
+        let outcome = tracker.handleWithFeedback(Self.pointer(.dragged, x, y, timestamp))
+        if case .update(let update) = outcome.feedback {
+            if update.isFirst { progress = .visible }
+            if let direction = update.addedDirection {
+                directions.append(direction)
+                progress = .directions(Gesture(directions))
+            }
+        }
     }
 
     private static func pointer(_ phase: PointerEvent.Phase, _ x: Double, _ y: Double, _ timestamp: Double) -> PointerEvent {
