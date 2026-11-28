@@ -12,7 +12,8 @@ let package = Package(
     dependencies: [.package(path: "../GestoCore")],
     targets: [
         .target(name: "GestoLinuxKit", dependencies: [core]),
-        .testTarget(name: "GestoLinuxKitTests", dependencies: ["GestoLinuxKit", core]),
+        // Fixtures are read through #filePath, so they are excluded instead of bundled as resources.
+        .testTarget(name: "GestoLinuxKitTests", dependencies: ["GestoLinuxKit", core], exclude: ["Fixtures"]),
         .target(name: "CLinuxInput"),
         .target(name: "GestoLinuxSystem", dependencies: ["GestoLinuxKit", "CLinuxInput", core]),
         .executableTarget(name: "GestoLinuxSpike", dependencies: ["GestoLinuxSystem", "GestoLinuxKit"]),

@@ -1,0 +1,32 @@
+[
+  {
+    "name": "firefox",
+    "base64": "TmF2aWdhdG9yAGZpcmVmb3gA",
+    "expected": "firefox"
+  },
+  {
+    "name": "nautilus",
+    "base64": "b3JnLmdub21lLk5hdXRpbHVzAG9yZy5nbm9tZS5OYXV0aWx1cwA=",
+    "expected": "org.gnome.Nautilus"
+  },
+  {
+    "name": "vscode",
+    "base64": "Y29kZQBDb2RlAA==",
+    "expected": "Code"
+  },
+  {
+    "name": "instance only",
+    "base64": "eHRlcm0A",
+    "expected": "xterm"
+  },
+  {
+    "name": "empty",
+    "base64": "",
+    "expected": null
+  },
+  {
+    "name": "invalid utf-8",
+    "base64": "//4A",
+    "expected": null
+  }
+]
