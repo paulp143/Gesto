@@ -325,4 +325,76 @@ struct GestureFrameEngineTests {
         ])
         #expect(longResult.end == .gesture(Gesture(.right)))
     }
+    // MARK: Stroke progress (issue #167)
+
+    /// Processes one frame and returns the progress it produced.
+    private static func progress(_ engine: inout GestureFrameEngine, _ frame: [InputEvent]) -> StrokeProgress? {
+        var output: [InputEvent] = []
+        _ = engine.process(frame, into: &output)
+        return engine.takeProgress()
+    }
+
+    @Test func downReportsPressed() {
+        var engine = Self.engine()
+        #expect(Self.progress(&engine, Self.frame([Self.button(EventCode.btnRight, 1)])) == .pressed)
+    }
+
+    /// The click radius equals the segment length and the recognizer classifies a direction as soon as
+    /// that length is reached, so leaving the radius reports the first direction, not `.visible`.
+    @Test func leavingRadiusWithADirectionReportsDirections() {
+        var engine = Self.engine()
+        _ = Self.progress(&engine, Self.frame([Self.button(EventCode.btnRight, 1)]))
+        #expect(Self.progress(&engine, Self.frame(Self.rel(30, 0))) == .directions(Gesture(.right)))
+        // Further motion without a new direction reports nothing.
+        #expect(Self.progress(&engine, Self.frame(Self.rel(10, 0))) == nil)
+    }
+
+    @Test func newDirectionReportsPrefix() {
+        var engine = Self.engine()
+        _ = Self.progress(&engine, Self.frame([Self.button(EventCode.btnRight, 1)]))
+        #expect(Self.progress(&engine, Self.frame(Self.rel(100, 0))) == .directions(Gesture(.right)))
+        #expect(Self.progress(&engine, Self.frame(Self.rel(0, -100))) == .directions(Gesture(.right, .up)))
+    }
+
+    @Test func newStrokeStartsWithEmptyDirections() {
+        var engine = Self.engine()
+        _ = Self.run(&engine, [
+            Self.frame([Self.button(EventCode.btnRight, 1)]),
+            Self.frame(Self.rel(100, 0)),
+            Self.frame([Self.button(EventCode.btnRight, 0)]),
+        ])
+        _ = Self.progress(&engine, Self.frame([Self.button(EventCode.btnRight, 1)]))
+        #expect(Self.progress(&engine, Self.frame(Self.rel(0, 100))) == .directions(Gesture(.down)))
+    }
+
+    @Test func takeProgressClears() {
+        var engine = Self.engine()
+        _ = Self.progress(&engine, Self.frame([Self.button(EventCode.btnRight, 1)]))
+        #expect(engine.takeProgress() == nil)
+    }
+
+    @Test func clickReportsOnlyPressed() {
+        var engine = Self.engine()
+        #expect(Self.progress(&engine, Self.frame([Self.button(EventCode.btnRight, 1)])) == .pressed)
+        #expect(Self.progress(&engine, Self.frame([Self.button(EventCode.btnRight, 0)])) == nil)
+    }
+
+    @Test func progressDoesNotChangeForwardedEvents() {
+        let frames = [
+            Self.frame([Self.button(EventCode.btnRight, 1)]),
+            Self.frame(Self.rel(100, 0)),
+            Self.frame(Self.rel(0, 100)),
+            Self.frame([Self.button(EventCode.btnRight, 0)]),
+        ]
+        var withProgress = Self.engine()
+        var withoutProgress = Self.engine()
+        var outputWith: [InputEvent] = []
+        var outputWithout: [InputEvent] = []
+        for frame in frames {
+            _ = withProgress.process(frame, into: &outputWith)
+            _ = withProgress.takeProgress()
+            _ = withoutProgress.process(frame, into: &outputWithout)
+        }
+        #expect(outputWith == outputWithout)
+    }
 }
