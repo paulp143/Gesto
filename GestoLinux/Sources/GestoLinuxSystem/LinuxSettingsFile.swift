@@ -46,9 +46,22 @@ public struct LinuxSettingsFile: Sendable {
         return GestoSettings.decoded(from: data)
     }
 
+    /// Creates `path` with missing parents (0700, as XDG prescribes for a missing base directory).
+    /// `true` if the directory exists afterwards.
+    static func ensureDirectory(_ path: String) -> Bool {
+        do {
+            try FileManager.default.createDirectory(
+                atPath: path, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700]
+            )
+            return true
+        } catch {
+            return false
+        }
+    }
+
     /// Creates the directory (0700), takes the exclusive lock and runs `body`. `nil` if the lock failed.
     private func withLock<T>(_ body: () -> T) -> T? {
-        if mkdir(directory, 0o700) != 0, errno != EEXIST { return nil }
+        guard Self.ensureDirectory(directory) else { return nil }
         let lock = open(lockPath, O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
         guard lock >= 0 else { return nil }
         defer { _ = close(lock) }

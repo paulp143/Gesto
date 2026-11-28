@@ -21,6 +21,12 @@ public final class DaemonApp {
     private var keyboard: UInputKeyboard?
     private var reporter: ProblemReporter?
     private var controller: GestureInputController?
+    private var dispatcher: GestureActionDispatcher?
+    private var switcher: ProfileSwitcher?
+    private var sync: SettingsSync?
+    private var permissionObserver: LinuxPermissionObserver?
+    /// Every loaded profile (the user's folder and the bundled one), switchable in the settings (issue #74).
+    private var profileBases: [BundledProfileBase] = []
 
     public init(options: DaemonOptions) {
         self.options = options
@@ -49,6 +55,7 @@ public final class DaemonApp {
             log: { log($0) }
         )
         let dispatcher = GestureActionDispatcher(resolver: ActionResolver(map: LinuxActionMap.defaults), performer: performer)
+        self.dispatcher = dispatcher
         let source = LinuxGestureInputSource(
             configuration: RecognizerConfiguration(minimumSegmentLength: options.segmentLength),
             grabsDevices: options.grabsDevices,
@@ -67,10 +74,12 @@ public final class DaemonApp {
         )
         source.onReaderStopped = { reporter.report(.readerStopped) }
 
+        let permissionObserver = LinuxPermissionObserver(log: log)
+        self.permissionObserver = permissionObserver
         let permission = LinuxInputPermission(
             probe: .system,
-            observe: { _ in },
-            stopObserving: {},
+            observe: { permissionObserver.observe($0) },
+            stopObserving: { permissionObserver.stop() },
             showAdvice: { reporter.report(.inputAccessMissing($0)) },
             openSettings: {}
         )
@@ -85,6 +94,8 @@ public final class DaemonApp {
             }
         }
         self.controller = controller
+
+        startSettingsAndProfiles(dispatcher: dispatcher)
 
         log("Release all mouse buttons. Press Ctrl+C to stop.")
         controller.activate()
@@ -116,6 +127,63 @@ public final class DaemonApp {
         }
         lockDescriptor = descriptor
     }
+
+    // MARK: Settings and profiles
+
+    /// Loads the profiles once, starts following the settings file and applies the current settings.
+    /// Mirrors the macOS start (`AppDelegate.startProfiles`): the user's global bindings are what every
+    /// profile is overlaid on, and the profile of the frontmost app replaces the dispatcher's bindings.
+    private func startSettingsAndProfiles(dispatcher: GestureActionDispatcher) {
+        let environment = ProcessInfo.processInfo.environment
+        guard let configDirectory = LinuxPaths.configDirectory(environment: environment),
+              let userProfiles = LinuxPaths.userProfilesDirectory(environment: environment) else {
+            log("neither XDG_CONFIG_HOME nor HOME is an absolute path; cannot run")
+            exit(1)
+        }
+        let log = self.log
+        let sync = SettingsSync(file: LinuxSettingsFile(directory: configDirectory), log: log) { [unowned self] settings in
+            self.apply(settings)
+        }
+        self.sync = sync
+
+        let dataDirectory = LinuxPaths.dataDirectory(environment: environment, executablePath: Self.executablePath())
+        // The user's folder first: `ProfileCatalog.load` keeps the first profile per identifier.
+        let storage = DirectoryProfileStorage(directories: [userProfiles, dataDirectory + "/profiles"])
+        let result = ProfileCatalog.load(storage.loadProfileFiles(), global: LinuxActionMap.defaults)
+        for error in result.errors { log("profile: \(error.description)") }
+        log("Loaded \(result.catalog.profiles.count) profiles")
+        profileBases = result.catalog.profiles.map(BundledProfileBase.init)
+
+        let settings = sync.settings
+        let switcher = ProfileSwitcher(catalog: catalog(for: settings), dispatcher: dispatcher)
+        switcher.activate(bundleIdentifier: nil)
+        self.switcher = switcher
+        apply(settings)
+        sync.start()
+    }
+
+    private func catalog(for settings: GestoSettings) -> ProfileCatalog {
+        settings.profileCatalog(global: settings.globalBindings(defaults: LinuxActionMap.defaults), bundled: profileBases)
+    }
+
+    /// Applies the settings at launch and on every change of the file. Cheap and never per gesture.
+    private func apply(_ settings: GestoSettings) {
+        controller?.isEnabled = settings.gesturesEnabled
+        dispatcher?.apply(settings)
+        guard let switcher else { return }
+        let next = catalog(for: settings)
+        if next != switcher.catalog { switcher.replaceCatalog(next) }
+    }
+
+    /// Path of the running executable; the profiles and sibling programs are found relative to it.
+    static func executablePath() -> String {
+        var buffer = [CChar](repeating: 0, count: Int(PATH_MAX) + 1)
+        let length = readlink("/proc/self/exe", &buffer, buffer.count - 1)
+        guard length > 0 else { return CommandLine.arguments[0] }
+        return String(decoding: buffer[0..<length].map { UInt8(bitPattern: $0) }, as: UTF8.self)
+    }
+
+    // MARK: Keyboard
 
     private func openKeyboard() {
         guard keyboard == nil else { return }
@@ -151,6 +219,8 @@ public final class DaemonApp {
 
     private func shutdown() -> Never {
         controller?.deactivate()
+        permissionObserver?.stop()
+        sync?.stop()
         closeKeyboard()
         exit(0)
     }
