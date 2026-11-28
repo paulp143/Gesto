@@ -3,7 +3,8 @@ import CLinuxInput
 import Glibc
 import GestoLinuxKit
 
-/// Watches a directory for new or changed entries; used on `/dev/input` for hotplug.
+/// Watches a directory for new or changed entries; used on `/dev/input` for hotplug and, through
+/// `MainQueueInotify`, for rights and settings changes.
 ///
 /// Not `Sendable`: lives on the reader thread.
 final class InotifyWatcher {
@@ -11,11 +12,12 @@ final class InotifyWatcher {
     private var isOpen = true
     private var buffer = [UInt8](repeating: 0, count: 4096)
 
-    /// `inotify_init1(IN_NONBLOCK | IN_CLOEXEC)`, watching `IN_CREATE | IN_ATTRIB`. `nil` on failure.
-    init?(directory: String) {
+    /// `inotify_init1(IN_NONBLOCK | IN_CLOEXEC)`, watching `mask` (default `IN_CREATE | IN_ATTRIB`).
+    /// `nil` on failure.
+    init?(directory: String, mask: UInt32 = UInt32(IN_CREATE | IN_ATTRIB)) {
         let fd = inotify_init1(Int32(IN_NONBLOCK | IN_CLOEXEC))
         guard fd >= 0 else { return nil }
-        guard inotify_add_watch(fd, directory, UInt32(IN_CREATE | IN_ATTRIB)) >= 0 else {
+        guard inotify_add_watch(fd, directory, mask) >= 0 else {
             _ = Glibc.close(fd)
             return nil
         }
@@ -24,6 +26,11 @@ final class InotifyWatcher {
 
     deinit {
         close()
+    }
+
+    /// Adds another watch to the same descriptor. `false` if `inotify_add_watch` fails.
+    func addWatch(_ path: String, mask: UInt32) -> Bool {
+        inotify_add_watch(fd, path, mask) >= 0
     }
 
     /// Drains everything that is pending.
