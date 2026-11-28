@@ -1,0 +1,11 @@
+{
+  "formatVersion": 1,
+  "bundleIdentifier": "code",
+  "comment": "bundleIdentifier is the WM_CLASS class of the window (case does not matter); find it with gesto --print-active-app. Visual Studio Code on Linux: Go Back is Ctrl+Alt+-, Go Forward is Ctrl+Shift+-.",
+  "bindings": [
+    { "gesture": ["left"], "title": "Go Back", "shortcut": { "key": "-", "modifiers": ["control", "option"] } },
+    { "gesture": ["right"], "title": "Go Forward", "shortcut": { "key": "-", "modifiers": ["control", "shift"] } },
+    { "gesture": ["left", "down"], "title": "New File", "shortcut": { "key": "n", "modifiers": ["control"] } },
+    { "gesture": ["down", "up"], "title": "Command Palette", "shortcut": { "key": "p", "modifiers": ["control", "shift"] } }
+  ]
+}
