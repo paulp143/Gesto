@@ -15,7 +15,12 @@ let package = Package(
         // Fixtures are read through #filePath, so they are excluded instead of bundled as resources.
         .testTarget(name: "GestoLinuxKitTests", dependencies: ["GestoLinuxKit", core], exclude: ["Fixtures"]),
         .target(name: "CLinuxInput"),
-        .target(name: "GestoLinuxSystem", dependencies: ["GestoLinuxKit", "CLinuxInput", core]),
+        // libxcb (system library, headers in /usr/include) for the X11 active-app observer (issue #169).
+        .target(name: "CXCB", linkerSettings: [.linkedLibrary("xcb", .when(platforms: [.linux]))]),
+        .target(
+            name: "GestoLinuxSystem",
+            dependencies: ["GestoLinuxKit", "CLinuxInput", .target(name: "CXCB", condition: .when(platforms: [.linux])), core]
+        ),
         .executableTarget(name: "GestoLinuxSpike", dependencies: ["GestoLinuxSystem", "GestoLinuxKit"]),
         .testTarget(name: "GestoLinuxSystemTests", dependencies: ["GestoLinuxSystem", "GestoLinuxKit", "CLinuxInput", core]),
     ]
