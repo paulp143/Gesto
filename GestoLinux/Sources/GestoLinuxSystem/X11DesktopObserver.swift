@@ -25,6 +25,9 @@ public final class X11DesktopObserver: ActiveAppSource {
     private var rulesNamesAtom: xcb_atom_t = 0
     private var source: MainQueueReadSource?
     private var onChange: (@MainActor (String?) -> Void)?
+    /// Called once when the X server connection breaks: the X session is over (logout or a crashed
+    /// server). The observer has stopped by then; the app active at that moment is reported as `nil` first.
+    public var onConnectionLost: (@MainActor () -> Void)?
 
     public init(log: @escaping @Sendable (String) -> Void) {
         self.log = log
@@ -109,13 +112,14 @@ public final class X11DesktopObserver: ActiveAppSource {
     }
 
     private func failAndStop() {
-        log("lost the X server connection; using the global gestures")
+        log("lost the X server connection")
         let callback = onChange
         stop()
         if currentAppIdentifier != nil {
             currentAppIdentifier = nil
             callback?(nil)
         }
+        onConnectionLost?()
     }
 
     // MARK: Properties
