@@ -18,11 +18,15 @@ final class MainQueueInotify {
             _ = watcher.addWatch(watch.path, mask: watch.mask)
         }
         self.watcher = watcher
-        source = MainQueueReadSource(fileDescriptor: watcher.fd) { [weak self] in
-            guard let self else { return }
-            let events = self.watcher.readEvents()
-            if !events.isEmpty { onEvents(events) }
-        }
+        source = MainQueueReadSource(
+            fileDescriptor: watcher.fd,
+            onReadable: { [weak self] in
+                guard let self else { return }
+                let events = self.watcher.readEvents()
+                if !events.isEmpty { onEvents(events) }
+            },
+            onCancelled: { watcher.close() }
+        )
     }
 
     /// Adds a watch later, for example once `/dev/uinput` appeared.
@@ -31,11 +35,10 @@ final class MainQueueInotify {
         watcher.addWatch(path, mask: mask)
     }
 
-    /// Idempotent.
+    /// Idempotent. The descriptor is closed once the read source is cancelled, not before.
     func stop() {
         source?.cancel()
         source = nil
-        watcher.close()
     }
 }
 #endif
