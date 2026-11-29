@@ -28,6 +28,11 @@ if [ ! -d "$mnt/Gesto.app" ] || [ "$(readlink "$mnt/Applications")" != "/Applica
     echo "FAIL: the image does not contain Gesto.app and a link to /Applications"
     failures=$((failures + 1))
 fi
+# The window layout is stored: .DS_Store and the hidden background image are on the volume.
+if [ ! -f "$mnt/.DS_Store" ] || [ ! -f "$mnt/.background/background.png" ]; then
+    echo "FAIL: the image has no window layout (.DS_Store) or no background image"
+    failures=$((failures + 1))
+fi
 hdiutil detach "$mnt" -quiet >/dev/null 2>&1
 
 # checksum.sh writes a file that shasum accepts.
