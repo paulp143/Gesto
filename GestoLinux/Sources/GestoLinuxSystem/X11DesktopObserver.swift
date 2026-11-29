@@ -65,9 +65,12 @@ public final class X11DesktopObserver: ActiveAppSource {
         if dumpsWMClass { log("active app: \(currentAppIdentifier ?? "none")") }
         onChange(currentAppIdentifier)
 
-        source = MainQueueReadSource(fileDescriptor: xcb_get_file_descriptor(connection)) { [weak self] in
-            self?.drain()
-        }
+        source = MainQueueReadSource(
+            fileDescriptor: xcb_get_file_descriptor(connection),
+            onReadable: { [weak self] in self?.drain() },
+            // The connection owns the descriptor: it is disconnected once the source is cancelled.
+            onCancelled: { xcb_disconnect(connection) }
+        )
         // Replies above may have queued events without making the descriptor readable again.
         drain()
         return true
@@ -76,9 +79,6 @@ public final class X11DesktopObserver: ActiveAppSource {
     public func stop() {
         source?.cancel()
         source = nil
-        if let connection {
-            xcb_disconnect(connection)
-        }
         connection = nil
         onChange = nil
     }
