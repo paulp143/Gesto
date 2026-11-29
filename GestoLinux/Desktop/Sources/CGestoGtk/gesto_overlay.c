@@ -139,12 +139,6 @@ static int clamp_int(int value, int low, int high) {
     return value < low ? low : (value > high ? high : value);
 }
 
-static void place_window(GtkWidget *window, int x, int y) {
-    Display *display = x_display();
-    XMoveWindow(display, x_window(window), x, y);
-    XFlush(display);
-}
-
 /* Gives a hidden window the size of its current content before it is shown. GTK keeps the size from the
    last layout of a realized toplevel, so content set while hidden would otherwise be clipped. Returns the
    size in device pixels. */
@@ -167,7 +161,11 @@ static void place_hud(void) {
     GdkRectangle monitor = monitor_at(hud_x, hud_y);
     int x = clamp_int(hud_x + HUD_POINTER_OFFSET, monitor.x, monitor.x + monitor.width - width);
     int y = clamp_int(hud_y + HUD_POINTER_OFFSET, monitor.y, monitor.y + monitor.height - height);
-    place_window(hud_window, x, y);
+    /* The size is set explicitly every time: the first show kept the size of the empty window (the text
+       arrives after it), clipping the label. GTK is told as well, so its surface follows. */
+    int scale = gtk_widget_get_scale_factor(hud_window);
+    gtk_window_set_default_size(GTK_WINDOW(hud_window), width / scale, height / scale);
+    place_and_size_window(hud_window, x, y, width, height);
     clear_input_region(hud_window);
 }
 

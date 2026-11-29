@@ -14,8 +14,9 @@ typedef void (*gesto_cb)(void *context);
 typedef void (*gesto_int_cb)(void *context, int value);
 typedef void (*gesto_release)(void *context);
 
-/* Initializes GTK. Environment variables such as GSK_RENDERER must be set before. */
-void gesto_init(void);
+/* Initializes GTK; 1 on success, 0 without a usable display (gtk_init would end the process).
+   Environment variables such as GSK_RENDERER must be set before. */
+int gesto_init(void);
 /* A GtkApplication with flags that are valid on GLib 2.72 and newer. */
 void *gesto_application_new(const char *id);
 /* Connects `signal` of a GObject; `release(ctx)` runs when the handler is disconnected. */

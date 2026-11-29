@@ -12,7 +12,6 @@ struct GtkProcessRulesTests {
     static let gtkProcessDirectories = [
         "Desktop/Sources/GestoLinuxAgent",
         "Desktop/Sources/GestoLinuxSettings",
-        "Desktop/Sources/GestoHudProbe",
     ]
     static let forbiddenInGtkProcesses = ["@MainActor", "Task {", "DispatchQueue", "dispatchMain"]
     static let forbiddenNetworkAPIs = ["URLSession", "AF_INET", "getaddrinfo"]

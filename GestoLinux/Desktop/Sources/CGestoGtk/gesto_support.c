@@ -38,8 +38,8 @@ static void closure_free_notify(gpointer data, GClosure *unused) {
 
 static GMainLoop *main_loop = NULL;
 
-void gesto_init(void) {
-    gtk_init();
+int gesto_init(void) {
+    return gtk_init_check() ? 1 : 0;
 }
 
 void *gesto_application_new(const char *id) {
