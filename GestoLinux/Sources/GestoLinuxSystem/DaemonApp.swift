@@ -119,7 +119,8 @@ public final class DaemonApp {
             exit(1)
         }
         let directory = (path as NSString).deletingLastPathComponent
-        if mkdir(directory, 0o700) != 0, errno != EEXIST {
+        // With XDG_RUNTIME_DIR unset the lock lives in ~/.config/gesto, which a fresh account lacks.
+        guard LinuxSettingsFile.ensureDirectory(directory) else {
             log("cannot create \(directory)")
             exit(1)
         }

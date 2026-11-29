@@ -57,4 +57,18 @@ status=0
 wait "$pid" || status=$?
 pid=""
 [ "$status" -eq 0 ] || fail "the daemon exited with $status after SIGTERM"
+
+# Without XDG_RUNTIME_DIR the lock file lives in $HOME/.config/gesto, and neither .config nor gesto
+# exists yet on a fresh account: the daemon must create both instead of giving up.
+home="$work/home"
+mkdir -p "$home"
+env -u XDG_RUNTIME_DIR -u XDG_CONFIG_HOME HOME="$home" "$gesto" --no-agent 2>"$log" &
+pid=$!
+wait_for_log "status: permissionMissing"
+[ -f "$home/.config/gesto/gesto.lock" ] || fail "the lock file was not created below HOME"
+kill -TERM "$pid"
+status=0
+wait "$pid" || status=$?
+pid=""
+[ "$status" -eq 0 ] || fail "the daemon without XDG_RUNTIME_DIR exited with $status after SIGTERM"
 echo "ok: daemon smoke test"
