@@ -88,6 +88,12 @@ jobs:
         working-directory: GestoLinux/Desktop
         run: swift build -Xswiftc -warnings-as-errors
 
+      - name: Run Linux packaging script tests
+        run: |
+          bash scripts/tests/test-build-linux.sh
+          bash scripts/tests/test-make-deb.sh
+          bash scripts/tests/test-publish-draft.sh
+
   app-macos:
     # macos-15 runs the tests on an OS without Liquid Glass (issues #38, #39): the fallback paths
     # (`OverlayMaterial.isLiquidGlassSupported == false`) are exercised there. Pull requests run only

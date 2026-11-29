@@ -43,6 +43,10 @@ if [ -z "$epoch" ]; then
 fi
 [[ "$epoch" =~ ^[0-9]+$ ]] || { echo "error: epoch '$epoch' must be a non-negative integer" >&2; exit 2; }
 
+if [ "$(uname -s)" != "Linux" ]; then
+    echo "error: make-deb.sh needs Linux." >&2
+    exit 1
+fi
 if ! command -v dpkg-deb >/dev/null 2>&1; then
     echo "error: dpkg-deb is required to build .deb packages" >&2
     exit 1
@@ -58,28 +62,34 @@ if [ ! -x "$stage/share/gesto/setup-permissions.sh" ]; then
     echo "error: missing staged script: $stage/share/gesto/setup-permissions.sh" >&2
     exit 1
 fi
-if ! compgen -G "$stage/share/gesto/profiles/*.json" >/dev/null; then
-    echo "error: missing staged profiles in $stage/share/gesto/profiles/" >&2
-    exit 1
-fi
 
 pkgroot=$(mktemp -d)
 trap 'rm -rf "$pkgroot"' EXIT
 
-mkdir -p \
+mkdir -p -- \
     "$pkgroot/DEBIAN" \
     "$pkgroot/usr/bin" \
     "$pkgroot/usr/share/gesto/profiles" \
     "$pkgroot/usr/share/applications"
 
 for bin in gesto gesto-agent gesto-settings; do
-    install -m 0755 "$stage/bin/$bin" "$pkgroot/usr/bin/$bin"
+    install -m 0755 -- "$stage/bin/$bin" "$pkgroot/usr/bin/$bin"
 done
+
+profile_count=0
 for profile in "$stage"/share/gesto/profiles/*.json; do
     [ -f "$profile" ] || continue
-    install -m 0644 "$profile" "$pkgroot/usr/share/gesto/profiles/$(basename "$profile")"
+    install -m 0644 -- "$profile" "$pkgroot/usr/share/gesto/profiles/$(basename -- "$profile")"
+    profile_count=$((profile_count + 1))
 done
-install -m 0755 "$stage/share/gesto/setup-permissions.sh" "$pkgroot/usr/share/gesto/setup-permissions.sh"
+if [ "$profile_count" -eq 0 ]; then
+    echo "error: missing staged profiles in $stage/share/gesto/profiles/" >&2
+    exit 1
+fi
+
+install -m 0755 -- "$stage/share/gesto/setup-permissions.sh" "$pkgroot/usr/share/gesto/setup-permissions.sh"
+printf '%s\n' "$version" > "$pkgroot/usr/share/gesto/version"
+chmod 0644 "$pkgroot/usr/share/gesto/version"
 
 cat > "$pkgroot/usr/share/applications/gesto-settings.desktop" <<'EOF'
 [Desktop Entry]
@@ -98,7 +108,8 @@ Version: $version
 Section: utils
 Priority: optional
 Architecture: $arch
-Maintainer: Gesto Project <https://github.com/paulp143/Gesto>
+Maintainer: Gesto Contributors <283554802+paulp143@users.noreply.github.com>
+Homepage: https://github.com/paulp143/Gesto
 Depends: libc6 (>= 2.35), libgtk-4-1 (>= 4.6), libxcb1, libx11-6
 Description: System-wide mouse gestures for Linux (X11)
  Draw a gesture with the mouse and trigger an action in any app.
@@ -108,10 +119,10 @@ chmod 0644 "$pkgroot/DEBIAN/control"
 find "$pkgroot" -type d -exec chmod 0755 {} +
 find "$pkgroot" -exec touch -h -d "@$epoch" {} +
 
-mkdir -p "$output"
-output=$(cd "$output" && pwd)
+mkdir -p -- "$output"
+output=$(cd -- "$output" && pwd)
 deb_path="$output/gesto_${version}_${arch}.deb"
 
 export SOURCE_DATE_EPOCH="$epoch"
-dpkg-deb --build --root-owner-group "$pkgroot" "$deb_path" >/dev/null
+dpkg-deb -Zxz --build --root-owner-group "$pkgroot" "$deb_path" >/dev/null
 echo "$deb_path"

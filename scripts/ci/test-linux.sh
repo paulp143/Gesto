@@ -46,4 +46,9 @@ docker run --rm --memory 4g --memory-swap 4g --cpus 2 \
                 scripts/ci/smoke-daemon.sh "$scratch/debug/gesto"
             fi
         done
+        if [[ "$PACKAGES" == *"GestoLinux"* ]]; then
+            echo "== Linux packaging script tests"
+            bash scripts/tests/test-build-linux.sh
+            bash scripts/tests/test-make-deb.sh
+        fi
     '

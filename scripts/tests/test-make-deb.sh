@@ -9,20 +9,44 @@ checksum="$scripts_dir/release/checksum.sh"
 # Usage errors.
 assert_exit 2 "$make_deb"
 assert_exit 2 "$make_deb" --stage "$TEST_TMP/missing" --version 1.0 --output "$TEST_TMP/out"
+assert_exit 2 "$make_deb" --stage "$TEST_TMP/missing" --version 01.0.0 --output "$TEST_TMP/out"
 assert_exit 2 "$make_deb" --stage "$TEST_TMP/missing" --version 1.0.0 --output "$TEST_TMP/out" --arch arm64
 assert_exit 2 "$make_deb" --stage "$TEST_TMP/missing" --version 1.0.0 --output "$TEST_TMP/out" --epoch abc
 
-# Missing stage files fail cleanly with exit 1 when dpkg-deb is present (or exit 1 when dpkg-deb is absent).
+# Missing stage files fail cleanly with exit 1 on Linux (and non-Linux fails cleanly with exit 1).
 assert_exit 1 "$make_deb" --stage "$TEST_TMP/missing" --version 1.0.0 --output "$TEST_TMP/out"
 
-# checksum.sh works on a plain file.
+# checksum.sh works on a plain file and supports the sha256sum fallback as well as missing-tool errors.
 sample="$TEST_TMP/gesto_9.9.9_amd64.deb"
 printf 'deb-content' > "$sample"
 assert_exit 0 "$checksum" "$sample"
 assert_file_contains "$sample.sha256" "  gesto_9.9.9_amd64.deb"
 
-# Full reproducible .deb build test when dpkg-deb is available (Linux / container).
-if command -v dpkg-deb >/dev/null 2>&1; then
+only_sha256sum="$TEST_TMP/only-sha256sum"
+mkdir -p "$only_sha256sum"
+for util in dirname basename cat; do
+    ln -s "$(command -v "$util")" "$only_sha256sum/$util"
+done
+cat > "$only_sha256sum/sha256sum" <<'EOF'
+#!/bin/sh
+[ "$1" = "--" ] && shift
+printf 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  %s\n' "$1"
+EOF
+chmod +x "$only_sha256sum/sha256sum"
+
+rm -f "$sample.sha256"
+assert_exit 0 env PATH="$only_sha256sum" /bin/bash "$checksum" "$sample"
+assert_file_contains "$sample.sha256" "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  gesto_9.9.9_amd64.deb"
+
+no_hash_tools="$TEST_TMP/no-hash"
+mkdir -p "$no_hash_tools"
+for util in dirname basename cat; do
+    ln -s "$(command -v "$util")" "$no_hash_tools/$util"
+done
+assert_exit 1 env PATH="$no_hash_tools" /bin/bash "$checksum" "$sample"
+
+# Full reproducible .deb build and payload inspection on Linux when dpkg-deb is available.
+if [ "$(uname -s)" = "Linux" ] && command -v dpkg-deb >/dev/null 2>&1; then
     stage="$TEST_TMP/stage"
     mkdir -p "$stage/bin" "$stage/share/gesto/profiles"
     for bin in gesto gesto-agent gesto-settings; do
@@ -55,10 +79,11 @@ if command -v dpkg-deb >/dev/null 2>&1; then
         fi
 
         pkg_name=$(dpkg-deb -f "$deb1" Package)
+        pkg_ver=$(dpkg-deb -f "$deb1" Version)
         pkg_arch=$(dpkg-deb -f "$deb1" Architecture)
         pkg_deps=$(dpkg-deb -f "$deb1" Depends)
-        if [ "$pkg_name" != "gesto" ] || [ "$pkg_arch" != "amd64" ]; then
-            echo "FAIL: unexpected control metadata ($pkg_name / $pkg_arch)"
+        if [ "$pkg_name" != "gesto" ] || [ "$pkg_ver" != "9.9.9" ] || [ "$pkg_arch" != "amd64" ]; then
+            echo "FAIL: unexpected control metadata ($pkg_name / $pkg_ver / $pkg_arch)"
             failures=$((failures + 1))
         fi
         for dep in libc6 libgtk-4-1 libxcb1 libx11-6; do
@@ -67,6 +92,28 @@ if command -v dpkg-deb >/dev/null 2>&1; then
                 failures=$((failures + 1))
             fi
         done
+
+        # Control archive must contain only ./ and ./control (no root maintainer scripts).
+        ctrl_entries=$(dpkg-deb --ctrl-tarfile "$deb1" | tar -tf - | sort | tr '\n' ' ')
+        if [ "$ctrl_entries" != "./ ./control " ]; then
+            echo "FAIL: unexpected control archive entries: $ctrl_entries"
+            failures=$((failures + 1))
+        fi
+
+        # Payload must be root/root, have no group/world-writable bits, and include version + desktop entry.
+        listing="$TEST_TMP/deb-contents.txt"
+        dpkg-deb -c "$deb1" > "$listing"
+        assert_file_contains "$listing" "./usr/bin/gesto"
+        assert_file_contains "$listing" "./usr/share/gesto/version"
+        assert_file_contains "$listing" "./usr/share/applications/gesto-settings.desktop"
+        if awk '{print $2}' "$listing" | grep -v -qx 'root/root'; then
+            echo "FAIL: non-root ownership found in .deb payload"
+            failures=$((failures + 1))
+        fi
+        if awk '{print $1}' "$listing" | grep -Eq '^.{5}w|^.{8}w'; then
+            echo "FAIL: group- or world-writable file found in .deb payload"
+            failures=$((failures + 1))
+        fi
     fi
 fi
 
