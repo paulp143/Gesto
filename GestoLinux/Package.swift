@@ -14,9 +14,9 @@ let package = Package(
         // Messages between the daemon and the GTK agent (issue #172). Imports nothing, so both sides share it.
         .target(name: "GestoAgentProtocol"),
         .testTarget(name: "GestoAgentProtocolTests", dependencies: ["GestoAgentProtocol"]),
-        .target(name: "GestoLinuxKit", dependencies: [core]),
+        .target(name: "GestoLinuxKit", dependencies: [core, "GestoAgentProtocol"]),
         // Fixtures are read through #filePath, so they are excluded instead of bundled as resources.
-        .testTarget(name: "GestoLinuxKitTests", dependencies: ["GestoLinuxKit", core], exclude: ["Fixtures"]),
+        .testTarget(name: "GestoLinuxKitTests", dependencies: ["GestoLinuxKit", "GestoAgentProtocol", core], exclude: ["Fixtures"]),
         .target(name: "CLinuxInput"),
         // libxcb (system library, headers in /usr/include) for the X11 active-app observer (issue #169).
         .target(name: "CXCB", linkerSettings: [.linkedLibrary("xcb", .when(platforms: [.linux]))]),

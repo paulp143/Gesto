@@ -1,0 +1,186 @@
+import GestoAgentProtocol
+import GestoCore
+import Testing
+@testable import GestoLinuxKit
+
+@MainActor
+@Suite("Overlay presenters")
+struct OverlayPresentersTests {
+    private final class Sent {
+        var messages: [DaemonToAgent] = []
+    }
+
+    private static func hud(_ sent: Sent, label: String? = "Rückgängig") -> StrokeHudPresenter {
+        let presenter = StrokeHudPresenter(send: { sent.messages.append($0) }, label: { _ in label })
+        presenter.isEnabled = true
+        return presenter
+    }
+
+    private static func helpBar(_ sent: Sent) -> HelpBarPresenter {
+        let presenter = HelpBarPresenter(send: { sent.messages.append($0) })
+        presenter.isEnabled = true
+        return presenter
+    }
+
+    private static func globalCatalog() -> ProfileCatalog {
+        ProfileCatalog.load([], global: LinuxActionMap.defaults).catalog
+    }
+
+    // MARK: HUD
+
+    @Test func hudShowOnlyOnVisible() {
+        let sent = Sent()
+        let hud = Self.hud(sent)
+        hud.handle(.pressed)
+        #expect(sent.messages.isEmpty)
+        hud.handle(.visible)
+        hud.handle(.visible)
+        #expect(sent.messages == [.hudShow])
+    }
+
+    @Test func directionsBeforeVisibleShowsFirst() {
+        let sent = Sent()
+        let hud = Self.hud(sent)
+        hud.handle(.pressed)
+        hud.handle(.directions(Gesture(.up, .left)))
+        #expect(sent.messages == [.hudShow, .hudUpdate(arrows: "↑←", label: "Rückgängig")])
+        hud.handle(.directions(Gesture(.up, .left, .down)))
+        #expect(sent.messages.count == 3)
+    }
+
+    @Test func directionsWithoutAnActionSendAnEmptyLabel() {
+        let sent = Sent()
+        let hud = Self.hud(sent, label: nil)
+        hud.handle(.pressed)
+        hud.handle(.directions(Gesture(.right)))
+        #expect(sent.messages.last == .hudUpdate(arrows: "→", label: ""))
+    }
+
+    @Test func endHidesOnlyWhenVisible() {
+        let sent = Sent()
+        let hud = Self.hud(sent)
+        hud.handle(.pressed)
+        hud.strokeEnded(.withoutGesture)
+        #expect(sent.messages.isEmpty)
+        hud.handle(.pressed)
+        hud.handle(.visible)
+        hud.strokeEnded(.gesture(Gesture(.left)))
+        #expect(sent.messages == [.hudShow, .hudHide])
+        hud.strokeEnded(.withoutGesture)
+        #expect(sent.messages.count == 2)
+    }
+
+    /// The hops of progress and stroke end are separate tasks; a late `.directions` must not bring the
+    /// HUD back after the stroke ended (review of task 32).
+    @Test func lateProgressAfterEndIsIgnored() {
+        let sent = Sent()
+        let hud = Self.hud(sent)
+        hud.handle(.pressed)
+        hud.handle(.visible)
+        hud.strokeEnded(.gesture(Gesture(.left)))
+        hud.handle(.directions(Gesture(.left)))
+        hud.handle(.visible)
+        #expect(sent.messages == [.hudShow, .hudHide])
+    }
+
+    @Test func disabledPresenterSendsNothing() {
+        let sent = Sent()
+        let hud = Self.hud(sent)
+        hud.isEnabled = false
+        hud.handle(.pressed)
+        hud.handle(.visible)
+        hud.handle(.directions(Gesture(.up)))
+        hud.strokeEnded(.withoutGesture)
+        #expect(sent.messages.isEmpty)
+    }
+
+    @Test func pressedHidesAShownHelpBarOnly() {
+        let sent = Sent()
+        let hud = Self.hud(sent)
+        let helpBar = Self.helpBar(sent)
+        hud.helpBar = helpBar
+        hud.handle(.pressed)
+        #expect(sent.messages.isEmpty, "no help bar shown, nothing to hide")
+        helpBar.appActivated(nil, status: .running, settings: .default, catalog: Self.globalCatalog())
+        #expect(helpBar.isShown)
+        sent.messages.removeAll()
+        hud.handle(.pressed)
+        #expect(sent.messages == [.helpBarHide])
+        #expect(!helpBar.isShown)
+        hud.handle(.pressed)
+        #expect(sent.messages == [.helpBarHide])
+    }
+
+    // MARK: Help bar
+
+    @Test func helpBarShowsGlobalBindingsWithTheConfiguredDuration() throws {
+        let sent = Sent()
+        var settings = GestoSettings.default
+        settings.setHelpBarDuration(seconds: 7)
+        Self.helpBar(sent).appActivated(nil, status: .running, settings: settings, catalog: Self.globalCatalog())
+        guard case .helpBar(let title, let rows, let seconds)? = sent.messages.first else {
+            Issue.record("no help bar message: \(sent.messages)")
+            return
+        }
+        #expect(title == "Gesten")
+        #expect(seconds == 7)
+        #expect(!rows.isEmpty)
+    }
+
+    @Test func helpBarRowsAreLimited() {
+        let sent = Sent()
+        Self.helpBar(sent).appActivated(nil, status: .running, settings: .default, catalog: Self.globalCatalog())
+        guard case .helpBar(_, let rows, _)? = sent.messages.first else {
+            Issue.record("no help bar message")
+            return
+        }
+        #expect(rows.count == HelpBarPresenter.rowLimit)
+    }
+
+    @Test func helpBarListsTheProfileFirst() throws {
+        let catalog = try ProfileCatalog.load(LinuxProfilesTests.files(), global: LinuxActionMap.defaults).catalog
+        let sent = Sent()
+        Self.helpBar(sent).appActivated("Firefox", status: .running, settings: .default, catalog: catalog)
+        guard case .helpBar(let title, let rows, _)? = sent.messages.first else {
+            Issue.record("no help bar message")
+            return
+        }
+        #expect(title == "Gesten · Firefox")
+        #expect(rows.first == HelpBarRow(arrows: "↑←", label: "Previous Tab"))
+    }
+
+    @Test func helpBarHidesForTheSettingsWindow() {
+        let sent = Sent()
+        let helpBar = Self.helpBar(sent)
+        helpBar.appActivated("xterm", status: .running, settings: .default, catalog: Self.globalCatalog())
+        #expect(helpBar.isShown)
+        helpBar.appActivated(LinuxAppIdentity.settingsAppIdentifier, status: .running, settings: .default, catalog: Self.globalCatalog())
+        #expect(!helpBar.isShown)
+        #expect(sent.messages.last == .helpBarHide)
+    }
+
+    @Test(arguments: [GestureInputStatus.paused, .permissionMissing, .unavailable, .inactive])
+    func helpBarIgnoredWhenNotRunning(status: GestureInputStatus) {
+        let sent = Sent()
+        Self.helpBar(sent).appActivated(nil, status: status, settings: .default, catalog: Self.globalCatalog())
+        #expect(sent.messages.isEmpty)
+    }
+
+    @Test func helpBarIgnoredWhenTurnedOffInTheSettings() {
+        let sent = Sent()
+        var settings = GestoSettings.default
+        settings.showsHelpBarOnActivation = false
+        Self.helpBar(sent).appActivated(nil, status: .running, settings: settings, catalog: Self.globalCatalog())
+        #expect(sent.messages.isEmpty)
+    }
+
+    @Test func disabledHelpBarSendsNothing() {
+        let sent = Sent()
+        let helpBar = Self.helpBar(sent)
+        helpBar.isEnabled = false
+        helpBar.appActivated(nil, status: .running, settings: .default, catalog: Self.globalCatalog())
+        helpBar.hide()
+        #expect(sent.messages.isEmpty)
+        #expect(!helpBar.isShown)
+    }
+}
