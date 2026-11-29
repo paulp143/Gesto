@@ -98,4 +98,24 @@ assert_file_contains "$FAKE_GH_NOTES" "$hash"
 assert_file_contains "$FAKE_GH_NOTES" "Not notarized"
 assert_file_contains "$FAKE_GH_NOTES" "https://github.com/owner/name#first-launch"
 
+# Optional Linux .deb: if present, its checksum must be present and valid, and both are uploaded.
+printf 'deb-bytes' > "$dist/gesto_1.0.0_amd64.deb"
+assert_exit 1 env FAKE_GH_LIST=$'v0.9.0' "$publish" --tag v1.0.0 --dir "$dist"
+assert_output_contains "gesto_1.0.0_amd64.deb.sha256"
+
+printf '%s  %s\n' "0000000000000000000000000000000000000000000000000000000000000000" "gesto_1.0.0_amd64.deb" \
+    > "$dist/gesto_1.0.0_amd64.deb.sha256"
+assert_exit 1 env FAKE_GH_LIST=$'v0.9.0' "$publish" --tag v1.0.0 --dir "$dist"
+
+(cd "$dist" && shasum -a 256 gesto_1.0.0_amd64.deb > gesto_1.0.0_amd64.deb.sha256)
+: > "$FAKE_GH_LOG"
+assert_exit 0 env FAKE_GH_LIST=$'v0.9.0' "$publish" --tag v1.0.0 --dir "$dist"
+assert_file_contains "$FAKE_GH_LOG" "$dist/Gesto-1.0.0.dmg"
+assert_file_contains "$FAKE_GH_LOG" "$dist/Gesto-1.0.0.dmg.sha256"
+assert_file_contains "$FAKE_GH_LOG" "$dist/gesto_1.0.0_amd64.deb"
+assert_file_contains "$FAKE_GH_LOG" "$dist/gesto_1.0.0_amd64.deb.sha256"
+deb_hash=$(cut -d' ' -f1 "$dist/gesto_1.0.0_amd64.deb.sha256")
+assert_file_contains "$FAKE_GH_NOTES" "$deb_hash"
+assert_file_contains "$FAKE_GH_NOTES" "Linux (X11, amd64)"
+
 finish

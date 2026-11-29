@@ -102,9 +102,64 @@ jobs:
         if: always()
         run: scripts/release/remove-keychain.sh --keychain "$RUNNER_TEMP/gesto-signing.keychain-db"
 
+  build-linux:
+    name: Build and package (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    container:
+      image: swift:6.0-jammy
+    permissions:
+      contents: read
+    steps:
+      - name: Require a release tag
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+        run: |
+          if [ "$REF_TYPE" != "tag" ]; then
+            echo "::error::Run this workflow on a tag vX.Y.Z, not on a branch."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install GTK 4 and xcb
+        run: apt-get update && apt-get install -y --no-install-recommends libgtk-4-dev libxcb1-dev pkg-config
+
+      - name: Derive version from tag
+        id: version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: scripts/release/version.sh "$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Build and stage Linux binaries
+        run: scripts/release/build-linux.sh --output build/linux-stage
+
+      - name: Build .deb package
+        env:
+          VERSION: ${{ steps.version.outputs.marketing_version }}
+        run: scripts/release/make-deb.sh --stage build/linux-stage --version "$VERSION" --output build/release-linux
+
+      - name: Write SHA-256 checksum
+        run: |
+          for deb in build/release-linux/gesto_*.deb; do
+            scripts/release/checksum.sh "$deb"
+          done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gesto-release-linux
+          path: |
+            build/release-linux/gesto_*.deb
+            build/release-linux/gesto_*.deb.sha256
+          if-no-files-found: error
+          retention-days: 7
+
   release:
     name: Create draft GitHub release
-    needs: build
+    needs: [build, build-linux]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -117,6 +172,11 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: gesto-release
+          path: dist
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: gesto-release-linux
           path: dist
 
       - name: Create draft release
