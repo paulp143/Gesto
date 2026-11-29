@@ -5,6 +5,10 @@
 # and write access to /dev/uinput. Keyboards, touchpads and devices with keys stay closed, so Gesto
 # can never read what is typed. No "input" group, no change to user accounts.
 #
+# Note: the grant on /dev/uinput covers the whole login session. Any program running as that user can
+# create a virtual keyboard through it and send keys to other applications, not only Gesto. That is
+# inherent to injecting shortcuts through uinput; the settings window says so before this script runs.
+#
 # Usage: setup-permissions.sh             install the rule (root)
 #        setup-permissions.sh --uninstall remove it again and drop the granted rights at once (root)
 #        setup-permissions.sh --print-rule print the rule (no root needed)
