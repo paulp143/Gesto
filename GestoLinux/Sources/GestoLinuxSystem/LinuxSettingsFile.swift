@@ -48,7 +48,7 @@ public struct LinuxSettingsFile: Sendable {
 
     /// Creates `path` with missing parents (0700, as XDG prescribes for a missing base directory).
     /// `true` if the directory exists afterwards.
-    static func ensureDirectory(_ path: String) -> Bool {
+    public static func ensureDirectory(_ path: String) -> Bool {
         do {
             try FileManager.default.createDirectory(
                 atPath: path, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700]

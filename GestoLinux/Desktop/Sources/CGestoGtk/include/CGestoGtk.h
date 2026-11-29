@@ -36,6 +36,45 @@ void gesto_main_loop_run(void);
 void gesto_main_loop_quit(void);
 
 /*
+ * Widgets for the settings window. Every widget is a plain `void *`, so Swift needs no GTK types and no
+ * casts. A widget that is appended to a container belongs to it; the container frees it.
+ */
+void gesto_set_program_name(const char *name);
+/* Runs the application until its last window closes. Returns the exit status. */
+int gesto_application_run(void *application);
+void *gesto_window_new(void *application, const char *title, int width, int height);
+void gesto_window_set_child(void *window, void *child);
+void gesto_window_present(void *window);
+/* A window that sits on `parent` and blocks it until closed. */
+void *gesto_dialog_window_new(void *parent, const char *title, int width, int height);
+void gesto_window_close(void *window);
+void *gesto_box_new(int vertical, int spacing);
+void gesto_box_append(void *box, void *child);
+void gesto_box_remove_all(void *box);
+void *gesto_label_new(const char *text);
+void gesto_label_set_text(void *label, const char *text);
+void gesto_label_set_selectable(void *label, int selectable);
+void gesto_label_set_wrap(void *label, int wrap);
+void *gesto_separator_new(void);
+/* Adds a CSS class such as "title-4", "heading" or "dim-label". */
+void gesto_widget_add_class(void *widget, const char *name);
+void gesto_widget_set_margins(void *widget, int margin);
+void gesto_widget_set_hexpand(void *widget, int expand);
+void gesto_widget_set_visible(void *widget, int visible);
+void gesto_widget_set_sensitive(void *widget, int sensitive);
+void *gesto_switch_new(void);
+void gesto_switch_set_active(void *gtk_switch, int active);
+void *gesto_spin_new(int minimum, int maximum);
+void gesto_spin_set_value(void *spin, int value);
+void gesto_spin_connect_changed(void *spin, gesto_int_cb cb, void *ctx, gesto_release release);
+void *gesto_button_new(const char *label);
+void gesto_button_connect_clicked(void *button, gesto_cb cb, void *ctx, gesto_release release);
+void *gesto_notebook_new(void);
+void gesto_notebook_insert(void *notebook, void *page, const char *title, int position);
+void gesto_notebook_select(void *notebook, int position);
+void *gesto_scrolled_new(void *child);
+
+/*
  * Overlay (X11 only): the HUD near the pointer and the help bar at the bottom of the screen. Both windows
  * are override-redirect, never take the keyboard focus and let clicks pass through.
  */

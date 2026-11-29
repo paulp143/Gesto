@@ -1,0 +1,82 @@
+#if os(Linux)
+import CGestoGtk
+import Foundation
+import Glibc
+import GestoLinuxKit
+
+/// Entry point of `gesto-settings`. Called from the top-level code, which is isolated to the main actor
+/// in Swift 6; everything below is plain synchronous code on the GTK main thread.
+enum SettingsMain {
+    static func run() -> Never {
+        let environment = ProcessInfo.processInfo.environment
+        guard let directory = LinuxPaths.configDirectory(environment: environment) else {
+            FileHandle.standardError.write(Data("gesto-settings: neither XDG_CONFIG_HOME nor HOME is an absolute path\n".utf8))
+            exit(1)
+        }
+        SettingsApp(directory: directory, environment: environment).run()
+    }
+
+    /// Path of the running executable; the data folder is found relative to it.
+    static func executablePath() -> String {
+        var buffer = [CChar](repeating: 0, count: Int(PATH_MAX) + 1)
+        let length = readlink("/proc/self/exe", &buffer, buffer.count - 1)
+        guard length > 0 else { return CommandLine.arguments[0] }
+        return String(decoding: buffer[0..<length].map { UInt8(bitPattern: $0) }, as: UTF8.self)
+    }
+}
+
+/// The settings window (issue #172). One window per process: GtkApplication makes the second start of
+/// `gesto-settings` bring the open window to the front instead of opening another one.
+///
+/// No Swift concurrency: GTK runs the GLib main loop on the main thread, so the Dispatch main queue is
+/// never drained there.
+final class SettingsApp {
+    private let directory: String
+    private let environment: [String: String]
+    private var application: Widget?
+    private var window: Widget?
+    private var controller: SettingsController?
+    private var generalPane: GeneralPane?
+
+    init(directory: String, environment: [String: String]) {
+        self.directory = directory
+        self.environment = environment
+    }
+
+    func run() -> Never {
+        // Software rendering, like the agent: no GL or Vulkan driver is loaded for a window of switches.
+        setenv("GSK_RENDERER", "cairo", 0)
+        // Before the application exists: the program name becomes the window class (WM_CLASS), which the
+        // help bar uses to stay away from this window.
+        gesto_set_program_name(LinuxAppIdentity.settingsAppIdentifier)
+        guard let application = gesto_application_new("com.gesto.Settings") else { exit(1) }
+        self.application = application
+        let context = Unmanaged.passRetained(self).toOpaque()
+        gesto_signal_connect(application, "activate", { context in
+            guard let context else { return }
+            Unmanaged<SettingsApp>.fromOpaque(context).takeUnretainedValue().activate()
+        }, context, { context in
+            if let context { Unmanaged<SettingsApp>.fromOpaque(context).release() }
+        })
+        exit(gesto_application_run(application))
+    }
+
+    private func activate() {
+        if let window {
+            gesto_window_present(window)
+            return
+        }
+        let controller = SettingsController(directory: directory)
+        self.controller = controller
+        let general = GeneralPane(controller: controller, environment: environment, executablePath: SettingsMain.executablePath())
+        generalPane = general
+
+        let notebook = gesto_notebook_new()!
+        gesto_notebook_insert(notebook, general.root, "Allgemein", -1)
+        let window = gesto_window_new(application, "Gesto Einstellungen", 560, 640)!
+        gesto_window_set_child(window, notebook)
+        self.window = window
+        gesto_window_present(window)
+    }
+}
+#endif
