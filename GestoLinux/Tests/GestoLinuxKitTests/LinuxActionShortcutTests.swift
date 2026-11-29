@@ -47,4 +47,45 @@ struct LinuxActionShortcutTests {
             }
         }
     }
+    @Test func volumeKeysMap() {
+        #expect(LinuxSystemFunctionKey.code(for: .volumeUp) == LinuxKeyCode.volumeUp)
+        #expect(LinuxSystemFunctionKey.code(for: .volumeDown) == LinuxKeyCode.volumeDown)
+        #expect(LinuxSystemFunctionKey.code(for: .toggleMute) == LinuxKeyCode.mute)
+        #expect(LinuxSystemFunctionKey.code(for: .playPause) == LinuxKeyCode.playPause)
+        #expect(LinuxSystemFunctionKey.code(for: .brightnessUp) == LinuxKeyCode.brightnessUp)
+        #expect(LinuxSystemFunctionKey.code(for: .brightnessDown) == LinuxKeyCode.brightnessDown)
+    }
+
+    @Test func missionControlIsNil() {
+        #expect(LinuxSystemFunctionKey.code(for: .missionControl) == nil)
+    }
+
+    @Test func defaultsDropQuitHideMenuAndSettings() {
+        let actions = Set(LinuxActionMap.defaults.bindings.values)
+        for dropped in [GestureAction.quitApp, .hideApp, .openAppMenu, .openSettings] {
+            #expect(!actions.contains(dropped), "\(dropped) must not be a Linux default")
+        }
+        #expect(LinuxActionMap.defaults.appBindings.isEmpty)
+        #expect(!LinuxActionMap.defaults.systemBindings.values.contains(.missionControl))
+    }
+
+    @Test func everyDefaultIsPerformable() {
+        for (_, reference) in LinuxActionMap.defaults.allReferences {
+            switch reference {
+            case .builtIn(let action): #expect(LinuxActionMap.isPerformable(.builtIn(action)), "\(action)")
+            case .system(let function): #expect(LinuxActionMap.isPerformable(.system(function)), "\(function)")
+            default: Issue.record("unexpected default \(reference)")
+            }
+        }
+    }
+
+    @Test func defaultsKeepBackForwardUndoRedoCloseTab() {
+        let map = LinuxActionMap.defaults
+        #expect(map.action(for: Gesture(.left)) == .back)
+        #expect(map.action(for: Gesture(.right)) == .forward)
+        #expect(map.action(for: Gesture(.up, .left)) == .undo)
+        #expect(map.action(for: Gesture(.up, .right)) == .redo)
+        #expect(map.action(for: Gesture(.left, .right)) == .closeTab)
+        #expect(map.action(for: Gesture(.right, .down, .left, .up)) == .openGestoSettings)
+    }
 }

@@ -1,0 +1,149 @@
+#!/bin/bash
+# Installs Gesto for the current user on a Linux machine (issues #167–#172, before packaging #173).
+#
+# Usage: install-local.sh [--skip-build] [--prefix <absolute-dir>] [--help]
+#        install-local.sh --print-launcher <absolute-path-of-gesto-settings>
+#
+# Builds the release binaries and copies them to <prefix>/bin, the app profiles and the permission
+# setup script to <prefix>/share/gesto, and adds "Gesto Einstellungen" to the application menu.
+# Default prefix: $HOME/.local/opt/gesto. Never uses sudo: the one-time rights setup is a separate,
+# explicit step (printed at the end). --print-launcher only prints the menu entry for that path.
+set -euo pipefail
+
+usage() {
+    echo "usage: $0 [--skip-build] [--prefix <absolute-dir>] [--help]" >&2
+    echo "       $0 --print-launcher <absolute-path-of-gesto-settings>" >&2
+}
+
+# exec_value <absolute-path>: the path as one quoted Exec argument of a Desktop Entry. Inside the double
+# quotes ", `, $ and \ get a backslash; the value is a string, so every backslash is escaped once more;
+# % starts a field code and is doubled. Mirrors DesktopEntry.execValue in GestoLinuxKit (tested against it).
+exec_value() {
+    local path=$1 result="" character index backslash=$'\\'
+    for ((index = 0; index < ${#path}; index++)); do
+        character=${path:index:1}
+        case $character in
+            "$backslash") result+="$backslash$backslash$backslash$backslash" ;;
+            '"' | '`' | '$') result+="$backslash$backslash$character" ;;
+            '%') result+='%%' ;;
+            *) result+=$character ;;
+        esac
+    done
+    printf '"%s"' "$result"
+}
+
+# print_launcher <absolute-path-of-gesto-settings>: the application menu entry of the settings window.
+# StartupWMClass is the window class the settings window sets, so the shell groups it under this entry.
+print_launcher() {
+    if [[ "$1" != /* ]] || [[ "$1" == *[[:cntrl:]]* ]]; then
+        echo "the path must be absolute and free of control characters" >&2
+        exit 64
+    fi
+    cat <<LAUNCHER
+[Desktop Entry]
+Type=Application
+Name=Gesto Einstellungen
+Exec=$(exec_value "$1")
+Icon=input-mouse
+Categories=Settings;
+StartupWMClass=gesto-settings
+LAUNCHER
+}
+
+skip_build=0
+prefix="${HOME:-}/.local/opt/gesto"
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --help|-h)
+            sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'
+            exit 0
+            ;;
+        --skip-build)
+            skip_build=1
+            ;;
+        --print-launcher)
+            if [ $# -lt 2 ]; then
+                usage
+                exit 64
+            fi
+            print_launcher "$2"
+            exit 0
+            ;;
+        --prefix)
+            if [ $# -lt 2 ] || [[ "$2" != /* ]]; then
+                echo "--prefix needs an absolute directory" >&2
+                usage
+                exit 64
+            fi
+            prefix="$2"
+            shift
+            ;;
+        *)
+            echo "unknown argument: $1" >&2
+            usage
+            exit 64
+            ;;
+    esac
+    shift
+done
+
+if [ "$(uname -s)" != "Linux" ]; then
+    echo "install-local.sh needs Linux." >&2
+    exit 1
+fi
+if [[ "$prefix" != /* ]]; then
+    echo "HOME is not set; pass --prefix <absolute-dir>." >&2
+    exit 64
+fi
+
+repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+package="$repo/GestoLinux"
+desktop="$package/Desktop"
+
+if [ "$skip_build" -eq 0 ]; then
+    swift build -c release --package-path "$package"
+    if pkg-config --exists gtk4-x11 2>/dev/null; then
+        swift build -c release --package-path "$desktop"
+    else
+        echo "libgtk-4-dev is missing: building the daemon only (no tray, HUD or settings window)." >&2
+    fi
+fi
+
+# install_binary <source> <name>: replaces a possibly running binary through a rename.
+install_binary() {
+    install -m 0755 "$1" "$prefix/bin/$2.new"
+    mv -f "$prefix/bin/$2.new" "$prefix/bin/$2"
+    echo "installed $prefix/bin/$2"
+}
+
+mkdir -p "$prefix/bin" "$prefix/share/gesto/profiles"
+
+if [ ! -x "$package/.build/release/gesto" ]; then
+    echo "$package/.build/release/gesto is missing; run without --skip-build." >&2
+    exit 1
+fi
+install_binary "$package/.build/release/gesto" gesto
+for name in gesto-agent gesto-settings; do
+    if [ -x "$desktop/.build/release/$name" ]; then
+        install_binary "$desktop/.build/release/$name" "$name"
+    else
+        echo "skipped $name (not built)"
+    fi
+done
+
+if [ -x "$prefix/bin/gesto-settings" ]; then
+    applications="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+    mkdir -p "$applications"
+    print_launcher "$prefix/bin/gesto-settings" > "$applications/gesto-settings.desktop.new"
+    mv -f "$applications/gesto-settings.desktop.new" "$applications/gesto-settings.desktop"
+    echo "installed $applications/gesto-settings.desktop"
+fi
+
+cp "$package"/Resources/profiles/*.json "$prefix/share/gesto/profiles/"
+install -m 0755 "$package/Resources/setup-permissions.sh" "$prefix/share/gesto/setup-permissions.sh"
+echo "installed the profiles and the permission setup script in $prefix/share/gesto"
+
+echo
+echo "Next: grant the input rights once (mice and /dev/uinput only, no keyboards):"
+echo "  sudo $prefix/share/gesto/setup-permissions.sh"
+echo "Then start Gesto:  $prefix/bin/gesto"

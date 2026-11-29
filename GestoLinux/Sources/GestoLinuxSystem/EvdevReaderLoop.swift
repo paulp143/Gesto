@@ -15,6 +15,11 @@ struct ReaderLoopConfiguration: Sendable {
     let log: @Sendable (String) -> Void
     /// Called on the reader thread for every finished stroke.
     let onStrokeEnd: @Sendable (StrokeEnd) -> Void
+    /// `false` (Wayland, no agent): progress is still taken from the engine but never reported.
+    let reportsProgress: Bool
+    /// Called on the reader thread after the batch was written, at most once per batch and only when
+    /// the progress changed (press, leaving the click radius, new direction), never per motion frame.
+    let onStrokeProgress: @Sendable (StrokeProgress) -> Void
     /// Called on the reader thread when `run()` returns, for a requested stop and for a fatal error alike.
     let onExit: @Sendable () -> Void
 }
@@ -59,6 +64,8 @@ struct EvdevReaderLoop {
     /// Stroke ends of the batch being served. Fired only after the batch was written to the twin, so
     /// a shortcut can never overtake the mouse events that preceded it.
     private var pendingEnds: [StrokeEnd] = []
+    /// Last progress of the batch being served; fired after the twin write, before the stroke ends.
+    private var pendingProgress: StrokeProgress?
     /// Index 0: stop pipe. Then the watcher, if any. Then one entry per device, in `devices` order.
     private var pollFDs: [pollfd] = []
     private var deviceOffset = 1
@@ -221,6 +228,10 @@ struct EvdevReaderLoop {
                 }
             }
             forward(from: device)
+            if let progress = pendingProgress {
+                configuration.onStrokeProgress(progress)
+                pendingProgress = nil
+            }
             for end in pendingEnds { configuration.onStrokeEnd(end) }
             pendingEnds.removeAll(keepingCapacity: true)
         } else if revents & Int32(POLLERR | POLLHUP | POLLNVAL) != 0 {
@@ -241,6 +252,9 @@ struct EvdevReaderLoop {
             if let end = device.engine.process(device.assembler.frame, into: &output) {
                 pendingEnds.append(end)
             }
+            // Always taken, so no stale progress waits in the engine; reported only when wanted.
+            let progress = device.engine.takeProgress()
+            if configuration.reportsProgress, let progress { pendingProgress = progress }
             device.assembler.clear()
         case .dropped:
             // The kernel buffer overflowed: the stroke state cannot be trusted and a button-up may be

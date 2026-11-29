@@ -7,15 +7,28 @@ let package = Package(
     name: "GestoLinux",
     platforms: [.macOS(.v14)], // must match GestoCore, otherwise the macOS build fails
     products: [
-        .executable(name: "gesto-linux-spike", targets: ["GestoLinuxSpike"]),
+        .executable(name: "gesto", targets: ["GestoLinuxDaemon"]),
+        // Used by the desktop package (GTK agent and settings window), see Desktop/Package.swift.
+        .library(name: "GestoAgentProtocol", targets: ["GestoAgentProtocol"]),
+        .library(name: "GestoLinuxKit", targets: ["GestoLinuxKit"]),
+        .library(name: "GestoLinuxSystem", targets: ["GestoLinuxSystem"]),
     ],
     dependencies: [.package(path: "../GestoCore")],
     targets: [
-        .target(name: "GestoLinuxKit", dependencies: [core]),
-        .testTarget(name: "GestoLinuxKitTests", dependencies: ["GestoLinuxKit", core]),
+        // Messages between the daemon and the GTK agent (issue #172). Imports nothing, so both sides share it.
+        .target(name: "GestoAgentProtocol"),
+        .testTarget(name: "GestoAgentProtocolTests", dependencies: ["GestoAgentProtocol"]),
+        .target(name: "GestoLinuxKit", dependencies: [core, "GestoAgentProtocol"]),
+        // Fixtures are read through #filePath, so they are excluded instead of bundled as resources.
+        .testTarget(name: "GestoLinuxKitTests", dependencies: ["GestoLinuxKit", "GestoAgentProtocol", core], exclude: ["Fixtures"]),
         .target(name: "CLinuxInput"),
-        .target(name: "GestoLinuxSystem", dependencies: ["GestoLinuxKit", "CLinuxInput", core]),
-        .executableTarget(name: "GestoLinuxSpike", dependencies: ["GestoLinuxSystem", "GestoLinuxKit"]),
-        .testTarget(name: "GestoLinuxSystemTests", dependencies: ["GestoLinuxSystem", "GestoLinuxKit", "CLinuxInput", core]),
+        // libxcb (system library, headers in /usr/include) for the X11 active-app observer (issue #169).
+        .target(name: "CXCB", linkerSettings: [.linkedLibrary("xcb", .when(platforms: [.linux]))]),
+        .target(
+            name: "GestoLinuxSystem",
+            dependencies: ["GestoLinuxKit", "GestoAgentProtocol", "CLinuxInput", .target(name: "CXCB", condition: .when(platforms: [.linux])), core]
+        ),
+        .executableTarget(name: "GestoLinuxDaemon", dependencies: ["GestoLinuxSystem", "GestoLinuxKit"]),
+        .testTarget(name: "GestoLinuxSystemTests", dependencies: ["GestoLinuxSystem", "GestoLinuxKit", "GestoAgentProtocol", "CLinuxInput", core]),
     ]
 )

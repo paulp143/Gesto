@@ -12,7 +12,9 @@ struct LinuxGestureInputSourceTests {
         LinuxGestureInputSource(
             configuration: RecognizerConfiguration(),
             grabsDevices: false,
+            reportsProgress: false,
             log: { _ in },
+            onStrokeProgress: { _ in },
             onStrokeEnd: { _ in }
         )
     }
@@ -65,7 +67,8 @@ struct LinuxGestureInputSourceTests {
     @Test(.enabled(if: access("/dev/uinput", W_OK) != 0, "only meaningful where /dev/uinput is not writable"))
     func grabbingWithoutUInputThrows() {
         let source = LinuxGestureInputSource(
-            configuration: RecognizerConfiguration(), grabsDevices: true, log: { _ in }, onStrokeEnd: { _ in }
+            configuration: RecognizerConfiguration(), grabsDevices: true, reportsProgress: false,
+            log: { _ in }, onStrokeProgress: { _ in }, onStrokeEnd: { _ in }
         )
         #expect(throws: GestureInputError.eventHookUnavailable) { try source.start() }
         #expect(!source.isRunning)

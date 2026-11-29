@@ -9,11 +9,17 @@ struct LinuxShortcutActionPerformerTests {
     private final class Recorder {
         var strokes: [LinuxKeyStroke] = []
         var messages: [String] = []
+        var settingsOpened = 0
+        var sendFailures = 0
+        /// Result of every `send`; `false` simulates a failed keyboard write.
+        var sendSucceeds = true
     }
 
     private static func make(_ recorder: Recorder) -> LinuxShortcutActionPerformer {
         LinuxShortcutActionPerformer(
-            send: { recorder.strokes.append($0) },
+            send: { recorder.strokes.append($0); return recorder.sendSucceeds },
+            openGestoSettings: { recorder.settingsOpened += 1 },
+            onSendFailure: { recorder.sendFailures += 1 },
             log: { recorder.messages.append($0) }
         )
     }
@@ -42,10 +48,11 @@ struct LinuxShortcutActionPerformerTests {
         #expect(recorder.strokes == [Self.ctrl("r")])
     }
 
+    /// Mission Control has no Linux key; volume and brightness do since issue #168 (see `volumeUpSendsRawKey`).
     @Test func systemAndActivateAppSendNothing() throws {
         let recorder = Recorder()
         let performer = Self.make(recorder)
-        performer.perform(.system(try #require(SystemFunction.allCases.first)))
+        performer.perform(.system(.missionControl))
         performer.perform(.activateApp(try #require(LauncherApp(bundleIdentifier: "org.example.app", name: "Example"))))
         #expect(recorder.strokes.isEmpty)
         #expect(recorder.messages.count == 2)
@@ -73,5 +80,47 @@ struct LinuxShortcutActionPerformerTests {
         // The resolution carries the confirmation gesture (↑↓↑→), not the quit gesture itself.
         #expect(resolution == .awaitingConfirmation(QuitConfirmation.defaultGesture))
         #expect(recorder.strokes.isEmpty)
+    }
+    @Test func germanLayoutSendsKeyYForUndo() {
+        let recorder = Recorder()
+        let performer = Self.make(recorder)
+        performer.layout = .german
+        performer.perform(.builtIn(.undo))
+        #expect(recorder.strokes.map(\.key) == [21])
+        #expect(recorder.strokes.first?.modifiers == [LinuxKeyCode.leftCtrl])
+    }
+
+    @Test func volumeUpSendsRawKey() {
+        let recorder = Recorder()
+        Self.make(recorder).perform(.system(.volumeUp))
+        #expect(recorder.strokes == [LinuxKeyStroke(rawKey: LinuxKeyCode.volumeUp)])
+    }
+
+    @Test func missionControlOnlyLogs() {
+        let recorder = Recorder()
+        Self.make(recorder).perform(.system(.missionControl))
+        #expect(recorder.strokes.isEmpty)
+        #expect(recorder.messages.count == 1)
+    }
+
+    @Test func openGestoSettingsCallsClosure() {
+        let recorder = Recorder()
+        Self.make(recorder).perform(.builtIn(.openGestoSettings))
+        #expect(recorder.settingsOpened == 1)
+        #expect(recorder.strokes.isEmpty)
+    }
+
+    @Test func failedSendCallsOnSendFailure() {
+        let recorder = Recorder()
+        recorder.sendSucceeds = false
+        Self.make(recorder).perform(.builtIn(.copy))
+        #expect(recorder.sendFailures == 1)
+    }
+
+    @Test func successfulSendDoesNotCallOnSendFailure() {
+        let recorder = Recorder()
+        Self.make(recorder).perform(.builtIn(.copy))
+        #expect(recorder.strokes.count == 1)
+        #expect(recorder.sendFailures == 0)
     }
 }

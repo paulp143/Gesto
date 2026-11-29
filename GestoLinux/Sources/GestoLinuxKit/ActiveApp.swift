@@ -1,0 +1,71 @@
+import GestoCore
+
+/// Platform seam for the frontmost app on Linux (issue #169). Backends: X11 now, KDE/wlroots later.
+@MainActor
+public protocol ActiveAppSource: AnyObject {
+    /// App identifier (WM_CLASS class), `nil` if unknown. Matched case-insensitively by the catalog.
+    var currentAppIdentifier: String? { get }
+    /// Starts observing; `onChange` fires once with the initial value and then only on actual changes.
+    /// `false` if unavailable.
+    func start(onChange: @escaping @MainActor (String?) -> Void) -> Bool
+    /// Idempotent.
+    func stop()
+}
+
+/// Wayland and unknown sessions: always `nil`, so the global bindings apply.
+@MainActor
+public final class NoActiveAppSource: ActiveAppSource {
+    public init() {}
+    public var currentAppIdentifier: String? { nil }
+    public func start(onChange: @escaping @MainActor (String?) -> Void) -> Bool { false }
+    public func stop() {}
+}
+
+/// The X11 `WM_CLASS` property of a window.
+public enum WMClass {
+    /// WM_CLASS bytes "instance\0class\0" → class, else instance. Trimmed; `nil` if empty or not valid UTF-8.
+    public static func appIdentifier(fromProperty bytes: [UInt8]) -> String? {
+        let fields = bytes.split(separator: 0, omittingEmptySubsequences: true)
+        for field in [fields.dropFirst().first, fields.first] {
+            guard let field else { continue }
+            let text = String(decoding: field, as: UTF8.self)
+            // Invalid sequences decode to U+FFFD, so the round trip differs from the input.
+            guard Array(text.utf8) == Array(field) else { return nil }
+            let trimmed = String(text.drop(while: \.isWhitespace).reversed().drop(while: \.isWhitespace).reversed())
+            if !trimmed.isEmpty { return trimmed }
+        }
+        return nil
+    }
+}
+
+/// The kind of graphical session Gesto runs in.
+public enum LinuxSession: Equatable, Sendable {
+    case x11, wayland, unknown
+
+    /// XDG_SESSION_TYPE ("x11"/"wayland", case-insensitive), else WAYLAND_DISPLAY set → wayland,
+    /// else DISPLAY set → x11, else unknown.
+    public init(environment: [String: String]) {
+        switch environment["XDG_SESSION_TYPE"]?.lowercased() {
+        case "x11": self = .x11
+        case "wayland": self = .wayland
+        default:
+            if let wayland = environment["WAYLAND_DISPLAY"], !wayland.isEmpty {
+                self = .wayland
+            } else if let display = environment["DISPLAY"], !display.isEmpty {
+                self = .x11
+            } else {
+                self = .unknown
+            }
+        }
+    }
+
+    /// Only X11 tells which window is active; Wayland compositors keep that private.
+    public var supportsActiveApp: Bool { self == .x11 }
+    /// Only X11 lets a client position an unmanaged overlay window.
+    public var supportsOverlay: Bool { self == .x11 }
+}
+
+public enum LinuxAppIdentity {
+    /// WM_CLASS of the settings window; the help bar hides for it.
+    public static let settingsAppIdentifier = "gesto-settings"
+}

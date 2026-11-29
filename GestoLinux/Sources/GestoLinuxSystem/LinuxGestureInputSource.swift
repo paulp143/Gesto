@@ -7,7 +7,7 @@ import GestoLinuxKit
 /// evdev/uinput implementation of GestoCore's input hook.
 ///
 /// `start()` spawns the reader thread (`EvdevReaderLoop`); finished strokes hop once to the main
-/// actor through `onStrokeEnd`. `stop()` wakes the thread through a pipe and waits for it.
+/// actor through `onStrokeEnd`, progress changes for the HUD through `onStrokeProgress`. `stop()` wakes the thread through a pipe and waits for it.
 @MainActor
 public final class LinuxGestureInputSource: GestureInputSource {
     private static let stopTimeoutSeconds = 2.0
@@ -15,7 +15,14 @@ public final class LinuxGestureInputSource: GestureInputSource {
     private let configuration: RecognizerConfiguration
     private let grabsDevices: Bool
     private let log: @Sendable (String) -> Void
+    private let reportsProgress: Bool
+    private let onStrokeProgress: @MainActor @Sendable (StrokeProgress) -> Void
     private let onStrokeEnd: @MainActor @Sendable (StrokeEnd) -> Void
+
+    /// Called on the main actor when the reader thread ended on its own (not after `stop()`), for
+    /// example after a failed `poll`. Not unit-tested: such an end needs a fatal kernel error that
+    /// Docker cannot produce; the stop-generation check in `readerDidExit` keeps it quiet on `stop()`.
+    public var onReaderStopped: (@MainActor () -> Void)?
 
     private var stopPipe: (read: Int32, write: Int32)?
     private var finished: DispatchSemaphore?
@@ -30,12 +37,16 @@ public final class LinuxGestureInputSource: GestureInputSource {
     public init(
         configuration: RecognizerConfiguration,
         grabsDevices: Bool,
+        reportsProgress: Bool,
         log: @escaping @Sendable (String) -> Void,
+        onStrokeProgress: @escaping @MainActor @Sendable (StrokeProgress) -> Void,
         onStrokeEnd: @escaping @MainActor @Sendable (StrokeEnd) -> Void
     ) {
         self.configuration = configuration
         self.grabsDevices = grabsDevices
+        self.reportsProgress = reportsProgress
         self.log = log
+        self.onStrokeProgress = onStrokeProgress
         self.onStrokeEnd = onStrokeEnd
     }
 
@@ -54,6 +65,7 @@ public final class LinuxGestureInputSource: GestureInputSource {
         let pipeEnds = (read: descriptors[0], write: descriptors[1])
 
         let handler = onStrokeEnd
+        let progressHandler = onStrokeProgress
         generation += 1
         let startedGeneration = generation
         let loopConfiguration = ReaderLoopConfiguration(
@@ -62,6 +74,8 @@ public final class LinuxGestureInputSource: GestureInputSource {
             grabsDevices: grabsDevices,
             log: log,
             onStrokeEnd: { end in Task { @MainActor in handler(end) } },
+            reportsProgress: reportsProgress,
+            onStrokeProgress: { progress in Task { @MainActor in progressHandler(progress) } },
             onExit: { [weak self] in
                 Task { @MainActor in self?.readerDidExit(generation: startedGeneration) }
             }
@@ -84,6 +98,7 @@ public final class LinuxGestureInputSource: GestureInputSource {
         guard exited == generation, stopPipe != nil else { return }
         readerEnded = true
         log("the evdev reader stopped on its own; Gesto no longer serves the mouse")
+        onReaderStopped?()
     }
 
     public func stop() {

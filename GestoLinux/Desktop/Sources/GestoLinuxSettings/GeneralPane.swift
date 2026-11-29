@@ -1,0 +1,183 @@
+#if os(Linux)
+import CGestoGtk
+import Foundation
+import Glibc
+import GestoCore
+import GestoLinuxKit
+import GestoLinuxSystem
+
+/// The "Allgemein" tab (issue #172): pausing, the help bar, autostart, the input rights and a hint for
+/// Wayland sessions.
+final class GeneralPane {
+    let root: Widget
+
+    private let controller: SettingsController
+    private let autostart: AutostartFile?
+    private let executablePath: String
+    private let gesturesSwitch: Widget
+    private let helpBarSwitch: Widget
+    private let helpBarDuration: Widget
+    private let autostartSwitch: Widget
+    private let accessLabel: Widget
+    private let setupButton: Widget
+    private let setupHint: Widget
+    /// The terminal alternative to the button; only useful while the rights are missing.
+    private let terminalHint: Widget
+    private let terminalCommand: Widget
+    /// Set while the widgets are updated from the settings, so their signals do not write the values back.
+    private var isApplying = false
+
+    init(controller: SettingsController, environment: [String: String], executablePath: String) {
+        self.controller = controller
+        self.executablePath = executablePath
+        autostart = LinuxPaths.autostartFile(environment: environment).map {
+            AutostartFile(path: $0, executablePath: LinuxPaths.sibling("gesto", ofExecutable: executablePath))
+        }
+
+        root = gesto_box_new(1, 12)
+        gesto_widget_set_margins(root, 16)
+
+        gesto_box_append(root, heading("Gesten"))
+        gesturesSwitch = gesto_switch_new()
+        gesto_box_append(root, settingsRow("Gesten aktiv", control: gesturesSwitch))
+
+        gesto_box_append(root, heading("Hilfeleiste"))
+        helpBarSwitch = gesto_switch_new()
+        gesto_box_append(root, settingsRow("Beim App-Wechsel anzeigen", control: helpBarSwitch))
+        helpBarDuration = gesto_spin_new(
+            Int32(GestoSettings.helpBarDurationRange.lowerBound),
+            Int32(GestoSettings.helpBarDurationRange.upperBound)
+        )
+        gesto_box_append(root, settingsRow("Dauer in Sekunden", control: helpBarDuration))
+
+        gesto_box_append(root, heading("Start"))
+        autostartSwitch = gesto_switch_new()
+        gesto_box_append(root, settingsRow("Beim Anmelden starten", control: autostartSwitch))
+
+        gesto_box_append(root, heading("Zugriff"))
+        accessLabel = gesto_label_new("")
+        gesto_label_set_wrap(accessLabel, 1)
+        gesto_box_append(root, accessLabel)
+        setupButton = gesto_button_new("Einrichten…")
+        gesto_box_append(root, setupButton)
+        setupHint = hint("")
+        gesto_widget_set_visible(setupHint, 0)
+        gesto_box_append(root, setupHint)
+        terminalCommand = gesto_label_new("sudo \(LinuxAccessSetup.scriptPath(executablePath: executablePath))")
+        gesto_label_set_selectable(terminalCommand, 1)
+        gesto_label_set_wrap(terminalCommand, 1)
+        terminalHint = hint("Oder im Terminal:")
+        gesto_box_append(root, terminalHint)
+        gesto_box_append(root, terminalCommand)
+
+        if LinuxSession(environment: environment) == .wayland {
+            gesto_box_append(root, heading("Sitzung"))
+            gesto_box_append(root, hint(
+                "Wayland: Gesten wirken in allen Apps gleich. App-Profile, HUD und Hilfeleiste gibt es nur unter X11."
+            ))
+        }
+        gesto_box_append(root, hint("Gesto \(GestoCore.version)"))
+
+        connectSignals()
+        apply(controller.settings)
+        controller.onChange { [unowned self] settings in self.apply(settings) }
+        refreshAccess()
+        // udev applies the ACLs to the device nodes when the setup ran: that is when the state may change.
+        _ = InotifyListener(watches: [
+            ("/dev/input", UInt32(IN_ATTRIB | IN_CREATE)),
+            ("/etc/udev/rules.d", UInt32(IN_CREATE | IN_MOVED_TO | IN_CLOSE_WRITE | IN_DELETE)),
+            ("/dev/uinput", UInt32(IN_ATTRIB)),
+            ("/dev", UInt32(IN_CREATE)),
+        ]) { [unowned self] _ in self.refreshAccess() }
+    }
+
+    /// Whether the settings window should open on this tab: the rights are missing.
+    var needsAttention: Bool {
+        LinuxAccessState(SystemAccess.facts()) != .granted
+    }
+
+    private func connectSignals() {
+        onSwitchChanged(gesturesSwitch) { [unowned self] isOn in
+            guard !isApplying else { return }
+            controller.change { $0.gesturesEnabled = isOn }
+        }
+        onSwitchChanged(helpBarSwitch) { [unowned self] isOn in
+            guard !isApplying else { return }
+            controller.change { $0.showsHelpBarOnActivation = isOn }
+        }
+        onSpinChanged(helpBarDuration) { [unowned self] seconds in
+            guard !isApplying else { return }
+            controller.change { $0.setHelpBarDuration(seconds: seconds) }
+        }
+        onSwitchChanged(autostartSwitch) { [unowned self] isOn in
+            guard !isApplying, let autostart else { return }
+            if !autostart.setEnabled(isOn) {
+                // Not written (a foreign file is in the way, or the folder is read-only): show the truth.
+                showSetupHint("Der Autostart konnte nicht geändert werden.")
+                setSwitch(autostartSwitch, autostart.isEnabled)
+            }
+        }
+        onClicked(setupButton) { [unowned self] in runSetup() }
+    }
+
+    /// Puts the settings on the widgets without writing anything back.
+    private func apply(_ settings: GestoSettings) {
+        isApplying = true
+        gesto_switch_set_active(gesturesSwitch, settings.gesturesEnabled ? 1 : 0)
+        gesto_switch_set_active(helpBarSwitch, settings.showsHelpBarOnActivation ? 1 : 0)
+        gesto_spin_set_value(helpBarDuration, Int32(settings.helpBarDurationSeconds))
+        gesto_widget_set_sensitive(helpBarDuration, settings.showsHelpBarOnActivation ? 1 : 0)
+        gesto_switch_set_active(autostartSwitch, (autostart?.isEnabled ?? false) ? 1 : 0)
+        gesto_widget_set_sensitive(autostartSwitch, autostart == nil ? 0 : 1)
+        isApplying = false
+    }
+
+    private func setSwitch(_ toggle: Widget, _ isOn: Bool) {
+        isApplying = true
+        gesto_switch_set_active(toggle, isOn ? 1 : 0)
+        isApplying = false
+    }
+
+    // MARK: Access
+
+    private func refreshAccess() {
+        let state = LinuxAccessState(SystemAccess.facts())
+        gesto_label_set_text(accessLabel, state.explanation)
+        // The button only helps while the setup has not run; after it, logging out is the remaining step.
+        let offersSetup = state == .setupNeeded || state == .uinputMissing
+        gesto_widget_set_visible(setupButton, offersSetup ? 1 : 0)
+        gesto_widget_set_visible(terminalHint, state == .granted ? 0 : 1)
+        gesto_widget_set_visible(terminalCommand, state == .granted ? 0 : 1)
+        if state == .granted { gesto_widget_set_visible(setupHint, 0) }
+    }
+
+    private func showSetupHint(_ text: String) {
+        gesto_label_set_text(setupHint, text)
+        gesto_widget_set_visible(setupHint, 1)
+    }
+
+    /// Runs the setup script as root through pkexec, which asks for the password itself.
+    private func runSetup() {
+        gesto_widget_set_sensitive(setupButton, 0)
+        gesto_widget_set_visible(setupHint, 0)
+        // pkexec runs this as root: the path comes from where this program is installed, not from GESTO_DATA_DIR.
+        let script = LinuxAccessSetup.scriptPath(executablePath: executablePath)
+        let started = spawn(["pkexec", script]) { [unowned self] code in
+            gesto_widget_set_sensitive(setupButton, 1)
+            switch code {
+            case 0:
+                refreshAccess()
+            case 126, 127:
+                // 126: the user cancelled the password dialog; 127: pkexec is not installed.
+                showSetupHint("Die Einrichtung wurde abgebrochen oder pkexec fehlt. Der Befehl unten geht im Terminal.")
+            default:
+                showSetupHint("Die Einrichtung ist fehlgeschlagen (Code \(code)). Der Befehl unten zeigt die Meldung im Terminal.")
+            }
+        }
+        if !started {
+            gesto_widget_set_sensitive(setupButton, 1)
+            showSetupHint("pkexec konnte nicht gestartet werden. Nutze den Befehl unten im Terminal.")
+        }
+    }
+}
+#endif
