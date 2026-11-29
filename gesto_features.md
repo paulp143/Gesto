@@ -2,7 +2,7 @@
 
 Projektname: **Gesto**
 
-Systemweite Mausgesten-App für macOS. Zeichne eine Geste mit der Maus und führe in jeder App eine Aktion aus, ohne Tastatur.
+Systemweite Mausgesten-App für macOS und Linux (X11). Zeichne eine Geste mit der Maus und führe in jeder App eine Aktion aus, ohne Tastatur.
 
 ## Priorität
 
@@ -11,13 +11,14 @@ Systemweite Mausgesten-App für macOS. Zeichne eine Geste mit der Maus und führ
 
 ## Technik
 
-- **Sprache:** Swift (SwiftUI für die Oberfläche, AppKit wo nötig).
-- **Plattform:** zunächst nur macOS. Windows ist später optional.
+- **Sprache:** Swift (macOS: SwiftUI/AppKit; Linux: GTK 4 / C-Wrapper).
+- **Plattform:** macOS 14+ und Linux (X11, amd64, Ubuntu 22.04+ / Zorin OS 17+). Windows ist später optional.
 - **Lizenz:** Apache-2.0
-- **Verteilung:** Download als .dmg über GitHub Releases, kein Mac App Store. Quellcode liegt im selben Repo.
+- **Verteilung:** Download über GitHub Releases als `.dmg` (macOS, kein Mac App Store) und `.deb` (Linux, amd64). Quellcode liegt im selben Repo.
 - **Repo-Sichtbarkeit:** Zunächst privat, nur für den Eigengebrauch. Öffentlich erst, wenn die App fortgeschritten oder fertig ist.
-- **Aufbau:** Plattformunabhängiger Kern (Gestenerkennung, Profile, Aktionsmodell) als eigenes Swift-Package ohne Apple-spezifische Imports. macOS-Schicht (Event-Tap, Tastenkürzel, Berechtigungen, Oberfläche) darüber.
+- **Aufbau:** Plattformunabhängiger Kern (Gestenerkennung, Profile, Aktionsmodell) als eigenes Swift-Package ohne Apple-spezifische Imports. Plattformschichten (`GestoMac` für macOS, `GestoLinux` für Linux) darüber.
 - **Plattformschnittstellen hinter Protokollen**, damit eine spätere Windows-Version nur eine Schicht austauscht.
+- **Linux-Einschränkungen:** Nur amd64; erfordert eine X11-Sitzung (kein Wayland); nur Maus (keine Touchpad-Gesten); keine Medientasten (Lautstärke/Helligkeit); einmalige explizite Rechtevergabe über `setup-permissions.sh` (udev-Regel für Mäuse und `/dev/uinput`, Tastaturen bleiben gesperrt).
 - **Profile als reine Daten (JSON):** Eine Datei pro App mit Bundle-ID und Zuordnung Geste → Aktion. Neue Apps sollen ohne Code-Änderung hinzukommen.
 - **Aktionen bevorzugt über Tastenkürzel**, die an die aktive App gesendet werden. Code nur dort, wo Kürzel nicht reichen.
 - **Gestenerkennung testbar** mit aufgezeichneten Mausbahnen als Eingabe.
