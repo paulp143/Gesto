@@ -10,7 +10,8 @@ import GestoAgentProtocol
 ///
 /// The daemon never blocks on the agent: the socket is non-blocking and a message that does not fit is
 /// dropped. The agent ends when it reads end-of-file, so it cannot outlive the daemon. After an
-/// unexpected end the agent is started once more; after the second one the daemon goes on without it.
+/// unexpected end the agent is started once more; after a second end in quick succession (it ran less than
+/// `healthyRunSeconds`) the daemon goes on without it.
 @MainActor
 public final class AgentConnection {
     /// `true` while an agent is connected.
@@ -19,6 +20,7 @@ public final class AgentConnection {
     private let executablePath: String
     private let arguments: [String]
     private let enablesHUD: Bool
+    private let healthyRunSeconds: Double
     private let log: @Sendable (String) -> Void
     private let onMessage: @MainActor (AgentToDaemon) -> Void
 
@@ -31,18 +33,22 @@ public final class AgentConnection {
     /// newline so the agent drops that line instead of gluing it to the next one.
     private var needsLineBreak = false
     private var restartsLeft = 1
+    /// `systemUptime` when the running agent was started.
+    private var startedAt = 0.0
     private var isStopping = false
 
     public init(
         executablePath: String,
         arguments: [String] = [],
         enablesHUD: Bool,
+        healthyRunSeconds: Double = 60,
         log: @escaping @Sendable (String) -> Void,
         onMessage: @escaping @MainActor (AgentToDaemon) -> Void
     ) {
         self.executablePath = executablePath
         self.arguments = arguments
         self.enablesHUD = enablesHUD
+        self.healthyRunSeconds = healthyRunSeconds
         self.log = log
         self.onMessage = onMessage
     }
@@ -87,6 +93,7 @@ public final class AgentConnection {
         splitter = LineSplitter()
         needsLineBreak = false
         isRunning = true
+        startedAt = ProcessInfo.processInfo.systemUptime
         source = MainQueueReadSource(
             fileDescriptor: daemonEnd,
             onReadable: { [weak self] in self?.readAvailable() },
@@ -163,6 +170,11 @@ public final class AgentConnection {
 
     private func agentEnded() {
         guard !isStopping else { return }
+        // An agent that ran for a while before it ended crashed; one that ends at once cannot start here. Only
+        // the second kind may use up the budget, or an agent that crashes twice over weeks would be gone for good.
+        if ProcessInfo.processInfo.systemUptime - startedAt >= healthyRunSeconds {
+            restartsLeft = 1
+        }
         disconnect()
         if restartsLeft > 0 {
             restartsLeft -= 1
