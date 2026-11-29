@@ -22,9 +22,9 @@ let package = Package(
         .target(name: "CXCB", linkerSettings: [.linkedLibrary("xcb", .when(platforms: [.linux]))]),
         .target(
             name: "GestoLinuxSystem",
-            dependencies: ["GestoLinuxKit", "CLinuxInput", .target(name: "CXCB", condition: .when(platforms: [.linux])), core]
+            dependencies: ["GestoLinuxKit", "GestoAgentProtocol", "CLinuxInput", .target(name: "CXCB", condition: .when(platforms: [.linux])), core]
         ),
         .executableTarget(name: "GestoLinuxDaemon", dependencies: ["GestoLinuxSystem", "GestoLinuxKit"]),
-        .testTarget(name: "GestoLinuxSystemTests", dependencies: ["GestoLinuxSystem", "GestoLinuxKit", "CLinuxInput", core]),
+        .testTarget(name: "GestoLinuxSystemTests", dependencies: ["GestoLinuxSystem", "GestoLinuxKit", "GestoAgentProtocol", "CLinuxInput", core]),
     ]
 )
