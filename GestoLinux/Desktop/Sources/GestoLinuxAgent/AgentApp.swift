@@ -15,8 +15,8 @@ enum AgentMain {
     }
 }
 
-/// The resident GTK process next to the daemon (issue #172): draws the HUD and the help bar and, later,
-/// shows the tray icon and notifications. It talks to the daemon over its standard input, a socket the
+/// The resident GTK process next to the daemon (issue #172): draws the HUD and the help bar and shows
+/// the tray icon and the notifications. It talks to the daemon over its standard input, a socket the
 /// daemon created; when the daemon ends, the agent reads end-of-file and ends too.
 ///
 /// No Swift concurrency here: GTK runs the GLib main loop on the main thread, so the Dispatch main queue
@@ -27,6 +27,8 @@ final class AgentApp {
     private var readBuffer = [UInt8](repeating: 0, count: 4096)
     /// `true` on X11, where the overlay windows exist.
     private var canDrawOverlay = false
+    /// The last pause state of the tray; a problem asks for attention without saying whether gestures are paused.
+    private var isPaused = false
 
     func start() {
         guard gesto_init() == 1 else {
@@ -53,7 +55,31 @@ final class AgentApp {
                 if let context { Unmanaged<AgentApp>.fromOpaque(context).release() }
             }
         )
+        startTray(context: context)
         send(.ready(hud: canDrawOverlay))
+    }
+
+    /// The icon asks the agent, not the daemon, to react to clicks: they become messages to the daemon.
+    /// The context is this object, which the file descriptor watch keeps alive for the whole run.
+    private func startTray(context: UnsafeMutableRawPointer) {
+        var callbacks = gesto_tray_callbacks()
+        callbacks.context = context
+        callbacks.open_settings = { context in
+            guard let context else { return }
+            Unmanaged<AgentApp>.fromOpaque(context).takeUnretainedValue().send(.openSettings)
+        }
+        callbacks.toggle_pause = { context in
+            guard let context else { return }
+            Unmanaged<AgentApp>.fromOpaque(context).takeUnretainedValue().send(.togglePause)
+        }
+        callbacks.quit = { context in
+            guard let context else { return }
+            Unmanaged<AgentApp>.fromOpaque(context).takeUnretainedValue().send(.quit)
+        }
+        if gesto_tray_start(&callbacks) == 0 {
+            // The icon still appears once a host starts; until then the notifications are all there is.
+            Self.say("gesto-agent: no tray host yet; on GNOME enable the AppIndicator extension")
+        }
     }
 
     // MARK: Messages from the daemon
@@ -93,9 +119,19 @@ final class AgentApp {
             if canDrawOverlay { showHelpBar(title: title, rows: rows, seconds: seconds) }
         case .helpBarHide:
             if canDrawOverlay { gesto_help_bar_hide() }
-        case .tray, .problem:
-            // The tray and the notifications follow in the next step.
-            break
+        case .tray(let state):
+            switch state {
+            case .running:
+                isPaused = false
+                gesto_tray_set_state(0, nil)
+            case .paused:
+                isPaused = true
+                gesto_tray_set_state(1, nil)
+            case .attention(let text):
+                gesto_tray_set_state(isPaused ? 1 : 0, text)
+            }
+        case .problem(let title, let body):
+            gesto_notify(title, body)
         }
     }
 
