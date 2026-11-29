@@ -1,3 +1,5 @@
+import GestoCore
+
 /// Paths of the Linux layer after the XDG Base Directory specification. Pure: the environment is passed
 /// in, so tests need no real home directory.
 public enum LinuxPaths {
@@ -35,6 +37,31 @@ public enum LinuxPaths {
     /// Directory of `path` + "/" + name.
     public static func sibling(_ name: String, ofExecutable path: String) -> String {
         directory(of: path) + "/" + name
+    }
+
+    /// `true` if `path` starts with `/` and holds no Unicode control, format or line-separator scalars.
+    public static func isSafeAbsoluteExecutablePath(_ path: String) -> Bool {
+        guard path.hasPrefix("/") else { return false }
+        return !path.unicodeScalars.contains { scalar in
+            scalar.properties.generalCategory == .control
+                || scalar.properties.generalCategory == .format
+                || scalar.value == 0x2028
+                || scalar.value == 0x2029
+        }
+    }
+
+    /// Path to the packaged `version` file (`<directory>/../share/gesto/version`), or `nil` if `executablePath`
+    /// is relative or contains control/format characters.
+    public static func versionFile(executablePath: String) -> String? {
+        guard isSafeAbsoluteExecutablePath(executablePath) else { return nil }
+        return dataDirectory(environment: [:], executablePath: executablePath) + "/version"
+    }
+
+    /// Trims `fileText` and returns it if it is a valid `X.Y.Z` release version; otherwise returns `fallback`.
+    public static func resolvedVersion(fileText: String?, fallback: String = GestoCore.version) -> String {
+        guard let fileText else { return fallback }
+        let trimmed = fileText.trimmingAsciiWhitespace()
+        return !trimmed.hasPrefix("v") && ReleaseVersion(trimmed) != nil ? trimmed : fallback
     }
 
     private static func configHome(_ environment: [String: String]) -> String? {
@@ -126,5 +153,16 @@ private extension String {
             if character == "\\" { result += "\\\\" } else { result.append(character) }
         }
         return result
+    }
+
+    func trimmingAsciiWhitespace() -> String {
+        var slice = Substring(self)
+        while let first = slice.first, first == " " || first == "\t" || first == "\n" || first == "\r" {
+            slice = slice.dropFirst()
+        }
+        while let last = slice.last, last == " " || last == "\t" || last == "\n" || last == "\r" {
+            slice = slice.dropLast()
+        }
+        return String(slice)
     }
 }

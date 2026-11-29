@@ -76,7 +76,9 @@ final class GeneralPane {
                 "Wayland: Gesten wirken in allen Apps gleich. App-Profile, HUD und Hilfeleiste gibt es nur unter X11."
             ))
         }
-        gesto_box_append(root, hint("Gesto \(GestoCore.version)"))
+        let rawVersion = LinuxPaths.versionFile(executablePath: executablePath)
+            .flatMap { try? String(contentsOfFile: $0, encoding: .utf8) }
+        gesto_box_append(root, hint("Gesto \(LinuxPaths.resolvedVersion(fileText: rawVersion))"))
 
         connectSignals()
         apply(controller.settings)
@@ -146,8 +148,8 @@ final class GeneralPane {
         // The button only helps while the setup has not run; after it, logging out is the remaining step.
         let offersSetup = state == .setupNeeded || state == .uinputMissing
         gesto_widget_set_visible(setupButton, offersSetup ? 1 : 0)
-        gesto_widget_set_visible(terminalHint, state == .granted ? 0 : 1)
-        gesto_widget_set_visible(terminalCommand, state == .granted ? 0 : 1)
+        gesto_widget_set_visible(terminalHint, offersSetup ? 1 : 0)
+        gesto_widget_set_visible(terminalCommand, offersSetup ? 1 : 0)
         if state == .granted { gesto_widget_set_visible(setupHint, 0) }
     }
 
@@ -158,10 +160,13 @@ final class GeneralPane {
 
     /// Runs the setup script as root through pkexec, which asks for the password itself.
     private func runSetup() {
+        guard let script = LinuxAccessSetup.scriptPath(executablePath: executablePath) else {
+            showSetupHint("Der Programmpfad konnte nicht bestimmt werden. Nutze den Befehl unten im Terminal.")
+            return
+        }
         gesto_widget_set_sensitive(setupButton, 0)
         gesto_widget_set_visible(setupHint, 0)
         // pkexec runs this as root: the path comes from where this program is installed, not from GESTO_DATA_DIR.
-        let script = LinuxAccessSetup.scriptPath(executablePath: executablePath)
         let started = spawn(["pkexec", script]) { [unowned self] code in
             gesto_widget_set_sensitive(setupButton, 1)
             switch code {

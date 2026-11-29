@@ -102,9 +102,29 @@ struct LinuxInputPermissionTests {
                 == "sudo '/opt/my app/share/gesto/setup-permissions.sh'"
         )
         #expect(
-            LinuxAccessSetup.terminalCommand(executablePath: "/bad\npath/bin/gesto")
-                == "sudo setup-permissions.sh"
+            LinuxAccessSetup.terminalCommand(executablePath: "/opt/it's/bin/gesto")
+                == "sudo '/opt/it'\\''s/share/gesto/setup-permissions.sh'"
         )
+        #expect(
+            LinuxAccessSetup.terminalCommand(executablePath: "/bad\npath/bin/gesto")
+                == "sudo /usr/share/gesto/setup-permissions.sh"
+        )
+        #expect(
+            LinuxAccessSetup.terminalCommand(executablePath: "relative/gesto")
+                == "sudo /usr/share/gesto/setup-permissions.sh"
+        )
+    }
+
+    @Test func scriptPathRequiresSafeAbsoluteExecutablePath() {
+        #expect(
+            LinuxAccessSetup.scriptPath(executablePath: "/usr/bin/gesto-settings")
+                == "/usr/bin/../share/gesto/setup-permissions.sh"
+        )
+        #expect(LinuxAccessSetup.scriptPath(executablePath: "gesto-settings") == nil)
+        #expect(LinuxAccessSetup.scriptPath(executablePath: "./gesto-settings") == nil)
+        #expect(LinuxAccessSetup.scriptPath(executablePath: "-bad/gesto-settings") == nil)
+        #expect(LinuxAccessSetup.scriptPath(executablePath: "/bad\npath/gesto-settings") == nil)
+        #expect(LinuxAccessSetup.scriptPath(executablePath: "/bad\u{202E}bidi/gesto-settings") == nil)
     }
 
     @Test(arguments: [LinuxAccessState.granted, .setupNeeded, .uinputMissing, .reloginNeeded])

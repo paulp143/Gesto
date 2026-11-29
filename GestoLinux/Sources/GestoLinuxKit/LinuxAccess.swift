@@ -64,12 +64,13 @@ public enum LinuxAccessSetup {
     public static let scriptName = "setup-permissions.sh"
 
     /// Shell command to run the setup script matching `executablePath`.
-    /// Falls back to `sudo setup-permissions.sh` if `executablePath` contains control characters.
+    /// Falls back to `sudo /usr/share/gesto/setup-permissions.sh` if `executablePath` is relative or contains
+    /// control/format characters.
     public static func terminalCommand(executablePath: String) -> String {
-        if executablePath.unicodeScalars.contains(where: { $0.value < 0x20 || $0.value == 0x7f }) {
-            return "sudo \(scriptName)"
+        guard let raw = scriptPath(executablePath: executablePath) else {
+            return "sudo /usr/share/gesto/\(scriptName)"
         }
-        let path = normalized(scriptPath(executablePath: executablePath))
+        let path = normalized(raw)
         return "sudo \(shellQuoted(path))"
     }
 
@@ -99,10 +100,11 @@ public enum LinuxAccessSetup {
     }
 
     /// The setup script that belongs to the program at `executablePath`: `<directory>/../share/gesto/<script>`.
-    /// This is the file `pkexec` runs as root, so it comes from the program's own location and never from an
-    /// environment variable (`GESTO_DATA_DIR` only moves the profile folder).
-    public static func scriptPath(executablePath: String) -> String {
-        LinuxPaths.dataDirectory(environment: [:], executablePath: executablePath) + "/" + scriptName
+    /// Returns `nil` if `executablePath` is not absolute or contains control/format characters, so `pkexec`
+    /// never receives a relative or tainted path. `GESTO_DATA_DIR` is ignored (`environment: [:]`).
+    public static func scriptPath(executablePath: String) -> String? {
+        guard LinuxPaths.isSafeAbsoluteExecutablePath(executablePath) else { return nil }
+        return LinuxPaths.dataDirectory(environment: [:], executablePath: executablePath) + "/" + scriptName
     }
 
     /// Exact rule text; must equal `setup-permissions.sh --print-rule` (a test compares both).

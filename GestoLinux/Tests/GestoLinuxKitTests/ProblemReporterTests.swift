@@ -8,7 +8,14 @@ struct ProblemReporterTests {
         var delivered: [LinuxProblem] = []
     }
 
-    nonisolated static let allProblems: [LinuxProblem] = [.inputAccessMissing(.setupNeeded), .inputAccessMissing(.reloginNeeded), .keyboardUnavailable, .keyboardWriteFailed, .readerStopped]
+    nonisolated static let allProblems: [LinuxProblem] = [
+        .inputAccessMissing(.setupNeeded),
+        .inputAccessMissing(.uinputMissing),
+        .inputAccessMissing(.reloginNeeded),
+        .keyboardUnavailable,
+        .keyboardWriteFailed,
+        .readerStopped,
+    ]
 
     @Test func reportsOnceUntilResolved() {
         let sink = Sink()
@@ -50,5 +57,10 @@ struct ProblemReporterTests {
     func everyProblemHasTitleAndBody(problem: LinuxProblem) {
         #expect(!problem.title.isEmpty)
         #expect(!problem.body(executablePath: "/usr/bin/gesto").isEmpty)
+    }
+
+    @Test func inputAccessProblemForwardsExecutablePath() {
+        let problem = LinuxProblem.inputAccessMissing(.setupNeeded)
+        #expect(problem.body(executablePath: "/usr/bin/gesto").contains("sudo /usr/share/gesto/setup-permissions.sh"))
     }
 }

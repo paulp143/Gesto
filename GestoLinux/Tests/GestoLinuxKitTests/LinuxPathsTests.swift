@@ -70,4 +70,13 @@ struct LinuxPathsTests {
         #expect(entry.contains("StartupWMClass=gesto-settings"))
         #expect(entry.contains("Name=Gesto Einstellungen"))
     }
+
+    @Test func versionFileAndResolvedVersion() {
+        #expect(LinuxPaths.versionFile(executablePath: "/usr/bin/gesto-settings") == "/usr/bin/../share/gesto/version")
+        #expect(LinuxPaths.versionFile(executablePath: "gesto-settings") == nil)
+        #expect(LinuxPaths.resolvedVersion(fileText: "1.2.3\n", fallback: "0.1.0") == "1.2.3")
+        #expect(LinuxPaths.resolvedVersion(fileText: "  0.4.0  ", fallback: "0.1.0") == "0.4.0")
+        #expect(LinuxPaths.resolvedVersion(fileText: "not-a-version", fallback: "0.1.0") == "0.1.0")
+        #expect(LinuxPaths.resolvedVersion(fileText: nil, fallback: "0.1.0") == "0.1.0")
+    }
 }
