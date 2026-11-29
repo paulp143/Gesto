@@ -8,6 +8,8 @@ let package = Package(
     platforms: [.macOS(.v14)], // must match GestoCore, otherwise the macOS build fails
     products: [
         .executable(name: "gesto", targets: ["GestoLinuxDaemon"]),
+        // Used by the desktop package (GTK agent and settings window), see Desktop/Package.swift.
+        .library(name: "GestoAgentProtocol", targets: ["GestoAgentProtocol"]),
     ],
     dependencies: [.package(path: "../GestoCore")],
     targets: [
