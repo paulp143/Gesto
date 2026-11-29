@@ -4,7 +4,7 @@
 
 # Gesto
 
-System-wide mouse gestures for macOS. Draw a gesture with your mouse and trigger an action in any app, without the keyboard.
+System-wide mouse gestures for macOS and Linux (X11). Draw a gesture with your mouse and trigger an action in any app, without the keyboard.
 
 Website: https://paulp143.github.io/Gesto/
 
@@ -16,12 +16,26 @@ Website: https://paulp143.github.io/Gesto/
 
 You can also find the download on the website: https://paulp143.github.io/Gesto/
 
+### macOS
+
 With Homebrew: `brew install --cask paulp143/gesto/gesto`. The [first-launch steps](#first-launch) below still apply.
 
 1. Download the latest `Gesto-X.Y.Z.dmg` and its `Gesto-X.Y.Z.dmg.sha256` from the [releases page](https://github.com/paulp143/Gesto/releases/latest).
 2. Optional: verify the download. Put both files in the same folder and run `shasum -a 256 -c Gesto-X.Y.Z.dmg.sha256` there. It must print `Gesto-X.Y.Z.dmg: OK`.
 3. Open the `.dmg` and drag Gesto into your Applications folder.
 4. Start Gesto from Applications. Because Gesto is not notarized, macOS blocks the first start; see [First launch](#first-launch).
+
+### Linux (X11, amd64)
+
+1. Download `gesto_X.Y.Z_amd64.deb` and `gesto_X.Y.Z_amd64.deb.sha256` from the [releases page](https://github.com/paulp143/Gesto/releases/latest).
+2. Optional: verify the download in the same folder: `sha256sum -c gesto_X.Y.Z_amd64.deb.sha256` (must print `gesto_X.Y.Z_amd64.deb: OK`).
+3. Install the package: `sudo apt install ./gesto_X.Y.Z_amd64.deb`.
+4. Grant input permissions once (either via the button in **Gesto Einstellungen** or in a terminal): `sudo /usr/share/gesto/setup-permissions.sh`. This installs a udev rule so your login session can read mice and write `/dev/uinput`; keyboards stay inaccessible. Log out and back in if prompted.
+5. Start `gesto` (or enable autostart in **Gesto Einstellungen**).
+
+- **Updating:** Install the newer `.deb` with `sudo apt install ./gesto_X.Y.Z_amd64.deb`, then log out and back in so the background daemon restarts with the new binary.
+- **Uninstalling:** Remove the udev rule and device ACLs first (`sudo /usr/share/gesto/setup-permissions.sh --uninstall`), then run `sudo apt remove gesto`. The package contains no root maintainer scripts that modify udev rules automatically.
+- **Migrating from `install-local.sh`:** Before switching to the `.deb` package, remove `~/.local/opt/gesto`, `~/.config/autostart/gesto.desktop` and `~/.local/share/applications/gesto-settings.desktop` so the old local daemon does not keep starting on login.
 
 ## First launch
 
@@ -418,8 +432,8 @@ In the **Gesperrt** tab you can switch gestures off in chosen apps and on chosen
 
 ## Requirements
 
-- macOS 14 or later, Apple silicon or Intel (the app is a universal binary)
-- To build from source: Xcode 26 or 27, [XcodeGen](https://github.com/yonaskolb/XcodeGen) and a Swift 6 toolchain
+- **macOS:** macOS 14 or later, Apple silicon or Intel (universal binary). To build from source: Xcode 26 or 27, [XcodeGen](https://github.com/yonaskolb/XcodeGen) and a Swift 6 toolchain.
+- **Linux:** Ubuntu 22.04+ / Zorin OS 17+ (`amd64`, GTK 4.6+) in an **X11 session**. Wayland is not supported. Mouse only (no touchpad gestures), no media keys (volume/brightness). To build from source: Swift 6 toolchain plus `libgtk-4-dev`, `libxcb1-dev` and `pkg-config`.
 
 ## Building from source
 
@@ -430,7 +444,9 @@ Gesto/
 ├── GestoCore/        # Platform-independent core: gesture recognition, action mapping, profiles
 ├── GestoMac/         # macOS app: event tap, keyboard shortcuts, permissions, UI
 │   └── project.yml   # XcodeGen spec, source of truth for the Xcode project
-├── Profiles/         # App profiles as JSON files, copied into the app bundle (VS Code and Finder so far)
+├── GestoLinux/       # Linux layer (X11, amd64): daemon, profiles, GTK 4 agent and settings
+│   └── Desktop/      # Separate Swift package for GTK 4 processes (gesto-agent, gesto-settings)
+├── Profiles/         # App profiles as JSON files, copied into the app bundle
 ├── docs/             # Website (GitHub Pages) and the signing guide
 ├── dev-docs/         # Internal developer notes (German), e.g. creating AI app profiles
 └── gesto_features.md # Product scope, gesture list, order of work
@@ -438,7 +454,7 @@ Gesto/
 
 Core tests and fixtures (recorded mouse paths, profile files) live in `GestoCore/Tests/`.
 
-`GestoCore` has no dependency on AppKit or other Apple UI frameworks. This keeps it testable from the command line and reusable for a future Windows version.
+`GestoCore` has no dependency on AppKit or other Apple UI frameworks. This keeps it testable from the command line and reusable for Linux and a future Windows version.
 
 ### Development
 
@@ -465,6 +481,18 @@ xcodebuild -project Gesto.xcodeproj -scheme Gesto -configuration Debug \
 ```
 
 Local builds report version `0.0.0`, so with the update check turned on they always show an available update.
+
+Build and test the Linux layer in Docker (Ubuntu 22.04 with GTK 4.6 and xcb):
+
+```bash
+scripts/ci/test-linux.sh
+```
+
+Or install locally from source on a Linux machine:
+
+```bash
+GestoLinux/scripts/install-local.sh
+```
 
 #### Debug builds and the Accessibility permission
 
