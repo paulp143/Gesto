@@ -11,6 +11,9 @@ let package = Package(
     ],
     dependencies: [.package(path: "../GestoCore")],
     targets: [
+        // Messages between the daemon and the GTK agent (issue #172). Imports nothing, so both sides share it.
+        .target(name: "GestoAgentProtocol"),
+        .testTarget(name: "GestoAgentProtocolTests", dependencies: ["GestoAgentProtocol"]),
         .target(name: "GestoLinuxKit", dependencies: [core]),
         // Fixtures are read through #filePath, so they are excluded instead of bundled as resources.
         .testTarget(name: "GestoLinuxKitTests", dependencies: ["GestoLinuxKit", core], exclude: ["Fixtures"]),
