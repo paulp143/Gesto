@@ -2,14 +2,52 @@
 # Installs Gesto for the current user on a Linux machine (issues #167–#172, before packaging #173).
 #
 # Usage: install-local.sh [--skip-build] [--prefix <absolute-dir>] [--help]
+#        install-local.sh --print-launcher <absolute-path-of-gesto-settings>
 #
 # Builds the release binaries and copies them to <prefix>/bin, the app profiles and the permission
-# setup script to <prefix>/share/gesto. Default prefix: $HOME/.local/opt/gesto. Never uses sudo:
-# the one-time rights setup is a separate, explicit step (printed at the end).
+# setup script to <prefix>/share/gesto, and adds "Gesto Einstellungen" to the application menu.
+# Default prefix: $HOME/.local/opt/gesto. Never uses sudo: the one-time rights setup is a separate,
+# explicit step (printed at the end). --print-launcher only prints the menu entry for that path.
 set -euo pipefail
 
 usage() {
     echo "usage: $0 [--skip-build] [--prefix <absolute-dir>] [--help]" >&2
+    echo "       $0 --print-launcher <absolute-path-of-gesto-settings>" >&2
+}
+
+# exec_value <absolute-path>: the path as one quoted Exec argument of a Desktop Entry. Inside the double
+# quotes ", `, $ and \ get a backslash; the value is a string, so every backslash is escaped once more;
+# % starts a field code and is doubled. Mirrors DesktopEntry.execValue in GestoLinuxKit (tested against it).
+exec_value() {
+    local path=$1 result="" character index backslash=$'\\'
+    for ((index = 0; index < ${#path}; index++)); do
+        character=${path:index:1}
+        case $character in
+            "$backslash") result+="$backslash$backslash$backslash$backslash" ;;
+            '"' | '`' | '$') result+="$backslash$backslash$character" ;;
+            '%') result+='%%' ;;
+            *) result+=$character ;;
+        esac
+    done
+    printf '"%s"' "$result"
+}
+
+# print_launcher <absolute-path-of-gesto-settings>: the application menu entry of the settings window.
+# StartupWMClass is the window class the settings window sets, so the shell groups it under this entry.
+print_launcher() {
+    if [[ "$1" != /* ]] || [[ "$1" == *[[:cntrl:]]* ]]; then
+        echo "the path must be absolute and free of control characters" >&2
+        exit 64
+    fi
+    cat <<LAUNCHER
+[Desktop Entry]
+Type=Application
+Name=Gesto Einstellungen
+Exec=$(exec_value "$1")
+Icon=input-mouse
+Categories=Settings;
+StartupWMClass=gesto-settings
+LAUNCHER
 }
 
 skip_build=0
@@ -22,6 +60,14 @@ while [ $# -gt 0 ]; do
             ;;
         --skip-build)
             skip_build=1
+            ;;
+        --print-launcher)
+            if [ $# -lt 2 ]; then
+                usage
+                exit 64
+            fi
+            print_launcher "$2"
+            exit 0
             ;;
         --prefix)
             if [ $# -lt 2 ] || [[ "$2" != /* ]]; then
@@ -84,6 +130,14 @@ for name in gesto-agent gesto-settings; do
         echo "skipped $name (not built)"
     fi
 done
+
+if [ -x "$prefix/bin/gesto-settings" ]; then
+    applications="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+    mkdir -p "$applications"
+    print_launcher "$prefix/bin/gesto-settings" > "$applications/gesto-settings.desktop.new"
+    mv -f "$applications/gesto-settings.desktop.new" "$applications/gesto-settings.desktop"
+    echo "installed $applications/gesto-settings.desktop"
+fi
 
 cp "$package"/Resources/profiles/*.json "$prefix/share/gesto/profiles/"
 install -m 0755 "$package/Resources/setup-permissions.sh" "$prefix/share/gesto/setup-permissions.sh"
