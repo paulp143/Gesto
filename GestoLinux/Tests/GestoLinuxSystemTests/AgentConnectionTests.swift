@@ -20,12 +20,14 @@ struct AgentConnectionTests {
     private static func connection(
         _ script: String,
         enablesHUD: Bool = true,
+        healthyRunSeconds: Double = 60,
         inbox: Inbox
     ) -> AgentConnection {
         AgentConnection(
             executablePath: "/bin/sh",
             arguments: ["-c", script],
             enablesHUD: enablesHUD,
+            healthyRunSeconds: healthyRunSeconds,
             log: { message in Task { @MainActor in inbox.logs.append(message) } },
             onMessage: { inbox.messages.append($0) }
         )
@@ -111,6 +113,20 @@ struct AgentConnectionTests {
         #expect(await eventually { !connection.isRunning && inbox.messages.count == 2 })
         #expect(inbox.messages == [.ready(hud: false), .ready(hud: false)])
         #expect(await eventually { inbox.logs.contains { $0.contains("stopped twice") } })
+    }
+
+    /// An agent that ran for a while before it ended is a crash, not a start-up failure: the restart budget
+    /// is fresh again, so an agent that crashes twice over weeks does not disappear for good.
+    @Test func anAgentThatRanForAWhileGetsFreshRestarts() async {
+        let inbox = Inbox()
+        let connection = Self.connection(
+            #"printf 'ready\t0\n' >&0; sleep 0.4"#, healthyRunSeconds: 0.2, inbox: inbox
+        )
+        defer { connection.stop() }
+        #expect(connection.start())
+        #expect(await eventually(timeoutMilliseconds: 5000) { inbox.messages.count >= 4 })
+        #expect(connection.isRunning)
+        #expect(!inbox.logs.contains { $0.contains("stopped twice") })
     }
 
     @Test func stopDoesNotRestartTheAgent() async {
