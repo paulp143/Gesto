@@ -268,6 +268,12 @@ public final class DaemonApp {
             let observer = X11DesktopObserver(log: log)
             observer.dumpsWMClass = options.printsActiveApp
             observer.onKeyboardLayoutChange = { [unowned self] _ in self.updateKeyboardLayout() }
+            // The X session is over (logout or a crashed server): the agent and the windows are gone, and a
+            // daemon left running would make the next login's autostart report "already running".
+            observer.onConnectionLost = { [unowned self] in
+                self.log("the X session ended; stopping")
+                self.shutdown()
+            }
             x11Observer = observer
             // The first call carries the active app at start; later calls only actual changes.
             let started = observer.start { [unowned self] identifier in
