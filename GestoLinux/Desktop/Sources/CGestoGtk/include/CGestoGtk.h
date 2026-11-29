@@ -48,6 +48,25 @@ void gesto_hud_text(const char *text, unsigned milliseconds);
 void gesto_help_bar_show(const char *title, const char *const *arrows, const char *const *labels, int count, unsigned seconds);
 void gesto_help_bar_hide(void);
 
+/*
+ * Tray icon and notifications over D-Bus on the session bus (GDBus, which ships with GLib).
+ * The icon is a StatusNotifierItem with a small dbusmenu; hosts are the KDE tray and the GNOME
+ * "AppIndicator" extension.
+ */
+typedef struct {
+    void *context;
+    gesto_cb open_settings;
+    gesto_cb toggle_pause;
+    gesto_cb quit;
+} gesto_tray_callbacks;
+/* Publishes the icon and registers it with the StatusNotifierWatcher, now and whenever a watcher appears
+   later. Returns 1 if a watcher exists right now, 0 if not (the icon shows up once one starts). */
+int gesto_tray_start(const gesto_tray_callbacks *callbacks);
+/* `attention` NULL = none; otherwise the icon asks for attention and the tooltip says why. */
+void gesto_tray_set_state(int paused, const char *attention);
+/* A desktop notification (org.freedesktop.Notifications), sent asynchronously; failures are ignored. */
+void gesto_notify(const char *summary, const char *body);
+
 #endif
 
 #endif
