@@ -7,8 +7,8 @@
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#05070d">
-<title>Gesto – mouse gestures for macOS</title>
-<meta name="description" content="Draw a gesture with the mouse and trigger an action in any Mac app. Free, open source, no data collection.">
+<title>Gesto – mouse gestures for macOS and Linux</title>
+<meta name="description" content="Draw a gesture with the mouse and trigger an action in any app on macOS and Linux (X11). Free, open source, no data collection.">
 <link rel="stylesheet" href="style.css">
 <script src="site.js" defer></script>
 </head>
@@ -28,11 +28,11 @@
 <section class="hero">
 <canvas id="hero-canvas" aria-hidden="true"></canvas>
 <div class="hero-copy">
-<p class="eyebrow">Mouse gestures for macOS</p>
+<p class="eyebrow">Mouse gestures for macOS and Linux</p>
 <h1>Draw a line.<br><span class="glow">Get things done.</span></h1>
 <p class="lead">Hold the right mouse button, draw a short gesture, and Gesto triggers the action in the app you are using. Small, fast and private.</p>
-<p class="actions"><a class="btn btn-primary" href="https://github.com/paulp143/Gesto/releases/latest">Download for Mac</a><a class="btn btn-ghost" href="#gestures">See the gestures</a></p>
-<p class="meta">Free and open source · macOS 14 or later · Apple silicon and Intel</p>
+<p class="actions"><a class="btn btn-primary" href="https://github.com/paulp143/Gesto/releases/latest">Download</a><a class="btn btn-ghost" href="#gestures">See the gestures</a></p>
+<p class="meta">Free and open source · macOS 14+ (Apple silicon and Intel) · Linux X11 (amd64)</p>
 </div>
 </section>
 <section id="about" class="block">
@@ -41,7 +41,7 @@
 <ul class="cards">
 <li><h3>Works in every app</h3><p>Global gestures work everywhere. Profiles for VS Code, Finder and Brave add shortcuts for those apps.</p></li>
 <li><h3>Yours to change</h3><p>Change every gesture in the settings and bind your own keyboard shortcuts.</p></li>
-<li><h3>Light and private</h3><p>A small menu-bar app that uses very little memory and processor time. It collects no data. The only network access is an optional update check, off by default.</p></li>
+<li><h3>Light and private</h3><p>A small background app that uses very little memory and processor time. It collects no data. The only network access is an optional update check, off by default.</p></li>
 </ul>
 </section>
 <section id="gestures" class="block">
@@ -73,8 +73,15 @@
 <section id="download" class="block download">
 <h2>Download</h2>
 <p><a class="btn btn-primary" href="https://github.com/paulp143/Gesto/releases/latest">Download the latest release</a></p>
+<h3>macOS</h3>
 <p>Not notarized: see <a href="#first-launch">First launch</a> below.</p>
 <p>With Homebrew: <code>brew install --cask paulp143/gesto/gesto</code>. The first-launch steps below still apply.</p>
+<h3>Linux (X11, amd64)</h3>
+<p>Available as a <code>.deb</code> package for Ubuntu 22.04+ and Zorin OS 17+ (GTK 4.6+). Requires an X11 session (Wayland is not supported), mouse only (no touchpad gestures) and no media keys.</p>
+<pre><code>sha256sum -c gesto_X.Y.Z_amd64.deb.sha256</code></pre>
+<pre><code>sudo apt install ./gesto_X.Y.Z_amd64.deb</code></pre>
+<pre><code>sudo /usr/share/gesto/setup-permissions.sh</code></pre>
+<p>Grant input permissions once (mice and <code>/dev/uinput</code> only; keyboards stay closed), then run <code>gesto</code>.</p>
 </section>
 <section id="first-launch">
 <h2>First launch</h2>
