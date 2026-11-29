@@ -11,7 +11,8 @@
 #   4. Stop gesto with Ctrl+C; it prints the latency summary (LatencyHistogram) on stderr.
 #
 # Targets: idle 0 % CPU, continuous motion below 1 % of one core, p99 added latency below 1 ms,
-# resident memory gesto <= 20 MB and gesto-agent <= 35 MB.
+# resident memory gesto <= 25 MB and gesto-agent <= 35 MB. The 25 MB are the honest floor: an empty
+# Swift program with Foundation already needs about 19 MB, and GestoCore needs Foundation for JSON.
 set -euo pipefail
 
 usage() {
