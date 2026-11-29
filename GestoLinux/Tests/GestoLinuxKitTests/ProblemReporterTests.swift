@@ -49,6 +49,6 @@ struct ProblemReporterTests {
     @Test(arguments: allProblems)
     func everyProblemHasTitleAndBody(problem: LinuxProblem) {
         #expect(!problem.title.isEmpty)
-        #expect(!problem.body.isEmpty)
+        #expect(!problem.body(executablePath: "/usr/bin/gesto").isEmpty)
     }
 }

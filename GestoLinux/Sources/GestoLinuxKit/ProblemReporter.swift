@@ -18,10 +18,10 @@ public enum LinuxProblem: Hashable, Sendable {
         }
     }
 
-    public var body: String {
+    public func body(executablePath: String) -> String {
         switch self {
         case .inputAccessMissing(let state):
-            state.explanation
+            state.explanation(executablePath: executablePath)
         case .keyboardUnavailable:
             "Die virtuelle Tastatur fehlt. Prüfe den Zugriff in den Gesto-Einstellungen."
         case .keyboardWriteFailed:

@@ -63,7 +63,7 @@ final class GeneralPane {
         setupHint = hint("")
         gesto_widget_set_visible(setupHint, 0)
         gesto_box_append(root, setupHint)
-        terminalCommand = gesto_label_new("sudo \(LinuxAccessSetup.scriptPath(executablePath: executablePath))")
+        terminalCommand = gesto_label_new(LinuxAccessSetup.terminalCommand(executablePath: executablePath))
         gesto_label_set_selectable(terminalCommand, 1)
         gesto_label_set_wrap(terminalCommand, 1)
         terminalHint = hint("Oder im Terminal:")
@@ -142,7 +142,7 @@ final class GeneralPane {
 
     private func refreshAccess() {
         let state = LinuxAccessState(SystemAccess.facts())
-        gesto_label_set_text(accessLabel, state.explanation)
+        gesto_label_set_text(accessLabel, state.explanation(executablePath: executablePath))
         // The button only helps while the setup has not run; after it, logging out is the remaining step.
         let offersSetup = state == .setupNeeded || state == .uinputMissing
         gesto_widget_set_visible(setupButton, offersSetup ? 1 : 0)

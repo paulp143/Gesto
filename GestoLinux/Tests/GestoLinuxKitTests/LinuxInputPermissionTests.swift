@@ -78,21 +78,41 @@ struct LinuxInputPermissionTests {
     /// The grant on /dev/uinput lets every program of the user's session send keys; the user is told before
     /// the one click that sets it up.
     @Test func setupExplanationWarnsAboutUinputForTheWholeSession() {
-        let text = LinuxAccessState.setupNeeded.explanation
+        let text = LinuxAccessState.setupNeeded.explanation(executablePath: "/usr/bin/gesto")
         #expect(text.contains("ganze Sitzung"))
         #expect(text.contains("jedes Programm"))
     }
 
-    @Test func explanationNamesSetupScript() {
-        #expect(LinuxAccessState.setupNeeded.explanation.contains(LinuxAccessSetup.scriptName))
-        #expect(LinuxAccessState.uinputMissing.explanation.contains(LinuxAccessSetup.scriptName))
+    @Test func explanationNamesSetupScriptForInstallLocation() {
+        let debSetup = LinuxAccessState.setupNeeded.explanation(executablePath: "/usr/bin/gesto")
+        #expect(debSetup.contains("sudo /usr/share/gesto/setup-permissions.sh"))
+
+        let debUinput = LinuxAccessState.uinputMissing.explanation(executablePath: "/usr/bin/gesto")
+        #expect(debUinput.contains("sudo /usr/share/gesto/setup-permissions.sh"))
+
+        let localSetup = LinuxAccessState.setupNeeded.explanation(
+            executablePath: "/home/u/.local/opt/gesto/bin/gesto"
+        )
+        #expect(localSetup.contains("sudo /home/u/.local/opt/gesto/share/gesto/setup-permissions.sh"))
+    }
+
+    @Test func terminalCommandQuotesPathsWithSpacesAndRejectsControlCharacters() {
+        #expect(
+            LinuxAccessSetup.terminalCommand(executablePath: "/opt/my app/bin/gesto")
+                == "sudo '/opt/my app/share/gesto/setup-permissions.sh'"
+        )
+        #expect(
+            LinuxAccessSetup.terminalCommand(executablePath: "/bad\npath/bin/gesto")
+                == "sudo setup-permissions.sh"
+        )
     }
 
     @Test(arguments: [LinuxAccessState.granted, .setupNeeded, .uinputMissing, .reloginNeeded])
     func explanationNeverMentionsInputGroup(state: LinuxAccessState) {
-        #expect(!state.explanation.contains("input\""))
-        #expect(!state.explanation.lowercased().contains("gruppe"))
-        #expect(!state.explanation.isEmpty)
+        let text = state.explanation(executablePath: "/usr/bin/gesto")
+        #expect(!text.contains("input\""))
+        #expect(!text.lowercased().contains("gruppe"))
+        #expect(!text.isEmpty)
     }
 
     @Test func requestGrantShowsAdviceAndRecordsIt() {

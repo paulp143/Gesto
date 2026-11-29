@@ -64,8 +64,9 @@ public final class DaemonApp {
         launcher = ProcessLauncher(log: log)
         // A problem goes to the log and, if an agent runs, to a desktop notification and the tray.
         let reporter = ProblemReporter { [unowned self] problem in
-            log("problem: \(problem.title). \(problem.body)")
-            self.agent?.send(.problem(title: problem.title, body: problem.body))
+            let body = problem.body(executablePath: self.executable)
+            log("problem: \(problem.title). \(body)")
+            self.agent?.send(.problem(title: problem.title, body: body))
             self.sendTrayState()
         }
         self.reporter = reporter
@@ -226,7 +227,7 @@ public final class DaemonApp {
             helpBar?.isEnabled = canDrawOverlay
             sendTrayState()
             for problem in reporter?.active ?? [] {
-                agent?.send(.problem(title: problem.title, body: problem.body))
+                agent?.send(.problem(title: problem.title, body: problem.body(executablePath: executable)))
             }
         case .openSettings:
             launchSettings()

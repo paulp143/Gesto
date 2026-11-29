@@ -37,21 +37,22 @@ public enum LinuxAccessState: Equatable, Sendable, Hashable {
     }
 
     /// German explanation for the settings window and notifications; names the setup command.
-    public var explanation: String {
+    public func explanation(executablePath: String) -> String {
+        let command = LinuxAccessSetup.terminalCommand(executablePath: executablePath)
         switch self {
         case .granted:
-            "Zugriff eingerichtet."
+            return "Zugriff eingerichtet."
         case .setupNeeded:
-            """
-            Gesto braucht einmalig Zugriff auf Mäuse und /dev/uinput. Klicke auf „Einrichten…“ oder führe im \
-            Terminal \(LinuxAccessSetup.terminalCommand) aus. Tastaturen bleiben unzugänglich; über /dev/uinput \
-            sendet Gesto Tastenkürzel. Hinweis: Dieser Zugriff gilt für die ganze Sitzung, jedes Programm \
-            unter deinem Benutzerkonto kann darüber Tasten senden, nicht nur Gesto.
-            """
+            return """
+                Gesto braucht einmalig Zugriff auf Mäuse und /dev/uinput. Klicke auf „Einrichten…“ oder führe im \
+                Terminal \(command) aus. Tastaturen bleiben unzugänglich; über /dev/uinput \
+                sendet Gesto Tastenkürzel. Hinweis: Dieser Zugriff gilt für die ganze Sitzung, jedes Programm \
+                unter deinem Benutzerkonto kann darüber Tasten senden, nicht nur Gesto.
+                """
         case .uinputMissing:
-            "Das Kernelmodul uinput fehlt. Die Einrichtung lädt es: \(LinuxAccessSetup.terminalCommand)"
+            return "Das Kernelmodul uinput fehlt. Die Einrichtung lädt es: \(command)"
         case .reloginNeeded:
-            "Die Regel ist installiert. Melde dich einmal ab und wieder an."
+            return "Die Regel ist installiert. Melde dich einmal ab und wieder an."
         }
     }
 }
@@ -61,8 +62,41 @@ public enum LinuxAccessSetup {
     public static let ruleFileName = "70-gesto.rules"
     public static let rulePath = "/etc/udev/rules.d/70-gesto.rules"
     public static let scriptName = "setup-permissions.sh"
-    /// Where `install-local.sh` puts the script.
-    public static let terminalCommand = "sudo ~/.local/opt/gesto/share/gesto/setup-permissions.sh"
+
+    /// Shell command to run the setup script matching `executablePath`.
+    /// Falls back to `sudo setup-permissions.sh` if `executablePath` contains control characters.
+    public static func terminalCommand(executablePath: String) -> String {
+        if executablePath.unicodeScalars.contains(where: { $0.value < 0x20 || $0.value == 0x7f }) {
+            return "sudo \(scriptName)"
+        }
+        let path = normalized(scriptPath(executablePath: executablePath))
+        return "sudo \(shellQuoted(path))"
+    }
+
+    private static func normalized(_ path: String) -> String {
+        guard path.hasPrefix("/") else { return path }
+        var parts: [Substring] = []
+        for component in path.split(separator: "/") {
+            if component == "." { continue }
+            if component == ".." {
+                if !parts.isEmpty { parts.removeLast() }
+            } else {
+                parts.append(component)
+            }
+        }
+        return "/" + parts.joined(separator: "/")
+    }
+
+    private static func shellQuoted(_ path: String) -> String {
+        let safe = path.unicodeScalars.allSatisfy { scalar in
+            (scalar >= "a" && scalar <= "z")
+                || (scalar >= "A" && scalar <= "Z")
+                || (scalar >= "0" && scalar <= "9")
+                || scalar == "/" || scalar == "." || scalar == "_" || scalar == "-"
+        }
+        if safe { return path }
+        return "'" + path.replacingOccurrences(of: "'", with: "'\\''") + "'"
+    }
 
     /// The setup script that belongs to the program at `executablePath`: `<directory>/../share/gesto/<script>`.
     /// This is the file `pkexec` runs as root, so it comes from the program's own location and never from an
