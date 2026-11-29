@@ -1,10 +1,11 @@
 #!/bin/bash
-# Tests for scripts/release/publish-draft.sh (issue #130). No network and no real release: a fake gh
-# stands in front of the real one, logs what it is asked to do and fails loudly for anything else.
+# Tests for scripts/release/publish-draft.sh (issues #130, #173). No network and no real release: a
+# fake gh stands in front of the real one, logs what it is asked to do and fails loudly for anything else.
 # shellcheck source=lib.sh
 source "$(dirname "$0")/lib.sh"
 
 publish="$scripts_dir/release/publish-draft.sh"
+checksum="$scripts_dir/release/checksum.sh"
 
 mkdir -p "$TEST_TMP/fakebin"
 cat > "$TEST_TMP/fakebin/gh" <<'EOF'
@@ -56,10 +57,14 @@ printf '%s  %s\n' "0000000000000000000000000000000000000000000000000000000000000
 assert_exit 1 "$publish" --tag v1.0.0 --dir "$dist"
 
 # Correct files, but no repository to publish to (also when it is set but empty).
-(cd "$dist" && shasum -a 256 Gesto-1.0.0.dmg > Gesto-1.0.0.dmg.sha256)
+"$checksum" "$dist/Gesto-1.0.0.dmg" >/dev/null
 assert_exit 3 env -u GH_REPO "$publish" --tag v1.0.0 --dir "$dist"
 assert_output_contains "GH_REPO"
 assert_exit 3 env GH_REPO= "$publish" --tag v1.0.0 --dir "$dist"
+
+# --require-deb fails when the Linux .deb is absent, before calling gh.
+assert_exit 1 "$publish" --tag v1.0.0 --dir "$dist" --require-deb
+assert_output_contains "gesto_1.0.0_amd64.deb"
 
 # None of the cases above may have reached gh.
 if [ -e "$FAKE_GH_LOG" ]; then
@@ -95,10 +100,11 @@ assert_file_contains "$FAKE_GH_LOG" "$dist/Gesto-1.0.0.dmg.sha256"
 assert_file_contains "$FAKE_GH_LOG" "--title Gesto 1.0.0"
 hash=$(cut -d' ' -f1 "$dist/Gesto-1.0.0.dmg.sha256")
 assert_file_contains "$FAKE_GH_NOTES" "$hash"
-assert_file_contains "$FAKE_GH_NOTES" "Not notarized"
+assert_file_contains "$FAKE_GH_NOTES" "not notarized"
 assert_file_contains "$FAKE_GH_NOTES" "https://github.com/owner/name#first-launch"
 
-# Optional Linux .deb: if present, its checksum must be present and valid, and both are uploaded.
+# Linux .deb: missing checksum, tampered checksum, and multi-line checksum injection must fail without calling gh.
+: > "$FAKE_GH_LOG"
 printf 'deb-bytes' > "$dist/gesto_1.0.0_amd64.deb"
 assert_exit 1 env FAKE_GH_LIST=$'v0.9.0' "$publish" --tag v1.0.0 --dir "$dist"
 assert_output_contains "gesto_1.0.0_amd64.deb.sha256"
@@ -107,15 +113,20 @@ printf '%s  %s\n' "0000000000000000000000000000000000000000000000000000000000000
     > "$dist/gesto_1.0.0_amd64.deb.sha256"
 assert_exit 1 env FAKE_GH_LIST=$'v0.9.0' "$publish" --tag v1.0.0 --dir "$dist"
 
-(cd "$dist" && shasum -a 256 gesto_1.0.0_amd64.deb > gesto_1.0.0_amd64.deb.sha256)
-: > "$FAKE_GH_LOG"
-assert_exit 0 env FAKE_GH_LIST=$'v0.9.0' "$publish" --tag v1.0.0 --dir "$dist"
+"$checksum" "$dist/gesto_1.0.0_amd64.deb" >/dev/null
+printf 'injected markdown line\n' >> "$dist/gesto_1.0.0_amd64.deb.sha256"
+assert_exit 1 env FAKE_GH_LIST=$'v0.9.0' "$publish" --tag v1.0.0 --dir "$dist"
+assert_file_lacks "$FAKE_GH_LOG" "release create"
+
+# Valid .deb + .deb.sha256 with --require-deb succeeds and includes all 4 assets and Linux release notes.
+"$checksum" "$dist/gesto_1.0.0_amd64.deb" >/dev/null
+assert_exit 0 env FAKE_GH_LIST=$'v0.9.0' "$publish" --tag v1.0.0 --dir "$dist" --require-deb
 assert_file_contains "$FAKE_GH_LOG" "$dist/Gesto-1.0.0.dmg"
 assert_file_contains "$FAKE_GH_LOG" "$dist/Gesto-1.0.0.dmg.sha256"
 assert_file_contains "$FAKE_GH_LOG" "$dist/gesto_1.0.0_amd64.deb"
 assert_file_contains "$FAKE_GH_LOG" "$dist/gesto_1.0.0_amd64.deb.sha256"
 deb_hash=$(cut -d' ' -f1 "$dist/gesto_1.0.0_amd64.deb.sha256")
 assert_file_contains "$FAKE_GH_NOTES" "$deb_hash"
-assert_file_contains "$FAKE_GH_NOTES" "Linux (X11, amd64)"
+assert_file_contains "$FAKE_GH_NOTES" "Linux X11, amd64"
 
 finish

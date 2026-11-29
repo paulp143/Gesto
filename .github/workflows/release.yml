@@ -135,7 +135,9 @@ jobs:
         run: scripts/release/version.sh "$TAG" >> "$GITHUB_OUTPUT"
 
       - name: Build and stage Linux binaries
-        run: scripts/release/build-linux.sh --output build/linux-stage
+        env:
+          VERSION: ${{ steps.version.outputs.marketing_version }}
+        run: scripts/release/build-linux.sh --version "$VERSION" --output build/linux-stage
 
       - name: Build .deb package
         env:
@@ -184,4 +186,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
-        run: scripts/release/publish-draft.sh --tag "$TAG" --dir dist
+        run: scripts/release/publish-draft.sh --tag "$TAG" --dir dist --require-deb
