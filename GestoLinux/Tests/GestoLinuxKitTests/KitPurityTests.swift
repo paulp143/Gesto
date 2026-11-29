@@ -1,11 +1,12 @@
 import Foundation
 import Testing
 
-/// GestoLinuxKit is the pure, macOS-testable part of the Linux layer. It may import GestoCore only:
-/// no Foundation, Glibc or Darwin, so every line of it also runs in `swift test` on a Mac.
+/// GestoLinuxKit is the pure, macOS-testable part of the Linux layer. It may import GestoCore and the
+/// import-free GestoAgentProtocol only: no Foundation, Glibc or Darwin, so every line of it also runs in
+/// `swift test` on a Mac.
 @Suite("GestoLinuxKit purity")
 struct KitPurityTests {
-    static let allowedModules: Set<String> = ["GestoCore"]
+    static let allowedModules: Set<String> = ["GestoCore", "GestoAgentProtocol"]
 
     // Copied from PlatformPurityTests: test helpers cannot be shared across packages.
     static func importedModule(in line: Substring) -> String? {
@@ -23,7 +24,7 @@ struct KitPurityTests {
         #expect(Self.importedModule(in: Substring(line)) == module)
     }
 
-    @Test func kitImportsOnlyGestoCore() throws {
+    @Test func kitImportsOnlyGestoCoreAndTheAgentProtocol() throws {
         let sources = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .deletingLastPathComponent()
