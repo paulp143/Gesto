@@ -9,8 +9,11 @@ build_linux="$scripts_dir/release/build-linux.sh"
 assert_exit 2 "$build_linux"
 assert_exit 2 "$build_linux" --output
 assert_exit 2 "$build_linux" --bogus
+assert_exit 2 "$build_linux" --output "$TEST_TMP/stage" --version
+assert_exit 2 "$build_linux" --output "$TEST_TMP/stage" --version 1.0
+assert_exit 2 "$build_linux" --output "$TEST_TMP/stage" --version 01.0.0
 
-# ldd verification rejects any Swift runtime library from /usr/lib/swift or a toolchain path.
+# ldd verification rejects any Swift/Foundation/Dispatch runtime library or missing ("not found") library.
 bad_ldd="$TEST_TMP/bad_ldd.txt"
 cat > "$bad_ldd" <<'EOF'
 	linux-vdso.so.1 (0x00007fff12345000)
@@ -20,12 +23,19 @@ EOF
 assert_exit 1 bash -c "\"$build_linux\" --check-ldd < \"$bad_ldd\""
 assert_output_contains "libswiftCore.so"
 
-toolchain_ldd="$TEST_TMP/toolchain_ldd.txt"
-cat > "$toolchain_ldd" <<'EOF'
-	libFoundation.so => /opt/swift-6.0/usr/lib/swift/linux/libFoundation.so (0x00007f0000003000)
+foundation_ldd="$TEST_TMP/foundation_ldd.txt"
+cat > "$foundation_ldd" <<'EOF'
+	libFoundationEssentials.so => /opt/custom/lib/libFoundationEssentials.so (0x00007f0000003000)
 EOF
-assert_exit 1 bash -c "\"$build_linux\" --check-ldd < \"$toolchain_ldd\""
-assert_output_contains "libFoundation.so"
+assert_exit 1 bash -c "\"$build_linux\" --check-ldd < \"$foundation_ldd\""
+assert_output_contains "libFoundationEssentials.so"
+
+missing_ldd="$TEST_TMP/missing_ldd.txt"
+cat > "$missing_ldd" <<'EOF'
+	libxcb.so.1 => not found
+EOF
+assert_exit 1 bash -c "\"$build_linux\" --check-ldd < \"$missing_ldd\""
+assert_output_contains "not found"
 
 good_ldd="$TEST_TMP/good_ldd.txt"
 cat > "$good_ldd" <<'EOF'
