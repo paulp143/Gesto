@@ -58,6 +58,36 @@ wait "$pid" || status=$?
 pid=""
 [ "$status" -eq 0 ] || fail "the daemon exited with $status after SIGTERM"
 
+# With an agent next to the daemon (a script that speaks the line protocol on its standard input, like the
+# GTK agent does): the daemon must find it, start it and send it the problem and the tray state.
+# The scenario above left "gesturesEnabled": false behind; a new daemon would start paused.
+rm -f "$XDG_CONFIG_HOME/gesto/settings.json"
+bin="$work/bin"
+mkdir -p "$bin"
+cp "$gesto" "$bin/gesto"
+cat > "$bin/gesto-agent" <<'AGENT'
+#!/bin/sh
+printf 'ready\t0\n' >&0
+cat > "$AGENT_RECEIVED"
+AGENT
+chmod +x "$bin/gesto-agent"
+export AGENT_RECEIVED="$work/agent-received"
+"$bin/gesto" 2>"$log" &
+pid=$!
+wait_for_log "status: permissionMissing"
+for _ in $(seq 1 50); do
+    if grep -q -F "tray	attention" "$AGENT_RECEIVED" 2>/dev/null && grep -q -F "problem	" "$AGENT_RECEIVED" 2>/dev/null; then break; fi
+    sleep 0.2
+done
+grep -q -F "tray	attention" "$AGENT_RECEIVED" 2>/dev/null || fail "the agent never got the tray state (received: $(cat "$AGENT_RECEIVED" 2>/dev/null))"
+grep -q -F "problem	" "$AGENT_RECEIVED" || fail "the agent never got the problem notification"
+kill -TERM "$pid"
+status=0
+wait "$pid" || status=$?
+pid=""
+[ "$status" -eq 0 ] || fail "the daemon with an agent exited with $status after SIGTERM"
+unset AGENT_RECEIVED
+
 # Without XDG_RUNTIME_DIR the lock file lives in $HOME/.config/gesto, and neither .config nor gesto
 # exists yet on a fresh account: the daemon must create both instead of giving up.
 home="$work/home"
