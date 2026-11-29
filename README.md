@@ -33,9 +33,9 @@ With Homebrew: `brew install --cask paulp143/gesto/gesto`. The [first-launch ste
 4. Grant input permissions once (either via the button in **Gesto Einstellungen** or in a terminal): `sudo /usr/share/gesto/setup-permissions.sh`. This installs a udev rule so your login session can read mice and write `/dev/uinput`; keyboards stay inaccessible. Log out and back in if prompted.
 5. Start `gesto` (or enable autostart in **Gesto Einstellungen**).
 
-- **Updating:** Install the newer `.deb` with `sudo apt install ./gesto_X.Y.Z_amd64.deb`, then log out and back in so the background daemon restarts with the new binary.
+- **Updating:** Install the newer `.deb` with `sudo apt install ./gesto_X.Y.Z_amd64.deb`, then restart `gesto` (quit via the tray icon or `pkill -x gesto` and start `gesto` again, or log out and back in if autostart is enabled).
 - **Uninstalling:** Remove the udev rule and device ACLs first (`sudo /usr/share/gesto/setup-permissions.sh --uninstall`), then run `sudo apt remove gesto`. The package contains no root maintainer scripts that modify udev rules automatically.
-- **Migrating from `install-local.sh`:** Before switching to the `.deb` package, remove `~/.local/opt/gesto`, `~/.config/autostart/gesto.desktop` and `~/.local/share/applications/gesto-settings.desktop` so the old local daemon does not keep starting on login.
+- **Migrating from `install-local.sh`:** First stop any running local daemon (quit via the tray icon or `pkill -x gesto` so `$XDG_RUNTIME_DIR/gesto.lock` is released), then remove `~/.local/opt/gesto`, `~/.config/autostart/gesto.desktop` and `~/.local/share/applications/gesto-settings.desktop` before installing the `.deb` package.
 
 ## First launch
 
@@ -433,7 +433,7 @@ In the **Gesperrt** tab you can switch gestures off in chosen apps and on chosen
 ## Requirements
 
 - **macOS:** macOS 14 or later, Apple silicon or Intel (universal binary). To build from source: Xcode 26 or 27, [XcodeGen](https://github.com/yonaskolb/XcodeGen) and a Swift 6 toolchain.
-- **Linux:** Ubuntu 22.04+ / Zorin OS 17+ (`amd64`, GTK 4.6+) in an **X11 session**. Wayland is not supported. Mouse only (no touchpad gestures), no media keys (volume/brightness). To build from source: Swift 6 toolchain plus `libgtk-4-dev`, `libxcb1-dev` and `pkg-config`.
+- **Linux:** Ubuntu 22.04+ / Zorin OS 17+ (`amd64`, GTK 4.6+) in an **X11 session** (Wayland is not supported for app profiles, HUD and help bar). Mouse only (no touchpad gestures), no media keys (volume/brightness); the app menu, blocked websites, onboarding tutorial and update check are currently macOS-only. Linux profiles live in `GestoLinux/Resources/profiles/` (`/usr/share/gesto/profiles/` plus user drop-ins in `~/.config/gesto/profiles/`, matched by X11 `WM_CLASS`). To build from source: Swift 6 toolchain plus `libgtk-4-dev`, `libxcb1-dev` and `pkg-config`.
 
 ## Building from source
 
