@@ -52,6 +52,32 @@ struct LinuxSettingsFileTests {
         #expect(LinuxSettingsFile.decodeIfValid(file.load()) == result)
     }
 
+    /// A hand-edited file with a typo must survive a change made in the window or the tray: the daemon
+    /// ignores it, but `update` used to replace it with the defaults and lose the user's bindings.
+    @Test func updateKeepsAnInvalidFileAsBackup() throws {
+        let directory = try Self.temporaryDirectory()
+        defer { try? FileManager.default.removeItem(atPath: directory) }
+        let file = LinuxSettingsFile(directory: directory)
+        let broken = Data(#"{"gesturesEnabled": true,"#.utf8)
+        #expect(file.save(broken))
+        let result = try #require(file.update { $0.gesturesEnabled = false })
+        #expect(result.gesturesEnabled == false)
+        #expect(LinuxSettingsFile.decodeIfValid(file.load()) == result)
+        #expect(FileManager.default.contents(atPath: file.path + ".invalid") == broken)
+        var info = stat()
+        #expect(stat(file.path + ".invalid", &info) == 0)
+        #expect(info.st_mode & 0o777 == 0o600)
+    }
+
+    @Test func updateOfAValidOrMissingFileMakesNoBackup() throws {
+        let directory = try Self.temporaryDirectory()
+        defer { try? FileManager.default.removeItem(atPath: directory) }
+        let file = LinuxSettingsFile(directory: directory)
+        _ = file.update { $0.gesturesEnabled = false }
+        _ = file.update { $0.gesturesEnabled = true }
+        #expect(!FileManager.default.fileExists(atPath: file.path + ".invalid"))
+    }
+
     @Test func garbageGivesNil() {
         #expect(LinuxSettingsFile.decodeIfValid(nil) == nil)
         #expect(LinuxSettingsFile.decodeIfValid(Data("not json".utf8)) == nil)

@@ -30,9 +30,17 @@ public struct LinuxSettingsFile: Sendable {
     }
 
     /// Read-modify-write under the lock. Returns the written settings, `nil` on I/O failure.
+    ///
+    /// A file that exists but cannot be read (a typo from editing by hand) is not overwritten silently: the
+    /// daemon and the window ignore it, so the change would otherwise replace the user's bindings with the
+    /// defaults. It is renamed to `settings.json.invalid` first (a former backup of that name is replaced).
     public func update(_ change: (inout GestoSettings) -> Void) -> GestoSettings? {
         withLock { () -> GestoSettings? in
-            var settings = Self.decodeIfValid(load()) ?? .default
+            let existing = load()
+            if existing != nil, Self.decodeIfValid(existing) == nil {
+                guard rename(path, path + ".invalid") == 0 else { return nil }
+            }
+            var settings = Self.decodeIfValid(existing) ?? .default
             change(&settings)
             guard let data = try? settings.encodedData(), writeLocked(data) else { return nil }
             return settings
