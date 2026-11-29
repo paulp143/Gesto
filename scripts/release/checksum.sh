@@ -8,4 +8,11 @@ set -euo pipefail
 
 dir=$(cd "$(dirname "$1")" && pwd)
 name=$(basename "$1")
-(cd "$dir" && shasum -a 256 "$name" > "$name.sha256" && cat "$name.sha256")
+if command -v shasum >/dev/null 2>&1; then
+    (cd "$dir" && shasum -a 256 "$name" > "$name.sha256" && cat "$name.sha256")
+elif command -v sha256sum >/dev/null 2>&1; then
+    (cd "$dir" && sha256sum "$name" > "$name.sha256" && cat "$name.sha256")
+else
+    echo "error: neither shasum nor sha256sum is available" >&2
+    exit 1
+fi
