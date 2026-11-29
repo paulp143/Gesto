@@ -237,13 +237,14 @@ public final class DaemonApp {
         }
     }
 
-    /// A problem asks for attention, otherwise the icon shows whether gestures run or are paused.
+    /// Paused wins: while the user has paused gestures no problem matters (nothing runs), and the menu must
+    /// offer to resume. Otherwise a problem asks for attention, else the icon shows that gestures run.
     private func sendTrayState() {
         guard let agent else { return }
-        if let problem = reporter?.active.first {
-            agent.send(.tray(.attention(problem.title)))
-        } else if controller?.status == .paused {
+        if controller?.status == .paused {
             agent.send(.tray(.paused))
+        } else if let problem = reporter?.active.first {
+            agent.send(.tray(.attention(problem.title)))
         } else {
             agent.send(.tray(.running))
         }
