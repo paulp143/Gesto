@@ -1,6 +1,7 @@
 #if os(Linux)
 import Foundation
 import Glibc
+import GestoAgentProtocol
 import GestoCore
 import GestoLinuxKit
 
@@ -26,6 +27,14 @@ public final class DaemonApp {
     private var sync: SettingsSync?
     private var permissionObserver: LinuxPermissionObserver?
     private var performer: LinuxShortcutActionPerformer?
+    /// Path of the running executable; the profiles and the sibling programs are found relative to it.
+    private var executable = ""
+    private var session = LinuxSession.unknown
+    /// The GTK agent: tray, notifications, HUD and help bar (issue #172). `nil` without one.
+    private var agent: AgentConnection?
+    private var launcher: ProcessLauncher?
+    private var hud: StrokeHudPresenter?
+    private var helpBar: HelpBarPresenter?
     /// X11 only; follows the active window and the XKB layout (issues #169, #170).
     private var x11Observer: X11DesktopObserver?
     private var activeApp: (any ActiveAppSource)?
@@ -50,25 +59,43 @@ public final class DaemonApp {
         acquireSingleInstanceLock()
 
         let log = self.log
-        let reporter = ProblemReporter { log("problem: \($0.title). \($0.body)") }
+        executable = Self.executablePath()
+        session = LinuxSession(environment: ProcessInfo.processInfo.environment)
+        launcher = ProcessLauncher(log: log)
+        // A problem goes to the log and, if an agent runs, to a desktop notification and the tray.
+        let reporter = ProblemReporter { [unowned self] problem in
+            log("problem: \(problem.title). \(problem.body)")
+            self.agent?.send(.problem(title: problem.title, body: problem.body))
+            self.sendTrayState()
+        }
         self.reporter = reporter
 
         let performer = LinuxShortcutActionPerformer(
             send: { [unowned self] stroke in self.keyboard?.send(stroke) ?? false },
-            openGestoSettings: { log("the settings window is not available yet") },
+            openGestoSettings: { [unowned self] in self.launchSettings() },
             onSendFailure: { reporter.report(.keyboardWriteFailed) },
             log: { log($0) }
         )
         self.performer = performer
         let dispatcher = GestureActionDispatcher(resolver: ActionResolver(map: LinuxActionMap.defaults), performer: performer)
         self.dispatcher = dispatcher
+        let hud = StrokeHudPresenter(
+            send: { [unowned self] in self.agent?.send($0) },
+            label: { LinuxActionPresentation.feedbackLabel(for: dispatcher.preview($0)) }
+        )
+        let helpBar = HelpBarPresenter(send: { [unowned self] in self.agent?.send($0) })
+        hud.helpBar = helpBar
+        self.hud = hud
+        self.helpBar = helpBar
         let source = LinuxGestureInputSource(
             configuration: RecognizerConfiguration(minimumSegmentLength: options.segmentLength),
             grabsDevices: options.grabsDevices,
-            reportsProgress: false,
+            // Progress costs one hop to the main actor per new direction; only worth it if an agent draws it.
+            reportsProgress: session.supportsOverlay && options.startsAgent,
             log: log,
-            onStrokeProgress: { _ in },
+            onStrokeProgress: { hud.handle($0) },
             onStrokeEnd: { end in
+                hud.strokeEnded(end)
                 switch end {
                 case .gesture(let gesture):
                     // Gestures and resolutions only; coordinates never reach the log.
@@ -87,7 +114,7 @@ public final class DaemonApp {
             observe: { permissionObserver.observe($0) },
             stopObserving: { permissionObserver.stop() },
             showAdvice: { reporter.report(.inputAccessMissing($0)) },
-            openSettings: {}
+            openSettings: { [unowned self] in self.launchSettings() }
         )
         let controller = GestureInputController(source: source, permission: permission)
         controller.onStatusChange = { [unowned self] status in
@@ -98,11 +125,13 @@ public final class DaemonApp {
             } else {
                 self.closeKeyboard()
             }
+            self.sendTrayState()
         }
         self.controller = controller
 
         startSettingsAndProfiles(dispatcher: dispatcher)
         startActiveApp()
+        startAgent()
 
         log("Release all mouse buttons. Press Ctrl+C to stop.")
         controller.activate()
@@ -154,7 +183,7 @@ public final class DaemonApp {
         }
         self.sync = sync
 
-        let dataDirectory = LinuxPaths.dataDirectory(environment: environment, executablePath: Self.executablePath())
+        let dataDirectory = LinuxPaths.dataDirectory(environment: environment, executablePath: executable)
         // The user's folder first: `ProfileCatalog.load` keeps the first profile per identifier.
         let storage = DirectoryProfileStorage(directories: [userProfiles, dataDirectory + "/profiles"])
         let result = ProfileCatalog.load(storage.loadProfileFiles(), global: LinuxActionMap.defaults)
@@ -170,13 +199,65 @@ public final class DaemonApp {
         sync.start()
     }
 
+    // MARK: Agent and settings window
+
+    /// Starts the GTK agent next to this executable. Without it (not installed, `--no-agent`) the daemon
+    /// runs on: problems then only reach the log.
+    private func startAgent() {
+        guard options.startsAgent else { return }
+        let agent = AgentConnection(
+            executablePath: LinuxPaths.sibling("gesto-agent", ofExecutable: executable),
+            enablesHUD: session.supportsOverlay,
+            log: log,
+            onMessage: { [unowned self] in self.handleAgent($0) }
+        )
+        guard agent.start() else {
+            log("the agent is not available; there is no tray, HUD or notification")
+            return
+        }
+        self.agent = agent
+    }
+
+    private func handleAgent(_ message: AgentToDaemon) {
+        switch message {
+        case .ready(let canDrawOverlay):
+            // Sent again by a restarted agent, so everything it needs to know is repeated.
+            hud?.isEnabled = canDrawOverlay
+            helpBar?.isEnabled = canDrawOverlay
+            sendTrayState()
+            for problem in reporter?.active ?? [] {
+                agent?.send(.problem(title: problem.title, body: problem.body))
+            }
+        case .openSettings:
+            launchSettings()
+        case .togglePause:
+            sync?.update { $0.gesturesEnabled.toggle() }
+        case .quit:
+            shutdown()
+        }
+    }
+
+    /// A problem asks for attention, otherwise the icon shows whether gestures run or are paused.
+    private func sendTrayState() {
+        guard let agent else { return }
+        if let problem = reporter?.active.first {
+            agent.send(.tray(.attention(problem.title)))
+        } else if controller?.status == .paused {
+            agent.send(.tray(.paused))
+        } else {
+            agent.send(.tray(.running))
+        }
+    }
+
+    private func launchSettings() {
+        launcher?.launchDetached(LinuxPaths.sibling("gesto-settings", ofExecutable: executable), arguments: [])
+    }
+
     // MARK: Active app and layout
 
     /// Follows the active window under X11, so the profile of that app applies. Everywhere else the
     /// global bindings apply for good. Also resolves the keyboard layout for the shortcuts.
     private func startActiveApp() {
-        let environment = ProcessInfo.processInfo.environment
-        let session = LinuxSession(environment: environment)
         log("session: \(session)")
         if options.printsActiveApp, !session.supportsActiveApp {
             log("--print-active-app needs an X11 session")
@@ -191,6 +272,14 @@ public final class DaemonApp {
             let started = observer.start { [unowned self] identifier in
                 self.dispatcher?.cancelPendingConfirmation()
                 self.switcher?.activate(bundleIdentifier: identifier)
+                if let switcher = self.switcher {
+                    self.helpBar?.appActivated(
+                        identifier,
+                        status: self.controller?.status ?? .inactive,
+                        settings: self.sync?.settings ?? .default,
+                        catalog: switcher.catalog
+                    )
+                }
                 if self.options.printsActiveApp {
                     let profile = self.switcher?.activeProfile?.bundleIdentifier
                     self.log("profile: \(profile ?? "global bindings")")
@@ -283,6 +372,7 @@ public final class DaemonApp {
     private func shutdown() -> Never {
         controller?.deactivate()
         permissionObserver?.stop()
+        agent?.stop()
         activeApp?.stop()
         sync?.stop()
         closeKeyboard()
