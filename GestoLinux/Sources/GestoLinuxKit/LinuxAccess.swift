@@ -45,7 +45,8 @@ public enum LinuxAccessState: Equatable, Sendable, Hashable {
             """
             Gesto braucht einmalig Zugriff auf Mäuse und /dev/uinput. Klicke auf „Einrichten…“ oder führe im \
             Terminal \(LinuxAccessSetup.terminalCommand) aus. Tastaturen bleiben unzugänglich; über /dev/uinput \
-            sendet Gesto Tastenkürzel.
+            sendet Gesto Tastenkürzel. Hinweis: Dieser Zugriff gilt für die ganze Sitzung, jedes Programm \
+            unter deinem Benutzerkonto kann darüber Tasten senden, nicht nur Gesto.
             """
         case .uinputMissing:
             "Das Kernelmodul uinput fehlt. Die Einrichtung lädt es: \(LinuxAccessSetup.terminalCommand)"
@@ -62,6 +63,13 @@ public enum LinuxAccessSetup {
     public static let scriptName = "setup-permissions.sh"
     /// Where `install-local.sh` puts the script.
     public static let terminalCommand = "sudo ~/.local/opt/gesto/share/gesto/setup-permissions.sh"
+
+    /// The setup script that belongs to the program at `executablePath`: `<directory>/../share/gesto/<script>`.
+    /// This is the file `pkexec` runs as root, so it comes from the program's own location and never from an
+    /// environment variable (`GESTO_DATA_DIR` only moves the profile folder).
+    public static func scriptPath(executablePath: String) -> String {
+        LinuxPaths.dataDirectory(environment: [:], executablePath: executablePath) + "/" + scriptName
+    }
 
     /// Exact rule text; must equal `setup-permissions.sh --print-rule` (a test compares both).
     /// `uaccess` gives the logged-in user an ACL; keyboards, touchpads and devices with keys are left out,

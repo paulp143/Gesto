@@ -14,7 +14,10 @@ struct GtkProcessRulesTests {
         "Desktop/Sources/GestoLinuxSettings",
     ]
     static let forbiddenInGtkProcesses = ["@MainActor", "Task {", "DispatchQueue", "dispatchMain"]
-    static let forbiddenNetworkAPIs = ["URLSession", "AF_INET", "getaddrinfo"]
+    static let forbiddenNetworkAPIs = [
+        "URLSession", "NSURLConnection", "AF_INET", "AF_INET6", "getaddrinfo", "getifaddrs", "socket(",
+        "g_socket_client", "g_network", "gtk_show_uri", "launch_default_for_uri", "libcurl", "WebKit",
+    ]
 
     /// The GestoLinux package directory.
     static let packageRoot = URL(fileURLWithPath: #filePath)
@@ -31,13 +34,28 @@ struct GtkProcessRulesTests {
 
     @Test func gtkProcessesUseNoSwiftConcurrency() throws {
         for directory in Self.gtkProcessDirectories {
-            for url in try Self.sourceFiles(under: directory) {
+            let files = try Self.sourceFiles(under: directory)
+            #expect(!files.isEmpty, "no sources found under \(directory); the scan would pass without checking anything")
+            for url in files {
                 let text = try String(contentsOf: url, encoding: .utf8)
                 for token in Self.forbiddenInGtkProcesses {
                     #expect(!text.contains(token), "\(url.lastPathComponent) uses \(token)")
                 }
             }
         }
+    }
+
+    /// `pkexec` runs the setup script as root; where that script lives must not depend on `GESTO_DATA_DIR`.
+    @Test func pkexecScriptPathIgnoresTheEnvironment() throws {
+        let url = Self.packageRoot.appendingPathComponent("Desktop/Sources/GestoLinuxSettings/GeneralPane.swift")
+        let text = try String(contentsOf: url, encoding: .utf8)
+        let start = try #require(text.range(of: "private func runSetup()"))
+        let tail = text[start.lowerBound...]
+        let end = tail.range(of: "\n    }\n")?.upperBound ?? tail.endIndex
+        let function = String(tail[..<end])
+        #expect(function.contains("pkexec"))
+        #expect(function.contains("LinuxAccessSetup.scriptPath"))
+        #expect(!function.contains("dataDirectory"))
     }
 
     @Test func linuxLayerMakesNoNetworkCalls() throws {

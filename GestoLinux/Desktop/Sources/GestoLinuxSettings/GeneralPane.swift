@@ -13,7 +13,7 @@ final class GeneralPane {
 
     private let controller: SettingsController
     private let autostart: AutostartFile?
-    private let dataDirectory: String
+    private let executablePath: String
     private let gesturesSwitch: Widget
     private let helpBarSwitch: Widget
     private let helpBarDuration: Widget
@@ -29,7 +29,7 @@ final class GeneralPane {
 
     init(controller: SettingsController, environment: [String: String], executablePath: String) {
         self.controller = controller
-        dataDirectory = LinuxPaths.dataDirectory(environment: environment, executablePath: executablePath)
+        self.executablePath = executablePath
         autostart = LinuxPaths.autostartFile(environment: environment).map {
             AutostartFile(path: $0, executablePath: LinuxPaths.sibling("gesto", ofExecutable: executablePath))
         }
@@ -63,7 +63,7 @@ final class GeneralPane {
         setupHint = hint("")
         gesto_widget_set_visible(setupHint, 0)
         gesto_box_append(root, setupHint)
-        terminalCommand = gesto_label_new("sudo \(dataDirectory)/\(LinuxAccessSetup.scriptName)")
+        terminalCommand = gesto_label_new("sudo \(LinuxAccessSetup.scriptPath(executablePath: executablePath))")
         gesto_label_set_selectable(terminalCommand, 1)
         gesto_label_set_wrap(terminalCommand, 1)
         terminalHint = hint("Oder im Terminal:")
@@ -160,7 +160,8 @@ final class GeneralPane {
     private func runSetup() {
         gesto_widget_set_sensitive(setupButton, 0)
         gesto_widget_set_visible(setupHint, 0)
-        let script = "\(dataDirectory)/\(LinuxAccessSetup.scriptName)"
+        // pkexec runs this as root: the path comes from where this program is installed, not from GESTO_DATA_DIR.
+        let script = LinuxAccessSetup.scriptPath(executablePath: executablePath)
         let started = spawn(["pkexec", script]) { [unowned self] code in
             gesto_widget_set_sensitive(setupButton, 1)
             switch code {
