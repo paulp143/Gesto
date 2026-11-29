@@ -55,6 +55,7 @@ void *gesto_label_new(const char *text);
 void gesto_label_set_text(void *label, const char *text);
 void gesto_label_set_selectable(void *label, int selectable);
 void gesto_label_set_wrap(void *label, int wrap);
+void gesto_label_set_width_chars(void *label, int characters);
 void *gesto_separator_new(void);
 /* Adds a CSS class such as "title-4", "heading" or "dim-label". */
 void gesto_widget_add_class(void *widget, const char *name);

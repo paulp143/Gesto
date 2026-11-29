@@ -104,6 +104,10 @@ void gesto_label_set_wrap(void *label, int wrap) {
     gtk_label_set_max_width_chars(GTK_LABEL(label), 60);
 }
 
+void gesto_label_set_width_chars(void *label, int characters) {
+    gtk_label_set_width_chars(GTK_LABEL(label), characters);
+}
+
 void *gesto_separator_new(void) {
     return gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
 }
