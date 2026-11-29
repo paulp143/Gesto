@@ -13,8 +13,9 @@ let package = Package(
     platforms: [.macOS(.v14)], // must match GestoLinux and GestoCore
     products: [
         .executable(name: "gesto-agent", targets: ["GestoLinuxAgent"]),
+        .executable(name: "gesto-settings", targets: ["GestoLinuxSettings"]),
     ],
-    dependencies: [.package(path: "..")],
+    dependencies: [.package(path: ".."), .package(path: "../../GestoCore")],
     targets: [
         .systemLibrary(name: "CGtk4", pkgConfig: "gtk4-x11", providers: [.apt(["libgtk-4-dev"])]),
         .target(
@@ -25,6 +26,16 @@ let package = Package(
         .executableTarget(
             name: "GestoLinuxAgent",
             dependencies: ["CGestoGtk", .product(name: "GestoAgentProtocol", package: "GestoLinux")]
+        ),
+        // The settings window uses the same GestoCore and Linux layer as the daemon, through plain C widgets.
+        .executableTarget(
+            name: "GestoLinuxSettings",
+            dependencies: [
+                "CGestoGtk",
+                .product(name: "GestoCore", package: "GestoCore"),
+                .product(name: "GestoLinuxKit", package: "GestoLinux"),
+                .product(name: "GestoLinuxSystem", package: "GestoLinux"),
+            ]
         ),
     ]
 )

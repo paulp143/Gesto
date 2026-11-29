@@ -10,6 +10,8 @@ let package = Package(
         .executable(name: "gesto", targets: ["GestoLinuxDaemon"]),
         // Used by the desktop package (GTK agent and settings window), see Desktop/Package.swift.
         .library(name: "GestoAgentProtocol", targets: ["GestoAgentProtocol"]),
+        .library(name: "GestoLinuxKit", targets: ["GestoLinuxKit"]),
+        .library(name: "GestoLinuxSystem", targets: ["GestoLinuxSystem"]),
     ],
     dependencies: [.package(path: "../GestoCore")],
     targets: [
