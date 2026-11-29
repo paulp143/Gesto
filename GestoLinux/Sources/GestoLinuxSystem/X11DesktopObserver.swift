@@ -11,7 +11,7 @@ import GestoLinuxKit
 /// is the class of the active window's `WM_CLASS`.
 @MainActor
 public final class X11DesktopObserver: ActiveAppSource {
-    public private(set) var currentAppIdentifier: String?
+    public internal(set) var currentAppIdentifier: String?
     /// First layout of `_XKB_RULES_NAMES`, `nil` if unknown.
     public private(set) var keyboardLayoutName: String?
     public var onKeyboardLayoutChange: (@MainActor (String?) -> Void)?
@@ -24,7 +24,8 @@ public final class X11DesktopObserver: ActiveAppSource {
     private var activeWindowAtom: xcb_atom_t = 0
     private var rulesNamesAtom: xcb_atom_t = 0
     private var source: MainQueueReadSource?
-    private var onChange: (@MainActor (String?) -> Void)?
+    var onChange: (@MainActor (String?) -> Void)?
+    private var reportedConnectionLoss = false
     /// Called once when the X server connection breaks: the X session is over (logout or a crashed
     /// server). The observer has stopped by then; the app active at that moment is reported as `nil` first.
     public var onConnectionLost: (@MainActor () -> Void)?
@@ -35,6 +36,7 @@ public final class X11DesktopObserver: ActiveAppSource {
 
     public func start(onChange: @escaping @MainActor (String?) -> Void) -> Bool {
         if connection != nil { return true }
+        reportedConnectionLoss = false
         var screenNumber: Int32 = 0
         guard let connection = xcb_connect(nil, &screenNumber) else { return false }
         guard xcb_connection_has_error(connection) == 0 else {
@@ -107,11 +109,13 @@ public final class X11DesktopObserver: ActiveAppSource {
             }
         }
         if xcb_connection_has_error(connection) != 0 {
-            failAndStop()
+            handleConnectionLoss()
         }
     }
 
-    private func failAndStop() {
+    func handleConnectionLoss() {
+        guard !reportedConnectionLoss else { return }
+        reportedConnectionLoss = true
         log("lost the X server connection")
         let callback = onChange
         stop()

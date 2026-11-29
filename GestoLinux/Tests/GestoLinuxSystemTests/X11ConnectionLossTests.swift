@@ -1,0 +1,41 @@
+#if os(Linux)
+import Testing
+@testable import GestoLinuxSystem
+
+/// The X session ended (logout or a crashed server): the observer reports "no app" first, so the global
+/// bindings apply, and then the loss itself, once. The daemon ends on it (commit "Stop the daemon when the
+/// X session ends"); without that a daemon from the old session kept the lock and the next login's
+/// autostart found "Gesto is already running" while the agent was gone. No X server is needed here.
+@MainActor
+@Suite("X11 connection loss")
+struct X11ConnectionLossTests {
+    @MainActor
+    private final class Recorder {
+        var events: [String] = []
+    }
+
+    private static func observer(activeApp: String?, recorder: Recorder) -> X11DesktopObserver {
+        let observer = X11DesktopObserver(log: { _ in })
+        observer.currentAppIdentifier = activeApp
+        observer.onChange = { recorder.events.append("app:\($0 ?? "none")") }
+        observer.onConnectionLost = { recorder.events.append("lost") }
+        return observer
+    }
+
+    @Test func lossReportsNoAppThenTheLossExactlyOnce() {
+        let recorder = Recorder()
+        let observer = Self.observer(activeApp: "firefox", recorder: recorder)
+        observer.handleConnectionLoss()
+        observer.handleConnectionLoss()
+        #expect(recorder.events == ["app:none", "lost"])
+        #expect(observer.currentAppIdentifier == nil)
+    }
+
+    @Test func lossWithoutAnActiveAppOnlyReportsTheLoss() {
+        let recorder = Recorder()
+        let observer = Self.observer(activeApp: nil, recorder: recorder)
+        observer.handleConnectionLoss()
+        #expect(recorder.events == ["lost"])
+    }
+}
+#endif
