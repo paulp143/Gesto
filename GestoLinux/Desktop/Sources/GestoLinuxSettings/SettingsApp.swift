@@ -37,6 +37,7 @@ final class SettingsApp {
     private var window: Widget?
     private var controller: SettingsController?
     private var generalPane: GeneralPane?
+    private var gesturesPane: GesturesPane?
 
     init(directory: String, environment: [String: String]) {
         self.directory = directory
@@ -71,11 +72,19 @@ final class SettingsApp {
         let general = GeneralPane(controller: controller, environment: environment, executablePath: SettingsMain.executablePath())
         generalPane = general
 
+        let gestures = GesturesPane(controller: controller)
+        gesturesPane = gestures
+
+        // Tabs in this order; the window opens on "Allgemein" while the input rights are missing.
         let notebook = gesto_notebook_new()!
+        gesto_notebook_insert(notebook, gestures.root, "Gesten", -1)
+        let generalIndex: Int32 = 1
         gesto_notebook_insert(notebook, general.root, "Allgemein", -1)
-        let window = gesto_window_new(application, "Gesto Einstellungen", 560, 640)!
+        let window = gesto_window_new(application, "Gesto Einstellungen", 600, 680)!
         gesto_window_set_child(window, notebook)
+        gestures.parentWindow = window
         self.window = window
+        if general.needsAttention { gesto_notebook_select(notebook, generalIndex) }
         gesto_window_present(window)
     }
 }

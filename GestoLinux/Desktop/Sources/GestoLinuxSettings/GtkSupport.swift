@@ -64,6 +64,16 @@ func spawn(_ arguments: [String], onExit: @escaping (Int) -> Void) -> Bool {
     }, box, releaseIntClosureBox) == 1
 }
 
+/// Runs `action` on the next pass of the main loop, outside the signal that asked for it. Used to rebuild
+/// widgets from the handler of one of their own children: GTK must not lose a widget while its signal runs.
+func afterCurrentEvent(_ action: @escaping () -> Void) {
+    let box = Unmanaged.passRetained(ClosureBox(action)).toOpaque()
+    _ = gesto_timeout_once(0, { context in
+        guard let context else { return }
+        Unmanaged<ClosureBox>.fromOpaque(context).takeUnretainedValue().action()
+    }, box, releaseClosureBox)
+}
+
 // MARK: Building blocks
 
 /// A heading above a group of rows.
