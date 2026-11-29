@@ -41,6 +41,7 @@ struct InstallScriptLauncherTests {
     }
 
     @Test func relativePathIsRefused() throws {
-        #expect(try Self.printLauncher("relative/gesto-settings").status != 0)
+        #expect(FileManager.default.fileExists(atPath: Self.script.path), "the script moved: \(Self.script.path)")
+        #expect(try Self.printLauncher("relative/gesto-settings").status == 64)
     }
 }

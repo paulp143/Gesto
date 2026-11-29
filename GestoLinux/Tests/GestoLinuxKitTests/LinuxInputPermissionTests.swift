@@ -67,6 +67,22 @@ struct LinuxInputPermissionTests {
         #expect(Self.permission(world).isGranted == expected)
     }
 
+    /// The path pkexec runs as root comes from the executable's own location, never from an environment variable.
+    @Test func scriptPathComesFromTheExecutableOnly() {
+        #expect(
+            LinuxAccessSetup.scriptPath(executablePath: "/home/u/.local/opt/gesto/bin/gesto-settings")
+                == "/home/u/.local/opt/gesto/bin/../share/gesto/setup-permissions.sh"
+        )
+    }
+
+    /// The grant on /dev/uinput lets every program of the user's session send keys; the user is told before
+    /// the one click that sets it up.
+    @Test func setupExplanationWarnsAboutUinputForTheWholeSession() {
+        let text = LinuxAccessState.setupNeeded.explanation
+        #expect(text.contains("ganze Sitzung"))
+        #expect(text.contains("jedes Programm"))
+    }
+
     @Test func explanationNamesSetupScript() {
         #expect(LinuxAccessState.setupNeeded.explanation.contains(LinuxAccessSetup.scriptName))
         #expect(LinuxAccessState.uinputMissing.explanation.contains(LinuxAccessSetup.scriptName))
