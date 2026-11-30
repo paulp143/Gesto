@@ -24,7 +24,7 @@ while [ $# -gt 0 ]; do
         *) usage ;;
     esac
 done
-[ -n "$keychain" ] && [ -n "$sha1_file" ] || usage
+if [ -z "$keychain" ] || [ -z "$sha1_file" ]; then usage; fi
 
 # Checks in this order: options, environment, pin file. None of them touches a keychain.
 case "$keychain" in

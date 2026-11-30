@@ -20,7 +20,7 @@ while [ $# -gt 0 ]; do
         *) [ -z "$target" ] || usage; target=$1; shift ;;
     esac
 done
-[ -n "$identity" ] && [ -n "$target" ] || usage
+if [ -z "$identity" ] || [ -z "$target" ]; then usage; fi
 [ -e "$target" ] || { echo "error: $target not found" >&2; exit 2; }
 
 kc_args=()
