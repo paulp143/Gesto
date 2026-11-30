@@ -27,7 +27,7 @@ while [ $# -gt 0 ]; do
         *) [ -z "$app" ] || usage; app=$1; shift ;;
     esac
 done
-[ -n "$identifier" ] && [ -n "$name" ] && [ -n "$icon" ] && [ -n "$app" ] || usage
+if [ -z "$identifier" ] || [ -z "$name" ] || [ -z "$icon" ] || [ -z "$app" ]; then usage; fi
 
 plist="$app/Contents/Info.plist"
 [ -f "$plist" ] || { echo "error: $plist not found" >&2; exit 2; }
