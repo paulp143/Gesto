@@ -79,12 +79,9 @@ void gesto_load_css(const char *css) {
 #else
     gtk_css_provider_load_from_data(provider, css, -1);
 #endif
-    /* Deprecated in GTK 4.10 without a replacement for application-wide CSS; kept in C so that Swift's
-       -warnings-as-errors never sees the deprecation. */
-    G_GNUC_BEGIN_IGNORE_DEPRECATIONS
+    /* Not deprecated: GTK 4.10 deprecated GtkStyleContext but kept this function (moved to gtkstyleprovider.h). */
     gtk_style_context_add_provider_for_display(gdk_display_get_default(), GTK_STYLE_PROVIDER(provider),
                                                GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
-    G_GNUC_END_IGNORE_DEPRECATIONS
     g_object_unref(provider);
 }
 
