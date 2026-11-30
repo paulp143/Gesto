@@ -20,7 +20,7 @@ while [ $# -gt 0 ]; do
     *) usage ;;
     esac
 done
-[ -n "$version" ] && [ -n "$checksum_file" ] && [ -n "$output" ] || usage
+if [ -z "$version" ] || [ -z "$checksum_file" ] || [ -z "$output" ]; then usage; fi
 
 version_re='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
 [[ "$version" =~ $version_re ]] || { echo "error: version '$version' is not X.Y.Z" >&2; exit 2; }

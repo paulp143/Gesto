@@ -21,7 +21,7 @@ while [ $# -gt 0 ]; do
         *) [ -z "$app" ] || usage; app=$1; shift ;;
     esac
 done
-[ -n "$sha1_file" ] && [ -n "$app" ] || usage
+if [ -z "$sha1_file" ] || [ -z "$app" ]; then usage; fi
 
 [ -f "$sha1_file" ] || { echo "error: $sha1_file is missing; see docs/signing.md" >&2; exit 3; }
 pinned=$(tr -d '[:space:]' < "$sha1_file" | tr '[:upper:]' '[:lower:]')
