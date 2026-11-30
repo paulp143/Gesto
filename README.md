@@ -27,15 +27,14 @@ With Homebrew: `brew install --cask paulp143/gesto/gesto`. The [first-launch ste
 
 ### Linux (X11, amd64)
 
-1. Download `gesto_X.Y.Z_amd64.deb` and `gesto_X.Y.Z_amd64.deb.sha256` from the [releases page](https://github.com/paulp143/Gesto/releases/latest).
-2. Optional: verify the download in the same folder: `sha256sum -c gesto_X.Y.Z_amd64.deb.sha256` (must print `gesto_X.Y.Z_amd64.deb: OK`).
-3. Install the package: `sudo apt install ./gesto_X.Y.Z_amd64.deb`.
-4. Grant input permissions once (either via the button in **Gesto Einstellungen** or in a terminal): `sudo /usr/share/gesto/setup-permissions.sh`. This installs a udev rule so your login session can read mice and write `/dev/uinput`; keyboards stay inaccessible. Log out and back in if prompted.
-5. Start `gesto` (or enable autostart in **Gesto Einstellungen**).
+Ubuntu 22.04+ or Zorin OS 17+, in an X11 session. Download `gesto_X.Y.Z_amd64.deb` from the [releases page](https://github.com/paulp143/Gesto/releases/latest), then:
 
-- **Updating:** Install the newer `.deb` with `sudo apt install ./gesto_X.Y.Z_amd64.deb`, then restart `gesto` (quit via the tray icon or `pkill -x gesto` and start `gesto` again, or log out and back in if autostart is enabled).
-- **Uninstalling:** Remove the udev rule and device ACLs first (`sudo /usr/share/gesto/setup-permissions.sh --uninstall`), then run `sudo apt remove gesto`. The package contains no root maintainer scripts that modify udev rules automatically.
-- **Migrating from `install-local.sh`:** First stop any running local daemon (quit via the tray icon or `pkill -x gesto` so `$XDG_RUNTIME_DIR/gesto.lock` is released), then remove `~/.local/opt/gesto`, `~/.config/autostart/gesto.desktop` and `~/.local/share/applications/gesto-settings.desktop` before installing the `.deb` package.
+```sh
+sudo apt install ./gesto_X.Y.Z_amd64.deb
+sudo /usr/share/gesto/setup-permissions.sh
+```
+
+The full guide (verification, permissions, autostart, updating, uninstalling, migrating from a local install, known limits) is in [INSTALLING.md](INSTALLING.md).
 
 ## First launch
 
