@@ -15,7 +15,7 @@ Systemweite Mausgesten-App für macOS und Linux (X11). Zeichne eine Geste mit de
 - **Plattform:** macOS 14+ und Linux (X11, amd64, Ubuntu 22.04+ / Zorin OS 17+). Windows ist später optional.
 - **Lizenz:** Apache-2.0
 - **Verteilung:** Download über GitHub Releases als `.dmg` (macOS, kein Mac App Store) und `.deb` (Linux, amd64). Quellcode liegt im selben Repo.
-- **Repo-Sichtbarkeit:** Zunächst privat, nur für den Eigengebrauch. Öffentlich erst, wenn die App fortgeschritten oder fertig ist.
+- **Repo-Sichtbarkeit:** Öffentlich (seit 30.11.2026), nur damit CI kostenlos läuft. Kein Release, nicht für andere Geräte optimiert; Website, Homebrew-Tap und Ankündigung kommen erst, wenn die App fortgeschritten oder fertig ist.
 - **Aufbau:** Plattformunabhängiger Kern (Gestenerkennung, Profile, Aktionsmodell) als eigenes Swift-Package ohne Apple-spezifische Imports. Plattformschichten (`GestoMac` für macOS, `GestoLinux` für Linux) darüber.
 - **Plattformschnittstellen hinter Protokollen**, damit eine spätere Windows-Version nur eine Schicht austauscht.
 - **Linux-Einschränkungen:** Nur amd64; erfordert eine X11-Sitzung (kein Wayland); nur Maus (keine Touchpad-Gesten); keine Medientasten (Lautstärke/Helligkeit); einmalige explizite Rechtevergabe über `setup-permissions.sh` (udev-Regel für Mäuse und `/dev/uinput`, Tastaturen bleiben gesperrt).

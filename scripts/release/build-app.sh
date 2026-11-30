@@ -24,7 +24,7 @@ while [ $# -gt 0 ]; do
     esac
 done
 
-[ -n "$version" ] && [ -n "$build" ] || usage
+if [ -z "$version" ] || [ -z "$build" ]; then usage; fi
 version_re='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
 [[ "$version" =~ $version_re ]] || { echo "error: version '$version' is not X.Y.Z" >&2; exit 2; }
 [[ "$build" =~ ^[0-9]+$ ]] || { echo "error: build '$build' is not a number" >&2; exit 2; }

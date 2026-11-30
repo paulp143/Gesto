@@ -4,21 +4,24 @@
 
 # Gesto
 
+> [!WARNING]
+> **Personal project, not optimized for other devices.** Gesto is in early development and has only been built and tested on the author's own machines (one Mac16,1 with macOS 27.2.1, and one Zorin OS 17 laptop with X11). It is **not optimized or intended to run on other devices**: builds, scripts and settings assume the author's setup, and macOS 14, 15 and 26 are untested. There is no public release, no support and no warranty. This repository is public only so that its CI runs for free. If you try it anyway, you do so at your own risk: Gesto needs far-reaching permissions (Accessibility on macOS, input devices via evdev/uinput on Linux).
+
 System-wide mouse gestures for macOS and Linux (X11). Draw a gesture with your mouse and trigger an action in any app, without the keyboard.
 
-Website: https://paulp143.github.io/Gesto/
+Website: not available yet (GitHub Pages is off until the first release).
 
 ## Status
 
-> **Status:** Early public release (v0.1.0). Draw gestures with the right mouse button to trigger actions in any app: global core actions, an app menu, a shortcut help bar and app profiles for VS Code, Finder and Brave ship with the app. Expect rough edges; please report problems as [issues](https://github.com/paulp143/Gesto/issues).
+> **Status:** Early development, no public release yet (see the note above). Draw gestures with the right mouse button to trigger actions in any app: global core actions, an app menu, a shortcut help bar and app profiles for VS Code, Finder and Brave ship with the app. Expect rough edges; this is a personal project, so issues may not get a response.
 
 ## Download and installation
 
-You can also find the download on the website: https://paulp143.github.io/Gesto/
+**Planned, not yet available:** there is no release, no website and no Homebrew tap yet. The steps below describe how installation is meant to work once the first release is published. The only way to run Gesto today is [Building from source](#building-from-source).
 
 ### macOS
 
-With Homebrew: `brew install --cask paulp143/gesto/gesto`. The [first-launch steps](#first-launch) below still apply.
+Planned Homebrew command: `brew install --cask paulp143/gesto/gesto`. The [first-launch steps](#first-launch) below still apply.
 
 1. Download the latest `Gesto-X.Y.Z.dmg` and its `Gesto-X.Y.Z.dmg.sha256` from the [releases page](https://github.com/paulp143/Gesto/releases/latest).
 2. Optional: verify the download. Put both files in the same folder and run `shasum -a 256 -c Gesto-X.Y.Z.dmg.sha256` there. It must print `Gesto-X.Y.Z.dmg: OK`.
@@ -107,7 +110,7 @@ The only exception is the optional update check. It is off by default (General â
 
 ## Updating
 
-Download the new `.dmg`, quit Gesto and replace the app in Applications. The Accessibility permission stays in place because every release is signed with the same certificate. If you ran an early development build with another bundle identifier, remove its old Accessibility entry and enable the new one once.
+Once releases exist: download the new `.dmg`, quit Gesto and replace the app in Applications. The Accessibility permission stays in place because every release is signed with the same certificate. If you ran an early development build with another bundle identifier, remove its old Accessibility entry and enable the new one once.
 
 If you turned on the update check in Settings â€º General, Gesto shows a hint with a link to the download page when a new version is published.
 
@@ -431,7 +434,7 @@ In the **Gesperrt** tab you can switch gestures off in chosen apps and on chosen
 
 ## Requirements
 
-- **macOS:** macOS 14 or later, Apple silicon or Intel (universal binary). To build from source: Xcode 26 or 27, [XcodeGen](https://github.com/yonaskolb/XcodeGen) and a Swift 6 toolchain.
+- **macOS:** Target macOS 14 or later, Apple silicon or Intel (universal binary). Tested only on macOS 27.2.1 (Mac16,1); macOS 14, 15 and 26 are untested. To build from source: Xcode 26 or 27, [XcodeGen](https://github.com/yonaskolb/XcodeGen) and a Swift 6 toolchain.
 - **Linux:** Ubuntu 22.04+ / Zorin OS 17+ (`amd64`, GTK 4.6+) in an **X11 session** (Wayland is not supported for app profiles, HUD and help bar). Mouse only (no touchpad gestures), no media keys (volume/brightness); the app menu, blocked websites, onboarding tutorial and update check are currently macOS-only. Linux profiles live in `GestoLinux/Resources/profiles/` (`/usr/share/gesto/profiles/` plus user drop-ins in `~/.config/gesto/profiles/`, matched by X11 `WM_CLASS`). To build from source: Swift 6 toolchain plus `libgtk-4-dev`, `libxcb1-dev` and `pkg-config`.
 
 ## Building from source
@@ -525,7 +528,7 @@ Resetting `com.gesto.app` removes the permission of the installed release as wel
 
 ## Contributing
 
-Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) and open an issue before starting larger changes.
+This is a personal project, and issues and pull requests may not get a response. If you still want to contribute, please read [CONTRIBUTING.md](CONTRIBUTING.md) and open an issue before starting larger changes.
 
 ## Security
 

@@ -115,4 +115,4 @@ Diese Punkte sind noch nicht entschieden. Vor der Umsetzung nachfragen, nicht se
 
 ## Repo-Sichtbarkeit
 
-Das Repo ist **privat** und nur für den Eigengebrauch. Vor einem Wechsel auf öffentlich: Lizenzprüfung (Apache-2.0), Bereinigung der Historie und Prüfung auf persönliche Daten.
+Das Repo ist **öffentlich**, nur damit CI kostenlos läuft (seit 30.11.2026). Es gibt kein Release, die App ist nicht für andere Geräte optimiert (siehe Hinweis in der `README.md`). Alles im Repo, in Issues, PRs, Kommentaren und Commit-Nachrichten ist öffentlich: keine Geheimnisse und keine persönlichen Daten (private E-Mail-Adresse, absolute Pfade wie `/Users/…`, Hostnamen, Geräte-IDs). Persönliche Abläufe stehen in `CLAUDE.local.md`, nicht in dieser Datei. Release, Website (Pages) und Homebrew-Tap bleiben bis zum echten Release verschoben.

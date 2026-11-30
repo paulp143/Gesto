@@ -324,6 +324,32 @@ struct BlockedLinksMatchingTests {
         #expect(elapsed < .seconds(2))
     }
 
+    @Test("a stored path with the length of a page prefix but other characters does not match")
+    func sameLengthOtherPath() throws {
+        let links = try links(["/a/c", "/x"])
+        #expect(!links.contains(host: "a.com", path: "/a/b"))
+        #expect(!links.contains(host: "a.com", path: "/a/b/d"))
+        #expect(!links.contains(host: "a.com", path: "/y/b"))
+        #expect(links.contains(host: "a.com", path: "/a/c/d"))
+        #expect(links.contains(host: "a.com", path: "/x/b"))
+    }
+
+    @Test("a worst-case page path stays fast when stored paths have the length of every prefix")
+    func worstCaseEveryLengthIsBounded() throws {
+        // Stored paths of length 3, 5, 7, ... ("/qa", "/qaa", ...) never match the page path, but each
+        // has the length of one of its prefixes, so each press compares up to 1000 prefixes.
+        let links = try links((0..<1000).map { "/q" + String(repeating: "a", count: 1 + 2 * $0) })
+        let path = "/p1/" + String(repeating: "a/", count: (BlockedLinks.maximumPagePathLength - 4) / 2)
+        let clock = ContinuousClock()
+        var matched = false
+        let elapsed = clock.measure {
+            for _ in 0..<100 { matched = matched || links.contains(host: "a.com", path: path) }
+        }
+        #expect(!matched)
+        // 100 presses; the bound is generous (a press must not feel slow), not a benchmark.
+        #expect(elapsed < .seconds(2))
+    }
+
     @Test("a link on a subdomain is not matched from the parent host and the reverse")
     func exactHost() throws {
         let links = try links(["/x"], host: "sub.a.com")

@@ -60,7 +60,7 @@ while [ $# -gt 0 ]; do
         *) usage ;;
     esac
 done
-[ -n "$tag" ] && [ -n "$dir" ] || usage
+if [ -z "$tag" ] || [ -z "$dir" ]; then usage; fi
 
 tag_re='^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
 [[ "$tag" =~ $tag_re ]] || { echo "error: tag '$tag' is not vX.Y.Z" >&2; exit 2; }
