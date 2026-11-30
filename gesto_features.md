@@ -15,7 +15,7 @@ Systemweite Mausgesten-App für macOS. Zeichne eine Geste mit der Maus und führ
 - **Plattform:** zunächst nur macOS. Windows ist später optional.
 - **Lizenz:** Apache-2.0
 - **Verteilung:** Download als .dmg über GitHub Releases, kein Mac App Store. Quellcode liegt im selben Repo.
-- **Repo-Sichtbarkeit:** Zunächst privat, nur für den Eigengebrauch. Öffentlich erst, wenn die App fortgeschritten oder fertig ist.
+- **Repo-Sichtbarkeit:** Öffentlich (seit 30.11.2026), nur damit CI kostenlos läuft. Kein Release, nicht für andere Geräte optimiert; Website, Homebrew-Tap und Ankündigung kommen erst, wenn die App fortgeschritten oder fertig ist.
 - **Aufbau:** Plattformunabhängiger Kern (Gestenerkennung, Profile, Aktionsmodell) als eigenes Swift-Package ohne Apple-spezifische Imports. macOS-Schicht (Event-Tap, Tastenkürzel, Berechtigungen, Oberfläche) darüber.
 - **Plattformschnittstellen hinter Protokollen**, damit eine spätere Windows-Version nur eine Schicht austauscht.
 - **Profile als reine Daten (JSON):** Eine Datei pro App mit Bundle-ID und Zuordnung Geste → Aktion. Neue Apps sollen ohne Code-Änderung hinzukommen.
