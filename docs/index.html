@@ -77,12 +77,14 @@
 <p>Not notarized: see <a href="#first-launch">First launch</a> below.</p>
 <p>With Homebrew: <code>brew install --cask paulp143/gesto/gesto</code>. The first-launch steps below still apply.</p>
 <h3>Linux (X11, amd64)</h3>
-<p>Available as a <code>.deb</code> package for Ubuntu 22.04+ and Zorin OS 17+ (GTK 4.6+). Requires an X11 session (Wayland is not supported), mouse only (no touchpad gestures) and no media keys.</p>
-<pre><code>sha256sum -c gesto_X.Y.Z_amd64.deb.sha256</code></pre>
-<pre><code>sudo apt install ./gesto_X.Y.Z_amd64.deb</code></pre>
-<pre><code>sudo /usr/share/gesto/setup-permissions.sh</code></pre>
-<p>Grant input permissions once (mice and <code>/dev/uinput</code> only; keyboards stay closed), then run <code>gesto</code>.</p>
-<p><a href="https://github.com/paulp143/Gesto/blob/main/INSTALLING.md">Full Linux installation guide</a></p>
+<p>For Ubuntu 22.04+ and Zorin OS 17+ in an X11 session. Mouse only.</p>
+<ol>
+<li>Download <code>gesto_X.Y.Z_amd64.deb</code> from the <a href="https://github.com/paulp143/Gesto/releases/latest">latest release</a>.</li>
+<li>Install it: <code>sudo apt install ./gesto_X.Y.Z_amd64.deb</code></li>
+<li>Grant input permissions once: <code>sudo /usr/share/gesto/setup-permissions.sh</code></li>
+<li>Start <code>gesto</code> or open Gesto Einstellungen.</li>
+</ol>
+<p><a href="https://github.com/paulp143/Gesto/blob/main/INSTALLING.md">Detailed Linux installation guide</a></p>
 </section>
 <section id="first-launch">
 <h2>First launch</h2>
