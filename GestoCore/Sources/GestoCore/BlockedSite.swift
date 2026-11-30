@@ -69,19 +69,27 @@ public struct BlockedLinks: Sendable, Equatable {
     public static let none = BlockedLinks()
 
     private var pathsByHost: [String: Set<String>]
+    /// UTF-8 lengths of the paths in `pathsByHost`, per host. Derived from `pathsByHost`, so it never
+    /// changes equality. Lets the press check skip every prefix whose length no entry has, instead of
+    /// copying and hashing each one.
+    private var pathLengthsByHost: [String: Set<Int>]
 
     public init() {
         pathsByHost = [:]
+        pathLengthsByHost = [:]
     }
 
     /// Keeps only links; domains are ignored.
     public init(_ sites: some Sequence<BlockedSite>) {
         var grouped: [String: Set<String>] = [:]
+        var lengths: [String: Set<Int>] = [:]
         for site in sites {
             guard let path = site.path else { continue }
             grouped[site.host, default: []].insert(path)
+            lengths[site.host, default: []].insert(path.utf8.count)
         }
         pathsByHost = grouped
+        pathLengthsByHost = lengths
     }
 
     public var isEmpty: Bool { pathsByHost.isEmpty }
@@ -102,16 +110,26 @@ public struct BlockedLinks: Sendable, Equatable {
     /// `contains(host:path:)` for a host that is already normalized.
     func contains(normalizedHost: String, path: String) -> Bool {
         if path.utf8.count > Self.maximumPagePathLength { return false }
-        guard let entries = pathsByHost[normalizedHost] else { return false }
+        guard let entries = pathsByHost[normalizedHost],
+              let lengths = pathLengthsByHost[normalizedHost] else { return false }
         let normalizedPath = DisabledSites.normalize(path: path)
         if normalizedPath.isEmpty { return false }
         // Cost grows with the number of path segments of the page, not with the number of entries:
-        // the page path and each of its parents (cut at a "/") is looked up in the set.
-        var prefix = normalizedPath[...]
+        // the page path and each of its parents (cut at a "/") is looked up in the set. Only a prefix
+        // with the length of a stored path is copied and hashed; the others cannot match, so a long
+        // page path with many segments stays linear instead of quadratic. The normalized path is ASCII
+        // (normalize(path:) percent-encodes everything else), so every UTF-8 index is also a
+        // character boundary and the walk can use the cheaper UTF-8 view.
+        let bytes = normalizedPath.utf8
+        var end = bytes.endIndex
+        var length = bytes.count
         while true {
-            if entries.contains(String(prefix)) { return true }
-            guard let slash = prefix.lastIndex(of: "/"), slash != prefix.startIndex else { return false }
-            prefix = prefix[..<slash]
+            if lengths.contains(length), entries.contains(String(normalizedPath[..<end])) { return true }
+            guard let slash = bytes[..<end].lastIndex(of: UInt8(ascii: "/")), slash != bytes.startIndex else {
+                return false
+            }
+            length = bytes.distance(from: bytes.startIndex, to: slash)
+            end = slash
         }
     }
 }
