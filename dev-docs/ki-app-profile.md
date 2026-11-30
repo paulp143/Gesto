@@ -73,7 +73,7 @@ Aktionen wie „Text senden“, „Datei analysieren“ oder „Ergebnis öffnen
 
 ### Für alle
 
-- **macOS 14 oder neuer.** Gesto läuft nur auf macOS (Windows ist später optional, siehe `gesto_features.md`).
+- **macOS 14 oder neuer.** KI-App-Profile gibt es bisher nur für macOS (Windows ist später optional, siehe `gesto_features.md`).
 - **Accessibility-Berechtigung für Gesto:** Systemeinstellungen → Datenschutz & Sicherheit → Bedienungshilfen. Ohne sie liest Gesto keine Mausereignisse und sendet keine Tastendrücke an andere Apps. Gesto fragt beim ersten Start.
 - **Die KI-App ist installiert** und du kennst ihre Tastenkürzel.
 
