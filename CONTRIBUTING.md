@@ -1,6 +1,6 @@
 # Contributing to Gesto
 
-Thanks for your interest. Gesto is a small macOS menu-bar app, and it is meant to stay light.
+Thanks for your interest. Gesto is a small macOS menu-bar app, and it is meant to stay light. It is a personal project that is not optimized for other devices; issues and pull requests may not get a response.
 
 ## Before you start
 
