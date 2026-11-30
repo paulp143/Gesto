@@ -54,14 +54,15 @@ struct LinuxGestureInputSourceTests {
         try source.start()
         source.stop()
         let before = try openDescriptorCount()
-        for _ in 0..<20 {
+        for _ in 0..<100 {
             try source.start()
             source.stop()
         }
         let after = try openDescriptorCount()
         // Other suites run in parallel and open descriptors of their own, so the count may wobble by a
-        // few. A leak of even one descriptor per cycle (3 here: two pipe ends and the thread's) adds 20 or more.
-        #expect(after <= before + 5)
+        // few (7 seen in CI). That noise does not grow with the cycle count; a leak does: even one
+        // descriptor per cycle (3 here: two pipe ends and the thread's) adds 100 or more.
+        #expect(after <= before + 20)
     }
 
     @Test(.enabled(if: access("/dev/uinput", W_OK) != 0, "only meaningful where /dev/uinput is not writable"))
