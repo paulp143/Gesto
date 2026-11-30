@@ -164,10 +164,16 @@ final class GeneralPane {
             showSetupHint("Der Programmpfad konnte nicht bestimmt werden. Nutze den Befehl unten im Terminal.")
             return
         }
+        // pkexec runs the script as root, so only a script that root alone can change qualifies.
+        guard let trustedScript = Self.rootOwnedScript(script) else {
+            showSetupHint("Das Einrichtungsskript liegt in einem Ordner, den dein Konto ändern kann. Gesto startet es deshalb nicht mit Administratorrechten. Prüfe den Befehl unten und führe ihn im Terminal aus.")
+            return
+        }
         gesto_widget_set_sensitive(setupButton, 0)
         gesto_widget_set_visible(setupHint, 0)
         // pkexec runs this as root: the path comes from where this program is installed, not from GESTO_DATA_DIR.
-        let started = spawn(["pkexec", script]) { [unowned self] code in
+        // Absolute path, so a `pkexec` earlier in PATH is never the one that asks for the password.
+        let started = spawn(["/usr/bin/pkexec", trustedScript]) { [unowned self] code in
             gesto_widget_set_sensitive(setupButton, 1)
             switch code {
             case 0:
@@ -183,6 +189,24 @@ final class GeneralPane {
             gesto_widget_set_sensitive(setupButton, 1)
             showSetupHint("pkexec konnte nicht gestartet werden. Nutze den Befehl unten im Terminal.")
         }
+    }
+
+    /// The canonical path of `script` if `LinuxAccessSetup.isSafeToRunAsRoot` accepts it, else `nil`.
+    /// pkexec then gets this resolved path, the one that was checked.
+    private static func rootOwnedScript(_ script: String) -> String? {
+        guard let resolved = realpath(script, nil) else { return nil }
+        defer { free(resolved) }
+        let path = String(cString: resolved)
+        let safe = LinuxAccessSetup.isSafeToRunAsRoot(path: path) { candidate in
+            var info = stat()
+            guard lstat(candidate, &info) == 0 else { return nil }
+            return LinuxAccessSetup.PathStatus(
+                ownerID: info.st_uid,
+                mode: UInt32(info.st_mode),
+                isSymbolicLink: (info.st_mode & S_IFMT) == S_IFLNK
+            )
+        }
+        return safe ? path : nil
     }
 }
 #endif

@@ -107,6 +107,42 @@ public enum LinuxAccessSetup {
         return LinuxPaths.dataDirectory(environment: [:], executablePath: executablePath) + "/" + scriptName
     }
 
+    /// Owner, permission bits and link flag of one path, as `lstat` reports them.
+    public struct PathStatus: Equatable, Sendable {
+        public let ownerID: UInt32
+        public let mode: UInt32
+        public let isSymbolicLink: Bool
+
+        public init(ownerID: UInt32, mode: UInt32, isSymbolicLink: Bool) {
+            self.ownerID = ownerID
+            self.mode = mode
+            self.isSymbolicLink = isSymbolicLink
+        }
+    }
+
+    /// `true` if pkexec may run the script at `path` as root: `path` is absolute and canonical (no empty,
+    /// `.` or `..` components), and the file and every directory above it exist, are no symbolic links,
+    /// belong to root and are not writable by group or others. The .deb's `/usr/share/gesto` passes; a local
+    /// install under `~/.local` does not, so no program of the user can swap the script before the
+    /// password prompt. `status` returns `nil` for a path that cannot be read.
+    public static func isSafeToRunAsRoot(path: String, status: (String) -> PathStatus?) -> Bool {
+        guard path.hasPrefix("/") else { return false }
+        let components = path.split(separator: "/", omittingEmptySubsequences: false).dropFirst()
+        guard !components.isEmpty,
+              !components.contains(where: { $0.isEmpty || $0 == "." || $0 == ".." })
+        else { return false }
+        var paths = ["/"]
+        var current = ""
+        for component in components {
+            current += "/" + component
+            paths.append(current)
+        }
+        return paths.allSatisfy { candidate in
+            guard let info = status(candidate) else { return false }
+            return info.ownerID == 0 && !info.isSymbolicLink && info.mode & 0o022 == 0
+        }
+    }
+
     /// Exact rule text; must equal `setup-permissions.sh --print-rule` (a test compares both).
     /// `uaccess` gives the logged-in user an ACL; keyboards, touchpads and devices with keys are left out,
     /// so Gesto can never read what is typed.

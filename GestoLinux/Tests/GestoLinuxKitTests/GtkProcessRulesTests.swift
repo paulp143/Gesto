@@ -53,8 +53,9 @@ struct GtkProcessRulesTests {
         let tail = text[start.lowerBound...]
         let end = tail.range(of: "\n    }\n")?.upperBound ?? tail.endIndex
         let function = String(tail[..<end])
-        #expect(function.contains("pkexec"))
+        #expect(function.contains("\"/usr/bin/pkexec\""))
         #expect(function.contains("LinuxAccessSetup.scriptPath"))
+        #expect(function.contains("rootOwnedScript"))
         #expect(!function.contains("dataDirectory"))
     }
 

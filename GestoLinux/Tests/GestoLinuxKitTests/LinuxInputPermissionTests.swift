@@ -115,6 +115,61 @@ struct LinuxInputPermissionTests {
         )
     }
 
+    private static let rootDirectory = LinuxAccessSetup.PathStatus(ownerID: 0, mode: 0o040755, isSymbolicLink: false)
+    private static let rootScript = LinuxAccessSetup.PathStatus(ownerID: 0, mode: 0o100755, isSymbolicLink: false)
+
+    /// The .deb layout: root owns the script and every directory above it.
+    @Test func rootOwnedScriptIsSafeToRunAsRoot() {
+        var asked: [String] = []
+        let safe = LinuxAccessSetup.isSafeToRunAsRoot(path: "/usr/share/gesto/setup-permissions.sh") { path in
+            asked.append(path)
+            return path.hasSuffix(".sh") ? Self.rootScript : Self.rootDirectory
+        }
+        #expect(safe)
+        #expect(asked == ["/", "/usr", "/usr/share", "/usr/share/gesto", "/usr/share/gesto/setup-permissions.sh"])
+    }
+
+    /// A local install under the home folder: the user owns the directories and could swap the script.
+    @Test func userOwnedDirectoryIsNotSafeToRunAsRoot() {
+        let safe = LinuxAccessSetup.isSafeToRunAsRoot(path: "/home/u/.local/opt/gesto/share/gesto/setup-permissions.sh") { path in
+            path == "/" || path == "/home" ? Self.rootDirectory
+                : LinuxAccessSetup.PathStatus(ownerID: 1000, mode: 0o040755, isSymbolicLink: false)
+        }
+        #expect(!safe)
+    }
+
+    @Test(arguments: [
+        LinuxAccessSetup.PathStatus(ownerID: 0, mode: 0o100775, isSymbolicLink: false),  // group-writable
+        LinuxAccessSetup.PathStatus(ownerID: 0, mode: 0o100757, isSymbolicLink: false),  // world-writable
+        LinuxAccessSetup.PathStatus(ownerID: 0, mode: 0o120777, isSymbolicLink: true),   // symbolic link
+        LinuxAccessSetup.PathStatus(ownerID: 1000, mode: 0o100755, isSymbolicLink: false),  // owned by the user
+    ])
+    func unsafeScriptIsRejected(script: LinuxAccessSetup.PathStatus) {
+        let safe = LinuxAccessSetup.isSafeToRunAsRoot(path: "/usr/share/gesto/setup-permissions.sh") { path in
+            path.hasSuffix(".sh") ? script : Self.rootDirectory
+        }
+        #expect(!safe)
+    }
+
+    @Test func writableParentDirectoryIsRejected() {
+        let safe = LinuxAccessSetup.isSafeToRunAsRoot(path: "/usr/share/gesto/setup-permissions.sh") { path in
+            if path == "/usr/share/gesto" { return LinuxAccessSetup.PathStatus(ownerID: 0, mode: 0o041777, isSymbolicLink: false) }
+            return path.hasSuffix(".sh") ? Self.rootScript : Self.rootDirectory
+        }
+        #expect(!safe)
+    }
+
+    @Test(arguments: ["", "usr/share/gesto/setup-permissions.sh", "/", "/usr/share/../gesto/x.sh", "/usr/./share/x.sh", "/usr//share/x.sh", "/usr/share/"])
+    func nonCanonicalPathIsRejected(path: String) {
+        #expect(!LinuxAccessSetup.isSafeToRunAsRoot(path: path) { _ in Self.rootScript })
+    }
+
+    @Test func unreadablePathIsRejected() {
+        #expect(!LinuxAccessSetup.isSafeToRunAsRoot(path: "/usr/share/gesto/setup-permissions.sh") { path in
+            path == "/usr/share" ? nil : Self.rootDirectory
+        })
+    }
+
     @Test func scriptPathRequiresSafeAbsoluteExecutablePath() {
         #expect(
             LinuxAccessSetup.scriptPath(executablePath: "/usr/bin/gesto-settings")
