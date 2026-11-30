@@ -19,10 +19,10 @@ on run argv
             set background picture of viewOptions to file ".background:background.png"
             set position of item appName of container window to {180, 190}
             set position of item "Applications" of container window to {480, 190}
-            close
-            open
+            -- Do not close and reopen the window here: that dropped the icon size and the
+            -- background from .DS_Store. Finder writes the settings after the update and the pause.
             update without registering applications
-            delay 2
+            delay 5
             close
         end tell
     end tell
