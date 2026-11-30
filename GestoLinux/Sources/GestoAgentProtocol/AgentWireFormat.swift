@@ -1,0 +1,207 @@
+/// The line protocol between the daemon and the agent (issue #172): one message per line, fields
+/// separated by a tab, text fields escaped (`\` → `\\`, tab → `\t`, newline → `\n`) so a field never
+/// contains a separator. Pure and without imports: both processes share it.
+public enum AgentWireFormat {
+    /// Longest accepted line in bytes, without the newline. Longer lines are dropped.
+    public static let maximumLineBytes = 16_384
+
+    // MARK: Encoding
+
+    /// One line with a trailing newline.
+    public static func encode(_ message: DaemonToAgent) -> String {
+        switch message {
+        case .hudShow:
+            return line(["hud-show"])
+        case .hudUpdate(let arrows, let label):
+            return line(["hud-update", escaped(arrows), escaped(label)])
+        case .hudHide:
+            return line(["hud-hide"])
+        case .hudText(let text, let milliseconds):
+            return line(["hud-text", escaped(text), String(milliseconds)])
+        case .helpBar(let title, let rows, let seconds):
+            var fields = ["help-bar", escaped(title), String(seconds)]
+            for row in rows {
+                fields.append(escaped(row.arrows))
+                fields.append(escaped(row.label))
+            }
+            return line(fields)
+        case .helpBarHide:
+            return line(["help-bar-hide"])
+        case .tray(.running):
+            return line(["tray", "running"])
+        case .tray(.paused):
+            return line(["tray", "paused"])
+        case .tray(.attention(let text)):
+            return line(["tray", "attention", escaped(text)])
+        case .problem(let title, let body):
+            return line(["problem", escaped(title), escaped(body)])
+        }
+    }
+
+    /// One line with a trailing newline.
+    public static func encode(_ message: AgentToDaemon) -> String {
+        switch message {
+        case .ready(let hud): line(["ready", hud ? "1" : "0"])
+        case .openSettings: line(["open-settings"])
+        case .togglePause: line(["toggle-pause"])
+        case .quit: line(["quit"])
+        }
+    }
+
+    // MARK: Decoding
+
+    /// `line` without its newline. `nil` for an unknown kind, a wrong number of fields, a bad number
+    /// or a bad escape: a damaged line is dropped, never guessed.
+    public static func decodeDaemonMessage(_ line: Substring) -> DaemonToAgent? {
+        let fields = line.split(separator: "\t", omittingEmptySubsequences: false)
+        guard let kind = fields.first else { return nil }
+        let arguments = fields.dropFirst()
+        switch (kind, arguments.count) {
+        case ("hud-show", 0):
+            return .hudShow
+        case ("hud-update", 2):
+            guard let arrows = unescaped(arguments[arguments.startIndex]),
+                  let label = unescaped(arguments[arguments.startIndex + 1]) else { return nil }
+            return .hudUpdate(arrows: arrows, label: label)
+        case ("hud-hide", 0):
+            return .hudHide
+        case ("hud-text", 2):
+            guard let text = unescaped(arguments[arguments.startIndex]),
+                  let milliseconds = number(arguments[arguments.startIndex + 1]) else { return nil }
+            return .hudText(text, milliseconds: milliseconds)
+        case ("help-bar", 2...):
+            guard (arguments.count - 2).isMultiple(of: 2),
+                  let title = unescaped(arguments[arguments.startIndex]),
+                  let seconds = number(arguments[arguments.startIndex + 1]) else { return nil }
+            var rows: [HelpBarRow] = []
+            var index = arguments.startIndex + 2
+            while index < arguments.endIndex {
+                guard let arrows = unescaped(arguments[index]), let label = unescaped(arguments[index + 1]) else { return nil }
+                rows.append(HelpBarRow(arrows: arrows, label: label))
+                index += 2
+            }
+            return .helpBar(title: title, rows: rows, seconds: seconds)
+        case ("help-bar-hide", 0):
+            return .helpBarHide
+        case ("tray", 1):
+            switch arguments[arguments.startIndex] {
+            case "running": return .tray(.running)
+            case "paused": return .tray(.paused)
+            default: return nil
+            }
+        case ("tray", 2):
+            guard arguments[arguments.startIndex] == "attention",
+                  let text = unescaped(arguments[arguments.startIndex + 1]) else { return nil }
+            return .tray(.attention(text))
+        case ("problem", 2):
+            guard let title = unescaped(arguments[arguments.startIndex]),
+                  let body = unescaped(arguments[arguments.startIndex + 1]) else { return nil }
+            return .problem(title: title, body: body)
+        default:
+            return nil
+        }
+    }
+
+    /// `line` without its newline; same rules as `decodeDaemonMessage`.
+    public static func decodeAgentMessage(_ line: Substring) -> AgentToDaemon? {
+        let fields = line.split(separator: "\t", omittingEmptySubsequences: false)
+        guard let kind = fields.first else { return nil }
+        switch (kind, fields.count - 1) {
+        case ("ready", 1):
+            switch fields[1] {
+            case "1": return .ready(hud: true)
+            case "0": return .ready(hud: false)
+            default: return nil
+            }
+        case ("open-settings", 0): return .openSettings
+        case ("toggle-pause", 0): return .togglePause
+        case ("quit", 0): return .quit
+        default: return nil
+        }
+    }
+
+    // MARK: Helpers
+
+    private static func line(_ fields: [String]) -> String {
+        var result = fields[0]
+        for field in fields.dropFirst() {
+            result.append("\t")
+            result.append(field)
+        }
+        result.append("\n")
+        return result
+    }
+
+    /// Works on Unicode scalars: Swift treats "\r\n" as one Character, so a comparison with "\n" would let
+    /// that newline through and break the framing.
+    private static func escaped(_ text: String) -> String {
+        var result = String.UnicodeScalarView()
+        for scalar in text.unicodeScalars {
+            switch scalar {
+            case "\\": result.append(contentsOf: "\\\\".unicodeScalars)
+            case "\t": result.append(contentsOf: "\\t".unicodeScalars)
+            case "\n": result.append(contentsOf: "\\n".unicodeScalars)
+            default: result.append(scalar)
+            }
+        }
+        return String(result)
+    }
+
+    /// `nil` for an escape other than `\\`, `\t`, `\n` or a trailing backslash.
+    private static func unescaped(_ field: Substring) -> String? {
+        var result = String.UnicodeScalarView()
+        var iterator = field.unicodeScalars.makeIterator()
+        while let scalar = iterator.next() {
+            guard scalar == "\\" else {
+                result.append(scalar)
+                continue
+            }
+            switch iterator.next() {
+            case "\\": result.append("\\")
+            case "t": result.append("\t")
+            case "n": result.append("\n")
+            default: return nil
+            }
+        }
+        return String(result)
+    }
+
+    /// A non-negative decimal number; no sign, no spaces, no overflow.
+    private static func number(_ field: Substring) -> Int? {
+        guard !field.isEmpty, field.allSatisfy({ $0 >= "0" && $0 <= "9" }) else { return nil }
+        return Int(field)
+    }
+}
+
+/// Splits a byte stream into lines without their newline. Bytes of a partial line wait for the next
+/// `append`. A line longer than `AgentWireFormat.maximumLineBytes` is dropped up to its newline.
+public struct LineSplitter {
+    private var pending: [UInt8] = []
+    private var isDiscarding = false
+
+    public init() {
+        pending.reserveCapacity(256)
+    }
+
+    public mutating func append(_ bytes: UnsafeRawBufferPointer) -> [Substring] {
+        var lines: [Substring] = []
+        for byte in bytes {
+            if byte == 0x0A {
+                if isDiscarding {
+                    isDiscarding = false
+                } else {
+                    lines.append(Substring(String(decoding: pending, as: UTF8.self)))
+                }
+                pending.removeAll(keepingCapacity: true)
+            } else if !isDiscarding {
+                if pending.count >= AgentWireFormat.maximumLineBytes {
+                    isDiscarding = true
+                    pending.removeAll(keepingCapacity: true)
+                } else {
+                    pending.append(byte)
+                }
+            }
+        }
+        return lines
+    }
+}

@@ -1,0 +1,82 @@
+import Testing
+@testable import GestoLinuxKit
+
+@Suite("LinuxPaths and DesktopEntry")
+struct LinuxPathsTests {
+    @Test func configDirectoryPrefersXDGConfigHome() {
+        #expect(LinuxPaths.configDirectory(environment: ["XDG_CONFIG_HOME": "/cfg/", "HOME": "/home/u"]) == "/cfg/gesto")
+    }
+
+    @Test func homeFallback() {
+        let environment = ["HOME": "/home/u"]
+        #expect(LinuxPaths.configDirectory(environment: environment) == "/home/u/.config/gesto")
+        #expect(LinuxPaths.autostartFile(environment: environment) == "/home/u/.config/autostart/gesto.desktop")
+        #expect(LinuxPaths.userProfilesDirectory(environment: environment) == "/home/u/.config/gesto/profiles")
+    }
+
+    @Test func relativeXDGConfigIgnored() {
+        #expect(LinuxPaths.configDirectory(environment: ["XDG_CONFIG_HOME": "cfg", "HOME": "/home/u"]) == "/home/u/.config/gesto")
+        #expect(LinuxPaths.configDirectory(environment: ["HOME": "relative"]) == nil)
+        #expect(LinuxPaths.configDirectory(environment: [:]) == nil)
+    }
+
+    @Test func runtimeLockPrefersRuntimeDir() {
+        #expect(LinuxPaths.runtimeLockFile(environment: ["XDG_RUNTIME_DIR": "/run/user/1000", "HOME": "/h"]) == "/run/user/1000/gesto.lock")
+        #expect(LinuxPaths.runtimeLockFile(environment: ["HOME": "/h"]) == "/h/.config/gesto/gesto.lock")
+    }
+
+    @Test func dataDirectoryEnvWins() {
+        #expect(LinuxPaths.dataDirectory(environment: ["GESTO_DATA_DIR": "/data"], executablePath: "/opt/g/bin/gesto") == "/data")
+        #expect(LinuxPaths.dataDirectory(environment: [:], executablePath: "/opt/g/bin/gesto") == "/opt/g/bin/../share/gesto")
+    }
+
+    @Test func siblingSharesTheDirectory() {
+        #expect(LinuxPaths.sibling("gesto-agent", ofExecutable: "/opt/g/bin/gesto") == "/opt/g/bin/gesto-agent")
+    }
+
+    @Test func autostartEntryHasQuotedExec() throws {
+        let entry = try #require(DesktopEntry.autostart(executablePath: "/home/u/.local/opt/gesto/bin/gesto"))
+        #expect(entry.contains("Exec=\"/home/u/.local/opt/gesto/bin/gesto\"\n"))
+        #expect(entry.hasPrefix("[Desktop Entry]\n"))
+        #expect(entry.contains("X-GNOME-Autostart-enabled=true"))
+    }
+
+    @Test func desktopEntryEscapesQuotesDollarBackslash() {
+        #expect(DesktopEntry.execValue("/a\"b") == #""/a\\"b""#)
+        #expect(DesktopEntry.execValue("/a$b") == #""/a\\$b""#)
+        #expect(DesktopEntry.execValue(#"/a\b"#) == #""/a\\\\b""#)
+        #expect(DesktopEntry.execValue("/a b") == "\"/a b\"")
+    }
+
+    @Test func percentDoubled() {
+        #expect(DesktopEntry.execValue("/a%b") == "\"/a%%b\"")
+    }
+
+    @Test func pathWithNewlineRejected() {
+        #expect(DesktopEntry.autostart(executablePath: "/a\nExec=evil") == nil)
+        #expect(DesktopEntry.autostart(executablePath: "relative/gesto") == nil)
+    }
+
+    @Test func isGestoAutostartRoundTrip() throws {
+        let path = "/home/u/bin/gesto"
+        let entry = try #require(DesktopEntry.autostart(executablePath: path))
+        #expect(DesktopEntry.isGestoAutostart(entry, executablePath: path))
+        #expect(!DesktopEntry.isGestoAutostart(entry, executablePath: "/other/gesto"))
+        #expect(!DesktopEntry.isGestoAutostart("[Desktop Entry]\nExec=/home/u/bin/gesto\n", executablePath: path))
+    }
+
+    @Test func settingsLauncherHasWMClass() throws {
+        let entry = try #require(DesktopEntry.settingsLauncher(executablePath: "/x/gesto-settings"))
+        #expect(entry.contains("StartupWMClass=gesto-settings"))
+        #expect(entry.contains("Name=Gesto Einstellungen"))
+    }
+
+    @Test func versionFileAndResolvedVersion() {
+        #expect(LinuxPaths.versionFile(executablePath: "/usr/bin/gesto-settings") == "/usr/bin/../share/gesto/version")
+        #expect(LinuxPaths.versionFile(executablePath: "gesto-settings") == nil)
+        #expect(LinuxPaths.resolvedVersion(fileText: "1.2.3\n", fallback: "0.1.0") == "1.2.3")
+        #expect(LinuxPaths.resolvedVersion(fileText: "  0.4.0  ", fallback: "0.1.0") == "0.4.0")
+        #expect(LinuxPaths.resolvedVersion(fileText: "not-a-version", fallback: "0.1.0") == "0.1.0")
+        #expect(LinuxPaths.resolvedVersion(fileText: nil, fallback: "0.1.0") == "0.1.0")
+    }
+}

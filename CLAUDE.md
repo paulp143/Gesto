@@ -1,6 +1,6 @@
 # CLAUDE.md – Gesto
 
-Systemweite Mausgesten-App für macOS. Eine Geste mit der Maus zeichnen, in jeder App eine Aktion auslösen, ohne Tastatur.
+Systemweite Mausgesten-App für macOS und Linux (X11). Eine Geste mit der Maus zeichnen, in jeder App eine Aktion auslösen, ohne Tastatur.
 
 **Status:** Frühe Entwicklung. Die App ist noch nicht nutzbar. Der erste Meilenstein ist die Gestenerkennung im Kern.
 
@@ -18,16 +18,18 @@ GestoCore/     Swift-Package: Gestenerkennung, Profile, Aktionsmodell (plattform
 GestoMac/      macOS-App: Event-Tap, Tastenkürzel, Berechtigungen, Oberfläche
   project.yml  XcodeGen-Spezifikation (Quelle der Wahrheit für das Xcode-Projekt)
   Gesto.xcodeproj/  generiert aus project.yml
+GestoLinux/    Linux-Schicht (X11, amd64): Daemon (evdev/uinput), Profile, GTK-4-Agent und Einstellungen
+  Desktop/     Separates Swift-Package für GTK-4-Prozesse (gesto-agent, gesto-settings)
 .vscode/       Tasks für Build und Tests
 gesto_features.md  Produktumfang, Gesten-Liste, Reihenfolge
 ```
 
-`Profiles/` enthält App-Profile als JSON (werden ins App-Bundle kopiert). Testfixtures (aufgezeichnete Mausbahnen, Profil-Dateien) liegen in `GestoCore/Tests/`.
+`Profiles/` enthält die macOS-App-Profile als JSON (werden ins App-Bundle kopiert); Linux-Profile liegen in `GestoLinux/Resources/profiles/` (Zuordnung über `WM_CLASS`). Testfixtures (aufgezeichnete Mausbahnen, Profil-Dateien) liegen in `GestoCore/Tests/`.
 
 ## Architekturregeln
 
 - **`GestoCore` darf keine Apple-UI-Frameworks importieren** (kein AppKit, kein SwiftUI, kein UIKit). Der Kern muss mit `swift test` auf der Kommandozeile laufen.
-- **Plattformschnittstellen hinter Protokollen** (Event-Quelle, Aktionsausführung, Berechtigungen). Die macOS-Schicht implementiert sie. Eine spätere Windows-Version tauscht nur diese Schicht aus.
+- **Plattformschnittstellen hinter Protokollen** (Event-Quelle, Aktionsausführung, Berechtigungen). `GestoMac` (macOS) und `GestoLinux` (Linux X11) implementieren sie. Eine spätere Windows-Version tauscht nur diese Schicht aus.
 - **Profile sind reine Daten.** Eine JSON-Datei pro App mit Bundle-ID und Zuordnung Geste → Aktion. Neue Apps brauchen keine Code-Änderung.
 - **Aktionen bevorzugt über Tastenkürzel** an die aktive App senden. Eigener Code nur, wenn ein Kürzel nicht reicht.
 - **Gestenerkennung ist mit aufgezeichneten Mausbahnen testbar.** Neue Erkennungslogik bekommt Tests mit solchen Fixtures.
@@ -68,6 +70,12 @@ xcodebuild -project Gesto.xcodeproj -scheme Gesto -configuration Debug -destinat
 ```
 
 Signierung und Debugging laufen über Xcode. Die Build- und Test-Befehle oben sind auch als VS-Code-Tasks hinterlegt.
+
+Linux (Build und Tests im Ubuntu-22.04-Container mit GTK 4.6 und xcb):
+
+```bash
+scripts/ci/test-linux.sh
+```
 
 ## Verifikation
 

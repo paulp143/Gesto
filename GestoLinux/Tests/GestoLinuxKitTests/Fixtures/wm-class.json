@@ -1,0 +1,42 @@
+[
+  {
+    "name": "recorded on Zorin OS: VS Code Flatpak",
+    "base64": "Y29tLm1pY3Jvc29mdC52c2NvZGUAY29tLm1pY3Jvc29mdC5WU0NvZGUA",
+    "expected": "com.microsoft.VSCode"
+  },
+  {
+    "name": "recorded on Zorin OS: Brave",
+    "base64": "YnJhdmUtYnJvd3NlcgBCcmF2ZS1icm93c2VyAA==",
+    "expected": "Brave-browser"
+  },
+  {
+    "name": "hand-made: firefox",
+    "base64": "TmF2aWdhdG9yAGZpcmVmb3gA",
+    "expected": "firefox"
+  },
+  {
+    "name": "hand-made: nautilus",
+    "base64": "b3JnLmdub21lLk5hdXRpbHVzAG9yZy5nbm9tZS5OYXV0aWx1cwA=",
+    "expected": "org.gnome.Nautilus"
+  },
+  {
+    "name": "hand-made: vscode",
+    "base64": "Y29kZQBDb2RlAA==",
+    "expected": "Code"
+  },
+  {
+    "name": "hand-made: instance only",
+    "base64": "eHRlcm0A",
+    "expected": "xterm"
+  },
+  {
+    "name": "hand-made: empty",
+    "base64": "",
+    "expected": null
+  },
+  {
+    "name": "hand-made: invalid utf-8",
+    "base64": "//4A",
+    "expected": null
+  }
+]

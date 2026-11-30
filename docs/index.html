@@ -7,8 +7,8 @@
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#05070d">
-<title>Gesto – mouse gestures for macOS</title>
-<meta name="description" content="Draw a gesture with the mouse and trigger an action in any Mac app. Free, open source, no data collection.">
+<title>Gesto – mouse gestures for macOS and Linux</title>
+<meta name="description" content="Draw a gesture with the mouse and trigger an action in any app on macOS and Linux (X11). Free, open source, no data collection.">
 <link rel="stylesheet" href="style.css">
 <script src="site.js" defer></script>
 </head>
@@ -31,11 +31,12 @@
 <section class="hero">
 <canvas id="hero-canvas" aria-hidden="true"></canvas>
 <div class="hero-copy">
-<p class="eyebrow">Mouse gestures for macOS</p>
+<img class="hero-logo" src="images/gesto-logo-256.png" width="72" height="72" alt="Gesto logo">
+<p class="eyebrow">Mouse gestures for macOS and Linux</p>
 <h1>Draw a line.<br><span class="glow">Get things done.</span></h1>
 <p class="lead">Hold the right mouse button, draw a short gesture, and Gesto triggers the action in the app you are using. Small, fast and private.</p>
-<p class="actions"><a class="btn btn-primary" href="https://github.com/paulp143/Gesto/releases">Download for Mac (not yet available)</a><a class="btn btn-ghost" href="#gestures">See the gestures</a></p>
-<p class="meta">Free and open source · target: macOS 14 or later, Apple silicon and Intel · tested only on macOS 27.2.1</p>
+<p class="actions"><a class="btn btn-primary" href="https://github.com/paulp143/Gesto/releases">Download (not yet available)</a><a class="btn btn-ghost" href="#gestures">See the gestures</a></p>
+<p class="meta">Free and open source · target: macOS 14 or later, Apple silicon and Intel · Linux X11 (amd64) · tested only on macOS 27.2.1 and Zorin OS 17 (X11)</p>
 </div>
 </section>
 <section id="about" class="block">
@@ -44,7 +45,7 @@
 <ul class="cards">
 <li><h3>Works in every app</h3><p>Global gestures work everywhere. Profiles for VS Code, Finder and Brave add shortcuts for those apps.</p></li>
 <li><h3>Yours to change</h3><p>Change every gesture in the settings and bind your own keyboard shortcuts.</p></li>
-<li><h3>Light and private</h3><p>A small menu-bar app that uses very little memory and processor time. It collects no data. The only network access is an optional update check, off by default.</p></li>
+<li><h3>Light and private</h3><p>A small background app that uses very little memory and processor time. It collects no data. The only network access is an optional update check, off by default.</p></li>
 </ul>
 </section>
 <section id="gestures" class="block">
@@ -77,8 +78,18 @@
 <h2>Download</h2>
 <p><span class="emphasis">Planned, not yet available:</span> there is no release and no Homebrew tap yet. The steps below describe how installation is meant to work once the first release is published.</p>
 <p><a class="btn btn-primary" href="https://github.com/paulp143/Gesto/releases">Releases (none yet)</a></p>
+<h3>macOS</h3>
 <p>Not notarized: see <a href="#first-launch">First launch</a> below.</p>
 <p>Planned Homebrew command: <code>brew install --cask paulp143/gesto/gesto</code>. The first-launch steps below still apply.</p>
+<h3>Linux (X11, amd64)</h3>
+<p>For Ubuntu 22.04+ and Zorin OS 17+ in an X11 session. Mouse only.</p>
+<ol>
+<li>Download <code>gesto_X.Y.Z_amd64.deb</code> from the <a href="https://github.com/paulp143/Gesto/releases/latest">latest release</a>.</li>
+<li>Install it: <code>sudo apt install ./gesto_X.Y.Z_amd64.deb</code></li>
+<li>Grant input permissions once: <code>sudo /usr/share/gesto/setup-permissions.sh</code></li>
+<li>Start <code>gesto</code> or open Gesto Einstellungen.</li>
+</ol>
+<p><a href="https://github.com/paulp143/Gesto/blob/main/INSTALLING.md">Detailed Linux installation guide</a></p>
 </section>
 <section id="first-launch">
 <h2>First launch</h2>
@@ -115,7 +126,7 @@
 </section>
 <section id="privacy" class="block">
 <h2>Privacy</h2>
-<p>Gesto does not collect or transmit any data, and it has no telemetry. Gesture data stays on your Mac. The only network access is an optional update check, off by default. When you turn it on, Gesto sends one HTTPS request to api.github.com at launch and when you click &quot;Check now&quot;. GitHub sees your IP address; no identifiers are sent and nothing is downloaded automatically.</p>
+<p>Gesto does not collect or transmit any data, and it has no telemetry. Gesture data stays on your device. The only network access is an optional update check, off by default. When you turn it on, Gesto sends one HTTPS request to api.github.com at launch and when you click &quot;Check now&quot;. GitHub sees your IP address; no identifiers are sent and nothing is downloaded automatically.</p>
 <p>This website sets no cookies, stores nothing in your browser and loads nothing from other sites. One small script of its own draws the animated background and runs the gesture try-out; it stores and sends nothing. GitHub Pages may log visits, and links to GitHub leave this site.</p>
 </section>
 <section id="license" class="block">

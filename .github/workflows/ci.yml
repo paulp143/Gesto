@@ -38,6 +38,7 @@ jobs:
 
   core-linux:
     # Proves GestoCore builds and tests without Apple frameworks (issue #1 acceptance criterion).
+    # Warnings fail the build so Linux-only warnings surface in pull requests (issue #166).
     name: GestoCore (Linux)
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -48,11 +49,50 @@ jobs:
 
       - name: Build
         working-directory: GestoCore
-        run: swift build
+        run: swift build -Xswiftc -warnings-as-errors
 
       - name: Test
         working-directory: GestoCore
-        run: swift test
+        run: swift test -Xswiftc -warnings-as-errors
+
+  linux:
+    # GestoLinux (issue #165): pure logic and Linux glue, built and tested without warnings.
+    # GTK 4 and xcb are system libraries of the Linux desktop layer (issue #172). Linux runners only, no macOS minutes.
+    # jammy (Ubuntu 22.04, GTK 4.6) matches Zorin OS 17, the oldest supported desktop.
+    name: GestoLinux (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container:
+      image: swift:6.0-jammy
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install GTK 4 and xcb
+        run: apt-get update && apt-get install -y --no-install-recommends libgtk-4-dev libxcb1-dev pkg-config
+
+      - name: Build
+        working-directory: GestoLinux
+        run: swift build -Xswiftc -warnings-as-errors
+
+      - name: Test
+        working-directory: GestoLinux
+        run: swift test -Xswiftc -warnings-as-errors
+
+      - name: Smoke-test the daemon
+        # Starts gesto without input rights: it must report the missing permission, refuse a second
+        # instance and end cleanly (issue #172).
+        run: scripts/ci/smoke-daemon.sh GestoLinux/.build/debug/gesto
+
+      - name: Build desktop package
+        # GTK processes (issue #172); a separate package so macOS builds of GestoLinux need no pkg-config.
+        working-directory: GestoLinux/Desktop
+        run: swift build -Xswiftc -warnings-as-errors
+
+      - name: Run Linux packaging script tests
+        run: |
+          bash scripts/tests/test-build-linux.sh
+          bash scripts/tests/test-make-deb.sh
+          bash scripts/tests/test-publish-draft.sh
 
   app-macos:
     # macos-15 runs the tests on an OS without Liquid Glass (issues #38, #39): the fallback paths

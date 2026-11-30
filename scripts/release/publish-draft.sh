@@ -1,21 +1,62 @@
 #!/bin/bash
-# Creates the GitHub release for a tag as a draft with the disk image and its checksum (issue #130).
-# Usage: publish-draft.sh --tag vX.Y.Z --dir DIR
-# DIR must contain Gesto-X.Y.Z.dmg and Gesto-X.Y.Z.dmg.sha256. Environment: GH_TOKEN, GH_REPO.
-# The release stays a draft until the maintainer publishes it.
+# Creates the GitHub release for a tag as a draft with the disk image, optional/required Linux .deb,
+# and their checksums (issues #130, #173).
+# Usage: publish-draft.sh --tag vX.Y.Z --dir DIR [--require-deb]
+# DIR must contain Gesto-X.Y.Z.dmg and Gesto-X.Y.Z.dmg.sha256 (plus gesto_X.Y.Z_amd64.deb and its
+# .sha256 when present or when --require-deb is passed). Environment: GH_TOKEN, GH_REPO.
 set -euo pipefail
 
 usage() {
-    echo "usage: publish-draft.sh --tag vX.Y.Z --dir DIR" >&2
+    echo "usage: publish-draft.sh --tag vX.Y.Z --dir DIR [--require-deb]" >&2
     exit 2
+}
+
+compute_sha256() {
+    local file_path=$1 out
+    if command -v shasum >/dev/null 2>&1; then
+        out=$(shasum -a 256 -- "$file_path")
+    elif command -v sha256sum >/dev/null 2>&1; then
+        out=$(sha256sum -- "$file_path")
+    else
+        echo "error: neither shasum nor sha256sum is available" >&2
+        return 1
+    fi
+    printf '%s\n' "${out%% *}"
+}
+
+verify_and_read_checksum() {
+    local dir_path=$1 file_name=$2 actual expected
+    local target="$dir_path/$file_name"
+    local sum_file="$target.sha256"
+    if [ ! -f "$target" ] || [ -L "$target" ]; then
+        echo "error: $target not found (or is a symlink)" >&2
+        return 1
+    fi
+    if [ ! -f "$sum_file" ] || [ -L "$sum_file" ]; then
+        echo "error: $sum_file not found (or is a symlink)" >&2
+        return 1
+    fi
+    actual=$(compute_sha256 "$target") || return 1
+    [[ "$actual" =~ ^[0-9a-f]{64}$ ]] || {
+        echo "error: invalid SHA-256 digest computed for $file_name" >&2
+        return 1
+    }
+    expected=$(cat -- "$sum_file") || return 1
+    if [ "$expected" != "$actual  $file_name" ]; then
+        echo "error: the checksum in $sum_file does not match $file_name" >&2
+        return 1
+    fi
+    printf '%s\n' "$actual"
 }
 
 tag=""
 dir=""
+require_deb=0
 while [ $# -gt 0 ]; do
     case "$1" in
         --tag) [ $# -ge 2 ] || usage; tag=$2; shift 2 ;;
         --dir) [ $# -ge 2 ] || usage; dir=$2; shift 2 ;;
+        --require-deb) require_deb=1; shift ;;
         *) usage ;;
     esac
 done
@@ -25,15 +66,33 @@ tag_re='^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
 [[ "$tag" =~ $tag_re ]] || { echo "error: tag '$tag' is not vX.Y.Z" >&2; exit 2; }
 version=${tag#v}
 
-dmg="$dir/Gesto-$version.dmg"
+dmg_name="Gesto-$version.dmg"
+dmg="$dir/$dmg_name"
 sum="$dmg.sha256"
-for file in "$dmg" "$sum"; do
-    [ -f "$file" ] || { echo "error: $file not found" >&2; exit 1; }
+hash=$(verify_and_read_checksum "$dir" "$dmg_name") || exit 1
+
+assets=("$dmg" "$sum")
+deb_notes=""
+header="Gesto $version for macOS 14 or later, universal (Apple silicon and Intel)."
+
+deb_name="gesto_${version}_amd64.deb"
+deb="$dir/$deb_name"
+deb_sum="$deb.sha256"
+
+for candidate in "$dir/gesto_${version}_"*.deb; do
+    [ -e "$candidate" ] || [ -L "$candidate" ] || continue
+    if [ "$(basename -- "$candidate")" != "$deb_name" ]; then
+        echo "error: unexpected Linux package file: $candidate" >&2
+        exit 1
+    fi
 done
-(cd "$dir" && shasum -a 256 -c "Gesto-$version.dmg.sha256" >/dev/null) || {
-    echo "error: the checksum does not match Gesto-$version.dmg" >&2
-    exit 1
-}
+
+if [ -e "$deb" ] || [ -L "$deb" ] || [ -e "$deb_sum" ] || [ -L "$deb_sum" ] || [ "$require_deb" -eq 1 ]; then
+    deb_hash=$(verify_and_read_checksum "$dir" "$deb_name") || exit 1
+    assets+=("$deb" "$deb_sum")
+    header="Gesto $version for macOS 14+ (universal: Apple silicon and Intel) and Linux (X11, amd64)."
+    deb_notes=$'\n'"SHA-256 of \`$deb_name\` (Linux X11, amd64): \`$deb_hash\`"
+fi
 
 [ -n "${GH_REPO:-}" ] || { echo "error: GH_REPO must be set (owner/name)" >&2; exit 3; }
 
@@ -49,17 +108,16 @@ if printf '%s\n' "$existing" | grep -F -x -q -- "$tag"; then
     exit 1
 fi
 
-hash=$(cut -d' ' -f1 "$sum")
 notes=$(mktemp)
 trap 'rm -f "$notes"' EXIT
 cat > "$notes" <<EOF
-Gesto $version for macOS 14 or later, universal (Apple silicon and Intel).
+$header
 
-**Not notarized.** Gesto is signed with the project's own certificate, not with an Apple Developer ID.
+**macOS (not notarized):** Gesto is signed with the project's own certificate, not with an Apple Developer ID.
 macOS blocks the first launch; see [First launch](https://github.com/$GH_REPO#first-launch).
 
-SHA-256 of \`Gesto-$version.dmg\`: \`$hash\`
+SHA-256 of \`$dmg_name\`: \`$hash\`$deb_notes
 EOF
 
-gh release create "$tag" "$dmg" "$sum" --draft --verify-tag --title "Gesto $version" \
+gh release create "$tag" "${assets[@]}" --draft --verify-tag --title "Gesto $version" \
     --notes-file "$notes" --generate-notes

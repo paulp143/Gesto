@@ -1,0 +1,390 @@
+#if os(Linux)
+import Foundation
+import Glibc
+import GestoAgentProtocol
+import GestoCore
+import GestoLinuxKit
+
+/// Composition root of the `gesto` daemon (issues #167–#172): wires the evdev source, the dispatcher,
+/// the virtual keyboard and the permission handling, then runs until SIGINT or SIGTERM.
+///
+/// Unlike the spike it does not exit without rights: it reports the problem and waits, event-driven,
+/// until the rights appear. The virtual keyboard exists only while gestures run.
+@MainActor
+public final class DaemonApp {
+    private let options: DaemonOptions
+    private let log: @Sendable (String) -> Void = { message in
+        FileHandle.standardError.write(Data((message + "\n").utf8))
+    }
+    private var signalSources: [any DispatchSourceSignal] = []
+    /// Held open for the whole run; the kernel drops the lock when the process ends.
+    private var lockDescriptor: Int32 = -1
+    private var keyboard: UInputKeyboard?
+    private var reporter: ProblemReporter?
+    private var controller: GestureInputController?
+    private var dispatcher: GestureActionDispatcher?
+    private var switcher: ProfileSwitcher?
+    private var sync: SettingsSync?
+    private var permissionObserver: LinuxPermissionObserver?
+    private var performer: LinuxShortcutActionPerformer?
+    /// Path of the running executable; the profiles and the sibling programs are found relative to it.
+    private var executable = ""
+    private var session = LinuxSession.unknown
+    /// The GTK agent: tray, notifications, HUD and help bar (issue #172). `nil` without one.
+    private var agent: AgentConnection?
+    private var launcher: ProcessLauncher?
+    private var hud: StrokeHudPresenter?
+    private var helpBar: HelpBarPresenter?
+    /// X11 only; follows the active window and the XKB layout (issues #169, #170).
+    private var x11Observer: X11DesktopObserver?
+    private var activeApp: (any ActiveAppSource)?
+    private var currentLayout: LinuxKeyboardLayout?
+    /// Every loaded profile (the user's folder and the bundled one), switchable in the settings (issue #74).
+    private var profileBases: [BundledProfileBase] = []
+
+    public init(options: DaemonOptions) {
+        self.options = options
+    }
+
+    /// Never returns: ends with `exit` or when the dead-man timer kills the process.
+    public func run() -> Never {
+        if options.timeoutSeconds > 0 {
+            // SIGALRM's default action ends the process; the kernel then releases every grab and
+            // destroys the virtual devices, so a hung daemon can never leave the mouse dead. A process
+            // stopped by SIGSTOP (which cannot be ignored) only dies once it is continued; Ctrl+Z is
+            // handled below, and `kill -9` from SSH always works.
+            _ = alarm(options.timeoutSeconds)
+            log("dead-man timer: \(options.timeoutSeconds) s")
+        }
+        acquireSingleInstanceLock()
+
+        let log = self.log
+        executable = Self.executablePath()
+        session = LinuxSession(environment: ProcessInfo.processInfo.environment)
+        launcher = ProcessLauncher(log: log)
+        // A problem goes to the log and, if an agent runs, to a desktop notification and the tray.
+        let reporter = ProblemReporter { [unowned self] problem in
+            let body = problem.body(executablePath: self.executable)
+            log("problem: \(problem.title). \(body)")
+            self.agent?.send(.problem(title: problem.title, body: body))
+            self.sendTrayState()
+        }
+        self.reporter = reporter
+
+        let performer = LinuxShortcutActionPerformer(
+            send: { [unowned self] stroke in self.keyboard?.send(stroke) ?? false },
+            openGestoSettings: { [unowned self] in self.launchSettings() },
+            onSendFailure: { reporter.report(.keyboardWriteFailed) },
+            log: { log($0) }
+        )
+        self.performer = performer
+        let dispatcher = GestureActionDispatcher(resolver: ActionResolver(map: LinuxActionMap.defaults), performer: performer)
+        self.dispatcher = dispatcher
+        let hud = StrokeHudPresenter(
+            send: { [unowned self] in self.agent?.send($0) },
+            label: { LinuxActionPresentation.feedbackLabel(for: dispatcher.preview($0)) }
+        )
+        let helpBar = HelpBarPresenter(send: { [unowned self] in self.agent?.send($0) })
+        hud.helpBar = helpBar
+        self.hud = hud
+        self.helpBar = helpBar
+        let source = LinuxGestureInputSource(
+            configuration: RecognizerConfiguration(minimumSegmentLength: options.segmentLength),
+            grabsDevices: options.grabsDevices,
+            // Progress costs one hop to the main actor per new direction; only worth it if an agent draws it.
+            reportsProgress: session.supportsOverlay && options.startsAgent,
+            log: log,
+            onStrokeProgress: { hud.handle($0) },
+            onStrokeEnd: { end in
+                hud.strokeEnded(end)
+                switch end {
+                case .gesture(let gesture):
+                    // Gestures and resolutions only; coordinates never reach the log.
+                    log("\(gesture) -> \(dispatcher.dispatch(gesture))")
+                case .withoutGesture:
+                    dispatcher.cancelPendingConfirmation()
+                }
+            }
+        )
+        source.onReaderStopped = { reporter.report(.readerStopped) }
+
+        let permissionObserver = LinuxPermissionObserver(log: log)
+        self.permissionObserver = permissionObserver
+        let permission = LinuxInputPermission(
+            probe: .system,
+            observe: { permissionObserver.observe($0) },
+            stopObserving: { permissionObserver.stop() },
+            showAdvice: { reporter.report(.inputAccessMissing($0)) },
+            openSettings: { [unowned self] in self.launchSettings() }
+        )
+        let controller = GestureInputController(source: source, permission: permission)
+        controller.onStatusChange = { [unowned self] status in
+            log("status: \(status)")
+            if status == .running {
+                reporter.resolveInputAccess()
+                self.openKeyboard()
+            } else {
+                self.closeKeyboard()
+            }
+            self.sendTrayState()
+        }
+        self.controller = controller
+
+        startSettingsAndProfiles(dispatcher: dispatcher)
+        startActiveApp()
+        startAgent()
+
+        log("Release all mouse buttons. Press Ctrl+C to stop.")
+        controller.activate()
+        installSignalHandlers()
+        dispatchMain()
+    }
+
+    // MARK: Lifecycle
+
+    /// One daemon per user session: a second start exits quietly.
+    private func acquireSingleInstanceLock() {
+        guard let path = LinuxPaths.runtimeLockFile(environment: ProcessInfo.processInfo.environment) else {
+            log("neither XDG_RUNTIME_DIR nor HOME is an absolute path; cannot run")
+            exit(1)
+        }
+        let directory = (path as NSString).deletingLastPathComponent
+        // With XDG_RUNTIME_DIR unset the lock lives in ~/.config/gesto, which a fresh account lacks.
+        guard LinuxSettingsFile.ensureDirectory(directory) else {
+            log("cannot create \(directory)")
+            exit(1)
+        }
+        let descriptor = open(path, O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
+        guard descriptor >= 0 else {
+            log("cannot open \(path)")
+            exit(1)
+        }
+        guard flock(descriptor, LOCK_EX | LOCK_NB) == 0 else {
+            log("Gesto is already running.")
+            exit(0)
+        }
+        lockDescriptor = descriptor
+    }
+
+    // MARK: Settings and profiles
+
+    /// Loads the profiles once, starts following the settings file and applies the current settings.
+    /// Mirrors the macOS start (`AppDelegate.startProfiles`): the user's global bindings are what every
+    /// profile is overlaid on, and the profile of the frontmost app replaces the dispatcher's bindings.
+    private func startSettingsAndProfiles(dispatcher: GestureActionDispatcher) {
+        let environment = ProcessInfo.processInfo.environment
+        guard let configDirectory = LinuxPaths.configDirectory(environment: environment),
+              let userProfiles = LinuxPaths.userProfilesDirectory(environment: environment) else {
+            log("neither XDG_CONFIG_HOME nor HOME is an absolute path; cannot run")
+            exit(1)
+        }
+        let log = self.log
+        let sync = SettingsSync(file: LinuxSettingsFile(directory: configDirectory), log: log) { [unowned self] settings in
+            self.apply(settings)
+        }
+        self.sync = sync
+
+        let dataDirectory = LinuxPaths.dataDirectory(environment: environment, executablePath: executable)
+        // The user's folder first: `ProfileCatalog.load` keeps the first profile per identifier.
+        let storage = DirectoryProfileStorage(directories: [userProfiles, dataDirectory + "/profiles"])
+        let result = ProfileCatalog.load(storage.loadProfileFiles(), global: LinuxActionMap.defaults)
+        for error in result.errors { log("profile: \(error.description)") }
+        log("Loaded \(result.catalog.profiles.count) profiles")
+        profileBases = result.catalog.profiles.map(BundledProfileBase.init)
+
+        let settings = sync.settings
+        let switcher = ProfileSwitcher(catalog: catalog(for: settings), dispatcher: dispatcher)
+        switcher.activate(bundleIdentifier: nil)
+        self.switcher = switcher
+        apply(settings)
+        sync.start()
+    }
+
+    // MARK: Agent and settings window
+
+    /// Starts the GTK agent next to this executable. Without it (not installed, `--no-agent`) the daemon
+    /// runs on: problems then only reach the log.
+    private func startAgent() {
+        guard options.startsAgent else { return }
+        let agent = AgentConnection(
+            executablePath: LinuxPaths.sibling("gesto-agent", ofExecutable: executable),
+            enablesHUD: session.supportsOverlay,
+            log: log,
+            onMessage: { [unowned self] in self.handleAgent($0) }
+        )
+        guard agent.start() else {
+            log("the agent is not available; there is no tray, HUD or notification")
+            return
+        }
+        self.agent = agent
+    }
+
+    private func handleAgent(_ message: AgentToDaemon) {
+        switch message {
+        case .ready(let canDrawOverlay):
+            // Sent again by a restarted agent, so everything it needs to know is repeated.
+            hud?.isEnabled = canDrawOverlay
+            helpBar?.isEnabled = canDrawOverlay
+            sendTrayState()
+            for problem in reporter?.active ?? [] {
+                agent?.send(.problem(title: problem.title, body: problem.body(executablePath: executable)))
+            }
+        case .openSettings:
+            launchSettings()
+        case .togglePause:
+            sync?.update { $0.gesturesEnabled.toggle() }
+        case .quit:
+            shutdown()
+        }
+    }
+
+    /// Paused wins: while the user has paused gestures no problem matters (nothing runs), and the menu must
+    /// offer to resume. Otherwise a problem asks for attention, else the icon shows that gestures run.
+    private func sendTrayState() {
+        guard let agent else { return }
+        if controller?.status == .paused {
+            agent.send(.tray(.paused))
+        } else if let problem = reporter?.active.first {
+            agent.send(.tray(.attention(problem.title)))
+        } else {
+            agent.send(.tray(.running))
+        }
+    }
+
+    private func launchSettings() {
+        launcher?.launchDetached(LinuxPaths.sibling("gesto-settings", ofExecutable: executable), arguments: [])
+    }
+
+    // MARK: Active app and layout
+
+    /// Follows the active window under X11, so the profile of that app applies. Everywhere else the
+    /// global bindings apply for good. Also resolves the keyboard layout for the shortcuts.
+    private func startActiveApp() {
+        log("session: \(session)")
+        if options.printsActiveApp, !session.supportsActiveApp {
+            log("--print-active-app needs an X11 session")
+        }
+        activeApp = NoActiveAppSource()
+        if session.supportsActiveApp {
+            let observer = X11DesktopObserver(log: log)
+            observer.dumpsWMClass = options.printsActiveApp
+            observer.onKeyboardLayoutChange = { [unowned self] _ in self.updateKeyboardLayout() }
+            // The X session is over (logout or a crashed server): the agent and the windows are gone, and a
+            // daemon left running would make the next login's autostart report "already running".
+            observer.onConnectionLost = { [unowned self] in
+                self.log("the X session ended; stopping")
+                self.shutdown()
+            }
+            x11Observer = observer
+            // The first call carries the active app at start; later calls only actual changes.
+            let started = observer.start { [unowned self] identifier in
+                self.dispatcher?.cancelPendingConfirmation()
+                self.switcher?.activate(bundleIdentifier: identifier)
+                if let switcher = self.switcher {
+                    self.helpBar?.appActivated(
+                        identifier,
+                        status: self.controller?.status ?? .inactive,
+                        settings: self.sync?.settings ?? .default,
+                        catalog: switcher.catalog
+                    )
+                }
+                if self.options.printsActiveApp {
+                    let profile = self.switcher?.activeProfile?.bundleIdentifier
+                    self.log("profile: \(profile ?? "global bindings")")
+                }
+            }
+            if started {
+                activeApp = observer
+            } else {
+                x11Observer = nil
+                switcher?.activate(bundleIdentifier: nil)
+            }
+        }
+        updateKeyboardLayout()
+    }
+
+    /// X11: override > first layout of the X server > system default. Elsewhere: override > system default.
+    private func updateKeyboardLayout() {
+        let environment = ProcessInfo.processInfo.environment
+        let layout: LinuxKeyboardLayout
+        if let observer = x11Observer {
+            layout = XKBLayoutNames.resolve(
+                override: environment["GESTO_KEYBOARD_LAYOUT"],
+                x11Layout: observer.keyboardLayoutName,
+                systemDefault: StaticKeyboardLayout.systemDefaultLayoutName()
+            )
+        } else {
+            layout = StaticKeyboardLayout.resolve(environment: environment)
+        }
+        guard layout != currentLayout else { return }
+        currentLayout = layout
+        performer?.layout = layout
+        log("keyboard layout: \(layout)")
+    }
+
+    private func catalog(for settings: GestoSettings) -> ProfileCatalog {
+        settings.profileCatalog(global: settings.globalBindings(defaults: LinuxActionMap.defaults), bundled: profileBases)
+    }
+
+    /// Applies the settings at launch and on every change of the file. Cheap and never per gesture.
+    private func apply(_ settings: GestoSettings) {
+        controller?.isEnabled = settings.gesturesEnabled
+        dispatcher?.apply(settings)
+        guard let switcher else { return }
+        let next = catalog(for: settings)
+        if next != switcher.catalog { switcher.replaceCatalog(next) }
+    }
+
+    /// Path of the running executable; the profiles and sibling programs are found relative to it.
+    static func executablePath() -> String {
+        var buffer = [CChar](repeating: 0, count: Int(PATH_MAX) + 1)
+        let length = readlink("/proc/self/exe", &buffer, buffer.count - 1)
+        guard length > 0 else { return CommandLine.arguments[0] }
+        return String(decoding: buffer[0..<length].map { UInt8(bitPattern: $0) }, as: UTF8.self)
+    }
+
+    // MARK: Keyboard
+
+    private func openKeyboard() {
+        guard keyboard == nil else { return }
+        do {
+            keyboard = try UInputKeyboard()
+            reporter?.resolve(.keyboardUnavailable)
+        } catch {
+            log("cannot create the virtual keyboard: \(error)")
+            reporter?.report(.keyboardUnavailable)
+        }
+    }
+
+    private func closeKeyboard() {
+        keyboard?.close()
+        keyboard = nil
+    }
+
+    private func installSignalHandlers() {
+        // Ctrl+Z (also the undo gesture ↑← in a focused terminal) would freeze the process while the
+        // mouse is grabbed. Ignored, the process keeps serving the mouse; so do background reads and writes.
+        for number in [SIGTSTP, SIGTTIN, SIGTTOU] { signal(number, SIG_IGN) }
+
+        for number in [SIGINT, SIGTERM] {
+            signal(number, SIG_IGN)
+            let signalSource = DispatchSource.makeSignalSource(signal: number, queue: .main)
+            signalSource.setEventHandler { [weak self] in
+                Task { @MainActor in self?.shutdown() }
+            }
+            signalSource.resume()
+            signalSources.append(signalSource)
+        }
+    }
+
+    private func shutdown() -> Never {
+        controller?.deactivate()
+        permissionObserver?.stop()
+        agent?.stop()
+        activeApp?.stop()
+        sync?.stop()
+        closeKeyboard()
+        exit(0)
+    }
+}
+#endif
