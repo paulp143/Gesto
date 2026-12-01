@@ -4,11 +4,28 @@ Ablauf für einen neuen Release `vX.Y.Z` und die Pflege des Homebrew-Taps (Issue
 
 ## Release erzeugen
 
+Zuerst ein Release-Issue aus der Vorlage „Release“ anlegen und darin die [Release-Checkliste](#release-checkliste) abhaken.
+
 1. Sicherstellen, dass `main` grün ist (CI) und die Version in der README und den Release-Notizen stimmt.
 2. Tag setzen und pushen: `git tag vX.Y.Z && git push origin vX.Y.Z`.
 3. Den Workflow „Release“ abwarten. Er baut die universelle App, signiert sie, erzeugt `Gesto-X.Y.Z.dmg` samt `Gesto-X.Y.Z.dmg.sha256` und legt einen Entwurf an.
 4. Den Entwurf auf GitHub prüfen und den Smoke-Test nach [smoke-test.md](smoke-test.md) durchführen.
 5. Erst danach veröffentlichen.
+
+## Release-Checkliste
+
+Diese Liste ist die einzige Stelle; die Issue-Vorlage `.github/ISSUE_TEMPLATE/release.md` übernimmt sie. Ein Release wird erst veröffentlicht, wenn alles abgehakt ist und keine Blocker offen sind.
+
+1. Release-Issue aus der Vorlage „Release“ angelegt.
+2. CI auf `main` ist grün, auch die macOS-Matrix (macos-latest und macos-15).
+3. Coverage geprüft: Die Job-Zusammenfassungen von `core-linux` und `app-macos` liegen auf oder über `scripts/ci/coverage-threshold.txt`, und jede neue Logikdatei unter 60 % ist begründet (siehe [coverage-baseline.md](coverage-baseline.md)).
+4. Tag gepusht und das Environment `release` freigegeben.
+5. Smoke-Test nach [smoke-test.md](smoke-test.md) mit der `.dmg` aus dem Entwurf durchgeführt: der Standardlauf immer, die Erweiterte Prüfung vor öffentlichen Releases und bei Änderungen an Onboarding, Berechtigung, Anmeldestart oder Einstellungen. Ergebnis im Release-Issue festgehalten (Version, Datum, macOS-Version, Befund).
+6. Erst danach den Entwurf veröffentlichen und das Release-Issue schließen. Testreleases bleiben Entwürfe und werden gelöscht (siehe „Testreleases“).
+
+## Freigabe-Hürde in release.yml (#160)
+
+Entschieden am 01.12.2026: **keine zusätzliche Hürde.** Der Job in `release.yml` nutzt das Environment `release` mit Pflicht-Prüfer und nur für Tags. Er hält vor der Nutzung der Signier-Secrets an, bis die Freigabe erteilt ist. Der Workflow legt außerdem nur einen Entwurf an. Veröffentlicht wird von Hand nach dem Smoke-Test. Eine zweite Freigabe vor dem Veröffentlichen brächte nichts zusätzlich.
 
 ## Testreleases
 

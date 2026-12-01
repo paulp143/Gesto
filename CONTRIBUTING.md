@@ -41,3 +41,7 @@ Gesto collects no data and has no telemetry. The only network access is the opti
 - Keep a pull request to one topic and describe what changed and how you tested it.
 - Commit messages are short and in the imperative, for example `Add GestoCore version check`.
 - By contributing you agree that your contribution is licensed under the Apache License 2.0, see [LICENSE](LICENSE).
+
+## Releases
+
+Releases follow the checklist in [dev-docs/releasing.md](dev-docs/releasing.md) (German), including the manual smoke test in [dev-docs/smoke-test.md](dev-docs/smoke-test.md). Open a release issue from the "Release" template and tick it off there.
