@@ -88,6 +88,11 @@ void *gesto_scale_new(int minimum, int maximum);
 void gesto_scale_add_mark(void *scale, int value, const char *label);
 void gesto_scale_set_value(void *scale, int value);
 void gesto_scale_connect_changed(void *scale, gesto_int_cb cb, void *ctx, gesto_release release);
+int gesto_scale_get_value(void *scale);
+/* Called once the value has not changed for `delay_ms` (the end of a drag or of a key repeat), so a setting
+   is written once and not for every step. Only the settings window uses it; the timer runs only while the
+   user moves the scale. */
+void gesto_scale_connect_settled(void *scale, unsigned delay_ms, gesto_int_cb cb, void *ctx, gesto_release release);
 /* Drop-down over `count` strings. `selected` gets the index. */
 void *gesto_dropdown_new(const char *const *items, int count);
 void gesto_dropdown_set_selected(void *dropdown, int index);

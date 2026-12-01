@@ -28,6 +28,8 @@ final class AppearancePane {
     private let toleranceLabel: Widget
     /// Set while the widgets are updated from the settings, so their signals do not write the values back.
     private var isApplying = false
+    /// How long the tolerance scale must rest before its value is written.
+    private static let scaleSettleMilliseconds: UInt32 = 250
 
     init(controller: SettingsController, isWayland: Bool) {
         self.controller = controller
@@ -168,10 +170,14 @@ final class AppearancePane {
             guard !isApplying else { return }
             controller.change { $0.setTrailColor(.rgb(masking: rgb)) }
         }
+        // While the scale moves only the text follows; the setting is written once it rests, so a drag does
+        // not rewrite the settings file (and wake the daemon) for every step.
         onScaleChanged(toleranceScale) { [unowned self] value in
-            guard !isApplying else { return }
+            gesto_label_set_text(toleranceLabel, AppearancePaneModel.toleranceText(points: AppearancePaneModel.points(forScaleValue: value)))
+        }
+        onScaleSettled(toleranceScale, milliseconds: Self.scaleSettleMilliseconds) { [unowned self] value in
             let points = AppearancePaneModel.points(forScaleValue: value)
-            // The scale has 1001 positions but there are only 76 values: write only when the value changed.
+            // A value set by `apply` settles too; it equals the setting, so nothing is written back.
             guard points != controller.settings.directionTolerance else { return }
             controller.change { $0.setDirectionTolerance(points) }
         }
@@ -202,7 +208,10 @@ final class AppearancePane {
         }
 
         let points = settings.directionTolerance
-        gesto_scale_set_value(toleranceScale, Int32(AppearancePaneModel.scaleValue(forPoints: points)))
+        // Moved only if it does not show this value already, so the thumb never jumps under the pointer.
+        if AppearancePaneModel.points(forScaleValue: Int(gesto_scale_get_value(toleranceScale))) != points {
+            gesto_scale_set_value(toleranceScale, Int32(AppearancePaneModel.scaleValue(forPoints: points)))
+        }
         gesto_spin_set_value(toleranceSpin, Int32(points))
         gesto_label_set_text(toleranceLabel, AppearancePaneModel.toleranceText(points: points))
     }

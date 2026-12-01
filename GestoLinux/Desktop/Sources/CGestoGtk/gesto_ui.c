@@ -232,6 +232,51 @@ void gesto_scale_connect_changed(void *scale, gesto_int_cb cb, void *ctx, gesto_
                           ui_closure_new(NULL, cb, ctx, release), ui_closure_free, 0);
 }
 
+int gesto_scale_get_value(void *scale) {
+    return (int)(gtk_range_get_value(GTK_RANGE(scale)) + 0.5);
+}
+
+typedef struct {
+    ui_closure *closure;
+    GtkRange *range;
+    unsigned delay_ms;
+    guint timer;
+} settle_state;
+
+static gboolean settle_fire(gpointer data) {
+    settle_state *state = data;
+    state->timer = 0;
+    state->closure->int_cb(state->closure->ctx, (int)(gtk_range_get_value(state->range) + 0.5));
+    return G_SOURCE_REMOVE;
+}
+
+static void settle_changed(GtkRange *range, gpointer data) {
+    (void)range;
+    settle_state *state = data;
+    if (state->timer != 0) {
+        g_source_remove(state->timer);
+    }
+    state->timer = g_timeout_add(state->delay_ms, settle_fire, state);
+}
+
+static void settle_free(gpointer data, GClosure *unused) {
+    (void)unused;
+    settle_state *state = data;
+    if (state->timer != 0) {
+        g_source_remove(state->timer);
+    }
+    ui_closure_free(state->closure, NULL);
+    g_free(state);
+}
+
+void gesto_scale_connect_settled(void *scale, unsigned delay_ms, gesto_int_cb cb, void *ctx, gesto_release release) {
+    settle_state *state = g_new0(settle_state, 1);
+    state->closure = ui_closure_new(NULL, cb, ctx, release);
+    state->range = GTK_RANGE(scale);
+    state->delay_ms = delay_ms;
+    g_signal_connect_data(scale, "value-changed", G_CALLBACK(settle_changed), state, settle_free, 0);
+}
+
 void *gesto_dropdown_new(const char *const *items, int count) {
     /* gtk_drop_down_new_from_strings wants a NULL-terminated array and copies the strings. */
     const char **terminated = g_new0(const char *, count + 1);

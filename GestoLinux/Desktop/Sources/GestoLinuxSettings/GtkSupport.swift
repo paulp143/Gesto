@@ -78,6 +78,15 @@ func onScaleChanged(_ scale: Widget, _ action: @escaping (Int) -> Void) {
     }, box, releaseIntClosureBox)
 }
 
+/// Called once the scale rests for `milliseconds`, not for every step of a drag.
+func onScaleSettled(_ scale: Widget, milliseconds: UInt32, _ action: @escaping (Int) -> Void) {
+    let box = Unmanaged.passRetained(IntClosureBox(action)).toOpaque()
+    gesto_scale_connect_settled(scale, milliseconds, { context, value in
+        guard let context else { return }
+        Unmanaged<IntClosureBox>.fromOpaque(context).takeUnretainedValue().action(Int(value))
+    }, box, releaseIntClosureBox)
+}
+
 func onDropdownSelected(_ dropdown: Widget, _ action: @escaping (Int) -> Void) {
     let box = Unmanaged.passRetained(IntClosureBox(action)).toOpaque()
     gesto_dropdown_connect_selected(dropdown, { context, value in
