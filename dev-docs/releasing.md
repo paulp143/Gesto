@@ -8,7 +8,7 @@ Zuerst ein Release-Issue aus der Vorlage „Release“ anlegen und darin die [Re
 
 1. Sicherstellen, dass `main` grün ist (CI) und die Version in der README und den Release-Notizen stimmt.
 2. Tag setzen und pushen: `git tag vX.Y.Z && git push origin vX.Y.Z`.
-3. Den Workflow „Release“ abwarten. Er baut die universelle App, signiert sie, erzeugt `Gesto-X.Y.Z.dmg` samt `Gesto-X.Y.Z.dmg.sha256` und legt einen Entwurf an.
+3. Den Workflow „Release“ abwarten. Er baut die universelle App, signiert sie, erzeugt `Gesto-X.Y.Z.dmg` und `Gesto-X.Y.Z.zip` (das Archiv für das In-App-Update) samt `.sha256`-Dateien und legt einen Entwurf an.
 4. Den Entwurf auf GitHub prüfen und den Smoke-Test nach [smoke-test.md](smoke-test.md) durchführen.
 5. Erst danach veröffentlichen.
 

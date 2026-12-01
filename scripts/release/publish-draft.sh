@@ -1,9 +1,9 @@
 #!/bin/bash
-# Creates the GitHub release for a tag as a draft with the disk image, optional/required Linux .deb,
-# and their checksums (issues #130, #173).
+# Creates the GitHub release for a tag as a draft with the disk image, the update archive for the in-app
+# update, optional/required Linux .deb, and their checksums (issues #130, #173, #191).
 # Usage: publish-draft.sh --tag vX.Y.Z --dir DIR [--require-deb]
-# DIR must contain Gesto-X.Y.Z.dmg and Gesto-X.Y.Z.dmg.sha256 (plus gesto_X.Y.Z_amd64.deb and its
-# .sha256 when present or when --require-deb is passed). Environment: GH_TOKEN, GH_REPO.
+# DIR must contain Gesto-X.Y.Z.dmg, Gesto-X.Y.Z.zip and their .sha256 files (plus gesto_X.Y.Z_amd64.deb and
+# its .sha256 when present or when --require-deb is passed). Environment: GH_TOKEN, GH_REPO.
 set -euo pipefail
 
 usage() {
@@ -71,7 +71,13 @@ dmg="$dir/$dmg_name"
 sum="$dmg.sha256"
 hash=$(verify_and_read_checksum "$dir" "$dmg_name") || exit 1
 
-assets=("$dmg" "$sum")
+# The update archive is what the in-app update downloads (issue #191); a release without it would leave
+# every installed app on the release page.
+zip_name="Gesto-$version.zip"
+zip="$dir/$zip_name"
+zip_hash=$(verify_and_read_checksum "$dir" "$zip_name") || exit 1
+
+assets=("$dmg" "$sum" "$zip" "$zip.sha256")
 deb_notes=""
 header="Gesto $version for macOS 14 or later, universal (Apple silicon and Intel)."
 
@@ -116,7 +122,8 @@ $header
 **macOS (not notarized):** Gesto is signed with the project's own certificate, not with an Apple Developer ID.
 macOS blocks the first launch; see [First launch](https://github.com/$GH_REPO#first-launch).
 
-SHA-256 of \`$dmg_name\`: \`$hash\`$deb_notes
+SHA-256 of \`$dmg_name\`: \`$hash\`
+SHA-256 of \`$zip_name\` (in-app update): \`$zip_hash\`$deb_notes
 EOF
 
 gh release create "$tag" "${assets[@]}" --draft --verify-tag --title "Gesto $version" \

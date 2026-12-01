@@ -150,7 +150,7 @@ Ergebnisse:
 
 1. Job `build` (macOS, nur Leserechte): Version und Build-Nummer aus dem Tag (`version.sh`), universalen Release-Build bauen (`build-app.sh`), Debug-Code ausschließen (`check-release-binary.sh`).
 2. Zertifikat aus den Secrets in einen **temporären Schlüsselbund** importieren (`import-certificate.sh`, Zufallspasswort); Pin und Ablauf werden geprüft.
-3. App signieren (`sign.sh`) und prüfen (`verify-signature.sh`), .dmg bauen (`make-dmg.sh`), signieren, Prüfsumme schreiben (`checksum.sh`).
+3. App signieren (`sign.sh`) und prüfen (`verify-signature.sh`), Update-Archiv `Gesto-X.Y.Z.zip` packen (`make-zip.sh`) und prüfen (`verify-zip.sh`), .dmg bauen (`make-dmg.sh`), signieren, Prüfsummen schreiben (`checksum.sh`).
 4. Den Schlüsselbund in jedem Fall wieder entfernen (`remove-keychain.sh`, Schritt mit `if: always()`).
 5. Job `release` (Ubuntu, `contents: write`, **ohne** Signier-Secrets): Release als **Entwurf** anlegen (`publish-draft.sh`). Veröffentlicht wird von Hand.
 

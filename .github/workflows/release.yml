@@ -74,6 +74,19 @@ jobs:
           scripts/release/verify-signature.sh \
             --certificate-sha1-file scripts/release/signing-certificate.sha1 build/release/Gesto.app
 
+      # The update archive of the in-app update (issue #191): made from the verified app, verified itself.
+      - name: Create update archive
+        env:
+          VERSION: ${{ steps.version.outputs.marketing_version }}
+        run: scripts/release/make-zip.sh --app build/release/Gesto.app --version "$VERSION" --output build/release
+
+      - name: Verify update archive
+        env:
+          VERSION: ${{ steps.version.outputs.marketing_version }}
+        run: |
+          scripts/release/verify-zip.sh --certificate-sha1-file scripts/release/signing-certificate.sha1 \
+            "build/release/Gesto-$VERSION.zip"
+
       - name: Create disk image
         env:
           VERSION: ${{ steps.version.outputs.marketing_version }}
@@ -89,7 +102,9 @@ jobs:
       - name: Write SHA-256 checksum
         env:
           VERSION: ${{ steps.version.outputs.marketing_version }}
-        run: scripts/release/checksum.sh "build/release/Gesto-$VERSION.dmg"
+        run: |
+          scripts/release/checksum.sh "build/release/Gesto-$VERSION.dmg"
+          scripts/release/checksum.sh "build/release/Gesto-$VERSION.zip"
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -97,6 +112,8 @@ jobs:
           path: |
             build/release/Gesto-*.dmg
             build/release/Gesto-*.dmg.sha256
+            build/release/Gesto-*.zip
+            build/release/Gesto-*.zip.sha256
           if-no-files-found: error
           retention-days: 7
 
