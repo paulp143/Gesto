@@ -239,4 +239,15 @@ struct StrokeTrackerTests {
         #expect(tracker.configuration == .default)
         #expect(shortRightStroke(on: &tracker) == .deliver(Gesture(.right)))
     }
+
+    @Test func aDownDuringAStrokeAppliesThePendingConfiguration() {
+        var tracker = StrokeTracker()
+        _ = tracker.handle(event(.down, 0, 0))
+        tracker.setConfiguration(Self.strictConfiguration)
+        // The up was lost (issue #9): the next down starts a new stroke and takes the new value.
+        _ = tracker.handle(event(.down, 0, 0, t: 0.1))
+        #expect(tracker.configuration == Self.strictConfiguration)
+        _ = tracker.handle(event(.dragged, 30, 0, t: 0.108))
+        #expect(tracker.handle(event(.up, 30, 0, t: 0.116)) == .replayClick(at: GesturePoint(x: 0, y: 0, timestamp: 0.1)))
+    }
 }

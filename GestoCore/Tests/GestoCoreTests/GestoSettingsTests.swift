@@ -721,4 +721,14 @@ struct GestoSettingsTests {
         #expect(GestoSettings(directionTolerance: 33).recognizerConfiguration.minimumSegmentLength == 33)
         #expect(GestoSettings.default.recognizerConfiguration == .default)
     }
+
+    @Test("huge numbers in a hand-edited file are clamped and never trap (issue #177)")
+    func hugeOverlayNumbersAreClamped() {
+        let settings = decode(#"{"hudPosition":{"mode":"screen","x":1e300,"y":1e300},"trailStyle":{"width":1e300},"directionTolerance":1e300,"gesturesEnabled":false}"#)
+        #expect(settings.hudPosition == .screen(RelativePoint(x: 1000, y: 1000)))
+        #expect(settings.trailStyle.width == 12)
+        // Not an integer that fits: the default.
+        #expect(settings.directionTolerance == 20)
+        #expect(settings.gesturesEnabled == false)
+    }
 }

@@ -140,4 +140,13 @@ struct OverlayPositionTests {
         let accent = try encoder.encode(EncodedTrailStyle(.default))
         #expect(String(decoding: accent, as: UTF8.self) == #"{"color":"accent","width":4}"#)
     }
+
+    // MARK: Hostile numbers (issue #177 launch review)
+
+    @Test func hugeNumbersAreClampedAndNeverTrap() throws {
+        // A hand-edited settings file must not crash the app: Int(1e300) would trap without the clamp.
+        #expect(try decodePosition(#"{"mode":"screen","x":1e300,"y":-1e300}"#) == .screen(RelativePoint(x: 1000, y: 0)))
+        #expect(try decodeStyle(#"{"width":1e300,"color":"accent"}"#) == TrailStyle(width: 12, color: .accent))
+        #expect(try decodeStyle(#"{"width":-1e300,"color":"accent"}"#) == TrailStyle(width: 1, color: .accent))
+    }
 }
