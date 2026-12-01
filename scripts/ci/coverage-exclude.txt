@@ -1,0 +1,12 @@
+# Files excluded from coverage measurement and the minimum (issues #158, #161).
+# Format: <module> <repo-relative path>  # <reason>. A reason is required. An entry whose path is not in
+# the report fails the check, so a renamed or deleted file must be removed here as well.
+# Rule: only files that unit tests cannot reach at all (pure SwiftUI views, app entry and composition
+# root, thin system wrappers). Files that mix a system wrapper with tested logic stay measured, so the
+# minimum protects their tests. The smoke test (dev-docs/smoke-test.md) covers these files by hand.
+app GestoMac/Sources/GestoMac/GestoApp.swift  # SwiftUI app entry point, not compiled into GestoMacTests; smoke test section 1
+app GestoMac/Sources/GestoMac/AppDelegate.swift  # composition root that starts the event tap and the permission prompt; no host app in GestoMacTests; smoke test sections 1-11
+app GestoMac/Sources/GestoMac/MacAccessibilityPermission.swift  # thin wrapper around AXIsProcessTrusted and its distributed notification; needs a real trust change; smoke test section 3
+app GestoMac/Sources/GestoMac/StatusMenu.swift  # SwiftUI menu bar views; smoke test section 10
+app GestoMac/Sources/GestoMac/StrokeRecordingController.swift  # Debug-only fixture recording with save panel and alerts; absent from Release builds
+app GestoMac/Sources/GestoMac/NewUserShortcutSheet.swift  # pure SwiftUI sheet; its logic lives in UserShortcutsSettingsModel, which is tested
