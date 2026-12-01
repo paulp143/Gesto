@@ -172,6 +172,7 @@ targets:
       - path: Sources/GestoMac/ProcessRunner.swift
       - path: Sources/GestoMac/RunningAppSigning.swift
       - path: Sources/GestoMac/UpdateArchiveVerifier.swift
+      - path: Sources/GestoMac/UpdateInstallModel.swift
       - path: Sources/GestoMac/UpdateCheckModel.swift
     dependencies:
       - package: GestoCore
