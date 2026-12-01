@@ -110,7 +110,7 @@ Priority: optional
 Architecture: $arch
 Maintainer: Gesto Contributors <283554802+paulp143@users.noreply.github.com>
 Homepage: https://github.com/paulp143/Gesto
-Depends: libc6 (>= 2.35), libgtk-4-1 (>= 4.6), libxcb1, libx11-6
+Depends: libc6 (>= 2.35), libgtk-4-1 (>= 4.6), libxcb1, libx11-6, libxext6, libcairo2
 Description: System-wide mouse gestures for Linux (X11)
  Draw a gesture with the mouse and trigger an action in any app.
 EOF

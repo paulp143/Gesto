@@ -128,7 +128,7 @@ jobs:
           persist-credentials: false
 
       - name: Install GTK 4 and xcb
-        run: apt-get update && apt-get install -y --no-install-recommends libgtk-4-dev libxcb1-dev pkg-config
+        run: apt-get update && apt-get install -y --no-install-recommends libgtk-4-dev libxcb1-dev libxext-dev libcairo2-dev pkg-config
 
       - name: Derive version from tag
         id: version

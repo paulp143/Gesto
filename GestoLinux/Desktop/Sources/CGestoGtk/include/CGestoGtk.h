@@ -89,6 +89,30 @@ void gesto_help_bar_show(const char *title, const char *const *arrows, const cha
 void gesto_help_bar_hide(void);
 
 /*
+ * Trail (issue #177, gesto_trail.c): an override-redirect 32-bit ARGB window over one monitor with an empty
+ * input shape, so clicks pass through. It is drawn incrementally with cairo-xlib, one segment per point;
+ * there is no GTK frame clock, no animation and no timer. It needs a compositing manager; without one the
+ * trail stays off. All coordinates are X11 device pixels.
+ */
+/* 1 if GDK uses X11 and the XShape extension and a 32-bit TrueColor visual exist, else 0. Call after
+   gesto_init(). */
+int gesto_trail_init(void);
+/* Width in logical pixels (scaled per monitor), colour 0xRRGGBB, opacity in per mille. */
+void gesto_trail_set_style(int width, unsigned rgb, int alpha_permille);
+/* Prepares a stroke starting at (x, y): picks the monitor containing it by its geometry and checks for a
+   compositing manager (_NET_WM_CM_S<n>). Hides a trail that is still shown. Does not map the window. */
+void gesto_trail_begin(int x, int y);
+/* Maps the window above all others and draws from the start point to the current pointer. No-op without
+   a compositing manager. */
+void gesto_trail_show(void);
+/* Samples the pointer and draws the segment from the last point to it. No-op unless shown. */
+void gesto_trail_point(void);
+/* Clears what was drawn and unmaps the window. No-op unless shown. */
+void gesto_trail_hide(void);
+/* 1 if the last gesto_trail_begin found a compositing manager. */
+int gesto_trail_has_compositor(void);
+
+/*
  * Tray icon and notifications over D-Bus on the session bus (GDBus, which ships with GLib).
  * The icon is a StatusNotifierItem with a small dbusmenu; hosts are the KDE tray and the GNOME
  * "AppIndicator" extension.

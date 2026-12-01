@@ -435,7 +435,7 @@ In the **Gesperrt** tab you can switch gestures off in chosen apps and on chosen
 ## Requirements
 
 - **macOS:** Target macOS 14 or later, Apple silicon or Intel (universal binary). Tested only on macOS 27.2.1 (Mac16,1); macOS 14, 15 and 26 are untested. To build from source: Xcode 26 or 27, [XcodeGen](https://github.com/yonaskolb/XcodeGen) and a Swift 6 toolchain.
-- **Linux:** Ubuntu 22.04+ / Zorin OS 17+ (`amd64`, GTK 4.6+) in an **X11 session** (Wayland is not supported for app profiles, HUD and help bar). Mouse only (no touchpad gestures), no media keys (volume/brightness); the app menu, blocked websites, onboarding tutorial and update check are currently macOS-only. Linux profiles live in `GestoLinux/Resources/profiles/` (`/usr/share/gesto/profiles/` plus user drop-ins in `~/.config/gesto/profiles/`, matched by X11 `WM_CLASS`). To build from source: Swift 6 toolchain plus `libgtk-4-dev`, `libxcb1-dev` and `pkg-config`.
+- **Linux:** Ubuntu 22.04+ / Zorin OS 17+ (`amd64`, GTK 4.6+) in an **X11 session** (Wayland is not supported for app profiles, HUD and help bar). Mouse only (no touchpad gestures), no media keys (volume/brightness); the app menu, blocked websites, onboarding tutorial and update check are currently macOS-only. Linux profiles live in `GestoLinux/Resources/profiles/` (`/usr/share/gesto/profiles/` plus user drop-ins in `~/.config/gesto/profiles/`, matched by X11 `WM_CLASS`). To build from source: Swift 6 toolchain plus `libgtk-4-dev`, `libxcb1-dev`, `libxext-dev`, `libcairo2-dev` and `pkg-config`.
 
 ## Building from source
 
