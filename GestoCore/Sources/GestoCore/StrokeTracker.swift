@@ -12,6 +12,9 @@ public struct StrokeTracker: Sendable {
     /// `true` once the pointer moved at least `minimumSegmentLength` away from `downPoint`.
     /// A stroke that never leaves this radius is a plain click and gets replayed.
     private var hasLeftClickRadius: Bool
+    /// Configuration set while a stroke was active (issue #177). Applied when that stroke ends, is
+    /// cancelled or replaced by a new down, so the active stroke keeps its click radius.
+    private var pendingConfiguration: RecognizerConfiguration?
 
     public init(
         trigger: GestureTrigger = .secondaryButtonDrag,
@@ -21,10 +24,33 @@ public struct StrokeTracker: Sendable {
         self.recognizer = GestureRecognizer(configuration: configuration)
         self.downPoint = nil
         self.hasLeftClickRadius = false
+        self.pendingConfiguration = nil
     }
 
     /// Recognizer parameters used for every stroke.
     public var configuration: RecognizerConfiguration { recognizer.configuration }
+
+    /// Changes the recognizer parameters (issue #177). While idle the new value applies at once. During
+    /// a stroke it applies when the stroke ends, is cancelled or is replaced by a new down, so the
+    /// active stroke keeps its click radius. Setting the current value clears a pending change.
+    public mutating func setConfiguration(_ configuration: RecognizerConfiguration) {
+        if downPoint == nil {
+            if configuration != recognizer.configuration {
+                recognizer = GestureRecognizer(configuration: configuration)
+            }
+            pendingConfiguration = nil
+            return
+        }
+        pendingConfiguration = configuration == recognizer.configuration ? nil : configuration
+    }
+
+    /// Makes a configuration that waited for the end of a stroke the current one. One optional check;
+    /// only called at the start and the end of a stroke, never per drag event.
+    private mutating func applyPendingConfiguration() {
+        guard let pending = pendingConfiguration else { return }
+        recognizer = GestureRecognizer(configuration: pending)
+        pendingConfiguration = nil
+    }
 
     /// `true` between a trigger down and the matching up (or `cancel()`).
     public var isStrokeActive: Bool { downPoint != nil }
@@ -50,6 +76,7 @@ public struct StrokeTracker: Sendable {
             // A down during an active stroke means the previous up was lost (see issue #9):
             // the old stroke is discarded and a new one starts.
             let endsVisible = downPoint != nil && hasLeftClickRadius
+            applyPendingConfiguration()
             recognizer.reset()
             downPoint = point
             hasLeftClickRadius = false
@@ -84,6 +111,7 @@ public struct StrokeTracker: Sendable {
             let wasClick = !hasLeftClickRadius
             downPoint = nil
             hasLeftClickRadius = false
+            applyPendingConfiguration()
             if wasClick {
                 return StrokeOutcome(decision: .replayClick(at: down), feedback: .none)
             }
@@ -97,11 +125,13 @@ public struct StrokeTracker: Sendable {
     }
 
     /// Discards the active stroke (e.g. after the platform hook was disabled). Following
-    /// drag and up events of the trigger pass through until the next down.
+    /// drag and up events of the trigger pass through until the next down. Applies a pending
+    /// configuration (issue #177).
     public mutating func cancel() {
         recognizer.reset()
         downPoint = nil
         hasLeftClickRadius = false
+        applyPendingConfiguration()
     }
 
     /// Sets `hasLeftClickRadius` once `point` is at least `minimumSegmentLength` away from
