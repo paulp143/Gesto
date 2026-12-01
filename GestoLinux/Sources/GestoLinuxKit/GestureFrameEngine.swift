@@ -40,6 +40,10 @@ public struct GestureFrameEngine: Sendable {
     private var progress: StrokeProgress?
     /// Directions of the current stroke, in order. Capacity reserved once, reset on every right down.
     private var directions: [Direction] = []
+    /// Spaces the trail ticks (issue #177). Fed with the kernel timestamps of the frames, so it needs no timer.
+    private var trailThrottle = TrailTickThrottle()
+    /// `true` once a coalesced trail tick is due; read and cleared by `takeTrailTick()`.
+    private var trailTick = false
 
     public init(tracker: StrokeTracker = StrokeTracker()) {
         self.tracker = tracker
@@ -51,6 +55,18 @@ public struct GestureFrameEngine: Sendable {
     public mutating func takeProgress() -> StrokeProgress? {
         defer { progress = nil }
         return progress
+    }
+
+    /// `true` once for every coalesced trail tick since the previous call (issue #177): the stroke is visible
+    /// and at least 16 ms of kernel time passed since the last tick. Costs a flag read.
+    public mutating func takeTrailTick() -> Bool {
+        defer { trailTick = false }
+        return trailTick
+    }
+
+    /// Changes the tolerance for the next stroke (issue #177); an active stroke keeps its click radius.
+    public mutating func setConfiguration(_ configuration: RecognizerConfiguration) {
+        tracker.setConfiguration(configuration)
     }
 
     public var isStrokeActive: Bool { tracker.isStrokeActive }
@@ -86,6 +102,7 @@ public struct GestureFrameEngine: Sendable {
                         dropsRightButton = true
                         dropRightInFrame = true
                         directions.removeAll(keepingCapacity: true)
+                        trailThrottle.reset()
                         progress = .pressed
                     }
                 case 0:
@@ -179,6 +196,10 @@ public struct GestureFrameEngine: Sendable {
         pendingX = 0
         pendingY = 0
         let outcome = tracker.handleWithFeedback(Self.pointer(.dragged, x, y, timestamp))
+        // One bool and one timestamp compare per motion frame; ticks only while the stroke is visible.
+        if tracker.isStrokeVisible, trailThrottle.shouldEmit(at: timestamp) {
+            trailTick = true
+        }
         if case .update(let update) = outcome.feedback {
             if update.isFirst { progress = .visible }
             if let direction = update.addedDirection {

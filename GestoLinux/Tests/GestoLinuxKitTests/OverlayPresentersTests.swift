@@ -32,10 +32,10 @@ struct OverlayPresentersTests {
         let sent = Sent()
         let hud = Self.hud(sent)
         hud.handle(.pressed)
-        #expect(sent.messages.isEmpty)
+        #expect(sent.messages == [.strokeBegin])
         hud.handle(.visible)
         hud.handle(.visible)
-        #expect(sent.messages == [.hudShow])
+        #expect(sent.messages == [.strokeBegin, .hudShow])
     }
 
     @Test func directionsBeforeVisibleShowsFirst() {
@@ -43,9 +43,9 @@ struct OverlayPresentersTests {
         let hud = Self.hud(sent)
         hud.handle(.pressed)
         hud.handle(.directions(Gesture(.up, .left)))
-        #expect(sent.messages == [.hudShow, .hudUpdate(arrows: "↑←", label: "Rückgängig")])
+        #expect(sent.messages == [.strokeBegin, .hudShow, .hudUpdate(arrows: "↑←", label: "Rückgängig")])
         hud.handle(.directions(Gesture(.up, .left, .down)))
-        #expect(sent.messages.count == 3)
+        #expect(sent.messages.count == 4)
     }
 
     @Test func directionsWithoutAnActionSendAnEmptyLabel() {
@@ -61,13 +61,13 @@ struct OverlayPresentersTests {
         let hud = Self.hud(sent)
         hud.handle(.pressed)
         hud.strokeEnded(.withoutGesture)
-        #expect(sent.messages.isEmpty)
+        #expect(sent.messages == [.strokeBegin])
         hud.handle(.pressed)
         hud.handle(.visible)
         hud.strokeEnded(.gesture(Gesture(.left)))
-        #expect(sent.messages == [.hudShow, .hudHide])
+        #expect(sent.messages == [.strokeBegin, .strokeBegin, .hudShow, .hudHide])
         hud.strokeEnded(.withoutGesture)
-        #expect(sent.messages.count == 2)
+        #expect(sent.messages.count == 4)
     }
 
     /// The hops of progress and stroke end are separate tasks; a late `.directions` must not bring the
@@ -80,7 +80,7 @@ struct OverlayPresentersTests {
         hud.strokeEnded(.gesture(Gesture(.left)))
         hud.handle(.directions(Gesture(.left)))
         hud.handle(.visible)
-        #expect(sent.messages == [.hudShow, .hudHide])
+        #expect(sent.messages == [.strokeBegin, .hudShow, .hudHide])
     }
 
     @Test func disabledPresenterSendsNothing() {
@@ -100,15 +100,15 @@ struct OverlayPresentersTests {
         let helpBar = Self.helpBar(sent)
         hud.helpBar = helpBar
         hud.handle(.pressed)
-        #expect(sent.messages.isEmpty, "no help bar shown, nothing to hide")
+        #expect(sent.messages == [.strokeBegin], "no help bar shown, nothing to hide")
         helpBar.appActivated(nil, status: .running, settings: .default, catalog: Self.globalCatalog())
         #expect(helpBar.isShown)
         sent.messages.removeAll()
         hud.handle(.pressed)
-        #expect(sent.messages == [.helpBarHide])
+        #expect(sent.messages == [.helpBarHide, .strokeBegin])
         #expect(!helpBar.isShown)
         hud.handle(.pressed)
-        #expect(sent.messages == [.helpBarHide])
+        #expect(sent.messages == [.helpBarHide, .strokeBegin, .strokeBegin])
     }
 
     // MARK: Help bar
@@ -182,5 +182,58 @@ struct OverlayPresentersTests {
         helpBar.hide()
         #expect(sent.messages.isEmpty)
         #expect(!helpBar.isShown)
+    }
+
+    // MARK: Trail (issue #177)
+
+    @Test func pressingSendsStrokeBegin() {
+        let sent = Sent()
+        let hud = Self.hud(sent)
+        hud.handle(.pressed)
+        #expect(sent.messages == [.strokeBegin])
+    }
+
+    @Test func nothingIsSentForAPressWhileDisabled() {
+        let sent = Sent()
+        let hud = Self.hud(sent)
+        hud.isEnabled = false
+        hud.handle(.pressed)
+        #expect(sent.messages.isEmpty)
+    }
+
+    @Test func trailMovedNeedsAVisibleStrokeAndAnEnabledTrail() {
+        let sent = Sent()
+        let hud = Self.hud(sent)
+        hud.isTrailEnabled = true
+        hud.trailMoved()
+        #expect(sent.messages.isEmpty)
+        hud.handle(.pressed)
+        hud.trailMoved()
+        #expect(sent.messages == [.strokeBegin])
+        hud.handle(.visible)
+        hud.trailMoved()
+        #expect(sent.messages == [.strokeBegin, .hudShow, .trailPoint])
+    }
+
+    @Test func trailMovedIsSilentWithTheTrailOff() {
+        let sent = Sent()
+        let hud = Self.hud(sent)
+        hud.handle(.pressed)
+        hud.handle(.visible)
+        sent.messages.removeAll()
+        hud.trailMoved()
+        #expect(sent.messages.isEmpty)
+    }
+
+    @Test func aLateTrailTickAfterTheStrokeEndedIsDropped() {
+        let sent = Sent()
+        let hud = Self.hud(sent)
+        hud.isTrailEnabled = true
+        hud.handle(.pressed)
+        hud.handle(.visible)
+        hud.strokeEnded(.withoutGesture)
+        sent.messages.removeAll()
+        hud.trailMoved()
+        #expect(sent.messages.isEmpty)
     }
 }

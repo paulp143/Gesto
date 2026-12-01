@@ -397,4 +397,90 @@ struct GestureFrameEngineTests {
         }
         #expect(outputWith == outputWithout)
     }
+
+    // MARK: Trail ticks and runtime configuration (issue #177)
+
+    /// A frame whose SYN_REPORT carries the time `milliseconds` after 100 s.
+    private static func timed(_ events: [InputEvent], atMilliseconds milliseconds: Int) -> [InputEvent] {
+        events + [.synReport(seconds: 100 + milliseconds / 1000, microseconds: (milliseconds % 1000) * 1000)]
+    }
+
+    /// Runs `frames` through `engine` and returns how many of them asked for a trail tick.
+    private static func ticks(_ engine: inout GestureFrameEngine, _ frames: [[InputEvent]]) -> Int {
+        var output: [InputEvent] = []
+        var count = 0
+        for frame in frames {
+            _ = engine.process(frame, into: &output)
+            if engine.takeTrailTick() { count += 1 }
+        }
+        return count
+    }
+
+    @Test func noTickBeforeTheStrokeLeavesTheClickRadius() {
+        var engine = Self.engine()
+        let frames = [
+            Self.timed([Self.button(EventCode.btnRight, 1)], atMilliseconds: 0),
+            Self.timed(Self.rel(5, 0), atMilliseconds: 8),
+            Self.timed(Self.rel(5, 0), atMilliseconds: 16),
+        ]
+        #expect(Self.ticks(&engine, frames) == 0)
+    }
+
+    @Test func theFirstVisibleMotionTicksOnce() {
+        var engine = Self.engine()
+        var output: [InputEvent] = []
+        _ = engine.process(Self.timed([Self.button(EventCode.btnRight, 1)], atMilliseconds: 0), into: &output)
+        _ = engine.process(Self.timed(Self.rel(30, 0), atMilliseconds: 8), into: &output)
+        let tick1 = engine.takeTrailTick()
+        #expect(tick1)
+        // Reading it consumes it.
+        let tick2 = engine.takeTrailTick()
+        #expect(!tick2)
+    }
+
+    @Test func tickIsCoalescedToOneEverySixteenMilliseconds() {
+        var engine = Self.engine()
+        var frames = [Self.timed([Self.button(EventCode.btnRight, 1)], atMilliseconds: 0)]
+        // 20 motion frames, 8 ms apart: 8, 16, ... 160 ms.
+        for index in 1...20 {
+            frames.append(Self.timed(Self.rel(30, 0), atMilliseconds: index * 8))
+        }
+        // Ticks at 8, 24, 40, ... 152 ms: every other frame, 10 in all.
+        #expect(Self.ticks(&engine, frames) == 10)
+    }
+
+    @Test func aNewStrokeTicksAtOnce() {
+        var engine = Self.engine()
+        var output: [InputEvent] = []
+        _ = engine.process(Self.timed([Self.button(EventCode.btnRight, 1)], atMilliseconds: 0), into: &output)
+        _ = engine.process(Self.timed(Self.rel(30, 0), atMilliseconds: 8), into: &output)
+        _ = engine.takeTrailTick()
+        _ = engine.process(Self.timed([Self.button(EventCode.btnRight, 0)], atMilliseconds: 10), into: &output)
+        _ = engine.process(Self.timed([Self.button(EventCode.btnRight, 1)], atMilliseconds: 12), into: &output)
+        // Only 4 ms after the last tick, but a new stroke starts fresh.
+        _ = engine.process(Self.timed(Self.rel(30, 0), atMilliseconds: 14), into: &output)
+        let tick3 = engine.takeTrailTick()
+        #expect(tick3)
+    }
+
+    @Test func aNewConfigurationChangesTheClickRadiusForTheNextStroke() {
+        var engine = Self.engine(segment: 20)
+        engine.setConfiguration(RecognizerConfiguration(minimumSegmentLength: 160))
+        let result = Self.run(&engine, [
+            Self.frame([Self.button(EventCode.btnRight, 1)]),
+            Self.frame(Self.rel(100, 0)),
+            Self.frame([Self.button(EventCode.btnRight, 0)]),
+        ])
+        // 100 counts are a plain click now, so the right click is replayed.
+        #expect(result.end == .withoutGesture)
+        #expect(Self.containsRightButton(result.output))
+
+        var unchanged = Self.engine(segment: 20)
+        let gesture = Self.run(&unchanged, [
+            Self.frame([Self.button(EventCode.btnRight, 1)]),
+            Self.frame(Self.rel(100, 0)),
+            Self.frame([Self.button(EventCode.btnRight, 0)]),
+        ])
+        #expect(gesture.end == .gesture(Gesture(.right)))
+    }
 }
