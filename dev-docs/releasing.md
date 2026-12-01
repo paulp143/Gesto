@@ -7,7 +7,7 @@ Ablauf für einen neuen Release `vX.Y.Z` und die Pflege des Homebrew-Taps (Issue
 1. Sicherstellen, dass `main` grün ist (CI) und die Version in der README und den Release-Notizen stimmt.
 2. Tag setzen und pushen: `git tag vX.Y.Z && git push origin vX.Y.Z`.
 3. Den Workflow „Release“ abwarten. Er baut die universelle App, signiert sie, erzeugt `Gesto-X.Y.Z.dmg` samt `Gesto-X.Y.Z.dmg.sha256` und legt einen Entwurf an.
-4. Den Entwurf auf GitHub prüfen und die Abnahme nach [release-abnahme.md](release-abnahme.md) durchführen.
+4. Den Entwurf auf GitHub prüfen und den Smoke-Test nach [smoke-test.md](smoke-test.md) durchführen.
 5. Erst danach veröffentlichen.
 
 ## Testreleases

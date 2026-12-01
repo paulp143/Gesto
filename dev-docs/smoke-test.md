@@ -1,0 +1,123 @@
+# Smoke-Test vor jedem Release
+
+Unit-Tests erreichen den Event-Tap, die Bedienungshilfen-Berechtigung und echte Mausereignisse nicht. Dieser Test prüft genau das, mit der `.dmg` aus dem Release-Entwurf. Er gilt für jedes Release, siehe [releasing.md](releasing.md).
+
+- **Standardlauf:** Abschnitte 1–11, höchstens 20 Minuten auf der aktuellen macOS-Version. Auf der niedrigsten unterstützten Version (macOS 14) nur die Abschnitte mit „(Kern)“, höchstens 11 Minuten.
+- **Erweiterte Prüfung:** Pflicht vor jedem öffentlichen Release und bei Änderungen an Onboarding, Berechtigung, Anmeldestart oder Einstellungen. Etwa 15 Minuten.
+- **Ergebnis:** Abhaken im Release-Issue (Vorlage „Release“), **ohne Geräte-, Benutzer- oder Hostnamen**. Jede Abweichung wird ein eigenes Issue, Blocker werden vor dem Veröffentlichen behoben.
+- **Vorbereitung:** Safari, TextEdit und Finder sind vorhanden, VS Code und Brave möglichst auch. Gesten werden mit gedrückter rechter Maustaste gezeichnet.
+
+## 1. Installation des Entwurfs (Kern) (2 min)
+
+1. Die `.dmg` des Release-Entwurfs auf der Release-Seite im Browser laden. — **Erwartet:** `xattr -p com.apple.quarantine ~/Downloads/Gesto-X.Y.Z.dmg` gibt einen Wert aus. Nur ein Browser-Download setzt das Flag, `curl` nicht.
+2. Im Download-Ordner `shasum -a 256 -c Gesto-X.Y.Z.dmg.sha256` ausführen. — **Erwartet:** `Gesto-X.Y.Z.dmg: OK`.
+3. Eine laufende Gesto beenden, Gesto nach Programme ziehen (vorhandene ersetzen), starten und bei Nachfrage unter Datenschutz & Sicherheit „Trotzdem öffnen“ wählen. — **Erwartet:** Das Statussymbol erscheint, das Statusmenü zeigt die Version X.Y.Z.
+
+## 2. Berechtigung und Tutorial (Kern) (2 min)
+
+4. Das Statusmenü öffnen. — **Erwartet:** „Gesten aktiv“. Steht dort „Berechtigung fehlt“, über „Bedienungshilfen öffnen …“ erteilen; danach zeigt es ohne Neustart „Gesten aktiv“.
+5. Einstellungen → Allgemein → „Tutorial erneut starten“ → „Starten“ und die Grundgesten ausführen. — **Erwartet:** Das Tutorial erkennt die Gesten und löst dabei keine Aktionen aus, auch nicht außerhalb des Fensters.
+6. Das Tutorial-Fenster schließen und in Safari ← zeichnen. — **Erwartet:** Das Tutorial endet, Safari geht zurück.
+
+## 3. Bedienungshilfen entziehen und wieder erteilen (Kern) (1 min)
+
+7. Bei laufendem Gesto die Berechtigung in den Systemeinstellungen ausschalten. — **Erwartet:** Das Statusmenü zeigt „Berechtigung fehlt“ und „Bedienungshilfen öffnen …“. Ein Rechtsklick öffnet das normale Kontextmenü, Gesten lösen nichts aus.
+8. Die Berechtigung wieder einschalten. — **Erwartet:** Ohne Neustart zeigt das Statusmenü „Gesten aktiv“, und ← in Safari geht zurück.
+
+## 4. Gestenmodus und Rückmeldung (Kern) (2 min)
+
+9. In Safari mit gedrückter rechter Taste nach links ziehen. — **Erwartet:** Eine Spur folgt der Maus, unten erscheint die Anzeige mit dem Pfeil und Hinweiszeilen, danach geht Safari zurück.
+10. Einen einfachen Rechtsklick ohne Ziehen machen. — **Erwartet:** Das Kontextmenü öffnet sich beim Loslassen, keine Spur und keine Anzeige.
+11. Auf dem Trackpad mit zwei Fingern klicken und ziehen. — **Erwartet:** Gleiches Verhalten wie mit der Maus.
+12. Im Statusmenü „Gesten erkennen“ ausschalten, eine Geste zeichnen und wieder einschalten. — **Erwartet:** Ausgeschaltet zeigt der Status „Gesten pausiert“, und der Rechtsklick verhält sich wie ohne Gesto. Eingeschaltet funktionieren Gesten wieder.
+
+## 5. Globale Kernaktionen (Kern) (3 min)
+
+13. In Safari mit Verlauf ← und → zeichnen. — **Erwartet:** zurück und vor.
+14. In Safari ←→ und danach →← zeichnen. — **Erwartet:** Der Tab schließt sich (⌘W) und öffnet sich wieder (⇧⌘T).
+15. In TextEdit mit getipptem Text ↑← und ↑→ zeichnen. — **Erwartet:** rückgängig (⌘Z) und wiederholen (⌘⇧Z).
+16. In TextEdit ↓→ zeichnen. — **Erwartet:** TextEdit wird ausgeblendet (⌘H).
+17. In Safari ↑↓ zeichnen. — **Erwartet:** Die Einstellungen von Safari öffnen sich (⌘,).
+18. Auf die deutsche Tastaturbelegung umschalten und Schritt 13 in Safari und im Finder wiederholen. — **Erwartet:** Zurück und Vor funktionieren auch hier.
+
+## 6. Beenden mit Bestätigung (Kern) (1 min)
+
+19. In TextEdit ↑↓↑← zeichnen. — **Erwartet:** Die Anzeige bittet um Bestätigung mit ↑↓↑→, TextEdit läuft weiter.
+20. ↑↓↑→ zeichnen. — **Erwartet:** TextEdit wird beendet.
+21. TextEdit neu starten, ↑↓↑← und danach ← zeichnen. — **Erwartet:** Die Bestätigung ist abgebrochen, TextEdit läuft weiter, und ← löst nichts aus.
+
+## 7. App-Menü und Hilfeleiste (1 min)
+
+22. ↓ zeichnen und mit der Maus über die Felder fahren. — **Erwartet:** Der App-Ring erscheint, das Feld unter dem Zeiger wird vergrößert, ein Klick startet die App, Esc schließt den Ring.
+23. Zum Finder wechseln. — **Erwartet:** Die Hilfeleiste erscheint mit den Gesten des Finder-Profils, ein Klick schließt sie.
+
+## 8. App-Profile (1 min)
+
+24. Im Finder eine Datei auswählen und ↓↑ zeichnen. — **Erwartet:** Das Info-Fenster öffnet sich (⌘I aus dem Finder-Profil).
+25. In VS Code ↓↑ zeichnen, danach in Safari. — **Erwartet:** VS Code lädt das Fenster neu (VS-Code-Profil). In Safari startet die globale Aktion „Bildschirmfoto“; mit Esc abbrechen.
+26. In Einstellungen → Apps das Finder-Profil ausschalten, ↓↑ im Finder zeichnen und das Profil wieder einschalten. — **Erwartet:** Ausgeschaltet startet „Bildschirmfoto“ statt des Info-Fensters; eingeschaltet öffnet ↓↑ wieder das Info-Fenster.
+
+## 9. Gesperrte Apps und Websites (3 min)
+
+27. In Einstellungen → Gesperrt TextEdit als App sperren und in TextEdit rechts ziehen. — **Erwartet:** TextEdit erhält den Rechtsklick, Gesto zeichnet keine Spur, und die Hilfeleiste erscheint beim Wechsel zu TextEdit nicht.
+28. In Safari eine Website öffnen und im Statusmenü „Gesten auf dieser Seite deaktivieren“ wählen. — **Erwartet:** Die Anzeige bestätigt es. Auf dieser Seite lösen Gesten nichts aus, auf einer anderen Website schon. Die Domain steht unter Gesperrt.
+29. In Einstellungen → Gesperrt über + → „Website eingeben …“ `example.com` sperren und die Seite in Brave öffnen. — **Erwartet:** Auf example.com lösen Gesten in Brave nichts aus, auf einer anderen Website schon. Ohne Brave: mit „nicht geprüft“ vermerken.
+30. Alle drei Sperren mit − entfernen. — **Erwartet:** Gesten funktionieren in TextEdit und auf beiden Websites wieder.
+
+## 10. Statusmenü und Update-Prüfung (2 min)
+
+31. Das Statusmenü öffnen. — **Erwartet:** Version, Status „Gesten aktiv“, „Gesten erkennen“, „Gesten auf dieser Seite deaktivieren“, „Einstellungen …“ und „Beenden“ sind sichtbar.
+32. Mit ausgeschalteter Update-Prüfung `lsof -i -a -p "$(pgrep -x Gesto)"` ausführen. — **Erwartet:** keine Ausgabe, also keine Netzwerkverbindung.
+33. In Einstellungen → Allgemein „Nach Updates suchen“ einschalten und die Prüfung auslösen, danach wieder ausschalten. — **Erwartet:** Ein Ergebnis erscheint: „aktuell“, „Update verfügbar“ oder vor dem ersten veröffentlichten Release „Noch keine veröffentlichte Version gefunden.“
+
+## 11. Einstellungen und Speicher (2 min)
+
+34. Seitenleiste, Gesten-Karten, Auswahl-Popover und den Apps-Tab durchklicken, das Fenster schließen und wieder öffnen. — **Erwartet:** Alles reagiert, die Fensterposition bleibt erhalten.
+35. Ein eigenes Tastenkürzel aufnehmen und eine Geste neu aufnehmen, dabei einmal mit Esc abbrechen und einmal den Tab wechseln. — **Erwartet:** Die Aufnahme bricht sauber ab, nichts wird halb gespeichert.
+36. Den Speicher mit geöffnetem und geschlossenem Einstellungsfenster messen: `ps -o rss= -p "$(pgrep -x Gesto)"` und `footprint Gesto`. — **Erwartet:** Die Werte sind im Release-Issue notiert und im Verhältnis zu früheren Läufen unauffällig.
+
+## Erweiterte Prüfung
+
+Pflicht vor jedem öffentlichen Release und bei Änderungen an Onboarding, Berechtigung, Anmeldestart oder Einstellungen. Etwa 15 Minuten.
+
+37. In einem neuen Benutzerkonto ohne Vorkonfiguration die Schritte 1–3 ausführen. — **Erwartet:** wie dort; „Trotzdem öffnen“ ist nötig und reicht.
+38. Im neuen Konto die Abfrage der Bedienungshilfen bestätigen und Gesto erlauben. — **Erwartet:** Das Tutorial startet von selbst, zeigt drei Schritte (Grundgesten, App-Menü, Einstellungen) und lässt sich abschließen.
+39. Einstellungen → Allgemein → „Bei Anmeldung starten“ einschalten, ab- und wieder anmelden. — **Erwartet:** Gesto läuft nach der Anmeldung.
+40. VoiceOver einschalten und das Einstellungsfenster nur mit der Tastatur bedienen. — **Erwartet:** Alle Bedienelemente sind erreichbar und sinnvoll beschriftet.
+41. Die vorherige Version installieren, Einstellungen ändern, die Update-Prüfung einschalten und danach durch die neue Version ersetzen (Programme-Ordner überschreiben). — **Erwartet:** Die Bedienungshilfen-Berechtigung und die geänderten Einstellungen bleiben erhalten.
+
+## Nach dem Veröffentlichen
+
+- [ ] Auf einer installierten älteren Version mit eingeschalteter Prüfung erscheint „Update verfügbar“ in den Einstellungen und im Statusmenü.
+- [ ] Der Link öffnet die Release-Seite.
+
+## Betriebssysteme
+
+| macOS | getestet | nicht getestet | Bemerkung |
+| --- | --- | --- | --- |
+| 14 | | | niedrigste unterstützte Version, nur Kern-Abschnitte |
+| 15 | | | CI deckt die Tests automatisch ab |
+| 26 | | | |
+| 27 | | | |
+
+## Abdeckung
+
+Funktionen aus [gesto_features.md](../gesto_features.md), die Event-Tap oder Berechtigungen berühren:
+
+| Funktion | Schritte |
+| --- | --- |
+| Bedienungshilfen-Berechtigung erteilen, entziehen, Statusanzeige | 4, 7, 8, 38 |
+| Gestenmodus per Rechts-Ziehen, Kontextmenü beim Loslassen (#5, #9) | 9, 10, 12 |
+| Trackpad: Zwei-Finger-Klick und ziehen | 11 |
+| Spur und Anzeige mit Hinweiszeilen (#27) | 9, 19 |
+| Globale Kernaktionen (#7), deutsche Tastatur (#43) | 13–18 |
+| Beenden mit Bestätigung (#76, #77) | 19–21 |
+| App-Menü (Phase 4) | 22 |
+| Hilfeleiste beim App-Wechsel (#29) | 23, 27 |
+| App-Profile, Profil abschalten (#73, #74) | 24–26 |
+| Gesperrte Apps und Websites, Safari und Chromium (#106–#115) | 27–30 |
+| Tutorial (#96–#103) | 5, 6, 38 |
+| Update-Prüfung aus und an (#132, #133) | 32, 33 |
+| Anmeldestart (#50) | 39 |
+| Speicher | 36 |
+| Installation, Gatekeeper, Update der Vorversion | 1–3, 37, 41 |
