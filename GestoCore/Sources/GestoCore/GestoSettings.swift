@@ -105,6 +105,26 @@ public struct GestoSettings: Codable, Sendable, Equatable {
     /// takes the default.
     public var checksForUpdates: Bool
 
+    /// Where the HUD appears (issue #177). Default: bottom center. Stored under "hudPosition" as
+    /// {"mode":"pointer"} or {"mode":"screen","x":0...1000,"y":0...1000} (per mille of the visible
+    /// frame). Invalid data takes the default; see `LossyOverlayPosition`.
+    public var hudPosition: OverlayPosition
+
+    /// Where the help bar appears (issue #177). Same format and default as `hudPosition`, stored under
+    /// "helpBarPosition".
+    public var helpBarPosition: OverlayPosition
+
+    /// Width and colour of the trail line (issue #177). Default: 4 and the accent colour. Stored under
+    /// "trailStyle" as {"width":1...12,"color":"accent" | "#RRGGBB"}; each invalid field takes its default.
+    /// Change it through `setTrailWidth(_:)` and `setTrailColor(_:)`.
+    public private(set) var trailStyle: TrailStyle
+
+    /// Minimum stroke segment in points (macOS) or pixels (Linux), clamped to `DirectionTolerance.range`
+    /// (issue #177). Default: 20. Stored under "directionTolerance" as an integer; a missing, `null` or
+    /// non-integer value takes the default, an out-of-range value is clamped. Change it through
+    /// `setDirectionTolerance(_:)`.
+    public private(set) var directionTolerance: Int
+
     public init(
         gesturesEnabled: Bool = true,
         disabledActions: Set<GestureAction> = [],
@@ -120,7 +140,11 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         liquidGlassEnabled: Bool = true,
         checksForUpdates: Bool = false,
         blockedSites: [BlockedSiteEntry] = [],
-        blockedApps: [BlockedAppEntry] = []
+        blockedApps: [BlockedAppEntry] = [],
+        hudPosition: OverlayPosition = .bottomCenter,
+        helpBarPosition: OverlayPosition = .bottomCenter,
+        trailStyle: TrailStyle = .default,
+        directionTolerance: Int = DirectionTolerance.defaultPoints
     ) {
         self.gesturesEnabled = gesturesEnabled
         self.disabledActions = disabledActions
@@ -138,6 +162,10 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         self.blockedApps = Self.uniqueAppEntries(blockedApps + disabledApps.map { BlockedAppEntry(app: $0) })
         self.liquidGlassEnabled = liquidGlassEnabled
         self.checksForUpdates = checksForUpdates
+        self.hudPosition = hudPosition
+        self.helpBarPosition = helpBarPosition
+        self.trailStyle = trailStyle
+        self.directionTolerance = DirectionTolerance.clamped(directionTolerance)
     }
 
     /// Most website entries a settings file can hold. Further entries are dropped on load and refused
@@ -203,6 +231,27 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         min(max(seconds, helpBarDurationRange.lowerBound), helpBarDurationRange.upperBound)
     }
 
+    /// Sets the minimum stroke segment, clamped to `DirectionTolerance.range` (issue #177).
+    public mutating func setDirectionTolerance(_ points: Int) {
+        directionTolerance = DirectionTolerance.clamped(points)
+    }
+
+    /// Sets the trail line width, clamped to `TrailStyle.widthRange` (issue #177).
+    public mutating func setTrailWidth(_ width: Int) {
+        trailStyle = TrailStyle(width: width, color: trailStyle.color)
+    }
+
+    /// Sets the trail line colour (issue #177).
+    public mutating func setTrailColor(_ color: TrailColor) {
+        trailStyle = TrailStyle(width: trailStyle.width, color: color)
+    }
+
+    /// Recognizer parameters for `directionTolerance` in points (issue #177). Builds a new value and
+    /// precomputes its angle table: call it when settings change, never per pointer event.
+    public var recognizerConfiguration: RecognizerConfiguration {
+        RecognizerConfiguration(minimumSegmentLength: Double(directionTolerance))
+    }
+
     /// Puts `app` into the slot of `direction`, or clears the slot for `nil`.
     public mutating func setLauncherApp(_ app: LauncherApp?, for direction: MenuDirection) {
         launcherApps[direction] = app
@@ -261,6 +310,10 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         case userShortcuts
         case appProfiles
         case quitConfirmation
+        case hudPosition
+        case helpBarPosition
+        case trailStyle
+        case directionTolerance
     }
 
     public init(from decoder: any Decoder) throws {
@@ -345,6 +398,17 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         checksForUpdates = (try? container.decodeIfPresent(Bool.self, forKey: .checksForUpdates))
             ?? defaults.checksForUpdates
 
+        // Issue #177. The lossy types never throw; a `null` or missing value takes the default.
+        hudPosition = ((try? container.decodeIfPresent(LossyOverlayPosition.self, forKey: .hudPosition)) ?? nil)?.value
+            ?? defaults.hudPosition
+        helpBarPosition = ((try? container.decodeIfPresent(LossyOverlayPosition.self, forKey: .helpBarPosition)) ?? nil)?.value
+            ?? defaults.helpBarPosition
+        trailStyle = ((try? container.decodeIfPresent(LossyTrailStyle.self, forKey: .trailStyle)) ?? nil)?.value
+            ?? defaults.trailStyle
+        directionTolerance = ((try? container.decodeIfPresent(Int.self, forKey: .directionTolerance)) ?? nil)
+            .map(DirectionTolerance.clamped)
+            ?? defaults.directionTolerance
+
         // Legacy field (issue #25), folded into `globalBindingOverrides` on decode and never written again (issue #72).
         if let entries = try? container.decodeIfPresent([String: LossyGesture].self, forKey: .systemFunctionGestures) {
             var legacy: [SystemFunction: Gesture] = [:]
@@ -384,6 +448,10 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         try container.encode(blockedApps.map(EncodedBlockedApp.init), forKey: .disabledApps)
         try container.encode(liquidGlassEnabled, forKey: .liquidGlassEnabled)
         try container.encode(checksForUpdates, forKey: .checksForUpdates)
+        try container.encode(EncodedOverlayPosition(hudPosition), forKey: .hudPosition)
+        try container.encode(EncodedOverlayPosition(helpBarPosition), forKey: .helpBarPosition)
+        try container.encode(EncodedTrailStyle(trailStyle), forKey: .trailStyle)
+        try container.encode(directionTolerance, forKey: .directionTolerance)
         // Always true: whatever is saved has passed the one-time close tab carry-over (see `init(from:)`).
         try container.encode(true, forKey: .closeTabSwitchMigrated)
         try container.encode(helpBarDurationSeconds, forKey: .helpBarDurationSeconds)

@@ -116,7 +116,11 @@ struct ResettableSettingTests {
 
     @Test("all cases in display order")
     func allCasesOrder() {
-        #expect(ResettableSetting.allCases == [.gesturesEnabled, .helpBar, .liquidGlass, .updateCheck])
+        // Issue #177 appended the overlay settings.
+        #expect(ResettableSetting.allCases == [
+            .gesturesEnabled, .helpBar, .liquidGlass, .updateCheck,
+            .hudPosition, .helpBarPosition, .trail, .directionTolerance,
+        ])
     }
 
     @Test("resetting a default setting does not write")
@@ -126,5 +130,75 @@ struct ResettableSettingTests {
         let store = SettingsStore(storage: storage)
         store.update { ResettableSetting.helpBar.reset(in: &$0) }
         #expect(storage.saveCount == 0)
+    }
+
+    // MARK: Overlay settings (issue #177)
+
+    /// `settings` with every overlay field changed, so each case has something to reset.
+    private func allOverlayFieldsChanged() -> GestoSettings {
+        var settings = GestoSettings.default
+        settings.hudPosition = .pointer
+        settings.helpBarPosition = .pointer
+        settings.setTrailWidth(9)
+        settings.setTrailColor(.rgb(0xFF0000))
+        settings.setDirectionTolerance(40)
+        return settings
+    }
+
+    @Test("each overlay case is modified by its own field only")
+    func overlayCasesMarkOnlyTheirOwnField() {
+        var hud = GestoSettings.default
+        hud.hudPosition = .pointer
+        var bar = GestoSettings.default
+        bar.helpBarPosition = .pointer
+        var width = GestoSettings.default
+        width.setTrailWidth(9)
+        var color = GestoSettings.default
+        color.setTrailColor(.rgb(0xFF0000))
+        var tolerance = GestoSettings.default
+        tolerance.setDirectionTolerance(40)
+
+        let overlay: [ResettableSetting] = [.hudPosition, .helpBarPosition, .trail, .directionTolerance]
+        let expectations: [(GestoSettings, [ResettableSetting])] = [
+            (hud, [.hudPosition]), (bar, [.helpBarPosition]), (width, [.trail]), (color, [.trail]), (tolerance, [.directionTolerance]),
+        ]
+        for (settings, modified) in expectations {
+            for setting in overlay {
+                #expect(setting.isModified(in: settings) == modified.contains(setting), "\(setting)")
+            }
+            #expect(ResettableSetting.helpBar.isModified(in: settings) == false)
+        }
+    }
+
+    @Test("resetting an overlay case restores only its own fields")
+    func overlayResetRestoresOnlyItsFields() {
+        var settings = allOverlayFieldsChanged()
+        ResettableSetting.trail.reset(in: &settings)
+        #expect(settings.trailStyle == .default)
+        #expect(settings.hudPosition == .pointer)
+        #expect(settings.helpBarPosition == .pointer)
+        #expect(settings.directionTolerance == 40)
+
+        ResettableSetting.hudPosition.reset(in: &settings)
+        #expect(settings.hudPosition == .bottomCenter)
+        #expect(settings.helpBarPosition == .pointer)
+
+        ResettableSetting.helpBarPosition.reset(in: &settings)
+        #expect(settings.helpBarPosition == .bottomCenter)
+        #expect(settings.directionTolerance == 40)
+
+        ResettableSetting.directionTolerance.reset(in: &settings)
+        #expect(settings == .default)
+    }
+
+    @Test("resetting an overlay case is idempotent")
+    func overlayResetIsIdempotent() {
+        for setting in [ResettableSetting.hudPosition, .helpBarPosition, .trail, .directionTolerance] {
+            var settings = allOverlayFieldsChanged()
+            setting.reset(in: &settings)
+            let once = settings
+            setting.reset(in: &settings)
+            #expect(settings == once, "\(setting)")
+        }
     }
 }
