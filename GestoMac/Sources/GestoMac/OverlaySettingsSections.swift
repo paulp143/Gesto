@@ -120,18 +120,26 @@ struct HUDSettingsSection: View {
 /// Look of the line drawn during a gesture: width and colour (issue #177).
 struct TrailSettingsSection: View {
     @Bindable var settings: SettingsModel
+    /// The colour wheel reports every step of a drag; the colour is written once it rests.
+    @State private var colorWriter = SettlingWriter<TrailColor>()
 
     private var usesAccent: Binding<Bool> {
         Binding(
-            get: { settings.trailColor == .accent },
-            set: { settings.trailColor = $0 ? .accent : .rgb(OverlaySettingsText.customColorStart) }
+            get: { (colorWriter.pending ?? settings.trailColor) == .accent },
+            set: { usesAccent in
+                // The switch decides now; a colour still waiting from the wheel must not override it.
+                colorWriter.cancel()
+                settings.trailColor = usesAccent ? .accent : .rgb(OverlaySettingsText.customColorStart)
+            }
         )
     }
 
     private var color: Binding<Color> {
         Binding(
-            get: { TrailColorConversion.color(settings.trailColor) },
-            set: { settings.trailColor = TrailColorConversion.trailColor(from: $0) }
+            get: { TrailColorConversion.color(colorWriter.pending ?? settings.trailColor) },
+            set: { newColor in
+                colorWriter.propose(TrailColorConversion.trailColor(from: newColor)) { settings.trailColor = $0 }
+            }
         )
     }
 
@@ -161,32 +169,45 @@ struct TrailSettingsSection: View {
                 systemImage: OverlaySettingsText.trailSectionSymbol
             )
         }
+        .onDisappear { colorWriter.flush() }
     }
 }
 
 /// Minimum stroke segment before a direction counts: a logarithmic slider with the named steps, and a field
-/// for exact pixels (issue #177). The slider keeps its value locally while it is dragged and writes the
-/// setting only when the drag ends, so the settings file is not rewritten for every tick.
+/// for exact pixels (issue #177). The slider keeps its value locally and writes the setting when a drag ends
+/// or once the value rests (keyboard and VoiceOver never end a drag), so the settings file is not rewritten
+/// for every step.
 struct ToleranceSettingsSection: View {
     @Bindable var settings: SettingsModel
-    /// Slider position while dragging; `nil` shows the stored value.
-    @State private var sliderPosition: Double?
+    /// Slider position not written yet.
+    @State private var sliderWriter = SettlingWriter<Double>()
 
     private var shownPoints: Int {
-        sliderPosition.map(DirectionTolerance.points(forSliderPosition:)) ?? settings.directionTolerance
+        sliderWriter.pending.map(DirectionTolerance.points(forSliderPosition:)) ?? settings.directionTolerance
     }
 
     private var slider: Binding<Double> {
         Binding(
-            get: { sliderPosition ?? DirectionTolerance.sliderPosition(forPoints: settings.directionTolerance) },
-            set: { sliderPosition = $0 }
+            get: { sliderWriter.pending ?? DirectionTolerance.sliderPosition(forPoints: settings.directionTolerance) },
+            set: { position in
+                sliderWriter.propose(position) { settings.directionTolerance = DirectionTolerance.points(forSliderPosition: $0) }
+            }
+        )
+    }
+
+    /// The field and the stepper write at once; a slider value still waiting must not override them.
+    private var exactPoints: Binding<Int> {
+        Binding(
+            get: { settings.directionTolerance },
+            set: { points in
+                sliderWriter.cancel()
+                settings.directionTolerance = points
+            }
         )
     }
 
     private func finishEditing(_ isEditing: Bool) {
-        guard !isEditing, let position = sliderPosition else { return }
-        settings.directionTolerance = DirectionTolerance.points(forSliderPosition: position)
-        sliderPosition = nil
+        if !isEditing { sliderWriter.flush() }
     }
 
     var body: some View {
@@ -197,12 +218,12 @@ struct ToleranceSettingsSection: View {
                 reset: settings.resetAction(for: .directionTolerance)
             ) {
                 HStack(spacing: 6) {
-                    TextField(OverlaySettingsText.toleranceTitle, value: $settings.directionTolerance, format: .number)
+                    TextField(OverlaySettingsText.toleranceTitle, value: exactPoints, format: .number)
                         .multilineTextAlignment(.trailing)
                         .frame(width: 48)
                     Stepper(
                         OverlaySettingsText.toleranceTitle,
-                        value: $settings.directionTolerance,
+                        value: exactPoints,
                         in: DirectionTolerance.range
                     )
                 }
@@ -234,5 +255,6 @@ struct ToleranceSettingsSection: View {
                 systemImage: OverlaySettingsText.recognitionSectionSymbol
             )
         }
+        .onDisappear { sliderWriter.flush() }
     }
 }
