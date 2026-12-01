@@ -116,7 +116,6 @@ Then follow steps 2 to 4 above.
 
 - X11 only. Wayland is not supported and was not tested. Under Wayland, app profiles and the overlay are not available.
 - Mouse only: no touchpad gestures and no keyboard input.
-- Gesture overlay (HUD) at the pointer, not centred. Changing its position is planned in [#177](https://github.com/paulp143/Gesto/issues/177).
 - Memory: the background service uses about 18–25 MB. The tray and settings process (`gesto-agent`) measured about 100 MB on a test laptop; the target is 35 MB and is not met yet.
 
 ## Reporting problems
