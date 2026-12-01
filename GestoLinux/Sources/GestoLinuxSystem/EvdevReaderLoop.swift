@@ -82,8 +82,8 @@ struct EvdevReaderLoop {
     private var recognizer: RecognizerConfiguration
     /// `false` once the control pipe hung up; its poll entry is then ignored instead of spinning.
     private var controlIsOpen = true
-    /// Bytes of a control message that arrived in pieces (a write of 8 bytes is atomic, so this stays empty).
-    private var controlRemainder: [UInt8] = []
+    /// Turns the bytes of the control pipe into tolerances.
+    private var controlDecoder = ToleranceControlDecoder()
     /// Index 0: stop pipe. Index 1: control pipe. Then the watcher, if any. Then one entry per device, in
     /// `devices` order.
     private var pollFDs: [pollfd] = []
@@ -241,26 +241,15 @@ struct EvdevReaderLoop {
 
     private mutating func drainControl() {
         var chunk = [UInt8](repeating: 0, count: 64)
-        var bytes = controlRemainder
+        var newest: Double?
         while true {
             let count = chunk.withUnsafeMutableBytes { Glibc.read(configuration.controlReadFD, $0.baseAddress, $0.count) }
             if count < 0, errno == EINTR { continue }
             if count <= 0 { break }
-            bytes.append(contentsOf: chunk[0..<count])
+            if let length = controlDecoder.append(chunk[0..<count]) { newest = length }
         }
-        var newest: UInt64?
-        var index = 0
-        while bytes.count - index >= 8 {
-            var bits: UInt64 = 0
-            for offset in 0..<8 { bits |= UInt64(bytes[index + offset]) << UInt64(8 * offset) }
-            newest = bits
-            index += 8
-        }
-        controlRemainder = Array(bytes[index...])
         guard let newest else { return }
-        let length = Double(bitPattern: newest)
-        guard length.isFinite, length > 0 else { return }
-        recognizer = RecognizerConfiguration(minimumSegmentLength: length)
+        recognizer = RecognizerConfiguration(minimumSegmentLength: newest)
         for device in devices { device.engine.setConfiguration(recognizer) }
     }
 

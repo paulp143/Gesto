@@ -69,8 +69,8 @@ public final class LinuxGestureInputSource: GestureInputSource {
         guard configuration != recognizerConfiguration || controlWriteIsPending else { return }
         recognizerConfiguration = configuration
         guard let control = controlPipe else { return }
-        var bits = configuration.minimumSegmentLength.bitPattern.littleEndian
-        let written = withUnsafeBytes(of: &bits) { Glibc.write(control.write, $0.baseAddress, 8) }
+        let bytes = ToleranceControlDecoder.encode(configuration.minimumSegmentLength)
+        let written = bytes.withUnsafeBytes { Glibc.write(control.write, $0.baseAddress, $0.count) }
         controlWriteIsPending = written != 8
         if written == 8 { recognizerWriteCount += 1 }
     }
