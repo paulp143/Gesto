@@ -12,6 +12,10 @@ final class GesturesPane {
 
     private let controller: SettingsController
     private let list: Widget
+    /// Shown instead of the rows when the search finds nothing (issue #177).
+    private let noResults: Widget
+    /// The search text, parsed once per change.
+    private var query = GestureSearchQuery("")
     private var rows: [GestureRow] = []
     private var switches: [Gesture: Widget] = [:]
     /// Set while a switch is updated from the settings, so its signal does not write the value back.
@@ -24,6 +28,11 @@ final class GesturesPane {
         gesto_widget_set_margins(root, 16)
         gesto_box_append(root, heading("Gesten"))
         gesto_box_append(root, hint("Rechte Maustaste gedrückt halten und in die Richtungen ziehen, die die Pfeile zeigen."))
+        let search = gesto_search_entry_new(GesturesPaneModel.searchPlaceholder)!
+        gesto_box_append(root, search)
+        noResults = hint(GesturesPaneModel.noResultsText)
+        gesto_widget_set_visible(noResults, 0)
+        gesto_box_append(root, noResults)
         list = gesto_box_new(1, 6)
         gesto_box_append(root, gesto_scrolled_new(list))
         let resetAll = gesto_button_new("Alle Gesten zurücksetzen")!
@@ -32,6 +41,11 @@ final class GesturesPane {
         }
         gesto_box_append(root, resetAll)
 
+        onSearchChanged(search) { [unowned self] text in
+            // Not inside the signal of a row: the search entry is no row, so the list may be rebuilt at once.
+            query = GestureSearchQuery(text)
+            rebuild()
+        }
         rebuild()
         controller.onChange { [unowned self] settings in self.settingsChanged(settings) }
     }
@@ -39,7 +53,7 @@ final class GesturesPane {
     // MARK: Updating
 
     private func currentRows(_ settings: GestoSettings) -> [GestureRow] {
-        GesturesPaneModel.rows(settings, defaults: LinuxActionMap.defaults)
+        GesturesPaneModel.rows(settings, defaults: LinuxActionMap.defaults, matching: query)
     }
 
     /// The settings changed, here or elsewhere. A switch that only flipped is updated in place; anything
@@ -77,6 +91,7 @@ final class GesturesPane {
         for row in rows {
             gesto_box_append(list, makeRow(row))
         }
+        gesto_widget_set_visible(noResults, rows.isEmpty && !query.isEmpty ? 1 : 0)
     }
 
     private func makeRow(_ row: GestureRow) -> Widget {

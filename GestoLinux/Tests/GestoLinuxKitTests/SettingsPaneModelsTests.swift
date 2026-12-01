@@ -134,4 +134,41 @@ struct SettingsPaneModelsTests {
         #expect(GestureEntry.removingLast(from: Gesture(.left)).isEmpty)
         #expect(GestureEntry.removingLast(from: Gesture.empty).isEmpty)
     }
+
+    // MARK: Search (issue #177)
+
+    @Test func theSearchTextsAreTheSharedGermanTexts() {
+        #expect(GesturesPaneModel.searchPlaceholder == "Gesten suchen (z. B. ↓→, rechts, Zurück)")
+        #expect(GesturesPaneModel.noResultsText == "Keine passenden Gesten")
+    }
+
+    @Test func anEmptyQueryKeepsEveryRow() {
+        let all = Self.rows(.default)
+        let filtered = GesturesPaneModel.rows(.default, defaults: Self.defaults, matching: GestureSearchQuery(""))
+        #expect(filtered == all)
+    }
+
+    @Test func aQueryOfArrowsKeepsTheRowsWhoseGestureContainsThem() throws {
+        let all = Self.rows(.default)
+        let row = try #require(all.first { $0.gesture.directions.count >= 2 })
+        let query = GestureSearchQuery(row.arrows)
+        let filtered = GesturesPaneModel.rows(.default, defaults: Self.defaults, matching: query)
+        #expect(filtered.contains { $0.gesture == row.gesture })
+        #expect(filtered.count < all.count)
+        for found in filtered {
+            #expect(query.matches(gesture: found.gesture, actionTitle: found.title))
+        }
+    }
+
+    @Test func aQueryWithATitleFindsThatRow() throws {
+        let all = Self.rows(.default)
+        let row = try #require(all.first { !$0.title.isEmpty })
+        let filtered = GesturesPaneModel.rows(.default, defaults: Self.defaults, matching: GestureSearchQuery(row.title))
+        #expect(filtered.contains { $0.gesture == row.gesture })
+    }
+
+    @Test func aQueryWithoutAMatchKeepsNoRow() {
+        let filtered = GesturesPaneModel.rows(.default, defaults: Self.defaults, matching: GestureSearchQuery("xyzxyzxyz"))
+        #expect(filtered.isEmpty)
+    }
 }
