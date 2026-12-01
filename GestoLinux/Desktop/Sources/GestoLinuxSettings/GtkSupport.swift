@@ -18,6 +18,26 @@ final class IntClosureBox {
     init(_ action: @escaping (Int) -> Void) { self.action = action }
 }
 
+/// Same for callbacks that carry the text of an entry.
+final class TextClosureBox {
+    let action: (String) -> Void
+    init(_ action: @escaping (String) -> Void) { self.action = action }
+}
+
+/// Same for callbacks that carry a point (the drop position of the preview).
+final class PointClosureBox {
+    let action: (Int, Int) -> Void
+    init(_ action: @escaping (Int, Int) -> Void) { self.action = action }
+}
+
+private let releaseTextClosureBox: gesto_release = { context in
+    if let context { Unmanaged<TextClosureBox>.fromOpaque(context).release() }
+}
+
+private let releasePointClosureBox: gesto_release = { context in
+    if let context { Unmanaged<PointClosureBox>.fromOpaque(context).release() }
+}
+
 private let releaseClosureBox: gesto_release = { context in
     if let context { Unmanaged<ClosureBox>.fromOpaque(context).release() }
 }
@@ -48,6 +68,48 @@ func onSpinChanged(_ spin: Widget, _ action: @escaping (Int) -> Void) {
         guard let context else { return }
         Unmanaged<IntClosureBox>.fromOpaque(context).takeUnretainedValue().action(Int(value))
     }, box, releaseIntClosureBox)
+}
+
+func onScaleChanged(_ scale: Widget, _ action: @escaping (Int) -> Void) {
+    let box = Unmanaged.passRetained(IntClosureBox(action)).toOpaque()
+    gesto_scale_connect_changed(scale, { context, value in
+        guard let context else { return }
+        Unmanaged<IntClosureBox>.fromOpaque(context).takeUnretainedValue().action(Int(value))
+    }, box, releaseIntClosureBox)
+}
+
+func onDropdownSelected(_ dropdown: Widget, _ action: @escaping (Int) -> Void) {
+    let box = Unmanaged.passRetained(IntClosureBox(action)).toOpaque()
+    gesto_dropdown_connect_selected(dropdown, { context, value in
+        guard let context else { return }
+        Unmanaged<IntClosureBox>.fromOpaque(context).takeUnretainedValue().action(Int(value))
+    }, box, releaseIntClosureBox)
+}
+
+/// `rgb` is 0xRRGGBB.
+func onColorChanged(_ button: Widget, _ action: @escaping (UInt32) -> Void) {
+    let box = Unmanaged.passRetained(IntClosureBox { action(UInt32(truncatingIfNeeded: $0)) }).toOpaque()
+    gesto_color_button_connect_changed(button, { context, value in
+        guard let context else { return }
+        Unmanaged<IntClosureBox>.fromOpaque(context).takeUnretainedValue().action(Int(value))
+    }, box, releaseIntClosureBox)
+}
+
+func onSearchChanged(_ entry: Widget, _ action: @escaping (String) -> Void) {
+    let box = Unmanaged.passRetained(TextClosureBox(action)).toOpaque()
+    gesto_search_entry_connect_changed(entry, { context, text in
+        guard let context else { return }
+        Unmanaged<TextClosureBox>.fromOpaque(context).takeUnretainedValue().action(text.map { String(cString: $0) } ?? "")
+    }, box, releaseTextClosureBox)
+}
+
+/// Called with the new top-left corner of the placeholder, in the preview's pixels, when a drag ends.
+func onPreviewDrop(_ preview: Widget, _ action: @escaping (Int, Int) -> Void) {
+    let box = Unmanaged.passRetained(PointClosureBox(action)).toOpaque()
+    gesto_position_preview_connect_drop(preview, { context, x, y in
+        guard let context else { return }
+        Unmanaged<PointClosureBox>.fromOpaque(context).takeUnretainedValue().action(Int(x), Int(y))
+    }, box, releasePointClosureBox)
 }
 
 /// Starts a program without blocking the window. `onExit` gets the exit code, -1 if it ended by a signal;

@@ -12,6 +12,8 @@
 typedef struct {
     gesto_cb cb;
     gesto_int_cb int_cb;
+    gesto_text_cb text_cb;
+    gesto_point_cb point_cb;
     void *ctx;
     gesto_release release;
 } ui_closure;
@@ -200,6 +202,272 @@ void *gesto_scrolled_new(void *child) {
     gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scrolled), GTK_WIDGET(child));
     gtk_widget_set_vexpand(scrolled, TRUE);
     return scrolled;
+}
+
+/* ---- Scale, drop-down, colour button, search entry, position preview (issue #177) ---- */
+
+void *gesto_scale_new(int minimum, int maximum) {
+    GtkWidget *scale = gtk_scale_new_with_range(GTK_ORIENTATION_HORIZONTAL, minimum, maximum, 1);
+    gtk_scale_set_draw_value(GTK_SCALE(scale), FALSE);
+    gtk_widget_set_hexpand(scale, TRUE);
+    gtk_widget_set_valign(scale, GTK_ALIGN_CENTER);
+    return scale;
+}
+
+void gesto_scale_add_mark(void *scale, int value, const char *label) {
+    gtk_scale_add_mark(GTK_SCALE(scale), value, GTK_POS_BOTTOM, label);
+}
+
+void gesto_scale_set_value(void *scale, int value) {
+    gtk_range_set_value(GTK_RANGE(scale), value);
+}
+
+static void scale_trampoline(GtkRange *range, gpointer data) {
+    ui_closure *closure = data;
+    closure->int_cb(closure->ctx, (int)(gtk_range_get_value(range) + 0.5));
+}
+
+void gesto_scale_connect_changed(void *scale, gesto_int_cb cb, void *ctx, gesto_release release) {
+    g_signal_connect_data(scale, "value-changed", G_CALLBACK(scale_trampoline),
+                          ui_closure_new(NULL, cb, ctx, release), ui_closure_free, 0);
+}
+
+void *gesto_dropdown_new(const char *const *items, int count) {
+    /* gtk_drop_down_new_from_strings wants a NULL-terminated array and copies the strings. */
+    const char **terminated = g_new0(const char *, count + 1);
+    for (int index = 0; index < count; index++) {
+        terminated[index] = items[index];
+    }
+    GtkWidget *dropdown = gtk_drop_down_new_from_strings(terminated);
+    g_free(terminated);
+    gtk_widget_set_valign(dropdown, GTK_ALIGN_CENTER);
+    return dropdown;
+}
+
+void gesto_dropdown_set_selected(void *dropdown, int index) {
+    gtk_drop_down_set_selected(GTK_DROP_DOWN(dropdown), (guint)index);
+}
+
+static void dropdown_trampoline(GObject *object, GParamSpec *spec, gpointer data) {
+    (void)spec;
+    ui_closure *closure = data;
+    closure->int_cb(closure->ctx, (int)gtk_drop_down_get_selected(GTK_DROP_DOWN(object)));
+}
+
+void gesto_dropdown_connect_selected(void *dropdown, gesto_int_cb cb, void *ctx, gesto_release release) {
+    g_signal_connect_data(dropdown, "notify::selected", G_CALLBACK(dropdown_trampoline),
+                          ui_closure_new(NULL, cb, ctx, release), ui_closure_free, 0);
+}
+
+static int rgba_to_rgb(const GdkRGBA *color) {
+    int red = (int)(color->red * 255 + 0.5);
+    int green = (int)(color->green * 255 + 0.5);
+    int blue = (int)(color->blue * 255 + 0.5);
+    return (red << 16) | (green << 8) | blue;
+}
+
+void *gesto_color_button_new(void) {
+#if GTK_CHECK_VERSION(4, 10, 0)
+    GtkColorDialog *dialog = gtk_color_dialog_new();
+    gtk_color_dialog_set_with_alpha(dialog, FALSE);
+    GtkWidget *button = gtk_color_dialog_button_new(dialog);
+#else
+    GtkWidget *button = gtk_color_button_new();
+    gtk_color_chooser_set_use_alpha(GTK_COLOR_CHOOSER(button), FALSE);
+#endif
+    gtk_widget_set_valign(button, GTK_ALIGN_CENTER);
+    return button;
+}
+
+void gesto_color_button_set_rgb(void *button, unsigned rgb) {
+    GdkRGBA color = {
+        ((rgb >> 16) & 0xFF) / 255.0f, ((rgb >> 8) & 0xFF) / 255.0f, (rgb & 0xFF) / 255.0f, 1.0f
+    };
+#if GTK_CHECK_VERSION(4, 10, 0)
+    gtk_color_dialog_button_set_rgba(GTK_COLOR_DIALOG_BUTTON(button), &color);
+#else
+    gtk_color_chooser_set_rgba(GTK_COLOR_CHOOSER(button), &color);
+#endif
+}
+
+#if GTK_CHECK_VERSION(4, 10, 0)
+static void color_trampoline(GObject *object, GParamSpec *spec, gpointer data) {
+    (void)spec;
+    ui_closure *closure = data;
+    closure->int_cb(closure->ctx, rgba_to_rgb(gtk_color_dialog_button_get_rgba(GTK_COLOR_DIALOG_BUTTON(object))));
+}
+#else
+static void color_trampoline(GtkColorButton *button, gpointer data) {
+    ui_closure *closure = data;
+    GdkRGBA color;
+    gtk_color_chooser_get_rgba(GTK_COLOR_CHOOSER(button), &color);
+    closure->int_cb(closure->ctx, rgba_to_rgb(&color));
+}
+#endif
+
+void gesto_color_button_connect_changed(void *button, gesto_int_cb cb, void *ctx, gesto_release release) {
+#if GTK_CHECK_VERSION(4, 10, 0)
+    const char *signal_name = "notify::rgba";
+#else
+    const char *signal_name = "color-set";
+#endif
+    g_signal_connect_data(button, signal_name, G_CALLBACK(color_trampoline),
+                          ui_closure_new(NULL, cb, ctx, release), ui_closure_free, 0);
+}
+
+void *gesto_search_entry_new(const char *placeholder) {
+    GtkWidget *entry = gtk_entry_new();
+    gtk_entry_set_placeholder_text(GTK_ENTRY(entry), placeholder);
+    gtk_entry_set_icon_from_icon_name(GTK_ENTRY(entry), GTK_ENTRY_ICON_PRIMARY, "edit-find-symbolic");
+    gtk_widget_set_hexpand(entry, TRUE);
+    return entry;
+}
+
+static void search_trampoline(GtkEditable *editable, gpointer data) {
+    ui_closure *closure = data;
+    closure->text_cb(closure->ctx, gtk_editable_get_text(editable));
+}
+
+void gesto_search_entry_connect_changed(void *entry, gesto_text_cb cb, void *ctx, gesto_release release) {
+    ui_closure *closure = ui_closure_new(NULL, NULL, ctx, release);
+    closure->text_cb = cb;
+    g_signal_connect_data(entry, "changed", G_CALLBACK(search_trampoline), closure, ui_closure_free, 0);
+}
+
+/* The preview keeps its state in the widget, freed with it. */
+typedef struct {
+    int box_x, box_y, box_width, box_height;
+    int at_pointer;
+    gboolean dragging;
+    double offset_x, offset_y;
+    ui_closure *drop;
+} preview_state;
+
+static void preview_state_free(gpointer data) {
+    preview_state *state = data;
+    if (state->drop != NULL) {
+        ui_closure_free(state->drop, NULL);
+    }
+    g_free(state);
+}
+
+static void rounded_rectangle(cairo_t *cr, double x, double y, double width, double height, double radius) {
+    cairo_new_sub_path(cr);
+    cairo_arc(cr, x + width - radius, y + radius, radius, -G_PI / 2, 0);
+    cairo_arc(cr, x + width - radius, y + height - radius, radius, 0, G_PI / 2);
+    cairo_arc(cr, x + radius, y + height - radius, radius, G_PI / 2, G_PI);
+    cairo_arc(cr, x + radius, y + radius, radius, G_PI, 3 * G_PI / 2);
+    cairo_close_path(cr);
+}
+
+static void preview_draw(GtkDrawingArea *area, cairo_t *cr, int width, int height, gpointer data) {
+    (void)area;
+    preview_state *state = data;
+    /* The mini screen: a neutral fill and border that work on a light and on a dark theme. */
+    rounded_rectangle(cr, 0.5, 0.5, width - 1, height - 1, 8);
+    cairo_set_source_rgba(cr, 0.5, 0.5, 0.5, 0.15);
+    cairo_fill_preserve(cr);
+    cairo_set_source_rgba(cr, 0.5, 0.5, 0.5, 0.6);
+    cairo_set_line_width(cr, 1);
+    cairo_stroke(cr);
+
+    double x = state->box_x + (state->dragging ? state->offset_x : 0);
+    double y = state->box_y + (state->dragging ? state->offset_y : 0);
+    rounded_rectangle(cr, x, y, state->box_width, state->box_height, 4);
+    cairo_set_source_rgba(cr, 0.21, 0.52, 0.89, 0.45);
+    cairo_fill_preserve(cr);
+    cairo_set_source_rgba(cr, 0.21, 0.52, 0.89, 0.9);
+    cairo_stroke(cr);
+
+    if (state->at_pointer) {
+        /* A small pointer arrow in the box: "at the pointer" has no fixed place. */
+        double center_x = x + state->box_width / 2.0 - 3;
+        double center_y = y + state->box_height / 2.0 - 4;
+        cairo_move_to(cr, center_x, center_y);
+        cairo_line_to(cr, center_x, center_y + 9);
+        cairo_line_to(cr, center_x + 2.5, center_y + 6.5);
+        cairo_line_to(cr, center_x + 6, center_y + 6.5);
+        cairo_close_path(cr);
+        cairo_set_source_rgba(cr, 1, 1, 1, 0.95);
+        cairo_fill(cr);
+    }
+}
+
+static preview_state *preview_state_of(GtkWidget *widget) {
+    return g_object_get_data(G_OBJECT(widget), "gesto-preview");
+}
+
+static void preview_drag_begin(GtkGestureDrag *gesture, double start_x, double start_y, gpointer data) {
+    (void)gesture;
+    GtkWidget *widget = data;
+    preview_state *state = preview_state_of(widget);
+    state->dragging = start_x >= state->box_x && start_x <= state->box_x + state->box_width &&
+                      start_y >= state->box_y && start_y <= state->box_y + state->box_height;
+    state->offset_x = 0;
+    state->offset_y = 0;
+}
+
+static void preview_drag_update(GtkGestureDrag *gesture, double offset_x, double offset_y, gpointer data) {
+    (void)gesture;
+    GtkWidget *widget = data;
+    preview_state *state = preview_state_of(widget);
+    if (!state->dragging) {
+        return;
+    }
+    state->offset_x = offset_x;
+    state->offset_y = offset_y;
+    gtk_widget_queue_draw(widget);
+}
+
+static void preview_drag_end(GtkGestureDrag *gesture, double offset_x, double offset_y, gpointer data) {
+    (void)gesture;
+    GtkWidget *widget = data;
+    preview_state *state = preview_state_of(widget);
+    if (!state->dragging) {
+        return;
+    }
+    state->dragging = FALSE;
+    state->offset_x = 0;
+    state->offset_y = 0;
+    gtk_widget_queue_draw(widget);
+    if (state->drop != NULL && state->drop->point_cb != NULL) {
+        state->drop->point_cb(state->drop->ctx, (int)(state->box_x + offset_x + 0.5), (int)(state->box_y + offset_y + 0.5));
+    }
+}
+
+void *gesto_position_preview_new(int width, int height) {
+    GtkWidget *area = gtk_drawing_area_new();
+    gtk_drawing_area_set_content_width(GTK_DRAWING_AREA(area), width);
+    gtk_drawing_area_set_content_height(GTK_DRAWING_AREA(area), height);
+    gtk_widget_set_halign(area, GTK_ALIGN_CENTER);
+    preview_state *state = g_new0(preview_state, 1);
+    g_object_set_data_full(G_OBJECT(area), "gesto-preview", state, preview_state_free);
+    gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(area), preview_draw, state, NULL);
+    GtkGesture *drag = gtk_gesture_drag_new();
+    g_signal_connect(drag, "drag-begin", G_CALLBACK(preview_drag_begin), area);
+    g_signal_connect(drag, "drag-update", G_CALLBACK(preview_drag_update), area);
+    g_signal_connect(drag, "drag-end", G_CALLBACK(preview_drag_end), area);
+    gtk_widget_add_controller(area, GTK_EVENT_CONTROLLER(drag));
+    return area;
+}
+
+void gesto_position_preview_set_box(void *preview, int x, int y, int width, int height, int at_pointer) {
+    preview_state *state = preview_state_of(GTK_WIDGET(preview));
+    state->box_x = x;
+    state->box_y = y;
+    state->box_width = width;
+    state->box_height = height;
+    state->at_pointer = at_pointer;
+    gtk_widget_queue_draw(GTK_WIDGET(preview));
+}
+
+void gesto_position_preview_connect_drop(void *preview, gesto_point_cb cb, void *ctx, gesto_release release) {
+    preview_state *state = preview_state_of(GTK_WIDGET(preview));
+    if (state->drop != NULL) {
+        ui_closure_free(state->drop, NULL);
+    }
+    state->drop = ui_closure_new(NULL, NULL, ctx, release);
+    state->drop->point_cb = cb;
 }
 
 #endif

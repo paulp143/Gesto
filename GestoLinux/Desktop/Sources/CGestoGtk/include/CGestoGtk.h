@@ -13,6 +13,10 @@
 typedef void (*gesto_cb)(void *context);
 typedef void (*gesto_int_cb)(void *context, int value);
 typedef void (*gesto_release)(void *context);
+/* Text of an entry (valid for the duration of the call). */
+typedef void (*gesto_text_cb)(void *context, const char *text);
+/* A point in the widget's own pixels (issue #177). */
+typedef void (*gesto_point_cb)(void *context, int x, int y);
 
 /* Initializes GTK; 1 on success, 0 without a usable display (gtk_init would end the process).
    Environment variables such as GSK_RENDERER must be set before. */
@@ -74,6 +78,33 @@ void *gesto_notebook_new(void);
 void gesto_notebook_insert(void *notebook, void *page, const char *title, int position);
 void gesto_notebook_select(void *notebook, int position);
 void *gesto_scrolled_new(void *child);
+
+/*
+ * Widgets of the "Darstellung" tab and the gesture search (issue #177). GTK 4.6 is the baseline; where a newer
+ * API replaces a deprecated one, GTK_CHECK_VERSION selects it at compile time instead of silencing a warning.
+ */
+/* Horizontal scale without a drawn value. Marks sit below it. `changed` gets the integer value. */
+void *gesto_scale_new(int minimum, int maximum);
+void gesto_scale_add_mark(void *scale, int value, const char *label);
+void gesto_scale_set_value(void *scale, int value);
+void gesto_scale_connect_changed(void *scale, gesto_int_cb cb, void *ctx, gesto_release release);
+/* Drop-down over `count` strings. `selected` gets the index. */
+void *gesto_dropdown_new(const char *const *items, int count);
+void gesto_dropdown_set_selected(void *dropdown, int index);
+void gesto_dropdown_connect_selected(void *dropdown, gesto_int_cb cb, void *ctx, gesto_release release);
+/* Colour button without opacity. `changed` gets 0xRRGGBB. */
+void *gesto_color_button_new(void);
+void gesto_color_button_set_rgb(void *button, unsigned rgb);
+void gesto_color_button_connect_changed(void *button, gesto_int_cb cb, void *ctx, gesto_release release);
+/* Text entry with a search icon and a placeholder (a GtkSearchEntry has no placeholder before GTK 4.10).
+   `changed` gets the whole text after every edit. */
+void *gesto_search_entry_new(const char *placeholder);
+void gesto_search_entry_connect_changed(void *entry, gesto_text_cb cb, void *ctx, gesto_release release);
+/* Mini screen with a draggable placeholder box. The box is given in the widget's pixels; dragging draws it
+   locally and calls `drop` with its new top-left corner when the drag ends. */
+void *gesto_position_preview_new(int width, int height);
+void gesto_position_preview_set_box(void *preview, int x, int y, int width, int height, int at_pointer);
+void gesto_position_preview_connect_drop(void *preview, gesto_point_cb cb, void *ctx, gesto_release release);
 
 /*
  * Overlay (X11 only): the HUD and the help bar, placed by the daemon's settings. Both windows
