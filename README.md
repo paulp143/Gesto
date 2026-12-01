@@ -125,17 +125,19 @@ If you turned on the update check in Settings › General, Gesto shows a hint wi
 
 Available now:
 
-- Four-direction gesture recognition with fixed angle sectors and a minimum stroke length
+- Four-direction gesture recognition with fixed angle sectors and a minimum stroke length (adjustable: 5–80 px, default 20)
 - Configurable global gestures: map any gesture to built-in actions, the app menu, system functions, or custom shortcuts. Multiple gestures can trigger the same action
 - Global core actions: back, forward, undo, redo, close tab, reopen tab, hide app, open settings, open app menu (each can be switched off individually); close window has no default gesture but can be bound
 - App menu: opens at the pointer (default: ↓, configurable); click an icon to start or activate that app. You choose the apps in the settings (see below)
-- Live feedback while drawing: a trail follows the pointer, and a small HUD at the bottom of the screen shows the recognized directions as arrows plus the bound action, and below it up to three possible next gestures from the active profile (or global gestures)
+- Live feedback while drawing: a trail follows the pointer, and a small HUD (bottom center by default) shows the recognized directions as arrows plus the bound action, and below it up to three possible next gestures from the active profile (or global gestures)
 - System functions: volume, mute, brightness and Mission Control can be bound to any gesture in the unified global gestures list
 - Blocked apps and websites: gestures stay off in chosen apps and on chosen websites (see below)
-- Menu-bar app with a settings window (General, Gestures, Apps, Blocked, App menu, Permissions), launch at login, and a pause switch
+- Appearance settings: position of the HUD and the help bar (presets, at the pointer, or a custom place dragged in a small screen preview), trail width and colour, and the stroke tolerance; the same options on macOS and Linux
+- Gesture search: filter the gesture list by directions (arrows or words such as "rechts") or by action name
+- Menu-bar app with a settings window (General, Appearance, Gestures, Apps, App menu, Blocked, Permissions), launch at login, and a pause switch
 - Shortcuts resolved for the current keyboard layout (e.g. German QWERTZ)
 - App profiles as JSON files: the profile of the frontmost app adds or overrides gestures (VS Code and Finder so far, see below)
-- Shortcut help bar at the bottom of the screen: shown whenever another app is activated and hidden when Gesto itself is activated (can be switched off in the General tab; duration 1–15 s, default 4 s)
+- Shortcut help bar (bottom center by default, position adjustable): shown whenever another app is activated and hidden when Gesto itself is activated (can be switched off in the General tab; duration 1–15 s, default 4 s)
 - First-launch tutorial: practise right-click dragging, the four directions, back and undo; pick the apps of the app menu; a short tour of the settings; shown once per installation, skippable, restartable from the General tab
 - Low resource usage as a top priority
 
@@ -435,7 +437,7 @@ In the **Gesperrt** tab you can switch gestures off in chosen apps and on chosen
 ## Requirements
 
 - **macOS:** Target macOS 14 or later, Apple silicon or Intel (universal binary). Tested only on macOS 27.2.1 (Mac16,1); macOS 14, 15 and 26 are untested. To build from source: Xcode 26 or 27, [XcodeGen](https://github.com/yonaskolb/XcodeGen) and a Swift 6 toolchain.
-- **Linux:** Ubuntu 22.04+ / Zorin OS 17+ (`amd64`, GTK 4.6+) in an **X11 session** (Wayland is not supported for app profiles, HUD and help bar). Mouse only (no touchpad gestures), no media keys (volume/brightness); the app menu, blocked websites, onboarding tutorial and update check are currently macOS-only. Linux profiles live in `GestoLinux/Resources/profiles/` (`/usr/share/gesto/profiles/` plus user drop-ins in `~/.config/gesto/profiles/`, matched by X11 `WM_CLASS`). To build from source: Swift 6 toolchain plus `libgtk-4-dev`, `libxcb1-dev`, `libxext-dev`, `libcairo2-dev` and `pkg-config`.
+- **Linux:** Ubuntu 22.04+ / Zorin OS 17+ (`amd64`, GTK 4.6+) in an **X11 session** (Wayland is not supported for app profiles, HUD, trail and help bar). Mouse only (no touchpad gestures), no media keys (volume/brightness); the app menu, blocked websites, onboarding tutorial and update check are currently macOS-only. Linux profiles live in `GestoLinux/Resources/profiles/` (`/usr/share/gesto/profiles/` plus user drop-ins in `~/.config/gesto/profiles/`, matched by X11 `WM_CLASS`). To build from source: Swift 6 toolchain plus `libgtk-4-dev`, `libxcb1-dev`, `libxext-dev`, `libcairo2-dev` and `pkg-config`.
 
 ## Building from source
 
