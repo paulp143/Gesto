@@ -10,6 +10,10 @@ import GestoLinuxKit
 struct ReaderLoopConfiguration: Sendable {
     /// Read end of the stop pipe. Becomes readable when `LinuxGestureInputSource.stop()` is called.
     let stopReadFD: Int32
+    /// Read end of the control pipe (issue #177): the main actor writes a new tolerance into it as the 8 bytes
+    /// of the `Double` bit pattern, little endian, while the reader runs. Non-blocking.
+    let controlReadFD: Int32
+    /// The tolerance to start with; later values arrive through `controlReadFD`.
     let recognizer: RecognizerConfiguration
     let grabsDevices: Bool
     let log: @Sendable (String) -> Void
@@ -20,6 +24,9 @@ struct ReaderLoopConfiguration: Sendable {
     /// Called on the reader thread after the batch was written, at most once per batch and only when
     /// the progress changed (press, leaving the click radius, new direction), never per motion frame.
     let onStrokeProgress: @Sendable (StrokeProgress) -> Void
+    /// Called on the reader thread after the batch was written, at most once per batch, when a coalesced
+    /// trail tick is due (issue #177). Only with `reportsProgress`.
+    let onTrailTick: @Sendable () -> Void
     /// Called on the reader thread when `run()` returns, for a requested stop and for a fatal error alike.
     let onExit: @Sendable () -> Void
 }
@@ -66,12 +73,25 @@ struct EvdevReaderLoop {
     private var pendingEnds: [StrokeEnd] = []
     /// Last progress of the batch being served; fired after the twin write, before the stroke ends.
     private var pendingProgress: StrokeProgress?
-    /// Index 0: stop pipe. Then the watcher, if any. Then one entry per device, in `devices` order.
+    /// A press seen in the batch being served. Kept apart from `pendingProgress`: a down and the first
+    /// visible motion can land in one batch, and the press (which starts the trail) must not be overwritten.
+    private var pendingPressed = false
+    /// A coalesced trail tick of the batch being served (issue #177).
+    private var pendingTrailTick = false
+    /// The tolerance for strokes that start now; changed through the control pipe (issue #177).
+    private var recognizer: RecognizerConfiguration
+    /// `false` once the control pipe hung up; its poll entry is then ignored instead of spinning.
+    private var controlIsOpen = true
+    /// Bytes of a control message that arrived in pieces (a write of 8 bytes is atomic, so this stays empty).
+    private var controlRemainder: [UInt8] = []
+    /// Index 0: stop pipe. Index 1: control pipe. Then the watcher, if any. Then one entry per device, in
+    /// `devices` order.
     private var pollFDs: [pollfd] = []
-    private var deviceOffset = 1
+    private var deviceOffset = 2
 
     init(configuration: ReaderLoopConfiguration) {
         self.configuration = configuration
+        self.recognizer = configuration.recognizer
         output.reserveCapacity(Self.bufferCapacity)
         pendingEnds.reserveCapacity(4)
     }
@@ -97,6 +117,7 @@ struct EvdevReaderLoop {
                 break
             }
             if pollFDs[0].revents != 0 { break loop }
+            if pollFDs[1].revents != 0 { handleControl(revents: Int32(pollFDs[1].revents)) }
 
             var gone: [Int] = []
             for index in devices.indices {
@@ -106,7 +127,7 @@ struct EvdevReaderLoop {
             }
             for index in gone.reversed() { remove(at: index) }
 
-            let hotplug = watcher != nil && Int32(pollFDs[1].revents) & Int32(POLLIN) != 0
+            let hotplug = watcher != nil && Int32(pollFDs[2].revents) & Int32(POLLIN) != 0
             if hotplug { handleHotplug() }
             if !gone.isEmpty || hotplug { rebuildPollFDs() }
         }
@@ -171,7 +192,7 @@ struct EvdevReaderLoop {
                 configuration.log("cannot mirror \(capabilities.name): \(error); leaving it untouched")
             }
         }
-        let engine = GestureFrameEngine(tracker: StrokeTracker(configuration: configuration.recognizer))
+        let engine = GestureFrameEngine(tracker: StrokeTracker(configuration: recognizer))
         devices.append(MouseDevice(
             source: source, name: capabilities.name, spec: spec, usesMonotonicClock: usesMonotonicClock,
             twin: twin, engine: engine
@@ -195,14 +216,52 @@ struct EvdevReaderLoop {
     private mutating func rebuildPollFDs() {
         pollFDs.removeAll(keepingCapacity: true)
         pollFDs.append(pollfd(fd: configuration.stopReadFD, events: Int16(POLLIN), revents: 0))
-        deviceOffset = 1
+        // A negative descriptor is skipped by poll, so a hung-up control pipe cannot make the loop spin.
+        pollFDs.append(pollfd(fd: controlIsOpen ? configuration.controlReadFD : -1, events: Int16(POLLIN), revents: 0))
+        deviceOffset = 2
         if let watcher {
             pollFDs.append(pollfd(fd: watcher.fd, events: Int16(POLLIN), revents: 0))
-            deviceOffset = 2
+            deviceOffset = 3
         }
         for device in devices {
             pollFDs.append(pollfd(fd: device.source.fd, events: Int16(POLLIN), revents: 0))
         }
+    }
+
+    // MARK: Control (issue #177)
+
+    /// Reads the control pipe empty and applies the newest tolerance. Runs only when the settings changed.
+    private mutating func handleControl(revents: Int32) {
+        if revents & Int32(POLLIN) != 0 { drainControl() }
+        if revents & Int32(POLLERR | POLLHUP | POLLNVAL) != 0, revents & Int32(POLLIN) == 0 {
+            controlIsOpen = false
+            pollFDs[1].fd = -1
+        }
+    }
+
+    private mutating func drainControl() {
+        var chunk = [UInt8](repeating: 0, count: 64)
+        var bytes = controlRemainder
+        while true {
+            let count = chunk.withUnsafeMutableBytes { Glibc.read(configuration.controlReadFD, $0.baseAddress, $0.count) }
+            if count < 0, errno == EINTR { continue }
+            if count <= 0 { break }
+            bytes.append(contentsOf: chunk[0..<count])
+        }
+        var newest: UInt64?
+        var index = 0
+        while bytes.count - index >= 8 {
+            var bits: UInt64 = 0
+            for offset in 0..<8 { bits |= UInt64(bytes[index + offset]) << UInt64(8 * offset) }
+            newest = bits
+            index += 8
+        }
+        controlRemainder = Array(bytes[index...])
+        guard let newest else { return }
+        let length = Double(bitPattern: newest)
+        guard length.isFinite, length > 0 else { return }
+        recognizer = RecognizerConfiguration(minimumSegmentLength: length)
+        for device in devices { device.engine.setConfiguration(recognizer) }
     }
 
     // MARK: Hot path
@@ -228,9 +287,17 @@ struct EvdevReaderLoop {
                 }
             }
             forward(from: device)
+            if pendingPressed {
+                configuration.onStrokeProgress(.pressed)
+                pendingPressed = false
+            }
             if let progress = pendingProgress {
                 configuration.onStrokeProgress(progress)
                 pendingProgress = nil
+            }
+            if pendingTrailTick {
+                configuration.onTrailTick()
+                pendingTrailTick = false
             }
             for end in pendingEnds { configuration.onStrokeEnd(end) }
             pendingEnds.removeAll(keepingCapacity: true)
@@ -254,7 +321,14 @@ struct EvdevReaderLoop {
             }
             // Always taken, so no stale progress waits in the engine; reported only when wanted.
             let progress = device.engine.takeProgress()
-            if configuration.reportsProgress, let progress { pendingProgress = progress }
+            let tick = device.engine.takeTrailTick()
+            if configuration.reportsProgress {
+                if let progress {
+                    // A down and the first motion can share a batch; `.pressed` must not be lost (issue #177).
+                    if progress == .pressed { pendingPressed = true } else { pendingProgress = progress }
+                }
+                if tick { pendingTrailTick = true }
+            }
             device.assembler.clear()
         case .dropped:
             // The kernel buffer overflowed: the stroke state cannot be trusted and a button-up may be

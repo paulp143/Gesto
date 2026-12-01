@@ -83,5 +83,57 @@ struct LinuxGestureInputSourceTests {
         source.stop()
         #expect(!source.isRunning)
     }
+
+    // MARK: Runtime tolerance (issue #177)
+
+    private static let strict = RecognizerConfiguration(minimumSegmentLength: 160)
+
+    @Test func aConfigurationSetBeforeTheStartIsKeptAndNeedsNoWrite() {
+        let source = Self.source()
+        source.setRecognizerConfiguration(Self.strict)
+        #expect(source.recognizerConfiguration == Self.strict)
+        #expect(source.recognizerWriteCount == 0)
+    }
+
+    @Test func settingTheSameConfigurationChangesNothing() throws {
+        let source = Self.source()
+        try source.start()
+        defer { source.stop() }
+        source.setRecognizerConfiguration(RecognizerConfiguration())
+        #expect(source.recognizerWriteCount == 0)
+    }
+
+    @Test func aNewConfigurationWhileRunningIsWrittenOnceAndNeverBlocks() throws {
+        let source = Self.source()
+        try source.start()
+        source.setRecognizerConfiguration(Self.strict)
+        source.setRecognizerConfiguration(Self.strict)
+        #expect(source.recognizerWriteCount == 1)
+        #expect(source.recognizerConfiguration == Self.strict)
+        // The reader thread took it from the control pipe without hurting the stop path.
+        #expect(source.stopAndReportTimeout())
+        #expect(!source.isRunning)
+    }
+
+    @Test func manyChangesInARowNeverBlockTheCaller() throws {
+        let source = Self.source()
+        try source.start()
+        // A slider drag can change the value many times; the pipe holds 64 KiB, a write is 8 bytes.
+        for step in 1...2_000 {
+            source.setRecognizerConfiguration(RecognizerConfiguration(minimumSegmentLength: Double(20 + step % 60)))
+        }
+        #expect(source.stopAndReportTimeout())
+    }
+
+    @Test func aRestartUsesTheLatestConfiguration() throws {
+        let source = Self.source()
+        try source.start()
+        source.setRecognizerConfiguration(Self.strict)
+        source.stop()
+        try source.start()
+        defer { source.stop() }
+        #expect(source.recognizerConfiguration == Self.strict)
+        #expect(source.isRunning)
+    }
 }
 #endif

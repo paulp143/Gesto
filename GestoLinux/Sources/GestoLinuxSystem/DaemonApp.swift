@@ -35,6 +35,12 @@ public final class DaemonApp {
     private var launcher: ProcessLauncher?
     private var hud: StrokeHudPresenter?
     private var helpBar: HelpBarPresenter?
+    /// Input source, kept to hand it a new tolerance on settings changes (issue #177).
+    private var source: LinuxGestureInputSource?
+    /// Sends HUD, help bar and trail settings to the agent (issue #177).
+    private var overlayStyle: OverlayStylePresenter?
+    /// Tolerance last handed to the source, to log and send only real changes.
+    private var appliedRecognizer: RecognizerConfiguration?
     /// X11 only; follows the active window and the XKB layout (issues #169, #170).
     private var x11Observer: X11DesktopObserver?
     private var activeApp: (any ActiveAppSource)?
@@ -88,6 +94,7 @@ public final class DaemonApp {
         hud.helpBar = helpBar
         self.hud = hud
         self.helpBar = helpBar
+        self.overlayStyle = OverlayStylePresenter(send: { [unowned self] in self.agent?.send($0) })
         let source = LinuxGestureInputSource(
             configuration: LinuxRecognizerSettings.configuration(for: .default, overrideCounts: options.segmentLength),
             grabsDevices: options.grabsDevices,
@@ -104,9 +111,12 @@ public final class DaemonApp {
                 case .withoutGesture:
                     dispatcher.cancelPendingConfirmation()
                 }
-            }
+            },
+            // One hop per coalesced trail tick (at most ~60 a second, only while a stroke is visible).
+            onTrailTick: { hud.trailMoved() }
         )
         source.onReaderStopped = { reporter.report(.readerStopped) }
+        self.source = source
 
         let permissionObserver = LinuxPermissionObserver(log: log)
         self.permissionObserver = permissionObserver
@@ -221,10 +231,13 @@ public final class DaemonApp {
 
     private func handleAgent(_ message: AgentToDaemon) {
         switch message {
-        case .ready(let canDrawOverlay, _):
+        case .ready(let canDrawOverlay, let canDrawTrail):
             // Sent again by a restarted agent, so everything it needs to know is repeated.
             hud?.isEnabled = canDrawOverlay
+            hud?.isTrailEnabled = canDrawOverlay && canDrawTrail
             helpBar?.isEnabled = canDrawOverlay
+            overlayStyle?.isEnabled = canDrawOverlay
+            overlayStyle?.agentReady()
             sendTrayState()
             for problem in reporter?.active ?? [] {
                 agent?.send(.problem(title: problem.title, body: problem.body(executablePath: executable)))
@@ -330,9 +343,22 @@ public final class DaemonApp {
     private func apply(_ settings: GestoSettings) {
         controller?.isEnabled = settings.gesturesEnabled
         dispatcher?.apply(settings)
+        applyOverlayAndTolerance(settings)
         guard let switcher else { return }
         let next = catalog(for: settings)
         if next != switcher.catalog { switcher.replaceCatalog(next) }
+    }
+
+    /// Hands the tolerance to the evdev reader and the overlay style to the agent (issue #177). Both only
+    /// change when the setting changed, so this costs nothing while the mouse moves.
+    private func applyOverlayAndTolerance(_ settings: GestoSettings) {
+        let recognizer = LinuxRecognizerSettings.configuration(for: settings, overrideCounts: options.segmentLength)
+        if recognizer != appliedRecognizer {
+            appliedRecognizer = recognizer
+            log("segment length: \(Int(recognizer.minimumSegmentLength)) counts (\(options.segmentLength == nil ? "settings" : "--segment-length"))")
+            source?.setRecognizerConfiguration(recognizer)
+        }
+        overlayStyle?.apply(settings)
     }
 
     /// Path of the running executable; the profiles and sibling programs are found relative to it.
