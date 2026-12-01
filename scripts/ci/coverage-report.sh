@@ -184,9 +184,10 @@ if [ -n "$minimum" ]; then
     awk -v t="$total" -v m="$minimum" 'BEGIN { exit !(t + 0 >= m + 0) }' || passed=0
 fi
 
-# Files below 60 %, worst first. A file without executable lines is not a gap.
-below_60=$(awk -F'\t' '$5 == "measured" && $3 > 0 && $2 * 100 / $3 < 60 { print $4 "\t" $1 "\t" $2 "/" $3 }' "$tsv" \
-    | sort -t "$(printf '\t')" -k1,1n)
+# Files below 60 %, worst first, selected on the rounded value that is shown. A file without executable
+# lines is not a gap.
+below_60=$(awk -F'\t' '$5 == "measured" && $3 > 0 && $4 + 0 < 60 { print $4 "\t" $1 "\t" $2 "/" $3 }' "$tsv" \
+    | LC_ALL=C sort -t "$(printf '\t')" -k1,1n)
 all_files_table=$(awk -F'\t' '{ printf "| %s | %s/%s | %s | %s |\n", $1, $2, $3, ($4 == "-" ? "-" : $4 " %"), $5 }' "$tsv")
 
 # Per-file table and the total on stdout.

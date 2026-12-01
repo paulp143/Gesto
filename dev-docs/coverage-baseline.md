@@ -18,13 +18,13 @@ Der lokale und der CI-Wert für GestoCore weichen um eine Zeile ab (macOS gegen 
 GestoCore (Repo-Wurzel, etwa 30 Sekunden):
 
 ```bash
-cd ~/projects/Gesto/GestoCore && swift test --enable-code-coverage && cd .. && scripts/ci/coverage-report.sh --module core --codecov-json "$(cd GestoCore && swift test --show-codecov-path)" --exclude scripts/ci/coverage-exclude.txt
+cd GestoCore && swift test --enable-code-coverage && cd .. && scripts/ci/coverage-report.sh --module core --codecov-json "$(cd GestoCore && swift test --show-codecov-path)" --exclude scripts/ci/coverage-exclude.txt
 ```
 
 GestoMac (etwa 1 Minute):
 
 ```bash
-cd ~/projects/Gesto/GestoMac && rm -rf build/Gesto.xcresult && xcodebuild -project Gesto.xcodeproj -scheme Gesto -configuration Debug -destination 'platform=macOS' -derivedDataPath build/DerivedData -enableCodeCoverage YES -resultBundlePath build/Gesto.xcresult CODE_SIGNING_ALLOWED=NO test && cd .. && scripts/ci/coverage-report.sh --module app --xcresult GestoMac/build/Gesto.xcresult --exclude scripts/ci/coverage-exclude.txt
+cd GestoMac && rm -rf build/Gesto.xcresult && xcodebuild -project Gesto.xcodeproj -scheme Gesto -configuration Debug -destination 'platform=macOS' -derivedDataPath build/DerivedData -enableCodeCoverage YES -resultBundlePath build/Gesto.xcresult CODE_SIGNING_ALLOWED=NO test && cd .. && scripts/ci/coverage-report.sh --module app --xcresult GestoMac/build/Gesto.xcresult --exclude scripts/ci/coverage-exclude.txt
 ```
 
 Das Skript schreibt nach `build/coverage/` (ignoriert vom Git): `coverage-<modul>.md`, `.tsv` und `.json`.

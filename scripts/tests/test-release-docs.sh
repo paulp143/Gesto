@@ -53,7 +53,12 @@ template_matches_sections() {
 # The old checklist name is gone from every tracked file. The string is split so that this file does not
 # find itself.
 old_name='release-''abnahme'
-no_old_name() { ! git -C "$root" grep -q -F -- "$old_name" -- . ':!tasks'; }
+# git grep exits 1 when nothing matches; any other non-zero code is a git error and must not pass.
+no_old_name() {
+    local status=0
+    git -C "$root" grep -q -F -- "$old_name" -- . ':!tasks' || status=$?
+    [ "$status" -eq 1 ]
+}
 
 check "dev-docs/smoke-test.md exists" test -f "$smoke"
 check "no tracked file mentions the old checklist name" no_old_name

@@ -35,6 +35,20 @@ sed 's|{"name":"GestoCore"|{"name":"Other.app","files":[]},\n  {"name":"GestoCor
 sed 's|"Gesto Debug.app"|"Gesto Debug"|' "$TEST_TMP/app.json" > "$TEST_TMP/app-none.json"
 
 # Only a test file, and only an empty source file.
+# The exact value (2/3 = 66.666...) is below the rounded one (66.67): only a comparison on the rounded
+# value lets the minimum 66.67 pass.
+cat > "$TEST_TMP/core-round.json" <<'EOF'
+{"data":[{"files":[
+  {"filename":"/fake/root/GestoCore/Sources/GestoCore/A.swift","summary":{"lines":{"count":3,"covered":2}}}
+],"totals":{"lines":{"count":3,"covered":2}}}]}
+EOF
+# 59.996 % is shown as 60.00 %, so that file is not below 60 %; 59.99 % is.
+cat > "$TEST_TMP/core-boundary.json" <<'EOF'
+{"data":[{"files":[
+  {"filename":"/fake/root/GestoCore/Sources/GestoCore/Shown60.swift","summary":{"lines":{"count":100000,"covered":59996}}},
+  {"filename":"/fake/root/GestoCore/Sources/GestoCore/Below.swift","summary":{"lines":{"count":10000,"covered":5999}}}
+],"totals":{"lines":{"count":110000,"covered":65995}}}]}
+EOF
 cat > "$TEST_TMP/core-tests-only.json" <<'EOF'
 {"data":[{"files":[
   {"filename":"/fake/root/GestoCore/Tests/GestoCoreTests/ATests.swift","summary":{"lines":{"count":5,"covered":5}}}
@@ -126,6 +140,19 @@ assert_exit 1 "$script" --module core --codecov-json "$TEST_TMP/core.json" \
 assert_output_contains "core coverage 73.33 % is below the minimum 73.34 %"
 assert_file_contains "$TEST_TMP/out-7c/coverage-core.md" "## Coverage core"
 
+printf 'core 66.67\n' > "$TEST_TMP/min-round.txt"
+assert_exit 0 "$script" --module core --codecov-json "$TEST_TMP/core-round.json" \
+    --threshold "$TEST_TMP/min-round.txt" --output-dir "$TEST_TMP/out-7d"
+printf 'core 66.68\n' > "$TEST_TMP/min-round-high.txt"
+assert_exit 1 "$script" --module core --codecov-json "$TEST_TMP/core-round.json" \
+    --threshold "$TEST_TMP/min-round-high.txt" --output-dir "$TEST_TMP/out-7e"
+
+# 7b. The gap list uses the rounded value too: Below.swift (59.99 %) is listed, Shown60.swift (60.00 %) is not.
+assert_exit 0 "$script" --module core --codecov-json "$TEST_TMP/core-boundary.json" --output-dir "$TEST_TMP/out-7f"
+awk '/^### Files below 60 %/ { on = 1; next } /^### / { on = 0 } on' "$TEST_TMP/out-7f/coverage-core.md" > "$TEST_TMP/gaps-7f.md"
+assert_file_contains "$TEST_TMP/gaps-7f.md" "Below.swift | 5999/10000 | 59.99 %"
+assert_file_lacks "$TEST_TMP/gaps-7f.md" "Shown60.swift"
+
 # 8. A minimum file without the module, or with a bad line, is an input error.
 printf 'app 50\n' > "$TEST_TMP/min-app-only.txt"
 assert_exit 2 "$script" --module core --codecov-json "$TEST_TMP/core.json" \
@@ -160,7 +187,7 @@ assert_output_contains "app total: 80.00 % (80/100 lines, 1 files, 1 excluded)"
 # xcresult input goes through xcrun: a fake xcrun stands in for the real one.
 cat > "$TEST_TMP/fake-xcrun" <<EOF
 #!/bin/bash
-[ "\$1 \$2 \$3 \$4" = "xccov view --report --json" ] || exit 64
+[ "\$1 \$2 \$3 \$4 \$5" = "xccov view --report --json $TEST_TMP/fake.xcresult" ] || exit 64
 cat "$TEST_TMP/app.json"
 EOF
 chmod +x "$TEST_TMP/fake-xcrun"
@@ -168,6 +195,21 @@ mkdir "$TEST_TMP/fake.xcresult"
 XCRUN="$TEST_TMP/fake-xcrun" assert_exit 0 "$script" --module app --xcresult "$TEST_TMP/fake.xcresult" \
     --output-dir "$TEST_TMP/out-10c"
 assert_output_contains "app total: 40.00 %"
+# xcrun missing is an environment error; a failing xccov (corrupt bundle) and a non-directory are input errors.
+XCRUN="$TEST_TMP/no-such-xcrun" assert_exit 3 "$script" --module app --xcresult "$TEST_TMP/fake.xcresult" \
+    --output-dir "$TEST_TMP/out-10d"
+assert_output_contains "xcrun not found"
+printf '#!/bin/bash\nexit 1\n' > "$TEST_TMP/failing-xcrun"
+chmod +x "$TEST_TMP/failing-xcrun"
+XCRUN="$TEST_TMP/failing-xcrun" assert_exit 2 "$script" --module app --xcresult "$TEST_TMP/fake.xcresult" \
+    --output-dir "$TEST_TMP/out-10e"
+assert_output_contains "xccov could not read"
+XCRUN="$TEST_TMP/fake-xcrun" assert_exit 2 "$script" --module app --xcresult "$TEST_TMP/app.json" \
+    --output-dir "$TEST_TMP/out-10f"
+assert_output_contains "directory not found"
+# xcrun is not needed for an already exported JSON.
+XCRUN="$TEST_TMP/no-such-xcrun" assert_exit 0 "$script" --module app --xccov-json "$TEST_TMP/app.json" \
+    --output-dir "$TEST_TMP/out-10g"
 
 # 11. Exactly one .app target is expected.
 assert_exit 2 "$script" --module app --xccov-json "$TEST_TMP/app-two.json" --output-dir "$TEST_TMP/out-11a"
