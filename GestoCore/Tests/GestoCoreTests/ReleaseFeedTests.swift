@@ -247,7 +247,8 @@ struct ReleaseFeedTests {
     @Test func mistypedArchiveFieldsAreIgnored() throws {
         // 1.2.3 has a string id, 1.2.4 a negative size, 1.2.5 the state "new"; 1.2.5 is the newest release.
         let result = try parse("zip_mistyped.json")
-        #expect(result == (try release("1.2.5")))
+        let expected = try release("1.2.5")
+        #expect(result == expected)
         #expect(archive(of: result) == nil)
     }
 
