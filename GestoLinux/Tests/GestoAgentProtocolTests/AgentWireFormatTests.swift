@@ -17,9 +17,17 @@ struct AgentWireFormatTests {
         .tray(.paused),
         .tray(.attention("Zugriff fehlt")),
         .problem(title: "Ein Kürzel ging verloren", body: "Zeile 1\nZeile 2\tmit Tab und \\ Backslash"),
+        // Issue #177: trail and overlay settings.
+        .strokeBegin,
+        .trailPoint,
+        .overlayStyle(.default),
+        .overlayStyle(OverlayStyleMessage(hud: .pointer, helpBar: .screen(xPermille: 250, yPermille: 100), trailWidth: 7, trailColor: 0xFF8800)),
+        .overlayStyle(OverlayStyleMessage(hud: .screen(xPermille: 0, yPermille: 1000), helpBar: .pointer, trailWidth: 1, trailColor: 0x00000A)),
     ]
 
-    static let agentMessages: [AgentToDaemon] = [.ready(hud: true), .ready(hud: false), .openSettings, .togglePause, .quit]
+    static let agentMessages: [AgentToDaemon] = [
+        .ready(hud: true, trail: true), .ready(hud: true, trail: false), .ready(hud: false, trail: false), .openSettings, .togglePause, .quit,
+    ]
 
     private static func line(_ encoded: String) -> Substring {
         #expect(encoded.hasSuffix("\n"))
@@ -57,7 +65,7 @@ struct AgentWireFormatTests {
         #expect(AgentWireFormat.decodeDaemonMessage(Substring(line)) == nil)
     }
 
-    @Test(arguments: ["", "bogus", "quit\textra", "hud-show", "ready\t2", "ready"])
+    @Test(arguments: ["", "bogus", "quit\textra", "hud-show", "ready\t2", "ready", "ready\t1\t2", "ready\t1\t1\t1"])
     func unknownAgentLineIsNil(line: String) {
         #expect(AgentWireFormat.decodeAgentMessage(Substring(line)) == nil)
     }
@@ -130,5 +138,49 @@ struct AgentWireFormatTests {
             }
         }
         #expect(checked > 0)
+    }
+
+    // MARK: Issue #177
+
+    @Test func anOldAgentsReadyLineMeansNoTrail() {
+        #expect(AgentWireFormat.decodeAgentMessage("ready\t1") == .ready(hud: true, trail: false))
+        #expect(AgentWireFormat.decodeAgentMessage("ready\t0") == .ready(hud: false, trail: false))
+    }
+
+    @Test func readyWritesBothFlags() {
+        #expect(AgentWireFormat.encode(AgentToDaemon.ready(hud: true, trail: false)) == "ready\t1\t0\n")
+        #expect(AgentWireFormat.encode(AgentToDaemon.ready(hud: true, trail: true)) == "ready\t1\t1\n")
+    }
+
+    @Test func overlayStyleHasTheDocumentedFields() {
+        let style = OverlayStyleMessage(hud: .pointer, helpBar: .screen(xPermille: 250, yPermille: 100), trailWidth: 7, trailColor: 0xFF8800)
+        #expect(AgentWireFormat.encode(DaemonToAgent.overlayStyle(style)) == "overlay-style\tpointer\t0\t0\tscreen\t250\t100\t7\tFF8800\n")
+        #expect(AgentWireFormat.encode(DaemonToAgent.overlayStyle(.default)) == "overlay-style\tscreen\t500\t1000\tscreen\t500\t1000\t4\taccent\n")
+    }
+
+    @Test func overlayStyleColorIsReadInAnyCase() {
+        let line = Substring("overlay-style\tpointer\t0\t0\tpointer\t0\t0\t4\tff8800")
+        #expect(AgentWireFormat.decodeDaemonMessage(line) ==
+            .overlayStyle(OverlayStyleMessage(hud: .pointer, helpBar: .pointer, trailWidth: 4, trailColor: 0xFF8800)))
+    }
+
+    @Test(arguments: [
+        "overlay-style\tscreen\t1001\t0\tpointer\t0\t0\t4\taccent",
+        "overlay-style\tscreen\t0\t1001\tpointer\t0\t0\t4\taccent",
+        "overlay-style\tpointer\t0\t0\tpointer\t0\t0\t0\taccent",
+        "overlay-style\tpointer\t0\t0\tpointer\t0\t0\t33\taccent",
+        "overlay-style\tpointer\t0\t0\tpointer\t0\t0\t4\t12345",
+        "overlay-style\tpointer\t0\t0\tpointer\t0\t0\t4\taccent2",
+        "overlay-style\tpointer\t0\t0\tpointer\t0\t0\t4\tGGGGGG",
+        "overlay-style\tpointer\t0\t0\tpointer\t0\t0\t4\t#FF8800",
+        "overlay-style\tcenter\t0\t0\tpointer\t0\t0\t4\taccent",
+        "overlay-style\tpointer\t0\t0\tpointer\t0\t0\t4",
+        "overlay-style\tpointer\t0\t0\tpointer\t0\t0\t4\taccent\textra",
+        "overlay-style\tpointer\t-1\t0\tpointer\t0\t0\t4\taccent",
+        "stroke-begin\textra",
+        "trail-point\textra",
+    ])
+    func malformedTrailAndStyleLinesAreDropped(line: String) {
+        #expect(AgentWireFormat.decodeDaemonMessage(Substring(line)) == nil)
     }
 }

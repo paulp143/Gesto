@@ -1,0 +1,62 @@
+import Testing
+@testable import GestoCore
+
+@Suite("Direction tolerance (issue #177)")
+struct DirectionToleranceTests {
+    @Test func sliderPositionsOfTheNamedValues() {
+        let expected: [(Int, Double)] = [(5, 0), (10, 0.25), (20, 0.5), (40, 0.75), (80, 1)]
+        for (points, position) in expected {
+            #expect(abs(DirectionTolerance.sliderPosition(forPoints: points) - position) < 1e-9, "\(points)")
+        }
+    }
+
+    @Test func sliderPositionClampsItsInput() {
+        #expect(DirectionTolerance.sliderPosition(forPoints: 1) == 0)
+        #expect(DirectionTolerance.sliderPosition(forPoints: 500) == 1)
+    }
+
+    @Test func roundTripsEveryWholeValue() {
+        for points in DirectionTolerance.range {
+            let position = DirectionTolerance.sliderPosition(forPoints: points)
+            #expect(DirectionTolerance.points(forSliderPosition: position) == points, "\(points)")
+        }
+    }
+
+    @Test func roundTripsThroughTheThousandStepLinuxScale() {
+        // The GTK scale runs 0...1000, so the position is rounded to three decimals on the way.
+        for points in DirectionTolerance.range {
+            let scaled = (DirectionTolerance.sliderPosition(forPoints: points) * 1000).rounded() / 1000
+            #expect(DirectionTolerance.points(forSliderPosition: scaled) == points, "\(points)")
+        }
+    }
+
+    @Test func nonFinitePositionTakesTheDefault() {
+        #expect(DirectionTolerance.points(forSliderPosition: .nan) == 20)
+        #expect(DirectionTolerance.points(forSliderPosition: .infinity) == 20)
+        #expect(DirectionTolerance.points(forSliderPosition: -.infinity) == 20)
+    }
+
+    @Test func outOfRangePositionsAreClamped() {
+        #expect(DirectionTolerance.points(forSliderPosition: -1) == 5)
+        #expect(DirectionTolerance.points(forSliderPosition: 2) == 80)
+    }
+
+    @Test func stepsHaveExactValues() {
+        #expect(DirectionTolerance.Step.allCases.map(\.points) == [10, 20, 40])
+        #expect(DirectionTolerance.step(forPoints: 10) == .low)
+        #expect(DirectionTolerance.step(forPoints: 20) == .medium)
+        #expect(DirectionTolerance.step(forPoints: 40) == .high)
+        #expect(DirectionTolerance.step(forPoints: 25) == nil)
+    }
+
+    @Test func defaultIsTheMediumStep() {
+        #expect(DirectionTolerance.defaultPoints == DirectionTolerance.Step.medium.points)
+        #expect(DirectionTolerance.defaultPoints == Int(RecognizerConfiguration.defaultMinimumSegmentLength))
+    }
+
+    @Test func clampedStaysInRange() {
+        #expect(DirectionTolerance.clamped(3) == 5)
+        #expect(DirectionTolerance.clamped(200) == 80)
+        #expect(DirectionTolerance.clamped(33) == 33)
+    }
+}

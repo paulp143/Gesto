@@ -59,6 +59,57 @@ struct OverlayGeometryTests {
         #expect(frame == frame.integral)
     }
 
+    // MARK: - overlayFrame (issue #177)
+
+    @Test func overlayFrameBottomCenterEqualsHudFrame() {
+        let visible = CGRect(x: 0, y: 80, width: 1000, height: 820)
+        let content = CGSize(width: 200, height: 60)
+        let frame = OverlayGeometry.overlayFrame(contentSize: content, position: .bottomCenter, pointer: nil, in: visible)
+        #expect(frame == OverlayGeometry.hudFrame(contentSize: content, in: visible, bottomMargin: 24))
+    }
+
+    @Test func overlayFrameTopLeftIsInsideTheMarginInAppKitSpace() {
+        let visible = CGRect(x: 0, y: 0, width: 1440, height: 900)
+        let frame = OverlayGeometry.overlayFrame(
+            contentSize: CGSize(width: 200, height: 60),
+            position: OverlayPreset.topLeft.position,
+            pointer: nil,
+            in: visible
+        )
+        // AppKit y grows upward: 24 below the top edge is maxY - 24 - height.
+        #expect(frame == CGRect(x: 24, y: 816, width: 200, height: 60))
+    }
+
+    @Test func overlayFramePointerOnASecondaryScreen() {
+        let visible = CGRect(x: -1440, y: 0, width: 1440, height: 900)
+        let frame = OverlayGeometry.overlayFrame(
+            contentSize: CGSize(width: 200, height: 60),
+            position: .pointer,
+            pointer: CGPoint(x: -1340, y: 800),
+            in: visible
+        )
+        // The pointer is 100 right of and 100 below the screen's top-left; the overlay sits 24 further on.
+        #expect(frame == CGRect(x: -1316, y: 716, width: 200, height: 60))
+    }
+
+    @Test func overlayFramePointerIsClampedIntoTheVisibleFrame() {
+        let visible = CGRect(x: 0, y: 0, width: 1440, height: 900)
+        let frame = OverlayGeometry.overlayFrame(
+            contentSize: CGSize(width: 200, height: 60),
+            position: .pointer,
+            pointer: CGPoint(x: 1430, y: 5),
+            in: visible
+        )
+        #expect(frame == CGRect(x: 1240, y: 0, width: 200, height: 60))
+    }
+
+    @Test func overlayFrameWithoutAPointerFallsBackToBottomCenter() {
+        let visible = CGRect(x: 0, y: 0, width: 1440, height: 900)
+        let content = CGSize(width: 200, height: 60)
+        let fallback = OverlayGeometry.overlayFrame(contentSize: content, position: .pointer, pointer: nil, in: visible)
+        #expect(fallback == OverlayGeometry.overlayFrame(contentSize: content, position: .bottomCenter, pointer: nil, in: visible))
+    }
+
     // MARK: - menuFrame
 
     private let panel = CGSize(width: 482, height: 140)

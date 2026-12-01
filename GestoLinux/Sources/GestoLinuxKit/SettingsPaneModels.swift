@@ -17,6 +17,18 @@ public struct GestureRow: Equatable, Sendable {
 
 /// The rows of the "Gesten" tab.
 public enum GesturesPaneModel {
+    /// Placeholder of the search field and the text for an empty result (issue #177). Equal to macOS.
+    public static let searchPlaceholder = "Gesten suchen (z. B. ↓→, rechts, Zurück)"
+    public static let noResultsText = "Keine passenden Gesten"
+
+    /// `rows(_:defaults:)` without the rows `query` rules out, in the same order (issue #177). An empty query
+    /// keeps every row.
+    public static func rows(_ settings: GestoSettings, defaults: ActionMap, matching query: GestureSearchQuery) -> [GestureRow] {
+        let all = rows(settings, defaults: defaults)
+        guard !query.isEmpty else { return all }
+        return all.filter { query.matches(gesture: $0.gesture, actionTitle: $0.title) }
+    }
+
     /// Every effective global binding in hint order. Left out: a default the user removed (it has no
     /// action to show) and bindings Linux cannot perform, for example one the settings file got from a
     /// Mac, so the list never offers a gesture that does nothing.

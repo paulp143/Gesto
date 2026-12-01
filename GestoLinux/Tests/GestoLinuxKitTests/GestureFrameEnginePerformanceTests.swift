@@ -42,4 +42,46 @@ final class GestureFrameEnginePerformanceTests: XCTestCase {
         let microseconds = Double(elapsed.components.attoseconds) / 1e12 + Double(elapsed.components.seconds) * 1e6
         XCTAssertLessThan(microseconds / Double(frames), 5, "average per frame in microseconds")
     }
+
+    /// Issue #177: with the trail tick path active (timestamps advance 8 ms per frame, so every second frame
+    /// of a visible stroke is a tick) the frame path stays below the same bound.
+    func testFrameProcessingWithTrailTicksStaysBelowFiveMicrosecondsOnAverage() {
+        var engine = GestureFrameEngine(tracker: StrokeTracker(configuration: RecognizerConfiguration(minimumSegmentLength: 80)))
+        var output: [InputEvent] = []
+        output.reserveCapacity(16)
+        let down = Self.button(1)
+        let up = Self.button(0)
+        // 98 distinct frames, 8 ms apart, built once so the measurement covers the engine only.
+        let drags: [[InputEvent]] = (0..<98).map { index in
+            let microseconds = index * 8_000
+            return [
+                InputEvent(type: EventType.rel, code: EventCode.relX, value: 3),
+                .synReport(seconds: 100 + microseconds / 1_000_000, microseconds: microseconds % 1_000_000),
+            ]
+        }
+        let frames = 100_000
+        var delivered = 0
+        var ticks = 0
+
+        let clock = ContinuousClock()
+        let elapsed = clock.measure {
+            var index = 0
+            while index < frames {
+                _ = engine.process(down, into: &output)
+                output.removeAll(keepingCapacity: true)
+                for drag in drags {
+                    _ = engine.process(drag, into: &output)
+                    output.removeAll(keepingCapacity: true)
+                    if engine.takeTrailTick() { ticks += 1 }
+                }
+                if engine.process(up, into: &output) != nil { delivered += 1 }
+                output.removeAll(keepingCapacity: true)
+                index += 100
+            }
+        }
+        XCTAssertEqual(delivered, frames / 100, "every stroke must still end")
+        XCTAssertGreaterThan(ticks, 0, "the tick path must actually run")
+        let microseconds = Double(elapsed.components.attoseconds) / 1e12 + Double(elapsed.components.seconds) * 1e6
+        XCTAssertLessThan(microseconds / Double(frames), 5, "average per frame in microseconds")
+    }
 }

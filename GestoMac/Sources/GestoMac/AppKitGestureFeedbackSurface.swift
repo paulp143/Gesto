@@ -8,6 +8,16 @@ final class AppKitGestureFeedbackSurface: GestureFeedbackSurface {
     private(set) var trailPanel: OverlayPanel?
     private(set) var hudPanel: OverlayPanel?
     private(set) var trailLayer: CAShapeLayer?
+    /// HUD position and trail look (issue #177). Set by `AppDelegate` when settings change, never read from
+    /// `GestoSettings` here, so a stroke costs nothing extra.
+    var appearance: FeedbackAppearance = .default {
+        didSet { customTrailColor = TrailColorConversion.cgColor(appearance.trailColor) }
+    }
+    /// `appearance.trailColor` converted once; `nil` means the system accent colour (issue #177).
+    private var customTrailColor: CGColor?
+    /// Start of the current stroke in AppKit screen coordinates; `nil` outside a stroke. "At the pointer"
+    /// positions the HUD here and keeps it there for the whole stroke (issue #177).
+    private var strokeOrigin: CGPoint?
     private(set) var hudLabel: NSTextField?
     /// Hint lines below the arrows (issue #27), created once with the HUD panel.
     private(set) var hudHintLabels: [NSTextField] = []
@@ -20,7 +30,6 @@ final class AppKitGestureFeedbackSurface: GestureFeedbackSurface {
     private static let hudPaddingX: CGFloat = 16
     private static let hudPaddingY: CGFloat = 10
     private static let hudMinimumWidth: CGFloat = 64
-    private static let hudBottomMargin: CGFloat = 24
     private static let hudCornerRadius: CGFloat = 12
     private static let hudHintFontSize: CGFloat = 15
     private static let hudHintSpacing: CGFloat = 4
@@ -30,6 +39,7 @@ final class AppKitGestureFeedbackSurface: GestureFeedbackSurface {
         guard let primary = screens.first else { return }
         primaryScreenHeight = primary.frame.height
         let originOnScreen = OverlayGeometry.appKitPoint(origin, primaryScreenHeight: primaryScreenHeight)
+        strokeOrigin = originOnScreen
         guard let index = OverlayGeometry.indexOfScreen(
             containing: originOnScreen,
             in: screens.map(\.frame)
@@ -45,7 +55,9 @@ final class AppKitGestureFeedbackSurface: GestureFeedbackSurface {
             CATransaction.setDisableActions(true)
             layer.frame = CGRect(origin: .zero, size: screen.frame.size)
             layer.contentsScale = screen.backingScaleFactor
-            layer.strokeColor = NSColor.controlAccentColor.withAlphaComponent(0.85).cgColor
+            layer.lineWidth = appearance.trailWidth
+            layer.strokeColor = customTrailColor
+                ?? NSColor.controlAccentColor.withAlphaComponent(TrailStyle.opacity).cgColor
             CATransaction.commit()
         }
         panel.orderFrontRegardless()
@@ -71,7 +83,17 @@ final class AppKitGestureFeedbackSurface: GestureFeedbackSurface {
     }
 
     func setHUDText(_ text: String, hints: [String]) {
+        // Nothing is shown before the first stroke has told us which screen to use.
         guard hudVisibleFrame != .zero else { return }
+        // A hint outside a stroke (issue #77 quit confirmation, #80 "app not available") has no stroke
+        // origin: it appears on the screen with the pointer, and at the pointer for "at the pointer".
+        let pointer = strokeOrigin ?? NSEvent.mouseLocation
+        if strokeOrigin == nil {
+            let screens = NSScreen.screens
+            if let index = OverlayGeometry.indexOfScreen(containing: pointer, in: screens.map(\.frame)) {
+                hudVisibleFrame = screens[index].visibleFrame
+            }
+        }
         let panel = hudPanel ?? makeHUDPanel()
         guard let label = hudLabel else { return }
         label.stringValue = text
@@ -104,7 +126,12 @@ final class AppKitGestureFeedbackSurface: GestureFeedbackSurface {
             hudHintLabels[index].frame = frame
         }
         panel.setFrame(
-            OverlayGeometry.hudFrame(contentSize: layout.contentSize, in: hudVisibleFrame, bottomMargin: Self.hudBottomMargin),
+            OverlayGeometry.overlayFrame(
+                contentSize: layout.contentSize,
+                position: appearance.hudPosition,
+                pointer: pointer,
+                in: hudVisibleFrame
+            ),
             display: true
         )
         if !panel.isVisible {
@@ -124,13 +151,16 @@ final class AppKitGestureFeedbackSurface: GestureFeedbackSurface {
 
     func hideHUD() {
         hudPanel?.orderOut(nil)
+        // The stroke is over for good once its HUD is gone; hideTrail leaves it for the linger after the stroke.
+        strokeOrigin = nil
     }
 
     private func makeTrailPanel() -> OverlayPanel {
         let panel = OverlayPanel.make(contentRect: .zero)
         let layer = CAShapeLayer()
         layer.fillColor = nil
-        layer.lineWidth = 4
+        // Initial value only: beginStroke applies `appearance.trailWidth` (issue #177).
+        layer.lineWidth = CGFloat(TrailStyle.defaultWidth)
         layer.lineCap = .round
         layer.lineJoin = .round
         // Path, bounds, position and colours change without the default implicit animations.

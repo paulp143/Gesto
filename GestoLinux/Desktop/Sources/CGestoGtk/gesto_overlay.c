@@ -16,10 +16,11 @@
  * gtk_widget_set_visible, never gtk_window_present (which asks for focus). GTK may move a toplevel back
  * when its size changes, so every show and update moves the window again and re-applies the empty input
  * region. No animations, no transitions.
+ *
+ * Where the windows go is decided in Swift (OverlayPlacement, issue #177). This file only measures a window's
+ * natural size, shows it at a given place and hides it.
  */
 
-#define HUD_POINTER_OFFSET 24
-#define HELP_BAR_BOTTOM_MARGIN 48
 #define HELP_BAR_ROW_LIMIT 8
 
 static const char *overlay_css =
@@ -35,8 +36,6 @@ static gboolean overlay_ready = FALSE;
 static GtkWidget *hud_window = NULL;
 static GtkWidget *hud_arrows = NULL;
 static GtkWidget *hud_label = NULL;
-static int hud_x = 0;
-static int hud_y = 0;
 static guint hud_text_timer = 0;
 
 static GtkWidget *help_window = NULL;
@@ -95,9 +94,16 @@ static gboolean pointer_position(int *x, int *y) {
     return XQueryPointer(display, root, &root_return, &child_return, x, y, &win_x, &win_y, &mask);
 }
 
-/* Geometry of the monitor that contains (x, y) in device pixels; the first monitor as fallback. */
-static GdkRectangle monitor_at(int x, int y) {
-    GdkRectangle result = { 0, 0, 1920, 1080 };
+/* The monitor that contains (x, y): its work area (panels excluded) and its scale factor, in device pixels.
+   The monitor is chosen by its whole geometry, not by its work area, so a pointer above a panel still finds
+   its monitor. The first monitor is the fallback. */
+typedef struct {
+    GdkRectangle workarea;
+    int scale;
+} monitor_info;
+
+static monitor_info monitor_at(int x, int y) {
+    monitor_info result = { { 0, 0, 1920, 1080 }, 1 };
     GListModel *monitors = gdk_display_get_monitors(gdk_display_get_default());
     guint count = g_list_model_get_n_items(monitors);
     for (guint index = 0; index < count; index++) {
@@ -105,15 +111,24 @@ static GdkRectangle monitor_at(int x, int y) {
         GdkRectangle geometry;
         gdk_monitor_get_geometry(monitor, &geometry);
         int scale = gdk_monitor_get_scale_factor(monitor);
+        GdkRectangle workarea = geometry;
+        if (GDK_IS_X11_MONITOR(monitor)) {
+            gdk_x11_monitor_get_workarea(monitor, &workarea);
+        }
         g_object_unref(monitor);
         geometry.x *= scale;
         geometry.y *= scale;
         geometry.width *= scale;
         geometry.height *= scale;
+        workarea.x *= scale;
+        workarea.y *= scale;
+        workarea.width *= scale;
+        workarea.height *= scale;
         gboolean contains = x >= geometry.x && x < geometry.x + geometry.width &&
                             y >= geometry.y && y < geometry.y + geometry.height;
         if (index == 0 || contains) {
-            result = geometry;
+            result.workarea = workarea;
+            result.scale = scale;
         }
         if (contains) {
             break;
@@ -132,13 +147,6 @@ static void natural_size(GtkWidget *window, int *width, int *height) {
     *height = natural * scale;
 }
 
-static int clamp_int(int value, int low, int high) {
-    if (high < low) {
-        return low;
-    }
-    return value < low ? low : (value > high ? high : value);
-}
-
 /* Gives a hidden window the size of its current content before it is shown. GTK keeps the size from the
    last layout of a realized toplevel, so content set while hidden would otherwise be clipped. Returns the
    size in device pixels. */
@@ -153,20 +161,6 @@ static void place_and_size_window(GtkWidget *window, int x, int y, int width, in
     Display *display = x_display();
     XMoveResizeWindow(display, x_window(window), x, y, (unsigned int)width, (unsigned int)height);
     XFlush(display);
-}
-
-static void place_hud(void) {
-    int width, height;
-    natural_size(hud_window, &width, &height);
-    GdkRectangle monitor = monitor_at(hud_x, hud_y);
-    int x = clamp_int(hud_x + HUD_POINTER_OFFSET, monitor.x, monitor.x + monitor.width - width);
-    int y = clamp_int(hud_y + HUD_POINTER_OFFSET, monitor.y, monitor.y + monitor.height - height);
-    /* The size is set explicitly every time: the first show kept the size of the empty window (the text
-       arrives after it), clipping the label. GTK is told as well, so its surface follows. */
-    int scale = gtk_widget_get_scale_factor(hud_window);
-    gtk_window_set_default_size(GTK_WINDOW(hud_window), width / scale, height / scale);
-    place_and_size_window(hud_window, x, y, width, height);
-    clear_input_region(hud_window);
 }
 
 int gesto_overlay_init(void) {
@@ -209,20 +203,25 @@ static void cancel_hud_text_timer(void) {
     }
 }
 
-void gesto_hud_show(void) {
+int gesto_overlay_pointer(int *x, int *y) {
     if (!overlay_ready) {
-        return;
+        return 0;
     }
-    cancel_hud_text_timer();
-    if (!pointer_position(&hud_x, &hud_y)) {
-        hud_x = 0;
-        hud_y = 0;
-    }
-    gtk_widget_set_visible(hud_window, TRUE);
-    place_hud();
+    return pointer_position(x, y) ? 1 : 0;
 }
 
-void gesto_hud_update(const char *arrows, const char *label) {
+void gesto_overlay_workarea(int x, int y, int *out_x, int *out_y, int *out_width, int *out_height, int *out_scale) {
+    monitor_info info = monitor_at(x, y);
+    *out_x = info.workarea.x;
+    *out_y = info.workarea.y;
+    *out_width = info.workarea.width;
+    *out_height = info.workarea.height;
+    *out_scale = info.scale;
+}
+
+void gesto_hud_set_content(const char *arrows, const char *label, int *width, int *height) {
+    *width = 0;
+    *height = 0;
     if (!overlay_ready) {
         return;
     }
@@ -230,9 +229,21 @@ void gesto_hud_update(const char *arrows, const char *label) {
     gboolean has_label = label != NULL && label[0] != '\0';
     gtk_label_set_text(GTK_LABEL(hud_label), has_label ? label : "");
     gtk_widget_set_visible(hud_label, has_label);
-    if (gtk_widget_get_visible(hud_window)) {
-        place_hud();
+    natural_size(hud_window, width, height);
+}
+
+void gesto_hud_show_at(int x, int y, int width, int height) {
+    if (!overlay_ready) {
+        return;
     }
+    cancel_hud_text_timer();
+    /* The size is set explicitly every time: the first show kept the size of the empty window (the text
+       arrives after it), clipping the label. GTK is told as well, so its surface follows. */
+    int scale = gtk_widget_get_scale_factor(hud_window);
+    gtk_window_set_default_size(GTK_WINDOW(hud_window), width / scale, height / scale);
+    gtk_widget_set_visible(hud_window, TRUE);
+    place_and_size_window(hud_window, x, y, width, height);
+    clear_input_region(hud_window);
 }
 
 void gesto_hud_hide(void) {
@@ -250,12 +261,11 @@ static gboolean hud_text_expired(gpointer unused) {
     return G_SOURCE_REMOVE;
 }
 
-void gesto_hud_text(const char *text, unsigned milliseconds) {
+void gesto_hud_hide_after(unsigned milliseconds) {
     if (!overlay_ready) {
         return;
     }
-    gesto_hud_show();
-    gesto_hud_update(text, "");
+    cancel_hud_text_timer();
     hud_text_timer = g_timeout_add(milliseconds, hud_text_expired, NULL);
 }
 
@@ -273,11 +283,12 @@ static gboolean help_bar_expired(gpointer unused) {
     return G_SOURCE_REMOVE;
 }
 
-void gesto_help_bar_show(const char *title, const char *const *arrows, const char *const *labels, int count, unsigned seconds) {
+void gesto_help_bar_set_content(const char *title, const char *const *arrows, const char *const *labels, int count, int *width, int *height) {
+    *width = 0;
+    *height = 0;
     if (!overlay_ready) {
         return;
     }
-    cancel_help_timer();
     gtk_label_set_text(GTK_LABEL(help_title), title != NULL ? title : "");
     GtkWidget *child;
     while ((child = gtk_widget_get_first_child(help_grid)) != NULL) {
@@ -293,14 +304,16 @@ void gesto_help_bar_show(const char *title, const char *const *arrows, const cha
         gtk_grid_attach(GTK_GRID(help_grid), arrow_label, 0, row, 1, 1);
         gtk_grid_attach(GTK_GRID(help_grid), action_label, 1, row, 1, 1);
     }
-    int pointer_x = 0, pointer_y = 0;
-    pointer_position(&pointer_x, &pointer_y);
-    GdkRectangle monitor = monitor_at(pointer_x, pointer_y);
-    int width, height;
+    cancel_help_timer();
     gtk_widget_set_visible(help_window, FALSE);
-    fit_hidden_window(help_window, &width, &height);
-    int x = monitor.x + (monitor.width - width) / 2;
-    int y = monitor.y + monitor.height - height - HELP_BAR_BOTTOM_MARGIN;
+    fit_hidden_window(help_window, width, height);
+}
+
+void gesto_help_bar_show_at(int x, int y, int width, int height, unsigned seconds) {
+    if (!overlay_ready) {
+        return;
+    }
+    cancel_help_timer();
     gtk_widget_set_visible(help_window, TRUE);
     place_and_size_window(help_window, x, y, width, height);
     clear_input_region(help_window);

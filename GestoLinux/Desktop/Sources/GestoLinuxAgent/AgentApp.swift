@@ -25,8 +25,8 @@ enum AgentMain {
 final class AgentApp {
     private var splitter = LineSplitter()
     private var readBuffer = [UInt8](repeating: 0, count: 4096)
-    /// `true` on X11, where the overlay windows exist.
-    private var canDrawOverlay = false
+    /// Draws the HUD, the help bar and the trail from the daemon's messages (issue #177).
+    private var overlay = AgentOverlay(canDrawOverlay: false, canDrawTrail: false)
     /// The last pause state of the tray; a problem asks for attention without saying whether gestures are paused.
     private var isPaused = false
 
@@ -35,7 +35,10 @@ final class AgentApp {
             Self.say("gesto-agent: no usable display; the tray, HUD and notifications are off")
             exit(1)
         }
-        canDrawOverlay = gesto_overlay_init() == 1
+        let canDrawOverlay = gesto_overlay_init() == 1
+        // The trail needs the overlay (X11) and a 32-bit visual with XShape.
+        let canDrawTrail = canDrawOverlay && gesto_trail_init() == 1
+        overlay = AgentOverlay(canDrawOverlay: canDrawOverlay, canDrawTrail: canDrawTrail)
         // The daemon's end is non-blocking; reading must never stall the GTK loop.
         _ = fcntl(0, F_SETFL, fcntl(0, F_GETFL) | O_NONBLOCK)
         let context = Unmanaged.passRetained(self).toOpaque()
@@ -56,7 +59,7 @@ final class AgentApp {
             }
         )
         startTray(context: context)
-        send(.ready(hud: canDrawOverlay))
+        send(.ready(hud: canDrawOverlay, trail: canDrawTrail))
     }
 
     /// The icon asks the agent, not the daemon, to react to clicks: they become messages to the daemon.
@@ -107,18 +110,9 @@ final class AgentApp {
 
     func handle(_ message: DaemonToAgent) {
         switch message {
-        case .hudShow:
-            if canDrawOverlay { gesto_hud_show() }
-        case .hudUpdate(let arrows, let label):
-            if canDrawOverlay { gesto_hud_update(arrows, label) }
-        case .hudHide:
-            if canDrawOverlay { gesto_hud_hide() }
-        case .hudText(let text, let milliseconds):
-            if canDrawOverlay { gesto_hud_text(text, UInt32(clamping: milliseconds)) }
-        case .helpBar(let title, let rows, let seconds):
-            if canDrawOverlay { showHelpBar(title: title, rows: rows, seconds: seconds) }
-        case .helpBarHide:
-            if canDrawOverlay { gesto_help_bar_hide() }
+        case .hudShow, .hudUpdate, .hudHide, .hudText, .helpBar, .helpBarHide,
+             .strokeBegin, .trailPoint, .overlayStyle:
+            overlay.handle(message)
         case .tray(let state):
             switch state {
             case .running:
@@ -133,18 +127,6 @@ final class AgentApp {
         case .problem(let title, let body):
             gesto_notify(title, body)
         }
-    }
-
-    private func showHelpBar(title: String, rows: [HelpBarRow], seconds: Int) {
-        let arrows: [UnsafeMutablePointer<CChar>?] = rows.map { strdup($0.arrows) }
-        let labels: [UnsafeMutablePointer<CChar>?] = rows.map { strdup($0.label) }
-        defer {
-            arrows.forEach { free($0) }
-            labels.forEach { free($0) }
-        }
-        let arrowPointers: [UnsafePointer<CChar>?] = arrows.map { $0.map { UnsafePointer($0) } }
-        let labelPointers: [UnsafePointer<CChar>?] = labels.map { $0.map { UnsafePointer($0) } }
-        gesto_help_bar_show(title, arrowPointers, labelPointers, Int32(rows.count), UInt32(clamping: seconds))
     }
 
     // MARK: Messages to the daemon

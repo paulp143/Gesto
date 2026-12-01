@@ -8,6 +8,14 @@ public enum ResettableSetting: CaseIterable, Hashable, Sendable {
     case liquidGlass
     /// `GestoSettings.checksForUpdates` (issue #133).
     case updateCheck
+    /// `GestoSettings.hudPosition` (issue #177).
+    case hudPosition
+    /// `GestoSettings.helpBarPosition` (issue #177).
+    case helpBarPosition
+    /// `GestoSettings.trailStyle`, width and colour as one group (issue #177).
+    case trail
+    /// `GestoSettings.directionTolerance` (issue #177).
+    case directionTolerance
 
     /// `true` if any field of this setting differs from `GestoSettings.default`.
     public func isModified(in settings: GestoSettings) -> Bool {
@@ -22,6 +30,14 @@ public enum ResettableSetting: CaseIterable, Hashable, Sendable {
             return settings.liquidGlassEnabled != defaults.liquidGlassEnabled
         case .updateCheck:
             return settings.checksForUpdates != defaults.checksForUpdates
+        case .hudPosition:
+            return settings.hudPosition != defaults.hudPosition
+        case .helpBarPosition:
+            return settings.helpBarPosition != defaults.helpBarPosition
+        case .trail:
+            return settings.trailStyle != defaults.trailStyle
+        case .directionTolerance:
+            return settings.directionTolerance != defaults.directionTolerance
         }
     }
 
@@ -38,6 +54,15 @@ public enum ResettableSetting: CaseIterable, Hashable, Sendable {
             settings.liquidGlassEnabled = defaults.liquidGlassEnabled
         case .updateCheck:
             settings.checksForUpdates = defaults.checksForUpdates
+        case .hudPosition:
+            settings.hudPosition = defaults.hudPosition
+        case .helpBarPosition:
+            settings.helpBarPosition = defaults.helpBarPosition
+        case .trail:
+            settings.setTrailWidth(defaults.trailStyle.width)
+            settings.setTrailColor(defaults.trailStyle.color)
+        case .directionTolerance:
+            settings.setDirectionTolerance(defaults.directionTolerance)
         }
     }
 }

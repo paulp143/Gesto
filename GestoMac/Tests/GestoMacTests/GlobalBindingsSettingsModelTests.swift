@@ -41,6 +41,38 @@ struct GlobalBindingsSettingsModelTests {
         for _ in 0..<5 { await Task.yield() }
     }
 
+    // MARK: - Search (issue #177)
+
+    @Test func anEmptyQueryKeepsEveryCard() {
+        let f = makeFixture()
+        #expect(f.model.cards(matching: GestureSearchQuery("")).map(\.id) == f.model.cards.map(\.id))
+        #expect(f.model.cards(matching: GestureSearchQuery("   ")).map(\.id) == f.model.cards.map(\.id))
+    }
+
+    @Test func aQueryOfArrowsKeepsTheCardsWhoseGestureContainsThem() throws {
+        let f = makeFixture()
+        let card = try #require(f.model.cards.first { $0.row.gesture.directions.count >= 2 })
+        let query = GestureSearchQuery(card.row.gesture.description)
+        let result = f.model.cards(matching: query)
+        #expect(result.contains { $0.id == card.id })
+        for found in result {
+            #expect(query.matches(gesture: found.row.gesture, actionTitle: found.row.actionTitle))
+        }
+        #expect(result.count < f.model.cards.count)
+    }
+
+    @Test func aQueryWithAnActionTitleFindsThatCard() throws {
+        let f = makeFixture()
+        let card = try #require(f.model.cards.first { !$0.row.actionTitle.isEmpty })
+        let result = f.model.cards(matching: GestureSearchQuery(card.row.actionTitle))
+        #expect(result.contains { $0.id == card.id })
+    }
+
+    @Test func aQueryWithoutAMatchKeepsNoCard() {
+        let f = makeFixture()
+        #expect(f.model.cards(matching: GestureSearchQuery("xyzxyzxyz")).isEmpty)
+    }
+
     // MARK: - Ported Capture Tests
 
     @Test func aFreeGestureIsStoredAndReported() async {

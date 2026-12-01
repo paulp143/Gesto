@@ -44,6 +44,24 @@ struct MacGestureEventTapFeedbackTests {
         #expect(log.gestures == [Gesture(.right)])
     }
 
+    @Test func toleranceChangeReachesTheTracker() {
+        let presenter = RecordingFeedbackPresenter()
+        let log = DeliveryLog()
+        let tap = makeTap(presenter: presenter, log: log)
+        func shortStroke() {
+            _ = tap.process(event(.down, 100, 100))
+            _ = tap.process(event(.dragged, 130, 100, t: 0.008))
+            _ = tap.process(event(.up, 130, 100, t: 0.016))
+        }
+        // 30 points are a gesture with the default segment length of 20 ...
+        shortStroke()
+        #expect(log.gestures == [Gesture(.right)])
+        // ... and a plain click once the tolerance is 40 (issue #177).
+        tap.setRecognizerConfiguration(RecognizerConfiguration(minimumSegmentLength: 40))
+        shortStroke()
+        #expect(log.gestures == [Gesture(.right)])
+    }
+
     @Test func plainClickSendsNothing() {
         let presenter = RecordingFeedbackPresenter()
         let log = DeliveryLog()

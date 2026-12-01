@@ -14,6 +14,14 @@ struct GesturesSettingsPane: View {
     /// Own shortcuts of issue #75; kept in `@State` like the recording above.
     @State private var userShortcuts: UserShortcutsSettingsModel
 
+    /// Placeholder of the search field and the text for an empty result (issue #177). Equal to Linux.
+    static let searchPrompt = "Gesten suchen (z. B. ↓→, rechts, Zurück)"
+    static let noResultsText = "Keine passenden Gesten"
+    static let clearSearchLabel = "Suche löschen"
+
+    /// Text of the search field. Local to the pane: a search ends with the window.
+    @State private var searchText = ""
+
     static let pausedHint = "Gesten sind unter „Allgemein“ ausgeschaltet. Die Einstellungen hier gelten, sobald Gesten wieder erkannt werden."
 
     init(
@@ -59,7 +67,27 @@ struct GesturesSettingsPane: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            GlobalBindingsSection(model: globalBindings, settings: settings)
+            // Not `.searchable`: every pane stays mounted in the settings window, so their toolbar search
+            // fields would collide.
+            Section {
+                HStack(spacing: 6) {
+                    Image(systemName: "magnifyingglass")
+                        .foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
+                    TextField(Self.searchPrompt, text: $searchText)
+                        .textFieldStyle(.roundedBorder)
+                    if !searchText.isEmpty {
+                        Button {
+                            searchText = ""
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                        }
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel(Self.clearSearchLabel)
+                    }
+                }
+            }
+            GlobalBindingsSection(model: globalBindings, settings: settings, query: GestureSearchQuery(searchText))
             UserShortcutsSection(model: userShortcuts)
             if let plannedSection {
                 sectionView(plannedSection)

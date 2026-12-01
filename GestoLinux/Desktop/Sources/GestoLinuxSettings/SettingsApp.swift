@@ -39,6 +39,7 @@ final class SettingsApp {
     private var generalPane: GeneralPane?
     private var gesturesPane: GesturesPane?
     private var appsPane: AppsPane?
+    private var appearancePane: AppearancePane?
 
     init(directory: String, environment: [String: String]) {
         self.directory = directory
@@ -72,6 +73,8 @@ final class SettingsApp {
         self.controller = controller
         let general = GeneralPane(controller: controller, environment: environment, executablePath: SettingsMain.executablePath())
         generalPane = general
+        let appearance = AppearancePane(controller: controller, isWayland: LinuxSession(environment: environment) == .wayland)
+        appearancePane = appearance
 
         let gestures = GesturesPane(controller: controller)
         gesturesPane = gestures
@@ -86,7 +89,8 @@ final class SettingsApp {
         let notebook = gesto_notebook_new()!
         gesto_notebook_insert(notebook, gestures.root, "Gesten", -1)
         gesto_notebook_insert(notebook, apps.root, "Apps", -1)
-        let generalIndex: Int32 = 2
+        gesto_notebook_insert(notebook, appearance.root, "Darstellung", -1)
+        let generalIndex: Int32 = 3
         gesto_notebook_insert(notebook, general.root, "Allgemein", -1)
         let window = gesto_window_new(application, "Gesto Einstellungen", 600, 680)!
         gesto_window_set_child(window, notebook)

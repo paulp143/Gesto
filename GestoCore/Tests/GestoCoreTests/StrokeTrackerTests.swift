@@ -181,4 +181,73 @@ struct StrokeTrackerTests {
         #expect(StrokeTracker().trigger == .secondaryButtonDrag)
         #expect(StrokeTracker().configuration == .default)
     }
+
+    // MARK: Runtime configuration (issue #177)
+
+    private static let strictConfiguration = RecognizerConfiguration(minimumSegmentLength: 40)
+
+    /// A 30-point drag to the right: a gesture with the default 20, a plain click with 40.
+    private func shortRightStroke(on tracker: inout StrokeTracker) -> StrokeDecision {
+        _ = tracker.handle(event(.down, 0, 0))
+        _ = tracker.handle(event(.dragged, 30, 0, t: 0.008))
+        return tracker.handle(event(.up, 30, 0, t: 0.016))
+    }
+
+    @Test func setConfigurationWhileIdleAppliesAtOnce() {
+        var tracker = StrokeTracker()
+        tracker.setConfiguration(Self.strictConfiguration)
+        #expect(tracker.configuration == Self.strictConfiguration)
+        #expect(shortRightStroke(on: &tracker) == .replayClick(at: GesturePoint(x: 0, y: 0, timestamp: 0)))
+    }
+
+    @Test func setConfigurationDuringAStrokeWaitsForTheNextDown() {
+        var tracker = StrokeTracker()
+        _ = tracker.handle(event(.down, 0, 0))
+        tracker.setConfiguration(Self.strictConfiguration)
+        // The active stroke keeps its click radius of 20.
+        #expect(tracker.configuration == .default)
+        _ = tracker.handle(event(.dragged, 30, 0, t: 0.008))
+        #expect(tracker.isStrokeVisible)
+        #expect(tracker.handle(event(.up, 30, 0, t: 0.016)) == .deliver(Gesture(.right)))
+        // The next stroke uses the new value.
+        #expect(tracker.configuration == Self.strictConfiguration)
+        #expect(shortRightStroke(on: &tracker) == .replayClick(at: GesturePoint(x: 0, y: 0, timestamp: 0)))
+    }
+
+    @Test func settingBackTheCurrentConfigurationDuringAStrokeClearsThePending() {
+        var tracker = StrokeTracker()
+        _ = tracker.handle(event(.down, 0, 0))
+        tracker.setConfiguration(Self.strictConfiguration)
+        tracker.setConfiguration(.default)
+        _ = tracker.handle(event(.up, 0, 0, t: 0.008))
+        #expect(tracker.configuration == .default)
+        #expect(shortRightStroke(on: &tracker) == .deliver(Gesture(.right)))
+    }
+
+    @Test func cancelAppliesAPendingConfiguration() {
+        var tracker = StrokeTracker()
+        _ = tracker.handle(event(.down, 0, 0))
+        tracker.setConfiguration(Self.strictConfiguration)
+        tracker.cancel()
+        #expect(tracker.configuration == Self.strictConfiguration)
+        #expect(!tracker.isStrokeActive)
+    }
+
+    @Test func setConfigurationToTheSameValueChangesNothing() {
+        var tracker = StrokeTracker()
+        tracker.setConfiguration(.default)
+        #expect(tracker.configuration == .default)
+        #expect(shortRightStroke(on: &tracker) == .deliver(Gesture(.right)))
+    }
+
+    @Test func aDownDuringAStrokeAppliesThePendingConfiguration() {
+        var tracker = StrokeTracker()
+        _ = tracker.handle(event(.down, 0, 0))
+        tracker.setConfiguration(Self.strictConfiguration)
+        // The up was lost (issue #9): the next down starts a new stroke and takes the new value.
+        _ = tracker.handle(event(.down, 0, 0, t: 0.1))
+        #expect(tracker.configuration == Self.strictConfiguration)
+        _ = tracker.handle(event(.dragged, 30, 0, t: 0.108))
+        #expect(tracker.handle(event(.up, 30, 0, t: 0.116)) == .replayClick(at: GesturePoint(x: 0, y: 0, timestamp: 0.1)))
+    }
 }

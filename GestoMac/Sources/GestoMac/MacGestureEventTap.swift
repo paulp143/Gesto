@@ -52,6 +52,12 @@ final class MacGestureEventTap: GestureInputSource {
     /// settings change (issue #112), never per event.
     var blockState: GestureBlockState
 
+    /// Applies a new tolerance (issue #177). Takes effect at once when no stroke is active, else when the
+    /// stroke ends. Called by the app delegate on settings changes, never per event.
+    func setRecognizerConfiguration(_ configuration: RecognizerConfiguration) {
+        tracker.setConfiguration(configuration)
+    }
+
     #if DEBUG
     /// Active fixture recording (issue #8). `nil` when not recording, which is the only cost on
     /// the hot path in Debug builds.

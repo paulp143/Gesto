@@ -11,6 +11,9 @@ import GestoCore
 public final class StrokeHudPresenter {
     /// Set once the agent reports it can draw the HUD (`ready(hud: true)`). Off: nothing is sent.
     public var isEnabled = false
+    /// Set once the agent reports it can draw the trail line (`ready(trail: true)`, issue #177). Off: no
+    /// stroke-begin or trail-point messages go out.
+    public var isTrailEnabled = false
     /// The help bar to hide when a stroke starts.
     public weak var helpBar: HelpBarPresenter?
 
@@ -30,6 +33,8 @@ public final class StrokeHudPresenter {
         case .pressed:
             isStrokeActive = true
             helpBar?.hide()
+            // The agent samples the pointer now: the start of the trail and of a HUD "at the pointer".
+            send(.strokeBegin)
         case .visible:
             guard isStrokeActive else { return }
             showIfNeeded()
@@ -38,6 +43,13 @@ public final class StrokeHudPresenter {
             showIfNeeded()
             send(.hudUpdate(arrows: LinuxActionPresentation.arrows(gesture), label: label(gesture) ?? ""))
         }
+    }
+
+    /// A coalesced trail tick of the reader (issue #177). Late ticks (after the stroke ended) and ticks before
+    /// the HUD is visible are dropped, like late progress.
+    public func trailMoved() {
+        guard isEnabled, isTrailEnabled, isStrokeActive, isVisible else { return }
+        send(.trailPoint)
     }
 
     public func strokeEnded(_ end: StrokeEnd) {

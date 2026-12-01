@@ -7,7 +7,8 @@ struct DaemonOptionsTests {
         let options = try DaemonOptions(arguments: [])
         #expect(options == DaemonOptions())
         #expect(options.grabsDevices)
-        #expect(options.segmentLength == 80)
+        // Issue #177: no value means "use the setting" (20 px = 80 counts); only --segment-length overrides it.
+        #expect(options.segmentLength == nil)
         // The daemon runs for good, so the spike's 120 s dead-man timer is off by default.
         #expect(options.timeoutSeconds == 0)
         #expect(!options.printsActiveApp)
@@ -49,11 +50,17 @@ struct DaemonOptionsTests {
         }
     }
 
-    @Test(arguments: ["0", "-5", "nan", "inf"])
+    // Issue #177: values outside 1...10000 are refused, so a huge value cannot overflow later (1e19 trapped in Int()).
+    @Test(arguments: ["0", "-5", "nan", "inf", "0.5", "10001", "1e19"])
     func nonPositiveOrNonFiniteSegmentLengthIsInvalid(value: String) {
         #expect(throws: DaemonOptionsError.invalidValue(option: "--segment-length", value: value)) {
             try DaemonOptions(arguments: ["--segment-length", value])
         }
+    }
+
+    @Test(arguments: ["1", "80", "10000"])
+    func segmentLengthAtTheLimitsIsAccepted(value: String) throws {
+        #expect(try DaemonOptions(arguments: ["--segment-length", value]).segmentLength == Double(value))
     }
 
     @Test func unknownArgument() {

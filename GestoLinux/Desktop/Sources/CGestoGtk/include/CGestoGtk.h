@@ -13,6 +13,10 @@
 typedef void (*gesto_cb)(void *context);
 typedef void (*gesto_int_cb)(void *context, int value);
 typedef void (*gesto_release)(void *context);
+/* Text of an entry (valid for the duration of the call). */
+typedef void (*gesto_text_cb)(void *context, const char *text);
+/* A point in the widget's own pixels (issue #177). */
+typedef void (*gesto_point_cb)(void *context, int x, int y);
 
 /* Initializes GTK; 1 on success, 0 without a usable display (gtk_init would end the process).
    Environment variables such as GSK_RENDERER must be set before. */
@@ -76,17 +80,86 @@ void gesto_notebook_select(void *notebook, int position);
 void *gesto_scrolled_new(void *child);
 
 /*
- * Overlay (X11 only): the HUD near the pointer and the help bar at the bottom of the screen. Both windows
+ * Widgets of the "Darstellung" tab and the gesture search (issue #177). GTK 4.6 is the baseline; where a newer
+ * API replaces a deprecated one, GTK_CHECK_VERSION selects it at compile time instead of silencing a warning.
+ */
+/* Horizontal scale without a drawn value. Marks sit below it. `changed` gets the integer value. */
+void *gesto_scale_new(int minimum, int maximum);
+void gesto_scale_add_mark(void *scale, int value, const char *label);
+void gesto_scale_set_value(void *scale, int value);
+void gesto_scale_connect_changed(void *scale, gesto_int_cb cb, void *ctx, gesto_release release);
+int gesto_scale_get_value(void *scale);
+/* Called once the value has not changed for `delay_ms` (the end of a drag or of a key repeat), so a setting
+   is written once and not for every step. Only the settings window uses it; the timer runs only while the
+   user moves the scale. */
+void gesto_scale_connect_settled(void *scale, unsigned delay_ms, gesto_int_cb cb, void *ctx, gesto_release release);
+/* Drop-down over `count` strings. `selected` gets the index. */
+void *gesto_dropdown_new(const char *const *items, int count);
+void gesto_dropdown_set_selected(void *dropdown, int index);
+void gesto_dropdown_connect_selected(void *dropdown, gesto_int_cb cb, void *ctx, gesto_release release);
+/* Colour button without opacity. `changed` gets 0xRRGGBB. */
+void *gesto_color_button_new(void);
+void gesto_color_button_set_rgb(void *button, unsigned rgb);
+void gesto_color_button_connect_changed(void *button, gesto_int_cb cb, void *ctx, gesto_release release);
+/* Text entry with a search icon and a placeholder (a GtkSearchEntry has no placeholder before GTK 4.10).
+   `changed` gets the whole text after every edit. */
+void *gesto_search_entry_new(const char *placeholder);
+void gesto_search_entry_connect_changed(void *entry, gesto_text_cb cb, void *ctx, gesto_release release);
+/* Mini screen with a draggable placeholder box. The box is given in the widget's pixels; dragging draws it
+   locally and calls `drop` with its new top-left corner when the drag ends. */
+void *gesto_position_preview_new(int width, int height);
+void gesto_position_preview_set_box(void *preview, int x, int y, int width, int height, int at_pointer);
+void gesto_position_preview_connect_drop(void *preview, gesto_point_cb cb, void *ctx, gesto_release release);
+
+/*
+ * Overlay (X11 only): the HUD and the help bar, placed by the daemon's settings. Both windows
  * are override-redirect, never take the keyboard focus and let clicks pass through.
  */
 /* 1 if GDK uses the X11 backend (overlay available), else 0. Call once after gesto_init(). */
 int gesto_overlay_init(void);
-void gesto_hud_show(void);
-void gesto_hud_update(const char *arrows, const char *label);
+/* Placement is computed in Swift (OverlayPlacement, issue #177): these functions measure, show at a given
+   place and hide. All coordinates are X11 device pixels. */
+/* The pointer position; 0 if it is on another X screen. */
+int gesto_overlay_pointer(int *x, int *y);
+/* Work area (panels excluded) and scale factor of the monitor containing (x, y), chosen by its geometry;
+   the first monitor is the fallback. */
+void gesto_overlay_workarea(int x, int y, int *out_x, int *out_y, int *out_width, int *out_height, int *out_scale);
+/* Sets the HUD content and returns its natural size; does not show the window. */
+void gesto_hud_set_content(const char *arrows, const char *label, int *width, int *height);
+/* Shows the HUD at (x, y) with the given size and cancels a pending hide. */
+void gesto_hud_show_at(int x, int y, int width, int height);
 void gesto_hud_hide(void);
-void gesto_hud_text(const char *text, unsigned milliseconds);
-void gesto_help_bar_show(const char *title, const char *const *arrows, const char *const *labels, int count, unsigned seconds);
+/* Hides the HUD after the given milliseconds (one timer, replaced by the next call). */
+void gesto_hud_hide_after(unsigned milliseconds);
+/* Sets the help bar content and returns its natural size; hides the window and does not show it. */
+void gesto_help_bar_set_content(const char *title, const char *const *arrows, const char *const *labels, int count, int *width, int *height);
+/* Shows the help bar at (x, y) and hides it after the given seconds. */
+void gesto_help_bar_show_at(int x, int y, int width, int height, unsigned seconds);
 void gesto_help_bar_hide(void);
+
+/*
+ * Trail (issue #177, gesto_trail.c): an override-redirect 32-bit ARGB window over one monitor with an empty
+ * input shape, so clicks pass through. It is drawn incrementally with cairo-xlib, one segment per point;
+ * there is no GTK frame clock, no animation and no timer. It needs a compositing manager; without one the
+ * trail stays off. All coordinates are X11 device pixels.
+ */
+/* 1 if GDK uses X11 and the XShape extension and a 32-bit TrueColor visual exist, else 0. Call after
+   gesto_init(). */
+int gesto_trail_init(void);
+/* Width in logical pixels (scaled per monitor), colour 0xRRGGBB, opacity in per mille. */
+void gesto_trail_set_style(int width, unsigned rgb, int alpha_permille);
+/* Prepares a stroke starting at (x, y): picks the monitor containing it by its geometry and checks for a
+   compositing manager (_NET_WM_CM_S<n>). Hides a trail that is still shown. Does not map the window. */
+void gesto_trail_begin(int x, int y);
+/* Maps the window above all others and draws from the start point to the current pointer. No-op without
+   a compositing manager. */
+void gesto_trail_show(void);
+/* Samples the pointer and draws the segment from the last point to it. No-op unless shown. */
+void gesto_trail_point(void);
+/* Clears what was drawn and unmaps the window. No-op unless shown. */
+void gesto_trail_hide(void);
+/* 1 if the last gesto_trail_begin found a compositing manager. */
+int gesto_trail_has_compositor(void);
 
 /*
  * Tray icon and notifications over D-Bus on the session bus (GDBus, which ships with GLib).

@@ -5,11 +5,13 @@ import SwiftUI
 struct GlobalBindingsSection: View {
     let model: GlobalBindingsSettingsModel
     @Bindable var settings: SettingsModel
+    /// Search of the gesture list (issue #177). Empty shows every card and the "new gesture" card.
+    var query = GestureSearchQuery("")
     @Environment(\.isSettingsPaneActive) private var isPaneActive
     @State private var showingResetAllConfirmation = false
 
     var body: some View {
-        let cards = model.cards
+        let cards = model.cards(matching: query)
         // Built once per render and shared by every card (issue #95 review).
         let choiceGroups = model.choiceGroups
         Group {
@@ -22,7 +24,14 @@ struct GlobalBindingsSection: View {
                     ForEach(cards) { card in
                         GlobalBindingCardView(card: card, model: model, choiceGroups: choiceGroups, settings: settings)
                     }
-                    NewBindingCardView(model: model, choiceGroups: choiceGroups)
+                    // While searching, the card for a new gesture would only be in the way.
+                    if query.isEmpty {
+                        NewBindingCardView(model: model, choiceGroups: choiceGroups)
+                    }
+                }
+                if !query.isEmpty, cards.isEmpty {
+                    Text(GesturesSettingsPane.noResultsText)
+                        .foregroundStyle(.secondary)
                 }
             } header: {
                 SettingsSectionHeader(

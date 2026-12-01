@@ -21,11 +21,16 @@ let package = Package(
         .target(
             name: "CGestoGtk",
             dependencies: ["CGtk4"],
-            linkerSettings: [.linkedLibrary("X11")]
+            linkerSettings: [.linkedLibrary("X11"), .linkedLibrary("Xext"), .linkedLibrary("cairo")]
         ),
         .executableTarget(
             name: "GestoLinuxAgent",
-            dependencies: ["CGestoGtk", .product(name: "GestoAgentProtocol", package: "GestoLinux")]
+            // GestoLinuxKit brings GestoCore's OverlayPlacement: the same placement as the macOS overlays (issue #177).
+            dependencies: [
+                "CGestoGtk",
+                .product(name: "GestoAgentProtocol", package: "GestoLinux"),
+                .product(name: "GestoLinuxKit", package: "GestoLinux"),
+            ]
         ),
         // The settings window uses the same GestoCore and Linux layer as the daemon, through plain C widgets.
         .executableTarget(

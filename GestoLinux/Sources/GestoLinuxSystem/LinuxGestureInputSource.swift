@@ -12,12 +12,20 @@ import GestoLinuxKit
 public final class LinuxGestureInputSource: GestureInputSource {
     private static let stopTimeoutSeconds = 2.0
 
-    private let configuration: RecognizerConfiguration
+    /// The tolerance the reader uses or will use at its next start (issue #177).
+    private(set) var recognizerConfiguration: RecognizerConfiguration
     private let grabsDevices: Bool
     private let log: @Sendable (String) -> Void
     private let reportsProgress: Bool
     private let onStrokeProgress: @MainActor @Sendable (StrokeProgress) -> Void
     private let onStrokeEnd: @MainActor @Sendable (StrokeEnd) -> Void
+    private let onTrailTick: @MainActor @Sendable () -> Void
+
+    /// How often a new tolerance was written to the reader, for tests.
+    private(set) var recognizerWriteCount = 0
+    /// `true` if the last write to the control pipe did not go through (the pipe was full); the next
+    /// `setRecognizerConfiguration` call then sends the value again, even if it did not change.
+    private var controlWriteIsPending = false
 
     /// Called on the main actor when the reader thread ended on its own (not after `stop()`), for
     /// example after a failed `poll`. Not unit-tested: such an end needs a fatal kernel error that
@@ -25,6 +33,8 @@ public final class LinuxGestureInputSource: GestureInputSource {
     public var onReaderStopped: (@MainActor () -> Void)?
 
     private var stopPipe: (read: Int32, write: Int32)?
+    /// Carries a new tolerance to the reader thread without a lock (issue #177). Both ends are non-blocking.
+    private var controlPipe: (read: Int32, write: Int32)?
     private var finished: DispatchSemaphore?
     /// Identifies the current reader thread; exit notices of an earlier one are ignored.
     private var generation = 0
@@ -40,14 +50,29 @@ public final class LinuxGestureInputSource: GestureInputSource {
         reportsProgress: Bool,
         log: @escaping @Sendable (String) -> Void,
         onStrokeProgress: @escaping @MainActor @Sendable (StrokeProgress) -> Void,
-        onStrokeEnd: @escaping @MainActor @Sendable (StrokeEnd) -> Void
+        onStrokeEnd: @escaping @MainActor @Sendable (StrokeEnd) -> Void,
+        onTrailTick: @escaping @MainActor @Sendable () -> Void = {}
     ) {
-        self.configuration = configuration
+        self.recognizerConfiguration = configuration
         self.grabsDevices = grabsDevices
         self.reportsProgress = reportsProgress
         self.log = log
         self.onStrokeProgress = onStrokeProgress
         self.onStrokeEnd = onStrokeEnd
+        self.onTrailTick = onTrailTick
+    }
+
+    /// Hands a new tolerance to the reader thread (issue #177). Nothing happens if it did not change.
+    /// Never blocks: a write of 8 bytes into a non-blocking pipe; if the pipe is full the value stays and is
+    /// sent again by the next call. Before the start the value is only stored and used by `start()`.
+    public func setRecognizerConfiguration(_ configuration: RecognizerConfiguration) {
+        guard configuration != recognizerConfiguration || controlWriteIsPending else { return }
+        recognizerConfiguration = configuration
+        guard let control = controlPipe else { return }
+        let bytes = ToleranceControlDecoder.encode(configuration.minimumSegmentLength)
+        let written = bytes.withUnsafeBytes { Glibc.write(control.write, $0.baseAddress, $0.count) }
+        controlWriteIsPending = written != 8
+        if written == 8 { recognizerWriteCount += 1 }
     }
 
     public func start() throws(GestureInputError) {
@@ -64,18 +89,35 @@ public final class LinuxGestureInputSource: GestureInputSource {
         for descriptor in descriptors { _ = fcntl(descriptor, F_SETFD, FD_CLOEXEC) }
         let pipeEnds = (read: descriptors[0], write: descriptors[1])
 
+        // The control pipe of issue #177: both ends non-blocking, so neither side can ever wait on the other.
+        var controlDescriptors: [Int32] = [0, 0]
+        guard pipe(&controlDescriptors) == 0 else {
+            _ = Glibc.close(pipeEnds.read)
+            _ = Glibc.close(pipeEnds.write)
+            throw .eventHookUnavailable
+        }
+        for descriptor in controlDescriptors {
+            _ = fcntl(descriptor, F_SETFD, FD_CLOEXEC)
+            let flags = fcntl(descriptor, F_GETFL)
+            _ = fcntl(descriptor, F_SETFL, flags | O_NONBLOCK)
+        }
+        let controlEnds = (read: controlDescriptors[0], write: controlDescriptors[1])
+
         let handler = onStrokeEnd
         let progressHandler = onStrokeProgress
+        let trailHandler = onTrailTick
         generation += 1
         let startedGeneration = generation
         let loopConfiguration = ReaderLoopConfiguration(
             stopReadFD: pipeEnds.read,
-            recognizer: configuration,
+            controlReadFD: controlEnds.read,
+            recognizer: recognizerConfiguration,
             grabsDevices: grabsDevices,
             log: log,
             onStrokeEnd: { end in Task { @MainActor in handler(end) } },
             reportsProgress: reportsProgress,
             onStrokeProgress: { progress in Task { @MainActor in progressHandler(progress) } },
+            onTrailTick: { Task { @MainActor in trailHandler() } },
             onExit: { [weak self] in
                 Task { @MainActor in self?.readerDidExit(generation: startedGeneration) }
             }
@@ -90,6 +132,8 @@ public final class LinuxGestureInputSource: GestureInputSource {
         thread.start()
 
         stopPipe = pipeEnds
+        controlPipe = controlEnds
+        controlWriteIsPending = false
         finished = done
         readerEnded = false
     }
@@ -120,6 +164,12 @@ public final class LinuxGestureInputSource: GestureInputSource {
         }
         _ = Glibc.close(pipeEnds.write)
         if stopped { _ = Glibc.close(pipeEnds.read) }
+        if let control = controlPipe {
+            _ = Glibc.close(control.write)
+            // Like the stop pipe's read end: a reader that did not stop in time must not poll a closed fd.
+            if stopped { _ = Glibc.close(control.read) }
+        }
+        controlPipe = nil
         stopPipe = nil
         finished = nil
         readerEnded = false

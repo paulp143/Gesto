@@ -43,14 +43,48 @@ enum OverlayGeometry {
     }
 
     /// HUD frame centered in `visibleFrame`, `bottomMargin` above its bottom edge. Width is
-    /// clamped to the visible width; all values are rounded to whole points.
+    /// clamped to the visible width; all values are rounded to whole points. Delegates to
+    /// `overlayFrame` (issue #177).
     static func hudFrame(contentSize: CGSize, in visibleFrame: CGRect, bottomMargin: CGFloat) -> CGRect {
+        overlayFrame(
+            contentSize: contentSize,
+            position: .bottomCenter,
+            pointer: nil,
+            in: visibleFrame,
+            margin: bottomMargin
+        )
+    }
+
+    /// Frame of an overlay of `contentSize` on `visibleFrame` (AppKit coordinates, y up) for `position`
+    /// (issue #177). `pointer` is in AppKit screen coordinates; `nil` falls back to bottom center.
+    /// Width is clamped to the visible width and the result is rounded to whole points. The placement
+    /// itself is `OverlayPlacement`, shared with Linux; this only converts between y-up and y-down.
+    static func overlayFrame(
+        contentSize: CGSize,
+        position: OverlayPosition,
+        pointer: CGPoint?,
+        in visibleFrame: CGRect,
+        margin: CGFloat = OverlayPlacement.margin
+    ) -> CGRect {
         let width = min(contentSize.width, visibleFrame.width)
-        return CGRect(
-            x: visibleFrame.midX - width / 2,
-            y: visibleFrame.minY + bottomMargin,
+        let height = contentSize.height
+        let local = OverlayRect(x: 0, y: 0, width: visibleFrame.width, height: visibleFrame.height)
+        let localPointer = pointer.map {
+            OverlayPoint(x: $0.x - visibleFrame.minX, y: visibleFrame.maxY - $0.y)
+        }
+        let origin = OverlayPlacement.origin(
+            for: position,
             width: width,
-            height: contentSize.height
+            height: height,
+            pointer: localPointer,
+            in: local,
+            margin: margin
+        )
+        return CGRect(
+            x: visibleFrame.minX + origin.x,
+            y: visibleFrame.maxY - origin.y - height,
+            width: width,
+            height: height
         ).integral
     }
 

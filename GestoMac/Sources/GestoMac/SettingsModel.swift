@@ -56,6 +56,38 @@ final class SettingsModel {
         set { store.update { $0.checksForUpdates = newValue } }
     }
 
+    /// Binding target for the HUD position (issue #177). Writing persists; the app delegate hands it to the
+    /// overlay on the settings change, never per event.
+    var hudPosition: OverlayPosition {
+        get { settings.hudPosition }
+        set { store.update { $0.hudPosition = newValue } }
+    }
+
+    /// Binding target for the help bar position (issue #177). Writing persists.
+    var helpBarPosition: OverlayPosition {
+        get { settings.helpBarPosition }
+        set { store.update { $0.helpBarPosition = newValue } }
+    }
+
+    /// Binding target for the trail line width (issue #177). Writing clamps to `TrailStyle.widthRange` and persists.
+    var trailWidth: Int {
+        get { settings.trailStyle.width }
+        set { store.update { $0.setTrailWidth(newValue) } }
+    }
+
+    /// Binding target for the trail line colour (issue #177). Writing persists.
+    var trailColor: TrailColor {
+        get { settings.trailStyle.color }
+        set { store.update { $0.setTrailColor(newValue) } }
+    }
+
+    /// Binding target for the minimum stroke segment in points (issue #177). Writing clamps to
+    /// `DirectionTolerance.range` and persists; the app delegate hands it to the event tap.
+    var directionTolerance: Int {
+        get { settings.directionTolerance }
+        set { store.update { $0.setDirectionTolerance(newValue) } }
+    }
+
     /// `true` if the setting differs from its default (issue #95). Reads the observed mirror.
     func isModified(_ setting: ResettableSetting) -> Bool {
         setting.isModified(in: settings)
