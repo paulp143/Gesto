@@ -70,10 +70,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         frontmostApplication: { [weak self] in self?.foregroundApps.lastForeignApplication() },
         enablesManualAccessibility: manualAccessibilityRule
     )
-    /// Live stroke feedback: trail and direction HUD. Its windows are created on the first
-    /// visible stroke only.
+    /// Windows of the live stroke feedback (issue #177: position, trail look). Created on the first
+    /// visible stroke only; configured through `applyOverlayAppearance`.
+    private let feedbackSurface = AppKitGestureFeedbackSurface()
+    /// Live stroke feedback: trail and direction HUD.
     private lazy var gestureFeedback = GestureFeedbackController(
-        surface: AppKitGestureFeedbackSurface(),
+        surface: feedbackSurface,
         timer: TaskOneShotTimer(),
         label: { [weak self] gesture in self?.feedbackLabel(for: gesture) },
         hints: { [weak self] gesture in self?.feedbackHints(for: gesture) ?? [] }
@@ -112,10 +114,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             material: { [weak self] in self?.overlayMaterial ?? .visualEffect }
         )
     )
-    /// Help bar at the bottom of the screen (issue #28). Its window is created on the first show;
-    /// while hidden it has no timer and no event tap.
+    /// Window of the help bar (issue #28); its position comes from the settings (issue #177).
+    private lazy var helpBarSurface = AppKitHelpBarSurface(
+        material: { [weak self] in self?.overlayMaterial ?? .visualEffect }
+    )
+    /// Help bar (issue #28). Its window is created on the first show; while hidden it has no timer and
+    /// no event tap.
     private lazy var helpBar = HelpBarController(
-        surface: AppKitHelpBarSurface(material: { [weak self] in self?.overlayMaterial ?? .visualEffect }),
+        surface: helpBarSurface,
         timer: TaskOneShotTimer(),
         mouseDownMonitor: SystemMouseDownMonitor()
     )
@@ -238,7 +244,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         #else
         let siteSource: any ActiveSiteSource = siteReader
         #endif
+        // Position, trail look and tolerance from the settings (issue #177). The tap starts with the same
+        // tolerance, so `appliedRecognizer` is already right when later changes arrive.
+        applyOverlayAppearance(settingsModel.settings)
         let source = MacGestureEventTap(
+            configuration: settingsModel.settings.recognizerConfiguration,
             feedback: gestureFeedback,
             menu: AppMenuTracker(apps: appliedLauncherApps),
             menuPresenter: menuPanel,
@@ -311,6 +321,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.applyLauncherApps(settings.launcherApps)
             self?.applyProfiles(settings)
             self?.applyGestureBlockState(settings)
+            self?.applyOverlayAppearance(settings)
             self?.updateCheck.settingsDidChange(settings)
         }
         inputController = controller
@@ -366,6 +377,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// Hands the current block state to the event tap.
+    /// Last tolerance handed to the tap, to call it only on a real change (issue #177).
+    private var appliedRecognizer: RecognizerConfiguration?
+
+    /// Pushes HUD and help bar position, trail look and tolerance to the overlays and the tap (issue #177).
+    /// Runs on settings changes only; each target is touched only when its value changed, so nothing
+    /// extra happens while the mouse moves.
+    private func applyOverlayAppearance(_ settings: GestoSettings) {
+        let appearance = FeedbackAppearance(settings)
+        if feedbackSurface.appearance != appearance { feedbackSurface.appearance = appearance }
+        if helpBarSurface.position != settings.helpBarPosition { helpBarSurface.position = settings.helpBarPosition }
+        let recognizer = settings.recognizerConfiguration
+        if appliedRecognizer != recognizer {
+            appliedRecognizer = recognizer
+            eventTap?.setRecognizerConfiguration(recognizer)
+        }
+    }
+
     private func applyGestureBlockState(_ settings: GestoSettings) {
         eventTap?.blockState = gestureBlockState(for: settings)
     }
