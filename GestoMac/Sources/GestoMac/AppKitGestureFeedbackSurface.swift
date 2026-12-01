@@ -7,10 +7,10 @@ import GestoCore
 final class AppKitGestureFeedbackSurface: GestureFeedbackSurface {
     private(set) var trailPanel: OverlayPanel?
     private(set) var hudPanel: OverlayPanel?
-    private var trailLayer: CAShapeLayer?
-    private var hudLabel: NSTextField?
+    private(set) var trailLayer: CAShapeLayer?
+    private(set) var hudLabel: NSTextField?
     /// Hint lines below the arrows (issue #27), created once with the HUD panel.
-    private var hudHintLabels: [NSTextField] = []
+    private(set) var hudHintLabels: [NSTextField] = []
     /// Height of the primary screen, the reference for the y-flip. Set on each stroke.
     private var primaryScreenHeight: CGFloat = 0
     /// Visible frame of the stroke's screen, minus Dock and menu bar. `.zero` before a stroke.

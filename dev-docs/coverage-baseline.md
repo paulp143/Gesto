@@ -7,7 +7,9 @@ Messung vom 01.12.2026, lokal mit Swift 6.4.2 und Xcode mit macOS-26-SDK. Die CI
 | Modul | Dateien | Zeilen abgedeckt | Coverage roh | nach Ausnahmen | CI | Mindestwert |
 | --- | --- | --- | --- | --- | --- | --- |
 | GestoCore | 66 | 3659 von 3681 | 99,40 % | 99,40 % | 99,43 % (Linux, `swift:6.0`) | folgt in #161 |
-| GestoMac | 85 | 9528 von 11796 roh, 10904 nach Ausnahmen | 80,77 % | 87,38 % | 87,32 % (macos-latest); macos-15 folgt in #161 | folgt in #161 |
+| GestoMac | 85 | 9669 von 11796 roh, 10904 nach Ausnahmen | 81,97 % | 88,67 % | 87,32 % (macos-latest, vor Task 6); neuer Wert und macos-15 folgen in #161 | folgt in #161 |
+
+Die GestoMac-Werte enthalten die Tests für `AppKitGestureFeedbackSurface` aus Task 6 (vorher lokal 80,77 % roh und 87,38 % nach Ausnahmen, CI 87,32 %).
 
 Der lokale und der CI-Wert für GestoCore weichen um eine Zeile ab (macOS gegen Linux, Swift 6.4 gegen 6.0). Der Mindestwert für GestoCore gilt für den Linux-Wert, der Gate läuft im Job `core-linux`.
 
@@ -36,11 +38,11 @@ Das Skript schreibt nach `build/coverage/` (ignoriert vom Git): `coverage-<modul
 
 ## Lücken unter 60 % nach Risiko
 
-Nach Ausnahmen liegen in GestoMac sechs Dateien unter 60 %. In GestoCore gibt es keine.
+Vor Task 6 lagen nach Ausnahmen in GestoMac sechs Dateien unter 60 %, jetzt sind es fünf. In GestoCore gibt es keine.
 
 | Datei | Coverage | Zeilen | Art | Entscheidung | Begründung oder Test |
 | --- | --- | --- | --- | --- | --- |
-| `AppKitGestureFeedbackSurface.swift` | 9 % | 155 | Logik (Guards, Layout, Hinweiszeilen) | Test | `AppKitGestureFeedbackSurfaceTests.swift` (folgt in Task 6) |
+| `AppKitGestureFeedbackSurface.swift` | 9 % → 100 % | 155 | Logik (Guards, Layout, Hinweiszeilen) | Test, erledigt | `AppKitGestureFeedbackSurfaceTests.swift` (12 Tests) |
 | `ShortcutKeyMonitor.swift` | 27 % | 81 | Systemanbindung (NSEvent-Monitor) | gemessen, kein weiterer Test | siehe unten |
 | `ApplicationPicker.swift` | 32 % | 47 | Systemanbindung (NSOpenPanel) | gemessen, kein weiterer Test | siehe unten |
 | `AppLauncher.swift` | 42 % | 38 | Systemanbindung (NSWorkspace) | gemessen, kein weiterer Test | siehe unten |
@@ -172,6 +174,8 @@ Lokale Messung vom 01.12.2026.
 
 ### GestoMac
 
+Stand nach Task 6.
+
 | File | Lines | Coverage | Status |
 | --- | --- | --- | --- |
 | GestoMac/Sources/GestoMac/ActionPickerView.swift | 362/391 | 92.58 % | measured |
@@ -180,7 +184,7 @@ Lokale Messung vom 01.12.2026.
 | GestoMac/Sources/GestoMac/AppActivationCoordinator.swift | 55/56 | 98.21 % | measured |
 | GestoMac/Sources/GestoMac/AppDelegate.swift | 0/510 | 0.00 % | excluded |
 | GestoMac/Sources/GestoMac/AppKitAppMenuPanelSurface.swift | 118/119 | 99.16 % | measured |
-| GestoMac/Sources/GestoMac/AppKitGestureFeedbackSurface.swift | 14/155 | 9.03 % | measured |
+| GestoMac/Sources/GestoMac/AppKitGestureFeedbackSurface.swift | 155/155 | 100.00 % | measured |
 | GestoMac/Sources/GestoMac/AppKitHelpBarSurface.swift | 102/102 | 100.00 % | measured |
 | GestoMac/Sources/GestoMac/AppLauncher.swift | 16/38 | 42.11 % | measured |
 | GestoMac/Sources/GestoMac/AppMenuPanelController.swift | 20/20 | 100.00 % | measured |
