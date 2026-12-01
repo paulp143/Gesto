@@ -1,0 +1,7 @@
+# Minimum line coverage in percent per module, checked by scripts/ci/coverage-report.sh (issue #161).
+# Set to the CI value minus 1 percentage point, rounded down to one decimal (CI run of 2026-12-01):
+#   core: core-linux 99.43 %
+#   app:  lower of macos-latest 88.61 % and macos-15 88.54 %
+# Raise a value when coverage has grown; lower it only with a reason in the pull request.
+core 98.4
+app 87.5

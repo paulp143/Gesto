@@ -18,9 +18,9 @@ final class AppKitGestureFeedbackSurface: GestureFeedbackSurface {
     /// Start of the current stroke in AppKit screen coordinates; `nil` outside a stroke. "At the pointer"
     /// positions the HUD here and keeps it there for the whole stroke (issue #177).
     private var strokeOrigin: CGPoint?
-    private var hudLabel: NSTextField?
+    private(set) var hudLabel: NSTextField?
     /// Hint lines below the arrows (issue #27), created once with the HUD panel.
-    private var hudHintLabels: [NSTextField] = []
+    private(set) var hudHintLabels: [NSTextField] = []
     /// Height of the primary screen, the reference for the y-flip. Set on each stroke.
     private var primaryScreenHeight: CGFloat = 0
     /// Visible frame of the stroke's screen, minus Dock and menu bar. `.zero` before a stroke.

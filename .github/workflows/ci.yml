@@ -47,13 +47,34 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Build
+      # swift test builds the library as well, so this still proves that GestoCore builds without Apple
+      # frameworks; a separate build step would compile everything twice (coverage flags, issue #157).
+      - name: Build and test with coverage
         working-directory: GestoCore
-        run: swift build -Xswiftc -warnings-as-errors
+        run: swift test --enable-code-coverage -Xswiftc -warnings-as-errors
 
-      - name: Test
-        working-directory: GestoCore
-        run: swift test -Xswiftc -warnings-as-errors
+      # jq reads the coverage JSON; the swift:6.0 image does not ship it (issue #157).
+      - name: Install jq for the coverage report
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: command -v jq >/dev/null || { apt-get -o Acquire::Retries=3 update -qq && apt-get -o Acquire::Retries=3 install -y -qq --no-install-recommends jq; }
+
+      - name: Coverage report
+        run: |
+          codecov=$(cd GestoCore && swift test --show-codecov-path)
+          scripts/ci/coverage-report.sh --module core --codecov-json "$codecov" \
+            --exclude scripts/ci/coverage-exclude.txt --threshold scripts/ci/coverage-threshold.txt \
+            --summary "$GITHUB_STEP_SUMMARY" --output-dir build/coverage
+
+      - name: Upload coverage report
+        # Also after a failed report, so the details are there when the minimum is missed (issue #161).
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: coverage-core-linux
+          path: build/coverage/
+          if-no-files-found: warn
+          retention-days: 7
 
   linux:
     # GestoLinux (issue #165): pure logic and Linux glue, built and tested without warnings.
@@ -112,12 +133,16 @@ jobs:
       - name: Select Xcode with the macOS 26 SDK
         run: scripts/ci/select-xcode.sh
 
-      - name: Build app without signing
+      # xcodebuild only accepts -enableCodeCoverage together with `test`, and a build with different
+      # flags would compile everything twice. So the test run builds the (instrumented) app once, and
+      # the two checks below run on that very bundle (issue #157).
+      - name: Build and test app without signing
         working-directory: GestoMac
         run: |
           xcodebuild -project Gesto.xcodeproj -scheme Gesto -configuration Debug \
             -destination 'platform=macOS' -derivedDataPath build/DerivedData \
-            CODE_SIGNING_ALLOWED=NO build
+            -enableCodeCoverage YES -resultBundlePath build/Gesto.xcresult \
+            CODE_SIGNING_ALLOWED=NO test
 
       - name: Check that the Debug build still contains the Debug-only markers
         run: scripts/release/check-release-binary.sh --expect-debug "GestoMac/build/DerivedData/Build/Products/Debug/Gesto Debug.app"
@@ -125,12 +150,21 @@ jobs:
       - name: Check that the Debug build has its own identity
         run: scripts/release/check-app-identity.sh --identifier com.gesto.app.debug --name "Gesto Debug" --icon AppIcon-Debug "GestoMac/build/DerivedData/Build/Products/Debug/Gesto Debug.app"
 
-      - name: Run app unit tests without signing
-        working-directory: GestoMac
+      - name: Coverage report
         run: |
-          xcodebuild -project Gesto.xcodeproj -scheme Gesto -configuration Debug \
-            -destination 'platform=macOS' -derivedDataPath build/DerivedData \
-            CODE_SIGNING_ALLOWED=NO test
+          scripts/ci/coverage-report.sh --module app --xcresult GestoMac/build/Gesto.xcresult \
+            --exclude scripts/ci/coverage-exclude.txt --threshold scripts/ci/coverage-threshold.txt \
+            --summary "$GITHUB_STEP_SUMMARY" --output-dir build/coverage
+
+      - name: Upload coverage report
+        # Also after a failed report, so the details are there when the minimum is missed (issue #161).
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: coverage-app-${{ matrix.os }}
+          path: build/coverage/
+          if-no-files-found: warn
+          retention-days: 7
 
   app-release-macos:
     # Release build as shipped: universal, without Debug-only code (issue #128). A universal build is the
