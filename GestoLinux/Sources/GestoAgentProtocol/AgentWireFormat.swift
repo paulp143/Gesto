@@ -35,13 +35,24 @@ public enum AgentWireFormat {
             return line(["tray", "attention", escaped(text)])
         case .problem(let title, let body):
             return line(["problem", escaped(title), escaped(body)])
+        case .strokeBegin:
+            return line(["stroke-begin"])
+        case .trailPoint:
+            return line(["trail-point"])
+        case .overlayStyle(let style):
+            var fields = ["overlay-style"]
+            fields.append(contentsOf: anchorFields(for: style.hud))
+            fields.append(contentsOf: anchorFields(for: style.helpBar))
+            fields.append(String(style.trailWidth))
+            fields.append(style.trailColor.map(hex) ?? "accent")
+            return line(fields)
         }
     }
 
     /// One line with a trailing newline.
     public static func encode(_ message: AgentToDaemon) -> String {
         switch message {
-        case .ready(let hud): line(["ready", hud ? "1" : "0"])
+        case .ready(let hud, let trail): line(["ready", hud ? "1" : "0", trail ? "1" : "0"])
         case .openSettings: line(["open-settings"])
         case .togglePause: line(["toggle-pause"])
         case .quit: line(["quit"])
@@ -97,6 +108,23 @@ public enum AgentWireFormat {
             guard let title = unescaped(arguments[arguments.startIndex]),
                   let body = unescaped(arguments[arguments.startIndex + 1]) else { return nil }
             return .problem(title: title, body: body)
+        case ("stroke-begin", 0):
+            return .strokeBegin
+        case ("trail-point", 0):
+            return .trailPoint
+        case ("overlay-style", 8):
+            let start = arguments.startIndex
+            guard let hud = anchor(arguments[start], arguments[start + 1], arguments[start + 2]),
+                  let helpBar = anchor(arguments[start + 3], arguments[start + 4], arguments[start + 5]),
+                  let width = number(arguments[start + 6]),
+                  OverlayStyleMessage.widthRange.contains(width) else { return nil }
+            let colorField = arguments[start + 7]
+            var color: UInt32?
+            if colorField != "accent" {
+                guard let parsed = hexColor(colorField) else { return nil }
+                color = parsed
+            }
+            return .overlayStyle(OverlayStyleMessage(hud: hud, helpBar: helpBar, trailWidth: width, trailColor: color))
         default:
             return nil
         }
@@ -108,11 +136,15 @@ public enum AgentWireFormat {
         guard let kind = fields.first else { return nil }
         switch (kind, fields.count - 1) {
         case ("ready", 1):
+            // Written by an agent from before issue #177: it cannot draw a trail.
             switch fields[1] {
-            case "1": return .ready(hud: true)
-            case "0": return .ready(hud: false)
+            case "1": return .ready(hud: true, trail: false)
+            case "0": return .ready(hud: false, trail: false)
             default: return nil
             }
+        case ("ready", 2):
+            guard let hud = flag(fields[1]), let trail = flag(fields[2]) else { return nil }
+            return .ready(hud: hud, trail: trail)
         case ("open-settings", 0): return .openSettings
         case ("toggle-pause", 0): return .togglePause
         case ("quit", 0): return .quit
@@ -121,6 +153,47 @@ public enum AgentWireFormat {
     }
 
     // MARK: Helpers
+
+    /// `"1"` or `"0"`; anything else is `nil`.
+    private static func flag(_ field: Substring) -> Bool? {
+        switch field {
+        case "1": true
+        case "0": false
+        default: nil
+        }
+    }
+
+    /// Mode, x and y of an anchor: "pointer\t0\t0" or "screen\t<x>\t<y>" (issue #177).
+    private static func anchorFields(for anchor: OverlayStyleMessage.Anchor) -> [String] {
+        switch anchor {
+        case .pointer: ["pointer", "0", "0"]
+        case .screen(let x, let y): ["screen", String(x), String(y)]
+        }
+    }
+
+    /// A pointer anchor needs numbers in range too, so a damaged line is not half read.
+    private static func anchor(_ mode: Substring, _ x: Substring, _ y: Substring) -> OverlayStyleMessage.Anchor? {
+        guard let xPermille = number(x), let yPermille = number(y),
+              xPermille <= OverlayStyleMessage.maximumPermille,
+              yPermille <= OverlayStyleMessage.maximumPermille else { return nil }
+        switch mode {
+        case "pointer": return .pointer
+        case "screen": return .screen(xPermille: xPermille, yPermille: yPermille)
+        default: return nil
+        }
+    }
+
+    /// Six uppercase hex digits.
+    private static func hex(_ color: UInt32) -> String {
+        let digits = String(color & 0xFFFFFF, radix: 16, uppercase: true)
+        return String(repeating: "0", count: 6 - digits.count) + digits
+    }
+
+    /// Exactly six hex digits in any case, no prefix.
+    private static func hexColor(_ field: Substring) -> UInt32? {
+        guard field.count == 6, field.allSatisfy(\.isHexDigit) else { return nil }
+        return UInt32(field, radix: 16)
+    }
 
     private static func line(_ fields: [String]) -> String {
         var result = fields[0]

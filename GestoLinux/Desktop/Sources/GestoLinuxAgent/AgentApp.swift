@@ -56,7 +56,7 @@ final class AgentApp {
             }
         )
         startTray(context: context)
-        send(.ready(hud: canDrawOverlay))
+        send(.ready(hud: canDrawOverlay, trail: false))
     }
 
     /// The icon asks the agent, not the daemon, to react to clicks: they become messages to the daemon.
@@ -132,6 +132,9 @@ final class AgentApp {
             }
         case .problem(let title, let body):
             gesto_notify(title, body)
+        case .strokeBegin, .trailPoint, .overlayStyle:
+            // Issue #177: the daemon already sends them; AgentOverlay (a later step) turns them into drawing.
+            break
         }
     }
 

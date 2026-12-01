@@ -43,7 +43,7 @@ struct AgentConnectionTests {
         defer { connection.stop() }
         #expect(connection.start())
         #expect(connection.isRunning)
-        #expect(await eventually { inbox.messages == [.ready(hud: true)] })
+        #expect(await eventually { inbox.messages == [.ready(hud: true, trail: false)] })
     }
 
     @Test func unreadableLinesAreDropped() async {
@@ -51,7 +51,7 @@ struct AgentConnectionTests {
         let connection = Self.connection(#"printf 'garbage\n\nready\t0\nopen-settings\n' >&0; cat >/dev/null"#, inbox: inbox)
         defer { connection.stop() }
         #expect(connection.start())
-        #expect(await eventually { inbox.messages == [.ready(hud: false), .openSettings] })
+        #expect(await eventually { inbox.messages == [.ready(hud: false, trail: false), .openSettings] })
     }
 
     @Test func sentMessagesReachTheAgent() async throws {
@@ -74,7 +74,7 @@ struct AgentConnectionTests {
         let connection = Self.connection(script, enablesHUD: true, inbox: inbox)
         defer { connection.stop() }
         #expect(connection.start())
-        #expect(await eventually { inbox.messages == [.ready(hud: true)] })
+        #expect(await eventually { inbox.messages == [.ready(hud: true, trail: false)] })
     }
 
     @Test func agentGetsNoX11BackendWithoutAHud() async {
@@ -85,7 +85,7 @@ struct AgentConnectionTests {
         let connection = Self.connection(script, enablesHUD: false, inbox: inbox)
         defer { connection.stop() }
         #expect(connection.start())
-        #expect(await eventually { inbox.messages == [.ready(hud: true)] })
+        #expect(await eventually { inbox.messages == [.ready(hud: true, trail: false)] })
     }
 
     @Test func sendAfterStopIsANoOp() {
@@ -111,7 +111,7 @@ struct AgentConnectionTests {
         defer { connection.stop() }
         #expect(connection.start())
         #expect(await eventually { !connection.isRunning && inbox.messages.count == 2 })
-        #expect(inbox.messages == [.ready(hud: false), .ready(hud: false)])
+        #expect(inbox.messages == [.ready(hud: false, trail: false), .ready(hud: false, trail: false)])
         #expect(await eventually { inbox.logs.contains { $0.contains("stopped twice") } })
     }
 

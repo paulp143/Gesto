@@ -17,6 +17,43 @@ public enum TrayState: Equatable, Sendable {
     case attention(String)
 }
 
+/// Overlay settings the agent needs (issue #177). Pure data: this module imports nothing, so positions are
+/// per mille and the colour is a plain 24 bit number; the daemon derives it from `GestoSettings`.
+public struct OverlayStyleMessage: Equatable, Sendable {
+    /// Where an overlay appears.
+    public enum Anchor: Equatable, Sendable {
+        /// HUD: where the stroke started. Help bar: where the pointer is when it appears.
+        case pointer
+        /// A point on the visible area of the monitor, in per mille (0 = left/top, 1000 = right/bottom).
+        case screen(xPermille: Int, yPermille: Int)
+    }
+
+    /// Largest per-mille value on the wire.
+    public static let maximumPermille = 1000
+    /// Sanity range of the line width on the wire; GestoCore clamps tighter (1...12).
+    public static let widthRange: ClosedRange<Int> = 1...32
+    /// Bottom center for both overlays, a 4 px line in the accent colour: the defaults of `GestoSettings`.
+    public static let `default` = OverlayStyleMessage(
+        hud: .screen(xPermille: 500, yPermille: 1000),
+        helpBar: .screen(xPermille: 500, yPermille: 1000),
+        trailWidth: 4,
+        trailColor: nil
+    )
+
+    public let hud: Anchor
+    public let helpBar: Anchor
+    public let trailWidth: Int
+    /// 0xRRGGBB; `nil` means the platform accent colour.
+    public let trailColor: UInt32?
+
+    public init(hud: Anchor, helpBar: Anchor, trailWidth: Int, trailColor: UInt32?) {
+        self.hud = hud
+        self.helpBar = helpBar
+        self.trailWidth = trailWidth
+        self.trailColor = trailColor
+    }
+}
+
 /// Messages from the daemon to the agent (issue #172): what to draw and report.
 public enum DaemonToAgent: Equatable, Sendable {
     /// The stroke left the click radius: show the HUD at the pointer.
@@ -31,12 +68,22 @@ public enum DaemonToAgent: Equatable, Sendable {
     case tray(TrayState)
     /// A desktop notification.
     case problem(title: String, body: String)
+    /// The right button went down and was swallowed: the agent samples the pointer as the start of the trail
+    /// and of a HUD "at the pointer" (issue #177).
+    case strokeBegin
+    /// Draw the trail up to the current pointer. Coalesced by the daemon to at most one per 16 ms
+    /// (issue #177).
+    case trailPoint
+    /// Overlay settings; sent when they change and after the agent became ready (issue #177).
+    case overlayStyle(OverlayStyleMessage)
 }
 
 /// Messages from the agent to the daemon.
 public enum AgentToDaemon: Equatable, Sendable {
-    /// The agent is up. `hud` says whether it can show the HUD and the help bar (X11 only).
-    case ready(hud: Bool)
+    /// The agent is up. `hud` says whether it can show the HUD and the help bar (X11 only); `trail` whether it
+    /// can also draw the trail line (issue #177: needs a 32-bit visual and the XShape extension). An older
+    /// agent sends only `hud`, which reads as `trail: false`.
+    case ready(hud: Bool, trail: Bool)
     case openSettings
     case togglePause
     case quit

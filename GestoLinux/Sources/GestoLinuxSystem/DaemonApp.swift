@@ -221,7 +221,7 @@ public final class DaemonApp {
 
     private func handleAgent(_ message: AgentToDaemon) {
         switch message {
-        case .ready(let canDrawOverlay):
+        case .ready(let canDrawOverlay, _):
             // Sent again by a restarted agent, so everything it needs to know is repeated.
             hud?.isEnabled = canDrawOverlay
             helpBar?.isEnabled = canDrawOverlay
