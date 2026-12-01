@@ -75,4 +75,79 @@ struct AppearanceSettingsPaneTests {
             #expect(NSImage(systemSymbolName: name, accessibilityDescription: nil) != nil)
         }
     }
+
+    // MARK: - Overlay sections (issue #177)
+
+    @Test("preset titles are the shared German texts in display order")
+    func presetTitlesInOrder() {
+        let titles = OverlayPreset.allCases.map(OverlaySettingsText.presetTitle)
+        #expect(titles == [
+            "Unten Mitte", "Mitte", "Oben Mitte", "Oben links", "Oben rechts", "Unten links", "Unten rechts", "Am Zeiger",
+        ])
+        #expect(OverlaySettingsText.customPositionTitle == "Eigene Position")
+    }
+
+    @Test("section titles and texts are the shared German texts")
+    func sectionTextsAreShared() {
+        #expect(OverlaySettingsText.hudSectionTitle == "HUD")
+        #expect(OverlaySettingsText.trailSectionTitle == "Linie")
+        #expect(OverlaySettingsText.recognitionSectionTitle == "Erkennung")
+        #expect(OverlaySettingsText.positionTitle == "Position")
+        #expect(OverlaySettingsText.accentToggleTitle == "Akzentfarbe verwenden")
+        #expect(OverlaySettingsText.colorTitle == "Farbe")
+        #expect(OverlaySettingsText.toleranceTitle == "Toleranz")
+        #expect(OverlaySettingsText.toleranceSubtitle
+            == "Strecke, die die Maus zurücklegen muss, bevor eine neue Richtung zählt. Kürzere Bewegungen gelten als Klick.")
+        #expect(DirectionTolerance.Step.allCases.map(OverlaySettingsText.stepTitle) == ["niedrig", "mittel", "hoch"])
+    }
+
+    @Test("trail width and tolerance texts")
+    func valueTexts() {
+        #expect(OverlaySettingsText.trailWidthText(4) == "Linienbreite: 4 px")
+        #expect(OverlaySettingsText.toleranceText(points: 20) == "20 px (mittel)")
+        #expect(OverlaySettingsText.toleranceText(points: 10) == "10 px (niedrig)")
+        #expect(OverlaySettingsText.toleranceText(points: 40) == "40 px (hoch)")
+        #expect(OverlaySettingsText.toleranceText(points: 25) == "25 px")
+    }
+
+    @Test("the help bar hint no longer promises the bottom of the screen")
+    func helpBarHintMentionsNoFixedPlace() {
+        #expect(AppearanceSettingsPane.helpBarHint == "So lange bleibt die Hilfeleiste stehen. Ein Klick schließt sie früher.")
+    }
+
+    @Test("new section symbols exist")
+    func overlaySectionSymbolsExist() {
+        for name in [
+            OverlaySettingsText.hudSectionSymbol,
+            OverlaySettingsText.trailSectionSymbol,
+            OverlaySettingsText.recognitionSectionSymbol,
+        ] {
+            #expect(NSImage(systemSymbolName: name, accessibilityDescription: nil) != nil, "\(name)")
+        }
+    }
+
+    @Test("an overlay reset action exists only for a modified setting")
+    func resetActionOnlyWhenModified() {
+        let dependencies = makeTestSettingsDependencies()
+        #expect(dependencies.settings.resetAction(for: .hudPosition) == nil)
+        dependencies.settings.hudPosition = .pointer
+        let action = dependencies.settings.resetAction(for: .hudPosition)
+        #expect(action != nil)
+        action?()
+        #expect(dependencies.settings.hudPosition == .bottomCenter)
+    }
+
+    @Test("the pane lays out with every overlay value, also a custom position and a custom colour")
+    func laysOutWithOverlayValues() {
+        let dependencies = makeTestSettingsDependencies()
+        dependencies.settings.hudPosition = .screen(RelativePoint(x: 333, y: 777))
+        dependencies.settings.helpBarPosition = .pointer
+        dependencies.settings.trailColor = .rgb(0xFF8800)
+        dependencies.settings.directionTolerance = 33
+        let host = NSHostingController(rootView: AppearanceSettingsPane(settings: dependencies.settings))
+        #expect(host.view.fittingSize.height > 0)
+        // Rendering must not change what is stored.
+        #expect(dependencies.settings.directionTolerance == 33)
+        #expect(dependencies.settings.trailColor == .rgb(0xFF8800))
+    }
 }

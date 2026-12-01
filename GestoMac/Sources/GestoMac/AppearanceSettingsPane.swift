@@ -1,14 +1,15 @@
 import GestoCore
 import SwiftUI
 
-/// "Darstellung" pane (issue #95): help bar on app activation (#29) and its duration (#28), Liquid Glass (#38).
+/// "Darstellung" pane (issue #95): HUD position and trail line (#177), help bar on app activation (#29), its
+/// duration (#28) and position (#177), the minimum stroke segment (#177), Liquid Glass (#38).
 struct AppearanceSettingsPane: View {
     @Bindable var settings: SettingsModel
     /// `false` before macOS 26: the Liquid Glass switch stays visible but disabled (issue #38).
     var isLiquidGlassSupported: Bool = OverlayMaterial.isLiquidGlassSupported
 
     static let helpBarOnActivationTitle = "Hilfeleiste beim App-Wechsel zeigen"
-    static let helpBarHint = "So lange bleibt die Hilfeleiste am unteren Bildschirmrand stehen. Ein Klick schließt sie früher."
+    static let helpBarHint = "So lange bleibt die Hilfeleiste stehen. Ein Klick schließt sie früher."
     static let liquidGlassTitle = "Liquid Glass verwenden"
     static let liquidGlassHint = "Gilt für die Hilfeleiste und das App-Menü."
     static let liquidGlassUnsupportedHint = "Erfordert macOS 26 oder neuer"
@@ -47,6 +48,9 @@ struct AppearanceSettingsPane: View {
 
     var body: some View {
         Form {
+            HUDSettingsSection(settings: settings)
+            TrailSettingsSection(settings: settings)
+
             Section {
                 SettingsRow(
                     Self.helpBarOnActivationTitle,
@@ -73,9 +77,26 @@ struct AppearanceSettingsPane: View {
                         }
                     }
                 }
+                // Where the bar appears (issue #177): a preview to drag and the same presets as the HUD.
+                OverlayPositionPreview(
+                    position: settings.helpBarPosition,
+                    kind: .helpBar,
+                    placeholderTitle: Self.helpBarSectionTitle,
+                    onCommit: { settings.helpBarPosition = .screen($0) }
+                )
+                .frame(maxWidth: .infinity)
+                SettingsRow(
+                    OverlaySettingsText.positionTitle,
+                    subtitle: OverlayPositionPreview.hint,
+                    reset: settings.resetAction(for: .helpBarPosition)
+                ) {
+                    OverlayPositionPicker(position: $settings.helpBarPosition)
+                }
             } header: {
                 SettingsSectionHeader(title: Self.helpBarSectionTitle, systemImage: Self.helpBarSectionSymbol)
             }
+
+            ToleranceSettingsSection(settings: settings)
 
             Section {
                 SettingsRow(
