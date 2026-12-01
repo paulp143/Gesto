@@ -50,11 +50,17 @@ struct DaemonOptionsTests {
         }
     }
 
-    @Test(arguments: ["0", "-5", "nan", "inf"])
+    // Issue #177: values outside 1...10000 are refused, so a huge value cannot overflow later (1e19 trapped in Int()).
+    @Test(arguments: ["0", "-5", "nan", "inf", "0.5", "10001", "1e19"])
     func nonPositiveOrNonFiniteSegmentLengthIsInvalid(value: String) {
         #expect(throws: DaemonOptionsError.invalidValue(option: "--segment-length", value: value)) {
             try DaemonOptions(arguments: ["--segment-length", value])
         }
+    }
+
+    @Test(arguments: ["1", "80", "10000"])
+    func segmentLengthAtTheLimitsIsAccepted(value: String) throws {
+        #expect(try DaemonOptions(arguments: ["--segment-length", value]).segmentLength == Double(value))
     }
 
     @Test func unknownArgument() {

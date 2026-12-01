@@ -355,9 +355,11 @@ public final class DaemonApp {
         let recognizer = LinuxRecognizerSettings.configuration(for: settings, overrideCounts: options.segmentLength)
         if recognizer != appliedRecognizer {
             appliedRecognizer = recognizer
-            log("segment length: \(Int(recognizer.minimumSegmentLength)) counts (\(options.segmentLength == nil ? "settings" : "--segment-length"))")
-            source?.setRecognizerConfiguration(recognizer)
+            log("segment length: \(recognizer.minimumSegmentLength) counts (\(options.segmentLength == nil ? "settings" : "--segment-length"))")
         }
+        // Always handed over: the source skips an unchanged value itself and sends a value again whose last
+        // write did not go through (a full pipe), which a check here would prevent.
+        source?.setRecognizerConfiguration(recognizer)
         overlayStyle?.apply(settings)
     }
 
