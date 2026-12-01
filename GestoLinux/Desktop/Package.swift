@@ -14,8 +14,6 @@ let package = Package(
     products: [
         .executable(name: "gesto-agent", targets: ["GestoLinuxAgent"]),
         .executable(name: "gesto-settings", targets: ["GestoLinuxSettings"]),
-        // Developer probe for the trail window (issue #177); not packaged, removed once the agent draws the trail.
-        .executable(name: "gesto-trail-probe", targets: ["GestoTrailProbe"]),
     ],
     dependencies: [.package(path: ".."), .package(path: "../../GestoCore")],
     targets: [
@@ -27,9 +25,13 @@ let package = Package(
         ),
         .executableTarget(
             name: "GestoLinuxAgent",
-            dependencies: ["CGestoGtk", .product(name: "GestoAgentProtocol", package: "GestoLinux")]
+            // GestoLinuxKit brings GestoCore's OverlayPlacement: the same placement as the macOS overlays (issue #177).
+            dependencies: [
+                "CGestoGtk",
+                .product(name: "GestoAgentProtocol", package: "GestoLinux"),
+                .product(name: "GestoLinuxKit", package: "GestoLinux"),
+            ]
         ),
-        .executableTarget(name: "GestoTrailProbe", dependencies: ["CGestoGtk", "CGtk4"]),
         // The settings window uses the same GestoCore and Linux layer as the daemon, through plain C widgets.
         .executableTarget(
             name: "GestoLinuxSettings",

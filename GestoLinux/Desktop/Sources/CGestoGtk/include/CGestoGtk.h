@@ -76,16 +76,29 @@ void gesto_notebook_select(void *notebook, int position);
 void *gesto_scrolled_new(void *child);
 
 /*
- * Overlay (X11 only): the HUD near the pointer and the help bar at the bottom of the screen. Both windows
+ * Overlay (X11 only): the HUD and the help bar, placed by the daemon's settings. Both windows
  * are override-redirect, never take the keyboard focus and let clicks pass through.
  */
 /* 1 if GDK uses the X11 backend (overlay available), else 0. Call once after gesto_init(). */
 int gesto_overlay_init(void);
-void gesto_hud_show(void);
-void gesto_hud_update(const char *arrows, const char *label);
+/* Placement is computed in Swift (OverlayPlacement, issue #177): these functions measure, show at a given
+   place and hide. All coordinates are X11 device pixels. */
+/* The pointer position; 0 if it is on another X screen. */
+int gesto_overlay_pointer(int *x, int *y);
+/* Work area (panels excluded) and scale factor of the monitor containing (x, y), chosen by its geometry;
+   the first monitor is the fallback. */
+void gesto_overlay_workarea(int x, int y, int *out_x, int *out_y, int *out_width, int *out_height, int *out_scale);
+/* Sets the HUD content and returns its natural size; does not show the window. */
+void gesto_hud_set_content(const char *arrows, const char *label, int *width, int *height);
+/* Shows the HUD at (x, y) with the given size and cancels a pending hide. */
+void gesto_hud_show_at(int x, int y, int width, int height);
 void gesto_hud_hide(void);
-void gesto_hud_text(const char *text, unsigned milliseconds);
-void gesto_help_bar_show(const char *title, const char *const *arrows, const char *const *labels, int count, unsigned seconds);
+/* Hides the HUD after the given milliseconds (one timer, replaced by the next call). */
+void gesto_hud_hide_after(unsigned milliseconds);
+/* Sets the help bar content and returns its natural size; hides the window and does not show it. */
+void gesto_help_bar_set_content(const char *title, const char *const *arrows, const char *const *labels, int count, int *width, int *height);
+/* Shows the help bar at (x, y) and hides it after the given seconds. */
+void gesto_help_bar_show_at(int x, int y, int width, int height, unsigned seconds);
 void gesto_help_bar_hide(void);
 
 /*
