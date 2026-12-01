@@ -6,10 +6,10 @@ Messung vom 01.12.2026, lokal mit Swift 6.4.2 und Xcode mit macOS-26-SDK. Die CI
 
 | Modul | Dateien | Zeilen abgedeckt | Coverage roh | nach Ausnahmen | CI | Mindestwert |
 | --- | --- | --- | --- | --- | --- | --- |
-| GestoCore | 66 | 3659 von 3681 | 99,40 % | 99,40 % | 99,43 % (Linux, `swift:6.0`) | folgt in #161 |
-| GestoMac | 85 | 9669 von 11796 roh, 10904 nach Ausnahmen | 81,97 % | 88,67 % | 87,32 % (macos-latest, vor Task 6); neuer Wert und macos-15 folgen in #161 | folgt in #161 |
+| GestoCore | 66 | 3659 von 3681 | 99,40 % | 99,40 % | 99,43 % (Linux, `swift:6.0`) | 98,4 % |
+| GestoMac | 85 | 9669 von 11796 roh, 10904 nach Ausnahmen | 81,97 % | 88,67 % | 88,61 % (macos-latest), 88,54 % (macos-15) | 87,5 % |
 
-Die GestoMac-Werte enthalten die Tests für `AppKitGestureFeedbackSurface` aus Task 6 (vorher lokal 80,77 % roh und 87,38 % nach Ausnahmen, CI 87,32 %).
+Die GestoMac-Werte enthalten die Tests für `AppKitGestureFeedbackSurface` aus Task 6 (vorher lokal 80,77 % roh und 87,38 % nach Ausnahmen, CI 87,32 % auf macos-latest). Die CI-Werte nach Task 6 stammen aus den Läufen vom 01.12.2026 auf Commit `ec0998e` (Pull Request und `workflow_dispatch` mit macos-15).
 
 Der lokale und der CI-Wert für GestoCore weichen um eine Zeile ab (macOS gegen Linux, Swift 6.4 gegen 6.0). Der Mindestwert für GestoCore gilt für den Linux-Wert, der Gate läuft im Job `core-linux`.
 
@@ -94,7 +94,16 @@ Vorher: letzter Lauf auf `main` vom 30.11.2026. Nachher: Lauf des Pull Requests 
 
 ## Schwellenwert (#161)
 
-Folgt in Task 9.
+Die Mindestwerte stehen in [`scripts/ci/coverage-threshold.txt`](../scripts/ci/coverage-threshold.txt). Regel: CI-Wert minus 1 Prozentpunkt, auf eine Nachkommastelle abgerundet. Der Puffer fängt kleine Schwankungen zwischen Läufen und Runnern ab (macos-latest und macos-15 liegen 0,07 Punkte auseinander).
+
+| Modul | Grundlage | Mindestwert | geprüft in |
+| --- | --- | --- | --- |
+| core | 99,43 % (`core-linux`) | 98,4 % | `core-linux`, jeder Pull Request |
+| app | 88,54 % (niedrigerer Wert, macos-15) | 87,5 % | `app-macos`, Pull Requests auf macos-latest, `main` und `workflow_dispatch` zusätzlich auf macos-15 |
+
+Verglichen wird der auf zwei Nachkommastellen gerundete Wert, den der Bericht anzeigt. Liegt er darunter, scheitert der Schritt „Coverage report“ und damit der Job; der Bericht wird trotzdem als Artefakt hochgeladen.
+
+Pflege: Wächst die Coverage spürbar, den Mindestwert im selben Pull Request anheben (Ratsche). Senken nur mit Begründung im Pull Request, zum Beispiel wenn neuer Code nur über den Smoke-Test erreichbar ist; dann eher die Datei mit Grund in die Ausnahmeliste aufnehmen.
 
 
 ## Anhang: alle Dateien

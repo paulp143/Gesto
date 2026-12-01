@@ -55,20 +55,20 @@ jobs:
 
       # jq reads the coverage JSON; the swift:6.0 image does not ship it (issue #157).
       - name: Install jq for the coverage report
-        continue-on-error: true # removed when the minimum is enforced (issue #161)
         env:
           DEBIAN_FRONTEND: noninteractive
         run: command -v jq >/dev/null || { apt-get -o Acquire::Retries=3 update -qq && apt-get -o Acquire::Retries=3 install -y -qq --no-install-recommends jq; }
 
       - name: Coverage report
-        continue-on-error: true # removed when the minimum is enforced (issue #161)
         run: |
           codecov=$(cd GestoCore && swift test --show-codecov-path)
           scripts/ci/coverage-report.sh --module core --codecov-json "$codecov" \
-            --exclude scripts/ci/coverage-exclude.txt \
+            --exclude scripts/ci/coverage-exclude.txt --threshold scripts/ci/coverage-threshold.txt \
             --summary "$GITHUB_STEP_SUMMARY" --output-dir build/coverage
 
       - name: Upload coverage report
+        # Also after a failed report, so the details are there when the minimum is missed (issue #161).
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: coverage-core-linux
@@ -151,13 +151,14 @@ jobs:
         run: scripts/release/check-app-identity.sh --identifier com.gesto.app.debug --name "Gesto Debug" --icon AppIcon-Debug "GestoMac/build/DerivedData/Build/Products/Debug/Gesto Debug.app"
 
       - name: Coverage report
-        continue-on-error: true # removed when the minimum is enforced (issue #161)
         run: |
           scripts/ci/coverage-report.sh --module app --xcresult GestoMac/build/Gesto.xcresult \
-            --exclude scripts/ci/coverage-exclude.txt \
+            --exclude scripts/ci/coverage-exclude.txt --threshold scripts/ci/coverage-threshold.txt \
             --summary "$GITHUB_STEP_SUMMARY" --output-dir build/coverage
 
       - name: Upload coverage report
+        # Also after a failed report, so the details are there when the minimum is missed (issue #161).
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: coverage-app-${{ matrix.os }}
