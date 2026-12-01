@@ -441,6 +441,12 @@ struct GesturesSettingsPaneTests {
         #expect(!source.isCapturing)
         #expect(!model.isRecording)
     }
+
+    @Test("the search texts are the shared German texts (issue #177)")
+    func searchTextsAreShared() {
+        #expect(GesturesSettingsPane.searchPrompt == "Gesten suchen (z. B. ↓→, rechts, Zurück)")
+        #expect(GesturesSettingsPane.noResultsText == "Keine passenden Gesten")
+    }
 }
 
 /// Drives `isSettingsPaneActive` the way the settings window does when the tab is left.

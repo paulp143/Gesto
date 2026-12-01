@@ -379,6 +379,14 @@ final class GlobalBindingsSettingsModel {
     static let cardAddedRemoveConfirmMessage = "Die Geste verschwindet und muss danach neu aufgenommen werden."
     static let cardStandardRemoveConfirmMessage = "Die Geste hat danach keine Aktion mehr. Mit ↺ auf der Karte lässt sie sich wiederherstellen."
 
+    /// `cards` without those that `query` rules out, in the same order (issue #177). An empty query keeps
+    /// every card. Runs when the search text changes and when the grid renders, never per pointer event.
+    func cards(matching query: GestureSearchQuery) -> [Card] {
+        let all = cards
+        guard !query.isEmpty else { return all }
+        return all.filter { query.matches(gesture: $0.row.gesture, actionTitle: $0.row.actionTitle) }
+    }
+
     /// One card per row, in the order of `rows`. The grid calls this once per body.
     var cards: [Card] {
         rows.map { row in
