@@ -308,6 +308,70 @@ struct SettingsDispatcherWiringTests {
         #expect(recorder.values.first?.helpBarDurationSeconds == 7)
     }
 
+    // MARK: - Overlay settings (issue #177)
+
+    @Test("overlay settings default to the documented values")
+    func overlayDefaults() {
+        let model = SettingsModel(store: SettingsStore(storage: InMemorySettingsStorage()))
+        #expect(model.hudPosition == .bottomCenter)
+        #expect(model.helpBarPosition == .bottomCenter)
+        #expect(model.trailWidth == 4)
+        #expect(model.trailColor == .accent)
+        #expect(model.directionTolerance == 20)
+    }
+
+    @Test("writing the overlay settings persists and clamps")
+    func writingOverlaySettingsPersistsAndClamps() {
+        let storage = InMemorySettingsStorage()
+        let model = SettingsModel(store: SettingsStore(storage: storage))
+        model.hudPosition = .pointer
+        model.helpBarPosition = .screen(RelativePoint(x: 100, y: 200))
+        model.trailWidth = 0
+        model.trailColor = .rgb(0xFF0000)
+        model.directionTolerance = 200
+
+        #expect(model.trailWidth == 1)
+        #expect(model.directionTolerance == 80)
+        let stored = GestoSettings.decoded(from: storage.data)
+        #expect(stored.hudPosition == .pointer)
+        #expect(stored.helpBarPosition == .screen(RelativePoint(x: 100, y: 200)))
+        #expect(stored.trailStyle == TrailStyle(width: 1, color: .rgb(0xFF0000)))
+        #expect(stored.directionTolerance == 80)
+    }
+
+    @Test("a trail width change keeps the colour and the other way round")
+    func trailWidthAndColourAreIndependent() {
+        let model = SettingsModel(store: SettingsStore(storage: InMemorySettingsStorage()))
+        model.trailColor = .rgb(0x112233)
+        model.trailWidth = 9
+        #expect(model.trailColor == .rgb(0x112233))
+        model.trailColor = .accent
+        #expect(model.trailWidth == 9)
+    }
+
+    @Test("an overlay change is forwarded once and a repeat is not")
+    func overlayChangeIsForwardedOnce() {
+        let model = SettingsModel(store: SettingsStore(storage: InMemorySettingsStorage()))
+        let recorder = ModelChangeRecorder()
+        model.onChange = { recorder.values.append($0) }
+        model.directionTolerance = 40
+        model.directionTolerance = 40
+        #expect(recorder.values.count == 1)
+        #expect(recorder.values.first?.directionTolerance == 40)
+    }
+
+    @Test("resetting an overlay setting restores its default")
+    func resettingAnOverlaySettingRestoresItsDefault() {
+        let model = SettingsModel(store: SettingsStore(storage: InMemorySettingsStorage()))
+        model.directionTolerance = 40
+        model.hudPosition = .pointer
+        #expect(model.isModified(.directionTolerance))
+        model.reset(.directionTolerance)
+        #expect(model.directionTolerance == 20)
+        #expect(!model.isModified(.directionTolerance))
+        #expect(model.hudPosition == .pointer)
+    }
+
     // MARK: - Global binding edits (issue #72)
 
     @Test("setGlobalBinding persists, mirrors, and fires onChange once; duplicate does not fire")
