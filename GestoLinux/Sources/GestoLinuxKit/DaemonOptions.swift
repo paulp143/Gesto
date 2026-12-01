@@ -3,8 +3,9 @@ public struct DaemonOptions: Equatable, Sendable {
     /// `false` with `--no-grab`: read only, leave the real mouse untouched (the context menu then
     /// appears while drawing, which is expected in that mode).
     public var grabsDevices = true
-    /// Minimum segment length in raw evdev counts (`--segment-length`).
-    public var segmentLength: Double = 80
+    /// Minimum segment length in raw evdev counts (`--segment-length`). `nil` takes it from the settings
+    /// (issue #177: tolerance in pixels × 4 counts, 80 by default); a value here wins over the settings.
+    public var segmentLength: Double?
     /// Dead-man timer in seconds (`--timeout`); the kernel ends the process afterwards and releases
     /// every grab. `0` switches it off, which is the default for the daemon (the spike used 120 s).
     public var timeoutSeconds: UInt32 = 0
@@ -53,7 +54,7 @@ public struct DaemonOptions: Equatable, Sendable {
     Usage: gesto [options]
 
       --no-grab               Read only; do not grab or mirror the mouse (default: grab)
-      --segment-length <n>    Minimum stroke segment in raw counts (default: 80)
+      --segment-length <n>    Minimum stroke segment in raw counts (default: from the settings, 80 = 20 px)
       --timeout <seconds>     Dead-man timer, 0 = off (default: 0)
       --print-active-app      Log the WM_CLASS of every activated window (X11), for profiles
       --no-agent              Run without tray, HUD and help bar

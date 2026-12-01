@@ -7,7 +7,8 @@ struct DaemonOptionsTests {
         let options = try DaemonOptions(arguments: [])
         #expect(options == DaemonOptions())
         #expect(options.grabsDevices)
-        #expect(options.segmentLength == 80)
+        // Issue #177: no value means "use the setting" (20 px = 80 counts); only --segment-length overrides it.
+        #expect(options.segmentLength == nil)
         // The daemon runs for good, so the spike's 120 s dead-man timer is off by default.
         #expect(options.timeoutSeconds == 0)
         #expect(!options.printsActiveApp)

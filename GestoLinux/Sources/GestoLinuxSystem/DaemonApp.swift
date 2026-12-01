@@ -89,7 +89,7 @@ public final class DaemonApp {
         self.hud = hud
         self.helpBar = helpBar
         let source = LinuxGestureInputSource(
-            configuration: RecognizerConfiguration(minimumSegmentLength: options.segmentLength),
+            configuration: LinuxRecognizerSettings.configuration(for: .default, overrideCounts: options.segmentLength),
             grabsDevices: options.grabsDevices,
             // Progress costs one hop to the main actor per new direction; only worth it if an agent draws it.
             reportsProgress: session.supportsOverlay && options.startsAgent,
