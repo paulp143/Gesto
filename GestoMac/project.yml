@@ -123,6 +123,7 @@ targets:
       - path: Sources/GestoMac/OverlayMaterial.swift
       - path: Sources/GestoMac/OverlayBackground.swift
       - path: Sources/GestoMac/AppKitGestureFeedbackSurface.swift
+      - path: Sources/GestoMac/FeedbackAppearance.swift
       - path: Sources/GestoMac/CGEventBridge.swift
       - path: Sources/GestoMac/SettingsTab.swift
       - path: Sources/GestoMac/SettingsWindowController.swift
