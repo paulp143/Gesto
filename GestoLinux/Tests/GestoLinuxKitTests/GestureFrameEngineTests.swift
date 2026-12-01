@@ -483,4 +483,28 @@ struct GestureFrameEngineTests {
         ])
         #expect(gesture.end == .gesture(Gesture(.right)))
     }
+
+    // MARK: Press and motion in one frame (issue #177 launch review)
+
+    @Test func aPressAndARadiusLeavingMotionInOneFrameStillReportThePress() {
+        var engine = Self.engine(segment: 20)
+        var output: [InputEvent] = []
+        // The press and 100 counts of motion share one SYN_REPORT, as on a fast flick.
+        _ = engine.process(Self.frame([Self.button(EventCode.btnRight, 1)] + Self.rel(100, 0)), into: &output)
+        let pressed = engine.takePressed()
+        #expect(pressed)
+        #expect(engine.takeProgress() == .directions(Gesture(.right)))
+        let again = engine.takePressed()
+        #expect(!again)
+    }
+
+    @Test func motionWithoutAPressReportsNoPress() {
+        var engine = Self.engine(segment: 20)
+        var output: [InputEvent] = []
+        _ = engine.process(Self.frame([Self.button(EventCode.btnRight, 1)]), into: &output)
+        _ = engine.takePressed()
+        _ = engine.process(Self.frame(Self.rel(100, 0)), into: &output)
+        let pressed = engine.takePressed()
+        #expect(!pressed)
+    }
 }

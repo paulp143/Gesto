@@ -44,6 +44,9 @@ public struct GestureFrameEngine: Sendable {
     private var trailThrottle = TrailTickThrottle()
     /// `true` once a coalesced trail tick is due; read and cleared by `takeTrailTick()`.
     private var trailTick = false
+    /// `true` after a swallowed right press; read and cleared by `takePressed()`. Kept apart from `progress`:
+    /// motion in the same frame can leave the click radius and overwrite `.pressed` there.
+    private var pressed = false
 
     public init(tracker: StrokeTracker = StrokeTracker()) {
         self.tracker = tracker
@@ -55,6 +58,13 @@ public struct GestureFrameEngine: Sendable {
     public mutating func takeProgress() -> StrokeProgress? {
         defer { progress = nil }
         return progress
+    }
+
+    /// `true` once after a swallowed right press, even if motion in the same frame already replaced the
+    /// `.pressed` progress with `.visible` or `.directions` (issue #177). The HUD and the trail need the press.
+    public mutating func takePressed() -> Bool {
+        defer { pressed = false }
+        return pressed
     }
 
     /// `true` once for every coalesced trail tick since the previous call (issue #177): the stroke is visible
@@ -104,6 +114,7 @@ public struct GestureFrameEngine: Sendable {
                         directions.removeAll(keepingCapacity: true)
                         trailThrottle.reset()
                         progress = .pressed
+                        pressed = true
                     }
                 case 0:
                     isRightHeld = false

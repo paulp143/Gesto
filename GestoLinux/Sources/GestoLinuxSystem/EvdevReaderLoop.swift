@@ -320,13 +320,14 @@ struct EvdevReaderLoop {
                 pendingEnds.append(end)
             }
             // Always taken, so no stale progress waits in the engine; reported only when wanted.
+            let pressed = device.engine.takePressed()
             let progress = device.engine.takeProgress()
             let tick = device.engine.takeTrailTick()
             if configuration.reportsProgress {
-                if let progress {
-                    // A down and the first motion can share a batch; `.pressed` must not be lost (issue #177).
-                    if progress == .pressed { pendingPressed = true } else { pendingProgress = progress }
-                }
+                // A press must not be lost when the first motion shares its frame or its batch (issue #177):
+                // the engine reports it apart from the progress, and it is sent before the progress.
+                if pressed { pendingPressed = true }
+                if let progress, progress != .pressed { pendingProgress = progress }
                 if tick { pendingTrailTick = true }
             }
             device.assembler.clear()
