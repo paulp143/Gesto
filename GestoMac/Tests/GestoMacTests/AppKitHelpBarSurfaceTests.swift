@@ -1,4 +1,5 @@
 import AppKit
+import GestoCore
 import Testing
 
 @MainActor
@@ -110,6 +111,53 @@ struct AppKitHelpBarSurfaceTests {
             #expect(surface.entryLabels.allSatisfy { !$0.isHidden })
         }
         surface.hide()
+    }
+
+    @Test("the panel follows a fixed position (issue #177)")
+    func panelFollowsAFixedPosition() {
+        guard !NSScreen.screens.isEmpty else { return }
+        for preset in [OverlayPreset.topLeft, .center, .bottomRight, .bottomCenter] {
+            let surface = AppKitHelpBarSurface()
+            surface.position = preset.position
+            surface.show(["a", "b"])
+            let screens = NSScreen.screens
+            guard let panel = surface.panel,
+                  let visible = AppKitHelpBarSurface.visibleFrame(
+                    pointer: NSEvent.mouseLocation,
+                    screenFrames: screens.map(\.frame),
+                    visibleFrames: screens.map(\.visibleFrame)
+                  ) else {
+                Issue.record("Expected a panel and a visible frame for \(preset)")
+                return
+            }
+            let expected = OverlayGeometry.overlayFrame(
+                contentSize: panel.frame.size,
+                position: preset.position,
+                pointer: nil,
+                in: visible
+            )
+            #expect(panel.frame == expected, "\(preset)")
+            surface.hide()
+        }
+    }
+
+    @Test("at the pointer the panel stays inside the visible frame (issue #177)")
+    func pointerPositionStaysInsideTheVisibleFrame() {
+        guard !NSScreen.screens.isEmpty else { return }
+        let surface = AppKitHelpBarSurface()
+        surface.position = .pointer
+        surface.show(["a", "b"])
+        if let panel = surface.panel {
+            #expect(NSScreen.screens.contains { $0.visibleFrame.contains(panel.frame) })
+        } else {
+            Issue.record("Expected the panel to be created")
+        }
+        surface.hide()
+    }
+
+    @Test("the default position is bottom center")
+    func defaultPositionIsBottomCenter() {
+        #expect(AppKitHelpBarSurface().position == .bottomCenter)
     }
 
     @Test("applied material is nil before the first show")

@@ -1,4 +1,5 @@
 import AppKit
+import GestoCore
 
 /// AppKit side of the help bar (issue #28): one click-through overlay panel with up to
 /// `HelpBarController.maximumEntries` labels. Created on the first show, then only ordered out.
@@ -10,8 +11,11 @@ final class AppKitHelpBarSurface: HelpBarSurface {
     static let paddingY: CGFloat = 10
     static let columnSpacing: CGFloat = 24
     static let rowSpacing: CGFloat = 4
-    static let bottomMargin: CGFloat = 24
     static let cornerRadius: CGFloat = 12
+
+    /// Where the bar appears (issue #177). Set by `AppDelegate` when settings change. "At the pointer" uses
+    /// the pointer location at the moment the bar is shown.
+    var position: OverlayPosition = .bottomCenter
 
     private(set) var panel: OverlayPanel?
     private(set) var entryLabels: [NSTextField] = []
@@ -28,8 +32,9 @@ final class AppKitHelpBarSurface: HelpBarSurface {
 
     func show(_ lines: [String]) {
         let screens = NSScreen.screens
+        let pointer = NSEvent.mouseLocation
         guard let visible = Self.visibleFrame(
-            pointer: NSEvent.mouseLocation,
+            pointer: pointer,
             screenFrames: screens.map(\.frame),
             visibleFrames: screens.map(\.visibleFrame)
         ) else { return }
@@ -65,10 +70,11 @@ final class AppKitHelpBarSurface: HelpBarSurface {
         }
 
         panel.setFrame(
-            OverlayGeometry.hudFrame(
+            OverlayGeometry.overlayFrame(
                 contentSize: layout.contentSize,
-                in: visible,
-                bottomMargin: Self.bottomMargin
+                position: position,
+                pointer: pointer,
+                in: visible
             ),
             display: true
         )
