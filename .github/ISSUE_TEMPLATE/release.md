@@ -35,4 +35,5 @@ Follow the [release checklist](https://github.com/paulp143/Gesto/blob/main/dev-d
 
 ## Publish
 
-- [ ] Draft published (or, for a test release, deleted with `gh release delete vX.Y.Z --yes --cleanup-tag`), then this issue closed
+- [ ] Draft published (or, for a test release, deleted with `gh release delete vX.Y.Z --yes --cleanup-tag`)
+- [ ] Homebrew tap updated right after publishing, tap commit named here (not for test releases), then this issue closed
