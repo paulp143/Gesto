@@ -63,6 +63,22 @@ if [ -n "$(ls -A "$TEST_TMP/tmpdir")" ]; then
     failures=$((failures + 1))
 fi
 
+# An archive larger than the app accepts is refused before it is unpacked.
+assert_exit 1 "$verify_zip" --identifier com.gesto.test --certificate-sha1-file "$pin" --max-bytes 10 "$zip"
+assert_output_contains "at most 10"
+assert_exit 2 "$verify_zip" --identifier com.gesto.test --certificate-sha1-file "$pin" --max-bytes ten "$zip"
+
+# The default limit is the one the app uses (ReleaseFeed.maximumInstallArchiveBytes).
+swift_cap=$(grep -o 'maximumInstallArchiveBytes = [0-9_]*' "$scripts_dir/../GestoCore/Sources/GestoCore/ReleaseFeed.swift" \
+    | grep -o '[0-9_]*$' | tr -d '_')
+script_cap=$(grep -o '^max_bytes=[0-9]*' "$verify_zip" | cut -d= -f2)
+if [ -z "$swift_cap" ] || [ "$swift_cap" != "$script_cap" ]; then
+    echo "FAIL: verify-zip.sh allows ${script_cap:-?} bytes, the app ${swift_cap:-?}"
+    failures=$((failures + 1))
+else
+    echo "ok: verify-zip.sh and the app agree on $swift_cap bytes"
+fi
+
 # A plain ad-hoc signature has a cdhash requirement.
 mkdir -p "$TEST_TMP/adhoc"
 adhoc=$(make_fake_app "$TEST_TMP/adhoc" Gesto com.gesto.test)
