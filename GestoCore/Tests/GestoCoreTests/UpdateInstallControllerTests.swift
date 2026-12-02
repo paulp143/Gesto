@@ -120,18 +120,23 @@ actor FakeUpdateInstaller: UpdateInstaller {
     private let blockerValue: UpdateInstallBlocker?
     private let failsToMakeDirectory: Bool
     private let installError: UpdateInstallFailure?
+    private let suspendsInstall: Bool
+    private var installContinuation: CheckedContinuation<Void, Never>?
     private(set) var installCalls: [VerifiedUpdate] = []
 
+    /// With `suspendsInstall` the install waits until the test calls `finishInstall()`, like a swap that is running.
     init(
         blocker: UpdateInstallBlocker? = nil,
         failsToMakeDirectory: Bool = false,
-        installError: UpdateInstallFailure? = nil
+        installError: UpdateInstallFailure? = nil,
+        suspendsInstall: Bool = false
     ) {
         root = FileManager.default.temporaryDirectory.appendingPathComponent("gesto-install-tests-\(UUID().uuidString)")
         try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         blockerValue = blocker
         self.failsToMakeDirectory = failsToMakeDirectory
         self.installError = installError
+        self.suspendsInstall = suspendsInstall
     }
 
     nonisolated func blocker() -> UpdateInstallBlocker? { blockerValue }
@@ -145,7 +150,16 @@ actor FakeUpdateInstaller: UpdateInstaller {
 
     func install(_ update: VerifiedUpdate, workDirectory: URL) async throws {
         installCalls.append(update)
+        if suspendsInstall {
+            await withCheckedContinuation { installContinuation = $0 }
+        }
         if let installError { throw installError }
+    }
+
+    /// Lets a suspended install end (with `installError` if one was given).
+    func finishInstall() {
+        installContinuation?.resume()
+        installContinuation = nil
     }
 
     nonisolated func discard(workDirectory: URL) {
@@ -225,8 +239,10 @@ struct UpdateInstallControllerTests {
         return ReleaseInfo(version: newer, pageURL: url, installArchive: archive)
     }
 
+    /// Waits up to five seconds, by the clock: a count of yields could run out too early on a loaded CI runner.
     private func waitFor(_ what: String, _ condition: () async -> Bool) async {
-        for _ in 0..<2000 {
+        let deadline = ContinuousClock.now + .seconds(5)
+        while ContinuousClock.now < deadline {
             if await condition() { return }
             await Task.yield()
         }
@@ -648,6 +664,91 @@ struct UpdateInstallControllerTests {
         rig.controller.settingDidChange(isEnabled: false)
         #expect(rig.controller.state == .installing)
         #expect(rig.installer.workDirectories().count == 1)
+    }
+
+    @Test("nothing interrupts an install while the swap is running")
+    func installRunsUninterrupted() async {
+        let installer = FakeUpdateInstaller(suspendsInstall: true)
+        let rig = makeRig(installer: installer)
+        defer { installer.cleanup() }
+        await rig.controller.prepare(release())
+        let confirming = Task { await rig.controller.confirm() }
+        await waitFor("the install to start") { await installer.installCalls.count == 1 }
+        #expect(rig.controller.state == .installing)
+
+        rig.controller.cancel()
+        rig.controller.settingDidChange(isEnabled: false)
+        await rig.controller.confirm()
+        #expect(rig.controller.state == .installing)
+        #expect(installer.workDirectories().count == 1, "the swap still needs its directory")
+        #expect(await installer.installCalls.count == 1, "a second confirm does not install twice")
+        #expect(rig.terminations.count == 0)
+
+        await installer.finishInstall()
+        await confirming.value
+        #expect(rig.terminations.count == 1)
+    }
+
+    @Test("an install that fails while running ends in a failure and cleans up")
+    func runningInstallFails() async {
+        let installer = FakeUpdateInstaller(installError: .installFailed, suspendsInstall: true)
+        let rig = makeRig(installer: installer)
+        defer { installer.cleanup() }
+        await rig.controller.prepare(release())
+        let confirming = Task { await rig.controller.confirm() }
+        await waitFor("the install to start") { await installer.installCalls.count == 1 }
+        #expect(rig.controller.state == .installing)
+        await installer.finishInstall()
+        await confirming.value
+        #expect(rig.controller.state == .failed(.installFailed))
+        #expect(installer.workDirectories().isEmpty)
+        #expect(rig.terminations.count == 0)
+    }
+
+    @Test("a late result of a cancelled run leaves the run that replaced it alone", arguments: [true, false])
+    func lateResultLeavesNewerRunAlone(lateResultIsFailure: Bool) async {
+        let first: (any Error)? = lateResultIsFailure ? UpdateInstallFailure.network : nil
+        let downloader = FakeUpdateDownloader(failures: [first, nil], suspends: true, ignoresCancellation: true)
+        let rig = makeRig(downloader: downloader)
+        defer { rig.installer.cleanup() }
+        let info = release()
+
+        let runOne = Task { await rig.controller.prepare(info) }
+        await waitFor("the first download to start") { await downloader.assets.count == 1 }
+        rig.controller.cancel()
+        let runTwo = Task { await rig.controller.prepare(info) }
+        await waitFor("the second download to start") { await downloader.assets.count == 2 }
+
+        // The first download ignored the cancel and ends now, while the second one runs.
+        await downloader.finish(call: 1)
+        await runOne.value
+        #expect(isDownloading(rig.controller.state, bytes: 0), "the second run is still downloading")
+        #expect(rig.installer.workDirectories().count == 1, "only the second run's directory is left")
+        #expect(await rig.verifier.calls.isEmpty)
+
+        await downloader.finish(call: 2)
+        await runTwo.value
+        #expect(rig.controller.state == .awaitingConfirmation(newer))
+        await rig.controller.confirm()
+        #expect(await rig.installer.installCalls.count == 1)
+    }
+
+    @Test("a download that succeeds after its caller was cancelled is not verified")
+    func successAfterCallerCancelled() async {
+        let downloader = FakeUpdateDownloader(suspends: true, ignoresCancellation: true)
+        let rig = makeRig(downloader: downloader)
+        defer { rig.installer.cleanup() }
+        let info = release()
+        let task = Task { await rig.controller.prepare(info) }
+        await waitFor("the download to start") { await downloader.assets.count == 1 }
+        task.cancel()
+        await downloader.finish(call: 1)
+        await task.value
+        #expect(rig.controller.state == .idle)
+        #expect(await rig.verifier.calls.isEmpty)
+        #expect(rig.installer.workDirectories().isEmpty)
+        await rig.controller.confirm()
+        #expect(await rig.installer.installCalls.isEmpty)
     }
 
     // MARK: pure helpers
