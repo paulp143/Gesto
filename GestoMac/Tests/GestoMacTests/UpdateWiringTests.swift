@@ -63,6 +63,8 @@ struct UpdateWiringTests {
         #expect(count(of: "GitHubReleaseAssetDownloader(", in: text) == 1)
         #expect(count(of: "AppBundleInstaller(", in: text) == 1)
         #expect(count(of: "NSApplication.shared.terminate(nil)", in: text) == 1)
+        // The production install is gated by the update setting (also proved by a test with this model).
+        #expect(count(of: "settings?.checksForUpdates ?? false", in: text) == 1)
     }
 
     @Test("the status menu installs, shows progress and failures, and falls back to the release page")

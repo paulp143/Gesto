@@ -150,6 +150,31 @@ struct UpdateInstallModelTests {
         #expect(!rig.model.isBusy)
     }
 
+    // MARK: the production gate
+
+    @Test("the production model downloads nothing while the update setting is off")
+    func productionGateBlocksTheDownload() async {
+        let settings = SettingsModel(store: SettingsStore(storage: InMemorySettingsStorage()))
+        settings.checksForUpdates = false
+        let downloader = ImmediateUpdateDownloader()
+        let installer = RecordingUpdateInstaller()
+        defer { installer.cleanup() }
+        let model = UpdateInstallModel.live(
+            settings: settings, currentVersion: ReleaseVersion(major: 0, minor: 2, patch: 0), appVersion: "0.2.0",
+            downloader: downloader, installer: installer
+        )
+
+        await model.install(release())
+        #expect(downloader.callCount == 0, "no network access with the setting off")
+        #expect(model.state == .idle)
+
+        // The same model loads once the setting is on. (The real verifier then refuses the empty download.)
+        settings.checksForUpdates = true
+        await model.install(release())
+        #expect(downloader.callCount == 1)
+        #expect(model.state == .failed(.invalidArchive))
+    }
+
     // MARK: what the views show
 
     @Test("an update that can be installed offers the install button and no error")

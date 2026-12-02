@@ -317,4 +317,29 @@ struct UpdateCheckModelTests {
         #expect(model.install.state == .idle)
         #expect(!model.install.isBusy)
     }
+
+    @Test("a new check leaves a running download alone")
+    func checkNowLeavesADownloadAlone() async {
+        let settings = makeSettings()
+        settings.checksForUpdates = true
+        let rig = makeBusyInstallRig()
+        defer { rig.installer.cleanup() }
+        let model = makeModel(
+            settings: settings,
+            transport: FakeReleaseFeedTransport(result: .success(releaseResponse(tag: "v0.3.0"))),
+            install: rig.model
+        )
+        let release = installable()
+        let task = Task { await rig.model.install(release) }
+        let deadline = ContinuousClock.now + .seconds(5)
+        while !rig.model.isBusy && ContinuousClock.now < deadline { await Task.yield() }
+        #expect(rig.model.isBusy)
+
+        await model.checkNow()
+        #expect(rig.model.isBusy, "the download goes on")
+        #expect(await rig.downloader.started == 1)
+
+        rig.model.cancel()
+        await task.value
+    }
 }
