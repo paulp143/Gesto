@@ -106,13 +106,15 @@ To revoke it, remove or switch off Gesto in the same list. Gestures then stop wo
 
 Gesto does not collect or transmit any data. The app makes no network connections, with one optional exception described below. Gesture data stays on your machine, and of the websites only the domains and links you block yourself are stored, on this Mac.
 
-The only exception is the optional update check. It is off by default (General → Updates → “Nach Updates suchen”). When you turn it on, Gesto sends one HTTPS request to `api.github.com` at launch and when you click “Jetzt prüfen”. GitHub sees your IP address. Gesto sends no cookies and no account or device identifier, follows no redirects, and apart from the usual HTTP headers it sends only the app version in the User-Agent. It never downloads anything automatically: an available update shows a hint in the settings and the menu bar menu, with a link to the release page of this repository. With the setting off, Gesto makes no network access at all, and turning it off cancels a request that is still running.
+The only exception is the optional update check. It is off by default (General → Updates → “Nach Updates suchen”). When you turn it on, Gesto sends one HTTPS request to `api.github.com` at launch and when you click “Jetzt prüfen”. GitHub sees your IP address. Gesto sends no cookies and no account or device identifier, follows no redirects, and apart from the usual HTTP headers it sends only the app version in the User-Agent. Only when you click “Jetzt installieren” does Gesto download the update: it fetches the release's zip from `api.github.com` and follows exactly one HTTPS redirect to GitHub's download host (`release-assets.githubusercontent.com` or `objects.githubusercontent.com`), with the same headers. The file stays on your Mac and is deleted after the update, on failure or when you cancel. Nothing is downloaded automatically. With the setting off, Gesto makes no network access at all, and turning it off cancels a request or download that is still running.
 
 ## Updating
 
-Download the new `.dmg`, quit Gesto and replace the app in Applications. With Homebrew: `brew upgrade --cask gesto`. The Accessibility permission stays in place because every release is signed with the same certificate. If you ran an early development build with another bundle identifier, remove its old Accessibility entry and enable the new one once.
+With the update check on (Settings › General), Gesto shows a hint when a new version is published. Click “Jetzt installieren”: Gesto downloads the update, checks that it is signed with the same certificate as the running app, asks once, then quits and restarts as the new version. The Accessibility permission stays in place because every release is signed with the same certificate.
 
-If you turned on the update check in Settings › General, Gesto shows a hint with a link to the download page when a new version is published.
+If Gesto cannot replace itself (for example when it runs from the disk image or from a folder you cannot write to), it opens the download page instead: download the new `.dmg`, quit Gesto and replace the app in Applications. If you ran an early development build with another bundle identifier, remove its old Accessibility entry and enable the new one once.
+
+With Homebrew, `brew upgrade --cask gesto` works as before. The cask is marked `auto_updates`, so Homebrew leaves an app that updated itself alone.
 
 ## Uninstalling
 
