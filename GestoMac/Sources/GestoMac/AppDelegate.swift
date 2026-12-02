@@ -507,5 +507,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         workspaceActivationObserver?.invalidate()
         inputController?.deactivate()
+        // A download or verification that is still running is stopped and its work directory removed, as the
+        // privacy text promises (issue #196). An install that already swapped the app is not touched: its work
+        // directory holds the old app, which the relaunch helper removes after Gesto has quit.
+        updateCheck.install.cancel()
     }
 }

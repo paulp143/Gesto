@@ -86,4 +86,13 @@ struct UpdateWiringTests {
         #expect(count(of: "installBusy:", in: text) == 1)
         #expect(count(of: "UpdateCheckModel.openPageTitle", in: text) == 1)
     }
+
+    @Test("quitting Gesto stops an install that is still downloading or verifying")
+    func quittingCancelsTheInstall() throws {
+        let text = try source("AppDelegate.swift")
+        let terminate = try #require(text.range(of: "func applicationWillTerminate"))
+        let body = String(text[terminate.lowerBound...].prefix(1200))
+        #expect(count(of: "updateCheck.install.cancel()", in: body) == 1)
+        #expect(count(of: "updateCheck.install.cancel()", in: text) == 1)
+    }
 }
