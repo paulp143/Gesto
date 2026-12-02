@@ -16,6 +16,8 @@ public enum UpdateInstallFailure: Error, Equatable, Sendable {
     case versionMismatch
     /// The app could not be replaced. The old app is unchanged.
     case installFailed
+    /// The update could not be stored: no work directory, or writing the download failed (a full disk).
+    case storageFailed
 }
 
 /// Why this copy of the app cannot replace itself (issue #192). Not an error: the UI offers the release
@@ -82,7 +84,7 @@ public enum UpdateInstallState: Equatable, Sendable {
 /// Downloads the update archive (issue #192). Implementations must not retry, poll or cache.
 public protocol UpdateDownloader: Sendable {
     /// Writes exactly `asset.size` bytes to `destination`. Throws `UpdateInstallFailure` (`.network`,
-    /// `.unexpectedResponse`, `.tooLarge`) or `CancellationError`. Removes `destination` on any throw.
+    /// `.unexpectedResponse`, `.tooLarge`, `.storageFailed`) or `CancellationError`. Removes `destination` on any throw.
     func download(
         _ asset: ReleaseAsset,
         to destination: URL,

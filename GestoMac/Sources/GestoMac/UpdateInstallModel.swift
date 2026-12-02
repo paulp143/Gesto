@@ -202,6 +202,8 @@ final class UpdateInstallModel {
                 return "Die Version im Update passt nicht. Es wurde nicht installiert."
             case .installFailed:
                 return "Gesto konnte nicht ersetzt werden. Die bisherige Version bleibt."
+            case .storageFailed:
+                return "Das Update konnte nicht gespeichert werden. Ist genug Speicherplatz frei?"
             }
         }
     }

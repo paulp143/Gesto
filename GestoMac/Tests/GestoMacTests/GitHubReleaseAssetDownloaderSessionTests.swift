@@ -285,7 +285,7 @@ struct GitHubReleaseAssetDownloaderSessionTests {
         #expect(!FileManager.default.fileExists(atPath: destination.path))
     }
 
-    @Test("a file that cannot be written is an install failure")
+    @Test("a file that cannot be written is a storage failure")
     func writeFailure() async throws {
         let missing = FileManager.default.temporaryDirectory
             .appendingPathComponent("gesto-asset-tests-\(UUID().uuidString)")
@@ -293,7 +293,7 @@ struct GitHubReleaseAssetDownloaderSessionTests {
             .appendingPathComponent("a.zip")
         installRedirectToStorage(body: body(1000))
         let error = await failure(of: ReleaseAsset(id: 13, size: 1000), to: missing)
-        #expect(isFailure(error, .installFailed))
+        #expect(isFailure(error, .storageFailed))
     }
 
     @Test("an asset id that makes no URL is an unexpected response")

@@ -64,7 +64,7 @@ public final class UpdateInstallController {
         do {
             directory = try installer.makeWorkDirectory()
         } catch {
-            setState(.failed(.installFailed))
+            setState(.failed(.storageFailed))
             return false
         }
         workDirectory = directory

@@ -250,6 +250,7 @@ struct UpdateInstallModelTests {
             (.failed(.signatureInvalid), "Die Signatur des Updates passt nicht zu Gesto. Es wurde nicht installiert."),
             (.failed(.versionMismatch), "Die Version im Update passt nicht. Es wurde nicht installiert."),
             (.failed(.installFailed), "Gesto konnte nicht ersetzt werden. Die bisherige Version bleibt."),
+            (.failed(.storageFailed), "Das Update konnte nicht gespeichert werden. Ist genug Speicherplatz frei?"),
         ]
         for (state, text) in table {
             #expect(UpdateInstallModel.statusText(for: state) == text, "status text of \(state)")

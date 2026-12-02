@@ -191,7 +191,7 @@ final class AssetDownloadDelegate: NSObject, URLSessionDataDelegate, Sendable {
         guard FileManager.default.createFile(atPath: destination.path, contents: nil, attributes: [.posixPermissions: 0o600]),
               let handle = try? FileHandle(forWritingTo: destination)
         else {
-            reject(.installFailed, completionHandler)
+            reject(.storageFailed, completionHandler)
             return
         }
         state.withLock { $0.handle = handle }
@@ -204,7 +204,7 @@ final class AssetDownloadDelegate: NSObject, URLSessionDataDelegate, Sendable {
     }
 
     /// Counts and writes a chunk. More than `limit` bytes is `.tooLarge`; a write error (a full disk) is
-    /// `.installFailed`. Both cancel the task. Progress goes out when the whole percent changes.
+    /// `.storageFailed`. Both cancel the task. Progress goes out when the whole percent changes.
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
         let handle = state.withLock { state -> FileHandle? in
             guard state.failure == nil, let handle = state.handle else { return nil }
@@ -222,7 +222,7 @@ final class AssetDownloadDelegate: NSObject, URLSessionDataDelegate, Sendable {
         do {
             try handle.write(contentsOf: data)
         } catch {
-            state.withLock { $0.failure = $0.failure ?? .installFailed }
+            state.withLock { $0.failure = $0.failure ?? .storageFailed }
             dataTask.cancel()
             return
         }

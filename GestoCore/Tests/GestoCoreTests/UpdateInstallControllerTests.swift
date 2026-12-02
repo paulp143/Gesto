@@ -353,17 +353,17 @@ struct UpdateInstallControllerTests {
         await task.value
     }
 
-    @Test("a work directory that cannot be made fails the install before any download")
+    @Test("a work directory that cannot be made is a storage failure, before any download")
     func workDirectoryFailure() async {
         let rig = makeRig(installer: FakeUpdateInstaller(failsToMakeDirectory: true))
         defer { rig.installer.cleanup() }
         await rig.controller.prepare(release())
-        #expect(rig.controller.state == .failed(.installFailed))
+        #expect(rig.controller.state == .failed(.storageFailed))
         #expect(await rig.downloader.assets.isEmpty)
     }
 
     @Test("a download failure is passed on and the work directory is removed", arguments: [
-        UpdateInstallFailure.tooLarge, .unexpectedResponse, .network,
+        UpdateInstallFailure.tooLarge, .unexpectedResponse, .network, .storageFailed,
     ])
     func downloadFailurePassedOn(failure: UpdateInstallFailure) async {
         let rig = makeRig(downloader: FakeUpdateDownloader(failures: [failure]))
@@ -484,7 +484,7 @@ struct UpdateInstallControllerTests {
         defer { rig.installer.cleanup() }
         await rig.controller.prepare(release())
         await rig.controller.prepare(release())
-        #expect(rig.log.states == [.failed(.installFailed)])
+        #expect(rig.log.states == [.failed(.storageFailed)])
     }
 
     // MARK: cancel and setting
