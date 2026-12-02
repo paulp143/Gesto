@@ -75,8 +75,20 @@ final class AppBundleInstaller: UpdateInstaller, Sendable {
     /// Swaps the app, then starts the helper. After the swap the new app is at the old location and the old one
     /// is inside the work directory, where the helper removes it. If the helper cannot be started, the swap is
     /// undone, so Gesto stays as it was.
+    ///
+    /// The update was verified before the confirmation dialog, which can stay open for minutes. Anything running as
+    /// the same user could change the bundle meanwhile, so signature and version are checked again right before
+    /// the swap, and the signature once more at its new place (a few milliseconds each).
     func install(_ update: VerifiedUpdate, workDirectory: URL) async throws {
+        guard let requirement = requirementText(),
+              UpdateArchiveVerifier.isSignatureValid(appURL: update.appURL, requirementText: requirement),
+              UpdateArchiveVerifier.bundleVersion(of: update.appURL) == update.version
+        else { throw UpdateInstallFailure.installFailed }
         try Self.swap(update.appURL, bundleURL)
+        guard UpdateArchiveVerifier.isSignatureValid(appURL: bundleURL, requirementText: requirement) else {
+            try? Self.swap(update.appURL, bundleURL)
+            throw UpdateInstallFailure.installFailed
+        }
         let arguments = RelaunchHelper.Arguments(
             processIdentifier: processIdentifier, appURL: bundleURL, workDirectory: workDirectory, openTool: openTool
         )

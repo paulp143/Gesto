@@ -16,16 +16,24 @@ struct AppBundleInstallerTests {
         return folder
     }
 
-    /// `<directory>/<name>` as a directory with a marker file, so a test can tell which app it holds.
+    /// The requirement the fixtures satisfy; the installer checks it again right before the swap.
+    private let requirement = #"identifier "com.gesto.test""#
+
+    /// An app at `url` (`<name>.app`) with a marker file, so a test can tell which app it holds. It is signed ad hoc
+    /// after the marker is written, because the installer checks the signature before it swaps.
     @discardableResult
-    private func makeApp(at url: URL, marker: String) throws -> URL {
-        try FileManager.default.createDirectory(at: url.appendingPathComponent("Contents"), withIntermediateDirectories: true)
-        try marker.write(to: url.appendingPathComponent("Contents/marker.txt"), atomically: true, encoding: .utf8)
-        return url
+    private func makeApp(at url: URL, marker: String, version: String = "1.2.3") throws -> URL {
+        let name = url.deletingPathExtension().lastPathComponent
+        let app = try SignedAppFixture.makeApp(in: url.deletingLastPathComponent(), name: name, version: version, signed: false)
+        let resources = app.appendingPathComponent("Contents/Resources")
+        try FileManager.default.createDirectory(at: resources, withIntermediateDirectories: true)
+        try marker.write(to: resources.appendingPathComponent("marker.txt"), atomically: true, encoding: .utf8)
+        try SignedAppFixture.run("/usr/bin/codesign", ["--force", "--sign", "-", "--options", "runtime", app.path])
+        return app
     }
 
     private func marker(of app: URL) -> String? {
-        try? String(contentsOf: app.appendingPathComponent("Contents/marker.txt"), encoding: .utf8)
+        try? String(contentsOf: app.appendingPathComponent("Contents/Resources/marker.txt"), encoding: .utf8)
     }
 
     /// Records what the installer asked the relaunch helper to do. Each launch makes a pipe and hands only its
@@ -92,9 +100,10 @@ struct AppBundleInstallerTests {
         }
     }
 
-    private func makeInstaller(bundle: URL, requirement: String? = "identifier \"com.gesto.app\"", helper: FakeHelper = FakeHelper()) -> AppBundleInstaller {
-        AppBundleInstaller(
-            bundleURL: bundle, processIdentifier: 4242, requirementText: { requirement },
+    private func makeInstaller(bundle: URL, requirement: String?? = .none, helper: FakeHelper = FakeHelper()) -> AppBundleInstaller {
+        let text = requirement ?? self.requirement
+        return AppBundleInstaller(
+            bundleURL: bundle, processIdentifier: 4242, requirementText: { text },
             openTool: URL(fileURLWithPath: "/usr/bin/open"), launchHelper: { try helper.launch($0) }
         )
     }
@@ -104,7 +113,7 @@ struct AppBundleInstallerTests {
         let folder = try makeFolder()
         defer { try? FileManager.default.removeItem(at: folder) }
         let bundle = try makeApp(at: folder.appendingPathComponent("Gesto.app"), marker: "A")
-        #expect(makeInstaller(bundle: bundle, requirement: nil).blocker() == .notReleaseSigned)
+        #expect(makeInstaller(bundle: bundle, requirement: .some(nil)).blocker() == .notReleaseSigned)
     }
 
     @Test("a signed app in a folder the user can write to can replace itself")
@@ -313,5 +322,58 @@ struct AppBundleInstallerTests {
         }
         #expect(marker(of: bundle) == "A")
         #expect(helper.calls.isEmpty, "no helper is started when nothing was swapped")
+    }
+
+    // MARK: checked again right before the swap
+
+    @Test("an update changed after its verification is not swapped in")
+    func updateChangedAfterVerification() async throws {
+        let folder = try makeFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let helper = FakeHelper()
+        let (installer, bundle, work, update) = try prepare(in: folder, helper: helper)
+        defer { installer.discard(workDirectory: work) }
+        // Something running as the same user changes the verified app while the dialog is open.
+        try SignedAppFixture.tamperWithExecutable(of: update.appURL)
+
+        await #expect(throws: UpdateInstallFailure.installFailed) {
+            try await installer.install(update, workDirectory: work)
+        }
+        #expect(marker(of: bundle) == "A", "the installed app is untouched")
+        #expect(helper.calls.isEmpty)
+    }
+
+    @Test("an update whose version is not the verified one is not swapped in")
+    func versionChangedAfterVerification() async throws {
+        let folder = try makeFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let helper = FakeHelper()
+        let (installer, bundle, work, update) = try prepare(in: folder, helper: helper)
+        defer { installer.discard(workDirectory: work) }
+        let other = VerifiedUpdate(appURL: update.appURL, version: ReleaseVersion(major: 1, minor: 2, patch: 4)!)
+
+        await #expect(throws: UpdateInstallFailure.installFailed) {
+            try await installer.install(other, workDirectory: work)
+        }
+        #expect(marker(of: bundle) == "A")
+        #expect(helper.calls.isEmpty)
+    }
+
+    @Test("without the running app's requirement nothing is swapped in")
+    func noRequirementAtInstall() async throws {
+        let folder = try makeFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let helper = FakeHelper()
+        let bundle = try makeApp(at: folder.appendingPathComponent("Gesto.app"), marker: "A")
+        let installer = makeInstaller(bundle: bundle, requirement: .some(nil), helper: helper)
+        let work = try installer.makeWorkDirectory()
+        defer { installer.discard(workDirectory: work) }
+        let newApp = try makeApp(at: work.appendingPathComponent("extracted").appendingPathComponent("Gesto.app"), marker: "B")
+
+        await #expect(throws: UpdateInstallFailure.installFailed) {
+            try await installer.install(VerifiedUpdate(appURL: newApp, version: version), workDirectory: work)
+        }
+        #expect(marker(of: bundle) == "A")
+        #expect(helper.calls.isEmpty)
     }
 }
