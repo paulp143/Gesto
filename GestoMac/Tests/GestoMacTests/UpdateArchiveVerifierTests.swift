@@ -241,4 +241,74 @@ struct UpdateArchiveVerifierTests {
         #expect(UpdateArchiveVerifier.bundleVersion(of: app) == nil)
         #expect(UpdateArchiveVerifier.bundleVersion(of: base.appendingPathComponent("Missing.app")) == nil)
     }
+
+    // MARK: zip slip
+    // The archive is unpacked before its signature is checked. An entry that writes outside the work directory
+    // would act without any signature, so unpacking must keep every entry inside. `ditto` does that today; these
+    // tests fail if it ever stops doing so or another tool takes its place.
+
+    /// A work directory and, next to it, a folder that no entry may reach.
+    private func makeSlipSetting() throws -> (base: URL, work: URL, outside: URL) {
+        let (base, work) = try makeBase()
+        let outside = base.appendingPathComponent("outside")
+        try FileManager.default.createDirectory(at: outside, withIntermediateDirectories: true)
+        return (base, work, outside)
+    }
+
+    private func nothingArrived(in outside: URL) -> Bool {
+        ((try? FileManager.default.contentsOfDirectory(atPath: outside.path)) ?? ["unreadable"]).isEmpty
+    }
+
+    @Test("an entry with .. in its path stays inside and the archive is refused")
+    func dotDotEntry() async throws {
+        let (base, work, outside) = try makeSlipSetting()
+        defer { try? FileManager.default.removeItem(at: base) }
+        let archive = base.appendingPathComponent("dotdot.zip")
+        // From work/extracted, "../../outside" would be base/outside.
+        try SignedAppFixture.writeRawZip([
+            .init(path: "Gesto.app/Contents/Info.plist", data: Data("x".utf8)),
+            .init(path: "../../outside/escape.txt", data: Data("pwned".utf8)),
+        ], to: archive)
+        #expect(failure(of: await verify(archive, in: work, requirement: requirement)) == .invalidArchive)
+        #expect(nothingArrived(in: outside))
+    }
+
+    @Test("an entry with an absolute path stays inside and the archive is refused")
+    func absoluteEntry() async throws {
+        let (base, work, outside) = try makeSlipSetting()
+        defer { try? FileManager.default.removeItem(at: base) }
+        let archive = base.appendingPathComponent("absolute.zip")
+        try SignedAppFixture.writeRawZip([
+            .init(path: "Gesto.app/Contents/Info.plist", data: Data("x".utf8)),
+            .init(path: outside.appendingPathComponent("escape.txt").path, data: Data("pwned".utf8)),
+        ], to: archive)
+        #expect(failure(of: await verify(archive, in: work, requirement: requirement)) == .invalidArchive)
+        #expect(nothingArrived(in: outside))
+    }
+
+    @Test("a file behind a symbolic link that points outside is not written there and the archive is refused")
+    func entryThroughSymbolicLink() async throws {
+        let (base, work, outside) = try makeSlipSetting()
+        defer { try? FileManager.default.removeItem(at: base) }
+        let archive = base.appendingPathComponent("link.zip")
+        try SignedAppFixture.writeRawZip([
+            .init(path: "Gesto.app/Contents/link", data: Data(outside.path.utf8), isSymbolicLink: true),
+            .init(path: "Gesto.app/Contents/link/escape.txt", data: Data("pwned".utf8)),
+        ], to: archive)
+        #expect(failure(of: await verify(archive, in: work, requirement: requirement)) == .invalidArchive)
+        #expect(nothingArrived(in: outside))
+    }
+
+    @Test("the hand-made archives are real zip files")
+    func rawZipIsReadable() async throws {
+        // Guards the tests above: a broken writer would also end in invalidArchive, for the wrong reason.
+        let (base, work) = try makeBase()
+        defer { try? FileManager.default.removeItem(at: base) }
+        let archive = base.appendingPathComponent("plain.zip")
+        try SignedAppFixture.writeRawZip([.init(path: "Gesto.app/Contents/marker.txt", data: Data("hello".utf8))], to: archive)
+        let target = work.appendingPathComponent("plain")
+        try SignedAppFixture.run("/usr/bin/ditto", ["-x", "-k", archive.path, target.path])
+        let marker = try String(contentsOf: target.appendingPathComponent("Gesto.app/Contents/marker.txt"), encoding: .utf8)
+        #expect(marker == "hello")
+    }
 }

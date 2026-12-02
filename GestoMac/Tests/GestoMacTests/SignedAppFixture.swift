@@ -79,4 +79,61 @@ enum SignedAppFixture {
             throw ToolFailure(description: "\(tool) \(arguments.joined(separator: " ")) failed: \(text)")
         }
     }
+
+    /// One entry of a hand-made zip archive.
+    struct RawZipEntry {
+        let path: String
+        let data: Data
+        var isSymbolicLink = false
+    }
+
+    /// Writes a zip archive byte by byte (stored, no compression), so a test can put in entries that no packing
+    /// tool would make: paths with "..", absolute paths, symbolic links with files behind them.
+    static func writeRawZip(_ entries: [RawZipEntry], to archive: URL) throws {
+        var body = Data()
+        var directory = Data()
+        func append16(_ value: Int, to data: inout Data) { data.append(contentsOf: [UInt8(value & 0xFF), UInt8((value >> 8) & 0xFF)]) }
+        func append32(_ value: UInt32, to data: inout Data) {
+            data.append(contentsOf: [UInt8(value & 0xFF), UInt8((value >> 8) & 0xFF), UInt8((value >> 16) & 0xFF), UInt8(value >> 24)])
+        }
+        for entry in entries {
+            let name = Data(entry.path.utf8)
+            let crc = crc32(entry.data)
+            let offset = UInt32(body.count)
+            append32(0x0403_4B50, to: &body)
+            append16(20, to: &body); append16(0, to: &body); append16(0, to: &body)
+            append16(0, to: &body); append16(0x21, to: &body)
+            append32(crc, to: &body); append32(UInt32(entry.data.count), to: &body); append32(UInt32(entry.data.count), to: &body)
+            append16(name.count, to: &body); append16(0, to: &body)
+            body.append(name); body.append(entry.data)
+
+            let mode: UInt32 = entry.isSymbolicLink ? 0o120777 : 0o100644
+            append32(0x0201_4B50, to: &directory)
+            append16((3 << 8) | 20, to: &directory); append16(20, to: &directory)
+            append16(0, to: &directory); append16(0, to: &directory); append16(0, to: &directory); append16(0x21, to: &directory)
+            append32(crc, to: &directory); append32(UInt32(entry.data.count), to: &directory); append32(UInt32(entry.data.count), to: &directory)
+            append16(name.count, to: &directory); append16(0, to: &directory); append16(0, to: &directory)
+            append16(0, to: &directory); append16(0, to: &directory)
+            append32(mode << 16, to: &directory)
+            append32(offset, to: &directory)
+            directory.append(name)
+        }
+        var end = Data()
+        append32(0x0605_4B50, to: &end)
+        append16(0, to: &end); append16(0, to: &end)
+        append16(entries.count, to: &end); append16(entries.count, to: &end)
+        append32(UInt32(directory.count), to: &end); append32(UInt32(body.count), to: &end)
+        append16(0, to: &end)
+        try (body + directory + end).write(to: archive)
+    }
+
+    /// CRC-32 as zip uses it (polynomial 0xEDB88320).
+    private static func crc32(_ data: Data) -> UInt32 {
+        var crc: UInt32 = 0xFFFF_FFFF
+        for byte in data {
+            crc ^= UInt32(byte)
+            for _ in 0..<8 { crc = (crc & 1) != 0 ? (crc >> 1) ^ 0xEDB8_8320 : crc >> 1 }
+        }
+        return ~crc
+    }
 }
