@@ -60,14 +60,20 @@ struct RelaunchHelperTests {
         )
     }
 
+    /// A work directory of the kind Gesto really uses (`.itemReplacementDirectory`, below `TemporaryItems`): the
+    /// script refuses to delete anything else. The caller removes it.
+    private func makeWorkDirectory(near folder: URL) throws -> URL {
+        try FileManager.default.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: folder, create: true)
+    }
+
     // MARK: waiting for Gesto to quit
 
     @Test("the helper waits for the end of Gesto's stdin, then cleans up and opens the app")
     func waitsForTheEndOfStdin() async throws {
         let folder = try makeFolder()
         defer { try? FileManager.default.removeItem(at: folder) }
-        let work = folder.appendingPathComponent("work")
-        try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
+        let work = try makeWorkDirectory(near: folder)
+        defer { try? FileManager.default.removeItem(at: work) }
         try Data("old app".utf8).write(to: work.appendingPathComponent("Gesto.app"))
         let opener = try makeOpener(in: folder)
         let args = arguments(pid: try endedProcessIdentifier(), folder: folder, work: work, opener: opener)
@@ -90,8 +96,8 @@ struct RelaunchHelperTests {
     func waitsForTheProcessToEnd() async throws {
         let folder = try makeFolder()
         defer { try? FileManager.default.removeItem(at: folder) }
-        let work = folder.appendingPathComponent("work")
-        try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
+        let work = try makeWorkDirectory(near: folder)
+        defer { try? FileManager.default.removeItem(at: work) }
         let opener = try makeOpener(in: folder)
         let sleeper = Process()
         sleeper.executableURL = URL(fileURLWithPath: "/bin/sleep")
@@ -116,15 +122,23 @@ struct RelaunchHelperTests {
     func refusesBadArguments() throws {
         let folder = try makeFolder()
         defer { try? FileManager.default.removeItem(at: folder) }
-        let keep = folder.appendingPathComponent("keep")
-        try FileManager.default.createDirectory(at: keep, withIntermediateDirectories: true)
+        // A real work directory, so that each case below is refused for its own reason only.
+        let keep = try makeWorkDirectory(near: folder)
+        defer { try? FileManager.default.removeItem(at: keep) }
+        let plain = folder.appendingPathComponent("plain")
+        try FileManager.default.createDirectory(at: plain, withIntermediateDirectories: true)
         let opener = try makeOpener(in: folder)
         let pid = String(try endedProcessIdentifier())
         let app = folder.appendingPathComponent("Gesto.app").path
+        let appInWork = keep.appendingPathComponent("Gesto.app").path
 
         let cases: [(pid: String, app: String, work: String, why: String)] = [
             (pid, app, "", "empty work directory"),
             (pid, app, "keep", "relative work directory"),
+            (pid, app, plain.path, "work directory that FileManager did not make"),
+            (pid, app, folder.path, "the folder that holds the app"),
+            (pid, appInWork, keep.path, "work directory that holds the app"),
+            (pid, keep.path + ".app", keep.path + ".app", "work directory that is the app"),
             (pid, folder.appendingPathComponent("Gesto").path, keep.path, "app path without .app"),
             (pid, "Gesto.app", keep.path, "relative app path"),
             (pid, "-Gesto.app", keep.path, "app path that looks like an option"),
@@ -141,6 +155,8 @@ struct RelaunchHelperTests {
             #expect(status == 2, "exit status for \(case_.why)")
         }
         #expect(FileManager.default.fileExists(atPath: keep.path))
+        #expect(FileManager.default.fileExists(atPath: plain.path))
+        #expect(FileManager.default.fileExists(atPath: folder.path))
         #expect(!FileManager.default.fileExists(atPath: folder.appendingPathComponent("opened").path))
     }
 
@@ -148,8 +164,8 @@ struct RelaunchHelperTests {
     func processThatDoesNotEnd() throws {
         let folder = try makeFolder()
         defer { try? FileManager.default.removeItem(at: folder) }
-        let work = folder.appendingPathComponent("work")
-        try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
+        let work = try makeWorkDirectory(near: folder)
+        defer { try? FileManager.default.removeItem(at: work) }
         let opener = try makeOpener(in: folder)
         let sleeper = Process()
         sleeper.executableURL = URL(fileURLWithPath: "/bin/sleep")
@@ -174,7 +190,9 @@ struct RelaunchHelperTests {
     func pathsAreNotInterpreted() async throws {
         let folder = try makeFolder()
         defer { try? FileManager.default.removeItem(at: folder) }
-        let work = folder.appendingPathComponent("work dir $(touch pwned) `touch pwned2` ;touch pwned3")
+        let replacement = try makeWorkDirectory(near: folder)
+        defer { try? FileManager.default.removeItem(at: replacement) }
+        let work = replacement.appendingPathComponent("work dir $(touch pwned) `touch pwned2` ;touch pwned3")
         try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
         let opener = try makeOpener(in: folder)
         let appURL = folder.appendingPathComponent("Gesto $(touch pwned4) app.app")

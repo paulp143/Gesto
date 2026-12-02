@@ -28,12 +28,17 @@ enum RelaunchHelper {
     /// missing). Exit status: 2 for an argument that must not be acted on, 1 if Gesto is still running when the
     /// wait is over. The checks come first, so a bad argument fails before anything waits.
     ///
+    /// `rm -rf` is the dangerous line, so the work directory must have the shape `FileManager` gives an
+    /// `.itemReplacementDirectory` (below a `TemporaryItems` folder), and must not be the app or a folder that holds
+    /// it. Anything else is refused, whatever a later change in the Swift code passes in.
+    ///
     /// The loop after the end of file is only a guard for an end of file that comes before the process is gone;
     /// normally it runs zero times.
     static let script = """
     case "$1" in ""|*[!0-9]*) exit 2 ;; esac
     case "$2" in /*.app) ;; *) exit 2 ;; esac
-    case "$3" in /?*) ;; *) exit 2 ;; esac
+    case "$3" in /*/TemporaryItems/?*) ;; *) exit 2 ;; esac
+    case "$2" in "$3"|"$3"/*) exit 2 ;; esac
     limit="${5:-100}"
     case "$limit" in ""|*[!0-9]*) exit 2 ;; esac
     cat >/dev/null
