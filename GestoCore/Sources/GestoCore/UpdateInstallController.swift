@@ -49,11 +49,15 @@ public final class UpdateInstallController {
     /// Downloads and verifies the archive of `release`, then waits in `.awaitingConfirmation`. No-op unless
     /// `isEnabled()`, the release has an archive, nothing is busy, there is no blocker, the running version
     /// is known and the caller is not cancelled. Returns when the run has ended (or was cancelled).
-    public func prepare(_ release: ReleaseInfo) async {
+    ///
+    /// Returns true only if *this* run reached `.awaitingConfirmation` and is still the current one. A caller must
+    /// not read `state` instead: a cancelled run can end while a newer run is already waiting for confirmation.
+    @discardableResult
+    public func prepare(_ release: ReleaseInfo) async -> Bool {
         guard isEnabled(), !Task.isCancelled, !state.isBusy,
               let asset = release.installArchive, installer.blocker() == nil,
               let currentVersion
-        else { return }
+        else { return false }
         generation += 1
         let current = generation
         let directory: URL
@@ -61,13 +65,13 @@ public final class UpdateInstallController {
             directory = try installer.makeWorkDirectory()
         } catch {
             setState(.failed(.installFailed))
-            return
+            return false
         }
         workDirectory = directory
         verified = nil
         setState(.downloading(UpdateDownloadProgress(receivedBytes: 0, totalBytes: asset.size)))
         // A state callback may have cancelled meanwhile: then there is nothing to run.
-        guard current == generation else { return }
+        guard current == generation else { return false }
         let archive = directory.appendingPathComponent(ReleaseFeed.installArchiveName(for: release.version))
         let work = Task {
             await self.run(
@@ -81,6 +85,8 @@ public final class UpdateInstallController {
         } onCancel: {
             work.cancel()
         }
+        guard current == generation, case .awaitingConfirmation = state else { return false }
+        return true
     }
 
     /// The user confirmed: replaces the app and quits. Only in `.awaitingConfirmation`. If the install fails the

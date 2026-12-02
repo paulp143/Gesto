@@ -330,7 +330,7 @@ struct UpdateInstallControllerTests {
         let rig = makeRig()
         defer { rig.installer.cleanup() }
         let info = release()
-        let task = Task { await rig.controller.prepare(info) }
+        let task = Task { _ = await rig.controller.prepare(info) }
         task.cancel()
         await task.value
         #expect(rig.controller.state == .idle)
@@ -344,7 +344,7 @@ struct UpdateInstallControllerTests {
         let rig = makeRig(downloader: downloader)
         defer { rig.installer.cleanup() }
         let info = release()
-        let task = Task { await rig.controller.prepare(info) }
+        let task = Task { _ = await rig.controller.prepare(info) }
         await waitFor("the download to start") { await downloader.assets.count == 1 }
         await rig.controller.prepare(info)
         #expect(await downloader.assets.count == 1)
@@ -420,7 +420,7 @@ struct UpdateInstallControllerTests {
         let rig = makeRig(downloader: downloader)
         defer { rig.installer.cleanup() }
         let info = release()
-        let task = Task { await rig.controller.prepare(info) }
+        let task = Task { _ = await rig.controller.prepare(info) }
         await waitFor("the download to start") { await downloader.assets.count == 1 }
         task.cancel()
         await task.value
@@ -467,7 +467,7 @@ struct UpdateInstallControllerTests {
         let rig = makeRig(verifier: verifier)
         defer { rig.installer.cleanup() }
         let info = release()
-        let task = Task { await rig.controller.prepare(info) }
+        let task = Task { _ = await rig.controller.prepare(info) }
         await waitFor("the verification to start") { await verifier.calls.count == 1 }
         task.cancel()
         await verifier.finish(call: 1)
@@ -495,7 +495,7 @@ struct UpdateInstallControllerTests {
         let rig = makeRig(downloader: downloader)
         defer { rig.installer.cleanup() }
         let info = release()
-        let task = Task { await rig.controller.prepare(info) }
+        let task = Task { _ = await rig.controller.prepare(info) }
         await waitFor("the download to start") { await downloader.assets.count == 1 }
         #expect(isDownloading(rig.controller.state, bytes: 0))
         rig.controller.cancel()
@@ -512,7 +512,7 @@ struct UpdateInstallControllerTests {
         let rig = makeRig(verifier: verifier)
         defer { rig.installer.cleanup() }
         let info = release()
-        let task = Task { await rig.controller.prepare(info) }
+        let task = Task { _ = await rig.controller.prepare(info) }
         await waitFor("the verification to start") { await verifier.calls.count == 1 }
         #expect(rig.controller.state == .verifying)
         rig.controller.cancel()
@@ -540,7 +540,7 @@ struct UpdateInstallControllerTests {
         let rig = makeRig(downloader: downloader)
         defer { rig.installer.cleanup() }
         let info = release()
-        let task = Task { await rig.controller.prepare(info) }
+        let task = Task { _ = await rig.controller.prepare(info) }
         await waitFor("the download to start") { await downloader.assets.count == 1 }
         rig.controller.cancel()
         #expect(rig.controller.state == .idle)
@@ -559,7 +559,7 @@ struct UpdateInstallControllerTests {
         let rig = makeRig(downloader: downloader)
         defer { rig.installer.cleanup() }
         let info = release()
-        let task = Task { await rig.controller.prepare(info) }
+        let task = Task { _ = await rig.controller.prepare(info) }
         await waitFor("the download to start") { await downloader.assets.count == 1 }
         rig.controller.settingDidChange(isEnabled: true)
         #expect(isDownloading(rig.controller.state, bytes: 0))
@@ -590,7 +590,7 @@ struct UpdateInstallControllerTests {
         let rig = makeRig(downloader: downloader)
         defer { rig.installer.cleanup() }
         let info = release()
-        let first = Task { await rig.controller.prepare(info) }
+        let first = Task { _ = await rig.controller.prepare(info) }
         await waitFor("the download to start") { await downloader.assets.count == 1 }
 
         await downloader.report(call: 1, bytes: 1000)
@@ -604,7 +604,7 @@ struct UpdateInstallControllerTests {
         // A new download starts from 0; the old download's late report must not touch it.
         rig.controller.cancel()
         await first.value
-        let second = Task { await rig.controller.prepare(info) }
+        let second = Task { _ = await rig.controller.prepare(info) }
         await waitFor("the second download to start") { await downloader.assets.count == 2 }
         await downloader.report(call: 1, bytes: 2_400_000)
         await settle()
@@ -713,10 +713,10 @@ struct UpdateInstallControllerTests {
         defer { rig.installer.cleanup() }
         let info = release()
 
-        let runOne = Task { await rig.controller.prepare(info) }
+        let runOne = Task { _ = await rig.controller.prepare(info) }
         await waitFor("the first download to start") { await downloader.assets.count == 1 }
         rig.controller.cancel()
-        let runTwo = Task { await rig.controller.prepare(info) }
+        let runTwo = Task { _ = await rig.controller.prepare(info) }
         await waitFor("the second download to start") { await downloader.assets.count == 2 }
 
         // The first download ignored the cancel and ends now, while the second one runs.
@@ -739,7 +739,7 @@ struct UpdateInstallControllerTests {
         let rig = makeRig(downloader: downloader)
         defer { rig.installer.cleanup() }
         let info = release()
-        let task = Task { await rig.controller.prepare(info) }
+        let task = Task { _ = await rig.controller.prepare(info) }
         await waitFor("the download to start") { await downloader.assets.count == 1 }
         task.cancel()
         await downloader.finish(call: 1)
@@ -749,6 +749,43 @@ struct UpdateInstallControllerTests {
         #expect(rig.installer.workDirectories().isEmpty)
         await rig.controller.confirm()
         #expect(await rig.installer.installCalls.isEmpty)
+    }
+
+    @Test("prepare reports true only when its own run waits for confirmation")
+    func prepareReportsItsOwnResult() async {
+        let ok = makeRig()
+        defer { ok.installer.cleanup() }
+        #expect(await ok.controller.prepare(release()))
+
+        let failing = makeRig(downloader: FakeUpdateDownloader(failures: [OtherError()]))
+        defer { failing.installer.cleanup() }
+        #expect(await failing.controller.prepare(release()) == false)
+
+        let disabled = makeRig(enabled: false)
+        defer { disabled.installer.cleanup() }
+        #expect(await disabled.controller.prepare(release()) == false)
+    }
+
+    @Test("a run that was cancelled reports false even when a newer run waits for confirmation")
+    func cancelledRunDoesNotReportTheNewerRun() async {
+        // The first verification ignores the cancel and ends only after the second run is waiting.
+        let verifier = FakeUpdateVerifier(suspends: true, ignoresCancellation: true)
+        let rig = makeRig(verifier: verifier)
+        defer { rig.installer.cleanup() }
+        let info = release()
+
+        let runOne = Task { () -> Bool in await rig.controller.prepare(info) }
+        await waitFor("the first verification to start") { await verifier.calls.count == 1 }
+        rig.controller.cancel()
+        let runTwo = Task { () -> Bool in await rig.controller.prepare(info) }
+        await waitFor("the second verification to start") { await verifier.calls.count == 2 }
+        await verifier.finish(call: 2)
+        #expect(await runTwo.value)
+        #expect(rig.controller.state == .awaitingConfirmation(newer))
+
+        await verifier.finish(call: 1)
+        #expect(await runOne.value == false, "the first caller must not ask for confirmation")
+        #expect(rig.controller.state == .awaitingConfirmation(newer))
     }
 
     // MARK: pure helpers

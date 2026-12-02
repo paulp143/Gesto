@@ -122,8 +122,8 @@ final class UpdateInstallModel {
             openURL(release.pageURL)
             return
         }
-        await controller.prepare(release)
-        guard case .awaitingConfirmation(let version) = controller.state else { return }
+        // Only the result of this run counts: another run may have started meanwhile and be waiting itself.
+        guard await controller.prepare(release), case .awaitingConfirmation(let version) = controller.state else { return }
         if confirmRestart(version) {
             await controller.confirm()
         } else {
