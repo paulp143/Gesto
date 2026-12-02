@@ -175,4 +175,49 @@ struct GitHubReleaseAssetDownloaderTests {
         #expect(try redirect(delegate, from: "https://release-assets.githubusercontent.com/x",
                              to: "https://objects.githubusercontent.com/y") == nil)
     }
+
+    // MARK: the final answer
+
+    /// Calls the delegate with a 200 answer from `url` and returns what it decided.
+    private func answer(
+        _ delegate: AssetDownloadDelegate, from url: String, headers: [String: String]
+    ) throws -> URLSession.ResponseDisposition? {
+        let session = URLSession(configuration: .ephemeral)
+        defer { session.invalidateAndCancel() }
+        let responseURL = try #require(URL(string: url))
+        let task = session.dataTask(with: responseURL)
+        let response = try #require(HTTPURLResponse(url: responseURL, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: headers))
+        let decision = OSAllocatedUnfairLock<URLSession.ResponseDisposition?>(initialState: nil)
+        delegate.urlSession(session, dataTask: task, didReceive: response) { disposition in
+            decision.withLock { $0 = disposition }
+        }
+        return decision.withLock { $0 }
+    }
+
+    @Test("a 200 from a host that is neither the API nor GitHub's storage is refused before anything is written")
+    func finalAnswerFromForeignHost() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("gesto-asset-tests-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let destination = folder.appendingPathComponent("a.zip")
+        let delegate = AssetDownloadDelegate(destination: destination, expectedSize: 10, limit: 10) { _ in }
+        #expect(try answer(delegate, from: "https://evil.example/x", headers: ["Content-Length": "10"]) == .cancel)
+        #expect(!FileManager.default.fileExists(atPath: destination.path))
+    }
+
+    @Test("a 200 straight from the API or without Content-Length is accepted")
+    func finalAnswerAccepted() throws {
+        for (url, headers) in [
+            ("https://api.github.com/repos/paulp143/Gesto/releases/assets/13", ["Content-Length": "10"]),
+            ("https://release-assets.githubusercontent.com/x", [String: String]()),
+        ] {
+            let folder = FileManager.default.temporaryDirectory.appendingPathComponent("gesto-asset-tests-\(UUID().uuidString)")
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: folder) }
+            let destination = folder.appendingPathComponent("a.zip")
+            let delegate = AssetDownloadDelegate(destination: destination, expectedSize: 10, limit: 10) { _ in }
+            #expect(try answer(delegate, from: url, headers: headers) == .allow, "\(url)")
+            #expect(FileManager.default.fileExists(atPath: destination.path))
+        }
+    }
 }

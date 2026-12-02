@@ -311,4 +311,68 @@ struct UpdateArchiveVerifierTests {
         let marker = try String(contentsOf: target.appendingPathComponent("Gesto.app/Contents/marker.txt"), encoding: .utf8)
         #expect(marker == "hello")
     }
+
+    // MARK: layout of the top level
+
+    @Test("a Gesto.app that is a symbolic link is refused, wherever it points")
+    func topLevelSymbolicLink() async throws {
+        let (base, work, outside) = try makeSlipSetting()
+        defer { try? FileManager.default.removeItem(at: base) }
+        // A real app outside the work directory that the link points to.
+        let elsewhere = try SignedAppFixture.makeApp(in: outside)
+        let archive = base.appendingPathComponent("toplink.zip")
+        try SignedAppFixture.writeRawZip([
+            .init(path: "Gesto.app", data: Data(elsewhere.path.utf8), isSymbolicLink: true),
+        ], to: archive)
+        #expect(failure(of: await verify(archive, in: work, requirement: requirement)) == .invalidArchive)
+        #expect((try? FileManager.default.contentsOfDirectory(atPath: outside.path)) == ["Gesto.app"], "nothing else arrived")
+    }
+
+    @Test("a Gesto.app that is a plain file is refused")
+    func topLevelFile() async throws {
+        let (base, work) = try makeBase()
+        defer { try? FileManager.default.removeItem(at: base) }
+        let archive = base.appendingPathComponent("file.zip")
+        try SignedAppFixture.writeRawZip([.init(path: "Gesto.app", data: Data("not a folder".utf8))], to: archive)
+        #expect(failure(of: await verify(archive, in: work, requirement: requirement)) == .invalidArchive)
+    }
+
+    @Test("an empty archive is refused")
+    func emptyArchive() async throws {
+        let (base, work) = try makeBase()
+        defer { try? FileManager.default.removeItem(at: base) }
+        let archive = base.appendingPathComponent("empty.zip")
+        try SignedAppFixture.writeRawZip([], to: archive)
+        #expect(failure(of: await verify(archive, in: work, requirement: requirement)) == .invalidArchive)
+    }
+
+    // MARK: cancellation
+
+    @Test("cancelling while the archive is unpacked stops the tool and throws CancellationError")
+    func cancelWhileUnpacking() async throws {
+        let (base, work) = try makeBase()
+        defer { try? FileManager.default.removeItem(at: base) }
+        // Stands in for a ditto that takes long; `exec` so that stopping the process stops the sleep too.
+        let slowTool = base.appendingPathComponent("slow-ditto")
+        try "#!/bin/sh\nexec /bin/sleep 30\n".write(to: slowTool, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: slowTool.path)
+        let verifier = UpdateArchiveVerifier(requirementText: { requirement }, ditto: slowTool)
+        let archive = base.appendingPathComponent("any.zip")
+        try Data("x".utf8).write(to: archive)
+        let expected = version("1.2.3")
+        let current = version("1.2.2")
+        let task = Task {
+            try await verifier.verify(archive: archive, in: work, expectedVersion: expected, currentVersion: current)
+        }
+        try await Task.sleep(for: .milliseconds(200))
+        let started = ContinuousClock.now
+        task.cancel()
+        let result = await task.result
+        #expect(ContinuousClock.now - started < .seconds(5))
+        if case .failure(let error) = result {
+            #expect(error is CancellationError, "a cancel is not reported as a broken archive")
+        } else {
+            Issue.record("a cancelled verification must not succeed")
+        }
+    }
 }
