@@ -1,3 +1,4 @@
+import GestoCore
 import SwiftUI
 
 /// Menu-bar icon: `hand.draw` while running, `pause.circle` while paused, `hand.raised.slash`
@@ -54,7 +55,7 @@ struct StatusMenuContent: View {
         Button(BlockedSettingsModel.statusMenuItemTitle, action: disableCurrentSite)
         if let release = updateCheck.availableUpdate {
             Divider()
-            Button(UpdateCheckModel.menuTitle(for: release)) { updateCheck.openReleasePage() }
+            updateEntries(for: release)
         }
         if model.status == .permissionMissing {
             Divider()
@@ -75,6 +76,30 @@ struct StatusMenuContent: View {
             .keyboardShortcut(",")
         Button("Beenden") { NSApplication.shared.terminate(nil) }
             .keyboardShortcut("q")
+    }
+
+    /// The entries for an update that was found (issues #133, #196): install it, or open the release page when
+    /// installing is not possible, plus the progress or the error of an install. A menu has no room for a status
+    /// line next to a button, so the failure is its own line above the entry. What is shown is decided by
+    /// `UpdateInstallModel.presentation(for:)`.
+    @ViewBuilder
+    private func updateEntries(for release: ReleaseInfo) -> some View {
+        let install = updateCheck.install
+        switch install.presentation(for: release) {
+        case .progress(_, _, let canCancel):
+            Text(UpdateInstallModel.menuProgressTitle(for: install.state) ?? "")
+            Button(UpdateInstallModel.menuCancelTitle) { install.cancel() }
+                .disabled(!canCancel)
+        case .offer(let canInstall, let failure):
+            if let failure {
+                Text(failure)
+            }
+            if canInstall {
+                Button(UpdateInstallModel.menuInstallTitle(for: release)) { Task { await install.install(release) } }
+            } else {
+                Button(UpdateCheckModel.menuTitle(for: release)) { updateCheck.openReleasePage() }
+            }
+        }
     }
 }
 

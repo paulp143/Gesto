@@ -3,6 +3,18 @@ import GestoCore
 import Observation
 import os
 
+/// What the update section of the settings and the status menu show for an update that was found (issue #196).
+/// One value for both places, so what is decided here is what both show, and a test can read it: SwiftUI's
+/// rendered texts cannot be read in a unit test.
+enum UpdateInstallPresentation: Equatable {
+    /// No install is running: the buttons, and the error of the last attempt if it failed.
+    /// `canInstall` is whether "Jetzt installieren" is offered; the release page is always offered.
+    case offer(canInstall: Bool, failure: String?)
+    /// An install is running: its status line, the value of the progress bar (nil: indeterminate) and whether
+    /// "Abbrechen" does anything.
+    case progress(text: String, fraction: Double?, canCancel: Bool)
+}
+
 /// UI mirror of the update install (issue #196): the state for the settings pane and the status menu, the
 /// German texts, the confirmation dialog, and the fallback to the release page. All install logic lives in
 /// `UpdateInstallController`; nothing here runs unless the user clicks "Jetzt installieren".
@@ -75,6 +87,24 @@ final class UpdateInstallModel {
             cachedBlocker = CachedBlocker(blocker: controller.blocker())
         }
         return cachedBlocker?.blocker == nil
+    }
+
+    /// What the views show for `release`.
+    func presentation(for release: ReleaseInfo) -> UpdateInstallPresentation {
+        Self.presentation(for: state, canInstall: canInstall(release))
+    }
+
+    /// The decision behind `presentation(for:)`, from the state alone.
+    static func presentation(for state: UpdateInstallState, canInstall: Bool) -> UpdateInstallPresentation {
+        guard state.isBusy else {
+            return .offer(canInstall: canInstall, failure: menuFailureTitle(for: state))
+        }
+        return .progress(
+            text: statusText(for: state) ?? "",
+            fraction: progressFraction(for: state),
+            // The swap cannot be interrupted halfway.
+            canCancel: state != .installing
+        )
     }
 
     /// "Jetzt installieren". If this copy cannot replace itself, or the release has no archive, the release page

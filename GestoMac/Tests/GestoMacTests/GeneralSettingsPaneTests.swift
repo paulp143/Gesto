@@ -94,4 +94,71 @@ struct GeneralSettingsPaneTests {
         ))
         #expect(host.view.fittingSize.height > 0)
     }
+
+    // MARK: Install (issue #196)
+    // What the update section shows is decided by `UpdateInstallModel.presentation(for:)`, which
+    // `UpdateInstallModelTests` covers. SwiftUI's accessibility tree is empty without assistive technology, so a
+    // test cannot read the rendered texts; these tests only check that the pane lays out in each state.
+
+    private func makePane(responseBody: ReleaseFeedResponse, install: UpdateInstallModel) async -> GeneralSettingsPane {
+        let settings = SettingsModel(store: SettingsStore(storage: InMemorySettingsStorage()))
+        settings.checksForUpdates = true
+        let updateCheck = UpdateCheckModel(
+            controller: UpdateCheckController(
+                currentVersion: ReleaseVersion(major: 0, minor: 1, patch: 0),
+                transport: FakeReleaseFeedTransport(result: .success(responseBody)),
+                isEnabled: { settings.checksForUpdates }
+            ),
+            install: install,
+            openURL: { _ in }
+        )
+        await updateCheck.checkNow()
+        let dependencies = makeTestSettingsDependencies()
+        return GeneralSettingsPane(
+            settings: settings, launchAtLogin: dependencies.launchAtLogin, updateCheck: updateCheck, startTutorial: {}
+        )
+    }
+
+    private func laidOutHeight(_ pane: GeneralSettingsPane) -> CGFloat {
+        let host = NSHostingController(rootView: pane)
+        let window = NSWindow(contentViewController: host)
+        window.setContentSize(NSSize(width: 640, height: 900))
+        host.view.layoutSubtreeIfNeeded()
+        return host.view.fittingSize.height
+    }
+
+    private let installable = ReleaseInfo(
+        version: ReleaseVersion(major: 9, minor: 0, patch: 0)!,
+        pageURL: URL(string: "https://github.com/paulp143/Gesto/releases/tag/v9.0.0")!,
+        installArchive: ReleaseAsset(id: 13, size: 2_500_000)
+    )
+
+    @Test("lays out with an update that can be installed")
+    func laysOutWithInstallableUpdate() async {
+        let pane = await makePane(responseBody: releaseResponseWithArchive(tag: "v9.0.0"), install: makeTestInstallModel())
+        #expect(laidOutHeight(pane) > 0)
+    }
+
+    @Test("lays out while an install is downloading")
+    func laysOutWhileInstalling() async {
+        let rig = makeBusyInstallRig()
+        let pane = await makePane(responseBody: releaseResponseWithArchive(tag: "v9.0.0"), install: rig.model)
+        let release = installable
+        let task = Task { await rig.model.install(release) }
+        for _ in 0..<2000 where !rig.model.isBusy { await Task.yield() }
+        #expect(rig.model.isBusy)
+        #expect(laidOutHeight(pane) > 0)
+        rig.model.cancel()
+        await task.value
+        rig.installer.cleanup()
+    }
+
+    @Test("lays out after a failed install")
+    func laysOutAfterFailure() async {
+        let install = makeTestInstallModel(downloadFailure: .network)
+        let pane = await makePane(responseBody: releaseResponseWithArchive(tag: "v9.0.0"), install: install)
+        await install.install(installable)
+        #expect(install.state == .failed(.network))
+        #expect(laidOutHeight(pane) > 0)
+    }
 }

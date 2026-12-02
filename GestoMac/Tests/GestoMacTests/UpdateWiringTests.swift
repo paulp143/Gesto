@@ -64,4 +64,26 @@ struct UpdateWiringTests {
         #expect(count(of: "AppBundleInstaller(", in: text) == 1)
         #expect(count(of: "NSApplication.shared.terminate(nil)", in: text) == 1)
     }
+
+    @Test("the status menu installs, shows progress and failures, and falls back to the release page")
+    func statusMenuInstallWiring() throws {
+        let text = try source("StatusMenu.swift")
+        #expect(count(of: "install.install(release)", in: text) == 1)
+        #expect(count(of: "UpdateInstallModel.menuInstallTitle(", in: text) == 1)
+        #expect(count(of: "UpdateInstallModel.menuProgressTitle(", in: text) == 1)
+        // What the menu shows (including the failure line) comes from the one decision both views share.
+        #expect(count(of: "install.presentation(for: release)", in: text) == 1)
+        #expect(count(of: "UpdateInstallModel.menuCancelTitle", in: text) == 1)
+        #expect(count(of: "updateCheck.openReleasePage()", in: text) == 1)
+    }
+
+    @Test("the settings pane installs and keeps Jetzt prüfen off while an install is busy")
+    func settingsPaneInstallWiring() throws {
+        let text = try source("GeneralSettingsPane.swift")
+        #expect(count(of: "install.presentation(for: release)", in: text) == 1)
+        #expect(count(of: "UpdateInstallModel.installTitle", in: text) == 1)
+        #expect(count(of: "install.install(release)", in: text) == 1)
+        #expect(count(of: "installBusy:", in: text) == 1)
+        #expect(count(of: "UpdateCheckModel.openPageTitle", in: text) == 1)
+    }
 }

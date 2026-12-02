@@ -150,6 +150,62 @@ struct UpdateInstallModelTests {
         #expect(!rig.model.isBusy)
     }
 
+    // MARK: what the views show
+
+    @Test("an update that can be installed offers the install button and no error")
+    func presentationOffersInstalling() {
+        let rig = makeTestInstallRig()
+        #expect(rig.model.presentation(for: release()) == .offer(canInstall: true, failure: nil))
+    }
+
+    @Test("without an archive, or when blocked, only the release page is offered")
+    func presentationOffersOnlyThePage() {
+        #expect(makeTestInstallRig().model.presentation(for: release(archive: nil)) == .offer(canInstall: false, failure: nil))
+        #expect(makeTestInstallRig(blocker: .readOnlyVolume).model.presentation(for: release())
+            == .offer(canInstall: false, failure: nil))
+    }
+
+    @Test("a failed install is offered again, with its error")
+    func presentationShowsTheFailure() async {
+        let rig = makeTestInstallRig(downloadFailure: .network)
+        defer { rig.installer.cleanup() }
+        await rig.model.install(release())
+        #expect(rig.model.presentation(for: release())
+            == .offer(canInstall: true, failure: "Das Update konnte nicht geladen werden. Später erneut versuchen."))
+    }
+
+    @Test("a running download shows progress and can be cancelled")
+    func presentationShowsProgress() async {
+        let rig = makeBusyInstallRig()
+        defer { rig.installer.cleanup() }
+        let info = release()
+        let task = Task { await rig.model.install(info) }
+        for _ in 0..<2000 where !rig.model.isBusy { await Task.yield() }
+        #expect(rig.model.presentation(for: info)
+            == .progress(text: "Lädt das Update … 0 %", fraction: 0, canCancel: true))
+        rig.model.cancel()
+        await task.value
+        #expect(rig.model.presentation(for: info) == .offer(canInstall: true, failure: nil))
+    }
+
+    @Test("the progress of each busy state: text, bar and whether Abbrechen works")
+    func presentationOfEachBusyState() {
+        let version = newer
+        let table: [(UpdateInstallState, UpdateInstallPresentation)] = [
+            (.verifying, .progress(text: "Prüft das Update …", fraction: nil, canCancel: true)),
+            (.awaitingConfirmation(version), .progress(text: "Update geprüft, wartet auf Bestätigung.", fraction: nil, canCancel: true)),
+            // The swap cannot be interrupted halfway, so there is nothing to cancel.
+            (.installing, .progress(text: "Installiert das Update …", fraction: nil, canCancel: false)),
+        ]
+        for (state, expected) in table {
+            #expect(UpdateInstallModel.presentation(for: state, canInstall: true) == expected, "\(state)")
+        }
+        // The same function decides for a state that is not busy: offer, with the failure if there is one.
+        #expect(UpdateInstallModel.presentation(for: .idle, canInstall: false) == .offer(canInstall: false, failure: nil))
+        #expect(UpdateInstallModel.presentation(for: .failed(.installFailed), canInstall: true)
+            == .offer(canInstall: true, failure: "Gesto konnte nicht ersetzt werden. Die bisherige Version bleibt."))
+    }
+
     // MARK: texts
 
     @Test("every state has the planned status text")

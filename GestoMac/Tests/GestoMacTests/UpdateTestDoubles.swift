@@ -201,3 +201,64 @@ func makeTestInstallRig(
 func makeTestInstallModel(blocker: UpdateInstallBlocker? = nil, confirm: Bool = true, downloadFailure: UpdateInstallFailure? = nil) -> UpdateInstallModel {
     makeTestInstallRig(blocker: blocker, confirm: confirm, downloadFailure: downloadFailure).model
 }
+
+/// A download that never ends by itself: it waits until the test cancels it or calls `finish()`. For the views that
+/// show a running install.
+actor SuspendingUpdateDownloader: UpdateDownloader {
+    private(set) var started = 0
+    private var continuation: CheckedContinuation<Void, any Error>?
+
+    func download(
+        _ asset: ReleaseAsset,
+        to destination: URL,
+        progress: @escaping @Sendable (UpdateDownloadProgress) -> Void
+    ) async throws {
+        started += 1
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation = $0 }
+        } onCancel: {
+            Task { await self.cancelWaiting() }
+        }
+    }
+
+    private func cancelWaiting() {
+        continuation?.resume(throwing: CancellationError())
+        continuation = nil
+    }
+
+    func finish() {
+        continuation?.resume()
+        continuation = nil
+    }
+}
+
+/// An install model whose download does not end, with the pieces a test needs to start and stop it.
+@MainActor
+struct BusyInstallRig {
+    let model: UpdateInstallModel
+    let downloader: SuspendingUpdateDownloader
+    let installer: RecordingUpdateInstaller
+}
+
+@MainActor
+func makeBusyInstallRig() -> BusyInstallRig {
+    let downloader = SuspendingUpdateDownloader()
+    let installer = RecordingUpdateInstaller()
+    let controller = UpdateInstallController(
+        currentVersion: ReleaseVersion(major: 0, minor: 2, patch: 0),
+        downloader: downloader,
+        verifier: ImmediateUpdateVerifier(),
+        installer: installer,
+        isEnabled: { true },
+        terminateApp: {}
+    )
+    let model = UpdateInstallModel(controller: controller, confirmRestart: { _ in false }, openURL: { _ in })
+    return BusyInstallRig(model: model, downloader: downloader, installer: installer)
+}
+
+/// A 200 answer whose newest release is `tag` and has the install archive `Gesto-<version>.zip`.
+func releaseResponseWithArchive(tag: String) -> ReleaseFeedResponse {
+    let version = tag.hasPrefix("v") ? String(tag.dropFirst()) : tag
+    let json = #"{"tag_name":"\#(tag)","assets":[{"id":13,"name":"Gesto-\#(version).zip","size":2500000,"state":"uploaded"}]}"#
+    return ReleaseFeedResponse(statusCode: 200, body: Data(json.utf8), rateLimitRemaining: nil)
+}
