@@ -75,5 +75,7 @@ check "CONTRIBUTING.md links the release checklist" grep -q 'dev-docs/releasing.
 check "releasing.md has the checklist section" grep -q '^## Release-Checkliste$' "$releasing"
 check "releasing.md records the approval decision" grep -q '^## Freigabe-Hürde in release.yml' "$releasing"
 check "releasing.md names the issue template" grep -q 'ISSUE_TEMPLATE/release.md' "$releasing"
+check "the checklist updates the Homebrew tap after publishing" grep -q '^7\. Nach dem Veröffentlichen sofort den Homebrew-Tap aktualisieren' "$releasing"
+check "the release issue template has the Homebrew tap step" grep -q '^- \[ \] Homebrew tap updated' "$template"
 
 finish

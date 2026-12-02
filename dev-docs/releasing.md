@@ -10,7 +10,7 @@ Zuerst ein Release-Issue aus der Vorlage „Release“ anlegen und darin die [Re
 2. Tag setzen und pushen: `git tag vX.Y.Z && git push origin vX.Y.Z`.
 3. Den Workflow „Release“ abwarten. Er baut die universelle App, signiert sie, erzeugt `Gesto-X.Y.Z.dmg` und `Gesto-X.Y.Z.zip` (das Archiv für das In-App-Update) samt `.sha256`-Dateien und legt einen Entwurf an.
 4. Den Entwurf auf GitHub prüfen und den Smoke-Test nach [smoke-test.md](smoke-test.md) durchführen.
-5. Erst danach veröffentlichen.
+5. Erst danach veröffentlichen und den Homebrew-Tap aktualisieren.
 
 ## Release-Checkliste
 
@@ -21,7 +21,8 @@ Diese Liste ist die einzige Stelle; die Issue-Vorlage `.github/ISSUE_TEMPLATE/re
 3. Coverage geprüft: Die Job-Zusammenfassungen von `core-linux` und `app-macos` liegen auf oder über `scripts/ci/coverage-threshold.txt`, und jede neue Logikdatei unter 60 % ist begründet (siehe [coverage-baseline.md](coverage-baseline.md)).
 4. Tag gepusht und das Environment `release` freigegeben.
 5. Smoke-Test nach [smoke-test.md](smoke-test.md) mit der `.dmg` aus dem Entwurf durchgeführt: der Standardlauf immer, die Erweiterte Prüfung vor öffentlichen Releases und bei Änderungen an Onboarding, Berechtigung, Anmeldestart oder Einstellungen. Ergebnis im Release-Issue festgehalten (Version, Datum, macOS-Version, Befund).
-6. Erst danach den Entwurf veröffentlichen und das Release-Issue schließen. Testreleases bleiben Entwürfe und werden gelöscht (siehe „Testreleases“).
+6. Erst danach den Entwurf veröffentlichen. Testreleases bleiben Entwürfe und werden gelöscht (siehe „Testreleases“).
+7. Nach dem Veröffentlichen sofort den Homebrew-Tap aktualisieren (siehe „Homebrew-Tap aktualisieren“), dann das Release-Issue schließen. Entfällt bei Testreleases.
 
 ## Freigabe-Hürde in release.yml (#160)
 
@@ -33,21 +34,38 @@ Ein **veröffentlichtes** Release wird `releases/latest` und löst bei allen Nut
 
 ## Homebrew-Tap aktualisieren
 
-Der Tap ist das öffentliche Repository `paulp143/homebrew-gesto` mit dem Ordner `Casks/`. Es wird von Hand gepflegt, damit nichts automatisch nach außen geht.
+Der Tap ist das öffentliche Repository `paulp143/homebrew-gesto` mit dem Ordner `Casks/`. Er wird mit jedem **veröffentlichten** Release aktualisiert, direkt nach dem Veröffentlichen und ohne weitere Rückfrage: Wer das Release veröffentlicht (auch Claude), aktualisiert im selben Zug den Tap. Die Freigabe zum Veröffentlichen gilt auch für den Tap. Testreleases und Entwürfe kommen nie in den Tap.
 
-1. Prüfsumme des veröffentlichten Releases in einen frischen Ordner laden und mit der Release-Seite vergleichen:
+Der Tap-Klon liegt neben dem Projekt unter `../homebrew-gesto` (sonst `gh repo clone paulp143/homebrew-gesto ../homebrew-gesto`).
+
+1. Tap-Klon aktualisieren und prüfen, dass Commits die GitHub-noreply-Adresse tragen (der Tap ist öffentlich):
+   `git -C ../homebrew-gesto pull --ff-only && git -C ../homebrew-gesto config user.email`
+   Steht dort nicht die noreply-Adresse, sie vor dem Commit lokal im Tap-Klon setzen.
+2. Prüfsumme des veröffentlichten Releases in einen frischen Ordner laden und mit den Release-Notizen vergleichen:
    `dir=$(mktemp -d) && gh release download vX.Y.Z -p 'Gesto-X.Y.Z.dmg.sha256' -D "$dir"`
-2. Cask schreiben:
+3. Cask schreiben:
    `scripts/release/make-cask.sh --version X.Y.Z --checksum-file "$dir/Gesto-X.Y.Z.dmg.sha256" --output ../homebrew-gesto/Casks/gesto.rb`
-3. Im Tap committen und pushen: `git commit -am "Update gesto to X.Y.Z" && git push`.
-4. Testen: `brew update && brew upgrade --cask gesto`.
+4. Stil prüfen, im Tap-Klon: `brew style Casks/gesto.rb` (keine Befunde).
+5. Im Tap committen und pushen: `git commit -am "Update gesto to X.Y.Z" && git push`.
+6. Veröffentlichte Cask prüfen, ohne Homebrew dauerhaft zu verändern:
+   ```bash
+   export HOMEBREW_NO_AUTO_UPDATE=1
+   brew tap paulp143/gesto && brew trust paulp143/gesto
+   brew audit --cask --strict --online paulp143/gesto/gesto
+   brew install --cask --dry-run paulp143/gesto/gesto
+   brew untrust paulp143/gesto; brew untrust --cask paulp143/gesto/gesto; brew untap paulp143/gesto
+   ```
+   Der Audit lädt die `.dmg` und vergleicht die Prüfsumme. Der Trockenlauf zeigt, dass der Befehl aus der README funktioniert, ohne das installierte Gesto zu ersetzen.
+7. Im Release-Issue den Punkt „Homebrew tap updated“ abhaken und den Tap-Commit nennen.
+
+Schlägt ein Schritt fehl, wird der Tap nicht gepusht oder der Push mit einem neuen Commit korrigiert; der Fehler kommt ins Release-Issue.
 
 ## Einmalige Einrichtung des Taps
 
 1. Öffentliches Repository `paulp143/homebrew-gesto` anlegen (das ist eine Ausgabe nach außen, vorher bestätigen).
 2. Ordner `Casks/` anlegen und die erste `gesto.rb` wie oben mit `make-cask.sh` erzeugen.
 3. In die README des Taps den Installationsbefehl schreiben: `brew install --cask paulp143/gesto/gesto`.
-4. Nach dem ersten Release prüfen: `brew audit --cask --strict paulp143/gesto/gesto` und `brew style paulp143/gesto`.
+4. Nach dem ersten Release prüfen wie in Schritt 6 oben.
 
 Gesto ist nicht notarisiert, deshalb gilt auch bei Homebrew der Ablauf aus der Anleitung „First launch“. Der Cask weist in den Hinweisen (`caveats`) darauf hin.
 
