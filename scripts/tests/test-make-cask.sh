@@ -22,6 +22,11 @@ assert_file_contains "$out" 'version "1.2.3"'
 assert_file_contains "$out" "sha256 \"$hash\""
 assert_file_contains "$out" 'releases/download/v#{version}/Gesto-#{version}.dmg'
 assert_file_contains "$out" '  auto_updates true'
+# brew style (Cask/StanzaGrouping) wants auto_updates and depends_on in one group, without a blank line between.
+if ! grep -A1 -F '  auto_updates true' "$out" | grep -q -F '  depends_on macos:'; then
+    echo "FAIL: depends_on does not follow auto_updates directly"
+    failures=$((failures + 1))
+fi
 assert_file_contains "$out" 'depends_on macos: :sonoma'
 assert_file_contains "$out" 'app "Gesto.app"'
 assert_file_contains "$out" 'uninstall quit: "com.gesto.app"'
