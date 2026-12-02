@@ -1,15 +1,33 @@
 import Foundation // Data, JSONDecoder, JSONSerialization, URL; available on Linux via swift-corelibs-foundation.
 
+/// One downloadable asset of a release (issue #192). Only the values the installer needs: the download
+/// URL is never taken from the response, it is built from the id.
+public struct ReleaseAsset: Equatable, Sendable {
+    /// GitHub asset id, greater than 0.
+    public let id: Int
+    /// Announced size in bytes, 1 to `ReleaseFeed.maximumInstallArchiveBytes`.
+    public let size: Int
+
+    public init(id: Int, size: Int) {
+        self.id = id
+        self.size = size
+    }
+}
+
 /// Newest stable release found in a GitHub response (issue #132).
 public struct ReleaseInfo: Equatable, Sendable {
     public let version: ReleaseVersion
     /// Release page of exactly this repository, built from the validated version. The `html_url` of the
     /// response is never used, so a forged response cannot point the user to another page.
     public let pageURL: URL
+    /// `Gesto-<version>.zip` of this release (issue #192); nil if it is missing, ambiguous or unusable.
+    /// Then only the release page is offered.
+    public let installArchive: ReleaseAsset?
 
-    public init(version: ReleaseVersion, pageURL: URL) {
+    public init(version: ReleaseVersion, pageURL: URL, installArchive: ReleaseAsset? = nil) {
         self.version = version
         self.pageURL = pageURL
+        self.installArchive = installArchive
     }
 }
 
@@ -31,6 +49,15 @@ public enum ReleaseFeed {
     /// Responses nested deeper than this are rejected before decoding. GitHub's release objects nest a few
     /// levels; the JSON parsers recurse per level and overflow the stack on hostile input within 1 MiB.
     public static let maximumNestingDepth = 64
+
+    /// Hard cap for the update archive: 50 MiB. Larger announced sizes are ignored, so the installer never
+    /// starts a download of that size.
+    public static let maximumInstallArchiveBytes = 52_428_800
+
+    /// "Gesto-1.2.3.zip": the only asset name the installer accepts, built from the validated version.
+    public static func installArchiveName(for version: ReleaseVersion) -> String {
+        "Gesto-\(version).zip"
+    }
 
     /// "owner/name" of the GitHub repository. The one place the release page URL and the API endpoint of the
     /// transport are derived from, so a rename cannot leave them out of sync.
@@ -115,6 +142,7 @@ private struct LossyRelease: Decodable {
         case tagName = "tag_name"
         case draft
         case prerelease
+        case assets
     }
 
     init(from decoder: any Decoder) throws {
@@ -128,7 +156,27 @@ private struct LossyRelease: Decodable {
             info = nil
             return
         }
-        info = ReleaseInfo(version: version, pageURL: url)
+        // `assets` of the wrong type, or entries of the wrong type, only cost the archive, not the release.
+        let assets = (try? container.decodeIfPresent([LossyAsset].self, forKey: .assets)) ?? []
+        info = ReleaseInfo(
+            version: version,
+            pageURL: url,
+            installArchive: Self.installArchive(in: assets, version: version)
+        )
+    }
+
+    /// The one asset named `Gesto-<version>.zip`, if it is usable. Zero or several assets of that name, a
+    /// state other than "uploaded", an id of 0 or less, or a size outside 1...`maximumInstallArchiveBytes`
+    /// mean no archive. Every other asset is ignored.
+    private static func installArchive(in assets: [LossyAsset], version: ReleaseVersion) -> ReleaseAsset? {
+        let name = ReleaseFeed.installArchiveName(for: version)
+        let matches = assets.filter { $0.name == name }
+        guard matches.count == 1, let match = matches.first,
+              let id = match.id, id > 0,
+              let size = match.size, size > 0, size <= ReleaseFeed.maximumInstallArchiveBytes,
+              match.state == "uploaded"
+        else { return nil }
+        return ReleaseAsset(id: id, size: size)
     }
 
     /// `true` if the key is missing, `null` or `false`; `false` if it is `true` or not a boolean.
@@ -137,5 +185,34 @@ private struct LossyRelease: Decodable {
         if (try? container.decodeNil(forKey: key)) == true { return true }
         guard let value = try? container.decode(Bool.self, forKey: key) else { return false }
         return !value
+    }
+}
+
+/// One entry of the `assets` array. Decoding never throws: a field of the wrong type is nil.
+private struct LossyAsset: Decodable {
+    let name: String?
+    let id: Int?
+    let size: Int?
+    let state: String?
+
+    private enum CodingKeys: String, CodingKey {
+        case name
+        case id
+        case size
+        case state
+    }
+
+    init(from decoder: any Decoder) throws {
+        guard let container = try? decoder.container(keyedBy: CodingKeys.self) else {
+            name = nil
+            id = nil
+            size = nil
+            state = nil
+            return
+        }
+        name = (try? container.decodeIfPresent(String.self, forKey: .name)) ?? nil
+        id = (try? container.decodeIfPresent(Int.self, forKey: .id)) ?? nil
+        size = (try? container.decodeIfPresent(Int.self, forKey: .size)) ?? nil
+        state = (try? container.decodeIfPresent(String.self, forKey: .state)) ?? nil
     }
 }

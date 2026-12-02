@@ -56,8 +56,22 @@ printf '%s  %s\n' "0000000000000000000000000000000000000000000000000000000000000
     > "$dist/Gesto-1.0.0.dmg.sha256"
 assert_exit 1 "$publish" --tag v1.0.0 --dir "$dist"
 
-# Correct files, but no repository to publish to (also when it is set but empty).
+# The disk image is fine, but the update archive (Gesto-X.Y.Z.zip) is missing.
 "$checksum" "$dist/Gesto-1.0.0.dmg" >/dev/null
+assert_exit 1 "$publish" --tag v1.0.0 --dir "$dist"
+assert_output_contains "Gesto-1.0.0.zip"
+
+# The checksum of the update archive does not match.
+printf 'archive' > "$dist/Gesto-1.0.0.zip"
+assert_exit 1 "$publish" --tag v1.0.0 --dir "$dist"
+assert_output_contains "Gesto-1.0.0.zip.sha256"
+printf '%s  %s\n' "0000000000000000000000000000000000000000000000000000000000000000" "Gesto-1.0.0.zip" \
+    > "$dist/Gesto-1.0.0.zip.sha256"
+assert_exit 1 "$publish" --tag v1.0.0 --dir "$dist"
+assert_output_contains "does not match"
+
+# Correct files, but no repository to publish to (also when it is set but empty).
+"$checksum" "$dist/Gesto-1.0.0.zip" >/dev/null
 assert_exit 3 env -u GH_REPO "$publish" --tag v1.0.0 --dir "$dist"
 assert_output_contains "GH_REPO"
 assert_exit 3 env GH_REPO= "$publish" --tag v1.0.0 --dir "$dist"
@@ -97,9 +111,14 @@ assert_file_contains "$FAKE_GH_LOG" "--draft"
 assert_file_contains "$FAKE_GH_LOG" "--verify-tag"
 assert_file_contains "$FAKE_GH_LOG" "$dist/Gesto-1.0.0.dmg "
 assert_file_contains "$FAKE_GH_LOG" "$dist/Gesto-1.0.0.dmg.sha256"
+assert_file_contains "$FAKE_GH_LOG" "$dist/Gesto-1.0.0.zip "
+assert_file_contains "$FAKE_GH_LOG" "$dist/Gesto-1.0.0.zip.sha256"
 assert_file_contains "$FAKE_GH_LOG" "--title Gesto 1.0.0"
 hash=$(cut -d' ' -f1 "$dist/Gesto-1.0.0.dmg.sha256")
 assert_file_contains "$FAKE_GH_NOTES" "$hash"
+zip_hash=$(cut -d' ' -f1 "$dist/Gesto-1.0.0.zip.sha256")
+assert_file_contains "$FAKE_GH_NOTES" "$zip_hash"
+assert_file_contains "$FAKE_GH_NOTES" "in-app update"
 assert_file_contains "$FAKE_GH_NOTES" "not notarized"
 assert_file_contains "$FAKE_GH_NOTES" "https://github.com/owner/name#first-launch"
 
@@ -118,11 +137,13 @@ printf 'injected markdown line\n' >> "$dist/gesto_1.0.0_amd64.deb.sha256"
 assert_exit 1 env FAKE_GH_LIST=$'v0.9.0' "$publish" --tag v1.0.0 --dir "$dist"
 assert_file_lacks "$FAKE_GH_LOG" "release create"
 
-# Valid .deb + .deb.sha256 with --require-deb succeeds and includes all 4 assets and Linux release notes.
+# Valid .deb + .deb.sha256 with --require-deb succeeds and includes all 6 assets and Linux release notes.
 "$checksum" "$dist/gesto_1.0.0_amd64.deb" >/dev/null
 assert_exit 0 env FAKE_GH_LIST=$'v0.9.0' "$publish" --tag v1.0.0 --dir "$dist" --require-deb
 assert_file_contains "$FAKE_GH_LOG" "$dist/Gesto-1.0.0.dmg"
 assert_file_contains "$FAKE_GH_LOG" "$dist/Gesto-1.0.0.dmg.sha256"
+assert_file_contains "$FAKE_GH_LOG" "$dist/Gesto-1.0.0.zip"
+assert_file_contains "$FAKE_GH_LOG" "$dist/Gesto-1.0.0.zip.sha256"
 assert_file_contains "$FAKE_GH_LOG" "$dist/gesto_1.0.0_amd64.deb"
 assert_file_contains "$FAKE_GH_LOG" "$dist/gesto_1.0.0_amd64.deb.sha256"
 deb_hash=$(cut -d' ' -f1 "$dist/gesto_1.0.0_amd64.deb.sha256")

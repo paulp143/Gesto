@@ -86,6 +86,7 @@ func makeTestSettingsDependencies(
             )),
             isEnabled: { settings.checksForUpdates }
         ),
+        install: makeTestInstallModel(),
         openURL: { _ in }
     )
     return SettingsDependencies(

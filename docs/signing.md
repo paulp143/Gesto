@@ -150,7 +150,7 @@ Ergebnisse:
 
 1. Job `build` (macOS, nur Leserechte): Version und Build-Nummer aus dem Tag (`version.sh`), universalen Release-Build bauen (`build-app.sh`), Debug-Code ausschließen (`check-release-binary.sh`).
 2. Zertifikat aus den Secrets in einen **temporären Schlüsselbund** importieren (`import-certificate.sh`, Zufallspasswort); Pin und Ablauf werden geprüft.
-3. App signieren (`sign.sh`) und prüfen (`verify-signature.sh`), .dmg bauen (`make-dmg.sh`), signieren, Prüfsumme schreiben (`checksum.sh`).
+3. App signieren (`sign.sh`) und prüfen (`verify-signature.sh`), Update-Archiv `Gesto-X.Y.Z.zip` packen (`make-zip.sh`) und prüfen (`verify-zip.sh`), .dmg bauen (`make-dmg.sh`), signieren, Prüfsummen schreiben (`checksum.sh`).
 4. Den Schlüsselbund in jedem Fall wieder entfernen (`remove-keychain.sh`, Schritt mit `if: always()`).
 5. Job `release` (Ubuntu, `contents: write`, **ohne** Signier-Secrets): Release als **Entwurf** anlegen (`publish-draft.sh`). Veröffentlicht wird von Hand.
 
@@ -173,3 +173,11 @@ Ein selbstsigniertes Zertifikat kann nicht widerrufen werden.
 
 - **Verloren (alle Kopien):** Ein neues Zertifikat erzeugen. Die DR ändert sich, die Berechtigung geht einmal verloren. In den Release-Notes ankündigen.
 - **Kompromittiert** (die .p12 oder das Passwort ist in fremde Hände geraten): Die Secrets sofort löschen, ein neues Zertifikat erzeugen und alle Nutzer in den Release-Notes und in der `SECURITY.md` darauf hinweisen. Wer die .p12 besitzt, kann Software signieren, die für macOS wie ein Gesto-Update aussieht.
+
+### Seit dem In-App-Update (#190)
+
+Gesto installiert ein Update selbst, wenn es mit dem Release-Zertifikat signiert ist (DR wie oben). Damit reicht ein gestohlener Schlüssel schneller bis zu den Nutzern: Ein Angreifer bräuchte zusätzlich nur Schreibzugriff auf die Releases dieses Repos, und das Update behält die Bedienungshilfen-Berechtigung.
+
+- **Sofort bremsen:** Bei jedem veröffentlichten Release das Asset `Gesto-X.Y.Z.zip` löschen (`gh release delete-asset vX.Y.Z Gesto-X.Y.Z.zip --repo paulp143/Gesto --yes`). Ohne ZIP bietet jede installierte App nur noch „Download-Seite öffnen“ an; dafür braucht es keine neue App-Version.
+- **Dann:** Secrets löschen, neues Zertifikat erzeugen (siehe oben), ein Release mit dem neuen Zertifikat **ohne** ZIP veröffentlichen und in den Release-Notes und der `SECURITY.md` erklären, dass dieses eine Update von Hand installiert werden muss und die Bedienungshilfen einmal neu erlaubt werden müssen. Ältere Versionen vertrauen weiter dem alten Schlüssel, bis sie ersetzt sind.
+- **Repo-Zugriff kompromittiert, Schlüssel nicht:** Ein fremdes ZIP scheitert an der Signaturprüfung („Die Signatur des Updates passt nicht zu Gesto“). Trotzdem das ZIP löschen und den Zugriff klären.

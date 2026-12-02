@@ -79,11 +79,12 @@ struct GeneralSettingsPane: View {
                     }
                     .disabled(UpdateCheckModel.checkNowDisabled(
                         settingEnabled: settings.checksForUpdates,
-                        state: updateCheck.state
+                        state: updateCheck.state,
+                        installBusy: updateCheck.install.isBusy
                     ))
                 }
-                if updateCheck.availableUpdate != nil {
-                    Button(UpdateCheckModel.openPageTitle) { updateCheck.openReleasePage() }
+                if let release = updateCheck.availableUpdate {
+                    installRows(for: release)
                 }
             } header: {
                 SettingsSectionHeader(title: UpdateCheckModel.sectionTitle, systemImage: UpdateCheckModel.sectionSymbol)
@@ -99,6 +100,39 @@ struct GeneralSettingsPane: View {
             }
         }
         .formStyle(.grouped)
+    }
+
+    /// The install part of the Updates section (issue #196): the buttons, or the progress of a running install.
+    /// What is shown is decided by `UpdateInstallModel.presentation(for:)`.
+    @ViewBuilder
+    private func installRows(for release: ReleaseInfo) -> some View {
+        let install = updateCheck.install
+        switch install.presentation(for: release) {
+        case .progress(let text, let fraction, let canCancel):
+            SettingsRow(UpdateInstallModel.progressRowTitle, subtitle: text) {
+                HStack {
+                    if let fraction {
+                        ProgressView(value: fraction).frame(width: 120)
+                    } else {
+                        ProgressView().controlSize(.small)
+                    }
+                    Button(UpdateInstallModel.cancelTitle) { install.cancel() }
+                        .disabled(!canCancel)
+                }
+            }
+        case .offer(let canInstall, let failure):
+            HStack {
+                if canInstall {
+                    Button(UpdateInstallModel.installTitle) { Task { await install.install(release) } }
+                }
+                Button(UpdateCheckModel.openPageTitle) { updateCheck.openReleasePage() }
+            }
+            if let failure {
+                Text(failure)
+                    .font(.callout)
+                    .foregroundStyle(.red)
+            }
+        }
     }
 
     /// Resets "Nach Updates suchen" to its default, off (issue #133).

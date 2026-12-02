@@ -14,14 +14,15 @@ struct UpdateCheckModelTests {
     private func makeModel(
         settings: SettingsModel,
         transport: FakeReleaseFeedTransport,
-        opened: OpenedURLs = OpenedURLs()
+        opened: OpenedURLs = OpenedURLs(),
+        install: UpdateInstallModel = makeTestInstallModel()
     ) -> UpdateCheckModel {
         let controller = UpdateCheckController(
             currentVersion: current,
             transport: transport,
             isEnabled: { settings.checksForUpdates }
         )
-        return UpdateCheckModel(controller: controller, openURL: { opened.record($0) })
+        return UpdateCheckModel(controller: controller, install: install, openURL: { opened.record($0) })
     }
 
     private func release(_ tag: String) throws -> ReleaseInfo {
@@ -197,5 +198,148 @@ struct UpdateCheckModelTests {
         settings.checksForUpdates = true
         #expect(settings.settings.checksForUpdates)
         #expect(GestoSettings.decoded(from: storage.data).checksForUpdates)
+    }
+
+    // MARK: Install (issue #196)
+
+    private func installable() -> ReleaseInfo {
+        ReleaseInfo(
+            version: ReleaseVersion(major: 0, minor: 3, patch: 0)!,
+            pageURL: URL(string: "https://github.com/paulp143/Gesto/releases/tag/v0.3.0")!,
+            installArchive: ReleaseAsset(id: 13, size: 2_500_000)
+        )
+    }
+
+    @Test("the model owns the install model that the views use")
+    func ownsTheInstallModel() {
+        let install = makeTestInstallModel()
+        let model = makeModel(
+            settings: makeSettings(),
+            transport: FakeReleaseFeedTransport(result: .success(releaseResponse(tag: "v0.3.0"))),
+            install: install
+        )
+        #expect(model.install === install)
+    }
+
+    @Test("switching the update setting off also clears the install, here a failure")
+    func settingOffClearsTheInstall() async {
+        let settings = makeSettings()
+        settings.checksForUpdates = true
+        let rig = makeTestInstallRig(downloadFailure: .network)
+        defer { rig.installer.cleanup() }
+        let model = makeModel(
+            settings: settings,
+            transport: FakeReleaseFeedTransport(result: .success(releaseResponse(tag: "v0.3.0"))),
+            install: rig.model
+        )
+        await rig.model.install(installable())
+        #expect(rig.model.state == .failed(.network))
+        settings.checksForUpdates = false
+        model.settingsDidChange(settings.settings)
+        #expect(rig.model.state == .idle)
+    }
+
+    @Test("other settings changes do not reach the install")
+    func otherSettingsChangesAreIgnored() async {
+        let settings = makeSettings()
+        settings.checksForUpdates = true
+        let rig = makeTestInstallRig(downloadFailure: .network)
+        defer { rig.installer.cleanup() }
+        let model = makeModel(
+            settings: settings,
+            transport: FakeReleaseFeedTransport(result: .success(releaseResponse(tag: "v0.3.0"))),
+            install: rig.model
+        )
+        model.settingsDidChange(settings.settings)
+        await rig.model.install(installable())
+        #expect(rig.model.state == .failed(.network))
+        // The same value again, with the update setting unchanged: the failure stays.
+        model.settingsDidChange(settings.settings)
+        #expect(rig.model.state == .failed(.network))
+    }
+
+    @Test("a new check clears the error of an earlier install")
+    func checkNowClearsAnInstallFailure() async {
+        let settings = makeSettings()
+        settings.checksForUpdates = true
+        let rig = makeTestInstallRig(downloadFailure: .network)
+        defer { rig.installer.cleanup() }
+        let model = makeModel(
+            settings: settings,
+            transport: FakeReleaseFeedTransport(result: .success(releaseResponse(tag: "v0.3.0"))),
+            install: rig.model
+        )
+        await rig.model.install(installable())
+        #expect(rig.model.state == .failed(.network))
+        await model.checkNow()
+        #expect(rig.model.state == .idle)
+    }
+
+    @Test("a new check does not interrupt an install that is running")
+    func checkNowLeavesARunningInstallAlone() async {
+        let settings = makeSettings()
+        settings.checksForUpdates = true
+        let rig = makeTestInstallRig()
+        defer { rig.installer.cleanup() }
+        let model = makeModel(
+            settings: settings,
+            transport: FakeReleaseFeedTransport(result: .success(releaseResponse(tag: "v0.3.0"))),
+            install: rig.model
+        )
+        await rig.model.install(installable())
+        #expect(rig.model.state == .installing)
+        await model.checkNow()
+        #expect(rig.model.state == .installing)
+    }
+
+    @Test("Jetzt prüfen is disabled while an install is busy")
+    func checkNowDisabledWhileInstalling() {
+        #expect(UpdateCheckModel.checkNowDisabled(settingEnabled: true, state: .idle, installBusy: true))
+        #expect(!UpdateCheckModel.checkNowDisabled(settingEnabled: true, state: .idle, installBusy: false))
+        // The default is "not busy", so the existing callers keep their meaning.
+        #expect(!UpdateCheckModel.checkNowDisabled(settingEnabled: true, state: .idle))
+    }
+
+    @Test("the hint says that a download happens only on the button")
+    func hintMentionsTheInstallButton() {
+        #expect(UpdateCheckModel.toggleHint.contains("Jetzt installieren"))
+        #expect(UpdateCheckModel.toggleHint.contains("IP-Adresse"))
+    }
+
+    @Test("the production wiring builds an install model that starts idle")
+    func liveBuildsAnInstallModel() {
+        let settings = makeSettings()
+        let model = UpdateCheckModel.live(
+            settings: settings,
+            infoDictionary: ["CFBundleShortVersionString": "0.2.0"],
+            transport: FakeReleaseFeedTransport(result: .success(releaseResponse(tag: "v0.3.0")))
+        )
+        #expect(model.install.state == .idle)
+        #expect(!model.install.isBusy)
+    }
+
+    @Test("a new check leaves a running download alone")
+    func checkNowLeavesADownloadAlone() async {
+        let settings = makeSettings()
+        settings.checksForUpdates = true
+        let rig = makeBusyInstallRig()
+        defer { rig.installer.cleanup() }
+        let model = makeModel(
+            settings: settings,
+            transport: FakeReleaseFeedTransport(result: .success(releaseResponse(tag: "v0.3.0"))),
+            install: rig.model
+        )
+        let release = installable()
+        let task = Task { await rig.model.install(release) }
+        let deadline = ContinuousClock.now + .seconds(5)
+        while !rig.model.isBusy && ContinuousClock.now < deadline { await Task.yield() }
+        #expect(rig.model.isBusy)
+
+        await model.checkNow()
+        #expect(rig.model.isBusy, "the download goes on")
+        #expect(await rig.downloader.started == 1)
+
+        rig.model.cancel()
+        await task.value
     }
 }

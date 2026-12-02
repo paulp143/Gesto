@@ -20,9 +20,14 @@ struct GitHubReleaseFeedTransport: ReleaseFeedTransport {
     /// `appVersion` comes from `AppVersion.shortVersion(in:)`. The User-Agent is "Gesto/<version>", or
     /// "Gesto" without a version; it is the only identifier sent.
     init(appVersion: String?, fetch: @escaping Fetch = GitHubReleaseFeedTransport.fetchWithEphemeralSession) {
-        let userAgent = appVersion.map { "Gesto/\($0)" } ?? "Gesto"
-        self.request = Self.makeRequest(userAgent: userAgent)
+        self.request = Self.makeRequest(userAgent: Self.userAgent(appVersion: appVersion))
         self.fetch = fetch
+    }
+
+    /// "Gesto/<version>", or "Gesto" without a version. The only identifier Gesto sends; the update download
+    /// uses the same one.
+    static func userAgent(appVersion: String?) -> String {
+        appVersion.map { "Gesto/\($0)" } ?? "Gesto"
     }
 
     func fetchLatestRelease() async throws -> ReleaseFeedResponse {

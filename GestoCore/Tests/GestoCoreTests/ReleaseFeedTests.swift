@@ -24,6 +24,21 @@ struct ReleaseFeedTests {
         return .release(ReleaseInfo(version: version, pageURL: url))
     }
 
+    /// A release with `assets` as raw JSON, for the cases that are easier to write inline than as files.
+    private func release(tag: String = "v1.2.3", assets: String) -> Data {
+        Data(#"{"tag_name":"\#(tag)","draft":false,"prerelease":false,"assets":\#(assets)}"#.utf8)
+    }
+
+    private func archive(of result: ReleaseFeedParseResult) -> ReleaseAsset? {
+        if case .release(let info) = result { return info.installArchive }
+        return nil
+    }
+
+    private func isRelease(_ result: ReleaseFeedParseResult) -> Bool {
+        if case .release = result { return true }
+        return false
+    }
+
     @Test func latestValid() throws {
         #expect(try parse("latest_valid.json") == release("0.2.0"))
     }
@@ -190,5 +205,86 @@ struct ReleaseFeedTests {
         let noise = String(repeating: "[", count: 500) + #"\"\\"# + String(repeating: "{", count: 500)
         let json = #"{"tag_name":"v1.0.0","note":"\#(noise)"}"#
         #expect(try ReleaseFeed.parse(Data(json.utf8)) == release("1.0.0"))
+    }
+
+    // MARK: Update archive (issue #192)
+
+    @Test func archiveIsReadFromTheMatchingAsset() throws {
+        #expect(archive(of: try parse("latest_with_zip.json")) == ReleaseAsset(id: 13, size: 2_500_000))
+    }
+
+    @Test func releaseWithoutArchiveStillCounts() throws {
+        // The disk image alone is not an install archive, but the release is still found.
+        let result = try parse("latest_valid.json")
+        #expect(isRelease(result))
+        #expect(archive(of: result) == nil)
+    }
+
+    @Test func archiveWithAnotherVersionInItsNameIsIgnored() throws {
+        let result = try parse("zip_wrong_version_name.json")
+        #expect(isRelease(result))
+        #expect(archive(of: result) == nil)
+    }
+
+    @Test func duplicateArchiveIsAmbiguous() throws {
+        let result = try parse("zip_duplicate.json")
+        #expect(isRelease(result))
+        #expect(archive(of: result) == nil)
+    }
+
+    @Test func archiveAboveTheCapIsIgnored() throws {
+        let result = try parse("zip_too_large.json")
+        #expect(isRelease(result))
+        #expect(archive(of: result) == nil)
+    }
+
+    @Test func assetsThatAreNotAnArrayAreIgnored() throws {
+        let result = try parse("assets_not_array.json")
+        #expect(isRelease(result))
+        #expect(archive(of: result) == nil)
+    }
+
+    @Test func mistypedArchiveFieldsAreIgnored() throws {
+        // 1.2.3 has a string id, 1.2.4 a negative size, 1.2.5 the state "new"; 1.2.5 is the newest release.
+        let result = try parse("zip_mistyped.json")
+        let expected = try release("1.2.5")
+        #expect(result == expected)
+        #expect(archive(of: result) == nil)
+    }
+
+    @Test func eachMistypedFieldAloneIsIgnored() {
+        let name = #""name":"Gesto-1.2.3.zip""#
+        let variants = [
+            #"[{"id":"13",\#(name),"size":10,"state":"uploaded"}]"#,
+            #"[{"id":13,\#(name),"size":"10","state":"uploaded"}]"#,
+            #"[{"id":13,\#(name),"size":10,"state":5}]"#,
+            #"[{"id":0,\#(name),"size":10,"state":"uploaded"}]"#,
+            #"[{"id":-4,\#(name),"size":10,"state":"uploaded"}]"#,
+            #"[{"id":13,\#(name),"size":0,"state":"uploaded"}]"#,
+            #"[{"id":13,\#(name),"size":10}]"#,
+            #"[{"id":13,"name":7,"size":10,"state":"uploaded"}]"#,
+            #"["Gesto-1.2.3.zip", 3, null]"#,
+        ]
+        for assets in variants {
+            let result = ReleaseFeed.parse(release(assets: assets))
+            #expect(isRelease(result), "release kept for \(assets)")
+            #expect(archive(of: result) == nil, "archive ignored for \(assets)")
+        }
+    }
+
+    @Test func archiveAtTheCapIsAccepted() {
+        let assets = #"[{"id":13,"name":"Gesto-1.2.3.zip","size":52428800,"state":"uploaded"}]"#
+        #expect(archive(of: ReleaseFeed.parse(release(assets: assets))) == ReleaseAsset(id: 13, size: 52_428_800))
+    }
+
+    @Test func newestReleaseBringsItsOwnArchive() throws {
+        let result = try parse("releases_mixed_with_zip.json")
+        #expect(archive(of: result) == ReleaseAsset(id: 21, size: 2_600_000))
+    }
+
+    @Test func archiveNameComesFromTheVersion() throws {
+        let version = try #require(ReleaseVersion("1.2.3"))
+        #expect(ReleaseFeed.installArchiveName(for: version) == "Gesto-1.2.3.zip")
+        #expect(ReleaseFeed.maximumInstallArchiveBytes == 52_428_800)
     }
 }

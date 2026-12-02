@@ -21,6 +21,7 @@ assert_file_contains "$out" 'cask "gesto" do'
 assert_file_contains "$out" 'version "1.2.3"'
 assert_file_contains "$out" "sha256 \"$hash\""
 assert_file_contains "$out" 'releases/download/v#{version}/Gesto-#{version}.dmg'
+assert_file_contains "$out" '  auto_updates true'
 assert_file_contains "$out" 'depends_on macos: :sonoma'
 assert_file_contains "$out" 'app "Gesto.app"'
 assert_file_contains "$out" 'uninstall quit: "com.gesto.app"'

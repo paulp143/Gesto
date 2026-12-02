@@ -91,6 +91,13 @@ Pflicht vor jedem öffentlichen Release und bei Änderungen an Onboarding, Berec
 - [ ] Auf einer installierten älteren Version mit eingeschalteter Prüfung erscheint „Update verfügbar“ in den Einstellungen und im Statusmenü.
 - [ ] Der Link öffnet die Release-Seite.
 
+In-App-Update (#190), auf einer installierten Vorversion, die den Installer schon hat (ab 0.0.5), aus /Applications gestartet:
+
+- [ ] Einstellungen → Allgemein → „Jetzt prüfen“ zeigt „Jetzt installieren“ neben „Download-Seite öffnen“.
+- [ ] „Jetzt installieren“ zeigt Fortschritt und „Abbrechen“; während des Ladens in eine andere App wechseln: Der Dialog „Gesto X installieren?“ erscheint trotzdem im Vordergrund. „Abbrechen“ lässt die alte Version weiterlaufen.
+- [ ] Statusmenü → „Update installieren: Gesto X …“ → „Installieren und neu starten“: Gesto beendet sich und startet als neue Version, ohne erneute Freigabe der Bedienungshilfen. `xattr -p com.apple.quarantine /Applications/Gesto.app` gibt nichts aus.
+- [ ] Schlägt etwas fehl: das Asset `Gesto-X.Y.Z.zip` löschen (Sofortbremse in [signing.md](../docs/signing.md)), Fehler als Issue anlegen.
+
 ## Betriebssysteme
 
 | macOS | getestet | nicht getestet | Bemerkung |
