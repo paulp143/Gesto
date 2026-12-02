@@ -59,7 +59,7 @@ zip_after_signature_check() {
 
 # The checksum step covers the archive and the upload carries it with its checksum.
 zip_uploaded_with_checksum() {
-    build_job | grep -q -F 'checksum.sh "build/release/Gesto-$VERSION.zip"' \
+    build_job | grep -q -F "checksum.sh \"build/release/Gesto-\$VERSION.zip\"" \
         && build_job | grep -q -F 'build/release/Gesto-*.zip' \
         && build_job | grep -q -F 'build/release/Gesto-*.zip.sha256'
 }
