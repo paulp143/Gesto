@@ -48,4 +48,20 @@ struct UpdateWiringTests {
     func paneUsesTheDisabledPredicate() throws {
         #expect(try source("GeneralSettingsPane.swift").contains("UpdateCheckModel.checkNowDisabled("))
     }
+
+    @Test("UpdateCheckModel builds the install model in one place and forwards the setting to it")
+    func updateCheckModelOwnsTheInstall() throws {
+        let text = try source("UpdateCheckModel.swift")
+        #expect(count(of: "UpdateInstallModel.live(", in: text) == 1)
+        #expect(count(of: "install.settingDidChange(isEnabled:", in: text) == 1)
+    }
+
+    @Test("the production install uses the release signature of the running app and quits through NSApplication")
+    func productionInstallWiring() throws {
+        let text = try source("UpdateInstallModel.swift")
+        #expect(count(of: "RunningAppSigning.releaseRequirementText", in: text) == 2)
+        #expect(count(of: "GitHubReleaseAssetDownloader(", in: text) == 1)
+        #expect(count(of: "AppBundleInstaller(", in: text) == 1)
+        #expect(count(of: "NSApplication.shared.terminate(nil)", in: text) == 1)
+    }
 }

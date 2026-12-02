@@ -80,6 +80,7 @@ struct GeneralSettingsPaneTests {
                 transport: transport,
                 isEnabled: { settings.checksForUpdates }
             ),
+            install: makeTestInstallModel(),
             openURL: { _ in }
         )
         await updateCheck.checkNow()

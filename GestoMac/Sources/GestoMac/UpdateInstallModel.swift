@@ -41,6 +41,29 @@ final class UpdateInstallModel {
         }
     }
 
+    /// Production wiring (issue #196): the GitHub downloader, the verifier and installer that use the signature
+    /// of the running app, the gate on `settings.checksForUpdates` and `NSApplication` to quit after the swap.
+    /// Tests build the model on fakes instead.
+    static func live(settings: SettingsModel, currentVersion: ReleaseVersion?, appVersion: String?) -> UpdateInstallModel {
+        let controller = UpdateInstallController(
+            currentVersion: currentVersion,
+            downloader: GitHubReleaseAssetDownloader(appVersion: appVersion),
+            verifier: UpdateArchiveVerifier(requirementText: RunningAppSigning.releaseRequirementText),
+            installer: AppBundleInstaller(
+                bundleURL: Bundle.main.bundleURL,
+                processIdentifier: getpid(),
+                requirementText: RunningAppSigning.releaseRequirementText
+            ),
+            isEnabled: { [weak settings] in settings?.checksForUpdates ?? false },
+            terminateApp: { NSApplication.shared.terminate(nil) }
+        )
+        return UpdateInstallModel(
+            controller: controller,
+            confirmRestart: { UpdateInstallModel.confirmWithAlert($0) },
+            openURL: { NSWorkspace.shared.open($0) }
+        )
+    }
+
     /// True while an update is being downloaded, verified, confirmed or installed.
     var isBusy: Bool { state.isBusy }
 

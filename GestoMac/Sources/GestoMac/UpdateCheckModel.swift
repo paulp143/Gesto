@@ -5,11 +5,14 @@ import os
 
 /// UI mirror of the opt-in update check (issue #133): the state for the settings pane and the status
 /// menu, the German texts, and opening the release page. All checking logic lives in
-/// `UpdateCheckController`; with the setting off it never reaches the network.
+/// `UpdateCheckController`; with the setting off it never reaches the network. It also owns the
+/// `UpdateInstallModel` (issue #196), so the views reach both through one object and the setting reaches both.
 @MainActor
 @Observable
 final class UpdateCheckModel {
     private(set) var state: UpdateCheckState
+    /// Downloads, verifies and installs the update that this model found.
+    let install: UpdateInstallModel
     @ObservationIgnored private let controller: UpdateCheckController
     @ObservationIgnored private let openURL: @MainActor (URL) -> Void
     /// The last value of the setting that was passed on, so unrelated settings changes do not reach the controller.
@@ -17,8 +20,9 @@ final class UpdateCheckModel {
     @ObservationIgnored private var forwardedEnabled: Bool?
     private static let logger = Logger(subsystem: "com.gesto.app", category: "update")
 
-    init(controller: UpdateCheckController, openURL: @escaping @MainActor (URL) -> Void) {
+    init(controller: UpdateCheckController, install: UpdateInstallModel, openURL: @escaping @MainActor (URL) -> Void) {
         self.controller = controller
+        self.install = install
         self.openURL = openURL
         self.state = controller.state
         controller.onStateChange = { [weak self] new in
@@ -31,20 +35,26 @@ final class UpdateCheckModel {
     }
 
     /// Production wiring: the version from the Info dictionary, the GitHub transport, the gate on
-    /// `settings.checksForUpdates` and `NSWorkspace` to open the release page. Tests pass a fake
-    /// `transport`; the gate stays the production one.
+    /// `settings.checksForUpdates`, the install model and `NSWorkspace` to open the release page. Tests pass a
+    /// fake `transport` or `install`; the gate stays the production one.
     static func live(
         settings: SettingsModel,
         infoDictionary: [String: Any]?,
-        transport: (any ReleaseFeedTransport)? = nil
+        transport: (any ReleaseFeedTransport)? = nil,
+        install: UpdateInstallModel? = nil
     ) -> UpdateCheckModel {
         let version = AppVersion.shortVersion(in: infoDictionary)
+        let currentVersion = version.flatMap { ReleaseVersion($0) }
         let controller = UpdateCheckController(
-            currentVersion: version.flatMap { ReleaseVersion($0) },
+            currentVersion: currentVersion,
             transport: transport ?? GitHubReleaseFeedTransport(appVersion: version),
             isEnabled: { [weak settings] in settings?.checksForUpdates ?? false }
         )
-        return UpdateCheckModel(controller: controller, openURL: { NSWorkspace.shared.open($0) })
+        return UpdateCheckModel(
+            controller: controller,
+            install: install ?? UpdateInstallModel.live(settings: settings, currentVersion: currentVersion, appVersion: version),
+            openURL: { NSWorkspace.shared.open($0) }
+        )
     }
 
     /// The newer release, if the last check found one.
@@ -55,17 +65,20 @@ final class UpdateCheckModel {
         await controller.checkAtLaunch()
     }
 
-    /// "Jetzt prüfen"; does nothing while the setting is off.
+    /// "Jetzt prüfen"; does nothing while the setting is off. The error of an earlier install attempt goes away
+    /// with it, so it does not stay next to a fresh result. A running install is left alone.
     func checkNow() async {
+        if case .failed = install.state { install.cancel() }
         await controller.checkNow()
     }
 
-    /// Forwards a change of the update check setting; switching it off clears the update hint. Other settings
-    /// changes are ignored.
+    /// Forwards a change of the update check setting; switching it off clears the update hint and stops an
+    /// install. Other settings changes are ignored.
     func settingsDidChange(_ settings: GestoSettings) {
         guard settings.checksForUpdates != forwardedEnabled else { return }
         forwardedEnabled = settings.checksForUpdates
         controller.settingDidChange(isEnabled: settings.checksForUpdates)
+        install.settingDidChange(isEnabled: settings.checksForUpdates)
     }
 
     /// Opens the release page in the browser. Does nothing without an available update.
@@ -77,13 +90,14 @@ final class UpdateCheckModel {
     static let sectionTitle = "Updates"
     static let sectionSymbol = "arrow.down.circle"
     static let toggleTitle = "Nach Updates suchen"
-    static let toggleHint = "Beim Start und auf Knopfdruck fragt Gesto per HTTPS bei GitHub nach der neuesten Version. GitHub sieht dabei deine IP-Adresse. Sonst wird nichts gesendet, und nichts wird automatisch geladen."
+    static let toggleHint = "Beim Start und auf Knopfdruck fragt Gesto per HTTPS bei GitHub nach der neuesten Version. GitHub sieht dabei deine IP-Adresse. Sonst wird nichts gesendet. Ein Update lädt Gesto nur, wenn du „Jetzt installieren“ drückst."
     static let checkNowTitle = "Jetzt prüfen"
     static let openPageTitle = "Download-Seite öffnen"
 
-    /// `true` if "Jetzt prüfen" must be disabled: the setting is off, or a check is already running.
-    static func checkNowDisabled(settingEnabled: Bool, state: UpdateCheckState) -> Bool {
-        !settingEnabled || state == .checking
+    /// `true` if "Jetzt prüfen" must be disabled: the setting is off, a check is already running, or an install
+    /// is busy (a new check would only replace the release that is being installed).
+    static func checkNowDisabled(settingEnabled: Bool, state: UpdateCheckState, installBusy: Bool = false) -> Bool {
+        !settingEnabled || state == .checking || installBusy
     }
 
     /// One short status line for the settings pane; `nil` while nothing was checked.
