@@ -30,10 +30,10 @@ struct RelaunchHelperTests {
     }
 
     /// Runs the script directly with stdin at /dev/null (so it reads EOF at once) and returns its exit status.
-    private func runScript(pid: String, app: String, work: String, open: String) throws -> Int32 {
+    private func runScript(pid: String, app: String, work: String, open: String, limit: String? = nil) throws -> Int32 {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/sh")
-        process.arguments = ["-c", RelaunchHelper.script, "gesto-relaunch", pid, app, work, open]
+        process.arguments = ["-c", RelaunchHelper.script, "gesto-relaunch", pid, app, work, open] + (limit.map { [$0] } ?? [])
         process.standardInput = FileHandle.nullDevice
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
@@ -131,6 +131,9 @@ struct RelaunchHelperTests {
             ("abc", app, keep.path, "process identifier that is no number"),
             ("", app, keep.path, "empty process identifier"),
         ]
+        // A wait limit that is no number is refused too. (An empty one means "missing" and takes the default.)
+        #expect(try runScript(pid: pid, app: app, work: keep.path, open: opener.path, limit: "ten") == 2)
+        #expect(try runScript(pid: pid, app: app, work: keep.path, open: opener.path, limit: "-5") == 2)
         for case_ in cases {
             // The root as work directory is refused by the script too, but no test passes it: if the script were
             // wrong, `rm -rf` would run on it.
@@ -153,11 +156,13 @@ struct RelaunchHelperTests {
         sleeper.arguments = ["30"]
         try sleeper.run()
         defer { sleeper.terminate() }
-        // The wait is limited to ten seconds; this is the one test that waits that long.
+        // Half a second instead of the ten seconds Gesto uses, so the test stays fast.
+        let started = ContinuousClock.now
         let status = try runScript(
             pid: String(sleeper.processIdentifier), app: folder.appendingPathComponent("Gesto.app").path,
-            work: work.path, open: opener.path
+            work: work.path, open: opener.path, limit: "5"
         )
+        #expect(ContinuousClock.now - started < .seconds(5))
         #expect(status == 1)
         #expect(FileManager.default.fileExists(atPath: work.path))
         #expect(!FileManager.default.fileExists(atPath: folder.appendingPathComponent("opened").path))
@@ -189,6 +194,7 @@ struct RelaunchHelperTests {
         let url = URL(fileURLWithPath: "/tmp/x")
         let a = RelaunchHelper.Arguments(processIdentifier: 1, appURL: url, workDirectory: url, openTool: url)
         #expect(a == RelaunchHelper.Arguments(processIdentifier: 1, appURL: url, workDirectory: url, openTool: url))
+        #expect(a.maximumWaitTenths == 100, "Gesto waits up to ten seconds by default")
         #expect(a != RelaunchHelper.Arguments(processIdentifier: 2, appURL: url, workDirectory: url, openTool: url))
     }
 }

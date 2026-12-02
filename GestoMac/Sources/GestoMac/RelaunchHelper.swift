@@ -11,11 +11,22 @@ enum RelaunchHelper {
         let appURL: URL
         let workDirectory: URL
         let openTool: URL
+        /// How long the helper waits for Gesto to end after the end of file, in tenths of a second.
+        let maximumWaitTenths: Int
+
+        init(processIdentifier: Int32, appURL: URL, workDirectory: URL, openTool: URL, maximumWaitTenths: Int = 100) {
+            self.processIdentifier = processIdentifier
+            self.appURL = appURL
+            self.workDirectory = workDirectory
+            self.openTool = openTool
+            self.maximumWaitTenths = maximumWaitTenths
+        }
     }
 
     /// Parameters: `$1` process identifier of Gesto, `$2` the app to open, `$3` the work directory to remove,
-    /// `$4` the tool that opens the app. Exit status: 2 for an argument that must not be acted on, 1 if Gesto
-    /// is still running after ten seconds. The checks come first, so a bad argument fails before anything waits.
+    /// `$4` the tool that opens the app, `$5` the longest wait for Gesto to end, in tenths of a second (100 if
+    /// missing). Exit status: 2 for an argument that must not be acted on, 1 if Gesto is still running when the
+    /// wait is over. The checks come first, so a bad argument fails before anything waits.
     ///
     /// The loop after the end of file is only a guard for an end of file that comes before the process is gone;
     /// normally it runs zero times.
@@ -23,9 +34,11 @@ enum RelaunchHelper {
     case "$1" in ""|*[!0-9]*) exit 2 ;; esac
     case "$2" in /*.app) ;; *) exit 2 ;; esac
     case "$3" in /?*) ;; *) exit 2 ;; esac
+    limit="${5:-100}"
+    case "$limit" in ""|*[!0-9]*) exit 2 ;; esac
     cat >/dev/null
     i=0
-    while kill -0 "$1" 2>/dev/null && [ "$i" -lt 100 ]; do sleep 0.1; i=$((i+1)); done
+    while kill -0 "$1" 2>/dev/null && [ "$i" -lt "$limit" ]; do sleep 0.1; i=$((i+1)); done
     kill -0 "$1" 2>/dev/null && exit 1
     /bin/rm -rf -- "$3"
     exec "$4" "$2"
@@ -42,6 +55,7 @@ enum RelaunchHelper {
         process.arguments = [
             "-c", script, "gesto-relaunch",
             String(arguments.processIdentifier), arguments.appURL.path, arguments.workDirectory.path, arguments.openTool.path,
+            String(arguments.maximumWaitTenths),
         ]
         process.standardInput = pipe
         process.standardOutput = FileHandle.nullDevice
