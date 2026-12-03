@@ -8,9 +8,8 @@ import GestoCore
 struct GitHubReleaseFeedTransport: ReleaseFeedTransport {
     typealias Fetch = @Sendable (URLRequest) async throws -> (Data, URLResponse)
 
-    /// Built from `ReleaseFeed.repositorySlug`, like the release page URL; the force unwrap cannot fail for
-    /// a slug of the form "owner/name".
-    static let latestReleaseURL = URL(string: "https://api.github.com/repos/\(ReleaseFeed.repositorySlug)/releases/latest")!
+    /// Built from `ReleaseFeed.repositorySlug`, like the release page URL (see `GitHubUpdateEndpoints`).
+    static let latestReleaseURL = GitHubUpdateEndpoints.latestReleaseURL
     static let requestTimeoutSeconds: TimeInterval = 15
     static let resourceTimeoutSeconds: TimeInterval = 30
 
@@ -27,7 +26,7 @@ struct GitHubReleaseFeedTransport: ReleaseFeedTransport {
     /// "Gesto/<version>", or "Gesto" without a version. The only identifier Gesto sends; the update download
     /// uses the same one.
     static func userAgent(appVersion: String?) -> String {
-        appVersion.map { "Gesto/\($0)" } ?? "Gesto"
+        GitHubUpdateEndpoints.userAgent(appVersion: appVersion)
     }
 
     func fetchLatestRelease() async throws -> ReleaseFeedResponse {
@@ -53,9 +52,9 @@ struct GitHubReleaseFeedTransport: ReleaseFeedTransport {
         )
         request.httpMethod = "GET"
         request.httpShouldHandleCookies = false
-        request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        request.setValue("2022-11-28", forHTTPHeaderField: "X-GitHub-Api-Version")
-        request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
+        for (field, value) in GitHubUpdateEndpoints.checkHeaders(userAgent: userAgent) {
+            request.setValue(value, forHTTPHeaderField: field)
+        }
         return request
     }
 

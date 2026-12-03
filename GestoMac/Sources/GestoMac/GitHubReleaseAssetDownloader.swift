@@ -7,10 +7,9 @@ import os
 /// GitHub's asset API and follows exactly one redirect, over HTTPS, to GitHub's asset storage. Nothing is
 /// logged: neither the URL nor the response.
 struct GitHubReleaseAssetDownloader: UpdateDownloader {
-    static let apiHost = "api.github.com"
-    /// Where GitHub's asset API redirects to. `release-assets.githubusercontent.com` is what it uses today;
-    /// `objects.githubusercontent.com` is what it used before. Compared exactly, never by prefix or suffix.
-    static let allowedRedirectHosts: Set<String> = ["release-assets.githubusercontent.com", "objects.githubusercontent.com"]
+    static let apiHost = GitHubUpdateEndpoints.apiHost
+    /// Where GitHub's asset API redirects to (see `GitHubUpdateEndpoints`). Compared exactly, never by prefix or suffix.
+    static let allowedRedirectHosts = GitHubUpdateEndpoints.allowedRedirectHosts
     static let requestTimeoutSeconds: TimeInterval = 30
     /// The whole download, from the first byte of the request to the last of the body.
     static let resourceTimeoutSeconds: TimeInterval = 300
@@ -30,8 +29,7 @@ struct GitHubReleaseAssetDownloader: UpdateDownloader {
 
     /// `https://api.github.com/repos/<owner>/<name>/releases/assets/<id>`; nil for an id of 0 or less.
     static func assetURL(id: Int) -> URL? {
-        guard id > 0 else { return nil }
-        return URL(string: "https://\(apiHost)/repos/\(ReleaseFeed.repositorySlug)/releases/assets/\(id)")
+        GitHubUpdateEndpoints.assetURL(id: id)
     }
 
     /// GET for the binary, with the same headers as the update check otherwise: no cache and no cookies.
@@ -40,9 +38,9 @@ struct GitHubReleaseAssetDownloader: UpdateDownloader {
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: requestTimeoutSeconds)
         request.httpMethod = "GET"
         request.httpShouldHandleCookies = false
-        request.setValue("application/octet-stream", forHTTPHeaderField: "Accept")
-        request.setValue("2022-11-28", forHTTPHeaderField: "X-GitHub-Api-Version")
-        request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
+        for (field, value) in GitHubUpdateEndpoints.downloadHeaders(userAgent: userAgent) {
+            request.setValue(value, forHTTPHeaderField: field)
+        }
         return request
     }
 
@@ -58,22 +56,12 @@ struct GitHubReleaseAssetDownloader: UpdateDownloader {
     /// The only redirect that is followed: the first one, from `api.github.com` to HTTPS on an allowed host,
     /// on the default port and without user info. Hosts are compared case-insensitively and exactly.
     static func isAllowedRedirect(from source: URL?, to target: URL?, redirectsSoFar: Int) -> Bool {
-        guard redirectsSoFar == 0,
-              source?.host?.lowercased() == apiHost,
-              let target,
-              target.scheme?.lowercased() == "https",
-              let host = target.host?.lowercased(), allowedRedirectHosts.contains(host),
-              target.port == nil || target.port == 443,
-              target.user == nil, target.password == nil
-        else { return false }
-        return true
+        GitHubUpdateEndpoints.isAllowedRedirect(from: source, to: target, redirectsSoFar: redirectsSoFar)
     }
 
     /// True when the whole percent changed since the last report, or at the end: at most 101 reports.
     static func shouldReport(received: Int, previous: Int, total: Int) -> Bool {
-        if received == total { return true }
-        let divisor = max(total, 1)
-        return received * 100 / divisor != previous * 100 / divisor
+        GitHubUpdateEndpoints.shouldReport(received: received, previous: previous, total: total)
     }
 
     /// Writes exactly `asset.size` bytes to `destination`, which is removed again on any failure. Throws
@@ -180,10 +168,13 @@ final class AssetDownloadDelegate: NSObject, URLSessionDataDelegate, Sendable {
         didReceive response: URLResponse,
         completionHandler: @escaping @Sendable (URLSession.ResponseDisposition) -> Void
     ) {
-        guard let http = response as? HTTPURLResponse, http.statusCode == 200,
-              let host = http.url?.host?.lowercased(),
-              host == GitHubReleaseAssetDownloader.apiHost || GitHubReleaseAssetDownloader.allowedRedirectHosts.contains(host),
-              http.expectedContentLength < 0 || http.expectedContentLength == Int64(expectedSize)
+        guard let http = response as? HTTPURLResponse,
+              GitHubUpdateEndpoints.isAcceptedAssetResponse(
+                  statusCode: http.statusCode,
+                  host: http.url?.host,
+                  expectedContentLength: http.expectedContentLength,
+                  expectedSize: expectedSize
+              )
         else {
             reject(.unexpectedResponse, completionHandler)
             return
