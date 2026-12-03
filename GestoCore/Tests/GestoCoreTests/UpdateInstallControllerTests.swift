@@ -253,6 +253,7 @@ struct UpdateInstallControllerTests {
     @Test("on Linux the signature is downloaded first and handed to the verifier with the archive")
     func linuxDownloadsSignatureFirst() async {
         let rig = makeRig(platform: .linux)
+        defer { rig.installer.cleanup() }
         let reached = await rig.controller.prepare(linuxRelease())
         #expect(reached)
         let assets = await rig.downloader.assets
@@ -263,35 +264,34 @@ struct UpdateInstallControllerTests {
         #expect(calls.count == 1)
         #expect(calls.first?.archive.lastPathComponent == "gesto-0.3.0-linux-amd64.tar.gz")
         #expect(calls.first?.signature?.lastPathComponent == "gesto-0.3.0-linux-amd64.tar.gz.sig")
-        await rig.installer.cleanup()
     }
 
     @Test("on Linux a release without a signature is not prepared")
     func linuxNeedsSignature() async {
         let rig = makeRig(platform: .linux)
+        defer { rig.installer.cleanup() }
         let url = URL(string: "https://github.com/paulp143/Gesto/releases/tag/v0.3.0")!
         let release = ReleaseInfo(version: newer, pageURL: url, linuxArchive: ReleaseAsset(id: 21, size: 9_000_000))
         #expect(await rig.controller.prepare(release) == false)
         #expect(await rig.downloader.assets.isEmpty)
-        await rig.installer.cleanup()
     }
 
     @Test("a failing signature download ends the run before the archive is requested")
     func signatureFailureSkipsArchive() async {
         let rig = makeRig(downloader: FakeUpdateDownloader(failures: [UpdateInstallFailure.network]), platform: .linux)
+        defer { rig.installer.cleanup() }
         #expect(await rig.controller.prepare(linuxRelease()) == false)
         #expect(await rig.downloader.assets.count == 1)
         #expect(rig.controller.state == .failed(.network))
-        await rig.installer.cleanup()
     }
 
     @Test("on macOS no signature is downloaded and none reaches the verifier")
     func macOSHasNoSignature() async {
         let rig = makeRig()
+        defer { rig.installer.cleanup() }
         _ = await rig.controller.prepare(release())
         #expect(await rig.downloader.assets.count == 1)
         #expect(await rig.verifier.calls.first?.signature == nil)
-        await rig.installer.cleanup()
     }
 
     /// Waits up to five seconds, by the clock: a count of yields could run out too early on a loaded CI runner.
