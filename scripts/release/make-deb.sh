@@ -52,7 +52,7 @@ if ! command -v dpkg-deb >/dev/null 2>&1; then
     exit 1
 fi
 
-for bin in gesto gesto-agent gesto-settings; do
+for bin in gesto gesto-agent gesto-settings gesto-update; do
     if [ ! -x "$stage/bin/$bin" ]; then
         echo "error: missing staged binary: $stage/bin/$bin" >&2
         exit 1
@@ -72,7 +72,7 @@ mkdir -p -- \
     "$pkgroot/usr/share/gesto/profiles" \
     "$pkgroot/usr/share/applications"
 
-for bin in gesto gesto-agent gesto-settings; do
+for bin in gesto gesto-agent gesto-settings gesto-update; do
     install -m 0755 -- "$stage/bin/$bin" "$pkgroot/usr/bin/$bin"
 done
 
@@ -110,7 +110,7 @@ Priority: optional
 Architecture: $arch
 Maintainer: Gesto Contributors <283554802+paulp143@users.noreply.github.com>
 Homepage: https://github.com/paulp143/Gesto
-Depends: libc6 (>= 2.35), libgtk-4-1 (>= 4.6), libxcb1, libx11-6, libxext6, libcairo2
+Depends: libc6 (>= 2.35), libgtk-4-1 (>= 4.6), libxcb1, libx11-6, libxext6, libcairo2, libcurl4
 Description: System-wide mouse gestures for Linux (X11)
  Draw a gesture with the mouse and trigger an action in any app.
 EOF

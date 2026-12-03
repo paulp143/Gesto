@@ -20,6 +20,8 @@ assert_output_contains "Name=Gesto Einstellungen"
 dollar='$'
 assert_exit 0 bash "$script" --print-launcher "/opt/a b${dollar}c/gesto-settings"
 assert_output_contains "Exec=\"/opt/a b\\\\${dollar}c/gesto-settings\""
+# The update helper is part of the install (it is built with the daemon's package).
+assert_file_contains "$script" "install_binary \"\$package/.build/release/gesto-update\" gesto-update"
 assert_exit 64 bash "$script" --print-launcher
 assert_exit 64 bash "$script" --print-launcher relative/gesto-settings
 if [ "$(uname -s)" != "Linux" ]; then

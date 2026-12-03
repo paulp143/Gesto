@@ -3,6 +3,9 @@
 # stripped binaries, profiles, version file and permission script into an output directory (issue #173).
 # Usage: build-linux.sh --output <dir> [--version <X.Y.Z>] [--skip-build]
 #        build-linux.sh --check-ldd          (reads ldd output from stdin; fails on Swift or missing libs)
+#        build-linux.sh --check-no-curl      (reads ldd output from stdin; fails if libcurl is linked)
+# Only gesto-update (the opt-in update helper, issue #207) may link libcurl; the daemon, the agent and the
+# settings window must not, so a switched-off setting leaves no network code in their address space.
 set -euo pipefail
 
 repo_root=$(cd -- "$(dirname -- "$0")/../.." && pwd)
@@ -10,6 +13,7 @@ repo_root=$(cd -- "$(dirname -- "$0")/../.." && pwd)
 usage() {
     echo "usage: build-linux.sh --output <dir> [--version <X.Y.Z>] [--skip-build]" >&2
     echo "       build-linux.sh --check-ldd" >&2
+    echo "       build-linux.sh --check-no-curl" >&2
     exit 2
 }
 
@@ -24,22 +28,40 @@ check_ldd_stream() {
     return 0
 }
 
+check_no_curl_stream() {
+    local matches
+    matches=$(grep -E 'libcurl[^[:space:]]*\.so' || true)
+    if [ -n "$matches" ]; then
+        echo "error: binary links libcurl, which only gesto-update may do:" >&2
+        printf '%s\n' "$matches" >&2
+        return 1
+    fi
+    return 0
+}
+
 output=""
 version=""
 skip_build=0
 check_ldd_only=0
+check_no_curl_only=0
 while [ $# -gt 0 ]; do
     case "$1" in
         --output) [ $# -ge 2 ] || usage; output=$2; shift 2 ;;
         --version) [ $# -ge 2 ] || usage; version=$2; shift 2 ;;
         --skip-build) skip_build=1; shift ;;
         --check-ldd) check_ldd_only=1; shift ;;
+        --check-no-curl) check_no_curl_only=1; shift ;;
         *) usage ;;
     esac
 done
 
 if [ "$check_ldd_only" -eq 1 ]; then
     check_ldd_stream
+    exit $?
+fi
+
+if [ "$check_no_curl_only" -eq 1 ]; then
+    check_no_curl_stream
     exit $?
 fi
 
@@ -69,14 +91,21 @@ fi
 daemon_bin="$package_dir/.build/release/gesto"
 agent_bin="$desktop_dir/.build/release/gesto-agent"
 settings_bin="$desktop_dir/.build/release/gesto-settings"
+update_bin="$package_dir/.build/release/gesto-update"
 
-for bin in "$daemon_bin" "$agent_bin" "$settings_bin"; do
+for bin in "$daemon_bin" "$agent_bin" "$settings_bin" "$update_bin"; do
     if [ ! -x "$bin" ]; then
         echo "error: missing built binary: $bin" >&2
         exit 1
     fi
     if ! ldd -- "$bin" | check_ldd_stream; then
         echo "error: $bin is not self-contained (static Swift stdlib check failed)" >&2
+        exit 1
+    fi
+done
+for bin in "$daemon_bin" "$agent_bin" "$settings_bin"; do
+    if ! ldd -- "$bin" | check_no_curl_stream; then
+        echo "error: $bin must not link libcurl" >&2
         exit 1
     fi
 done
@@ -89,9 +118,10 @@ mkdir -p -- "$output/bin" "$output/share/gesto/profiles"
 install -m 0755 -- "$daemon_bin" "$output/bin/gesto"
 install -m 0755 -- "$agent_bin" "$output/bin/gesto-agent"
 install -m 0755 -- "$settings_bin" "$output/bin/gesto-settings"
+install -m 0755 -- "$update_bin" "$output/bin/gesto-update"
 
 if command -v strip >/dev/null 2>&1; then
-    strip --strip-unneeded -- "$output/bin/gesto" "$output/bin/gesto-agent" "$output/bin/gesto-settings"
+    strip --strip-unneeded -- "$output/bin/gesto" "$output/bin/gesto-agent" "$output/bin/gesto-settings" "$output/bin/gesto-update"
 fi
 
 profile_count=0

@@ -123,6 +123,12 @@ if [ ! -x "$package/.build/release/gesto" ]; then
     exit 1
 fi
 install_binary "$package/.build/release/gesto" gesto
+# The update helper is built with the daemon's package; it needs libcurl4 at run time.
+if [ -x "$package/.build/release/gesto-update" ]; then
+    install_binary "$package/.build/release/gesto-update" gesto-update
+else
+    echo "skipped gesto-update (not built)"
+fi
 for name in gesto-agent gesto-settings; do
     if [ -x "$desktop/.build/release/$name" ]; then
         install_binary "$desktop/.build/release/$name" "$name"
