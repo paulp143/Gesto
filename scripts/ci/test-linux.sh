@@ -52,5 +52,6 @@ docker run --rm --memory 4g --memory-swap 4g --cpus 2 \
             bash scripts/tests/test-make-deb.sh
             bash scripts/tests/test-install-user.sh
             bash scripts/tests/test-make-linux-archive.sh
+            bash scripts/tests/test-sign-linux.sh
         fi
     '
