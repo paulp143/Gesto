@@ -84,6 +84,10 @@ void *gesto_button_new(const char *label);
 void *gesto_link_button_new(const char *uri, const char *label);
 void gesto_link_button_set_uri(void *button, const char *uri);
 void gesto_button_connect_clicked(void *button, gesto_cb cb, void *ctx, gesto_release release);
+/* A progress bar without text. There is no timer: the caller sets the fraction when the value changes. */
+void *gesto_progress_new(void);
+/* 0 to 1 sets the bar; below 0 pulses it once (an unknown total), so the bar moves only when the caller reports. */
+void gesto_progress_set_fraction(void *bar, double fraction);
 void *gesto_notebook_new(void);
 void gesto_notebook_insert(void *notebook, void *page, const char *title, int position);
 void gesto_notebook_select(void *notebook, int position);

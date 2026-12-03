@@ -99,6 +99,9 @@ final class SettingsApp {
         if general.needsAttention { gesto_notebook_select(notebook, generalIndex) }
         // An update that is found while the window is open brings its tab to the front.
         general.updateSection.onUpdateFound = { gesto_notebook_select(notebook, generalIndex) }
+        // A downloaded update waits for the user's answer: its tab comes to the front, with the dialog on top.
+        general.updateSection.onConfirmationNeeded = { gesto_notebook_select(notebook, generalIndex) }
+        general.updateSection.parentWindow = window
         gesto_window_present(window)
     }
 }
