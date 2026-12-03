@@ -102,4 +102,11 @@ struct LinuxPathsTests {
         #expect(LinuxPaths.installPrefix(executablePath: "/x/gesto-update") == nil)
         #expect(LinuxPaths.installPrefix(executablePath: "bin/gesto-update") == nil)
     }
+
+    @Test func releaseVersionNeedsThreePlainNumbers() {
+        #expect(LinuxPaths.releaseVersion(fileText: " 1.2.3\n")?.description == "1.2.3")
+        #expect(LinuxPaths.releaseVersion(fileText: "v1.2.3") == nil)
+        #expect(LinuxPaths.releaseVersion(fileText: "1.2") == nil)
+        #expect(LinuxPaths.releaseVersion(fileText: nil) == nil)
+    }
 }

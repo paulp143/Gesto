@@ -44,10 +44,7 @@ public struct LinuxInstallInspector: Sendable {
         let keyFile = LinuxPaths.updateKeyFile(executablePath: executablePath)
         let versionFile = LinuxPaths.versionFile(executablePath: executablePath)
         let versionText = versionFile.flatMap(readSmallFile)
-        let hasVersion = versionText.map { text in
-            let trimmed = text.split(whereSeparator: { $0 == "\n" || $0 == " " || $0 == "\t" || $0 == "\r" }).joined()
-            return !trimmed.hasPrefix("v") && ReleaseVersion(trimmed) != nil
-        } ?? false
+        let hasVersion = LinuxPaths.releaseVersion(fileText: versionText) != nil
 
         var filesystem = statvfs()
         let isReadOnly = statvfs(parentPath, &filesystem) == 0 && (filesystem.f_flag & UInt(ST_RDONLY)) != 0

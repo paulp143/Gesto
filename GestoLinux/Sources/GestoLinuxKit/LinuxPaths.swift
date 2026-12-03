@@ -84,9 +84,14 @@ public enum LinuxPaths {
 
     /// Trims `fileText` and returns it if it is a valid `X.Y.Z` release version; otherwise returns `fallback`.
     public static func resolvedVersion(fileText: String?, fallback: String = GestoCore.version) -> String {
-        guard let fileText else { return fallback }
+        releaseVersion(fileText: fileText).map(\.description) ?? fallback
+    }
+
+    /// The trimmed `fileText` as a release version; `nil` for no text, a `v` prefix or anything but `X.Y.Z`.
+    public static func releaseVersion(fileText: String?) -> ReleaseVersion? {
+        guard let fileText else { return nil }
         let trimmed = fileText.trimmingAsciiWhitespace()
-        return !trimmed.hasPrefix("v") && ReleaseVersion(trimmed) != nil ? trimmed : fallback
+        return trimmed.hasPrefix("v") ? nil : ReleaseVersion(trimmed)
     }
 
     private static func configHome(_ environment: [String: String]) -> String? {
