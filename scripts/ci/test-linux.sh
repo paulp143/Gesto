@@ -50,5 +50,6 @@ docker run --rm --memory 4g --memory-swap 4g --cpus 2 \
             echo "== Linux packaging script tests"
             bash scripts/tests/test-build-linux.sh
             bash scripts/tests/test-make-deb.sh
+            bash scripts/tests/test-install-user.sh
         fi
     '
