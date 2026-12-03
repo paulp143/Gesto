@@ -76,6 +76,9 @@ public enum DaemonToAgent: Equatable, Sendable {
     case trailPoint
     /// Overlay settings; sent when they change and after the agent became ready (issue #177).
     case overlayStyle(OverlayStyleMessage)
+    /// The "check for updates" setting; sent when it changes and after the agent became ready (issue #207).
+    /// The daemon only passes the flag on; the update helper that the agent starts does the network work.
+    case updateSetting(enabled: Bool)
 }
 
 /// Messages from the agent to the daemon.

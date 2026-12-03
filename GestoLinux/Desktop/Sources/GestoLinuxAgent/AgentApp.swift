@@ -126,6 +126,9 @@ final class AgentApp {
             }
         case .problem(let title, let body):
             gesto_notify(title, body)
+        case .updateSetting:
+            // Handled by the update hub of the agent (issue #207, a later task).
+            break
         }
     }
 
