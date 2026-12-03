@@ -76,8 +76,7 @@ final class AgentApp {
         let hub = AgentUpdateHub(
             helperPath: LinuxPaths.sibling("gesto-update", ofExecutable: executable),
             socketPath: LinuxPaths.updateSocket(environment: ProcessInfo.processInfo.environment),
-            // The tray entry arrives with the tray work (issue #208).
-            setTray: { _ in },
+            setTray: { label in gesto_tray_set_update(label) },
             requestQuit: { [unowned self] in send(.quit) }
         )
         hub.start()

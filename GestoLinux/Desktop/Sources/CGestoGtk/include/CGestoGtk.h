@@ -80,6 +80,9 @@ void *gesto_spin_new(int minimum, int maximum);
 void gesto_spin_set_value(void *spin, int value);
 void gesto_spin_connect_changed(void *spin, gesto_int_cb cb, void *ctx, gesto_release release);
 void *gesto_button_new(const char *label);
+/* A flat button that opens `uri` in the browser when clicked (GtkLinkButton). */
+void *gesto_link_button_new(const char *uri, const char *label);
+void gesto_link_button_set_uri(void *button, const char *uri);
 void gesto_button_connect_clicked(void *button, gesto_cb cb, void *ctx, gesto_release release);
 void *gesto_notebook_new(void);
 void gesto_notebook_insert(void *notebook, void *page, const char *title, int position);
@@ -184,6 +187,8 @@ typedef struct {
 int gesto_tray_start(const gesto_tray_callbacks *callbacks);
 /* `attention` NULL = none; otherwise the icon asks for attention and the tooltip says why. */
 void gesto_tray_set_state(int paused, const char *attention);
+/* The tray entry that points at an update (opens the settings window); NULL hides it. */
+void gesto_tray_set_update(const char *label);
 /* A desktop notification (org.freedesktop.Notifications), sent asynchronously; failures are ignored. */
 void gesto_notify(const char *summary, const char *body);
 
