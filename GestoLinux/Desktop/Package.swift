@@ -30,6 +30,8 @@ let package = Package(
                 "CGestoGtk",
                 .product(name: "GestoAgentProtocol", package: "GestoLinux"),
                 .product(name: "GestoLinuxKit", package: "GestoLinux"),
+                // The private socket of the update hub (issue #207).
+                .product(name: "GestoLinuxSystem", package: "GestoLinux"),
             ]
         ),
         // The settings window uses the same GestoCore and Linux layer as the daemon, through plain C widgets.

@@ -69,8 +69,20 @@ struct GtkProcessRulesTests {
         for url in files {
             let text = try String(contentsOf: url, encoding: .utf8)
             for token in Self.forbiddenNetworkAPIs {
+                if token == "socket(", url.lastPathComponent == "UnixDomainSocket.swift" { continue }
                 #expect(!text.contains(token), "\(url.lastPathComponent) uses \(token)")
             }
+        }
+    }
+
+    /// `UnixDomainSocket.swift` is exempt from the `socket(` rule above because it creates the local socket of the
+    /// update hub; it must stay local: `AF_UNIX` and none of the internet address families.
+    @Test func theLocalSocketFileStaysLocal() throws {
+        let url = Self.packageRoot.appendingPathComponent("Sources/GestoLinuxSystem/UnixDomainSocket.swift")
+        let text = try String(contentsOf: url, encoding: .utf8)
+        #expect(text.contains("AF_UNIX"))
+        for token in ["AF_INET", "AF_INET6", "getaddrinfo", "sockaddr_in"] {
+            #expect(!text.contains(token), "UnixDomainSocket.swift uses \(token)")
         }
     }
 }

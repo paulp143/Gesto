@@ -3,6 +3,7 @@ import CGestoGtk
 import Foundation
 import Glibc
 import GestoAgentProtocol
+import GestoLinuxKit
 
 /// Entry point of `gesto-agent`. Called from the top-level code, which is isolated to the main actor in
 /// Swift 6; everything below is plain synchronous code on the GTK main thread.
@@ -11,6 +12,7 @@ enum AgentMain {
         let app = AgentApp()
         app.start()
         gesto_main_loop_run()
+        app.stop()
         exit(0)
     }
 }
@@ -18,6 +20,9 @@ enum AgentMain {
 /// The resident GTK process next to the daemon (issue #172): draws the HUD and the help bar and shows
 /// the tray icon and the notifications. It talks to the daemon over its standard input, a socket the
 /// daemon created; when the daemon ends, the agent reads end-of-file and ends too.
+///
+/// The update work does not run here: `AgentUpdateHub` starts the short-lived `gesto-update` helper on demand and
+/// serves its status over a private socket (issue #207), so the agent itself never touches the network.
 ///
 /// No Swift concurrency here: GTK runs the GLib main loop on the main thread, so the Dispatch main queue
 /// is never drained and any hop to it would silently never run. Callbacks come from GLib through C
@@ -29,6 +34,8 @@ final class AgentApp {
     private var overlay = AgentOverlay(canDrawOverlay: false, canDrawTrail: false)
     /// The last pause state of the tray; a problem asks for attention without saying whether gestures are paused.
     private var isPaused = false
+    /// Serves the update status and runs the update helper (issue #207).
+    private var updateHub: AgentUpdateHub?
 
     func start() {
         guard gesto_init() == 1 else {
@@ -59,7 +66,27 @@ final class AgentApp {
             }
         )
         startTray(context: context)
+        startUpdateHub()
         send(.ready(hud: canDrawOverlay, trail: canDrawTrail))
+    }
+
+    /// The hub stays quiet until the daemon says that the setting is on: no helper, no network.
+    private func startUpdateHub() {
+        let executable = Self.executablePath()
+        let hub = AgentUpdateHub(
+            helperPath: LinuxPaths.sibling("gesto-update", ofExecutable: executable),
+            socketPath: LinuxPaths.updateSocket(environment: ProcessInfo.processInfo.environment),
+            // The tray entry arrives with the tray work (issue #208).
+            setTray: { _ in },
+            requestQuit: { [unowned self] in send(.quit) }
+        )
+        hub.start()
+        updateHub = hub
+    }
+
+    /// Ends what the agent started; called when the main loop is over.
+    func stop() {
+        updateHub?.stop()
     }
 
     /// The icon asks the agent, not the daemon, to react to clicks: they become messages to the daemon.
@@ -126,9 +153,8 @@ final class AgentApp {
             }
         case .problem(let title, let body):
             gesto_notify(title, body)
-        case .updateSetting:
-            // Handled by the update hub of the agent (issue #207, a later task).
-            break
+        case .updateSetting(let enabled):
+            updateHub?.settingChanged(isEnabled: enabled)
         }
     }
 
@@ -138,6 +164,14 @@ final class AgentApp {
     private func send(_ message: AgentToDaemon) {
         let bytes = Array(AgentWireFormat.encode(message).utf8)
         _ = bytes.withUnsafeBytes { Glibc.send(0, $0.baseAddress, $0.count, Int32(MSG_NOSIGNAL)) }
+    }
+
+    /// Path of the running executable; `gesto-update` is found next to it.
+    private static func executablePath() -> String {
+        var buffer = [CChar](repeating: 0, count: Int(PATH_MAX) + 1)
+        let length = readlink("/proc/self/exe", &buffer, buffer.count - 1)
+        guard length > 0 else { return CommandLine.arguments[0] }
+        return String(decoding: buffer[0..<length].map { UInt8(bitPattern: $0) }, as: UTF8.self)
     }
 
     private static func say(_ text: String) {

@@ -31,10 +31,17 @@ void gesto_switch_connect_active(void *gtk_switch, gesto_int_cb cb, void *ctx, g
 void gesto_load_css(const char *css);
 /* Watches `fd`: `on_ready(ctx, 1)` when readable, `on_ready(ctx, 0)` once on hangup or error (then removed). */
 unsigned gesto_watch_fd(int fd, gesto_int_cb on_ready, void *ctx, gesto_release release);
+/* Stops watching: removes the source `gesto_watch_fd` returned, which runs its `release`. Not for a source whose
+ * `on_ready(ctx, 0)` already ran (that one is gone). Does not close the descriptor. */
+void gesto_source_remove(unsigned source_id);
 /* Calls `cb(ctx)` once after `milliseconds`. Returns the GLib source id. */
 unsigned gesto_timeout_once(unsigned milliseconds, gesto_cb cb, void *ctx, gesto_release release);
 /* Starts `argv` (NULL-terminated, searched in PATH); `on_exit(ctx, code)` with the exit code or -1. Returns 1 if started. */
 int gesto_spawn_async(const char *const *argv, gesto_int_cb on_exit, void *ctx, gesto_release release);
+/* Starts `argv` (NULL-terminated, absolute path) with `stdin_fd` as the child's standard input and output, so
+ * both ends can talk over one socket. `on_exit(ctx, code)` gets the exit code, or -1 if a signal ended it.
+ * Returns the pid, or 0 if it could not start (then `release` already ran). */
+int gesto_spawn_with_stdin(const char *const *argv, int stdin_fd, gesto_int_cb on_exit, void *ctx, gesto_release release);
 /* Runs the default GLib main loop until gesto_main_loop_quit(). */
 void gesto_main_loop_run(void);
 void gesto_main_loop_quit(void);

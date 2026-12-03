@@ -101,6 +101,12 @@ unsigned gesto_watch_fd(int fd, gesto_int_cb on_ready, void *ctx, gesto_release 
                               closure_new(NULL, on_ready, ctx, release), closure_free);
 }
 
+void gesto_source_remove(unsigned source_id) {
+    if (source_id != 0) {
+        g_source_remove(source_id);
+    }
+}
+
 static gboolean timeout_trampoline(gpointer data) {
     gesto_closure *closure = data;
     closure->cb(closure->ctx);
@@ -137,6 +143,29 @@ int gesto_spawn_async(const char *const *argv, gesto_int_cb on_exit, void *ctx, 
     g_child_watch_add_full(G_PRIORITY_DEFAULT, pid, child_trampoline,
                            closure_new(NULL, on_exit, ctx, release), closure_free);
     return 1;
+}
+
+int gesto_spawn_with_stdin(const char *const *argv, int stdin_fd, gesto_int_cb on_exit, void *ctx, gesto_release release) {
+    GPid pid = 0;
+    GError *error = NULL;
+    /* The socket becomes the child's standard input and output; every other descriptor stays closed in the child. */
+    gint source_fds[2] = {stdin_fd, stdin_fd};
+    gint target_fds[2] = {0, 1};
+    gboolean started = g_spawn_async_with_pipes_and_fds(NULL, (const gchar *const *)argv, NULL,
+                                                        G_SPAWN_DO_NOT_REAP_CHILD,
+                                                        NULL, NULL, -1, -1, -1,
+                                                        source_fds, target_fds, 2,
+                                                        &pid, NULL, NULL, NULL, &error);
+    if (!started) {
+        g_clear_error(&error);
+        if (release != NULL) {
+            release(ctx);
+        }
+        return 0;
+    }
+    g_child_watch_add_full(G_PRIORITY_DEFAULT, pid, child_trampoline,
+                           closure_new(NULL, on_exit, ctx, release), closure_free);
+    return (int)pid;
 }
 
 void gesto_main_loop_run(void) {
