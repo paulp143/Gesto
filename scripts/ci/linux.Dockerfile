@@ -3,5 +3,5 @@
 # swift:6.0 without a suffix is Ubuntu 24.04 with GTK 4.14 and would hide APIs missing in 4.6.
 FROM swift:6.0-jammy
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends libgtk-4-dev libxcb1-dev libxext-dev libcairo2-dev pkg-config \
+    && apt-get install -y --no-install-recommends libgtk-4-dev libxcb1-dev libxext-dev libcairo2-dev pkg-config gnupg gpgv \
     && rm -rf /var/lib/apt/lists/*
