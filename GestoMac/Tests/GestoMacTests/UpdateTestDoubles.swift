@@ -65,7 +65,7 @@ final class ImmediateUpdateVerifier: UpdateVerifier, Sendable {
     }
 
     func verify(
-        archive: URL,
+        _ download: DownloadedUpdate,
         in workDirectory: URL,
         expectedVersion: ReleaseVersion,
         currentVersion: ReleaseVersion

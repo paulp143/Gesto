@@ -25,7 +25,7 @@ struct UpdateArchiveVerifier: UpdateVerifier {
     }
 
     func verify(
-        archive: URL,
+        _ download: DownloadedUpdate,
         in workDirectory: URL,
         expectedVersion: ReleaseVersion,
         currentVersion: ReleaseVersion
@@ -33,7 +33,7 @@ struct UpdateArchiveVerifier: UpdateVerifier {
         let target = workDirectory.appendingPathComponent(Self.extractedFolderName)
         let status: Int32
         do {
-            status = try await ProcessRunner.run(ditto, arguments: ["-x", "-k", archive.path, target.path])
+            status = try await ProcessRunner.run(ditto, arguments: ["-x", "-k", download.archive.path, target.path])
         } catch is CancellationError {
             throw CancellationError()
         } catch {
