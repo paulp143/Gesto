@@ -1,0 +1,51 @@
+{
+  "url": "https://api.github.com/repos/paulp143/Gesto/releases/1",
+  "html_url": "https://github.com/paulp143/Gesto/releases/tag/v1.2.3",
+  "id": 1,
+  "tag_name": "v1.2.3",
+  "name": "Gesto 1.2.3",
+  "draft": false,
+  "prerelease": false,
+  "published_at": "2026-12-01T10:00:00Z",
+  "assets": [
+    {
+      "url": "https://api.github.com/repos/paulp143/Gesto/releases/assets/11",
+      "id": 11,
+      "name": "Gesto-1.2.3.dmg",
+      "content_type": "application/octet-stream",
+      "state": "uploaded",
+      "size": 3000000,
+      "browser_download_url": "https://github.com/paulp143/Gesto/releases/download/v1.2.3/Gesto-1.2.3.dmg"
+    },
+    {
+      "url": "https://api.github.com/repos/paulp143/Gesto/releases/assets/13",
+      "id": 13,
+      "name": "Gesto-1.2.3.zip",
+      "content_type": "application/octet-stream",
+      "state": "uploaded",
+      "size": 2500000,
+      "browser_download_url": "https://github.com/paulp143/Gesto/releases/download/v1.2.3/Gesto-1.2.3.zip"
+    },
+    {
+      "url": "https://api.github.com/repos/paulp143/Gesto/releases/assets/15",
+      "id": 15,
+      "name": "gesto_1.2.3_amd64.deb",
+      "content_type": "application/octet-stream",
+      "state": "uploaded",
+      "size": 9000000,
+      "browser_download_url": "https://github.com/paulp143/Gesto/releases/download/v1.2.3/gesto_1.2.3_amd64.deb"
+    },
+    {
+      "id": "21",
+      "name": "gesto-1.2.3-linux-amd64.tar.gz",
+      "size": 20000000,
+      "state": "uploaded"
+    },
+    {
+      "id": 23,
+      "name": "gesto-1.2.3-linux-amd64.tar.gz.sig",
+      "size": "566",
+      "state": "uploaded"
+    }
+  ]
+}
