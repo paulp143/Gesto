@@ -22,6 +22,8 @@ assert_exit 0 bash "$script" --print-launcher "/opt/a b${dollar}c/gesto-settings
 assert_output_contains "Exec=\"/opt/a b\\\\${dollar}c/gesto-settings\""
 # The update helper is part of the install (it is built with the daemon's package).
 assert_file_contains "$script" "install_binary \"\$package/.build/release/gesto-update\" gesto-update"
+# A source build drops the version file and the update key of an earlier release install.
+assert_file_contains "$script" "rm -f \"\$prefix/share/gesto/version\" \"\$prefix/share/gesto/update-key.gpg\""
 assert_exit 64 bash "$script" --print-launcher
 assert_exit 64 bash "$script" --print-launcher relative/gesto-settings
 if [ "$(uname -s)" != "Linux" ]; then

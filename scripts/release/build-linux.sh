@@ -136,6 +136,12 @@ if [ "$profile_count" -eq 0 ]; then
 fi
 
 install -m 0755 -- "$package_dir/Resources/setup-permissions.sh" "$output/share/gesto/setup-permissions.sh"
+# The public key that verifies Linux updates (issue #209) ships only when the maintainer has put it into the repo.
+# Without it the staged install has no key, so it can still be installed and run but never installs an update by
+# itself: the update helper refuses a package that it cannot verify.
+if [ -f "$package_dir/Resources/update-key.gpg" ]; then
+    install -m 0644 -- "$package_dir/Resources/update-key.gpg" "$output/share/gesto/update-key.gpg"
+fi
 if [ -n "$version" ]; then
     printf '%s\n' "$version" > "$output/share/gesto/version"
     chmod 0644 "$output/share/gesto/version"

@@ -145,6 +145,9 @@ if [ -x "$prefix/bin/gesto-settings" ]; then
     echo "installed $applications/gesto-settings.desktop"
 fi
 
+# A build from source is not a release: it carries no version and no update key, so it never replaces itself with
+# a release. Files of an earlier release install in the same prefix are removed for the same reason.
+rm -f "$prefix/share/gesto/version" "$prefix/share/gesto/update-key.gpg"
 cp "$package"/Resources/profiles/*.json "$prefix/share/gesto/profiles/"
 install -m 0755 "$package/Resources/setup-permissions.sh" "$prefix/share/gesto/setup-permissions.sh"
 echo "installed the profiles and the permission setup script in $prefix/share/gesto"
