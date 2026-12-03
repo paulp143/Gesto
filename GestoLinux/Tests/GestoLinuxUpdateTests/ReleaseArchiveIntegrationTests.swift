@@ -1,0 +1,78 @@
+#if os(Linux)
+import Foundation
+import GestoCore
+import GestoLinuxKit
+import Testing
+@testable import GestoLinuxUpdate
+
+/// The archive that `scripts/release/make-linux-archive.sh` builds must pass the strict checks of the update
+/// helper (issue #209): its own ustar reader, the release layout and a real signature check with gpgv.
+@Suite("Release archive")
+struct ReleaseArchiveIntegrationTests {
+    private let repositoryRoot = URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+
+    private func makeStage(in root: URL, version: String) throws -> URL {
+        let files = FileManager.default
+        let stage = root.appendingPathComponent("stage")
+        try files.createDirectory(at: stage.appendingPathComponent("bin"), withIntermediateDirectories: true)
+        try files.createDirectory(at: stage.appendingPathComponent("share/gesto/profiles"), withIntermediateDirectories: true)
+        for name in ["gesto", "gesto-agent", "gesto-settings", "gesto-update"] {
+            let path = stage.appendingPathComponent("bin/\(name)")
+            try "#!/bin/sh\n".write(to: path, atomically: true, encoding: .utf8)
+            try files.setAttributes([.posixPermissions: 0o755], ofItemAtPath: path.path)
+        }
+        try "{}".write(to: stage.appendingPathComponent("share/gesto/profiles/a.json"), atomically: true, encoding: .utf8)
+        let setup = stage.appendingPathComponent("share/gesto/setup-permissions.sh")
+        try "#!/bin/sh\n".write(to: setup, atomically: true, encoding: .utf8)
+        try files.setAttributes([.posixPermissions: 0o755], ofItemAtPath: setup.path)
+        try (version + "\n").write(to: stage.appendingPathComponent("share/gesto/version"), atomically: true, encoding: .utf8)
+        try "key".write(to: stage.appendingPathComponent("share/gesto/update-key.gpg"), atomically: true, encoding: .utf8)
+        return stage
+    }
+
+    private func runScript(stage: URL, version: String, output: URL) throws -> URL {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/bash")
+        process.arguments = [
+            repositoryRoot.appendingPathComponent("scripts/release/make-linux-archive.sh").path,
+            "--stage", stage.path, "--version", version, "--output", output.path, "--epoch", "1700000000", "--require-key",
+        ]
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        try process.run()
+        process.waitUntilExit()
+        guard process.terminationStatus == 0 else { throw CocoaError(.fileWriteUnknown) }
+        return output.appendingPathComponent("gesto-\(version)-linux-amd64.tar.gz")
+    }
+
+    @Test("the script's archive passes the ustar reader, the layout rules and a real signature check")
+    func theScriptsArchiveIsAcceptedByTheVerifier() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("gesto-release-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        defer { try? FileManager.default.removeItem(at: root) }
+        let stage = try makeStage(in: root, version: "1.2.3")
+        let archive = try runScript(stage: stage, version: "1.2.3", output: root.appendingPathComponent("out"))
+
+        // The same bytes through the verifier's own steps: first the listing alone.
+        let gnupg = try TestGnuPG()
+        defer { gnupg.cleanUp() }
+        let keyring = root.appendingPathComponent("keyring.gpg")
+        try gnupg.exportPublicKey(to: keyring)
+        let signature = root.appendingPathComponent("archive.sig")
+        try gnupg.detachSign(archive, to: signature)
+
+        let work = root.appendingPathComponent("work")
+        try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        let verifier = LinuxUpdateVerifier(keyringPath: keyring.path)
+        let update = try await verifier.verify(
+            DownloadedUpdate(archive: archive, signature: signature), in: work,
+            expectedVersion: try #require(ReleaseVersion("1.2.3")), currentVersion: try #require(ReleaseVersion("1.2.2"))
+        )
+        #expect(update.appURL.lastPathComponent == "gesto-1.2.3")
+        let installer = update.appURL.appendingPathComponent("install-user.sh")
+        #expect(FileManager.default.isExecutableFile(atPath: installer.path))
+        #expect(FileManager.default.fileExists(atPath: update.appURL.appendingPathComponent("share/gesto/profiles/a.json").path))
+    }
+}
+#endif
