@@ -34,6 +34,31 @@ public enum LinuxPaths {
         return directory(of: executablePath) + "/../share/gesto"
     }
 
+    /// Absolute $XDG_RUNTIME_DIR + "/gesto-update.sock": the socket of the update hub in the agent (issue #207).
+    /// `nil` without an absolute runtime directory; there is no fallback, because the socket must live in a
+    /// folder that only this user can enter.
+    public static func updateSocket(environment: [String: String]) -> String? {
+        absolute(environment["XDG_RUNTIME_DIR"]).map { $0 + "/gesto-update.sock" }
+    }
+
+    /// Path to the public key of the running install (`<directory>/../share/gesto/update-key.gpg`), or `nil`
+    /// for an unsafe path. The environment is deliberately not consulted: a key from elsewhere must not
+    /// be able to vouch for an update.
+    public static func updateKeyFile(executablePath: String) -> String? {
+        guard isSafeAbsoluteExecutablePath(executablePath) else { return nil }
+        return dataDirectory(environment: [:], executablePath: executablePath) + "/update-key.gpg"
+    }
+
+    /// The install prefix of an executable: `/x/bin/gesto-update` gives `/x`. `nil` unless the path is safe
+    /// and its folder is named `bin`.
+    public static func installPrefix(executablePath: String) -> String? {
+        guard isSafeAbsoluteExecutablePath(executablePath) else { return nil }
+        let binDirectory = directory(of: executablePath)
+        guard binDirectory.hasSuffix("/bin") else { return nil }
+        let prefix = String(binDirectory.dropLast(4))
+        return prefix.isEmpty ? "/" : prefix
+    }
+
     /// Directory of `path` + "/" + name.
     public static func sibling(_ name: String, ofExecutable path: String) -> String {
         directory(of: path) + "/" + name
