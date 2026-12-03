@@ -29,6 +29,10 @@ let package = Package(
             dependencies: ["GestoLinuxKit", "GestoAgentProtocol", "CLinuxInput", .target(name: "CXCB", condition: .when(platforms: [.linux])), core]
         ),
         .executableTarget(name: "GestoLinuxDaemon", dependencies: ["GestoLinuxSystem", "GestoLinuxKit"]),
+        // The update helper's code (issue #207): the only place with network code. The daemon does not depend
+        // on it (`NetworkFreeDaemonTests`), so the daemon never touches the network.
+        .target(name: "GestoLinuxUpdate", dependencies: ["GestoLinuxKit", "GestoLinuxSystem", "GestoAgentProtocol", core]),
+        .testTarget(name: "GestoLinuxUpdateTests", dependencies: ["GestoLinuxUpdate", "GestoLinuxKit", "GestoAgentProtocol", core]),
         .testTarget(name: "GestoLinuxSystemTests", dependencies: ["GestoLinuxSystem", "GestoLinuxKit", "GestoAgentProtocol", "CLinuxInput", core]),
     ]
 )
