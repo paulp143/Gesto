@@ -30,7 +30,7 @@ struct UpdateInstallModelTests {
     }
 
     @Test("installing is not offered when this copy cannot replace itself", arguments: [
-        UpdateInstallBlocker.notReleaseSigned, .translocated, .readOnlyVolume, .folderNotWritable,
+        UpdateInstallBlocker.notReleaseSigned, .translocated, .readOnlyVolume, .folderNotWritable, .systemManaged,
     ])
     func cannotInstallWithBlocker(blocker: UpdateInstallBlocker) {
         let rig = makeTestInstallRig(blocker: blocker)

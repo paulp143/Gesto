@@ -31,6 +31,8 @@ public enum UpdateInstallBlocker: Equatable, Sendable {
     case readOnlyVolume
     /// The folder of the app, or the app itself, is not writable for this user.
     case folderNotWritable
+    /// Installed outside the home folder (the .deb in /usr, or /opt); only the release page is offered (issue #205).
+    case systemManaged
 }
 
 /// How much of the update archive has arrived (issue #192).
