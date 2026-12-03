@@ -59,8 +59,12 @@ struct GtkProcessRulesTests {
         #expect(!function.contains("dataDirectory"))
     }
 
+    /// The one exception is the opt-in update helper (issues #202, #207): `Sources/GestoLinuxUpdate` is the only
+    /// place with network code, and `NetworkFreeDaemonTests` keeps it out of the daemon.
     @Test func linuxLayerMakesNoNetworkCalls() throws {
-        let files = try Self.sourceFiles(under: "Sources") + Self.sourceFiles(under: "Desktop/Sources")
+        let updateTarget = Self.packageRoot.appendingPathComponent("Sources/GestoLinuxUpdate").path + "/"
+        let files = try (Self.sourceFiles(under: "Sources") + Self.sourceFiles(under: "Desktop/Sources"))
+            .filter { !$0.path.hasPrefix(updateTarget) }
         #expect(!files.isEmpty)
         for url in files {
             let text = try String(contentsOf: url, encoding: .utf8)
