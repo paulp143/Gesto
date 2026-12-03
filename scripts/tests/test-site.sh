@@ -92,8 +92,12 @@ readme="$scripts_dir/../README.md"
 assert_no_match "$readme" 'makes no network connections in this version|is planned \(#133\)' "the old privacy wording"
 assert_file_contains "$readme" 'The only exception is the optional update check'
 assert_file_contains "$readme" 'api.github.com'
-# The address named in the texts is the one the app asks.
-assert_file_contains "$scripts_dir/../GestoMac/Sources/GestoMac/GitHubReleaseFeedTransport.swift" 'https://api.github.com/repos/'
+# The address named in the texts is the one the app asks. It lives in GestoCore, shared by macOS and Linux
+# (issue #207); the macOS transport takes it from there.
+endpoints="$scripts_dir/../GestoCore/Sources/GestoCore/GitHubUpdateEndpoints.swift"
+assert_file_contains "$endpoints" 'apiHost = "api.github.com"'
+assert_file_contains "$endpoints" '"https://\(apiHost)/repos/'
+assert_file_contains "$scripts_dir/../GestoMac/Sources/GestoMac/GitHubReleaseFeedTransport.swift" 'GitHubUpdateEndpoints.latestReleaseURL'
 assert_file_contains "$docs_dir/site.js" 'prefers-reduced-motion'
 
 # The script and the style sheet agree on the ids and classes they share.
