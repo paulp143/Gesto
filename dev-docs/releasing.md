@@ -30,7 +30,7 @@ Entschieden am 01.12.2026: **keine zusätzliche Hürde.** Der Job in `release.ym
 
 ## Testreleases
 
-Ein **veröffentlichtes** Release wird `releases/latest` und löst bei allen Nutzern mit eingeschalteter Update-Prüfung einen Hinweis aus. Testreleases (z. B. `v0.0.1`) bleiben deshalb Entwürfe und werden danach mit `gh release delete vX.Y.Z --yes --cleanup-tag` gelöscht. Entwürfe ignorieren sowohl die GitHub-API als auch `ReleaseFeed`. Ohne `--cleanup-tag` bleibt der Tag stehen, und `--generate-notes` des nächsten Releases vergleicht gegen ihn.
+Ein **veröffentlichtes** Release wird `releases/latest` und löst bei allen Nutzern mit eingeschalteter Update-Prüfung einen Hinweis aus. Testreleases (z. B. `v0.0.1`) bleiben deshalb Entwürfe und werden danach mit `gh release delete vX.Y.Z --yes --cleanup-tag` gelöscht. Entwürfe ignorieren sowohl die GitHub-API als auch `ReleaseFeed`. Dasselbe gilt für die Update-Prüfung auf Linux (Phase 11a): Sie fragt dieselbe Stelle und zeigt für das `.deb` den Befehl `sudo apt install ./gesto_X.Y.Z_amd64.deb`, deshalb muss jedes veröffentlichte Release ein `.deb` mit diesem Namen enthalten (`publish-draft.sh --require-deb` stellt das sicher). Das `.deb` enthält jetzt auch `gesto-update`. Ohne `--cleanup-tag` bleibt der Tag stehen, und `--generate-notes` des nächsten Releases vergleicht gegen ihn.
 
 ## Homebrew-Tap aktualisieren
 
