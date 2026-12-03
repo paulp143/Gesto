@@ -85,4 +85,14 @@ struct GtkProcessRulesTests {
             #expect(!text.contains(token), "UnixDomainSocket.swift uses \(token)")
         }
     }
+
+    /// The umask is shared by the whole process. Changing it around `bind` once gave a child that another thread
+    /// started in that moment a mask that stripped the execute bit from unpacked binaries (a flaky test), so the
+    /// socket file gets its mode with `chmod` after `bind` instead.
+    @Test func theSocketDoesNotTouchTheProcessUmask() throws {
+        let url = Self.packageRoot.appendingPathComponent("Sources/GestoLinuxSystem/UnixDomainSocket.swift")
+        let code = try String(contentsOf: url, encoding: .utf8).split(separator: "\n").filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
+        #expect(!code.contains { $0.contains("umask(") })
+        #expect(code.contains { $0.contains("chmod(path, 0o600)") })
+    }
 }
