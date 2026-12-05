@@ -50,16 +50,19 @@ public enum UstarHeader {
         if kind == .directory && size != 0 { return .invalid }
         guard let name = text(block[0..<100]), let prefix = text(block[345..<500]) else { return .invalid }
         var path = prefix.isEmpty ? name : prefix + "/" + name
+        // tar unpacks a regular file whose name ends in a slash as a folder: the two readers would disagree.
+        if kind == .file && path.hasSuffix("/") { return .invalid }
         if path.hasSuffix("/") { path.removeLast() }
         return .entry(UstarEntry(path: path, kind: kind, size: size))
     }
 
     // MARK: Fields
 
-    /// `"ustar\0"` (POSIX) or `"ustar "` (old GNU); both are plain headers.
+    /// `"ustar\0"` followed by the version `"00"`: the POSIX header that `tar --format=ustar` writes. The old GNU
+    /// magic (`"ustar "`) keeps other data where the prefix field is, so tar and this reader would disagree on the
+    /// path: it is refused.
     private static func hasUstarMagic(_ block: [UInt8]) -> Bool {
-        let magic = Array(block[257..<263])
-        return magic == Array("ustar".utf8) + [0] || magic == Array("ustar".utf8) + [UInt8(ascii: " ")]
+        Array(block[257..<265]) == Array("ustar".utf8) + [0, UInt8(ascii: "0"), UInt8(ascii: "0")]
     }
 
     /// The sum of all header bytes with the checksum field counted as spaces.
