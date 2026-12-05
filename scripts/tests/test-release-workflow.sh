@@ -163,6 +163,11 @@ sign_job_checks_the_content_before_signing() {
 
 check "the build image is pinned by digest" build_image_is_pinned
 check "sign-linux checks the archive's key and version before it signs" sign_job_checks_the_content_before_signing
+# The archive step uses bash arrays and must not run under the container default shell (sh).
+archive_step_uses_bash() {
+    linux_job | awk '/name: Build Linux update archive/ { on = 1 } on && /shell: bash/ { found = 1; exit } END { exit !found }'
+}
+check "the archive step runs in bash, not in the container's sh" archive_step_uses_bash
 check "every action is pinned to a commit" actions_pinned
 
 finish
