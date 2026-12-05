@@ -147,6 +147,22 @@ check "only sign-linux uses the signing secrets" secrets_only_in_sign_job
 check "release job found" test -n "$(release_job)"
 check "release waits for sign-linux and handles the skipped case" release_condition_has_the_skipped_branch
 check "release publishes the Linux archive only in the signed case" release_publishes_the_archive_only_when_signed
+# The build image is pinned by digest, and the signing job checks the archive's content before it signs.
+build_image_is_pinned() {
+    linux_job | grep -q -E '^      image: swift:6\.0-jammy@sha256:[0-9a-f]{64}$'
+}
+
+sign_job_checks_the_content_before_signing() {
+    local check sign
+    check=$(sign_job | grep -n -F -m1 'scripts/release/verify-linux-archive-content.sh' | cut -d: -f1)
+    sign=$(sign_job | grep -n -F -m1 'scripts/release/sign-linux.sh' | cut -d: -f1)
+    [ -n "$check" ] && [ -n "$sign" ] && [ "$check" -lt "$sign" ] \
+        && sign_job | grep -q -F -- '--key GestoLinux/Resources/update-key.gpg' \
+        && sign_job | grep -q -F -- '--fingerprint-file scripts/release/linux-signing-key.fingerprint'
+}
+
+check "the build image is pinned by digest" build_image_is_pinned
+check "sign-linux checks the archive's key and version before it signs" sign_job_checks_the_content_before_signing
 check "every action is pinned to a commit" actions_pinned
 
 finish

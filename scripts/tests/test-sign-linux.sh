@@ -95,4 +95,48 @@ assert_exit 1 env LINUX_SIGNING_KEY="not a key" LINUX_SIGNING_KEY_PASSPHRASE=x "
 assert_exit 0 env GNUPGHOME="$TEST_TMP/not-used" LINUX_SIGNING_KEY="$secret_key" LINUX_SIGNING_KEY_PASSPHRASE="$passphrase" "$sign" --archive "$archive" --fingerprint-file "$TEST_TMP/fingerprint"
 assert_exit 1 test -e "$TEST_TMP/not-used"
 assert_exit 1 test -e "$fake_home/.gnupg"
+# verify-linux-archive-content.sh: the archive carries the key, the fingerprint and the version of the tag.
+check="$scripts_dir/release/verify-linux-archive-content.sh"
+tag_key="$TEST_TMP/tag/update-key.gpg"
+tag_fingerprint="$TEST_TMP/tag/linux-signing-key.fingerprint"
+mkdir -p "$TEST_TMP/tag"
+printf 'key bytes\n' > "$tag_key"
+printf '0123456789ABCDEF0123456789ABCDEF01234567\n' > "$tag_fingerprint"
+make_content_archive() {
+    local dir="$TEST_TMP/content/$1"
+    mkdir -p "$dir/gesto-1.2.3/share/gesto"
+    cp "$tag_key" "$dir/gesto-1.2.3/share/gesto/update-key.gpg"
+    cp "$tag_fingerprint" "$dir/gesto-1.2.3/share/gesto/update-key.fingerprint"
+    echo "${2:-1.2.3}" > "$dir/gesto-1.2.3/share/gesto/version"
+    tar -czf "$dir/archive.tar.gz" -C "$dir" gesto-1.2.3
+    echo "$dir/archive.tar.gz"
+}
+good=$(make_content_archive good)
+assert_exit 2 "$check" --archive "$good" --version 1.2.3 --key "$tag_key"
+assert_exit 2 "$check" --archive "$good" --version 1.2 --key "$tag_key" --fingerprint-file "$tag_fingerprint"
+assert_exit 0 "$check" --archive "$good" --version 1.2.3 --key "$tag_key" --fingerprint-file "$tag_fingerprint"
+assert_output_contains "carries the key, the fingerprint and version 1.2.3"
+
+other_key="$TEST_TMP/content/other.gpg"
+printf 'another key\n' > "$other_key"
+assert_exit 1 "$check" --archive "$good" --version 1.2.3 --key "$other_key" --fingerprint-file "$tag_fingerprint"
+assert_output_contains "update key is not the key of this tag"
+
+other_fingerprint="$TEST_TMP/content/other.fingerprint"
+printf 'FEDCBA9876543210FEDCBA9876543210FEDCBA98\n' > "$other_fingerprint"
+assert_exit 1 "$check" --archive "$good" --version 1.2.3 --key "$tag_key" --fingerprint-file "$other_fingerprint"
+assert_output_contains "fingerprint is not the fingerprint of this tag"
+
+stale=$(make_content_archive stale 1.2.9)
+assert_exit 1 "$check" --archive "$stale" --version 1.2.3 --key "$tag_key" --fingerprint-file "$tag_fingerprint"
+assert_output_contains "version file does not hold 1.2.3"
+
+missing="$TEST_TMP/content/missing"
+mkdir -p "$missing/gesto-1.2.3/share/gesto"
+cp "$tag_key" "$missing/gesto-1.2.3/share/gesto/update-key.gpg"
+echo "1.2.3" > "$missing/gesto-1.2.3/share/gesto/version"
+tar -czf "$missing/archive.tar.gz" -C "$missing" gesto-1.2.3
+assert_exit 1 "$check" --archive "$missing/archive.tar.gz" --version 1.2.3 --key "$tag_key" --fingerprint-file "$tag_fingerprint"
+assert_output_contains "update-key.fingerprint is missing"
+
 finish
