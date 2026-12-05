@@ -173,6 +173,8 @@ final class UpdateSection {
     private func showConfirmation(version: String?) {
         guard let version else {
             confirmedVersion = nil
+            openDialog?.dismiss()
+            openDialog = nil
             return
         }
         guard version != confirmedVersion, let parentWindow else { return }

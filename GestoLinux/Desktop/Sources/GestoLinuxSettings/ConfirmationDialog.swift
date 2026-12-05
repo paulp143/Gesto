@@ -45,6 +45,14 @@ final class ConfirmationDialog {
         gesto_window_present(window)
     }
 
+    /// Closes the dialog without a decision: the update no longer waits for one (cancelled elsewhere, or the setting
+    /// was switched off). Neither button's action runs.
+    func dismiss() {
+        guard !isDecided else { return }
+        isDecided = true
+        gesto_window_close(window)
+    }
+
     private final class Destroyed {
         let action: () -> Void
         init(_ action: @escaping () -> Void) { self.action = action }

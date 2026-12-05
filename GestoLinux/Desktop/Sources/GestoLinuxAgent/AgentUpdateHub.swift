@@ -98,7 +98,11 @@ final class AgentUpdateHub {
             case .spawnHelper(let initial):
                 spawnHelper(initial: initial)
             case .sendToHelper(let command):
-                if let helper { _ = UnixDomainSocket.sendLine(UpdateWireFormat.encode(command), on: helper.descriptor) }
+                if let helper, !UnixDomainSocket.sendLine(UpdateWireFormat.encode(command), on: helper.descriptor) {
+                    // The helper ended meanwhile and the command was not written: it goes to a new helper.
+                    closeHelper(terminate: false)
+                    apply(logic.helperRejected(command))
+                }
             case .stopHelper:
                 closeHelper()
             case .broadcast(let status):
@@ -142,7 +146,8 @@ final class AgentUpdateHub {
             helperEnd,
             { context, code in
                 guard let context else { return }
-                Unmanaged<ExitContext>.fromOpaque(context).takeUnretainedValue().hub.helperEnded(code: code)
+                let exit = Unmanaged<ExitContext>.fromOpaque(context).takeUnretainedValue()
+                exit.hub.helperEnded(pid: exit.pid, code: code)
             },
             exitContext,
             { context in
@@ -157,6 +162,7 @@ final class AgentUpdateHub {
             apply(logic.helperSpawnFailed())
             return
         }
+        Unmanaged<ExitContext>.fromOpaque(exitContext).takeUnretainedValue().pid = pid
         helper = Helper(descriptor: ownEnd, pid: pid, source: watch(ownEnd, kind: .helper(pid: pid)))
         for command in initial {
             _ = UnixDomainSocket.sendLine(UpdateWireFormat.encode(command), on: ownEnd)
@@ -165,12 +171,15 @@ final class AgentUpdateHub {
 
     private final class ExitContext {
         unowned let hub: AgentUpdateHub
+        /// The helper this callback belongs to; set once the helper has started.
+        var pid: pid_t = 0
         init(hub: AgentUpdateHub) { self.hub = hub }
     }
 
-    /// The exit callback of GLib: the helper that is running ended by itself (a stopped one is already gone).
-    private func helperEnded(code: Int32) {
-        guard let current = helper else { return }
+    /// The exit callback of GLib: the helper that is running ended by itself. The exit of a helper that was stopped
+    /// or replaced is ignored, so it never ends the helper that runs now.
+    private func helperEnded(pid: pid_t, code: Int32) {
+        guard let current = helper, current.pid == pid else { return }
         let sentAnyStatus = current.sentAnyStatus
         // Read what the helper wrote last (its final status) before the socket goes.
         readHelper()
