@@ -90,7 +90,7 @@ public struct LinuxUpdateVerifier: UpdateVerifier {
         guard tarStatus == 0 else { throw UpdateInstallFailure.invalidArchive }
         try Task.checkCancellation()
         let root = unpacked.appendingPathComponent(LinuxUpdateLayout.topFolderName(version: expectedVersion.description))
-        try Self.checkUnpackedTree(root)
+        try Self.checkUnpackedTree(unpacked: unpacked, root: root, listed: entries)
 
         // 4. Version.
         let versionText = try? String(contentsOf: root.appendingPathComponent("share/gesto/version"), encoding: .utf8)
@@ -143,13 +143,31 @@ public struct LinuxUpdateVerifier: UpdateVerifier {
 
     // MARK: Unpacked tree
 
-    /// Only regular files and folders; the binaries are regular and executable by the owner.
-    private static func checkUnpackedTree(_ root: URL) throws {
+    /// Only regular files and folders, and nothing that the listing did not name (tar may create a folder without an
+    /// entry of its own, so the folders of every listed path count as named). The required files are regular files,
+    /// and the binaries are regular and executable by the owner.
+    private static func checkUnpackedTree(unpacked: URL, root: URL, listed: [UstarEntry]) throws {
         let files = FileManager.default
-        guard let enumerator = files.enumerator(atPath: root.path) else { throw UpdateInstallFailure.invalidArchive }
+        var named = Set<String>()
+        for entry in listed {
+            var path = entry.path
+            named.insert(path)
+            while let slash = path.lastIndex(of: "/") {
+                path = String(path[..<slash])
+                named.insert(path)
+            }
+        }
+        guard let enumerator = files.enumerator(atPath: unpacked.path) else { throw UpdateInstallFailure.invalidArchive }
         for case let relative as String in enumerator {
-            let type = try? files.attributesOfItem(atPath: root.appendingPathComponent(relative).path)[.type] as? FileAttributeType
+            guard named.contains(relative) else { throw UpdateInstallFailure.invalidArchive }
+            let type = try? files.attributesOfItem(atPath: unpacked.appendingPathComponent(relative).path)[.type] as? FileAttributeType
             guard type == .typeRegular || type == .typeDirectory else { throw UpdateInstallFailure.invalidArchive }
+        }
+        for name in LinuxUpdateLayout.requiredFiles {
+            var info = stat()
+            guard lstat(root.appendingPathComponent(name).path, &info) == 0, (info.st_mode & S_IFMT) == S_IFREG else {
+                throw UpdateInstallFailure.invalidArchive
+            }
         }
         for name in LinuxUpdateLayout.executables {
             var info = stat()

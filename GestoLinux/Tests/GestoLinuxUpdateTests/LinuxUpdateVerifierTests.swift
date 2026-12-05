@@ -124,6 +124,14 @@ struct LinuxUpdateVerifierTests {
         #expect(failure(await verify(rig)) == .invalidArchive)
     }
 
+    @Test("a regular file named like a folder is invalidArchive, because tar would make a folder of it")
+    func aTrailingSlashFileIsInvalidArchive() async throws {
+        let rig = try Rig()
+        defer { rig.cleanUp() }
+        try rig.signedArchive(TestTarWriter.releaseItems(version: "1.2.3") + [.file("gesto-1.2.3/share/gesto/update-key.gpg/")])
+        #expect(failure(await verify(rig)) == .invalidArchive)
+    }
+
     @Test("a dot-dot entry is invalidArchive")
     func aDotDotEntryIsInvalidArchive() async throws {
         let rig = try Rig()

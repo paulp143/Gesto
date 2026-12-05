@@ -24,11 +24,22 @@ struct UstarHeaderTests {
         #expect(UstarHeader.parse(UstarTestBlocks.header(name: "a", corruptChecksum: true)) == .invalid)
     }
 
-    @Test("only ustar magic is accepted")
-    func onlyUstarMagicIsAccepted() {
-        #expect(UstarHeader.parse(UstarTestBlocks.header(name: "a", magic: Array("ustar ".utf8))) != .invalid)
-        #expect(UstarHeader.parse(UstarTestBlocks.header(name: "a", magic: Array("ustaR".utf8) + [0])) == .invalid)
-        #expect(UstarHeader.parse(UstarTestBlocks.header(name: "a", magic: [0, 0, 0, 0, 0, 0])) == .invalid)
+    @Test("only the POSIX magic with version 00 is accepted")
+    func onlyPosixUstarMagicIsAccepted() {
+        #expect(UstarHeader.parse(UstarTestBlocks.header(name: "a")) != .invalid)
+        // The old GNU magic: its prefix field holds other data, so it is refused.
+        #expect(UstarHeader.parse(UstarTestBlocks.header(name: "a", magic: Array("ustar  ".utf8) + [0])) == .invalid)
+        #expect(UstarHeader.parse(UstarTestBlocks.header(name: "a", magic: Array("ustar\u{0}01".utf8))) == .invalid)
+        #expect(UstarHeader.parse(UstarTestBlocks.header(name: "a", magic: Array("ustaR".utf8) + [0, 0x30, 0x30])) == .invalid)
+        #expect(UstarHeader.parse(UstarTestBlocks.header(name: "a", magic: [0, 0, 0, 0, 0, 0, 0, 0])) == .invalid)
+    }
+
+    @Test("a regular file whose name ends in a slash is invalid, a folder with one is not")
+    func trailingSlashOnlyMarksFolders() {
+        #expect(UstarHeader.parse(UstarTestBlocks.header(name: "share/gesto/update-key.gpg/")) == .invalid)
+        #expect(UstarHeader.parse(UstarTestBlocks.header(name: "share/gesto/", type: UInt8(ascii: "5"))) == .entry(
+            UstarEntry(path: "share/gesto", kind: .directory, size: 0)
+        ))
     }
 
     @Test("links, devices, fifos, pax and GNU types are invalid", arguments: ["1", "2", "3", "4", "6", "7", "x", "g", "L", "K"])

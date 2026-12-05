@@ -7,7 +7,7 @@ enum UstarTestBlocks {
         prefix: String = "",
         type: UInt8 = UInt8(ascii: "0"),
         size: Int = 0,
-        magic: [UInt8] = Array("ustar".utf8) + [0],
+        magic: [UInt8] = Array("ustar".utf8) + [0, UInt8(ascii: "0"), UInt8(ascii: "0")],
         sizeField: [UInt8]? = nil,
         corruptChecksum: Bool = false
     ) -> [UInt8] {

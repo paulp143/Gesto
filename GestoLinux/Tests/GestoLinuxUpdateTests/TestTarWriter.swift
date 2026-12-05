@@ -78,7 +78,7 @@ enum TestTarWriter {
         put(octal(item.data.count, width: 12), at: 124)
         block[156] = item.type
         put(Array(item.linkName.utf8), at: 157)
-        put(Array("ustar".utf8) + [0], at: 257)
+        put(Array("ustar".utf8) + [0, UInt8(ascii: "0"), UInt8(ascii: "0")], at: 257)
         for index in 148..<156 { block[index] = 0x20 }
         let sum = block.reduce(0) { $0 + Int($1) }
         put(Array(String(sum, radix: 8).utf8), at: 148)
