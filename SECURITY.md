@@ -43,3 +43,8 @@ Out of scope:
 
 - Vulnerabilities in third-party dependencies without a demonstrated impact on Gesto
 - Issues that require physical access to an already unlocked machine
+
+## Linux updates
+
+The Linux home folder install updates itself from GitHub releases. Its archive is signed with a dedicated GnuPG key (Ed25519). The app checks the signature with `gpgv` against the key shipped in the install, requires the signer to be the fingerprint pinned in the install, checks the archive's contents and version, and installs only a newer signed release. The fingerprint of the release key is stored in the repository as `scripts/release/linux-signing-key.fingerprint`. Rotating the key is not planned; if it ever happens, it will be announced here. Report a suspected compromise of the key privately, as described above.
+

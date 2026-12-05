@@ -114,6 +114,18 @@ Eigener Lauf für Zorin OS unter X11, vor dem Merge von 11a (#207, #208). Die Nu
 
 - [ ] Alle Schritte 42–50 wie erwartet. Abweichungen als eigenes Issue mit Verweis auf #207 oder #208.
 
+## Linux: Selbst-Update der Home-Ordner-Installation (manuell)
+
+Nicht nummeriert, weil die Abnahme für Linux nicht Teil des macOS-Standardlaufs ist. Nur vor einem Release, das ein Linux-Archiv enthält. Testlauf auf einem Zorin- oder Ubuntu-Rechner mit X11, mit einer älteren Version im Home-Ordner und dem Release-Entwurf als Ziel.
+
+- [ ] Archiv prüfen: `sha256sum -c` meldet OK, `gpgv` mit dem Schlüssel aus dem Tag gibt `VALIDSIG` mit dem Fingerabdruck aus `scripts/release/linux-signing-key.fingerprint`.
+- [ ] `./install-user.sh` aus dem Archiv installiert die ältere Version; Gesto läuft.
+- [ ] Einstellungen → Allgemein → Updates: „Nach Updates suchen“ einschalten, „Jetzt prüfen“ zeigt die neue Version.
+- [ ] „Jetzt installieren“ zeigt den Fortschritt; „Abbrechen“ entfernt den Download und ändert nichts.
+- [ ] Erneut „Jetzt installieren“, dann im Dialog „Installieren und neu starten“: Gesto startet als neue Version, der Menüeintrag und die Autostart-Zeile zeigen auf `~/.local/opt/gesto`.
+- [ ] Im Dialog „Abbrechen“ und das Fenster schließen, je einmal: beides ändert die Installation nicht.
+- [ ] Ein `.deb`-Test: nur der Hinweis mit `sudo apt install ./gesto_X.Y.Z_amd64.deb`, kein „Jetzt installieren“.
+
 ## Betriebssysteme
 
 | macOS | getestet | nicht getestet | Bemerkung |
