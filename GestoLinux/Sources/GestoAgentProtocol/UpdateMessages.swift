@@ -54,7 +54,7 @@ public struct UpdateStatusMessage: Equatable, Sendable {
 
     /// Why this installation cannot replace itself; `.none` means it can.
     public enum Blocker: String, CaseIterable, Sendable {
-        case none, systemManaged, notReleaseSigned, readOnlyVolume, folderNotWritable
+        case none, systemManaged, notReleaseSigned, readOnlyVolume, folderNotWritable, notDedicatedFolder
     }
 
     public let check: Check

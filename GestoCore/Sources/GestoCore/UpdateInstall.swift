@@ -33,6 +33,9 @@ public enum UpdateInstallBlocker: Equatable, Sendable {
     case folderNotWritable
     /// Installed outside the home folder (the .deb in /usr, or /opt); only the release page is offered (issue #205).
     case systemManaged
+    /// The install folder is not a Gesto folder of its own (named `gesto`, holding only `bin` and `share`): replacing
+    /// it would take other files along (Linux only, issue #206).
+    case notDedicatedFolder
 }
 
 /// How much of the update archive has arrived (issue #192).

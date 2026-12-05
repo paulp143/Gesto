@@ -11,11 +11,13 @@ struct LinuxUpdateBlockerRulesTests {
         key: Bool = true,
         version: Bool = true,
         readOnly: Bool = false,
-        replaceable: Bool = true
+        replaceable: Bool = true,
+        dedicated: Bool = true
     ) -> LinuxInstallFacts {
         LinuxInstallFacts(
             prefix: prefix, home: home, prefixIsOwnedRealDirectory: owned, hasUpdateKey: key,
-            hasValidVersionFile: version, isOnReadOnlyFileSystem: readOnly, canReplacePrefix: replaceable
+            hasValidVersionFile: version, isOnReadOnlyFileSystem: readOnly, canReplacePrefix: replaceable,
+            hasOnlyGestoEntries: dedicated
         )
     }
 
@@ -29,7 +31,18 @@ struct LinuxUpdateBlockerRulesTests {
         #expect(LinuxUpdateBlockerRules.blocker(facts(readOnly: true, replaceable: false)) == .readOnlyVolume)
         #expect(LinuxUpdateBlockerRules.blocker(facts(replaceable: false)) == .folderNotWritable)
         #expect(LinuxUpdateBlockerRules.blocker(facts(owned: false)) == .folderNotWritable)
+        #expect(LinuxUpdateBlockerRules.blocker(facts(dedicated: false)) == .notDedicatedFolder)
+        #expect(LinuxUpdateBlockerRules.blocker(facts(replaceable: false, dedicated: false)) == .folderNotWritable)
         #expect(LinuxUpdateBlockerRules.blocker(facts()) == nil)
+    }
+
+    @Test func aDedicatedFolderIsNamedGestoAndHoldsOnlyBinAndShare() {
+        #expect(LinuxUpdateBlockerRules.isDedicatedFolder(prefix: "/home/u/.local/opt/gesto", entries: ["bin", "share"]))
+        #expect(LinuxUpdateBlockerRules.isDedicatedFolder(prefix: "/home/u/.local/opt/gesto", entries: []))
+        #expect(!LinuxUpdateBlockerRules.isDedicatedFolder(prefix: "/home/u/.local/opt/gesto", entries: ["bin", "share", "lib"]))
+        #expect(!LinuxUpdateBlockerRules.isDedicatedFolder(prefix: "/home/u/.local", entries: ["bin", "share", "opt"]))
+        #expect(!LinuxUpdateBlockerRules.isDedicatedFolder(prefix: "/home/u/.local/opt/gesto-2", entries: ["bin", "share"]))
+        #expect(!LinuxUpdateBlockerRules.isDedicatedFolder(prefix: "/home/u/.local/opt/gesto", entries: nil))
     }
 
     @Test func homeItselfIsNotInsideHome() {
