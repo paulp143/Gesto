@@ -31,6 +31,10 @@ public final class UpdateService {
     /// `true` from the install command until its check, download and verification have ended. Without it the
     /// helper would rest (and exit) as soon as the fresh check finishes, before the download has started.
     private var isPreparingInstall = false
+    /// An install that was asked for while a check runs: it starts when the check has ended (issue #207).
+    private var isInstallPending = false
+    /// Set as soon as a check is asked for, before its task has started: the controller's own state lags behind.
+    private var isCheckInFlight = false
 
     /// `requestRestart` is called after the swap succeeded: the helper tells the agent to restart Gesto and ends.
     public init(
@@ -70,7 +74,10 @@ public final class UpdateService {
             flag.isEnabled = enabled
             check.settingDidChange(isEnabled: enabled)
             install.settingDidChange(isEnabled: enabled)
-            if !enabled { restIfIdle() }
+            if !enabled {
+                isInstallPending = false
+                restIfIdle()
+            }
         case .checkAtLaunch:
             runCheck { await $0.checkAtLaunch() }
         case .checkNow:
@@ -84,6 +91,7 @@ public final class UpdateService {
                 self?.restIfIdle()
             }
         case .cancel:
+            isInstallPending = false
             install.cancel()
             restIfIdle()
         }
@@ -123,9 +131,17 @@ public final class UpdateService {
 
     private func runCheck(_ operation: @escaping @MainActor (UpdateCheckController) async -> Void) {
         let check = check
+        isCheckInFlight = true
         Task { @MainActor [weak self] in
             await operation(check)
-            self?.restIfIdle()
+            guard let self else { return }
+            self.isCheckInFlight = false
+            if self.isInstallPending {
+                self.isInstallPending = false
+                self.runInstall()
+            } else {
+                self.restIfIdle()
+            }
         }
     }
 
@@ -133,6 +149,11 @@ public final class UpdateService {
     /// then the download and the verification. Nothing is downloaded with a blocker or without a Linux package.
     private func runInstall() {
         guard !install.state.isBusy, !isPreparingInstall else { return }
+        // A check that runs now is awaited: the install starts when it has ended (runCheck resumes it).
+        guard !isCheckInFlight, check.state != .checking else {
+            isInstallPending = true
+            return
+        }
         isPreparingInstall = true
         let check = check
         let install = install
@@ -164,7 +185,9 @@ public final class UpdateService {
 
     /// Rests unless a check runs or an update is being prepared, downloaded, verified, confirmed or installed.
     private func restIfIdle() {
-        guard check.state != .checking, !isPreparingInstall, !install.state.isBusy else { return }
+        guard !isCheckInFlight, check.state != .checking, !isPreparingInstall, !isInstallPending, !install.state.isBusy else {
+            return
+        }
         onRest?()
     }
 }

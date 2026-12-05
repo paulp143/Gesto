@@ -123,6 +123,23 @@ private final class FakeInstaller: UpdateInstaller, Sendable {
 }
 
 @MainActor
+/// Answers like `ReleaseTransport`, but the first check is slow: an install asked for during it has to wait.
+private final class SlowFirstCheckTransport: ReleaseFeedTransport, Sendable {
+    private let calls = Mutex(0)
+    let inner: ReleaseTransport
+
+    init(inner: ReleaseTransport) { self.inner = inner }
+
+    func fetchLatestRelease() async throws -> ReleaseFeedResponse {
+        let isFirst = calls.withLock { count -> Bool in
+            count += 1
+            return count == 1
+        }
+        if isFirst { try await Task.sleep(for: .milliseconds(300)) }
+        return try await inner.fetchLatestRelease()
+    }
+}
+
 private final class Recorder {
     var statuses: [UpdateStatusMessage] = []
     var rests = 0
@@ -365,6 +382,23 @@ struct UpdateServiceTests {
         await wait { service.status.check == .failed(.unknownCurrentVersion) }
         #expect(service.status.check == .failed(.unknownCurrentVersion))
         #expect(transport.callCount == 0)
+    }
+
+
+    @Test("an install asked for during a running check waits for the check, then runs")
+    func installDuringACheckWaitsForIt() async {
+        let inner = ReleaseTransport()
+        let installer = FakeInstaller()
+        defer { installer.workDirectories.forEach { try? FileManager.default.removeItem(at: $0) } }
+        let (service, _) = makeService(transport: SlowFirstCheckTransport(inner: inner), installer: installer)
+        service.handle(.setEnabled(true))
+        service.handle(.checkNow)
+        service.handle(.install)
+        #expect(service.status.install == .idle, "nothing is downloaded while the check runs")
+        await wait { service.status.install == .awaitingConfirmation(version: "0.2.0") }
+        #expect(service.status.install == .awaitingConfirmation(version: "0.2.0"))
+        #expect(inner.callCount == 2, "the check, then the fresh check of the install")
+        #expect(installer.installCount == 0)
     }
 }
 #endif

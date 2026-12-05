@@ -67,18 +67,19 @@ enum LinuxProcessRunner {
                     continuation.resume(throwing: CancellationError())
                     return
                 }
+                // Set before the launch: a process that ends at once clears it in the handler, and nothing after the
+                // launch may set it back, or a cancel would signal a process that is gone.
+                shared.state.withLock { $0.running = true }
                 do {
                     try process.run()
                 } catch {
+                    shared.state.withLock { $0.running = false }
                     process.terminationHandler = nil
                     continuation.resume(throwing: error)
                     return
                 }
-                // A cancel that came in during the launch is handled here: terminate only a running process.
-                let cancelledMeanwhile = shared.state.withLock { state -> Bool in
-                    state.running = true
-                    return state.cancelled
-                }
+                // A cancel that came in during the launch: terminate only a process that is still running.
+                let cancelledMeanwhile = shared.state.withLock { state in state.cancelled && state.running }
                 if cancelledMeanwhile { stop(process, shared: shared) }
             }
         } onCancel: {
