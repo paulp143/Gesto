@@ -55,10 +55,12 @@ bash "$local_script" --print-launcher "$prefix/bin/gesto-settings" > "$TEST_TMP/
 assert_exit 0 cmp "$TEST_TMP/expected.desktop" "$home/.local/share/applications/gesto-settings.desktop"
 
 # A second install replaces the first completely and leaves no copy of the old one behind.
-echo "stale" > "$prefix/stale-file"
+# The old files sit in bin/ and share/, the only folders a Gesto install holds (a file next to them makes the
+# target refused, see below).
+echo "stale" > "$prefix/bin/stale-file"
 echo "1.2.4" > "$release/share/gesto/version"
 assert_exit 0 "${sandbox[@]}" bash "$installer" --prefix "$prefix"
-assert_exit 1 test -e "$prefix/stale-file"
+assert_exit 1 test -e "$prefix/bin/stale-file"
 assert_file_contains "$prefix/share/gesto/version" "1.2.4"
 assert_exit 0 bash -c "ls -A '$home/opt' | grep -q '^\\.gesto-install-' && exit 1 || exit 0"
 assert_file_contains "$home/.config/sentinel" "keep"
@@ -108,6 +110,27 @@ chmod +x "$fakebin/ldd"
 assert_exit 1 "${sandbox[@]}" PATH="$fakebin:$PATH" bash "$installer" --prefix "$TEST_TMP/other"
 assert_output_contains "sudo apt install libcurl4"
 assert_exit 1 test -e "$TEST_TMP/other"
+
+# A target that is not a folder of its own is never replaced: the update would take its other files along.
+mkdir -p "$TEST_TMP/mixed/gesto"
+echo "keep" > "$TEST_TMP/mixed/gesto/notes"
+assert_exit 1 "${sandbox[@]}" bash "$installer" --prefix "$TEST_TMP/mixed/gesto"
+assert_output_contains "wird nicht ersetzt"
+assert_file_contains "$TEST_TMP/mixed/gesto/notes" "keep"
+assert_exit 1 test -e "$TEST_TMP/mixed/gesto/bin"
+
+# The name must be gesto, whatever else the folder holds.
+assert_exit 1 "${sandbox[@]}" bash "$installer" --prefix "$TEST_TMP/notgesto"
+assert_output_contains "muss \"gesto\" heißen"
+assert_exit 1 test -e "$TEST_TMP/notgesto"
+
+# A parent folder that others can write to is refused: a swap there could be redirected.
+mkdir -p "$TEST_TMP/open"
+chmod 0777 "$TEST_TMP/open"
+assert_exit 1 "${sandbox[@]}" bash "$installer" --prefix "$TEST_TMP/open/gesto"
+assert_output_contains "für andere beschreibbar"
+assert_exit 1 test -e "$TEST_TMP/open/gesto"
+chmod 0755 "$TEST_TMP/open"
 
 # Run from somewhere that is not an unpacked release.
 cp "$script" "$TEST_TMP/lonely.sh"

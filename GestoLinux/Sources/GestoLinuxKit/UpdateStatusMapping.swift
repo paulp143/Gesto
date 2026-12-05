@@ -93,6 +93,7 @@ public enum UpdateStatusMapping {
         case .notReleaseSigned?: return .notReleaseSigned
         case .readOnlyVolume?, .translocated?: return .readOnlyVolume
         case .folderNotWritable?: return .folderNotWritable
+        case .notDedicatedFolder?: return .notDedicatedFolder
         }
     }
 }

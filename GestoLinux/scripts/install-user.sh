@@ -122,6 +122,37 @@ fi
 # Copy next to the target, so the final steps are renames on one file system.
 parent=$(dirname -- "$prefix")
 mkdir -p -- "$parent"
+
+# The update replaces the whole prefix, so only a folder of its own may be the target: named gesto, holding only
+# bin and share, and not writable for other users (the same rules as LinuxUpdateBlockerRules in GestoLinuxKit).
+if [ "$(basename -- "$prefix")" != gesto ]; then
+    echo "Der Zielordner muss \"gesto\" heißen: $prefix" >&2
+    exit 1
+fi
+if [ -L "$prefix" ] || { [ -e "$prefix" ] && [ ! -d "$prefix" ]; }; then
+    echo "Der Zielordner ist kein Ordner: $prefix. Nichts wurde verändert." >&2
+    exit 1
+fi
+if [ -d "$prefix" ]; then
+    while IFS= read -r entry; do
+        case "$entry" in
+            bin | share) ;;
+            *)
+                echo "Der Zielordner enthält andere Dateien als bin/ und share/ und wird nicht ersetzt: $prefix" >&2
+                exit 1
+                ;;
+        esac
+    done < <(find "$prefix" -mindepth 1 -maxdepth 1 -printf '%f\n')
+fi
+read -r parent_uid parent_gid parent_mode < <(stat -c '%u %g %a' -- "$parent")
+if [ "$parent_uid" != "$(id -u)" ]; then
+    echo "Der Ordner $parent gehört nicht dir. Nichts wurde verändert." >&2
+    exit 1
+fi
+if (( (8#$parent_mode & 2) != 0 )) || { (( (8#$parent_mode & 020) != 0 )) && [ "$parent_gid" != "$(id -g)" ]; }; then
+    echo "Der Ordner $parent ist für andere beschreibbar. Nichts wurde verändert." >&2
+    exit 1
+fi
 work=$(mktemp -d "$parent/.gesto-install-XXXXXX")
 cleanup() { rm -rf -- "$work"; }
 trap cleanup EXIT

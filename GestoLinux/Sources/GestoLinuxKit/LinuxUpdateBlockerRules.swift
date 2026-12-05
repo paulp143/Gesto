@@ -16,6 +16,8 @@ public struct LinuxInstallFacts: Equatable, Sendable {
     public let isOnReadOnlyFileSystem: Bool
     /// `true` if the parent folder of the prefix lets this user swap the prefix.
     public let canReplacePrefix: Bool
+    /// `true` if the prefix is named `gesto` and holds only `bin` and `share` at the top (see `isDedicatedFolder`).
+    public let hasOnlyGestoEntries: Bool
 
     public init(
         prefix: String,
@@ -24,8 +26,10 @@ public struct LinuxInstallFacts: Equatable, Sendable {
         hasUpdateKey: Bool,
         hasValidVersionFile: Bool,
         isOnReadOnlyFileSystem: Bool,
-        canReplacePrefix: Bool
+        canReplacePrefix: Bool,
+        hasOnlyGestoEntries: Bool
     ) {
+        self.hasOnlyGestoEntries = hasOnlyGestoEntries
         self.prefix = prefix
         self.home = home
         self.prefixIsOwnedRealDirectory = prefixIsOwnedRealDirectory
@@ -39,13 +43,25 @@ public struct LinuxInstallFacts: Equatable, Sendable {
 /// Decides whether a Linux install can replace itself without root (issue #206).
 public enum LinuxUpdateBlockerRules {
     /// The first reason that applies, in the order `systemManaged`, `notReleaseSigned`, `readOnlyVolume`,
-    /// `folderNotWritable`; `nil` means the install can replace itself.
+    /// `folderNotWritable`, `notDedicatedFolder`; `nil` means the install can replace itself.
     public static func blocker(_ facts: LinuxInstallFacts) -> UpdateInstallBlocker? {
         if !isInsideHome(facts.prefix, home: facts.home) { return .systemManaged }
         if !facts.hasUpdateKey || !facts.hasValidVersionFile { return .notReleaseSigned }
         if facts.isOnReadOnlyFileSystem { return .readOnlyVolume }
         if !facts.prefixIsOwnedRealDirectory || !facts.canReplacePrefix { return .folderNotWritable }
+        if !facts.hasOnlyGestoEntries { return .notDedicatedFolder }
         return nil
+    }
+
+    /// Entries that a Gesto folder of its own may hold at the top: what `install-user.sh` copies there.
+    public static let dedicatedEntries: Set<String> = ["bin", "share"]
+
+    /// `true` if the folder is named `gesto` and its top level holds only `bin` and `share` (or nothing). `entries`
+    /// is `nil` when the folder could not be read: that is never dedicated.
+    public static func isDedicatedFolder(prefix: String, entries: [String]?) -> Bool {
+        guard let entries else { return false }
+        guard prefix.split(separator: "/").last == "gesto" else { return false }
+        return entries.allSatisfy { dedicatedEntries.contains($0) }
     }
 
     /// `true` if `prefix` lies below the home directory. The home directory itself and `/` do not count.

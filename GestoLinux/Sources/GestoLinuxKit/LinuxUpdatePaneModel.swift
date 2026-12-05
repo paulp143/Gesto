@@ -89,6 +89,9 @@ public enum LinuxUpdatePaneModel {
             return "Gesto liegt auf einem schreibgeschützten Datenträger und kann sich nicht selbst aktualisieren."
         case .folderNotWritable:
             return "Der Ordner von Gesto ist nicht beschreibbar. Gesto kann sich nicht selbst aktualisieren."
+        case .notDedicatedFolder:
+            return "Der Ordner von Gesto heißt nicht „gesto“ oder enthält andere Dateien als bin/ und share/. "
+                + "Gesto kann sich nicht selbst aktualisieren."
         }
     }
 
