@@ -24,7 +24,8 @@ public struct LinuxUpdateTools: Sendable, Equatable {
 }
 
 /// Checks a downloaded Linux update before anything is replaced (issue #206), in this order:
-///  1. the detached signature, with `gpgv` against the key that ships in the install (`keyringPath`),
+///  1. the detached signature, with `gpgv` against the key that ships in the install (`keyringPath`), made by the
+///     key whose fingerprint the install pins (`fingerprintPath`),
 ///  2. the tar listing, read by Gesto's own ustar reader, against the release layout,
 ///  3. the unpacking with `tar`, then a walk that finds only regular files and folders and executable binaries,
 ///  4. the version in `share/gesto/version`.
@@ -34,10 +35,12 @@ public struct LinuxUpdateVerifier: UpdateVerifier {
     static let environment = ["LC_ALL": "C", "PATH": "/usr/bin:/bin"]
 
     private let keyringPath: String
+    private let fingerprintPath: String
     private let tools: LinuxUpdateTools
 
-    public init(keyringPath: String, tools: LinuxUpdateTools = .system) {
+    public init(keyringPath: String, fingerprintPath: String, tools: LinuxUpdateTools = .system) {
         self.keyringPath = keyringPath
+        self.fingerprintPath = fingerprintPath
         self.tools = tools
     }
 
@@ -48,7 +51,8 @@ public struct LinuxUpdateVerifier: UpdateVerifier {
         currentVersion: ReleaseVersion
     ) async throws -> VerifiedUpdate {
         let files = FileManager.default
-        guard let signature = download.signature, Self.isRegularFile(keyringPath), Self.isRegularFile(signature.path) else {
+        guard let signature = download.signature, Self.isRegularFile(keyringPath), Self.isRegularFile(signature.path),
+              let pinned = pinnedFingerprint() else {
             throw UpdateInstallFailure.signatureInvalid
         }
 
@@ -62,7 +66,9 @@ public struct LinuxUpdateVerifier: UpdateVerifier {
             seconds: 60, output: statusFile, failure: .signatureInvalid
         )
         let statusText = (try? String(contentsOf: statusFile, encoding: .utf8)) ?? ""
-        guard GpgvStatus.isValidSignature(statusOutput: statusText, exitStatus: gpgvStatus) else {
+        // A key in the keyring that the install does not pin is not enough: the signer must be the pinned key.
+        guard let signer = GpgvStatus.signerFingerprint(statusOutput: statusText, exitStatus: gpgvStatus),
+              signer == pinned else {
             throw UpdateInstallFailure.signatureInvalid
         }
         try Task.checkCancellation()
@@ -197,6 +203,14 @@ public struct LinuxUpdateVerifier: UpdateVerifier {
             // A tool that cannot be started is a failure of the check, never a pass.
             throw failure
         }
+    }
+
+    /// The fingerprint the install pins, or `nil` if the file is missing or does not hold one fingerprint.
+    private func pinnedFingerprint() -> String? {
+        guard Self.isRegularFile(fingerprintPath),
+              let text = try? String(contentsOfFile: fingerprintPath, encoding: .utf8) else { return nil }
+        let fingerprint = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return GpgvStatus.isFingerprint(fingerprint) ? fingerprint : nil
     }
 
     private static func isRegularFile(_ path: String) -> Bool {

@@ -80,9 +80,11 @@ else
     assert_exit 1 test -e "$TEST_TMP/stage-no-key/share/gesto/update-key.gpg"
 
     printf 'not a real key, only bytes\n' > "$fake/GestoLinux/Resources/update-key.gpg"
+    printf '0123456789ABCDEF0123456789ABCDEF01234567\n' > "$fake/scripts/release/linux-signing-key.fingerprint"
     assert_exit 0 bash "$staged" --skip-build --output "$TEST_TMP/stage-key" --version 1.2.3
     assert_exit 0 test -f "$TEST_TMP/stage-key/share/gesto/update-key.gpg"
     assert_exit 0 cmp "$fake/GestoLinux/Resources/update-key.gpg" "$TEST_TMP/stage-key/share/gesto/update-key.gpg"
+    assert_exit 0 cmp "$fake/scripts/release/linux-signing-key.fingerprint" "$TEST_TMP/stage-key/share/gesto/update-key.fingerprint"
     mode=$(stat -c '%a' "$TEST_TMP/stage-key/share/gesto/update-key.gpg")
     assert_exit 0 test "$mode" = 644
 
@@ -90,6 +92,11 @@ else
     rm "$fake/GestoLinux/Resources/update-key.gpg"
     assert_exit 0 bash "$staged" --skip-build --output "$TEST_TMP/stage-key" --version 1.2.3
     assert_exit 1 test -e "$TEST_TMP/stage-key/share/gesto/update-key.gpg"
+    # The pin is staged from its own repo file; the archive step insists on the pair with --require-key.
+    assert_exit 0 test -f "$TEST_TMP/stage-key/share/gesto/update-key.fingerprint"
+    rm "$fake/scripts/release/linux-signing-key.fingerprint"
+    assert_exit 0 bash "$staged" --skip-build --output "$TEST_TMP/stage-key" --version 1.2.3
+    assert_exit 1 test -e "$TEST_TMP/stage-key/share/gesto/update-key.fingerprint"
 fi
 
 finish

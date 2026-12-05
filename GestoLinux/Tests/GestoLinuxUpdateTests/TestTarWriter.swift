@@ -30,7 +30,8 @@ enum TestTarWriter {
         var items = [Item.directory(top), .directory("\(top)/bin"), .directory("\(top)/share"), .directory("\(top)/share/gesto")]
         let required = [
             "bin/gesto", "bin/gesto-agent", "bin/gesto-settings", "bin/gesto-update",
-            "share/gesto/version", "share/gesto/update-key.gpg", "share/gesto/setup-permissions.sh", "install-user.sh",
+            "share/gesto/version", "share/gesto/update-key.gpg", "share/gesto/update-key.fingerprint",
+            "share/gesto/setup-permissions.sh", "install-user.sh",
         ]
         for name in required where !omitting.contains(name) {
             let text = name == "share/gesto/version" ? (versionText ?? version + "\n") : "content of \(name)"

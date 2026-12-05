@@ -12,7 +12,7 @@ struct ReleaseArchiveIntegrationTests {
     private let repositoryRoot = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
 
-    private func makeStage(in root: URL, version: String) throws -> URL {
+    private func makeStage(in root: URL, version: String, fingerprint: String) throws -> URL {
         let files = FileManager.default
         let stage = root.appendingPathComponent("stage")
         try files.createDirectory(at: stage.appendingPathComponent("bin"), withIntermediateDirectories: true)
@@ -28,6 +28,7 @@ struct ReleaseArchiveIntegrationTests {
         try files.setAttributes([.posixPermissions: 0o755], ofItemAtPath: setup.path)
         try (version + "\n").write(to: stage.appendingPathComponent("share/gesto/version"), atomically: true, encoding: .utf8)
         try "key".write(to: stage.appendingPathComponent("share/gesto/update-key.gpg"), atomically: true, encoding: .utf8)
+        try (fingerprint + "\n").write(to: stage.appendingPathComponent("share/gesto/update-key.fingerprint"), atomically: true, encoding: .utf8)
         return stage
     }
 
@@ -51,20 +52,22 @@ struct ReleaseArchiveIntegrationTests {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("gesto-release-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         defer { try? FileManager.default.removeItem(at: root) }
-        let stage = try makeStage(in: root, version: "1.2.3")
+        let gnupg = try TestGnuPG()
+        defer { gnupg.cleanUp() }
+        let stage = try makeStage(in: root, version: "1.2.3", fingerprint: try gnupg.primaryFingerprint())
         let archive = try runScript(stage: stage, version: "1.2.3", output: root.appendingPathComponent("out"))
 
         // The same bytes through the verifier's own steps: first the listing alone.
-        let gnupg = try TestGnuPG()
-        defer { gnupg.cleanUp() }
         let keyring = root.appendingPathComponent("keyring.gpg")
         try gnupg.exportPublicKey(to: keyring)
+        let pin = root.appendingPathComponent("pin.fingerprint")
+        try (gnupg.primaryFingerprint() + "\n").write(to: pin, atomically: true, encoding: .utf8)
         let signature = root.appendingPathComponent("archive.sig")
         try gnupg.detachSign(archive, to: signature)
 
         let work = root.appendingPathComponent("work")
         try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-        let verifier = LinuxUpdateVerifier(keyringPath: keyring.path)
+        let verifier = LinuxUpdateVerifier(keyringPath: keyring.path, fingerprintPath: pin.path)
         let update = try await verifier.verify(
             DownloadedUpdate(archive: archive, signature: signature), in: work,
             expectedVersion: try #require(ReleaseVersion("1.2.3")), currentVersion: try #require(ReleaseVersion("1.2.2"))

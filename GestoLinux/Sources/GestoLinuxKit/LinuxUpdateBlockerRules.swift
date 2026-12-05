@@ -9,7 +9,7 @@ public struct LinuxInstallFacts: Equatable, Sendable {
     public let home: String?
     /// `true` if the prefix is a real directory (no symbolic link) owned by this user.
     public let prefixIsOwnedRealDirectory: Bool
-    /// `true` if `share/gesto/update-key.gpg` exists in the install.
+    /// `true` if `share/gesto/update-key.gpg` and its fingerprint `share/gesto/update-key.fingerprint` exist.
     public let hasUpdateKey: Bool
     /// `true` if `share/gesto/version` holds a valid release version.
     public let hasValidVersionFile: Bool

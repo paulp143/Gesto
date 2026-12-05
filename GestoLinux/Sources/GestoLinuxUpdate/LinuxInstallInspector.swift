@@ -42,6 +42,7 @@ public struct LinuxInstallInspector: Sendable {
             && status.st_uid == getuid()
 
         let keyFile = LinuxPaths.updateKeyFile(executablePath: executablePath)
+        let fingerprintFile = LinuxPaths.updateFingerprintFile(executablePath: executablePath)
         let versionFile = LinuxPaths.versionFile(executablePath: executablePath)
         let versionText = versionFile.flatMap(readSmallFile)
         let hasVersion = LinuxPaths.releaseVersion(fileText: versionText) != nil
@@ -56,7 +57,7 @@ public struct LinuxInstallInspector: Sendable {
             prefix: realPrefix,
             home: realHome,
             prefixIsOwnedRealDirectory: isOwnedRealDirectory,
-            hasUpdateKey: keyFile.map(isRegularFile) ?? false,
+            hasUpdateKey: (keyFile.map(isRegularFile) ?? false) && (fingerprintFile.map(isRegularFile) ?? false),
             hasValidVersionFile: hasVersion,
             isOnReadOnlyFileSystem: isReadOnly,
             canReplacePrefix: canReplace,

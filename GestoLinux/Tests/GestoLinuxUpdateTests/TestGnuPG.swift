@@ -18,6 +18,27 @@ final class TestGnuPG {
         try run(["--batch", "--export", "--output", url.path])
     }
 
+    /// The fingerprint of the primary key, the form gpgv prints and the fingerprint file of an install holds.
+    func primaryFingerprint() throws -> String {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: gpg)
+        process.arguments = ["--homedir", home.path, "--batch", "--with-colons", "--fingerprint", "--list-keys"]
+        let output = Pipe()
+        process.standardOutput = output
+        process.standardError = FileHandle.nullDevice
+        try process.run()
+        let data = output.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        guard process.terminationStatus == 0, let text = String(data: data, encoding: .utf8),
+              let line = text.split(separator: "\n").first(where: { $0.hasPrefix("fpr:") }) else {
+            throw CocoaError(.fileReadUnknown)
+        }
+        // fpr:::::::::<fingerprint>: — the fingerprint is the tenth field.
+        let fields = line.split(separator: ":", omittingEmptySubsequences: false)
+        guard fields.count > 9 else { throw CocoaError(.fileReadUnknown) }
+        return String(fields[9])
+    }
+
     func detachSign(_ file: URL, to signature: URL) throws {
         try run(["--batch", "--yes", "--detach-sign", "--output", signature.path, file.path])
     }
