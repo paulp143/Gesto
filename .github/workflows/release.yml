@@ -201,6 +201,8 @@ jobs:
       # that key must never reach the release page, because nothing could verify it.
       - name: Build Linux update archive
         id: archive
+        # The job runs in a container, whose default shell is sh; the arrays below need bash.
+        shell: bash
         env:
           VERSION: ${{ steps.version.outputs.marketing_version }}
         run: |
