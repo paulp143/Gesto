@@ -126,7 +126,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     container:
-      image: swift:6.0-jammy
+      # Pinned by digest: the archive built here is signed, so the image must not change under the same tag.
+      image: swift:6.0-jammy@sha256:ae8eacc602559b7060d5aabdfcdf69f79a9fcaac778162ec1be291b71c018331
     permissions:
       contents: read
     outputs:
@@ -256,6 +257,16 @@ jobs:
         with:
           name: gesto-release-linux-archive
           path: dist
+
+      # The archive must carry the key and the fingerprint of this tag and no other, before anything is signed.
+      - name: Check the archive's key and version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version=${TAG#v}
+          scripts/release/verify-linux-archive-content.sh --archive "dist/gesto-$version-linux-amd64.tar.gz" \
+            --version "$version" --key GestoLinux/Resources/update-key.gpg \
+            --fingerprint-file scripts/release/linux-signing-key.fingerprint
 
       - name: Sign the archive
         env:

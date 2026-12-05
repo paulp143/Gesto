@@ -1,0 +1,59 @@
+#!/bin/bash
+# Checks what a Linux update archive carries before it is signed (issue #209): the update key and its fingerprint
+# are the ones of the checked-out repository, and the version file holds the version of the tag. The build job runs in
+# a container image the signing job does not control, so the signing job does not trust the archive's contents.
+# Usage: verify-linux-archive-content.sh --archive <file> --version <X.Y.Z> --key <file> --fingerprint-file <file>
+set -euo pipefail
+
+usage() {
+    echo "usage: verify-linux-archive-content.sh --archive <file> --version <X.Y.Z> --key <file> --fingerprint-file <file>" >&2
+    exit 2
+}
+
+archive=""
+version=""
+key=""
+fingerprint_file=""
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --archive) [ $# -ge 2 ] || usage; archive=$2; shift 2 ;;
+        --version) [ $# -ge 2 ] || usage; version=$2; shift 2 ;;
+        --key) [ $# -ge 2 ] || usage; key=$2; shift 2 ;;
+        --fingerprint-file) [ $# -ge 2 ] || usage; fingerprint_file=$2; shift 2 ;;
+        *) usage ;;
+    esac
+done
+[ -n "$archive" ] && [ -n "$version" ] && [ -n "$key" ] && [ -n "$fingerprint_file" ] || usage
+
+[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "error: version '$version' is not X.Y.Z." >&2; exit 2; }
+for file in "$archive" "$key" "$fingerprint_file"; do
+    [ -f "$file" ] || { echo "error: $file not found" >&2; exit 2; }
+done
+
+expected=$(tr -d '[:space:]' < "$fingerprint_file")
+if [[ ! "$expected" =~ ^[0-9A-F]{40}$ ]]; then
+    echo "error: $fingerprint_file must hold 40 uppercase hex digits." >&2
+    exit 2
+fi
+
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+tar -xzf "$archive" -C "$work" --no-same-owner
+top="$work/gesto-$version"
+for name in share/gesto/update-key.gpg share/gesto/update-key.fingerprint share/gesto/version; do
+    [ -f "$top/$name" ] || { echo "error: $name is missing from the archive." >&2; exit 1; }
+done
+
+if ! cmp -s -- "$key" "$top/share/gesto/update-key.gpg"; then
+    echo "error: the archive's update key is not the key of this tag." >&2
+    exit 1
+fi
+if [ "$(tr -d '[:space:]' < "$top/share/gesto/update-key.fingerprint")" != "$expected" ]; then
+    echo "error: the archive's fingerprint is not the fingerprint of this tag." >&2
+    exit 1
+fi
+if [ "$(tr -d '\n' < "$top/share/gesto/version")" != "$version" ]; then
+    echo "error: the archive's version file does not hold $version." >&2
+    exit 1
+fi
+echo "ok: the archive carries the key, the fingerprint and version $version of this tag"
