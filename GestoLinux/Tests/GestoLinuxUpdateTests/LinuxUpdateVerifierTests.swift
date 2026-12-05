@@ -14,6 +14,8 @@ struct LinuxUpdateVerifierTests {
         let work: URL
         let keyring: URL
         let gnupg: TestGnuPG
+        /// The fingerprint the install pins: the primary key of `gnupg`.
+        let fingerprint: URL
         var archive: URL { work.appendingPathComponent("gesto-1.2.3-linux-amd64.tar.gz") }
         var signature: URL { work.appendingPathComponent("gesto-1.2.3-linux-amd64.tar.gz.sig") }
 
@@ -23,6 +25,8 @@ struct LinuxUpdateVerifierTests {
             keyring = work.appendingPathComponent("keyring.gpg")
             gnupg = try TestGnuPG()
             try gnupg.exportPublicKey(to: keyring)
+            fingerprint = work.appendingPathComponent("update-key.fingerprint")
+            try (gnupg.primaryFingerprint() + "\n").write(to: fingerprint, atomically: true, encoding: .utf8)
         }
 
         func signedArchive(_ items: [TestTarWriter.Item]) throws {
@@ -40,9 +44,10 @@ struct LinuxUpdateVerifierTests {
         _ rig: Rig,
         signature: URL?? = nil,
         keyring: URL? = nil,
+        fingerprint: URL? = nil,
         expected: ReleaseVersion? = nil
     ) async -> Result<VerifiedUpdate, UpdateInstallFailure> {
-        let verifier = LinuxUpdateVerifier(keyringPath: (keyring ?? rig.keyring).path)
+        let verifier = LinuxUpdateVerifier(keyringPath: (keyring ?? rig.keyring).path, fingerprintPath: (fingerprint ?? rig.fingerprint).path)
         let work = rig.work.appendingPathComponent("run-\(UUID().uuidString)")
         try? FileManager.default.createDirectory(at: work, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         let download = DownloadedUpdate(archive: rig.archive, signature: signature ?? rig.signature)
@@ -132,6 +137,36 @@ struct LinuxUpdateVerifierTests {
         #expect(failure(await verify(rig)) == .invalidArchive)
     }
 
+    @Test("a signature by a key that the keyring holds but the install does not pin is signatureInvalid")
+    func aSignatureByAnUnpinnedKeyIsSignatureInvalid() async throws {
+        let rig = try Rig()
+        defer { rig.cleanUp() }
+        let other = try TestGnuPG()
+        defer { other.cleanUp() }
+        // The keyring holds both keys (a concatenated binary keyring); only rig's key is pinned.
+        let otherKey = rig.work.appendingPathComponent("other.gpg")
+        try other.exportPublicKey(to: otherKey)
+        try (Data(contentsOf: rig.keyring) + Data(contentsOf: otherKey)).write(to: rig.keyring)
+
+        try TestTarWriter.writeArchive(TestTarWriter.releaseItems(version: "1.2.3"), to: rig.archive)
+        try other.detachSign(rig.archive, to: rig.signature)
+        #expect(failure(await verify(rig)) == .signatureInvalid)
+
+        try rig.signedArchive(TestTarWriter.releaseItems(version: "1.2.3"))
+        #expect(failure(await verify(rig)) == nil)
+    }
+
+    @Test("a missing or malformed fingerprint file is signatureInvalid")
+    func aBadPinIsSignatureInvalid() async throws {
+        let rig = try Rig()
+        defer { rig.cleanUp() }
+        try rig.signedArchive(TestTarWriter.releaseItems(version: "1.2.3"))
+        #expect(failure(await verify(rig, fingerprint: rig.work.appendingPathComponent("missing"))) == .signatureInvalid)
+        let malformed = rig.work.appendingPathComponent("malformed.fingerprint")
+        try "4c6d8c4a10612ba445224b2f44144a822ab33d4d\n".write(to: malformed, atomically: true, encoding: .utf8)
+        #expect(failure(await verify(rig, fingerprint: malformed)) == .signatureInvalid)
+    }
+
     @Test("a dot-dot entry is invalidArchive")
     func aDotDotEntryIsInvalidArchive() async throws {
         let rig = try Rig()
@@ -179,7 +214,7 @@ struct LinuxUpdateVerifierTests {
         let rig = try Rig()
         defer { rig.cleanUp() }
         try rig.signedArchive(TestTarWriter.releaseItems(version: "1.2.3"))
-        let verifier = LinuxUpdateVerifier(keyringPath: rig.keyring.path)
+        let verifier = LinuxUpdateVerifier(keyringPath: rig.keyring.path, fingerprintPath: rig.fingerprint.path)
         let work = rig.work.appendingPathComponent("same")
         try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         await #expect(throws: UpdateInstallFailure.versionMismatch) {

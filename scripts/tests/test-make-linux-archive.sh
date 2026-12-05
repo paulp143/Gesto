@@ -32,6 +32,7 @@ make_stage() {
     chmod 0755 "$dir/share/gesto/setup-permissions.sh"
     echo "1.2.3" > "$dir/share/gesto/version"
     echo "key bytes" > "$dir/share/gesto/update-key.gpg"
+    echo "0123456789ABCDEF0123456789ABCDEF01234567" > "$dir/share/gesto/update-key.fingerprint"
 }
 stage="$TEST_TMP/stage"
 make_stage "$stage"
@@ -75,7 +76,7 @@ if grep -v -E '^gesto-1\.2\.3(/|$)' "$TEST_TMP/listing" | grep -q .; then
 else
     echo "ok: everything is inside gesto-1.2.3"
 fi
-for entry in install-user.sh share/gesto/update-key.gpg share/gesto/version bin/gesto-update; do
+for entry in install-user.sh share/gesto/update-key.gpg share/gesto/update-key.fingerprint share/gesto/version bin/gesto-update; do
     assert_file_contains "$TEST_TMP/listing" "gesto-1.2.3/$entry"
 done
 assert_file_contains "$TEST_TMP/long-listing" "-rwxr-xr-x 0/0 "
@@ -89,6 +90,12 @@ rm "$stage/share/gesto/update-key.gpg"
 assert_exit 1 "$make_archive" --stage "$stage" --version 1.2.3 --output "$TEST_TMP/out4" --require-key
 assert_output_contains "update-key.gpg"
 assert_exit 0 "$make_archive" --stage "$stage" --version 1.2.3 --output "$TEST_TMP/out4"
+# The key without its fingerprint is no release either.
+echo "key bytes" > "$stage/share/gesto/update-key.gpg"
+rm "$stage/share/gesto/update-key.fingerprint"
+assert_exit 1 "$make_archive" --stage "$stage" --version 1.2.3 --output "$TEST_TMP/out6" --require-key
+assert_output_contains "update-key.fingerprint"
+echo "0123456789ABCDEF0123456789ABCDEF01234567" > "$stage/share/gesto/update-key.fingerprint"
 
 # The stage must hold the version that is built.
 assert_exit 1 "$make_archive" --stage "$stage" --version 1.2.4 --output "$TEST_TMP/out5"

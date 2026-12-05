@@ -110,8 +110,11 @@ public final class UpdateService {
             currentVersion: version,
             transport: LinuxReleaseFeedTransport(appVersion: version?.description),
             downloader: LinuxReleaseAssetDownloader(appVersion: version?.description),
-            // Without a key in the install the path is empty and every verification fails: nothing unsigned is installed.
-            verifier: LinuxUpdateVerifier(keyringPath: LinuxPaths.updateKeyFile(executablePath: executablePath) ?? ""),
+            // Without a key or a pin in the install the path is empty and every verification fails: nothing unsigned is installed.
+            verifier: LinuxUpdateVerifier(
+                keyringPath: LinuxPaths.updateKeyFile(executablePath: executablePath) ?? "",
+                fingerprintPath: LinuxPaths.updateFingerprintFile(executablePath: executablePath) ?? ""
+            ),
             installer: HomeInstallUpdater(inspector: inspector, environment: environment),
             isDebianPackage: inspector.isDebianPackage,
             requestRestart: requestRestart

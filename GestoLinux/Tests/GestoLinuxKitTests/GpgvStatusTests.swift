@@ -49,4 +49,26 @@ struct GpgvStatusTests {
         #expect(GpgvStatus.isValidSignature(statusOutput: noise + good, exitStatus: 0))
         #expect(!GpgvStatus.isValidSignature(statusOutput: "GOODSIG x\nVALIDSIG y", exitStatus: 0))
     }
+
+
+    @Test("the signer is the primary fingerprint, the last field of VALIDSIG")
+    func signerIsThePrimaryFingerprint() {
+        let primary = "4C6D8C4A10612BA445224B2F44144A822AB33D4D"
+        let subkey = "196856C2C7831E8249340025F4135CA3DC47A06E"
+        let status = "[GNUPG:] GOODSIG F4135CA3DC47A06E b@x.invalid\n"
+            + "[GNUPG:] VALIDSIG \(subkey) 2026-12-05 1796458643 0 4 0 22 8 00 \(primary)\n"
+        #expect(GpgvStatus.signerFingerprint(statusOutput: status, exitStatus: 0) == primary)
+        #expect(GpgvStatus.signerFingerprint(statusOutput: status, exitStatus: 2) == nil)
+        #expect(GpgvStatus.signerFingerprint(statusOutput: status + "[GNUPG:] BADSIG x\n", exitStatus: 0) == nil)
+        #expect(GpgvStatus.signerFingerprint(statusOutput: status.replacingOccurrences(of: primary, with: "short"), exitStatus: 0) == nil)
+    }
+
+    @Test("a fingerprint is 40 uppercase hex digits")
+    func fingerprintForm() {
+        #expect(GpgvStatus.isFingerprint("4C6D8C4A10612BA445224B2F44144A822AB33D4D"))
+        #expect(!GpgvStatus.isFingerprint("4c6d8c4a10612ba445224b2f44144a822ab33d4d"))
+        #expect(!GpgvStatus.isFingerprint("4C6D8C4A10612BA445224B2F44144A822AB33D4"))
+        #expect(!GpgvStatus.isFingerprint("4C6D8C4A10612BA445224B2F44144A822AB33D4D\n"))
+        #expect(!GpgvStatus.isFingerprint(""))
+    }
 }

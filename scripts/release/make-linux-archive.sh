@@ -5,6 +5,7 @@
 # a fixed modification time and no gzip timestamp, so two runs on the same input give the same bytes.
 # Usage: make-linux-archive.sh --stage <dir> --version <X.Y.Z> --output <dir> [--epoch <unix-ts>] [--require-key]
 # Prints the path of the created archive. With --require-key it fails unless the stage holds share/gesto/update-key.gpg
+# and share/gesto/update-key.fingerprint
 # (a release must carry the key that verifies the next update).
 set -euo pipefail
 
@@ -73,8 +74,8 @@ if [ "$(tr -d '\n' < "$stage/share/gesto/version")" != "$version" ]; then
     echo "error: $stage/share/gesto/version does not hold $version; stage with build-linux.sh --version $version." >&2
     exit 1
 fi
-if [ "$require_key" -eq 1 ] && [ ! -f "$stage/share/gesto/update-key.gpg" ]; then
-    echo "error: $stage/share/gesto/update-key.gpg is missing; a release archive must carry the update key." >&2
+if [ "$require_key" -eq 1 ] && { [ ! -f "$stage/share/gesto/update-key.gpg" ] || [ ! -f "$stage/share/gesto/update-key.fingerprint" ]; }; then
+    echo "error: $stage/share/gesto/update-key.gpg and update-key.fingerprint are missing; a release archive must carry the update key and its fingerprint." >&2
     exit 1
 fi
 if [ -n "$(find "$stage" -type l -print -quit)" ]; then

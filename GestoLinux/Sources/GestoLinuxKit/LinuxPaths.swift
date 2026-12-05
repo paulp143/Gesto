@@ -49,6 +49,12 @@ public enum LinuxPaths {
         return dataDirectory(environment: [:], executablePath: executablePath) + "/update-key.gpg"
     }
 
+    /// The fingerprint of the update key (`share/gesto/update-key.fingerprint`, issue #209): the signer must be this key.
+    public static func updateFingerprintFile(executablePath: String) -> String? {
+        guard isSafeAbsoluteExecutablePath(executablePath) else { return nil }
+        return dataDirectory(environment: [:], executablePath: executablePath) + "/update-key.fingerprint"
+    }
+
     /// The install prefix of an executable: `/x/bin/gesto-update` gives `/x`. `nil` unless the path is safe
     /// and its folder is named `bin`.
     public static func installPrefix(executablePath: String) -> String? {

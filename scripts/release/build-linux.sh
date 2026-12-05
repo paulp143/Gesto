@@ -142,6 +142,10 @@ install -m 0755 -- "$package_dir/Resources/setup-permissions.sh" "$output/share/
 if [ -f "$package_dir/Resources/update-key.gpg" ]; then
     install -m 0644 -- "$package_dir/Resources/update-key.gpg" "$output/share/gesto/update-key.gpg"
 fi
+# The fingerprint of that key: the update accepts a signature only by the pinned key, not by any key in the keyring.
+if [ -f "$repo_root/scripts/release/linux-signing-key.fingerprint" ]; then
+    install -m 0644 -- "$repo_root/scripts/release/linux-signing-key.fingerprint" "$output/share/gesto/update-key.fingerprint"
+fi
 if [ -n "$version" ]; then
     printf '%s\n' "$version" > "$output/share/gesto/version"
     chmod 0644 "$output/share/gesto/version"

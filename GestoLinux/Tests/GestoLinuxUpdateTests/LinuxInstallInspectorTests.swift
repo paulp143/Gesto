@@ -21,7 +21,11 @@ struct LinuxInstallInspectorTests {
         let prefix = home + "/.local/opt/gesto"
         try FileManager.default.createDirectory(atPath: prefix + "/bin", withIntermediateDirectories: true)
         try FileManager.default.createDirectory(atPath: prefix + "/share/gesto", withIntermediateDirectories: true)
-        if key { try Data("key".utf8).write(to: URL(fileURLWithPath: prefix + "/share/gesto/update-key.gpg")) }
+        if key {
+            try Data("key".utf8).write(to: URL(fileURLWithPath: prefix + "/share/gesto/update-key.gpg"))
+            try Data("4C6D8C4A10612BA445224B2F44144A822AB33D4D\n".utf8)
+                .write(to: URL(fileURLWithPath: prefix + "/share/gesto/update-key.fingerprint"))
+        }
         if let version { try Data(version.utf8).write(to: URL(fileURLWithPath: prefix + "/share/gesto/version")) }
         return prefix + "/bin/gesto-update"
     }
@@ -98,6 +102,16 @@ struct LinuxInstallInspectorTests {
         #expect(inspector.prefix == nil)
         #expect(!inspector.isDebianPackage)
         #expect(inspector.blocker() == .folderNotWritable)
+    }
+
+
+    @Test func aKeyWithoutItsFingerprintIsNotReleaseSigned() throws {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(atPath: home) }
+        let executable = try install(in: home, key: true, version: "0.1.0")
+        try FileManager.default.removeItem(atPath: home + "/.local/opt/gesto/share/gesto/update-key.fingerprint")
+        let inspector = LinuxInstallInspector(executablePath: executable, environment: ["HOME": home])
+        #expect(inspector.blocker() == .notReleaseSigned)
     }
 }
 #endif

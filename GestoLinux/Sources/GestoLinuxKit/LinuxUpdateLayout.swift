@@ -9,7 +9,8 @@ public enum LinuxUpdateLayout {
     /// Paths relative to the top folder that every update archive holds as regular files.
     public static let requiredFiles: [String] = [
         "bin/gesto", "bin/gesto-agent", "bin/gesto-settings", "bin/gesto-update",
-        "share/gesto/version", "share/gesto/update-key.gpg", "share/gesto/setup-permissions.sh", "install-user.sh",
+        "share/gesto/version", "share/gesto/update-key.gpg", "share/gesto/update-key.fingerprint",
+        "share/gesto/setup-permissions.sh", "install-user.sh",
     ]
 
     /// The files that must be executable after unpacking.
