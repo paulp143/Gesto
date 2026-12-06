@@ -135,20 +135,25 @@ final class AgentUpdateHub {
         let path = strdup(helperPath)
         defer { free(path) }
         let argv: [UnsafePointer<CChar>?] = [path.map { UnsafePointer($0) }, nil]
-        // The exit callback only needs the process id to tell the current helper from one that was stopped.
-        let exitContext = Unmanaged.passRetained(ExitContext(hub: self)).toOpaque()
+        // The exit callback needs the process id to tell the current helper from one that was stopped earlier. The
+        // id is known only after the spawn returns; GLib delivers the exit on this same main thread, so it is set
+        // before any callback can read it.
+        let exitContext = ExitContext(hub: self)
+        let exitContextPointer = Unmanaged.passRetained(exitContext).toOpaque()
         let pid = gesto_spawn_with_stdin(
             argv,
             helperEnd,
             { context, code in
                 guard let context else { return }
-                Unmanaged<ExitContext>.fromOpaque(context).takeUnretainedValue().hub.helperEnded(code: code)
+                let exitContext = Unmanaged<ExitContext>.fromOpaque(context).takeUnretainedValue()
+                exitContext.hub.helperEnded(code: code, pid: exitContext.pid)
             },
-            exitContext,
+            exitContextPointer,
             { context in
                 if let context { Unmanaged<ExitContext>.fromOpaque(context).release() }
             }
         )
+        exitContext.pid = pid
         // The child has its own copy; closing ours lets it see end-of-file when the agent ends.
         close(helperEnd)
         guard pid > 0 else {
@@ -163,14 +168,17 @@ final class AgentUpdateHub {
         }
     }
 
+    /// What the exit callback of GLib needs: the hub and the process id of the helper it belongs to.
     private final class ExitContext {
         unowned let hub: AgentUpdateHub
+        var pid: Int32 = 0
         init(hub: AgentUpdateHub) { self.hub = hub }
     }
 
-    /// The exit callback of GLib: the helper that is running ended by itself (a stopped one is already gone).
-    private func helperEnded(code: Int32) {
-        guard let current = helper else { return }
+    /// The exit callback of GLib: the helper that is running ended by itself. A helper that was stopped earlier, or
+    /// replaced by a newer one, reports its exit late; it must not touch the newer helper.
+    private func helperEnded(code: Int32, pid: Int32) {
+        guard let current = helper, current.pid == pid else { return }
         let sentAnyStatus = current.sentAnyStatus
         // Read what the helper wrote last (its final status) before the socket goes.
         readHelper()
