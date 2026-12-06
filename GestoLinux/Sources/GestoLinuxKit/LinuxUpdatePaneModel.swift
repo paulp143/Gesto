@@ -81,7 +81,7 @@ public enum LinuxUpdatePaneModel {
             return nil
         case .systemManaged:
             return isDebianPackage
-                ? "Gesto ist als Paket installiert. Neue Version installieren mit:"
+                ? "Gesto ist als Paket installiert. Neue Version von der Release-Seite laden und installieren mit:"
                 : "Gesto liegt außerhalb deines Benutzerordners und kann sich nicht selbst aktualisieren."
         case .notReleaseSigned:
             return "Diese Gesto-Version ist nicht signiert und kann sich nicht selbst aktualisieren."
@@ -132,10 +132,13 @@ public enum LinuxUpdatePaneModel {
             )
         }
         guard case .available(let version, let installable) = status.check else { return .hidden }
-        if let text = blockerText(status.blocker, isDebianPackage: status.isDebianPackage) {
-            return .blocked(text: text, command: status.isDebianPackage ? aptCommand(version: version) : nil)
+        // Until the self-install (11b) exists, only the .deb gets a row: its `apt` command. Other installs get the
+        // release page button and no row, so the status line is not repeated and no reason is shown that a
+        // self-install would have to explain.
+        if status.isDebianPackage, let text = blockerText(status.blocker, isDebianPackage: true) {
+            return .blocked(text: text, command: aptCommand(version: version))
         }
-        return installable ? .offer : .blocked(text: "Gesto \(version) ist verfügbar.", command: nil)
+        return installable && status.blocker == .none ? .offer : .hidden
     }
 
     private static func isBusy(_ install: UpdateStatusMessage.Install) -> Bool {

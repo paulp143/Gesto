@@ -50,32 +50,34 @@ struct LinuxUpdatePaneModelTests {
             check: .available(version: "0.2.0", installable: false), blocker: .systemManaged, isDebianPackage: true
         ))
         #expect(shown.installRow == .blocked(
-            text: "Gesto ist als Paket installiert. Neue Version installieren mit:",
+            text: "Gesto ist als Paket installiert. Neue Version von der Release-Seite laden und installieren mit:",
             command: "sudo apt install ./gesto_0.2.0_amd64.deb"
         ))
         #expect(shown.releasePageVersion == "0.2.0")
     }
 
-    @Test func otherBlockersShowTextAndPage() {
+    @Test func otherBlockersShowOnlyThePageWithoutARow() {
         let available = UpdateStatusMessage.Check.available(version: "0.2.0", installable: false)
-        let cases: [(UpdateStatusMessage.Blocker, String)] = [
-            (.systemManaged, "Gesto liegt außerhalb deines Benutzerordners und kann sich nicht selbst aktualisieren."),
-            (.notReleaseSigned, "Diese Gesto-Version ist nicht signiert und kann sich nicht selbst aktualisieren."),
-            (.readOnlyVolume, "Gesto liegt auf einem schreibgeschützten Datenträger und kann sich nicht selbst aktualisieren."),
-            (.folderNotWritable, "Der Ordner von Gesto ist nicht beschreibbar. Gesto kann sich nicht selbst aktualisieren."),
-        ]
-        for (blocker, text) in cases {
+        let blockers: [UpdateStatusMessage.Blocker] = [.systemManaged, .notReleaseSigned, .readOnlyVolume, .folderNotWritable]
+        for blocker in blockers {
             let shown = presentation(status(check: available, blocker: blocker))
-            #expect(shown.installRow == .blocked(text: text, command: nil))
+            #expect(shown.installRow == .hidden)
             #expect(shown.releasePageVersion == "0.2.0")
         }
         #expect(LinuxUpdatePaneModel.blockerText(.none, isDebianPackage: false) == nil)
     }
 
-    @Test func notInstallableWithoutBlockerShowsThePage() {
+    @Test func notInstallableWithoutBlockerShowsOnlyThePage() {
         let shown = presentation(status(check: .available(version: "0.2.0", installable: false)))
-        #expect(shown.installRow == .blocked(text: "Gesto 0.2.0 ist verfügbar.", command: nil))
+        #expect(shown.installRow == .hidden)
+        #expect(shown.statusText == "Gesto 0.2.0 ist verfügbar.")
         #expect(shown.releasePageVersion == "0.2.0")
+    }
+
+    @Test func theStatusLineIsNotRepeatedInTheInstallRow() {
+        let shown = presentation(status(check: .available(version: "0.2.0", installable: false), blocker: .notReleaseSigned))
+        #expect(shown.statusText != nil)
+        #expect(shown.installRow == .hidden)
     }
 
     @Test func progressTextAndFraction() {
