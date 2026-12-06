@@ -98,6 +98,22 @@ In-App-Update (#190), auf einer installierten Vorversion, die den Installer scho
 - [ ] Statusmenü → „Update installieren: Gesto X …“ → „Installieren und neu starten“: Gesto beendet sich und startet als neue Version, ohne erneute Freigabe der Bedienungshilfen. `xattr -p com.apple.quarantine /Applications/Gesto.app` gibt nichts aus.
 - [ ] Schlägt etwas fehl: das Asset `Gesto-X.Y.Z.zip` löschen (Sofortbremse in [signing.md](../docs/signing.md)), Fehler als Issue anlegen.
 
+## Linux: Update-Prüfung (Phase 11a, X11)
+
+Eigener Lauf für Zorin OS unter X11, vor dem Merge von 11a (#207, #208). Die Nummern beginnen bei 1 und sind unabhängig von den macOS-Abschnitten. Das Ergebnis hängt von der neuesten veröffentlichten Version auf GitHub ab, also von `gh release view --repo paulp143/Gesto --json tagName`. Keine Geräte-, Benutzer- oder Hostnamen im Ergebnis.
+
+1. Die Installation aus dem Branch nach [INSTALLING.md](../INSTALLING.md) lokal einrichten (`GestoLinux/scripts/install-local.sh`) und `ls ~/.local/opt/gesto/bin/` ausführen. — **Erwartet:** `gesto`, `gesto-agent`, `gesto-settings` und `gesto-update` sind vorhanden. Fehlt `gesto-update`, ist das ein Fehler.
+2. `gesto` starten. — **Erwartet:** Das Tray-Symbol erscheint. In Gesto Einstellungen → Allgemein → Updates ist „Nach Updates suchen“ aus, „Jetzt prüfen“ ist inaktiv und es steht keine Statuszeile darunter.
+3. Bei ausgeschalteter Prüfung `ss -tnp | grep gesto` ausführen. — **Erwartet:** keine Ausgabe, also keine Verbindung.
+4. „Nach Updates suchen“ einschalten. — **Erwartet:** „Jetzt prüfen“ wird aktiv. Die Statuszeile zeigt „Suche nach Updates …“ und danach „Gesto ist aktuell (X.Y.Z).“, „Gesto X.Y.Z ist verfügbar.“ oder „Noch keine veröffentlichte Version gefunden.“, passend zur neuesten Version auf GitHub.
+5. Ist eine neuere Version veröffentlicht: Der Knopf „Release-Seite öffnen“ erscheint über dem Befehl und öffnet im Browser die Release-Seite. Im Tray-Menü steht ganz oben ein Eintrag mit der neuen Version, und ein Klick darauf öffnet die Einstellungen. — **Erwartet:** Beides passt. Ohne neuere Version fehlt beides.
+6. Nur bei einer `.deb`-Installation: Die Zeile „Gesto ist als Paket installiert. Neue Version von der Release-Seite laden und installieren mit:“ steht mit dem `apt`-Befehl darunter. Den Befehl nicht ausführen, `sudo` führt der Nutzer selbst aus. — **Erwartet:** Bei einer lokalen Installation erscheint keine dieser Zeilen, nur der Release-Seiten-Knopf.
+7. `ls -l "$XDG_RUNTIME_DIR/gesto-update.sock"` ausführen. — **Erwartet:** Ein Socket mit `srw-------`, nur der Besitzer hat Zugriff.
+8. „Nach Updates suchen“ wieder ausschalten, danach `ss -tnp | grep gesto-update` und `pgrep -x gesto-update` ausführen. — **Erwartet:** keine Ausgabe, die Statuszeile verschwindet und kein Helfer läuft.
+9. Gesto beenden (`pkill -x gesto; pkill -x gesto-agent; pkill -x gesto-settings`) und neu starten. — **Erwartet:** Der Schalter bleibt in dem Zustand, den er zuletzt hatte. Ist er an, wird die Prüfung genau einmal beim Start ausgeführt.
+
+- [ ] Alle Schritte 1–9 wie erwartet. Abweichungen als eigenes Issue mit Verweis auf #207 oder #208.
+
 ## Betriebssysteme
 
 | macOS | getestet | nicht getestet | Bemerkung |
