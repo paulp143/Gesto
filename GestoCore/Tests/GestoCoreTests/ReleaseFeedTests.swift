@@ -288,3 +288,69 @@ struct ReleaseFeedTests {
         #expect(ReleaseFeed.maximumInstallArchiveBytes == 52_428_800)
     }
 }
+
+@Suite("ReleaseFeed Linux assets")
+struct ReleaseFeedLinuxAssetTests {
+    private func info(_ fixture: String) throws -> ReleaseInfo {
+        let result = ReleaseFeed.parse(try ReleaseFixtureFiles.data(fixture))
+        guard case .release(let info) = result else {
+            Issue.record("\(fixture) is not a release")
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        return info
+    }
+
+    @Test func linuxArchiveAndSignatureAreReadFromTheRelease() throws {
+        let release = try info("latest_with_linux_assets.json")
+        #expect(release.linuxArchive == ReleaseAsset(id: 21, size: 20_000_000))
+        #expect(release.linuxSignature == ReleaseAsset(id: 23, size: 566))
+    }
+
+    @Test func aDuplicateLinuxArchiveMeansNoLinuxArchive() throws {
+        let release = try info("linux_duplicate.json")
+        #expect(release.linuxArchive == nil)
+        #expect(release.linuxSignature == ReleaseAsset(id: 23, size: 566))
+    }
+
+    @Test func aMissingSignatureLeavesTheArchiveButNoSignature() throws {
+        let release = try info("linux_without_signature.json")
+        #expect(release.linuxArchive == ReleaseAsset(id: 21, size: 20_000_000))
+        #expect(release.linuxSignature == nil)
+    }
+
+    @Test func mistypedLinuxAssetsAreIgnored() throws {
+        let release = try info("linux_mistyped.json")
+        #expect(release.linuxArchive == nil)
+        #expect(release.linuxSignature == nil)
+    }
+
+    @Test func aLinuxArchiveOverItsCapIsIgnored() throws {
+        let release = try info("linux_too_large.json")
+        #expect(release.linuxArchive == nil)
+        #expect(release.linuxSignature == ReleaseAsset(id: 23, size: 566))
+    }
+
+    @Test func aSignatureOverItsCapIsIgnored() throws {
+        let release = try info("linux_signature_too_large.json")
+        #expect(release.linuxArchive == ReleaseAsset(id: 21, size: 20_000_000))
+        #expect(release.linuxSignature == nil)
+    }
+
+    @Test func theZipIsUnchangedWhenLinuxAssetsExist() throws {
+        let release = try info("latest_with_linux_assets.json")
+        #expect(release.installArchive == ReleaseAsset(id: 13, size: 2_500_000))
+        // Without Linux assets nothing changes for the zip, and the Linux fields stay empty.
+        let plain = try info("latest_with_zip.json")
+        #expect(plain.installArchive == ReleaseAsset(id: 13, size: 2_500_000))
+        #expect(plain.linuxArchive == nil)
+        #expect(plain.linuxSignature == nil)
+    }
+
+    @Test func linuxAssetNamesUseTheVersion() throws {
+        let version = try #require(ReleaseVersion(major: 1, minor: 2, patch: 3))
+        #expect(ReleaseFeed.linuxArchiveName(for: version) == "gesto-1.2.3-linux-amd64.tar.gz")
+        #expect(ReleaseFeed.linuxSignatureName(for: version) == "gesto-1.2.3-linux-amd64.tar.gz.sig")
+        #expect(ReleaseFeed.maximumLinuxArchiveBytes == 134_217_728)
+        #expect(ReleaseFeed.maximumSignatureBytes == 8_192)
+    }
+}

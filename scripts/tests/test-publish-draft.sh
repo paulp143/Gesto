@@ -150,4 +150,51 @@ deb_hash=$(cut -d' ' -f1 "$dist/gesto_1.0.0_amd64.deb.sha256")
 assert_file_contains "$FAKE_GH_NOTES" "$deb_hash"
 assert_file_contains "$FAKE_GH_NOTES" "Linux X11, amd64"
 
+# Linux update archive (issue #209). Without --require-linux-update it is never uploaded, even if it is in the folder.
+archive_name="gesto-1.0.0-linux-amd64.tar.gz"
+printf 'tar-bytes' > "$dist/$archive_name"
+"$checksum" "$dist/$archive_name" >/dev/null
+printf 'signature-bytes' > "$dist/$archive_name.sig"
+: > "$FAKE_GH_LOG"
+assert_exit 0 env FAKE_GH_LIST=$'v0.9.0' "$publish" --tag v1.0.0 --dir "$dist" --require-deb
+assert_file_lacks "$FAKE_GH_LOG" "tar.gz"
+assert_file_lacks "$FAKE_GH_NOTES" "in-app update, signed"
+
+# With the flag all three files go up together, and the notes carry the checksum.
+: > "$FAKE_GH_LOG"
+assert_exit 0 env FAKE_GH_LIST=$'v0.9.0' "$publish" --tag v1.0.0 --dir "$dist" --require-deb --require-linux-update
+assert_file_contains "$FAKE_GH_LOG" "$dist/$archive_name "
+assert_file_contains "$FAKE_GH_LOG" "$dist/$archive_name.sha256"
+assert_file_contains "$FAKE_GH_LOG" "$dist/$archive_name.sig"
+archive_hash=$(cut -d' ' -f1 "$dist/$archive_name.sha256")
+assert_file_contains "$FAKE_GH_NOTES" "$archive_hash"
+assert_file_contains "$FAKE_GH_NOTES" "in-app update, signed"
+
+# The flag with a missing signature, an empty one, a missing archive or a wrong checksum fails before gh is called.
+: > "$FAKE_GH_LOG"
+mv "$dist/$archive_name.sig" "$TEST_TMP/saved.sig"
+assert_exit 1 env FAKE_GH_LIST=$'v0.9.0' "$publish" --tag v1.0.0 --dir "$dist" --require-deb --require-linux-update
+assert_output_contains "$archive_name.sig"
+: > "$dist/$archive_name.sig"
+assert_exit 1 env FAKE_GH_LIST=$'v0.9.0' "$publish" --tag v1.0.0 --dir "$dist" --require-deb --require-linux-update
+assert_output_contains "empty"
+cp "$TEST_TMP/saved.sig" "$dist/$archive_name.sig"
+printf '%s  %s\n' "0000000000000000000000000000000000000000000000000000000000000000" "$archive_name" > "$dist/$archive_name.sha256"
+assert_exit 1 env FAKE_GH_LIST=$'v0.9.0' "$publish" --tag v1.0.0 --dir "$dist" --require-deb --require-linux-update
+assert_output_contains "does not match"
+"$checksum" "$dist/$archive_name" >/dev/null
+mv "$dist/$archive_name" "$TEST_TMP/saved.tar.gz"
+assert_exit 1 env FAKE_GH_LIST=$'v0.9.0' "$publish" --tag v1.0.0 --dir "$dist" --require-deb --require-linux-update
+assert_output_contains "$archive_name"
+mv "$TEST_TMP/saved.tar.gz" "$dist/$archive_name"
+assert_file_lacks "$FAKE_GH_LOG" "release create"
+
+# A Linux archive of another version in the folder is rejected, with and without the flag.
+printf 'old' > "$dist/gesto-0.9.0-linux-amd64.tar.gz"
+assert_exit 1 env FAKE_GH_LIST=$'v0.9.0' "$publish" --tag v1.0.0 --dir "$dist" --require-deb
+assert_output_contains "unexpected Linux update file"
+assert_exit 1 env FAKE_GH_LIST=$'v0.9.0' "$publish" --tag v1.0.0 --dir "$dist" --require-deb --require-linux-update
+rm "$dist/gesto-0.9.0-linux-amd64.tar.gz"
+assert_file_lacks "$FAKE_GH_LOG" "release create"
+
 finish

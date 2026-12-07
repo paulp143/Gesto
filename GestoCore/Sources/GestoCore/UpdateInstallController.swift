@@ -15,6 +15,7 @@ public final class UpdateInstallController {
     private let downloader: any UpdateDownloader
     private let verifier: any UpdateVerifier
     private let installer: any UpdateInstaller
+    private let platform: UpdatePlatform
     private let isEnabled: @MainActor () -> Bool
     private let terminateApp: @MainActor () -> Void
     /// Incremented for every run and whenever a run is cancelled. A run whose number is no longer current
@@ -31,8 +32,10 @@ public final class UpdateInstallController {
         verifier: any UpdateVerifier,
         installer: any UpdateInstaller,
         isEnabled: @escaping @MainActor () -> Bool,
-        terminateApp: @escaping @MainActor () -> Void
+        terminateApp: @escaping @MainActor () -> Void,
+        platform: UpdatePlatform = .macOS
     ) {
+        self.platform = platform
         self.currentVersion = currentVersion
         self.downloader = downloader
         self.verifier = verifier
@@ -55,7 +58,7 @@ public final class UpdateInstallController {
     @discardableResult
     public func prepare(_ release: ReleaseInfo) async -> Bool {
         guard isEnabled(), !Task.isCancelled, !state.isBusy,
-              let asset = release.installArchive, installer.blocker() == nil,
+              let package = release.updatePackage(for: platform), installer.blocker() == nil,
               let currentVersion
         else { return false }
         generation += 1
@@ -69,13 +72,12 @@ public final class UpdateInstallController {
         }
         workDirectory = directory
         verified = nil
-        setState(.downloading(UpdateDownloadProgress(receivedBytes: 0, totalBytes: asset.size)))
+        setState(.downloading(UpdateDownloadProgress(receivedBytes: 0, totalBytes: package.archive.size)))
         // A state callback may have cancelled meanwhile: then there is nothing to run.
         guard current == generation else { return false }
-        let archive = directory.appendingPathComponent(ReleaseFeed.installArchiveName(for: release.version))
         let work = Task {
             await self.run(
-                asset: asset, archive: archive, directory: directory,
+                package: package, directory: directory,
                 expected: release.version, currentVersion: currentVersion, generation: current
             )
         }
@@ -134,15 +136,22 @@ public final class UpdateInstallController {
     }
 
     private func run(
-        asset: ReleaseAsset,
-        archive: URL,
+        package: UpdatePackage,
         directory: URL,
         expected: ReleaseVersion,
         currentVersion: ReleaseVersion,
         generation current: Int
     ) async {
+        let archive = directory.appendingPathComponent(package.archiveFileName)
+        var signature: URL?
         do {
-            try await downloader.download(asset, to: archive) { [weak self] progress in
+            // The signature is small and comes first, without progress: a release without a usable one fails early.
+            if let asset = package.signature, let name = package.signatureFileName {
+                let destination = directory.appendingPathComponent(name)
+                try await downloader.download(asset, to: destination) { _ in }
+                signature = destination
+            }
+            try await downloader.download(package.archive, to: archive) { [weak self] progress in
                 Task { @MainActor in self?.apply(progress, generation: current) }
             }
         } catch {
@@ -162,7 +171,7 @@ public final class UpdateInstallController {
         let update: VerifiedUpdate
         do {
             update = try await verifier.verify(
-                archive: archive, in: directory, expectedVersion: expected, currentVersion: currentVersion
+                DownloadedUpdate(archive: archive, signature: signature), in: directory, expectedVersion: expected, currentVersion: currentVersion
             )
         } catch {
             finish(failure: Self.verifyFailure(error), directory: directory, generation: current)

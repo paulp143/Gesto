@@ -71,4 +71,103 @@ check "build-linux job found" test -n "$(linux_job)"
 check "build-linux marks the checkout safe for git before the first git call" trusted_before_git
 check "build-linux retries apt downloads" apt_retries
 
+# The Linux update archive (issue #209). It is built in every run, signed in its own protected job, and published
+# only when the repository holds the update key.
+sign_job() { awk '/^  sign-linux:$/ { on = 1; print; next } on && /^  [a-z][a-z-]*:$/ { exit } on' "$workflow"; }
+release_job() { awk '/^  release:$/ { on = 1; print; next } on && /^  [a-z][a-z-]*:$/ { exit } on' "$workflow"; }
+
+archive_built_before_upload() {
+    local make upload
+    make=$(line_of 'scripts/release/make-linux-archive.sh')
+    upload=$(line_of 'name: gesto-release-linux-archive')
+    [ -n "$make" ] && [ -n "$upload" ] && [ "$make" -lt "$upload" ]
+}
+
+# The key flag is only passed when the key file exists, and the job reports whether it did.
+archive_requires_key_when_signed() {
+    linux_job | grep -q -F 'if [ -f GestoLinux/Resources/update-key.gpg ]; then' \
+        && linux_job | grep -q -F 'flags+=(--require-key)' \
+        && linux_job | grep -q -F "echo \"signed=\$signed\" >> \"\$GITHUB_OUTPUT\"" \
+        && linux_job | grep -q -F "signed: \${{ steps.archive.outputs.signed }}"
+}
+
+# Every action in the file is pinned to a commit.
+actions_pinned() {
+    local unpinned
+    unpinned=$(grep -E '^[[:space:]]*-?[[:space:]]*uses:' "$workflow" | grep -v -E 'uses: [^@ ]+@[0-9a-f]{40}( |$)' || true)
+    [ -z "$unpinned" ]
+}
+
+sign_job_is_protected_and_conditional() {
+    sign_job | grep -q -F 'needs: build-linux' \
+        && sign_job | grep -q -F "if: needs.build-linux.outputs.signed == 'true'" \
+        && sign_job | grep -q -F 'environment: release' \
+        && sign_job | grep -q -F 'persist-credentials: false' \
+        && sign_job | grep -q -F 'runs-on: ubuntu-latest'
+}
+
+sign_job_verifies_after_signing() {
+    local sign verify upload
+    sign=$(sign_job | grep -n -F -m1 'scripts/release/sign-linux.sh' | cut -d: -f1)
+    verify=$(sign_job | grep -n -F -m1 'scripts/release/verify-linux-signature.sh' | cut -d: -f1)
+    upload=$(sign_job | grep -n -F -m1 'name: gesto-release-linux-signature' | cut -d: -f1)
+    [ -n "$sign" ] && [ -n "$verify" ] && [ -n "$upload" ] && [ "$sign" -lt "$verify" ] && [ "$verify" -lt "$upload" ]
+}
+
+# Only the sign job sees the signing secrets.
+secrets_only_in_sign_job() {
+    ! build_job | grep -q 'LINUX_SIGNING_KEY' && ! linux_job | grep -q 'LINUX_SIGNING_KEY' \
+        && ! release_job | grep -q 'LINUX_SIGNING_KEY' && sign_job | grep -q 'secrets.LINUX_SIGNING_KEY'
+}
+
+# The release waits for the signing and also runs when it was skipped for lack of a key, but never after a failure.
+release_condition_has_the_skipped_branch() {
+    release_job | grep -q -F 'needs: [build, build-linux, sign-linux]' \
+        && release_job | grep -q -F "needs.sign-linux.result == 'success'" \
+        && release_job | grep -q -F "needs.sign-linux.result == 'skipped' && needs.build-linux.outputs.signed != 'true'" \
+        && release_job | grep -q -F "needs.build.result == 'success'" \
+        && release_job | grep -q -F "needs.build-linux.result == 'success'"
+}
+
+# The archive and its signature are fetched, and --require-linux-update passed, only in the signed case.
+release_publishes_the_archive_only_when_signed() {
+    release_job | grep -q -F 'name: gesto-release-linux-archive' \
+        && release_job | grep -q -F 'name: gesto-release-linux-signature' \
+        && [ "$(release_job | grep -c -F "if: needs.build-linux.outputs.signed == 'true'")" -eq 2 ] \
+        && release_job | grep -q -F "if [ \"\$SIGNED\" = \"true\" ]; then" \
+        && release_job | grep -q -F 'flags+=(--require-linux-update)'
+}
+
+check "build-linux builds the update archive before uploading it" archive_built_before_upload
+check "build-linux asks the archive to carry the key exactly when the key file exists" archive_requires_key_when_signed
+check "sign-linux job found" test -n "$(sign_job)"
+check "sign-linux is protected, conditional and without stored credentials" sign_job_is_protected_and_conditional
+check "sign-linux verifies the signature after signing and before uploading it" sign_job_verifies_after_signing
+check "only sign-linux uses the signing secrets" secrets_only_in_sign_job
+check "release job found" test -n "$(release_job)"
+check "release waits for sign-linux and handles the skipped case" release_condition_has_the_skipped_branch
+check "release publishes the Linux archive only in the signed case" release_publishes_the_archive_only_when_signed
+# The build image is pinned by digest, and the signing job checks the archive's content before it signs.
+build_image_is_pinned() {
+    linux_job | grep -q -E '^      image: swift:6\.0-jammy@sha256:[0-9a-f]{64}$'
+}
+
+sign_job_checks_the_content_before_signing() {
+    local check sign
+    check=$(sign_job | grep -n -F -m1 'scripts/release/verify-linux-archive-content.sh' | cut -d: -f1)
+    sign=$(sign_job | grep -n -F -m1 'scripts/release/sign-linux.sh' | cut -d: -f1)
+    [ -n "$check" ] && [ -n "$sign" ] && [ "$check" -lt "$sign" ] \
+        && sign_job | grep -q -F -- '--key GestoLinux/Resources/update-key.gpg' \
+        && sign_job | grep -q -F -- '--fingerprint-file scripts/release/linux-signing-key.fingerprint'
+}
+
+check "the build image is pinned by digest" build_image_is_pinned
+check "sign-linux checks the archive's key and version before it signs" sign_job_checks_the_content_before_signing
+# The archive step uses bash arrays and must not run under the container default shell (sh).
+archive_step_uses_bash() {
+    linux_job | awk '/name: Build Linux update archive/ { on = 1 } on && /shell: bash/ { found = 1; exit } END { exit !found }'
+}
+check "the archive step runs in bash, not in the container's sh" archive_step_uses_bash
+check "every action is pinned to a commit" actions_pinned
+
 finish

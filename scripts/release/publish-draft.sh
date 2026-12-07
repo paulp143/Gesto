@@ -1,13 +1,16 @@
 #!/bin/bash
 # Creates the GitHub release for a tag as a draft with the disk image, the update archive for the in-app
-# update, optional/required Linux .deb, and their checksums (issues #130, #173, #191).
-# Usage: publish-draft.sh --tag vX.Y.Z --dir DIR [--require-deb]
+# update, optional/required Linux .deb, and their checksums (issues #130, #173, #191, #209).
+# Usage: publish-draft.sh --tag vX.Y.Z --dir DIR [--require-deb] [--require-linux-update]
 # DIR must contain Gesto-X.Y.Z.dmg, Gesto-X.Y.Z.zip and their .sha256 files (plus gesto_X.Y.Z_amd64.deb and
-# its .sha256 when present or when --require-deb is passed). Environment: GH_TOKEN, GH_REPO.
+# its .sha256 when present or when --require-deb is passed). With --require-linux-update it must also hold
+# gesto-X.Y.Z-linux-amd64.tar.gz with its .sha256 and .sig, and all three are uploaded; without the flag the Linux
+# archive is never uploaded, even if it is there: a release without a signature must not offer a self-install.
+# Environment: GH_TOKEN, GH_REPO.
 set -euo pipefail
 
 usage() {
-    echo "usage: publish-draft.sh --tag vX.Y.Z --dir DIR [--require-deb]" >&2
+    echo "usage: publish-draft.sh --tag vX.Y.Z --dir DIR [--require-deb] [--require-linux-update]" >&2
     exit 2
 }
 
@@ -52,11 +55,13 @@ verify_and_read_checksum() {
 tag=""
 dir=""
 require_deb=0
+require_linux_update=0
 while [ $# -gt 0 ]; do
     case "$1" in
         --tag) [ $# -ge 2 ] || usage; tag=$2; shift 2 ;;
         --dir) [ $# -ge 2 ] || usage; dir=$2; shift 2 ;;
         --require-deb) require_deb=1; shift ;;
+        --require-linux-update) require_linux_update=1; shift ;;
         *) usage ;;
     esac
 done
@@ -100,6 +105,36 @@ if [ -e "$deb" ] || [ -L "$deb" ] || [ -e "$deb_sum" ] || [ -L "$deb_sum" ] || [
     deb_notes=$'\n'"SHA-256 of \`$deb_name\` (Linux X11, amd64): \`$deb_hash\`"
 fi
 
+# The Linux update archive (issue #209) and its signature. Files of another version in the folder are an error,
+# like for the .deb; the archive is uploaded only when --require-linux-update asks for it, with its checksum and
+# its signature together.
+archive_name="gesto-${version}-linux-amd64.tar.gz"
+archive="$dir/$archive_name"
+archive_sum="$archive.sha256"
+archive_sig="$archive.sig"
+linux_update_notes=""
+
+for candidate in "$dir"/gesto-*-linux-amd64.tar.gz*; do
+    [ -e "$candidate" ] || [ -L "$candidate" ] || continue
+    case "$(basename -- "$candidate")" in
+        "$archive_name" | "$archive_name.sha256" | "$archive_name.sig") ;;
+        *)
+            echo "error: unexpected Linux update file: $candidate" >&2
+            exit 1
+            ;;
+    esac
+done
+
+if [ "$require_linux_update" -eq 1 ]; then
+    archive_hash=$(verify_and_read_checksum "$dir" "$archive_name") || exit 1
+    if [ ! -f "$archive_sig" ] || [ -L "$archive_sig" ] || [ ! -s "$archive_sig" ]; then
+        echo "error: $archive_sig not found, empty, or a symlink" >&2
+        exit 1
+    fi
+    assets+=("$archive" "$archive_sum" "$archive_sig")
+    linux_update_notes=$'\n'"SHA-256 of \`$archive_name\` (Linux in-app update, signed): \`$archive_hash\`"
+fi
+
 [ -n "${GH_REPO:-}" ] || { echo "error: GH_REPO must be set (owner/name)" >&2; exit 3; }
 
 # `gh release view <tag>` does not reliably find drafts, so list the releases (drafts are included for
@@ -123,7 +158,7 @@ $header
 macOS blocks the first launch; see [First launch](https://github.com/$GH_REPO#first-launch).
 
 SHA-256 of \`$dmg_name\`: \`$hash\`
-SHA-256 of \`$zip_name\` (in-app update): \`$zip_hash\`$deb_notes
+SHA-256 of \`$zip_name\` (in-app update): \`$zip_hash\`$deb_notes$linux_update_notes
 EOF
 
 gh release create "$tag" "${assets[@]}" --draft --verify-tag --title "Gesto $version" \

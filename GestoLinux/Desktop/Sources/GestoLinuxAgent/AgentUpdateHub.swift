@@ -98,7 +98,11 @@ final class AgentUpdateHub {
             case .spawnHelper(let initial):
                 spawnHelper(initial: initial)
             case .sendToHelper(let command):
-                if let helper { _ = UnixDomainSocket.sendLine(UpdateWireFormat.encode(command), on: helper.descriptor) }
+                if let helper, !UnixDomainSocket.sendLine(UpdateWireFormat.encode(command), on: helper.descriptor) {
+                    // The helper ended meanwhile and the command was not written: it goes to a new helper.
+                    closeHelper(terminate: false)
+                    apply(logic.helperRejected(command))
+                }
             case .stopHelper:
                 closeHelper()
             case .broadcast(let status):

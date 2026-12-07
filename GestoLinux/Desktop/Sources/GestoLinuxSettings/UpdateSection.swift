@@ -11,6 +11,10 @@ final class UpdateSection {
     let root: Widget
     /// Called once, the first time an update is shown, so the window can open on this tab.
     var onUpdateFound: (() -> Void)?
+    /// Called whenever a downloaded update waits for the confirmation, so the window shows this tab with the dialog.
+    var onConfirmationNeeded: (() -> Void)?
+    /// The settings window; the confirmation dialog sits on it. Set once the window exists.
+    var parentWindow: Widget?
 
     private let controller: SettingsController
     private let client: UpdateClient
@@ -21,8 +25,16 @@ final class UpdateSection {
     private let commandLabel: Widget
     private let linkButton: Widget
     private let failureLabel: Widget
+    private let installRow: Widget
+    private let installButton: Widget
+    private let cancelButton: Widget
+    private let progressBar: Widget
+    private let progressLabel: Widget
     private var connection: LinuxUpdateConnection = .unavailable
     private var hasAnnouncedUpdate = false
+    /// The version whose confirmation dialog is open or was answered, so it opens once per version.
+    private var confirmedVersion: String?
+    private var openDialog: ConfirmationDialog?
     /// Set while the widgets are updated from the settings, so their signals do not write the values back.
     private var isApplying = false
 
@@ -53,6 +65,17 @@ final class UpdateSection {
         gesto_label_set_selectable(commandLabel, 1)
         gesto_label_set_wrap(commandLabel, 1)
         gesto_box_append(root, commandLabel)
+        installRow = gesto_box_new(0, 6)
+        installButton = gesto_button_new(LinuxUpdatePaneModel.installTitle)
+        cancelButton = gesto_button_new(LinuxUpdatePaneModel.cancelTitle)
+        gesto_box_append(installRow, installButton)
+        gesto_box_append(installRow, cancelButton)
+        gesto_box_append(root, installRow)
+        progressLabel = gesto_label_new("")
+        gesto_label_set_wrap(progressLabel, 1)
+        gesto_box_append(root, progressLabel)
+        progressBar = gesto_progress_new()
+        gesto_box_append(root, progressBar)
         failureLabel = gesto_label_new("")
         gesto_label_set_wrap(failureLabel, 1)
         gesto_box_append(root, failureLabel)
@@ -71,6 +94,11 @@ final class UpdateSection {
             client.connectIfNeeded()
             client.send(.checkNow)
         }
+        onClicked(installButton) { [unowned self] in
+            client.connectIfNeeded()
+            client.send(.install)
+        }
+        onClicked(cancelButton) { [unowned self] in client.send(.cancel) }
         controller.onChange { [unowned self] _ in refresh() }
         client.connectIfNeeded()
         refresh()
@@ -95,13 +123,23 @@ final class UpdateSection {
 
         var blockedText: String?
         var command: String?
-        // The install and progress rows arrive with the self-install; until then no release offers them.
-        if case .blocked(let text, let aptCommand) = presentation.installRow {
+        var offersInstall = false
+        var progress: (text: String, fraction: Double?, canCancel: Bool)?
+        switch presentation.installRow {
+        case .hidden:
+            break
+        case .offer:
+            offersInstall = true
+        case .progress(let text, let fraction, let canCancel):
+            progress = (text, fraction, canCancel)
+        case .blocked(let text, let aptCommand):
             blockedText = text
             command = aptCommand
         }
         show(blockedLabel, blockedText)
         show(commandLabel, command)
+        showInstallRow(offersInstall: offersInstall, progress: progress)
+        showConfirmation(version: presentation.confirmationVersion)
 
         if let version = presentation.releasePageVersion,
            let release = ReleaseVersion(version),
@@ -115,6 +153,41 @@ final class UpdateSection {
         } else {
             gesto_widget_set_visible(linkButton, 0)
         }
+    }
+
+    /// "Jetzt installieren" for an offered update; while an install runs its status line, the bar and "Abbrechen".
+    /// The bar is set only when a status arrives: no timer moves it in between.
+    private func showInstallRow(offersInstall: Bool, progress: (text: String, fraction: Double?, canCancel: Bool)?) {
+        gesto_widget_set_visible(installButton, offersInstall ? 1 : 0)
+        gesto_widget_set_visible(cancelButton, progress == nil ? 0 : 1)
+        gesto_widget_set_visible(installRow, offersInstall || progress != nil ? 1 : 0)
+        show(progressLabel, progress?.text)
+        gesto_widget_set_visible(progressBar, progress == nil ? 0 : 1)
+        if let progress {
+            gesto_widget_set_sensitive(cancelButton, progress.canCancel ? 1 : 0)
+            gesto_progress_set_fraction(progressBar, progress.fraction ?? -1)
+        }
+    }
+
+    /// Opens the confirmation dialog once per version that waits for it. Closing it any other way than with the
+    /// install button cancels the update and removes what was downloaded.
+    private func showConfirmation(version: String?) {
+        guard let version else {
+            confirmedVersion = nil
+            openDialog?.dismiss()
+            openDialog = nil
+            return
+        }
+        guard version != confirmedVersion, let parentWindow else { return }
+        confirmedVersion = version
+        onConfirmationNeeded?()
+        openDialog = ConfirmationDialog(
+            parent: parentWindow,
+            version: version,
+            confirm: { [unowned self] in client.send(.confirm) },
+            cancel: { [unowned self] in client.send(.cancel) },
+            finished: { [unowned self] in openDialog = nil }
+        )
     }
 
     /// Shows `text` in `label`, or hides the label for `nil`.

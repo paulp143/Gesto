@@ -109,4 +109,12 @@ struct LinuxPathsTests {
         #expect(LinuxPaths.releaseVersion(fileText: "1.2") == nil)
         #expect(LinuxPaths.releaseVersion(fileText: nil) == nil)
     }
+
+
+    @Test func updateFingerprintFileIgnoresGestoDataDir() {
+        #expect(
+            LinuxPaths.updateFingerprintFile(executablePath: "/x/bin/gesto-update") == "/x/bin/../share/gesto/update-key.fingerprint"
+        )
+        #expect(LinuxPaths.updateFingerprintFile(executablePath: "gesto-update") == nil)
+    }
 }

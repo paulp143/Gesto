@@ -88,8 +88,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install GTK 4 and xcb
-        run: apt-get update && apt-get install -y --no-install-recommends libgtk-4-dev libxcb1-dev libxext-dev libcairo2-dev pkg-config
+      - name: Install GTK 4, xcb and GnuPG
+        run: apt-get update && apt-get install -y --no-install-recommends libgtk-4-dev libxcb1-dev libxext-dev libcairo2-dev pkg-config gnupg gpgv
 
       - name: Build
         working-directory: GestoLinux
@@ -113,6 +113,9 @@ jobs:
         run: |
           bash scripts/tests/test-build-linux.sh
           bash scripts/tests/test-make-deb.sh
+          bash scripts/tests/test-install-user.sh
+          bash scripts/tests/test-make-linux-archive.sh
+          bash scripts/tests/test-sign-linux.sh
           bash scripts/tests/test-publish-draft.sh
 
   app-macos:

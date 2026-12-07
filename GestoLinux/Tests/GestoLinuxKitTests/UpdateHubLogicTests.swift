@@ -151,4 +151,29 @@ struct UpdateHubLogicTests {
         #expect(hub.helperExited(status: 15, sentAnyStatus: false).isEmpty)
         #expect(hub.status == .initial)
     }
+
+    @Test func aCommandThatFoundItsHelperGoneStartsANewOne() {
+        var logic = UpdateHubLogic()
+        _ = logic.settingChanged(isEnabled: true)
+        _ = logic.helperExited(status: 0, sentAnyStatus: true)
+        _ = logic.clientSent(.checkNow)
+        #expect(logic.isHelperRunning)
+        let actions = logic.helperRejected(.install)
+        #expect(actions == [.spawnHelper(initial: [.setEnabled(true), .install])])
+        #expect(logic.isHelperRunning)
+    }
+
+    @Test func aRejectedCancelDismissesInsteadOfSpawning() {
+        var logic = UpdateHubLogic()
+        _ = logic.settingChanged(isEnabled: true)
+        _ = logic.helperExited(status: 0, sentAnyStatus: true)
+        #expect(logic.helperRejected(.cancel).contains { if case .spawnHelper = $0 { true } else { false } } == false)
+        #expect(!logic.isHelperRunning)
+    }
+
+    @Test func aRejectedCommandWithTheSettingOffDoesNothing() {
+        var logic = UpdateHubLogic()
+        #expect(logic.helperRejected(.install).isEmpty)
+        #expect(!logic.isHelperRunning)
+    }
 }

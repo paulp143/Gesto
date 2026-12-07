@@ -186,6 +186,20 @@ void gesto_link_button_set_uri(void *button, const char *uri) {
     gtk_link_button_set_uri(GTK_LINK_BUTTON(button), uri);
 }
 
+void *gesto_progress_new(void) {
+    GtkWidget *bar = gtk_progress_bar_new();
+    gtk_widget_set_hexpand(bar, TRUE);
+    return bar;
+}
+
+void gesto_progress_set_fraction(void *bar, double fraction) {
+    if (fraction < 0) {
+        gtk_progress_bar_pulse(GTK_PROGRESS_BAR(bar));
+    } else {
+        gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(bar), fraction > 1 ? 1 : fraction);
+    }
+}
+
 static void button_trampoline(GtkButton *button, gpointer data) {
     (void)button;
     ui_closure *closure = data;

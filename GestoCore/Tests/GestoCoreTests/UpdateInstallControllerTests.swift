@@ -64,6 +64,7 @@ actor FakeUpdateDownloader: UpdateDownloader {
 actor FakeUpdateVerifier: UpdateVerifier {
     struct Call: Equatable {
         let archive: URL
+        let signature: URL?
         let workDirectory: URL
         let expectedVersion: ReleaseVersion
         let currentVersion: ReleaseVersion
@@ -82,12 +83,12 @@ actor FakeUpdateVerifier: UpdateVerifier {
     }
 
     func verify(
-        archive: URL,
+        _ download: DownloadedUpdate,
         in workDirectory: URL,
         expectedVersion: ReleaseVersion,
         currentVersion: ReleaseVersion
     ) async throws -> VerifiedUpdate {
-        calls.append(Call(archive: archive, workDirectory: workDirectory, expectedVersion: expectedVersion, currentVersion: currentVersion))
+        calls.append(Call(archive: download.archive, signature: download.signature, workDirectory: workDirectory, expectedVersion: expectedVersion, currentVersion: currentVersion))
         let call = calls.count
         if suspends {
             try await withTaskCancellationHandler {
@@ -214,7 +215,8 @@ struct UpdateInstallControllerTests {
         downloader: FakeUpdateDownloader = FakeUpdateDownloader(),
         verifier: FakeUpdateVerifier = FakeUpdateVerifier(),
         installer: FakeUpdateInstaller = FakeUpdateInstaller(),
-        enabled: Bool = true
+        enabled: Bool = true,
+        platform: UpdatePlatform = .macOS
     ) -> Rig {
         let terminations = Counter()
         let log = StateLog()
@@ -225,7 +227,8 @@ struct UpdateInstallControllerTests {
             verifier: verifier,
             installer: installer,
             isEnabled: { flag.value },
-            terminateApp: { terminations.count += 1 }
+            terminateApp: { terminations.count += 1 },
+            platform: platform
         )
         controller.onStateChange = { log.states.append($0) }
         return Rig(
@@ -237,6 +240,58 @@ struct UpdateInstallControllerTests {
     private func release(archive: ReleaseAsset? = ReleaseAsset(id: 13, size: 2_500_000)) -> ReleaseInfo {
         let url = URL(string: "https://github.com/paulp143/Gesto/releases/tag/v0.3.0")!
         return ReleaseInfo(version: newer, pageURL: url, installArchive: archive)
+    }
+
+    private func linuxRelease() -> ReleaseInfo {
+        let url = URL(string: "https://github.com/paulp143/Gesto/releases/tag/v0.3.0")!
+        return ReleaseInfo(
+            version: newer, pageURL: url,
+            linuxArchive: ReleaseAsset(id: 21, size: 9_000_000), linuxSignature: ReleaseAsset(id: 22, size: 500)
+        )
+    }
+
+    @Test("on Linux the signature is downloaded first and handed to the verifier with the archive")
+    func linuxDownloadsSignatureFirst() async {
+        let rig = makeRig(platform: .linux)
+        defer { rig.installer.cleanup() }
+        let reached = await rig.controller.prepare(linuxRelease())
+        #expect(reached)
+        let assets = await rig.downloader.assets
+        #expect(assets.map(\.id) == [22, 21])
+        let destinations = await rig.downloader.destinations
+        #expect(destinations.map(\.lastPathComponent) == ["gesto-0.3.0-linux-amd64.tar.gz.sig", "gesto-0.3.0-linux-amd64.tar.gz"])
+        let calls = await rig.verifier.calls
+        #expect(calls.count == 1)
+        #expect(calls.first?.archive.lastPathComponent == "gesto-0.3.0-linux-amd64.tar.gz")
+        #expect(calls.first?.signature?.lastPathComponent == "gesto-0.3.0-linux-amd64.tar.gz.sig")
+    }
+
+    @Test("on Linux a release without a signature is not prepared")
+    func linuxNeedsSignature() async {
+        let rig = makeRig(platform: .linux)
+        defer { rig.installer.cleanup() }
+        let url = URL(string: "https://github.com/paulp143/Gesto/releases/tag/v0.3.0")!
+        let release = ReleaseInfo(version: newer, pageURL: url, linuxArchive: ReleaseAsset(id: 21, size: 9_000_000))
+        #expect(await rig.controller.prepare(release) == false)
+        #expect(await rig.downloader.assets.isEmpty)
+    }
+
+    @Test("a failing signature download ends the run before the archive is requested")
+    func signatureFailureSkipsArchive() async {
+        let rig = makeRig(downloader: FakeUpdateDownloader(failures: [UpdateInstallFailure.network]), platform: .linux)
+        defer { rig.installer.cleanup() }
+        #expect(await rig.controller.prepare(linuxRelease()) == false)
+        #expect(await rig.downloader.assets.count == 1)
+        #expect(rig.controller.state == .failed(.network))
+    }
+
+    @Test("on macOS no signature is downloaded and none reaches the verifier")
+    func macOSHasNoSignature() async {
+        let rig = makeRig()
+        defer { rig.installer.cleanup() }
+        _ = await rig.controller.prepare(release())
+        #expect(await rig.downloader.assets.count == 1)
+        #expect(await rig.verifier.calls.first?.signature == nil)
     }
 
     /// Waits up to five seconds, by the clock: a count of yields could run out too early on a loaded CI runner.

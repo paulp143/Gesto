@@ -5,7 +5,8 @@ import Foundation // Data, JSONDecoder, JSONSerialization, URL; available on Lin
 public struct ReleaseAsset: Equatable, Sendable {
     /// GitHub asset id, greater than 0.
     public let id: Int
-    /// Announced size in bytes, 1 to `ReleaseFeed.maximumInstallArchiveBytes`.
+    /// Announced size in bytes, 1 to the cap of its kind (`ReleaseFeed.maximumInstallArchiveBytes`,
+    /// `maximumLinuxArchiveBytes` or `maximumSignatureBytes`).
     public let size: Int
 
     public init(id: Int, size: Int) {
@@ -23,11 +24,25 @@ public struct ReleaseInfo: Equatable, Sendable {
     /// `Gesto-<version>.zip` of this release (issue #192); nil if it is missing, ambiguous or unusable.
     /// Then only the release page is offered.
     public let installArchive: ReleaseAsset?
+    /// `gesto-<version>-linux-amd64.tar.gz` (issue #204); nil if it is missing, ambiguous, not uploaded or larger
+    /// than `ReleaseFeed.maximumLinuxArchiveBytes`.
+    public let linuxArchive: ReleaseAsset?
+    /// `<linux archive>.sig`, the detached signature (issue #204); nil under the same rules with
+    /// `ReleaseFeed.maximumSignatureBytes`.
+    public let linuxSignature: ReleaseAsset?
 
-    public init(version: ReleaseVersion, pageURL: URL, installArchive: ReleaseAsset? = nil) {
+    public init(
+        version: ReleaseVersion,
+        pageURL: URL,
+        installArchive: ReleaseAsset? = nil,
+        linuxArchive: ReleaseAsset? = nil,
+        linuxSignature: ReleaseAsset? = nil
+    ) {
         self.version = version
         self.pageURL = pageURL
         self.installArchive = installArchive
+        self.linuxArchive = linuxArchive
+        self.linuxSignature = linuxSignature
     }
 }
 
@@ -57,6 +72,23 @@ public enum ReleaseFeed {
     /// "Gesto-1.2.3.zip": the only asset name the installer accepts, built from the validated version.
     public static func installArchiveName(for version: ReleaseVersion) -> String {
         "Gesto-\(version).zip"
+    }
+
+    /// Hard cap for the Linux archive: 128 MiB. The release build of the five static binaries packs to a fraction
+    /// of that; a larger announced size is ignored, so the installer never starts such a download.
+    public static let maximumLinuxArchiveBytes = 134_217_728
+
+    /// Hard cap for the detached signature: 8 KiB (a binary signature of a few hundred bytes).
+    public static let maximumSignatureBytes = 8_192
+
+    /// "gesto-1.2.3-linux-amd64.tar.gz": the only Linux archive name accepted, built from the validated version.
+    public static func linuxArchiveName(for version: ReleaseVersion) -> String {
+        "gesto-\(version)-linux-amd64.tar.gz"
+    }
+
+    /// "gesto-1.2.3-linux-amd64.tar.gz.sig": the detached signature of the Linux archive.
+    public static func linuxSignatureName(for version: ReleaseVersion) -> String {
+        linuxArchiveName(for: version) + ".sig"
     }
 
     /// "owner/name" of the GitHub repository. The one place the release page URL and the API endpoint of the
@@ -161,19 +193,30 @@ private struct LossyRelease: Decodable {
         info = ReleaseInfo(
             version: version,
             pageURL: url,
-            installArchive: Self.installArchive(in: assets, version: version)
+            installArchive: Self.uniqueAsset(
+                named: ReleaseFeed.installArchiveName(for: version), in: assets,
+                maximumBytes: ReleaseFeed.maximumInstallArchiveBytes
+            ),
+            linuxArchive: Self.uniqueAsset(
+                named: ReleaseFeed.linuxArchiveName(for: version), in: assets,
+                maximumBytes: ReleaseFeed.maximumLinuxArchiveBytes
+            ),
+            linuxSignature: Self.uniqueAsset(
+                named: ReleaseFeed.linuxSignatureName(for: version), in: assets,
+                maximumBytes: ReleaseFeed.maximumSignatureBytes
+            )
         )
     }
 
-    /// The one asset named `Gesto-<version>.zip`, if it is usable. Zero or several assets of that name, a
-    /// state other than "uploaded", an id of 0 or less, or a size outside 1...`maximumInstallArchiveBytes`
-    /// mean no archive. Every other asset is ignored.
-    private static func installArchive(in assets: [LossyAsset], version: ReleaseVersion) -> ReleaseAsset? {
-        let name = ReleaseFeed.installArchiveName(for: version)
+    /// The one asset called `name`, if it is usable. Zero or several assets of that name, a state other than
+    /// "uploaded", an id of 0 or less, or a size outside 1...`maximumBytes` mean no asset. Every other asset is
+    /// ignored. Used for the zip (`Gesto-<version>.zip`) and, since issue #204, for the Linux archive and its
+    /// signature.
+    private static func uniqueAsset(named name: String, in assets: [LossyAsset], maximumBytes: Int) -> ReleaseAsset? {
         let matches = assets.filter { $0.name == name }
         guard matches.count == 1, let match = matches.first,
               let id = match.id, id > 0,
-              let size = match.size, size > 0, size <= ReleaseFeed.maximumInstallArchiveBytes,
+              let size = match.size, size > 0, size <= maximumBytes,
               match.state == "uploaded"
         else { return nil }
         return ReleaseAsset(id: id, size: size)

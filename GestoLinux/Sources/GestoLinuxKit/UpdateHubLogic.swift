@@ -111,6 +111,16 @@ public struct UpdateHubLogic: Sendable {
         return [.broadcast(status), .setTrayLabel(UpdateStatusMapping.trayLabel(for: status))]
     }
 
+    /// A command could not be written, because its helper had ended: the helper is not running any more, and the
+    /// command runs in a new one (a check or install) or dismisses a shown failure (a cancel).
+    public mutating func helperRejected(_ command: UpdateCommand) -> [UpdateHubAction] {
+        isHelperRunning = false
+        guard isEnabled else { return [] }
+        if command == .cancel { return dismissFailures() }
+        isHelperRunning = true
+        return [.spawnHelper(initial: [.setEnabled(true), command])]
+    }
+
     public mutating func helperSpawnFailed() -> [UpdateHubAction] {
         helperExited(status: 127, sentAnyStatus: false)
     }

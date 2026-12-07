@@ -42,6 +42,7 @@ public struct LinuxInstallInspector: Sendable {
             && status.st_uid == getuid()
 
         let keyFile = LinuxPaths.updateKeyFile(executablePath: executablePath)
+        let fingerprintFile = LinuxPaths.updateFingerprintFile(executablePath: executablePath)
         let versionFile = LinuxPaths.versionFile(executablePath: executablePath)
         let versionText = versionFile.flatMap(readSmallFile)
         let hasVersion = LinuxPaths.releaseVersion(fileText: versionText) != nil
@@ -50,16 +51,44 @@ public struct LinuxInstallInspector: Sendable {
         let isReadOnly = statvfs(parentPath, &filesystem) == 0 && (filesystem.f_flag & UInt(ST_RDONLY)) != 0
 
         let canReplace = access(parentPath, W_OK | X_OK) == 0 && access(prefix, W_OK) == 0
+            && isPrivateFolder(parentPath)
 
         return LinuxInstallFacts(
             prefix: realPrefix,
             home: realHome,
             prefixIsOwnedRealDirectory: isOwnedRealDirectory,
-            hasUpdateKey: keyFile.map(isRegularFile) ?? false,
+            hasUpdateKey: (keyFile.map(isRegularFile) ?? false) && (fingerprintFile.map(isRegularFile) ?? false),
             hasValidVersionFile: hasVersion,
             isOnReadOnlyFileSystem: isReadOnly,
-            canReplacePrefix: canReplace
+            canReplacePrefix: canReplace,
+            hasOnlyGestoEntries: LinuxUpdateBlockerRules.isDedicatedFolder(
+                prefix: realPrefix, entries: topLevelEntries(realPrefix)
+            )
         )
+    }
+
+    /// The parent folder must belong to this user and must not be writable for others. Group write is accepted only
+    /// for the user's own group (a private group holds nobody else); the work folder is made inside the parent too.
+    private static func isPrivateFolder(_ path: String) -> Bool {
+        var status = stat()
+        guard stat(path, &status) == 0, status.st_uid == getuid() else { return false }
+        if status.st_mode & S_IWOTH != 0 { return false }
+        if status.st_mode & S_IWGRP != 0 && status.st_gid != getgid() { return false }
+        return true
+    }
+
+    /// Names of the entries at the top of a folder, without `.` and `..`; `nil` if the folder cannot be read.
+    private static func topLevelEntries(_ path: String) -> [String]? {
+        guard let directory = opendir(path) else { return nil }
+        defer { closedir(directory) }
+        var names: [String] = []
+        while let entry = readdir(directory) {
+            let name = withUnsafePointer(to: entry.pointee.d_name) {
+                $0.withMemoryRebound(to: CChar.self, capacity: Int(NAME_MAX) + 1) { String(cString: $0) }
+            }
+            if name != "." && name != ".." { names.append(name) }
+        }
+        return names
     }
 
     private static func realPath(_ path: String) -> String? {

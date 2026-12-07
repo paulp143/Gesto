@@ -29,7 +29,7 @@ struct UpdateArchiveVerifierTests {
         let verifier = UpdateArchiveVerifier(requirementText: { requirement })
         do {
             return .success(try await verifier.verify(
-                archive: archive, in: work, expectedVersion: version(expected), currentVersion: version(current)
+                DownloadedUpdate(archive: archive), in: work, expectedVersion: version(expected), currentVersion: version(current)
             ))
         } catch let failure as UpdateInstallFailure {
             return .failure(failure)
@@ -226,7 +226,7 @@ struct UpdateArchiveVerifierTests {
         let verifier = UpdateArchiveVerifier(requirementText: { requirement }, ditto: URL(fileURLWithPath: "/no/such/ditto"))
         await #expect(throws: UpdateInstallFailure.invalidArchive) {
             _ = try await verifier.verify(
-                archive: archive, in: work, expectedVersion: version("1.2.3"), currentVersion: version("1.2.2")
+                DownloadedUpdate(archive: archive), in: work, expectedVersion: version("1.2.3"), currentVersion: version("1.2.2")
             )
         }
     }
@@ -362,7 +362,7 @@ struct UpdateArchiveVerifierTests {
         let expected = version("1.2.3")
         let current = version("1.2.2")
         let task = Task {
-            try await verifier.verify(archive: archive, in: work, expectedVersion: expected, currentVersion: current)
+            try await verifier.verify(DownloadedUpdate(archive: archive), in: work, expectedVersion: expected, currentVersion: current)
         }
         try await Task.sleep(for: .milliseconds(200))
         let started = ContinuousClock.now

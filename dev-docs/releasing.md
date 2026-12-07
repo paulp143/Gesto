@@ -8,9 +8,53 @@ Zuerst ein Release-Issue aus der Vorlage „Release“ anlegen und darin die [Re
 
 1. Sicherstellen, dass `main` grün ist (CI) und die Version in der README und den Release-Notizen stimmt.
 2. Tag setzen und pushen: `git tag vX.Y.Z && git push origin vX.Y.Z`.
-3. Den Workflow „Release“ abwarten. Er baut die universelle App, signiert sie, erzeugt `Gesto-X.Y.Z.dmg` und `Gesto-X.Y.Z.zip` (das Archiv für das In-App-Update) samt `.sha256`-Dateien und legt einen Entwurf an.
+3. Den Workflow „Release“ abwarten. Er baut die universelle App, signiert sie, erzeugt `Gesto-X.Y.Z.dmg` und `Gesto-X.Y.Z.zip` (das Archiv für das In-App-Update) samt `.sha256`-Dateien und legt einen Entwurf an. Unter Linux kommen das `.deb` und, wenn der Signaturschlüssel im Repo liegt, `gesto-X.Y.Z-linux-amd64.tar.gz` mit `.sha256` und `.sig` dazu (siehe „Linux-Update-Archiv“).
 4. Den Entwurf auf GitHub prüfen und den Smoke-Test nach [smoke-test.md](smoke-test.md) durchführen.
 5. Erst danach veröffentlichen und den Homebrew-Tap aktualisieren.
+
+## Linux-Update-Archiv
+
+Das Archiv `gesto-X.Y.Z-linux-amd64.tar.gz` ist das Paket für das Selbst-Update der Home-Ordner-Installation. Es ist reproduzierbar gebaut (`scripts/release/make-linux-archive.sh`) und enthält `install-user.sh`, die Binaries, `share/gesto/update-key.gpg` und `share/gesto/update-key.fingerprint`.
+
+- **Wann es entsteht:** Der Job `build-linux` baut es in jedem Lauf. Es wird **nur signiert und veröffentlicht, wenn beide Dateien im Repo liegen**: `GestoLinux/Resources/update-key.gpg` (der öffentliche Schlüssel) und `scripts/release/linux-signing-key.fingerprint` (sein Fingerabdruck, 40 Großbuchstaben-Hex). Fehlt eine davon, bricht der Lauf mit `--require-key` ab, sobald ein Schlüssel da ist, oder das Archiv bleibt ohne Signatur aus der Release-Seite.
+- **Der Job `sign-linux`** läuft nur mit Schlüssel im Repo, im Environment `release` (Pflicht-Prüfer, nur Tags). Er prüft zuerst das Archiv gegen den Tag (`verify-linux-archive-content.sh`: Schlüssel, Fingerabdruck und Version müssen die des Tags sein), signiert danach mit den Secrets `LINUX_SIGNING_KEY` und `LINUX_SIGNING_KEY_PASSPHRASE` und prüft die Signatur mit dem Schlüssel aus dem Repo. Nur das Secret-Paar sieht dieser Job.
+- **Die Veröffentlichung** verlangt bei einem signierten Lauf das Archiv, die Signatur und die Prüfsumme (`publish-draft.sh --require-linux-update`). Ein Archiv ohne Signatur kommt nie auf die Release-Seite.
+- **Das Build-Image** ist per Digest gepinnt. Wird es geändert, den Digest in `release.yml` bewusst nachziehen.
+- **Der Schlüssel wechselt nicht.** Eine Rotation ist nicht vorgesehen; sie bräuchte eine eigene Entscheidung und eine Ankündigung in `SECURITY.md`. Der Schlüssel wird nur einmal erzeugt; die Schritte stehen in „Signaturschlüssel erzeugen“.
+
+## Signaturschlüssel erzeugen
+
+Einmalig auf dem Mac, nicht in einem Agenten-Lauf. Der private Schlüssel verlässt den Rechner nur als GitHub-Secret.
+
+1. Eigenes GnuPG-Heim anlegen und den Schlüssel erzeugen (ohne Ablauf, Passphrase setzen):
+
+   ```bash
+   export GNUPGHOME="$HOME/.gesto-release-gnupg" && mkdir -m 700 -p "$GNUPGHOME"
+   gpg --quick-gen-key "Gesto Linux Release Signing" ed25519 sign never
+   ```
+
+   Erwartet: Passphrase-Dialog, danach eine Zeile `pub ed25519 … [SC]` und der 40-stellige Fingerabdruck.
+2. Öffentliche Dateien ins Repo schreiben:
+
+   ```bash
+   cd ~/projects/Gesto-linux-self-update && export GNUPGHOME="$HOME/.gesto-release-gnupg"
+   gpg --with-colons --fingerprint "Gesto Linux Release Signing" | awk -F: '/^fpr:/ {print $10; exit}' > scripts/release/linux-signing-key.fingerprint
+   gpg --export "Gesto Linux Release Signing" > GestoLinux/Resources/update-key.gpg
+   cat scripts/release/linux-signing-key.fingerprint && ls -l GestoLinux/Resources/update-key.gpg
+   ```
+
+   Erwartet: 40 Hex-Zeichen (Großbuchstaben) und eine Schlüsseldatei von einigen hundert Bytes.
+3. Geheimen Schlüssel und Passphrase als Secrets im Environment `release` setzen (das Repo muss das Environment schon haben):
+
+   ```bash
+   export GNUPGHOME="$HOME/.gesto-release-gnupg"
+   gpg --armor --export-secret-keys "Gesto Linux Release Signing" | gh secret set LINUX_SIGNING_KEY --env release -R paulp143/Gesto
+   gh secret set LINUX_SIGNING_KEY_PASSPHRASE --env release -R paulp143/Gesto
+   ```
+
+   Erwartet: zweimal `✓ Set Actions secret …`. Die zweite Zeile fragt die Passphrase ab.
+4. Das GnuPG-Heim `$HOME/.gesto-release-gnupg` gesichert ablegen (Passwortmanager oder verschlüsseltes Backup). Ohne es lässt sich kein Archiv mehr signieren, und ein verlorener Schlüssel kann nicht ersetzt werden, ohne alle Installationen neu aufzusetzen.
+5. Die beiden öffentlichen Dateien committen (`Add the Linux release signing key`). Danach prüfen, dass ein Test-Tag ein signiertes Archiv mit `.sig` liefert, bevor ein echtes Release erzeugt wird.
 
 ## Release-Checkliste
 

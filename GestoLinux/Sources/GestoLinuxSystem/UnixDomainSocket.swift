@@ -20,15 +20,17 @@ public enum UnixDomainSocket {
         }
         let descriptor = makeSocket()
         guard descriptor >= 0 else { return nil }
-        // The socket file is created with the mode of the umask: owner only.
-        let previousMask = umask(0o177)
+        // The umask is deliberately left alone: it is shared by the whole process, and a thread that starts a child
+        // while it is changed hands the child a mask that strips permissions (a `tar` that unpacked executables
+        // without their execute bit, seen as a flaky test). The mode is set right after `bind` instead; the socket
+        // sits in `$XDG_RUNTIME_DIR` (0700) or the user's own config folder, so nobody else can reach it in between.
         let bound = withUnsafePointer(to: &address) {
             $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
                 bind(descriptor, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
             }
         }
-        umask(previousMask)
-        guard bound == 0, Glibc.listen(descriptor, 4) == 0 else {
+        guard bound == 0, chmod(path, 0o600) == 0, Glibc.listen(descriptor, 4) == 0 else {
+            if bound == 0 { unlink(path) }
             close(descriptor)
             return nil
         }

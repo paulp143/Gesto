@@ -53,16 +53,21 @@ struct LinuxGestureInputSourceTests {
         // One warm-up cycle so lazily created descriptors (inotify, thread machinery) are counted once.
         try source.start()
         source.stop()
-        let before = try openDescriptorCount()
-        for _ in 0..<100 {
-            try source.start()
-            source.stop()
+        // Other suites run in parallel and open descriptors of their own (the update tests start processes and
+        // sockets), so one measurement may wobble by tens. That noise does not persist: a leak does, in every
+        // attempt, because even one descriptor per cycle (3 here: two pipe ends and the thread's) adds 100 or more.
+        // The test passes if any of up to five attempts stays within the margin.
+        var smallestGrowth = Int.max
+        for _ in 0..<5 {
+            let before = try openDescriptorCount()
+            for _ in 0..<100 {
+                try source.start()
+                source.stop()
+            }
+            smallestGrowth = min(smallestGrowth, try openDescriptorCount() - before)
+            if smallestGrowth <= 20 { break }
         }
-        let after = try openDescriptorCount()
-        // Other suites run in parallel and open descriptors of their own, so the count may wobble by a
-        // few (7 seen in CI). That noise does not grow with the cycle count; a leak does: even one
-        // descriptor per cycle (3 here: two pipe ends and the thread's) adds 100 or more.
-        #expect(after <= before + 20)
+        #expect(smallestGrowth <= 20)
     }
 
     @Test(.enabled(if: access("/dev/uinput", W_OK) != 0, "only meaningful where /dev/uinput is not writable"))
