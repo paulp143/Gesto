@@ -1,0 +1,146 @@
+import Foundation
+import Testing
+import GestoCore
+
+@Suite("DirectoryUsageStore")
+struct DirectoryUsageStoreTests {
+    /// A fresh directory per test, removed again by `body`.
+    private static func withTemporaryDirectory(_ body: (URL) throws -> Void) rethrows {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try body(root)
+    }
+
+    private static func key(year: Int = 2027, month: Int, day: Int, count: Int = 1) -> (UsageKey, Int) {
+        let key = UsageKey(day: UsageDay(year: year, month: month, day: day)!, gesture: Gesture(.left),
+                           action: .builtIn(.back), bundleIdentifier: "com.apple.Safari", site: nil)
+        return (key, count)
+    }
+
+    @Test("merge creates the directory with mode 0700 and the year file")
+    func mergeCreatesDirectoryAndFile() throws {
+        try Self.withTemporaryDirectory { root in
+            let directory = root.appendingPathComponent("Statistics")
+            let store = DirectoryUsageStore(directory: directory)
+            let (key, count) = Self.key(month: 1, day: 5)
+            try store.merge([key: count])
+
+            let file = directory.appendingPathComponent("usage-2027.json")
+            #expect(FileManager.default.fileExists(atPath: file.path))
+            let attributes = try FileManager.default.attributesOfItem(atPath: directory.path)
+            #expect((attributes[.posixPermissions] as? NSNumber)?.intValue == 0o700)
+        }
+    }
+
+    @Test("two merges add up")
+    func twoMergesAdd() throws {
+        try Self.withTemporaryDirectory { root in
+            let store = DirectoryUsageStore(directory: root)
+            let (key, _) = Self.key(month: 1, day: 5)
+            try store.merge([key: 2])
+            try store.merge([key: 3])
+            #expect(try store.load(year: 2027).counts[key] == 5)
+        }
+    }
+
+    @Test("a batch spanning Dec 31 and Jan 1 writes two files")
+    func batchAcrossNewYear() throws {
+        try Self.withTemporaryDirectory { root in
+            let store = DirectoryUsageStore(directory: root)
+            let (last, _) = Self.key(year: 2026, month: 12, day: 31)
+            let (first, _) = Self.key(year: 2027, month: 1, day: 1)
+            try store.merge([last: 1, first: 1])
+            #expect(try store.years() == [2026, 2027])
+            #expect(try store.load(year: 2026).counts == [last: 1])
+            #expect(try store.load(year: 2027).counts == [first: 1])
+        }
+    }
+
+    @Test("years are sorted and the earliest day comes from the earliest year")
+    func yearsAndEarliestDay() throws {
+        try Self.withTemporaryDirectory { root in
+            let store = DirectoryUsageStore(directory: root)
+            let (late, _) = Self.key(year: 2027, month: 3, day: 2)
+            let (early, _) = Self.key(year: 2026, month: 11, day: 5)
+            try store.merge([late: 1, early: 1])
+            #expect(try store.years() == [2026, 2027])
+            #expect(try store.earliestDay() == UsageDay(year: 2026, month: 11, day: 5))
+        }
+    }
+
+    @Test("a corrupt file is moved aside and the merge succeeds with the new counts")
+    func corruptFileMovedAside() throws {
+        try Self.withTemporaryDirectory { root in
+            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+            let file = root.appendingPathComponent("usage-2027.json")
+            try Data("{".utf8).write(to: file)
+
+            let store = DirectoryUsageStore(directory: root)
+            let (key, _) = Self.key(month: 1, day: 5)
+            try store.merge([key: 4])
+
+            let corrupt = root.appendingPathComponent("usage-2027.json.corrupt")
+            #expect(try Data(contentsOf: corrupt) == Data("{".utf8))
+            #expect(try store.load(year: 2027).counts == [key: 4])
+        }
+    }
+
+    @Test("load of a corrupt file throws and leaves the file in place")
+    func loadCorruptThrows() throws {
+        try Self.withTemporaryDirectory { root in
+            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+            let file = root.appendingPathComponent("usage-2027.json")
+            try Data("{".utf8).write(to: file)
+
+            let store = DirectoryUsageStore(directory: root)
+            #expect(throws: UsageFileError.malformed) {
+                try store.load(year: 2027)
+            }
+            #expect(FileManager.default.fileExists(atPath: file.path))
+        }
+    }
+
+    @Test("deleteAll removes usage files and corrupt copies, but no other files")
+    func deleteAllRemovesOnlyUsageFiles() throws {
+        try Self.withTemporaryDirectory { root in
+            let store = DirectoryUsageStore(directory: root)
+            let (key, _) = Self.key(month: 1, day: 5)
+            try store.merge([key: 1])
+            try Data("{".utf8).write(to: root.appendingPathComponent("usage-2026.json.corrupt"))
+            let notes = root.appendingPathComponent("notes.txt")
+            try Data("keep".utf8).write(to: notes)
+
+            try store.deleteAll()
+
+            #expect(try store.years() == [])
+            #expect(!FileManager.default.fileExists(atPath: root.appendingPathComponent("usage-2026.json.corrupt").path))
+            #expect(FileManager.default.fileExists(atPath: notes.path))
+        }
+    }
+
+    @Test("a missing directory counts as empty and deleteAll succeeds")
+    func missingDirectoryIsFine() throws {
+        try Self.withTemporaryDirectory { root in
+            let store = DirectoryUsageStore(directory: root.appendingPathComponent("never-created"))
+            #expect(try store.load(year: 2027).isEmpty)
+            #expect(try store.years() == [])
+            #expect(try store.earliestDay() == nil)
+            try store.deleteAll()
+        }
+    }
+
+    @Test("merge throws when the directory path is a regular file")
+    func directoryIsRegularFileThrows() throws {
+        try Self.withTemporaryDirectory { root in
+            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+            let blocker = root.appendingPathComponent("Statistics")
+            try Data("file".utf8).write(to: blocker)
+
+            let store = DirectoryUsageStore(directory: blocker)
+            let (key, _) = Self.key(month: 1, day: 5)
+            #expect(throws: (any Error).self) {
+                try store.merge([key: 1])
+            }
+        }
+    }
+}
