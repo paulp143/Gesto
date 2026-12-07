@@ -8,6 +8,8 @@ public enum ResettableSetting: CaseIterable, Hashable, Sendable {
     case liquidGlass
     /// `GestoSettings.checksForUpdates` (issue #133).
     case updateCheck
+    /// `GestoSettings.collectsStatistics` (issue #214).
+    case statistics
     /// `GestoSettings.hudPosition` (issue #177).
     case hudPosition
     /// `GestoSettings.helpBarPosition` (issue #177).
@@ -30,6 +32,8 @@ public enum ResettableSetting: CaseIterable, Hashable, Sendable {
             return settings.liquidGlassEnabled != defaults.liquidGlassEnabled
         case .updateCheck:
             return settings.checksForUpdates != defaults.checksForUpdates
+        case .statistics:
+            return settings.collectsStatistics != defaults.collectsStatistics
         case .hudPosition:
             return settings.hudPosition != defaults.hudPosition
         case .helpBarPosition:
@@ -54,6 +58,8 @@ public enum ResettableSetting: CaseIterable, Hashable, Sendable {
             settings.liquidGlassEnabled = defaults.liquidGlassEnabled
         case .updateCheck:
             settings.checksForUpdates = defaults.checksForUpdates
+        case .statistics:
+            settings.collectsStatistics = defaults.collectsStatistics
         case .hudPosition:
             settings.hudPosition = defaults.hudPosition
         case .helpBarPosition:

@@ -116,11 +116,22 @@ struct ResettableSettingTests {
 
     @Test("all cases in display order")
     func allCasesOrder() {
-        // Issue #177 appended the overlay settings.
+        // Issue #177 appended the overlay settings; issue #214 added statistics after the update check.
         #expect(ResettableSetting.allCases == [
-            .gesturesEnabled, .helpBar, .liquidGlass, .updateCheck,
+            .gesturesEnabled, .helpBar, .liquidGlass, .updateCheck, .statistics,
             .hudPosition, .helpBarPosition, .trail, .directionTolerance,
         ])
+    }
+
+    @Test("statistics is modified only when collection is off, and reset turns it back on")
+    func statisticsModifiedAndReset() {
+        var settings = GestoSettings.default
+        #expect(!ResettableSetting.statistics.isModified(in: settings))
+        settings.collectsStatistics = false
+        #expect(ResettableSetting.statistics.isModified(in: settings))
+        ResettableSetting.statistics.reset(in: &settings)
+        #expect(settings.collectsStatistics == true)
+        #expect(!ResettableSetting.statistics.isModified(in: settings))
     }
 
     @Test("resetting a default setting does not write")

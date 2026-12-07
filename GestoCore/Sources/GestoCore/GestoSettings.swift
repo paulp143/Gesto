@@ -105,6 +105,10 @@ public struct GestoSettings: Codable, Sendable, Equatable {
     /// takes the default.
     public var checksForUpdates: Bool
 
+    /// `true`: Gesto counts performed gestures per day on this Mac for the yearly Gesto Wrapped (issue #214).
+    /// Nothing leaves the Mac. Default: `true`. A missing, `null` or non-boolean value takes the default.
+    public var collectsStatistics: Bool
+
     /// Where the HUD appears (issue #177). Default: bottom center. Stored under "hudPosition" as
     /// {"mode":"pointer"} or {"mode":"screen","x":0...1000,"y":0...1000} (per mille of the visible
     /// frame). Invalid data takes the default; see `LossyOverlayPosition`.
@@ -139,6 +143,7 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         disabledApps: [LauncherApp] = [],
         liquidGlassEnabled: Bool = true,
         checksForUpdates: Bool = false,
+        collectsStatistics: Bool = true,
         blockedSites: [BlockedSiteEntry] = [],
         blockedApps: [BlockedAppEntry] = [],
         hudPosition: OverlayPosition = .bottomCenter,
@@ -162,6 +167,7 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         self.blockedApps = Self.uniqueAppEntries(blockedApps + disabledApps.map { BlockedAppEntry(app: $0) })
         self.liquidGlassEnabled = liquidGlassEnabled
         self.checksForUpdates = checksForUpdates
+        self.collectsStatistics = collectsStatistics
         self.hudPosition = hudPosition
         self.helpBarPosition = helpBarPosition
         self.trailStyle = trailStyle
@@ -299,6 +305,7 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         case disabledApps
         case liquidGlassEnabled
         case checksForUpdates
+        case collectsStatistics
         /// Marker written by every save: the one-time carry-over of the "close window" switch to
         /// "close tab" has happened. Absent in data written before ←→ closed tabs.
         case closeTabSwitchMigrated
@@ -397,6 +404,8 @@ public struct GestoSettings: Codable, Sendable, Equatable {
             ?? defaults.liquidGlassEnabled
         checksForUpdates = (try? container.decodeIfPresent(Bool.self, forKey: .checksForUpdates))
             ?? defaults.checksForUpdates
+        collectsStatistics = (try? container.decodeIfPresent(Bool.self, forKey: .collectsStatistics))
+            ?? defaults.collectsStatistics
 
         // Issue #177. The lossy types never throw; a `null` or missing value takes the default.
         hudPosition = ((try? container.decodeIfPresent(LossyOverlayPosition.self, forKey: .hudPosition)) ?? nil)?.value
@@ -448,6 +457,7 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         try container.encode(blockedApps.map(EncodedBlockedApp.init), forKey: .disabledApps)
         try container.encode(liquidGlassEnabled, forKey: .liquidGlassEnabled)
         try container.encode(checksForUpdates, forKey: .checksForUpdates)
+        try container.encode(collectsStatistics, forKey: .collectsStatistics)
         try container.encode(EncodedOverlayPosition(hudPosition), forKey: .hudPosition)
         try container.encode(EncodedOverlayPosition(helpBarPosition), forKey: .helpBarPosition)
         try container.encode(EncodedTrailStyle(trailStyle), forKey: .trailStyle)
