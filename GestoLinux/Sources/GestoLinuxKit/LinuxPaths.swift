@@ -34,6 +34,31 @@ public enum LinuxPaths {
         return directory(of: executablePath) + "/../share/gesto"
     }
 
+    /// Absolute $XDG_RUNTIME_DIR + "/gesto-update.sock": the socket of the update hub in the agent (issue #207).
+    /// `nil` without an absolute runtime directory; there is no fallback, because the socket must live in a
+    /// folder that only this user can enter.
+    public static func updateSocket(environment: [String: String]) -> String? {
+        absolute(environment["XDG_RUNTIME_DIR"]).map { $0 + "/gesto-update.sock" }
+    }
+
+    /// Path to the public key of the running install (`<directory>/../share/gesto/update-key.gpg`), or `nil`
+    /// for an unsafe path. The environment is deliberately not consulted: a key from elsewhere must not
+    /// be able to vouch for an update.
+    public static func updateKeyFile(executablePath: String) -> String? {
+        guard isSafeAbsoluteExecutablePath(executablePath) else { return nil }
+        return dataDirectory(environment: [:], executablePath: executablePath) + "/update-key.gpg"
+    }
+
+    /// The install prefix of an executable: `/x/bin/gesto-update` gives `/x`. `nil` unless the path is safe
+    /// and its folder is named `bin`.
+    public static func installPrefix(executablePath: String) -> String? {
+        guard isSafeAbsoluteExecutablePath(executablePath) else { return nil }
+        let binDirectory = directory(of: executablePath)
+        guard binDirectory.hasSuffix("/bin") else { return nil }
+        let prefix = String(binDirectory.dropLast(4))
+        return prefix.isEmpty ? "/" : prefix
+    }
+
     /// Directory of `path` + "/" + name.
     public static func sibling(_ name: String, ofExecutable path: String) -> String {
         directory(of: path) + "/" + name
@@ -59,9 +84,14 @@ public enum LinuxPaths {
 
     /// Trims `fileText` and returns it if it is a valid `X.Y.Z` release version; otherwise returns `fallback`.
     public static func resolvedVersion(fileText: String?, fallback: String = GestoCore.version) -> String {
-        guard let fileText else { return fallback }
+        releaseVersion(fileText: fileText).map(\.description) ?? fallback
+    }
+
+    /// The trimmed `fileText` as a release version; `nil` for no text, a `v` prefix or anything but `X.Y.Z`.
+    public static func releaseVersion(fileText: String?) -> ReleaseVersion? {
+        guard let fileText else { return nil }
         let trimmed = fileText.trimmingAsciiWhitespace()
-        return !trimmed.hasPrefix("v") && ReleaseVersion(trimmed) != nil ? trimmed : fallback
+        return trimmed.hasPrefix("v") ? nil : ReleaseVersion(trimmed)
     }
 
     private static func configHome(_ environment: [String: String]) -> String? {

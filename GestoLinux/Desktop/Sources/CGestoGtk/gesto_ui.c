@@ -173,6 +173,19 @@ void *gesto_button_new(const char *label) {
     return button;
 }
 
+void *gesto_link_button_new(const char *uri, const char *label) {
+    /* The user opens the page by clicking; GTK hands the address to the desktop's browser. The process itself
+     * makes no network request. */
+    GtkWidget *button = gtk_link_button_new_with_label(uri, label);
+    gtk_widget_set_halign(button, GTK_ALIGN_START);
+    gtk_widget_set_valign(button, GTK_ALIGN_CENTER);
+    return button;
+}
+
+void gesto_link_button_set_uri(void *button, const char *uri) {
+    gtk_link_button_set_uri(GTK_LINK_BUTTON(button), uri);
+}
+
 static void button_trampoline(GtkButton *button, gpointer data) {
     (void)button;
     ui_closure *closure = data;

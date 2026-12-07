@@ -97,6 +97,8 @@ final class SettingsApp {
         gestures.parentWindow = window
         self.window = window
         if general.needsAttention { gesto_notebook_select(notebook, generalIndex) }
+        // An update that is found while the window is open brings its tab to the front.
+        general.updateSection.onUpdateFound = { gesto_notebook_select(notebook, generalIndex) }
         gesto_window_present(window)
     }
 }

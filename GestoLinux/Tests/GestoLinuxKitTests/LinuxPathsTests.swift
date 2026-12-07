@@ -79,4 +79,34 @@ struct LinuxPathsTests {
         #expect(LinuxPaths.resolvedVersion(fileText: "not-a-version", fallback: "0.1.0") == "0.1.0")
         #expect(LinuxPaths.resolvedVersion(fileText: nil, fallback: "0.1.0") == "0.1.0")
     }
+
+    @Test func updateSocketNeedsXdgRuntimeDir() {
+        #expect(LinuxPaths.updateSocket(environment: ["XDG_RUNTIME_DIR": "/run/user/1000/"]) == "/run/user/1000/gesto-update.sock")
+        #expect(LinuxPaths.updateSocket(environment: ["XDG_RUNTIME_DIR": "run", "HOME": "/h"]) == nil)
+        #expect(LinuxPaths.updateSocket(environment: ["HOME": "/h"]) == nil)
+    }
+
+    @Test func updateKeyFileIgnoresGestoDataDir() {
+        #expect(
+            LinuxPaths.updateKeyFile(executablePath: "/x/bin/gesto-update") == "/x/bin/../share/gesto/update-key.gpg"
+        )
+        #expect(LinuxPaths.updateKeyFile(executablePath: "gesto-update") == nil)
+        #expect(LinuxPaths.updateKeyFile(executablePath: "/x/bin/a\u{0A}b") == nil)
+    }
+
+    @Test func installPrefixNeedsABinFolder() {
+        #expect(LinuxPaths.installPrefix(executablePath: "/x/bin/gesto-update") == "/x")
+        #expect(LinuxPaths.installPrefix(executablePath: "/usr/bin/gesto-update") == "/usr")
+        #expect(LinuxPaths.installPrefix(executablePath: "/bin/gesto-update") == "/")
+        #expect(LinuxPaths.installPrefix(executablePath: "/x/sbin/gesto-update") == nil)
+        #expect(LinuxPaths.installPrefix(executablePath: "/x/gesto-update") == nil)
+        #expect(LinuxPaths.installPrefix(executablePath: "bin/gesto-update") == nil)
+    }
+
+    @Test func releaseVersionNeedsThreePlainNumbers() {
+        #expect(LinuxPaths.releaseVersion(fileText: " 1.2.3\n")?.description == "1.2.3")
+        #expect(LinuxPaths.releaseVersion(fileText: "v1.2.3") == nil)
+        #expect(LinuxPaths.releaseVersion(fileText: "1.2") == nil)
+        #expect(LinuxPaths.releaseVersion(fileText: nil) == nil)
+    }
 }

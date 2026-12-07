@@ -19,7 +19,8 @@
 #define WATCHER_PATH "/StatusNotifierWatcher"
 #define WATCHER_INTERFACE "org.kde.StatusNotifierWatcher"
 
-enum { MENU_ROOT = 0, MENU_SETTINGS = 1, MENU_PAUSE = 2, MENU_SEPARATOR = 3, MENU_QUIT = 4 };
+/* MENU_UPDATE comes last in the enum so the ids of the older entries stay the same; it is shown first. */
+enum { MENU_ROOT = 0, MENU_SETTINGS = 1, MENU_PAUSE = 2, MENU_SEPARATOR = 3, MENU_QUIT = 4, MENU_UPDATE = 5 };
 
 static const char *item_xml =
     "<node><interface name='" ITEM_INTERFACE "'>"
@@ -85,6 +86,8 @@ static GDBusNodeInfo *menu_info = NULL;
 static gesto_tray_callbacks callbacks;
 static gboolean is_paused = FALSE;
 static char *attention = NULL;
+/* Label of the entry that points at an update (issue #208); NULL while there is none and the entry is hidden. */
+static char *update_label = NULL;
 static guint menu_revision = 1;
 static char *bus_name = NULL;
 static gboolean name_acquired = FALSE;
@@ -174,6 +177,9 @@ static GVariant *item_properties(int id) {
     case MENU_QUIT:
         g_variant_builder_add(&properties, "{sv}", "label", g_variant_new_string("Gesto beenden"));
         break;
+    case MENU_UPDATE:
+        g_variant_builder_add(&properties, "{sv}", "label", g_variant_new_string(update_label != NULL ? update_label : ""));
+        break;
     default:
         break;
     }
@@ -181,6 +187,9 @@ static GVariant *item_properties(int id) {
 }
 
 static gboolean is_known_item(int id) {
+    if (id == MENU_UPDATE) {
+        return update_label != NULL;
+    }
     return id >= MENU_ROOT && id <= MENU_QUIT;
 }
 
@@ -189,6 +198,9 @@ static GVariant *layout_for(int id, gboolean with_children) {
     GVariantBuilder children;
     g_variant_builder_init(&children, G_VARIANT_TYPE("av"));
     if (with_children && id == MENU_ROOT) {
+        if (update_label != NULL) {
+            g_variant_builder_add(&children, "v", layout_for(MENU_UPDATE, FALSE));
+        }
         for (int child = MENU_SETTINGS; child <= MENU_QUIT; child++) {
             g_variant_builder_add(&children, "v", layout_for(child, FALSE));
         }
@@ -200,7 +212,7 @@ static void handle_menu_event(int id, const char *event) {
     if (g_strcmp0(event, "clicked") != 0) {
         return;
     }
-    if (id == MENU_SETTINGS) run_callback(callbacks.open_settings);
+    if (id == MENU_SETTINGS || id == MENU_UPDATE) run_callback(callbacks.open_settings);
     else if (id == MENU_PAUSE) run_callback(callbacks.toggle_pause);
     else if (id == MENU_QUIT) run_callback(callbacks.quit);
 }
@@ -225,8 +237,10 @@ static void menu_method_call(GDBusConnection *unused, const gchar *sender, const
         g_variant_builder_init(&result, G_VARIANT_TYPE("a(ia{sv})"));
         gsize count = g_variant_n_children(ids);
         if (count == 0) {
-            for (int id = MENU_ROOT; id <= MENU_QUIT; id++) {
-                g_variant_builder_add(&result, "(i@a{sv})", id, item_properties(id));
+            for (int id = MENU_ROOT; id <= MENU_UPDATE; id++) {
+                if (is_known_item(id)) {
+                    g_variant_builder_add(&result, "(i@a{sv})", id, item_properties(id));
+                }
             }
         }
         for (gsize index = 0; index < count; index++) {
@@ -416,6 +430,20 @@ void gesto_tray_set_state(int paused, const char *new_attention) {
         menu_revision++;
         emit_signal(MENU_PATH, MENU_INTERFACE, "LayoutUpdated", g_variant_new("(ui)", menu_revision, 0));
     }
+}
+
+void gesto_tray_set_update(const char *label) {
+    if (g_strcmp0(update_label, label) == 0) {
+        return;
+    }
+    g_free(update_label);
+    update_label = g_strdup(label);
+    if (connection == NULL) {
+        return;
+    }
+    /* An entry appeared, vanished or changed its text: hosts read the layout again. */
+    menu_revision++;
+    emit_signal(MENU_PATH, MENU_INTERFACE, "LayoutUpdated", g_variant_new("(ui)", menu_revision, 0));
 }
 
 static void notify_done(GObject *source, GAsyncResult *result, gpointer user_data) {

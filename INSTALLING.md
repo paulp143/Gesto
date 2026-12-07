@@ -81,6 +81,10 @@ gesto
 
 If autostart is on, logging out and back in does the same. Only one `gesto` process runs at a time; if it does not restart, log out and back in.
 
+### Update hint (optional)
+
+In **Gesto Einstellungen → Allgemein → Updates**, **Nach Updates suchen** is off by default. When you turn it on, Gesto asks GitHub once at start and when you click **Jetzt prüfen** whether a newer version exists (GitHub sees your IP address; nothing else is sent). If there is one, the tray menu gets an entry at the top and the Updates section shows the `apt` command above and a link to the release page. Gesto does not download or install anything itself. The check runs in the helper `gesto-update`, which the package installs next to `gesto`; it needs `libcurl4`, which `apt` installs with the package. With the setting off, no network access happens at all.
+
 ## Uninstall
 
 1. Turn off autostart in **Gesto Einstellungen**.

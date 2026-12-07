@@ -46,6 +46,8 @@ public enum AgentWireFormat {
             fields.append(String(style.trailWidth))
             fields.append(style.trailColor.map(hex) ?? "accent")
             return line(fields)
+        case .updateSetting(let enabled):
+            return line(["update-setting", enabled ? "1" : "0"])
         }
     }
 
@@ -125,6 +127,9 @@ public enum AgentWireFormat {
                 color = parsed
             }
             return .overlayStyle(OverlayStyleMessage(hud: hud, helpBar: helpBar, trailWidth: width, trailColor: color))
+        case ("update-setting", 1):
+            guard let enabled = flag(arguments[arguments.startIndex]) else { return nil }
+            return .updateSetting(enabled: enabled)
         default:
             return nil
         }
@@ -154,8 +159,8 @@ public enum AgentWireFormat {
 
     // MARK: Helpers
 
-    /// `"1"` or `"0"`; anything else is `nil`.
-    private static func flag(_ field: Substring) -> Bool? {
+    /// `"1"` or `"0"`; anything else is `nil`. Internal: `UpdateWireFormat` shares it.
+    static func flag(_ field: Substring) -> Bool? {
         switch field {
         case "1": true
         case "0": false
@@ -195,7 +200,8 @@ public enum AgentWireFormat {
         return UInt32(field, radix: 16)
     }
 
-    private static func line(_ fields: [String]) -> String {
+    /// Internal: `UpdateWireFormat` shares it.
+    static func line(_ fields: [String]) -> String {
         var result = fields[0]
         for field in fields.dropFirst() {
             result.append("\t")
@@ -239,8 +245,8 @@ public enum AgentWireFormat {
         return String(result)
     }
 
-    /// A non-negative decimal number; no sign, no spaces, no overflow.
-    private static func number(_ field: Substring) -> Int? {
+    /// A non-negative decimal number; no sign, no spaces, no overflow. Internal: `UpdateWireFormat` shares it.
+    static func number(_ field: Substring) -> Int? {
         guard !field.isEmpty, field.allSatisfy({ $0 >= "0" && $0 <= "9" }) else { return nil }
         return Int(field)
     }

@@ -49,7 +49,7 @@ assert_exit 1 env PATH="$no_hash_tools" /bin/bash "$checksum" "$sample"
 if [ "$(uname -s)" = "Linux" ] && command -v dpkg-deb >/dev/null 2>&1; then
     stage="$TEST_TMP/stage"
     mkdir -p "$stage/bin" "$stage/share/gesto/profiles"
-    for bin in gesto gesto-agent gesto-settings; do
+    for bin in gesto gesto-agent gesto-settings gesto-update; do
         printf '#!/bin/sh\nexit 0\n' > "$stage/bin/$bin"
         chmod 0755 "$stage/bin/$bin"
     done
@@ -86,7 +86,7 @@ if [ "$(uname -s)" = "Linux" ] && command -v dpkg-deb >/dev/null 2>&1; then
             echo "FAIL: unexpected control metadata ($pkg_name / $pkg_ver / $pkg_arch)"
             failures=$((failures + 1))
         fi
-        for dep in libc6 libgtk-4-1 libxcb1 libx11-6 libxext6 libcairo2; do
+        for dep in libc6 libgtk-4-1 libxcb1 libx11-6 libxext6 libcairo2 libcurl4; do
             if [[ "$pkg_deps" != *"$dep"* ]]; then
                 echo "FAIL: Depends missing $dep ($pkg_deps)"
                 failures=$((failures + 1))
@@ -104,6 +104,7 @@ if [ "$(uname -s)" = "Linux" ] && command -v dpkg-deb >/dev/null 2>&1; then
         listing="$TEST_TMP/deb-contents.txt"
         dpkg-deb -c "$deb1" > "$listing"
         assert_file_contains "$listing" "./usr/bin/gesto"
+        assert_file_contains "$listing" "./usr/bin/gesto-update"
         assert_file_contains "$listing" "./usr/share/gesto/version"
         assert_file_contains "$listing" "./usr/share/applications/gesto-settings.desktop"
         if awk '{print $2}' "$listing" | grep -v -qx 'root/root'; then

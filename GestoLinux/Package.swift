@@ -12,6 +12,8 @@ let package = Package(
         .library(name: "GestoAgentProtocol", targets: ["GestoAgentProtocol"]),
         .library(name: "GestoLinuxKit", targets: ["GestoLinuxKit"]),
         .library(name: "GestoLinuxSystem", targets: ["GestoLinuxSystem"]),
+        // The update helper (issue #207): started by the agent while the setting is on, ends when it has nothing to do.
+        .executable(name: "gesto-update", targets: ["GestoLinuxUpdater"]),
     ],
     dependencies: [.package(path: "../GestoCore")],
     targets: [
@@ -29,6 +31,11 @@ let package = Package(
             dependencies: ["GestoLinuxKit", "GestoAgentProtocol", "CLinuxInput", .target(name: "CXCB", condition: .when(platforms: [.linux])), core]
         ),
         .executableTarget(name: "GestoLinuxDaemon", dependencies: ["GestoLinuxSystem", "GestoLinuxKit"]),
+        // The update helper's code (issue #207): the only place with network code. The daemon does not depend
+        // on it (`NetworkFreeDaemonTests`), so the daemon never touches the network.
+        .target(name: "GestoLinuxUpdate", dependencies: ["GestoLinuxKit", "GestoLinuxSystem", "GestoAgentProtocol", core]),
+        .executableTarget(name: "GestoLinuxUpdater", dependencies: ["GestoLinuxUpdate"]),
+        .testTarget(name: "GestoLinuxUpdateTests", dependencies: ["GestoLinuxUpdate", "GestoLinuxKit", "GestoAgentProtocol", core]),
         .testTarget(name: "GestoLinuxSystemTests", dependencies: ["GestoLinuxSystem", "GestoLinuxKit", "GestoAgentProtocol", "CLinuxInput", core]),
     ]
 )

@@ -47,6 +47,18 @@ cat > "$good_ldd" <<'EOF'
 EOF
 assert_exit 0 bash -c "\"$build_linux\" --check-ldd < \"$good_ldd\""
 
+# Only gesto-update may link libcurl: the check fails on a libcurl line and passes without one.
+curl_ldd="$TEST_TMP/curl_ldd.txt"
+cat > "$curl_ldd" <<'LDD'
+	linux-vdso.so.1 (0x00007fff12345000)
+	libcurl.so.4 => /lib/x86_64-linux-gnu/libcurl.so.4 (0x00007f0000005000)
+LDD
+assert_exit 1 bash -c "\"$build_linux\" --check-no-curl < \"$curl_ldd\""
+assert_output_contains "libcurl.so.4"
+assert_exit 0 bash -c "\"$build_linux\" --check-no-curl < \"$good_ldd\""
+# libcurl is a system library: the Swift runtime check does not object to it.
+assert_exit 0 bash -c "\"$build_linux\" --check-ldd < \"$curl_ldd\""
+
 if [ "$(uname -s)" != "Linux" ]; then
     assert_exit 1 "$build_linux" --output "$TEST_TMP/stage"
     assert_output_contains "Linux"

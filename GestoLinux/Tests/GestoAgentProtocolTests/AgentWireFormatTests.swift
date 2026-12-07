@@ -23,6 +23,9 @@ struct AgentWireFormatTests {
         .overlayStyle(.default),
         .overlayStyle(OverlayStyleMessage(hud: .pointer, helpBar: .screen(xPermille: 250, yPermille: 100), trailWidth: 7, trailColor: 0xFF8800)),
         .overlayStyle(OverlayStyleMessage(hud: .screen(xPermille: 0, yPermille: 1000), helpBar: .pointer, trailWidth: 1, trailColor: 0x00000A)),
+        // Issue #207: the update setting.
+        .updateSetting(enabled: true),
+        .updateSetting(enabled: false),
     ]
 
     static let agentMessages: [AgentToDaemon] = [
@@ -181,6 +184,18 @@ struct AgentWireFormatTests {
         "trail-point\textra",
     ])
     func malformedTrailAndStyleLinesAreDropped(line: String) {
+        #expect(AgentWireFormat.decodeDaemonMessage(Substring(line)) == nil)
+    }
+
+    // MARK: Issue #207
+
+    @Test func updateSettingHasTheDocumentedFields() {
+        #expect(AgentWireFormat.encode(DaemonToAgent.updateSetting(enabled: true)) == "update-setting\t1\n")
+        #expect(AgentWireFormat.encode(DaemonToAgent.updateSetting(enabled: false)) == "update-setting\t0\n")
+    }
+
+    @Test(arguments: ["update-setting", "update-setting\t2", "update-setting\t", "update-setting\ttrue", "update-setting\t1\t1"])
+    func malformedUpdateSettingLinesAreDropped(line: String) {
         #expect(AgentWireFormat.decodeDaemonMessage(Substring(line)) == nil)
     }
 }

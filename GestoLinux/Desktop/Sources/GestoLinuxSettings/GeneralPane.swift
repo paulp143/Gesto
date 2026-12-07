@@ -7,9 +7,11 @@ import GestoLinuxKit
 import GestoLinuxSystem
 
 /// The "Allgemein" tab (issue #172): pausing, the help bar, autostart, the input rights and a hint for
-/// Wayland sessions.
+/// Wayland sessions. The opt-in update check has its own section (issue #208).
 final class GeneralPane {
     let root: Widget
+    /// The update section; `SettingsApp` reacts when it finds an update (issue #208).
+    let updateSection: UpdateSection
 
     private let controller: SettingsController
     private let autostart: AutostartFile?
@@ -53,6 +55,9 @@ final class GeneralPane {
         gesto_box_append(root, heading("Start"))
         autostartSwitch = gesto_switch_new()
         gesto_box_append(root, settingsRow("Beim Anmelden starten", control: autostartSwitch))
+
+        updateSection = UpdateSection(controller: controller, socketPath: LinuxPaths.updateSocket(environment: environment))
+        gesto_box_append(root, updateSection.root)
 
         gesto_box_append(root, heading("Zugriff"))
         accessLabel = gesto_label_new("")
