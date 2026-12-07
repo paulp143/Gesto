@@ -208,6 +208,6 @@ struct GlobalBindingMoveTests {
         #expect(result == true)
         #expect(s.globalBindingOverrides[leftDown] == nil)
         #expect(s.globalBindingOverrides[upDownUp] == .bound(.userShortcut(id: "search")))
-        #expect(s.globalBindings(defaults: defaults).action(for: upDownUp) == .custom(CustomAction(title: "Search", keys: keys)))
+        #expect(s.globalBindings(defaults: defaults).action(for: upDownUp) == .custom(CustomAction(title: "Search", keys: keys, userShortcutID: "search")))
     }
 }

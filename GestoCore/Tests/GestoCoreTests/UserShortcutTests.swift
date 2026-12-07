@@ -117,4 +117,11 @@ struct UserShortcutTests {
         #expect(action.title == "Reload")
         #expect(action.keys == keys)
     }
+
+    @Test("customAction carries the shortcut id for usage statistics")
+    func customActionCarriesID() {
+        let keys = KeyCombination(key: "r", modifiers: [.command])!
+        let shortcut = UserShortcut(id: "A", title: "Reload", keys: keys)!
+        #expect(shortcut.customAction.userShortcutID == "A")
+    }
 }

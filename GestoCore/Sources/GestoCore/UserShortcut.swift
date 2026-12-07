@@ -24,7 +24,7 @@ public struct UserShortcut: Hashable, Sendable, Identifiable {
     }
 
     /// The bound action the hot path performs.
-    public var customAction: CustomAction { CustomAction(title: title, keys: keys) }
+    public var customAction: CustomAction { CustomAction(title: title, keys: keys, userShortcutID: id) }
 }
 
 /// One stored shortcut that never fails to decode.
