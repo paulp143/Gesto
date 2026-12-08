@@ -49,9 +49,16 @@ final class UsageTrackingController {
             object: nil,
             queue: nil
         ) { [weak self] _ in
-            // Posted on the main thread (AppKit workspace notifications), so the main actor is current.
-            MainActor.assumeIsolated {
-                self?.recorder.flush()
+            // AppKit posts workspace notifications on the main thread, where the flush runs at once. From any
+            // other thread the flush hops to the main actor instead of trapping in `assumeIsolated`.
+            if Thread.isMainThread {
+                MainActor.assumeIsolated {
+                    self?.recorder.flush()
+                }
+            } else {
+                Task { @MainActor in
+                    self?.recorder.flush()
+                }
             }
         }
     }

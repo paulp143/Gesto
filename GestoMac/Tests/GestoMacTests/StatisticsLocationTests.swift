@@ -10,6 +10,13 @@ struct StatisticsLocationTests {
         #expect(directory?.path == "/tmp/AppSupport/com.gesto.app.debug/Statistics")
     }
 
+    @Test("the live location is a Statistics folder inside Application Support")
+    func liveLocationEndsWithStatistics() {
+        let location = StatisticsLocation.live()
+        #expect(location?.lastPathComponent == "Statistics")
+        #expect(location?.path.contains("Application Support") == true)
+    }
+
     @Test("no Application Support folder gives no location")
     func nilApplicationSupportGivesNil() {
         #expect(StatisticsLocation.directory(bundleIdentifier: "com.gesto.app", applicationSupport: nil) == nil)

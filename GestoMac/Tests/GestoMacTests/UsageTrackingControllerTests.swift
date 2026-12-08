@@ -181,9 +181,11 @@ struct UsageTrackingControllerTests {
 
         let clock = ContinuousClock()
         let elapsed = await clock.measure {
-            await controller.flushBeforeTermination(timeout: .milliseconds(100))
+            await controller.flushBeforeTermination(timeout: .milliseconds(200))
         }
-        #expect(elapsed < .milliseconds(400))
+        // The store needs 500 ms: returning well before that shows the cap works, and the margin to the
+        // 200 ms timeout absorbs a loaded CI runner.
+        #expect(elapsed < .milliseconds(450))
         // Let the slow write finish, so no task outlives the test.
         await controller.recorder.flushAndWait()
     }
@@ -207,6 +209,40 @@ struct UsageTrackingControllerTests {
             let loaded = try DirectoryUsageStore(directory: root).load(year: 2027)
             #expect(loaded.counts.values.reduce(0, +) == 1)
         }
+    }
+
+    @Test("termination returns at once when nothing is pending")
+    func flushBeforeTerminationReturnsImmediatelyWhenIdle() async throws {
+        try await Self.withTemporaryDirectory { root in
+            let controller = Self.makeController(store: DirectoryUsageStore(directory: root), site: StubSiteSource(), app: AppBox())
+            let elapsed = await ContinuousClock().measure {
+                await controller.flushBeforeTermination()
+            }
+            // The default cap is two seconds; an idle controller must not wait for it.
+            #expect(elapsed < .milliseconds(500))
+        }
+    }
+
+    @Test("a sleep notification from another thread flushes on the main actor without trapping")
+    func sleepNotificationFromAnotherThreadFlushes() async throws {
+        try await Self.withTemporaryDirectory { root in
+            let center = NotificationCenter()
+            let controller = Self.makeController(store: DirectoryUsageStore(directory: root), site: StubSiteSource(), app: AppBox(), center: center)
+            controller.gesturePerformed(Gesture(.left), .builtIn(.back))
+
+            await Task.detached {
+                center.post(name: NSWorkspace.willSleepNotification, object: nil)
+            }.value
+            for _ in 0..<2000 where controller.hasPendingCounts {
+                await Task.yield()
+            }
+            #expect(!controller.hasPendingCounts)
+        }
+    }
+
+    @Test("the default calendar is Gregorian")
+    func defaultCalendarIsGregorian() {
+        #expect(UsageTrackingController.defaultCalendar().identifier == .gregorian)
     }
 
     @Test("invalidate removes the sleep observer")

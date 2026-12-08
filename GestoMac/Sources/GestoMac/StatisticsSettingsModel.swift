@@ -15,7 +15,7 @@ final class StatisticsSettingsModel {
     static let sectionTitle = "Statistik"
     static let sectionSymbol = "chart.bar"
     static let toggleTitle = "Statistik erfassen"
-    static let toggleHint = "Zählt auf diesem Mac, welche Gesten du in welchen Apps nutzt, für dein Gesto Wrapped am 1. Dezember. Nichts verlässt den Mac."
+    static let toggleHint = "Zählt auf diesem Mac pro Tag, welche Geste welche Aktion in welcher App auslöst, auch gestartete Apps. Solange in „Gesperrt“ etwas eingetragen ist, zählt Gesto auch die Domain der Seite, auf der du die Geste nutzt, soweit sie lesbar ist, auch in privaten Fenstern. Keine Uhrzeiten, keine Adressen, nichts verlässt den Mac. Grundlage für dein Gesto Wrapped."
     static let deleteTitle = "Statistik löschen …"
     static let deleteConfirmTitle = "Statistik löschen?"
     static let deleteConfirmMessage = "Alle gespeicherten Zählungen werden gelöscht. Das lässt sich nicht rückgängig machen."

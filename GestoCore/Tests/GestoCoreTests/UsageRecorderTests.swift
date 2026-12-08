@@ -303,11 +303,13 @@ struct UsageRecorderTests {
 
         recorder.record(gesture: Gesture(.left), action: .builtIn(.back))
         await recorder.flushAndWait()
-        // The report runs on the main actor after the write task finished; give it a chance to run.
-        for _ in 0..<100 where reported.isEmpty {
+        // The report runs on the main actor after the write task finished; give it a chance to run, then give a
+        // wrongly repeated report a chance to show up too.
+        await Self.settle { !reported.isEmpty }
+        for _ in 0..<50 {
             await Task.yield()
         }
-        #expect(reported.count == 1)
+        #expect(reported == ["malformed"])
     }
 
     @Test("the timer firing writes the buffer and the next count arms it again")
