@@ -27,6 +27,7 @@ private func downStroke() -> [PointerEvent] {
 private final class DeliveryLog {
     var gestures: [Gesture] = []
     var selections: [LauncherApp] = []
+    var menuOpens: [Gesture] = []
 }
 
 @MainActor
@@ -53,6 +54,7 @@ struct MacGestureEventTapMenuTests {
             // Shifted, so a test fails if the tap passes the raw gesture end point on.
             menuCenter: { GesturePoint(x: $0.x + 50, y: $0.y, timestamp: $0.timestamp) },
             onMenuSelection: { log.selections.append($0) },
+            onMenuOpen: { log.menuOpens.append($0) },
             onGesture: { log.gestures.append($0) }
         )
     }
@@ -113,6 +115,31 @@ struct MacGestureEventTapMenuTests {
         openMenu(tap)
         #expect(tap.isMenuOpen)
         #expect(!tap.isMenuTapInstalled)
+    }
+
+    // MARK: - Usage hook (issue #214)
+
+    @Test func onMenuOpenFiresOnceWhenTheRingOpens() {
+        let log = DeliveryLog()
+        let tap = makeTap(presenter: RecordingAppMenuPresenter(), log: log)
+        openMenu(tap)
+        #expect(log.menuOpens == [Gesture(.down)])
+    }
+
+    @Test func onMenuOpenDoesNotFireWithoutAnyApp() {
+        let log = DeliveryLog()
+        let tap = makeTap(presenter: RecordingAppMenuPresenter(), log: log, apps: .empty, opensMenu: { _ in true })
+        openMenu(tap)
+        #expect(!tap.isMenuOpen)
+        #expect(log.menuOpens.isEmpty)
+    }
+
+    @Test func onMenuOpenDoesNotFireForAnOrdinaryGesture() {
+        let log = DeliveryLog()
+        let tap = makeTap(presenter: RecordingAppMenuPresenter(), log: log, opensMenu: { _ in false })
+        openMenu(tap)
+        #expect(log.menuOpens.isEmpty)
+        #expect(log.gestures == [Gesture(.down)])
     }
 
     // MARK: - Clicking
