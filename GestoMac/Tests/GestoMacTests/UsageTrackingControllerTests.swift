@@ -18,6 +18,21 @@ private final class IdleFlushTimer: UsageFlushTimer {
     func cancel() {}
 }
 
+/// Store double that writes like the real store, but only after a short delay: a write is still running
+/// when the test asks for termination.
+private struct DelayedUsageStore: UsageStore {
+    let inner: DirectoryUsageStore
+
+    func merge(_ increments: [UsageKey: Int]) throws {
+        Thread.sleep(forTimeInterval: 0.3)
+        try inner.merge(increments)
+    }
+    func load(year: Int) throws -> UsageYear { try inner.load(year: year) }
+    func years() throws -> [Int] { try inner.years() }
+    func earliestDay() throws -> UsageDay? { try inner.earliestDay() }
+    func deleteAll() throws { try inner.deleteAll() }
+}
+
 /// Store double whose merge takes longer than the termination timeout. Touches no disk.
 private struct SlowUsageStore: UsageStore {
     func merge(_ increments: [UsageKey: Int]) throws { Thread.sleep(forTimeInterval: 0.5) }
@@ -171,6 +186,27 @@ struct UsageTrackingControllerTests {
         #expect(elapsed < .milliseconds(400))
         // Let the slow write finish, so no task outlives the test.
         await controller.recorder.flushAndWait()
+    }
+
+    @Test("termination waits for a write that is already running, even with an empty buffer")
+    func flushBeforeTerminationWaitsForRunningWrite() async throws {
+        try await Self.withTemporaryDirectory { root in
+            let controller = Self.makeController(
+                store: DelayedUsageStore(inner: DirectoryUsageStore(directory: root)),
+                site: StubSiteSource(),
+                app: AppBox()
+            )
+            controller.gesturePerformed(Gesture(.left), .builtIn(.back))
+            // The buffer goes to the write chain; the write sleeps, so the buffer is empty while it runs.
+            controller.recorder.flush()
+            #expect(!controller.hasPendingCounts)
+
+            await controller.flushBeforeTermination()
+
+            // Read the file directly, not through the recorder, so only the termination wait can explain it.
+            let loaded = try DirectoryUsageStore(directory: root).load(year: 2027)
+            #expect(loaded.counts.values.reduce(0, +) == 1)
+        }
     }
 
     @Test("invalidate removes the sleep observer")

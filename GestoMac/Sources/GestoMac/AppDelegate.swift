@@ -540,8 +540,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        // Counts still in the buffer are written before Gesto quits. The wait is capped (issue #214).
-        guard let usageTracking, usageTracking.hasPendingCounts else { return .terminateNow }
+        // Always waits for the write chain, not only for a non-empty buffer: a write that is already
+        // running must finish too. The wait is capped (issue #214).
+        guard let usageTracking else { return .terminateNow }
         Task { @MainActor in
             await usageTracking.flushBeforeTermination()
             NSApp.reply(toApplicationShouldTerminate: true)
