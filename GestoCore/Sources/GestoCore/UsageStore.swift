@@ -2,6 +2,8 @@
 /// `UsageRecorder` chains them, so an implementation never sees two calls at once.
 public protocol UsageStore: Sendable {
     /// Adds the counts to the files of their years. A batch spanning several years is written year by year.
+    /// If some counts cannot be written, the error is a `UsageWriteFailure` that names exactly those counts;
+    /// the others are on disk.
     func merge(_ increments: [UsageKey: Int]) throws
     /// The counts of one year. An empty `UsageYear` if there is no file. Throws on a corrupt file.
     func load(year: Int) throws -> UsageYear

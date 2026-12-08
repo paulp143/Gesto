@@ -44,8 +44,8 @@ struct UsageFileFormatTests {
     @Test("the valid fixture decodes to its counts")
     func validFixture() throws {
         let year = try UsageFileFormat.decode(try Self.fixture("usage-2027-valid"), expectedYear: 2027)
-        // Row indices: site -1 means no site; gesture index 2 is the empty gesture.
-        let back = Self.key(1, 5, gesture: Gesture(.left), action: .builtIn(.back), app: "com.apple.Safari")
+        // Row indices: the first row names the site table entry 0; gesture index 2 is the empty gesture.
+        let back = Self.key(1, 5, gesture: Gesture(.left), action: .builtIn(.back), app: "com.apple.Safari", site: "github.com")
         let userShortcut = Self.key(1, 5, gesture: Gesture.empty, action: .userShortcut(id: "6F1C2A90-0000-4000-8000-000000000001"), app: "com.apple.Safari")
         #expect(year.counts == [back: 17, userShortcut: 1])
     }
@@ -107,5 +107,82 @@ struct UsageFileFormatTests {
         }
         let data = try UsageFileFormat.encode(UsageYear(year: 2027, counts: counts))
         #expect(data.count < 150_000)
+    }
+    @Test("the encoded bytes are exactly the documented format v1")
+    func encodeProducesTheExactDocumentedBytes() throws {
+        let key = Self.key(1, 5, gesture: Gesture(.left), action: .builtIn(.back), app: "com.apple.Safari")
+        let data = try UsageFileFormat.encode(UsageYear(year: 2027, counts: [key: 17]))
+        let expected = #"{"actions":["builtIn:back"],"apps":["com.apple.Safari"],"days":{"01-05":[[0,0,0,-1,17]]},"format":1,"gestures":["l"],"sites":[],"year":2027}"#
+        #expect(String(decoding: data, as: UTF8.self) == expected)
+    }
+
+    @Test("a canonical file survives decode and encode byte for byte, with site, ring launch and shortcut rows")
+    func canonicalFixtureIsStable() throws {
+        let fixture = try Self.fixture("usage-2027-canonical")
+        let year = try UsageFileFormat.decode(fixture, expectedYear: 2027)
+        #expect(year.counts.values.reduce(0, +) == 24)
+        #expect(try UsageFileFormat.encode(year) == fixture)
+    }
+
+    @Test("many keys encode the same bytes whatever the insertion order")
+    func encodeIsDeterministicForManyKeys() throws {
+        var entries: [(UsageKey, Int)] = []
+        for day in 1...28 {
+            for (index, direction) in [Direction.up, .down, .left, .right].enumerated() {
+                let key = UsageKey(
+                    day: UsageDay(year: 2027, month: 1 + day % 12, day: day)!,
+                    gesture: Gesture(direction),
+                    action: .builtIn(index.isMultiple(of: 2) ? .back : .forward),
+                    bundleIdentifier: "com.example.app\(index)",
+                    site: index == 3 ? "example.org" : nil
+                )
+                entries.append((key, day + index))
+            }
+        }
+        let forward = Dictionary(entries, uniquingKeysWith: +)
+        let backward = Dictionary(entries.reversed(), uniquingKeysWith: +)
+        #expect(try UsageFileFormat.encode(UsageYear(year: 2027, counts: forward))
+            == UsageFileFormat.encode(UsageYear(year: 2027, counts: backward)))
+    }
+
+    @Test("a missing top-level field, empty data and truncated data are malformed")
+    func malformedDocuments() {
+        for text in [#"{"format":1,"year":2027}"#, "", #"{"format":1,"year":2027,"gest"#] {
+            #expect(throws: UsageFileError.malformed) {
+                try UsageFileFormat.decode(Data(text.utf8), expectedYear: 2027)
+            }
+        }
+    }
+
+    @Test("rows for one key are summed, saturating at Int.max")
+    func duplicateRowsAreSummed() throws {
+        let rows = #"[[0,0,-1,-1,2],[0,0,-1,-1,3]]"#
+        let text = #"{"format":1,"year":2027,"gestures":["l"],"actions":["builtIn:back"],"apps":[],"sites":[],"days":{"01-05":\#(rows)}}"#
+        let year = try UsageFileFormat.decode(Data(text.utf8), expectedYear: 2027)
+        #expect(year.counts.values.reduce(0, +) == 5)
+
+        let big = #"[[0,0,-1,-1,\#(Int.max)],[0,0,-1,-1,1]]"#
+        let saturated = #"{"format":1,"year":2027,"gestures":["l"],"actions":["builtIn:back"],"apps":[],"sites":[],"days":{"01-05":\#(big)}}"#
+        let result = try UsageFileFormat.decode(Data(saturated.utf8), expectedYear: 2027)
+        #expect(result.counts.values.first == Int.max)
+    }
+
+    @Test("a count of Int.max and a leap day round-trip through the file")
+    func extremeValuesRoundTrip() throws {
+        let leap = UsageKey(day: UsageDay(year: 2028, month: 2, day: 29)!, gesture: Gesture(.right),
+                            action: .builtIn(.forward), bundleIdentifier: nil, site: nil)
+        let original = UsageYear(year: 2028, counts: [leap: Int.max])
+        let decoded = try UsageFileFormat.decode(try UsageFileFormat.encode(original), expectedYear: 2028)
+        #expect(decoded == original)
+    }
+
+    @Test("negative or out-of-range indices and malformed day keys are skipped, valid rows stay")
+    func badIndicesAndDayKeysAreSkipped() throws {
+        let badRows = #"[[-1,0,-1,-1,1],[0,-1,-1,-1,1],[0,0,-2,-1,1],[0,0,-1,5,1]]"#
+        let goodRow = #"[[0,0,-1,-1,7]]"#
+        let text = #"{"format":1,"year":2027,"gestures":["l"],"actions":["builtIn:back"],"apps":[],"sites":[],"days":{"01-05":\#(badRows),"1-5":\#(goodRow),"01-05-07":\#(goodRow),"ab-cd":\#(goodRow),"01-06":\#(goodRow)}}"#
+        let year = try UsageFileFormat.decode(Data(text.utf8), expectedYear: 2027)
+        let kept = Self.key(1, 6, gesture: Gesture(.left), action: .builtIn(.back), app: nil)
+        #expect(year.counts == [kept: 7])
     }
 }

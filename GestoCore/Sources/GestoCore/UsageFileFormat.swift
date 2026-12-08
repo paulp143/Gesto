@@ -125,10 +125,14 @@ public enum UsageFileFormat {
         return .present(table[index])
     }
 
-    /// "MM-DD" in the given year, `nil` if the day does not exist in that year.
+    /// Exactly "MM-DD" (two ASCII digits each) in the given year, `nil` for any other form or a day that does not
+    /// exist in that year. The encoder writes only this form, so "1-5" or "+1-05" is never a valid key; accepting
+    /// it would let two spellings of one day count separately.
     private static func parseDay(_ dayKey: String, year: Int) -> UsageDay? {
-        let parts = dayKey.split(separator: "-", omittingEmptySubsequences: false)
-        guard parts.count == 2, let month = Int(parts[0]), let day = Int(parts[1]) else { return nil }
+        let characters = Array(dayKey)
+        guard characters.count == 5, characters[2] == "-",
+              [0, 1, 3, 4].allSatisfy({ characters[$0].isASCII && characters[$0].isNumber }),
+              let month = Int(String(characters[0...1])), let day = Int(String(characters[3...4])) else { return nil }
         return UsageDay(year: year, month: month, day: day)
     }
 

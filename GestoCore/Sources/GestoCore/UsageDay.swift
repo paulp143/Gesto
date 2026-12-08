@@ -17,12 +17,22 @@ public struct UsageDay: Hashable, Comparable, Sendable, CustomStringConvertible 
         self.day = day
     }
 
+    /// The first day that can be stored, 1970-01-01.
+    public static let epoch = UsageDay(validYear: 1970, month: 1, day: 1)
+
     /// Takes the calendar day of `date` in the calendar's time zone. The caller passes a Gregorian calendar.
+    /// A date before 1970 (a clock set wrongly, or time zone arithmetic around the epoch) becomes `epoch`,
+    /// because a file of an earlier year could be written but never read back. The same fallback applies
+    /// if the calendar cannot give year, month and day.
     public init(date: Date, calendar: Calendar) {
         let components = calendar.dateComponents([.year, .month, .day], from: date)
-        self.year = components.year ?? 1970
-        self.month = components.month ?? 1
-        self.day = components.day ?? 1
+        guard let year = components.year, year >= 1970, let month = components.month, let day = components.day else {
+            self = .epoch
+            return
+        }
+        self.year = year
+        self.month = month
+        self.day = day
     }
 
     /// Internal initializer for values that are already valid (from `dayNumber` arithmetic).

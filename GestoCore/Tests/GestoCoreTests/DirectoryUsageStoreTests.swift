@@ -143,4 +143,161 @@ struct DirectoryUsageStoreTests {
             }
         }
     }
+    @Test("a file of a newer format is never moved or overwritten: the merge fails and names the counts")
+    func newerFormatFileIsLeftAlone() throws {
+        try Self.withTemporaryDirectory { root in
+            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+            let file = root.appendingPathComponent("usage-2027.json")
+            let newer = Data(#"{"format":2,"year":2027,"days":{}}"#.utf8)
+            try newer.write(to: file)
+
+            let store = DirectoryUsageStore(directory: root)
+            let (key, _) = Self.key(month: 1, day: 5)
+            do {
+                try store.merge([key: 3])
+                Issue.record("the merge over a newer format file should have failed")
+            } catch let failure as UsageWriteFailure {
+                #expect(failure.unwritten == [key: 3])
+                #expect(failure.underlying as? UsageFileError == .unsupportedFormat(2))
+            }
+            #expect(try Data(contentsOf: file) == newer)
+            #expect(!FileManager.default.fileExists(atPath: root.appendingPathComponent("usage-2027.json.corrupt").path))
+        }
+    }
+
+    @Test("a second corrupt file keeps the first moved-aside copy")
+    func secondCorruptFileKeepsFirstCopy() throws {
+        try Self.withTemporaryDirectory { root in
+            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+            let file = root.appendingPathComponent("usage-2027.json")
+            let store = DirectoryUsageStore(directory: root)
+            let (key, _) = Self.key(month: 1, day: 5)
+
+            try Data("first".utf8).write(to: file)
+            try store.merge([key: 1])
+            try Data("second".utf8).write(to: file)
+            try store.merge([key: 1])
+
+            #expect(try Data(contentsOf: root.appendingPathComponent("usage-2027.json.corrupt")) == Data("first".utf8))
+            #expect(try Data(contentsOf: root.appendingPathComponent("usage-2027.json.corrupt-1")) == Data("second".utf8))
+        }
+    }
+
+    @Test("a failed year does not hold back the others and is reported alone")
+    func failedYearIsReportedAlone() throws {
+        try Self.withTemporaryDirectory { root in
+            // A folder where the 2027 file should be makes reading it fail with an I/O error.
+            try FileManager.default.createDirectory(
+                at: root.appendingPathComponent("usage-2027.json"), withIntermediateDirectories: true
+            )
+            let store = DirectoryUsageStore(directory: root)
+            let (earlier, _) = Self.key(year: 2026, month: 12, day: 31)
+            let (later, _) = Self.key(year: 2027, month: 1, day: 1)
+            do {
+                try store.merge([earlier: 1, later: 2])
+                Issue.record("the merge should have reported the 2027 failure")
+            } catch let failure as UsageWriteFailure {
+                #expect(failure.unwritten == [later: 2])
+            }
+            #expect(try store.load(year: 2026).counts == [earlier: 1])
+        }
+    }
+
+    @Test("files are owner-only, and a folder created with looser permissions is tightened")
+    func filesAreOwnerOnly() throws {
+        try Self.withTemporaryDirectory { root in
+            try FileManager.default.createDirectory(
+                at: root, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o755]
+            )
+            let store = DirectoryUsageStore(directory: root)
+            let (key, _) = Self.key(month: 1, day: 5)
+            try store.merge([key: 1])
+
+            let folder = try FileManager.default.attributesOfItem(atPath: root.path)
+            let file = try FileManager.default.attributesOfItem(atPath: root.appendingPathComponent("usage-2027.json").path)
+            #expect((folder[.posixPermissions] as? NSNumber)?.intValue == 0o700)
+            #expect((file[.posixPermissions] as? NSNumber)?.intValue == 0o600)
+        }
+    }
+
+    @Test("a merge leaves no temporary files behind")
+    func mergeLeavesNoTemporaryFiles() throws {
+        try Self.withTemporaryDirectory { root in
+            let store = DirectoryUsageStore(directory: root)
+            let (key, _) = Self.key(month: 1, day: 5)
+            try store.merge([key: 1])
+            try store.merge([key: 1])
+            #expect(try FileManager.default.contentsOfDirectory(atPath: root.path) == ["usage-2027.json"])
+        }
+    }
+
+    @Test("a file above the size limit is treated as corrupt")
+    func oversizedFileIsMalformed() throws {
+        try Self.withTemporaryDirectory { root in
+            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+            try Data(repeating: 0x20, count: 200).write(to: root.appendingPathComponent("usage-2027.json"))
+            let store = DirectoryUsageStore(directory: root, maximumFileSize: 100)
+            #expect(throws: UsageFileError.malformed) {
+                try store.load(year: 2027)
+            }
+        }
+    }
+
+    @Test("deleteAll also removes numbered copies and temporary write files, and keeps other files")
+    func deleteAllRemovesCopiesAndTemporaryFiles() throws {
+        try Self.withTemporaryDirectory { root in
+            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+            for name in ["usage-2027.json", "usage-2027.json.corrupt", "usage-2027.json.corrupt-3", "usage-2027.json.sb-ab12-cd34"] {
+                try Data("x".utf8).write(to: root.appendingPathComponent(name))
+            }
+            try Data("keep".utf8).write(to: root.appendingPathComponent("notes.txt"))
+            try Data("keep".utf8).write(to: root.appendingPathComponent("usage-abc.json"))
+
+            try DirectoryUsageStore(directory: root).deleteAll()
+
+            let left = try FileManager.default.contentsOfDirectory(atPath: root.path).sorted()
+            #expect(left == ["notes.txt", "usage-abc.json"])
+        }
+    }
+
+    @Test("an unreadable file fails the merge and stays untouched")
+    func unreadableFileFailsMerge() throws {
+        // Root ignores file permissions, so there is nothing to test as root (the Linux container).
+        guard getuid() != 0 else { return }
+        try Self.withTemporaryDirectory { root in
+            let store = DirectoryUsageStore(directory: root)
+            let (key, _) = Self.key(month: 1, day: 5)
+            try store.merge([key: 1])
+            let file = root.appendingPathComponent("usage-2027.json")
+            let before = try Data(contentsOf: file)
+
+            try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: file.path)
+            defer { try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path) }
+            #expect(throws: (any Error).self) {
+                try store.merge([key: 1])
+            }
+            try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
+
+            #expect(try Data(contentsOf: file) == before)
+            #expect(!FileManager.default.fileExists(atPath: root.appendingPathComponent("usage-2027.json.corrupt").path))
+        }
+    }
+
+    @Test("a read-only folder is made writable again by the merge and no count is lost")
+    func readOnlyFolderIsRepairedByTheMerge() throws {
+        // Root ignores folder permissions, so there is nothing to repair as root (the Linux container).
+        guard getuid() != 0 else { return }
+        try Self.withTemporaryDirectory { root in
+            let store = DirectoryUsageStore(directory: root)
+            let (key, _) = Self.key(month: 1, day: 5)
+            try store.merge([key: 1])
+
+            try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: root.path)
+            try store.merge([key: 1])
+
+            #expect(try store.load(year: 2027).counts == [key: 2])
+            let folder = try FileManager.default.attributesOfItem(atPath: root.path)
+            #expect((folder[.posixPermissions] as? NSNumber)?.intValue == 0o700)
+        }
+    }
 }

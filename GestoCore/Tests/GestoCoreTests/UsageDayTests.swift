@@ -85,4 +85,48 @@ struct UsageDayTests {
         #expect(UsageDay(year: 2026, month: 12, day: 31)! < early)
         #expect(early.description == "2027-01-05")
     }
+    @Test("walking through a year in half hours never moves the day backward or skips one, also where DST switches at midnight")
+    func dayNeverMovesBackwardOrSkipsAcrossDST() {
+        let start = Self.date("2027-01-01T00:00:00Z")
+        var violations: [String] = []
+        for zone in ["America/Havana", "America/Santiago", "Asia/Beirut", "Europe/Berlin"] {
+            let calendar = Self.gregorian(timeZone: zone)
+            var previous = UsageDay(date: start, calendar: calendar)
+            for step in 1...(365 * 48) {
+                let day = UsageDay(date: start.addingTimeInterval(Double(step) * 1800), calendar: calendar)
+                if day < previous || day.dayNumber - previous.dayNumber > 1 {
+                    violations.append("\(zone) at step \(step)")
+                }
+                previous = day
+            }
+        }
+        #expect(violations.isEmpty, "\(violations.prefix(3))")
+    }
+
+    @Test("a day changes correctly at a DST switch near local midnight")
+    func dayStaysCorrectAtAMidnightDSTSwitch() {
+        // Berlin ends DST at 01:00 UTC on 2027-10-31, so 23:30 UTC is already 00:30 on 11-01 in winter time.
+        let berlin = Self.gregorian(timeZone: "Europe/Berlin")
+        #expect(UsageDay(date: Self.date("2027-10-31T22:59:00Z"), calendar: berlin) == UsageDay(year: 2027, month: 10, day: 31))
+        #expect(UsageDay(date: Self.date("2027-10-31T23:30:00Z"), calendar: berlin) == UsageDay(year: 2027, month: 11, day: 1))
+    }
+
+    @Test("a date before 1970 becomes the first storable day")
+    func beforeEpochBecomesEpoch() {
+        let losAngeles = Self.gregorian(timeZone: "America/Los_Angeles")
+        // The epoch itself is still 1969-12-31 in Los Angeles.
+        #expect(UsageDay(date: Date(timeIntervalSince1970: 0), calendar: losAngeles) == UsageDay.epoch)
+        #expect(UsageDay(date: Date(timeIntervalSince1970: -400 * 86_400), calendar: losAngeles) == UsageDay.epoch)
+        #expect(UsageDay(date: Date(timeIntervalSince1970: 0), calendar: Self.gregorian(timeZone: "UTC")) == UsageDay.epoch)
+        #expect(UsageDay.epoch.description == "1970-01-01")
+    }
+
+    @Test("day arithmetic holds at the limits and across non-leap century years")
+    func dayArithmeticAtTheLimits() {
+        #expect(UsageDay(year: 2000, month: 2, day: 28)!.adding(days: 1) == UsageDay(year: 2000, month: 2, day: 29))
+        #expect(UsageDay(year: 2100, month: 2, day: 28)!.adding(days: 1) == UsageDay(year: 2100, month: 3, day: 1))
+        #expect(UsageDay(year: 1970, month: 1, day: 1)!.adding(days: 1) == UsageDay(year: 1970, month: 1, day: 2))
+        let last = UsageDay(year: 9999, month: 12, day: 31)!
+        #expect(UsageDay(dayNumber: last.dayNumber) == last)
+    }
 }
