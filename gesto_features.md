@@ -144,6 +144,13 @@ Systemweite Mausgesten-App für macOS und Linux (X11). Zeichne eine Geste mit de
 6. KI-Apps (werden täglich genutzt, daher vor der Optik)
 7. Optik: Liquid Glass (nachrangig)
 
+## Phase 12: Gesto Wrapped (#213, #214–#222)
+
+Lokaler Jahresrückblick auf die Gestennutzung, nur macOS, englische Oberfläche. Alle Daten bleiben auf dem Mac.
+
+- **12a Tracking (umgesetzt):** Zählung je Tag, Geste, Aktion, App und – solange in „Gesperrt“ etwas steht, also wo Gesto die Domain ohnehin liest – Domain. Eine Datei pro Jahr. Schalter „Statistik erfassen“ (Standard an) und „Statistik löschen …“ im Tab „Allgemein“.
+- **12b Wrapped (offen):** Auswertung, Fenster, PNG 1080×1920, Benachrichtigung am 1. Dezember, Titel und Tipps. Nur ein Jahres-Wrapped (1. Januar bis 30. November), Monatsansichten darin.
+
 ## Offene Entscheidungen
 
 - **Auslöser:** Vorerst Rechtsklick ziehen (Trackpad: Zwei-Finger-Klick und ziehen). Ein reiner Klick ohne Geste wird nachgespielt, damit das Kontextmenü funktioniert. Später in den Einstellungen wählbar, z. B. Modifier-Taste. Mehrfingergesten nur als optionales späteres Feature.

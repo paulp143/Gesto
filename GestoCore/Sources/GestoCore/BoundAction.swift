@@ -3,10 +3,14 @@ public struct CustomAction: Hashable, Sendable {
     /// Display title, non-empty and trimmed (the decoder guarantees this).
     public let title: String
     public let keys: KeyCombination
+    /// Stable id of the user shortcut this action came from (issue #214), `nil` for profile shortcuts.
+    /// Usage statistics count user shortcuts by this id, so renaming one does not split its counts.
+    public let userShortcutID: String?
 
-    public init(title: String, keys: KeyCombination) {
+    public init(title: String, keys: KeyCombination, userShortcutID: String? = nil) {
         self.title = title
         self.keys = keys
+        self.userShortcutID = userShortcutID
     }
 }
 

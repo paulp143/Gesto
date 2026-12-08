@@ -23,6 +23,8 @@ final class MacGestureEventTap: GestureInputSource {
     /// the whole ring is on screen. Called once per opened menu, never per pointer event.
     private let menuCenter: @MainActor (GesturePoint) -> GesturePoint
     private let onMenuSelection: @MainActor (LauncherApp) -> Void
+    /// Called with the opening gesture once the ring has actually opened (issue #214).
+    private let onMenuOpen: @MainActor (Gesture) -> Void
     /// Auxiliary tap for Escape, left and other buttons. It exists only while the menu is engaged,
     /// so an idle Gesto never sees keystrokes or left clicks.
     private let menuTapDriver: MenuTapDriver?
@@ -105,6 +107,8 @@ final class MacGestureEventTap: GestureInputSource {
     ///     recognized gesture, never per pointer event.
     ///   - menuCenter: Maps the point where the opening gesture ended to the ring centre. The
     ///     tracker hit-tests with this centre, so it must match what the panel draws.
+    ///   - onMenuOpen: Called with the opening gesture when the ring actually opens, not when the
+    ///     menu has no app to show (issue #214). Never per pointer event.
     ///   - menuTapDriver: Creates and removes the auxiliary tap. `nil` uses the system tap, which
     ///     only exists while this tap is started. Tests pass a fake.
     ///   - onMenuSelection: Called for the app the user clicked in the menu.
@@ -123,6 +127,7 @@ final class MacGestureEventTap: GestureInputSource {
         menuCenter: @escaping @MainActor (GesturePoint) -> GesturePoint = { $0 },
         menuTapDriver: MenuTapDriver? = nil,
         onMenuSelection: @escaping @MainActor (LauncherApp) -> Void = { _ in },
+        onMenuOpen: @escaping @MainActor (Gesture) -> Void = { _ in },
         siteSource: (any ActiveSiteSource)? = nil,
         blockState: GestureBlockState = .unblocked,
         onTriggerPress: @escaping @MainActor () -> Void = {},
@@ -134,6 +139,7 @@ final class MacGestureEventTap: GestureInputSource {
         self.menu = menu
         self.menuPresenter = menuPresenter
         self.opensMenu = opensMenu
+        self.onMenuOpen = onMenuOpen
         self.menuCenter = menuCenter
         self.menuTapDriver = menuTapDriver
         self.onMenuSelection = onMenuSelection
@@ -248,6 +254,9 @@ final class MacGestureEventTap: GestureInputSource {
                     Self.logger.warning("App menu gesture recognized, but no app is configured or the position is invalid")
                 }
                 presentMenu(opened)
+                if opened != .none {
+                    onMenuOpen(gesture)
+                }
                 syncMenuTap()
                 onStrokeWithoutGesture()
             } else {

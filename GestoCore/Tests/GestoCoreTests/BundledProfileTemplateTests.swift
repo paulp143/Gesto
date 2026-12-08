@@ -206,7 +206,7 @@ struct BundledProfileTemplateTests {
 
         let actionProfile = try #require(settings.bundledActionProfile(base))
         let firstKeys = try #require(KeyCombination(key: "1", modifiers: [.command]))
-        #expect(actionProfile.bindings.action(for: Gesture(.up, .left)) == .custom(CustomAction(title: "My Prev Tab", keys: firstKeys)))
+        #expect(actionProfile.bindings.action(for: Gesture(.up, .left)) == .custom(CustomAction(title: "My Prev Tab", keys: firstKeys, userShortcutID: "u-0")))
 
         #expect(entries.first { $0.gesture == Gesture(.right, .up) }?.origin == .standard)
         #expect(entries.first { $0.gesture == Gesture(.left, .down) }?.origin == .template(.profileShortcut(title: "Close All Tabs")))

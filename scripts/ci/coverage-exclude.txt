@@ -10,3 +10,4 @@ app GestoMac/Sources/GestoMac/MacAccessibilityPermission.swift  # thin wrapper a
 app GestoMac/Sources/GestoMac/StatusMenu.swift  # SwiftUI menu bar views; smoke test section 10
 app GestoMac/Sources/GestoMac/StrokeRecordingController.swift  # Debug-only fixture recording with save panel and alerts; absent from Release builds
 app GestoMac/Sources/GestoMac/NewUserShortcutSheet.swift  # pure SwiftUI sheet; its logic lives in UserShortcutsSettingsModel, which is tested
+app GestoMac/Sources/GestoMac/StatisticsSettingsSection.swift  # pure SwiftUI section; its logic lives in StatisticsSettingsModel and SettingsModel, which are tested; smoke test steps 42–44

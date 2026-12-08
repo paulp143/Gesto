@@ -56,6 +56,12 @@ final class SettingsModel {
         set { store.update { $0.checksForUpdates = newValue } }
     }
 
+    /// Counts performed gestures on this Mac for Gesto Wrapped (issue #214). Default on.
+    var collectsStatistics: Bool {
+        get { settings.collectsStatistics }
+        set { store.update { $0.collectsStatistics = newValue } }
+    }
+
     /// Binding target for the HUD position (issue #177). Writing persists; the app delegate hands it to the
     /// overlay on the settings change, never per event.
     var hudPosition: OverlayPosition {

@@ -199,6 +199,8 @@ struct UpdateServiceTests {
         await wait { transport.cancellationCount == 1 }
         #expect(transport.cancellationCount == 1)
         #expect(service.status.check == .idle)
+        // The rest follows the cancellation on another task, so wait for it instead of checking at once.
+        await wait { recorder.rests > 0 }
         #expect(recorder.rests > 0)
     }
 

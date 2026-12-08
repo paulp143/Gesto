@@ -85,6 +85,9 @@ Pflicht vor jedem öffentlichen Release und bei Änderungen an Onboarding, Berec
 39. Einstellungen → Allgemein → „Bei Anmeldung starten“ einschalten, ab- und wieder anmelden. — **Erwartet:** Gesto läuft nach der Anmeldung.
 40. VoiceOver einschalten und das Einstellungsfenster nur mit der Tastatur bedienen. — **Erwartet:** Alle Bedienelemente sind erreichbar und sinnvoll beschriftet.
 41. Die vorherige Version installieren, Einstellungen ändern, die Update-Prüfung einschalten und danach durch die neue Version ersetzen (Programme-Ordner überschreiben). — **Erwartet:** Die Bedienungshilfen-Berechtigung und die geänderten Einstellungen bleiben erhalten.
+42. Drei Gesten ziehen, eine davon mit einer Auswahl im App-Menü, dann Gesto über das Statusmenü beenden. — **Erwartet:** Im Ordner `~/Library/Application Support/com.gesto.app/Statistics/` liegt `usage-<Jahr>.json` mit Einträgen. `ls -l` zeigt `-rw-------`.
+43. Den Schalter „Statistik erfassen“ ausschalten, drei Gesten ziehen, Gesto beenden. — **Erwartet:** Die Datei wird nicht größer.
+44. „Statistik löschen …“ und mit „Löschen“ bestätigen. — **Erwartet:** Im Ordner liegt keine `usage-*.json` mehr, der Ordner bleibt. Die Meldung „Statistik gelöscht.“ erscheint.
 
 ## Nach dem Veröffentlichen
 
@@ -102,17 +105,17 @@ In-App-Update (#190), auf einer installierten Vorversion, die den Installer scho
 
 Eigener Lauf für Zorin OS unter X11, vor dem Merge von 11a (#207, #208). Die Nummern setzen die Liste fort (42–50). Das Ergebnis hängt von der neuesten veröffentlichten Version auf GitHub ab, also von `gh release view --repo paulp143/Gesto --json tagName`. Keine Geräte-, Benutzer- oder Hostnamen im Ergebnis.
 
-42. Die Installation aus dem Branch nach [INSTALLING.md](../INSTALLING.md) lokal einrichten (`GestoLinux/scripts/install-local.sh`) und `ls ~/.local/opt/gesto/bin/` ausführen. — **Erwartet:** `gesto`, `gesto-agent`, `gesto-settings` und `gesto-update` sind vorhanden. Fehlt `gesto-update`, ist das ein Fehler.
-43. `gesto` starten. — **Erwartet:** Das Tray-Symbol erscheint. In Gesto Einstellungen → Allgemein → Updates ist „Nach Updates suchen“ aus, „Jetzt prüfen“ ist inaktiv und es steht keine Statuszeile darunter.
-44. Bei ausgeschalteter Prüfung `ss -tnp | grep gesto` ausführen. — **Erwartet:** keine Ausgabe, also keine Verbindung.
-45. „Nach Updates suchen“ einschalten. — **Erwartet:** „Jetzt prüfen“ wird aktiv. Die Statuszeile zeigt „Suche nach Updates …“ und danach „Gesto ist aktuell (X.Y.Z).“, „Gesto X.Y.Z ist verfügbar.“ oder „Noch keine veröffentlichte Version gefunden.“, passend zur neuesten Version auf GitHub.
-46. Ist eine neuere Version veröffentlicht: Der Knopf „Release-Seite öffnen“ erscheint über dem Befehl und öffnet im Browser die Release-Seite. Im Tray-Menü steht ganz oben ein Eintrag mit der neuen Version, und ein Klick darauf öffnet die Einstellungen. — **Erwartet:** Beides passt. Ohne neuere Version fehlt beides.
-47. Nur bei einer `.deb`-Installation: Die Zeile „Gesto ist als Paket installiert. Neue Version von der Release-Seite laden und installieren mit:“ steht mit dem `apt`-Befehl darunter. Den Befehl nicht ausführen, `sudo` führt der Nutzer selbst aus. — **Erwartet:** Bei einer lokalen Installation erscheint keine dieser Zeilen, nur der Release-Seiten-Knopf.
-48. `ls -l "$XDG_RUNTIME_DIR/gesto-update.sock"` ausführen. — **Erwartet:** Ein Socket mit `srw-------`, nur der Besitzer hat Zugriff.
-49. „Nach Updates suchen“ wieder ausschalten, danach `ss -tnp | grep gesto-update` und `pgrep -x gesto-update` ausführen. — **Erwartet:** keine Ausgabe, die Statuszeile verschwindet und kein Helfer läuft.
-50. Gesto beenden (`pkill -x gesto; pkill -x gesto-agent; pkill -x gesto-settings`) und neu starten. — **Erwartet:** Der Schalter bleibt in dem Zustand, den er zuletzt hatte. Ist er an, wird die Prüfung genau einmal beim Start ausgeführt.
+45. Die Installation aus dem Branch nach [INSTALLING.md](../INSTALLING.md) lokal einrichten (`GestoLinux/scripts/install-local.sh`) und `ls ~/.local/opt/gesto/bin/` ausführen. — **Erwartet:** `gesto`, `gesto-agent`, `gesto-settings` und `gesto-update` sind vorhanden. Fehlt `gesto-update`, ist das ein Fehler.
+46. `gesto` starten. — **Erwartet:** Das Tray-Symbol erscheint. In Gesto Einstellungen → Allgemein → Updates ist „Nach Updates suchen“ aus, „Jetzt prüfen“ ist inaktiv und es steht keine Statuszeile darunter.
+47. Bei ausgeschalteter Prüfung `ss -tnp | grep gesto` ausführen. — **Erwartet:** keine Ausgabe, also keine Verbindung.
+48. „Nach Updates suchen“ einschalten. — **Erwartet:** „Jetzt prüfen“ wird aktiv. Die Statuszeile zeigt „Suche nach Updates …“ und danach „Gesto ist aktuell (X.Y.Z).“, „Gesto X.Y.Z ist verfügbar.“ oder „Noch keine veröffentlichte Version gefunden.“, passend zur neuesten Version auf GitHub.
+49. Ist eine neuere Version veröffentlicht: Der Knopf „Release-Seite öffnen“ erscheint über dem Befehl und öffnet im Browser die Release-Seite. Im Tray-Menü steht ganz oben ein Eintrag mit der neuen Version, und ein Klick darauf öffnet die Einstellungen. — **Erwartet:** Beides passt. Ohne neuere Version fehlt beides.
+50. Nur bei einer `.deb`-Installation: Die Zeile „Gesto ist als Paket installiert. Neue Version von der Release-Seite laden und installieren mit:“ steht mit dem `apt`-Befehl darunter. Den Befehl nicht ausführen, `sudo` führt der Nutzer selbst aus. — **Erwartet:** Bei einer lokalen Installation erscheint keine dieser Zeilen, nur der Release-Seiten-Knopf.
+51. `ls -l "$XDG_RUNTIME_DIR/gesto-update.sock"` ausführen. — **Erwartet:** Ein Socket mit `srw-------`, nur der Besitzer hat Zugriff.
+52. „Nach Updates suchen“ wieder ausschalten, danach `ss -tnp | grep gesto-update` und `pgrep -x gesto-update` ausführen. — **Erwartet:** keine Ausgabe, die Statuszeile verschwindet und kein Helfer läuft.
+53. Gesto beenden (`pkill -x gesto; pkill -x gesto-agent; pkill -x gesto-settings`) und neu starten. — **Erwartet:** Der Schalter bleibt in dem Zustand, den er zuletzt hatte. Ist er an, wird die Prüfung genau einmal beim Start ausgeführt.
 
-- [ ] Alle Schritte 42–50 wie erwartet. Abweichungen als eigenes Issue mit Verweis auf #207 oder #208.
+- [ ] Alle Schritte 45–53 wie erwartet. Abweichungen als eigenes Issue mit Verweis auf #207 oder #208.
 
 ## Linux: Selbst-Update der Home-Ordner-Installation (manuell)
 

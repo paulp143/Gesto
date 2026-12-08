@@ -15,11 +15,22 @@ public final class GestureActionDispatcher {
     public private(set) var pendingConfirmation: Gesture? {
         didSet {
             if pendingConfirmation != oldValue { onPendingConfirmationChange?(pendingConfirmation) }
+            if pendingConfirmation == nil { pendingQuitGesture = nil }
         }
     }
     /// Fires only on actual changes; the platform shows or hides the hint. Called synchronously
     /// (possibly inside the input hook), so it must return quickly.
     public var onPendingConfirmationChange: (@MainActor (Gesture?) -> Void)?
+    /// Fires once per performed action, right before the performer runs (issue #214), so the frontmost app
+    /// it reads is the app the gesture was drawn in, not the app an action such as "activate app" or "hide"
+    /// has just brought forward. The performer cannot fail visibly, so nothing is counted that was not meant
+    /// to be performed. Never for unbound, disabled, awaiting or cancelled resolutions, and never for
+    /// openAppMenu (the input source reports the ring itself). For a confirmed quit, `gesture` is the quit
+    /// gesture that started the confirmation. Runs inside the input hook, so it must return quickly.
+    public var onPerform: (@MainActor (Gesture, BoundAction) -> Void)?
+    /// The quit gesture that started the pending confirmation, so a confirmed quit is counted under it.
+    /// Cleared whenever `pendingConfirmation` becomes `nil`.
+    private var pendingQuitGesture: Gesture?
 
     public var isAwaitingConfirmation: Bool { pendingConfirmation != nil }
 
@@ -58,14 +69,19 @@ public final class GestureActionDispatcher {
     /// only `.awaitingConfirmation` starts one. A cancelling stroke performs nothing.
     @discardableResult
     public func dispatch(_ gesture: Gesture) -> ActionResolution {
+        let startedQuit = pendingQuitGesture
         let resolution = preview(gesture)
         if case .awaitingConfirmation(let confirmation) = resolution {
             pendingConfirmation = confirmation
+            pendingQuitGesture = gesture
         } else {
             pendingConfirmation = nil
         }
         // The input source opens the menu itself; the performer has no access to it.
         if let action = resolution.actionToPerform, action != .builtIn(.openAppMenu) {
+            // A confirmed quit is counted under the quit gesture that started it (issue #214).
+            let counted = action == .builtIn(.quitApp) ? (startedQuit ?? gesture) : gesture
+            onPerform?(counted, action)
             performer.perform(action)
         }
         return resolution

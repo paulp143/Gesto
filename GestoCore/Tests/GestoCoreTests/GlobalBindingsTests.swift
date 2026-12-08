@@ -54,7 +54,7 @@ struct GlobalBindingsTests {
         settings.setGlobalBinding(.userShortcut(id: "sc-tab"), for: gDownLeft, defaults: defaults)
 
         let bindings = settings.globalBindings(defaults: defaults)
-        #expect(bindings.action(for: gDownLeft) == .custom(CustomAction(title: "New Tab", keys: keys)))
+        #expect(bindings.action(for: gDownLeft) == .custom(CustomAction(title: "New Tab", keys: keys, userShortcutID: "sc-tab")))
     }
 
     @Test("Normalization: setting default gesture back to default removes override; removing added gesture removes entry; removing default sets .removed")

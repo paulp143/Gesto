@@ -9,6 +9,8 @@ struct GeneralSettingsPane: View {
     @Bindable var launchAtLogin: LaunchAtLoginModel
     /// State and actions of the opt-in update check (issue #133).
     @Bindable var updateCheck: UpdateCheckModel
+    /// Delete action and status of the statistics section (issues #214, #215).
+    @Bindable var statistics: StatisticsSettingsModel
     /// Opens the onboarding tutorial at step 1 (issue #103). Changes no setting.
     let startTutorial: @MainActor () -> Void
 
@@ -89,6 +91,8 @@ struct GeneralSettingsPane: View {
             } header: {
                 SettingsSectionHeader(title: UpdateCheckModel.sectionTitle, systemImage: UpdateCheckModel.sectionSymbol)
             }
+
+            StatisticsSettingsSection(settings: settings, statistics: statistics)
 
             Section {
                 SettingsRow(Self.restartTutorialTitle, subtitle: Self.restartTutorialHint) {
