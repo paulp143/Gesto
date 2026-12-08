@@ -85,7 +85,7 @@ Pflicht vor jedem öffentlichen Release und bei Änderungen an Onboarding, Berec
 39. Einstellungen → Allgemein → „Bei Anmeldung starten“ einschalten, ab- und wieder anmelden. — **Erwartet:** Gesto läuft nach der Anmeldung.
 40. VoiceOver einschalten und das Einstellungsfenster nur mit der Tastatur bedienen. — **Erwartet:** Alle Bedienelemente sind erreichbar und sinnvoll beschriftet.
 41. Die vorherige Version installieren, Einstellungen ändern, die Update-Prüfung einschalten und danach durch die neue Version ersetzen (Programme-Ordner überschreiben). — **Erwartet:** Die Bedienungshilfen-Berechtigung und die geänderten Einstellungen bleiben erhalten.
-42. Drei Gesten ziehen, eine davon mit einer Auswahl im App-Menü, dann Gesto über das Statusmenü beenden. — **Erwartet:** Im Ordner `~/Library/Application Support/com.gesto.app/Statistics/` liegt `usage-<Jahr>.json` mit Einträgen.
+42. Drei Gesten ziehen, eine davon mit einer Auswahl im App-Menü, dann Gesto über das Statusmenü beenden. — **Erwartet:** Im Ordner `~/Library/Application Support/com.gesto.app/Statistics/` liegt `usage-<Jahr>.json` mit Einträgen. `ls -l` zeigt `-rw-------`.
 43. Den Schalter „Statistik erfassen“ ausschalten, drei Gesten ziehen, Gesto beenden. — **Erwartet:** Die Datei wird nicht größer.
 44. „Statistik löschen …“ und mit „Löschen“ bestätigen. — **Erwartet:** Im Ordner liegt keine `usage-*.json` mehr, der Ordner bleibt. Die Meldung „Statistik gelöscht.“ erscheint.
 
