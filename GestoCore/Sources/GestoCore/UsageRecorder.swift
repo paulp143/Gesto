@@ -10,6 +10,9 @@ import Foundation
 public final class UsageRecorder {
     /// Time after the first count of an empty buffer before the buffer is written (5 minutes).
     public static let flushDelay: Duration = .seconds(300)
+    /// Most distinct keys the buffer takes back after a failed write. Counts of keys already in the buffer
+    /// still add up; only new keys are dropped beyond this, so a store that keeps failing cannot grow memory.
+    public static let maximumPendingKeys = 2000
 
     public private(set) var isEnabled: Bool
     /// Number of distinct keys waiting in the buffer.
@@ -25,6 +28,9 @@ public final class UsageRecorder {
     private var buffer: [UsageKey: Int] = [:]
     /// End of the write chain: every new store call waits for it.
     private var tail: Task<Void, Never>?
+    /// Raised when the statistics are switched off or deleted. A write that fails afterwards must not
+    /// bring its counts back into the buffer.
+    private var generation = 0
 
     public init(
         store: any UsageStore,
@@ -47,6 +53,7 @@ public final class UsageRecorder {
         guard enabled != isEnabled else { return }
         isEnabled = enabled
         if !enabled {
+            generation += 1
             buffer.removeAll()
             timer.cancel()
         }
@@ -72,8 +79,7 @@ public final class UsageRecorder {
         let batch = buffer
         buffer.removeAll()
         timer.cancel()
-        let store = self.store
-        enqueueWrite { try store.merge(batch) }
+        enqueueWrite(batch: batch, generation: generation)
     }
 
     /// Flushes and waits until every queued store call has finished.
@@ -84,6 +90,7 @@ public final class UsageRecorder {
 
     /// Drops the buffer, then deletes all files after the pending writes. Store errors are thrown, not reported.
     public func deleteAll() async throws {
+        generation += 1
         buffer.removeAll()
         timer.cancel()
         let store = self.store
@@ -113,9 +120,13 @@ public final class UsageRecorder {
         guard current < Int.max else { return }
         buffer[key] = current + 1
         if wasEmpty {
-            timer.schedule(after: Self.flushDelay) { [weak self] in
-                self?.flush()
-            }
+            armTimer()
+        }
+    }
+
+    private func armTimer() {
+        timer.schedule(after: Self.flushDelay) { [weak self] in
+            self?.flush()
         }
     }
 
@@ -138,15 +149,38 @@ public final class UsageRecorder {
         return task
     }
 
-    /// Appends a write to the chain and reports its failure on the main actor.
-    private func enqueueWrite(_ work: @escaping @Sendable () throws -> Void) {
-        let task = enqueue(work)
+    /// Appends the write of `batch` to the chain. If it fails, the failure is reported on the main actor and the
+    /// counts that are not on disk go back into the buffer for the next flush.
+    private func enqueueWrite(batch: [UsageKey: Int], generation: Int) {
+        let store = self.store
+        let task = enqueue { try store.merge(batch) }
         Task { @MainActor [weak self] in
             do {
                 try await task.value
             } catch {
-                self?.onWriteError?(error)
+                self?.writeFailed(error, batch: batch, generation: generation)
             }
+        }
+    }
+
+    private func writeFailed(_ error: any Error, batch: [UsageKey: Int], generation: Int) {
+        let failure = error as? UsageWriteFailure
+        onWriteError?(failure?.underlying ?? error)
+        // Counts survive a failed write, unless the statistics were switched off or deleted in the meantime.
+        guard isEnabled, generation == self.generation else { return }
+        restore(failure?.unwritten ?? batch)
+    }
+
+    /// Takes counts back into the buffer and makes sure a flush is scheduled.
+    private func restore(_ unwritten: [UsageKey: Int]) {
+        let wasEmpty = buffer.isEmpty
+        for (key, count) in unwritten {
+            if buffer[key] == nil, buffer.count >= Self.maximumPendingKeys { continue }
+            let (sum, overflow) = buffer[key, default: 0].addingReportingOverflow(count)
+            buffer[key] = overflow ? Int.max : sum
+        }
+        if wasEmpty, !buffer.isEmpty {
+            armTimer()
         }
     }
 }

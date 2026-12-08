@@ -5,8 +5,11 @@ import Testing
 @MainActor
 private final class UsagePerformer: GestureActionPerformer {
     private(set) var performed: [BoundAction] = []
+    /// Runs at the start of every `perform`, before the action is recorded as performed.
+    var beforePerform: (@MainActor () -> Void)?
 
     func perform(_ action: BoundAction) {
+        beforePerform?()
         performed.append(action)
     }
 }
@@ -79,6 +82,33 @@ struct GestureActionDispatcherUsageTests {
         dispatcher.dispatch(Self.quit)
         dispatcher.cancelPendingConfirmation()
         dispatcher.dispatch(Self.quitConfirmation)
+        #expect(reported().isEmpty)
+    }
+
+    @Test func performedActionIsReportedBeforeThePerformerRuns() {
+        let (dispatcher, performer, reported) = Self.makeDispatcher()
+        var reportedWhenPerforming = -1
+        performer.beforePerform = { reportedWhenPerforming = reported().count }
+        dispatcher.dispatch(Gesture(.up, .left))
+        // The report came first, so the recorder reads the app the gesture was drawn in.
+        #expect(reportedWhenPerforming == 1)
+        #expect(performer.performed == [.builtIn(.undo)])
+    }
+
+    @Test func activateAppActionIsReported() {
+        let (dispatcher, _, reported) = Self.makeDispatcher()
+        dispatcher.dispatch(Gesture(.left, .right, .up))
+        #expect(reported().count == 1)
+        #expect(reported().first?.1 == .activateApp(.finder))
+    }
+
+    @Test func anotherGestureBetweenQuitAndConfirmationForgetsTheQuitGesture() {
+        let (dispatcher, _, reported) = Self.makeDispatcher()
+        dispatcher.dispatch(Self.quit)
+        dispatcher.dispatch(Gesture(.up, .left))
+        dispatcher.dispatch(Self.quitConfirmation)
+        // The other gesture only cancels the confirmation and performs nothing. The confirmation gesture alone
+        // is unbound afterwards, so neither the quit nor the undo is reported.
         #expect(reported().isEmpty)
     }
 

@@ -62,6 +62,17 @@ struct UsageActionTests {
         #expect(UsageAction(.custom(CustomAction(title: "Reload", keys: keys, userShortcutID: "A"))) == .userShortcut(id: "A"))
     }
 
+    @Test("a long profile shortcut title is cut when recording and when reading")
+    func longCustomTitleIsCapped() throws {
+        let long = String(repeating: "a", count: 200)
+        let capped = String(repeating: "a", count: UsageAction.maximumCustomTitleLength)
+        let keys = try #require(KeyCombination(key: "r", modifiers: [.command]))
+        #expect(UsageAction(.custom(CustomAction(title: long, keys: keys))) == .custom(title: capped))
+        #expect(UsageAction(storageKey: "custom:" + long) == .custom(title: capped))
+        // A title at the limit is kept as it is.
+        #expect(UsageAction(storageKey: "custom:" + capped) == .custom(title: capped))
+    }
+
     @Test("a renamed user shortcut keeps its usage key")
     func renamedUserShortcutKeepsKey() {
         let keys = KeyCombination(key: "r", modifiers: [.command])!

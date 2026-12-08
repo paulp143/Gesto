@@ -4,7 +4,8 @@ public enum UsageAction: Hashable, Sendable {
     case builtIn(GestureAction)
     /// A user shortcut from the settings, by its stable id.
     case userShortcut(id: String)
-    /// A shortcut defined in an app profile, by its fixed title.
+    /// A shortcut defined in an app profile, by its fixed title. Titles can be free text of the user, so only
+    /// the first `maximumCustomTitleLength` characters are kept, when recording and when reading a file.
     case custom(title: String)
     case system(SystemFunction)
     case activateApp(bundleIdentifier: String)
@@ -12,6 +13,13 @@ public enum UsageAction: Hashable, Sendable {
     case ringLaunch(bundleIdentifier: String)
     /// A key this version does not know (renamed or future action). Kept on rewrite.
     case unrecognized(String)
+
+    /// Longest kept profile shortcut title, in characters.
+    public static let maximumCustomTitleLength = 64
+
+    private static func cappedTitle(_ title: String) -> String {
+        String(title.prefix(maximumCustomTitleLength))
+    }
 
     public init(_ action: BoundAction) {
         switch action {
@@ -21,7 +29,7 @@ public enum UsageAction: Hashable, Sendable {
             if let id = custom.userShortcutID {
                 self = .userShortcut(id: id)
             } else {
-                self = .custom(title: custom.title)
+                self = .custom(title: Self.cappedTitle(custom.title))
             }
         case .system(let function):
             self = .system(function)
@@ -59,7 +67,7 @@ public enum UsageAction: Hashable, Sendable {
         case "system": parsed = SystemFunction(rawValue: value).map { .system($0) }
         case _ where value.isEmpty: parsed = nil
         case "userShortcut": parsed = .userShortcut(id: value)
-        case "custom": parsed = .custom(title: value)
+        case "custom": parsed = .custom(title: Self.cappedTitle(value))
         case "activateApp": parsed = .activateApp(bundleIdentifier: value)
         case "ringLaunch": parsed = .ringLaunch(bundleIdentifier: value)
         default: parsed = nil
