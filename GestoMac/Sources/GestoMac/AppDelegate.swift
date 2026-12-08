@@ -140,6 +140,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var eventTap: MacGestureEventTap?
     private var inputController: GestureInputController?
     private var actionDispatcher: GestureActionDispatcher?
+    /// Usage statistics (issues #214, #215). `nil` if no Application Support folder is available.
+    private var usageTracking: UsageTrackingController?
     /// Selects the profile of the active app (issue #12). Created at launch.
     private var profileSwitcher: ProfileSwitcher?
     /// App activation notifications for the profile switch and the help bar (issue #29).
@@ -247,6 +249,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Position, trail look and tolerance from the settings (issue #177). The tap starts with the same
         // tolerance, so `appliedRecognizer` is already right when later changes arrive.
         applyOverlayAppearance(settingsModel.settings)
+        // Usage statistics (issues #214, #215): counts performed gestures on this Mac only. Without an
+        // Application Support folder, tracking stays off and the failure is logged.
+        let frontmostApps = foregroundApps
+        if let directory = StatisticsLocation.live() {
+            let tracking = UsageTrackingController(
+                store: DirectoryUsageStore(directory: directory),
+                siteSource: siteSource,
+                frontmostBundleIdentifier: { frontmostApps.frontmostBundleIdentifier },
+                isEnabled: settingsModel.settings.collectsStatistics
+            )
+            tracking.recorder.onWriteError = { error in
+                Self.logger.error("Statistics write failed: \(String(describing: type(of: error)), privacy: .public)")
+            }
+            usageTracking = tracking
+        } else {
+            Self.logger.error("Statistics folder unavailable; tracking stays off")
+            usageTracking = nil
+        }
+        let tracking = usageTracking
+        dispatcher.onPerform = { gesture, action in tracking?.gesturePerformed(gesture, action) }
+        // The gate reads the host through the remembering wrapper, so the statistics reuse that read.
+        var gateSource: any ActiveSiteSource = siteSource
+        if let tracking {
+            gateSource = tracking.siteMemory
+        }
         let source = MacGestureEventTap(
             configuration: settingsModel.settings.recognizerConfiguration,
             feedback: gestureFeedback,
@@ -260,13 +287,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             menuCenter: { AppKitAppMenuPanelSurface.center(for: $0) },
             onMenuSelection: { app in
                 Self.menuLogger.info("Launch \(app.bundleIdentifier, privacy: .private)")
+                tracking?.ringLaunched(app)
                 // Deferred: LaunchServices never runs inside the event-tap callback.
                 Task { @MainActor in launcher.launch(app) }
             },
-            siteSource: siteSource,
+            onMenuOpen: { gesture in tracking?.menuOpened(by: gesture) },
+            siteSource: gateSource,
             blockState: gestureBlockState(for: settingsModel.settings),
             // Any right-button press (gesture, capture, app menu, context menu) closes the help bar.
-            onTriggerPress: { [weak self] in self?.helpBar.hide() },
+            onTriggerPress: { [weak self] in
+                // A new press starts a new gesture: the host of the previous page must not leak into it.
+                tracking?.triggerPressed()
+                self?.helpBar.hide()
+            },
             // Any trigger stroke that performs no gesture cancels a pending quit confirmation (issue #77).
             onStrokeWithoutGesture: { dispatcher.cancelPendingConfirmation() },
             onGesture: { gesture in
@@ -323,6 +356,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.applyGestureBlockState(settings)
             self?.applyOverlayAppearance(settings)
             self?.updateCheck.settingsDidChange(settings)
+            self?.usageTracking?.apply(settings)
         }
         inputController = controller
         // Fallback for a missed or lagging permission notification: re-check when the user opens
@@ -498,6 +532,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         launchAtLogin.refresh()
     }
 
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        // Counts still in the buffer are written before Gesto quits. The wait is capped (issue #214).
+        guard let usageTracking, usageTracking.hasPendingCounts else { return .terminateNow }
+        Task { @MainActor in
+            await usageTracking.flushBeforeTermination()
+            NSApp.reply(toApplicationShouldTerminate: true)
+        }
+        return .terminateLater
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
         if let menuTrackingObserver {
             NotificationCenter.default.removeObserver(menuTrackingObserver)
@@ -506,6 +550,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             NotificationCenter.default.removeObserver(appActivationObserver)
         }
         workspaceActivationObserver?.invalidate()
+        usageTracking?.invalidate()
         inputController?.deactivate()
         // A download or verification that is still running is stopped and its work directory removed, as the
         // privacy text promises (issue #196). An install that already swapped the app is not touched: its work
