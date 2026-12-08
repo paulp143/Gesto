@@ -20,13 +20,14 @@ public enum UsageFileFormat {
         "usage-\(year).json"
     }
 
-    /// The year of a file name such as "usage-2027.json", `nil` for any other name.
+    /// The year of a file name such as "usage-2027.json", `nil` for any other name, including years outside
+    /// 1970...9999 (the days a file can hold) and spellings such as "usage-02027.json".
     public static func year(fromFileName name: String) -> Int? {
         let prefix = "usage-"
         let suffix = ".json"
         guard name.hasPrefix(prefix), name.hasSuffix(suffix), name.count > prefix.count + suffix.count else { return nil }
         let digits = name.dropFirst(prefix.count).dropLast(suffix.count)
-        guard let year = Int(digits), fileName(year: year) == name else { return nil }
+        guard let year = Int(digits), (1970...9999).contains(year), fileName(year: year) == name else { return nil }
         return year
     }
 

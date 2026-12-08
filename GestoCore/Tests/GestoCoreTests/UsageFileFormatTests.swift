@@ -22,6 +22,16 @@ struct UsageFileFormatTests {
         #expect(UsageFileFormat.year(fromFileName: "x.json") == nil)
     }
 
+    @Test("file names outside the storable years or with another spelling are not year files")
+    func foreignFileNamesAreNotYearFiles() {
+        for name in ["usage--5.json", "usage-1969.json", "usage-10000.json", "usage-02027.json", "usage-.json",
+                     "usage-2027.json.corrupt", "usage-2027.JSON"] {
+            #expect(UsageFileFormat.year(fromFileName: name) == nil, "\(name)")
+        }
+        #expect(UsageFileFormat.year(fromFileName: "usage-1970.json") == 1970)
+        #expect(UsageFileFormat.year(fromFileName: "usage-9999.json") == 9999)
+    }
+
     @Test("encoding is deterministic regardless of insertion order")
     func encodeIsDeterministic() throws {
         let a = Self.key(1, 5, gesture: Gesture(.left), action: .builtIn(.back), app: "com.apple.Safari")

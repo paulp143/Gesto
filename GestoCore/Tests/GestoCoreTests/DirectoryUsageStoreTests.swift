@@ -220,6 +220,24 @@ struct DirectoryUsageStoreTests {
         }
     }
 
+    @Test("the earliest day skips a corrupt year, and years ignore copies and foreign names")
+    func earliestDaySkipsCorruptYearAndYearsIgnoreForeignNames() throws {
+        try Self.withTemporaryDirectory { root in
+            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+            try Data("{".utf8).write(to: root.appendingPathComponent("usage-2026.json"))
+            for name in ["usage-2027.json.corrupt", "usage-02027.json", "usage--5.json", "usage-.json", "notes.txt"] {
+                try Data("x".utf8).write(to: root.appendingPathComponent(name))
+            }
+            let store = DirectoryUsageStore(directory: root)
+            let (key, _) = Self.key(year: 2027, month: 3, day: 2)
+            try store.merge([key: 1])
+
+            // The corrupt 2026 file is skipped, because it has no readable day; the copies and odd names are no years.
+            #expect(try store.years() == [2026, 2027])
+            #expect(try store.earliestDay() == UsageDay(year: 2027, month: 3, day: 2))
+        }
+    }
+
     @Test("a merge leaves no temporary files behind")
     func mergeLeavesNoTemporaryFiles() throws {
         try Self.withTemporaryDirectory { root in

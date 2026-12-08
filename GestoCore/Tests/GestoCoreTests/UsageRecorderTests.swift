@@ -622,6 +622,48 @@ struct RememberingSiteSourceTests {
         #expect(memory.lastHost == "example.org")
     }
 
+    @Test("the host is remembered only when the block list gives the gate a reason to read it")
+    func hostIsRememberedOnlyWhenTheGateReads() {
+        let fake = FakeSiteSource()
+        fake.host = "github.com"
+        let memory = RememberingSiteSource(wrapping: fake)
+
+        // Nothing is blocked: the gate never reads the source, so no host is remembered and no read happens.
+        _ = ActiveSiteGate.gesturesAllowed(source: memory, disabledSites: [], disabledLinks: .none)
+        #expect(memory.lastHost == nil)
+        #expect(fake.hostReads == 0)
+
+        // A blocked site makes the gate read the page the gesture is used on, and the statistics reuse that read.
+        _ = ActiveSiteGate.gesturesAllowed(source: memory, disabledSites: ["example.org"], disabledLinks: .none)
+        #expect(memory.lastHost == "github.com")
+        #expect(fake.hostReads == 1)
+    }
+
+    @Test("a second press forgets the host of the first")
+    func secondPressForgetsHostOfFirst() {
+        let fake = FakeSiteSource()
+        fake.host = "github.com"
+        let memory = RememberingSiteSource(wrapping: fake)
+        _ = ActiveSiteGate.gesturesAllowed(source: memory, disabledSites: ["example.org"], disabledLinks: .none)
+        #expect(memory.lastHost == "github.com")
+
+        // The next press clears the memory, and the page can no longer be read.
+        memory.forget()
+        fake.host = nil
+        _ = ActiveSiteGate.gesturesAllowed(source: memory, disabledSites: ["example.org"], disabledLinks: .none)
+        #expect(memory.lastHost == nil)
+    }
+
+    @Test("a blocked link makes the gate read the page, and only its host is remembered")
+    func linkRuleRemembersOnlyTheHost() throws {
+        let fake = FakeSiteSource()
+        fake.page = ActivePage(host: "youtube.com", path: "/watch?v=abc")
+        let memory = RememberingSiteSource(wrapping: fake)
+        let links = BlockedLinks([try #require(BlockedSite(host: "example.org", path: "/x"))])
+        _ = ActiveSiteGate.gesturesAllowed(source: memory, disabledSites: [], disabledLinks: links)
+        #expect(memory.lastHost == "youtube.com")
+    }
+
     @Test("forget clears the remembered host")
     func forgetClears() {
         let fake = FakeSiteSource()
