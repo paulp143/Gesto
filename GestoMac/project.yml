@@ -84,6 +84,8 @@ targets:
       - path: Tests/GestoMacTests
       - path: Sources/GestoMac/UsageTrackingController.swift
       - path: Sources/GestoMac/StatisticsLocation.swift
+      - path: Sources/GestoMac/StatisticsSettingsModel.swift
+      - path: Sources/GestoMac/StatisticsSettingsSection.swift
       - path: Sources/GestoMac/ActionShortcut.swift
       - path: Sources/GestoMac/USANSIKeyCode.swift
       - path: Sources/GestoMac/SpecialKeyCode.swift

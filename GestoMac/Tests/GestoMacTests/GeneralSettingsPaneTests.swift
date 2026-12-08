@@ -56,6 +56,7 @@ struct GeneralSettingsPaneTests {
             settings: dependencies.settings,
             launchAtLogin: dependencies.launchAtLogin,
             updateCheck: dependencies.updateCheck,
+            statistics: dependencies.statistics,
             startTutorial: {}
         ))
         #expect(host.view.fittingSize.height > 0)
@@ -90,6 +91,7 @@ struct GeneralSettingsPaneTests {
             settings: settings,
             launchAtLogin: dependencies.launchAtLogin,
             updateCheck: updateCheck,
+            statistics: dependencies.statistics,
             startTutorial: {}
         ))
         #expect(host.view.fittingSize.height > 0)
@@ -115,7 +117,7 @@ struct GeneralSettingsPaneTests {
         await updateCheck.checkNow()
         let dependencies = makeTestSettingsDependencies()
         return GeneralSettingsPane(
-            settings: settings, launchAtLogin: dependencies.launchAtLogin, updateCheck: updateCheck, startTutorial: {}
+            settings: settings, launchAtLogin: dependencies.launchAtLogin, updateCheck: updateCheck, statistics: dependencies.statistics, startTutorial: {}
         )
     }
 

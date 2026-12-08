@@ -50,9 +50,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             blockedApplicationPicker: OpenPanelApplicationPicker(message: BlockedSettingsModel.pickerMessage),
             currentSiteHost: { [weak self] in self?.manualSiteReader.currentHost() },
             ownBundleIdentifier: ownBundleIdentifier,
-            updateCheck: updateCheck
+            updateCheck: updateCheck,
+            statistics: statisticsSettings
         )
     ))
+    /// Delete action and status of the statistics section (issue #215). Deleting before any tracking
+    /// has started only confirms; there is nothing to remove then.
+    private lazy var statisticsSettings = StatisticsSettingsModel(
+        delete: { [weak self] in try await self?.usageTracking?.recorder.deleteAll() },
+        onDeleted: {}
+    )
     /// Whether a site reader may set `AXManualAccessibility`. Debug builds can switch it off for manual test #114.
     private var manualAccessibilityRule: @MainActor (SupportedBrowser) -> Bool {
         #if DEBUG

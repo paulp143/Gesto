@@ -89,6 +89,7 @@ func makeTestSettingsDependencies(
         install: makeTestInstallModel(),
         openURL: { _ in }
     )
+    let statistics = StatisticsSettingsModel(delete: {}, onDeleted: {})
     return SettingsDependencies(
         status: GestureStatusModel(),
         settings: settings,
@@ -104,7 +105,8 @@ func makeTestSettingsDependencies(
         blockedApplicationPicker: blockedApplicationPicker,
         currentSiteHost: currentSiteHost,
         ownBundleIdentifier: ownBundleIdentifier,
-        updateCheck: updateCheck
+        updateCheck: updateCheck,
+        statistics: statistics
     )
 }
 

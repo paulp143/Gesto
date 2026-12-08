@@ -31,6 +31,8 @@ struct SettingsDependencies {
     let ownBundleIdentifier: String?
     /// The opt-in update check shown in the general tab (issue #133).
     let updateCheck: UpdateCheckModel
+    /// Delete action and status of the statistics section (issues #214, #215).
+    let statistics: StatisticsSettingsModel
 }
 
 // MARK: - Pane activity
@@ -185,6 +187,7 @@ struct SettingsPaneHost: View, Equatable {
                 settings: dependencies.settings,
                 launchAtLogin: dependencies.launchAtLogin,
                 updateCheck: dependencies.updateCheck,
+                statistics: dependencies.statistics,
                 startTutorial: dependencies.startTutorial
             )
         case .appearance:
