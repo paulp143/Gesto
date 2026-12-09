@@ -20,6 +20,6 @@ struct SearchMenuContentTests {
         var entries = SearchMenuEntry.defaults
         entries[0].isEnabled = false
         let content = SearchMenuContent(entries: entries, query: query)
-        #expect(content?.titles == ["DuckDuckGo", "Wikipedia", "YouTube", "Spotlight", "Finder"])
+        #expect(content?.titles == ["DuckDuckGo", "Wikipedia", "YouTube", "Idealo", "Spotlight", "Finder"])
     }
 }

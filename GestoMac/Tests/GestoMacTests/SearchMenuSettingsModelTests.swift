@@ -65,8 +65,8 @@ struct SearchMenuSettingsModelTests {
 
     @Test func addingToAFullListShowsTheLimit() {
         let (model, settings) = makeModel()
-        // The defaults hold six entries; ten more fill the list to sixteen.
-        for index in 0..<10 {
+        // The defaults hold seven entries; nine more fill the list to sixteen.
+        for index in 0..<9 {
             _ = settings.addSearchWebEntry(name: "W\(index)", urlTemplate: "https://w\(index).example/?q=%s", id: "w\(index)")
         }
         model.beginAdd()
