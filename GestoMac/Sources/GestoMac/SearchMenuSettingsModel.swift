@@ -43,7 +43,7 @@ final class SearchMenuSettingsModel {
     static let footer = """
         Gesto liest die Markierung über die Bedienungshilfen und nutzt nie die Zwischenablage. \
         Gespeichert werden nur diese Einträge, nie der gesuchte Text. \
-        Für Finder muss das Kürzel ⌥⌘Leertaste in den Systemeinstellungen aktiv sein.
+        Für Spotlight muss ⌘Leertaste, für Finder ⌥⌘Leertaste in den Systemeinstellungen aktiv sein.
         """
 
     /// The introduction: the gesture that opens the menu, or why it cannot be used.

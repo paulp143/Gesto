@@ -163,6 +163,7 @@
 		74B8C967E710BD3C6A5170D8 /* UpdateCheckModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F97B5880D3E72922C0940B6D /* UpdateCheckModel.swift */; };
 		74E0AE777C4A01E51E90783E /* PermissionOnboarding.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09933A0B8F5FBF4E2EEBC1D3 /* PermissionOnboarding.swift */; };
 		76997413EAC8AC719F379E43 /* StatisticsSettingsModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 919AA38E3359C2389BE6E2AF /* StatisticsSettingsModelTests.swift */; };
+		76EAC42E0B233B5BE4ADF19E /* MacGestureEventTapSearchRoutingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23517988D41398DF498070ED /* MacGestureEventTapSearchRoutingTests.swift */; };
 		78EC9553615F1E7F1F46853C /* GlobalBindingsSettingsModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 977899F5C5C197730AAA61E4 /* GlobalBindingsSettingsModel.swift */; };
 		797431A2E29F38A1B112D62A /* KeyboardLayoutResolverTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 231C7F0AAD96734424303101 /* KeyboardLayoutResolverTests.swift */; };
 		7A40627E18372FA7E97F587E /* AppMenuPanelControllerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C904EF520F53F6D0C0DC5433 /* AppMenuPanelControllerTests.swift */; };
@@ -394,6 +395,7 @@
 		201419E2224FB36C87D46F11 /* TutorialController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TutorialController.swift; sourceTree = "<group>"; };
 		218B53B9894E1932981D022B /* GesturesSettingsPaneTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GesturesSettingsPaneTests.swift; sourceTree = "<group>"; };
 		231C7F0AAD96734424303101 /* KeyboardLayoutResolverTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardLayoutResolverTests.swift; sourceTree = "<group>"; };
+		23517988D41398DF498070ED /* MacGestureEventTapSearchRoutingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacGestureEventTapSearchRoutingTests.swift; sourceTree = "<group>"; };
 		23A25EF4E93E2922D40E6781 /* LegacyDefaultsMigration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LegacyDefaultsMigration.swift; sourceTree = "<group>"; };
 		23CE4218C4F75054AF72BF69 /* AppMenuTestDoubles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppMenuTestDoubles.swift; sourceTree = "<group>"; };
 		2523D0EE6E0A9A3C52BA1A96 /* SettingsTestDoubles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsTestDoubles.swift; sourceTree = "<group>"; };
@@ -708,6 +710,7 @@
 				66B186F52CF953308B9578F6 /* MacGestureEventTapMenuTapTests.swift */,
 				8E0F860C91EB19D4DA92B918 /* MacGestureEventTapMenuTests.swift */,
 				BEC54A3281C192EAE0C1A944 /* MacGestureEventTapRecordingTests.swift */,
+				23517988D41398DF498070ED /* MacGestureEventTapSearchRoutingTests.swift */,
 				E6BF53E85F478C1072A66791 /* MacGestureEventTapSiteTests.swift */,
 				60B09C02E013633FD5A54C6F /* MacGestureEventTapStrokeEndTests.swift */,
 				F438980C83D6DAB4CCFB84BA /* MacGestureEventTapTriggerPressTests.swift */,
@@ -1150,6 +1153,7 @@
 				134639851CEC3AF68A111C47 /* MacGestureEventTapMenuTapTests.swift in Sources */,
 				294E8703675435F2A954F375 /* MacGestureEventTapMenuTests.swift in Sources */,
 				281B68FABB9B277DDAB8899D /* MacGestureEventTapRecordingTests.swift in Sources */,
+				76EAC42E0B233B5BE4ADF19E /* MacGestureEventTapSearchRoutingTests.swift in Sources */,
 				4C1892F257861E47F64FE2D3 /* MacGestureEventTapSiteTests.swift in Sources */,
 				F7612D741CDB882D71B68B32 /* MacGestureEventTapStrokeEndTests.swift in Sources */,
 				B22E8AADEF3FD29F0784F89B /* MacGestureEventTapTriggerPressTests.swift in Sources */,
