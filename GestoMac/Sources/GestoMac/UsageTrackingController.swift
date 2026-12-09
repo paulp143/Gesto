@@ -78,6 +78,12 @@ final class UsageTrackingController {
         recorder.record(gesture: gesture, action: .builtIn(.openAppMenu))
     }
 
+    /// The search menu opened with `gesture`; counted as the built-in search-menu action (issue #229).
+    /// The chosen entry and the searched text are never counted.
+    func searchMenuOpened(by gesture: Gesture) {
+        recorder.record(gesture: gesture, action: .builtIn(.searchMenu))
+    }
+
     /// An app was picked in the ring.
     func ringLaunched(_ app: LauncherApp) {
         recorder.recordRingLaunch(app)

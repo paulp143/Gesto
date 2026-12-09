@@ -121,6 +121,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             material: { [weak self] in self?.overlayMaterial ?? .visualEffect }
         )
     )
+    /// Search menu panel (issue #229). Its window is created when the menu opens for the first time.
+    private lazy var searchMenuPanel = SearchMenuPanelController(
+        surface: AppKitSearchMenuPanelSurface(material: { [weak self] in self?.overlayMaterial ?? .visualEffect })
+    )
+    /// Carries out the search menu entries: web searches in the default browser, Spotlight and Finder (issue #229).
+    private lazy var searchLauncher = MacSearchLauncher(
+        typer: CGEventTextTyper(),
+        focusedField: MacFocusedFieldInspector(),
+        timer: TaskOneShotTimer()
+    )
+    /// Connects the search menu gesture to the selection, the panel and the launcher (issue #229).
+    private lazy var searchMenuController = SearchMenuController(
+        selectedText: FocusedSelectionReader(
+            accessibility: MacBrowserAccessibility(),
+            enablesManualAccessibility: manualAccessibilityRule
+        ),
+        entries: { [weak self] in self?.settingsModel.settings.enabledSearchMenuEntries ?? [] },
+        origin: { AppKitSearchMenuPanelSurface.origin(for: $0, rowCount: $1) },
+        open: { [weak self] content, origin, gesture in
+            self?.eventTap?.openSearchMenu(content, at: origin, gesture: gesture)
+        },
+        launcher: searchLauncher
+    )
     /// Window of the help bar (issue #28); its position comes from the settings (issue #177).
     private lazy var helpBarSurface = AppKitHelpBarSurface(
         material: { [weak self] in self?.overlayMaterial ?? .visualEffect }
@@ -192,7 +215,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         status: { [weak self] in self?.statusModel.status ?? .inactive },
         settings: { [weak self] in self?.settingsModel.settings ?? GestoSettings() },
         isMenuOpen: { [weak self] in self?.eventTap?.isMenuOpen ?? false },
-        dismissMenu: { [weak self] in self?.eventTap?.dismissMenu() },
+        dismissMenu: { [weak self] in
+            self?.eventTap?.dismissMenu()
+            self?.searchMenuController.cancelPendingOpen()
+        },
         activateProfile: { [weak self] bundleIdentifier in self?.activateProfile(for: bundleIdentifier) },
         catalog: { [weak self] in self?.profileSwitcher?.catalog },
         cancelPendingConfirmation: { [weak self] in self?.actionDispatcher?.cancelPendingConfirmation() }
@@ -281,6 +307,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let tracking {
             gateSource = tracking.siteMemory
         }
+        // Local references for the escaping closures below (issue #229).
+        let searchController = searchMenuController
+        let searchLaunch = searchLauncher
         let source = MacGestureEventTap(
             configuration: settingsModel.settings.recognizerConfiguration,
             feedback: gestureFeedback,
@@ -299,12 +328,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 Task { @MainActor in launcher.launch(app) }
             },
             onMenuOpen: { gesture in tracking?.menuOpened(by: gesture) },
+            // The search menu uses the same resolver as every gesture, so its switch and profile overrides apply.
+            searchMenuPresenter: searchMenuPanel,
+            opensSearchMenu: { gesture in dispatcher.preview(gesture).opensSearchMenu },
+            onSearchMenuRequest: { gesture, point in searchController.requestOpen(for: gesture, at: point) },
+            onSearchMenuOpen: { gesture in tracking?.searchMenuOpened(by: gesture) },
+            onSearchMenuSelection: { selection in searchController.select(selection) },
             siteSource: gateSource,
             blockState: gestureBlockState(for: settingsModel.settings),
             // Any right-button press (gesture, capture, app menu, context menu) closes the help bar.
             onTriggerPress: { [weak self] in
                 // A new press starts a new gesture: the host of the previous page must not leak into it.
                 tracking?.triggerPressed()
+                searchController.cancelPendingOpen()
+                searchLaunch.cancelPendingTyping()
                 self?.helpBar.hide()
             },
             // Any trigger stroke that performs no gesture cancels a pending quit confirmation (issue #77).
@@ -330,6 +367,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 // Paused or lost input ends a pending quit confirmation too (issue #77).
                 self?.actionDispatcher?.cancelPendingConfirmation()
             }
+            self?.searchMenuController.cancelPendingOpen()
+            self?.searchLauncher.cancelPendingTyping()
             self?.tutorial.inputStatusDidChange()
             Self.logger.info("Gesture input status: \(String(describing: status), privacy: .public)")
         }
