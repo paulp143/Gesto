@@ -16,8 +16,9 @@ struct TypingFieldKind: Sendable, Equatable {
 }
 
 /// Which focused field may receive typed search text (issue #229). Values come from spike 0b
-/// (`tasks/spike-229.md`, 09.12.2026). Typing goes only to a field of one of these apps; the source
-/// app the text was selected in never qualifies, so the selection can never be overwritten.
+/// (`tasks/spike-229.md`, 09.12.2026). Typing goes only to a search field of one of these apps.
+/// Open point: nothing checks that the focused element is not the element the selection came from.
+/// Verify on a real Mac before relying on the selection staying intact (Task 18).
 struct TypingTargetRule: Sendable, Equatable {
     let bundleIdentifiers: Set<String>
     let fields: [TypingFieldKind]

@@ -38,11 +38,18 @@ public struct SearchWebEngine: Sendable, Hashable {
         if !trimmedTemplate.contains(placeholder) { return .failure(.missingPlaceholder) }
         let probe = trimmedTemplate.replacingOccurrences(of: placeholder, with: "test")
         guard let components = URLComponents(string: probe),
+              URL(string: probe) != nil,
               let scheme = components.scheme?.lowercased(),
               let host = components.host, !host.isEmpty else {
             return .failure(.invalidURL)
         }
         guard scheme == "http" || scheme == "https" else { return .failure(.unsupportedScheme) }
+        // The query must never end up in the host, where it would be sent to a server the user did not choose.
+        if let separator = trimmedTemplate.range(of: "://") {
+            let afterScheme = trimmedTemplate[separator.upperBound...]
+            let authority = afterScheme.prefix { !"/?#".contains($0) }
+            if authority.contains(placeholder) { return .failure(.invalidURL) }
+        }
         return .success(SearchWebEngine(validatedName: trimmedName, validatedTemplate: trimmedTemplate))
     }
 

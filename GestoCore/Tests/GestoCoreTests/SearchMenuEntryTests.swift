@@ -43,6 +43,16 @@ struct SearchMenuEntryTests {
         #expect(SearchWebEngine.validated(name: "A", urlTemplate: "https:///?q=%s") == .failure(.invalidURL))
     }
 
+    @Test func rejectsPlaceholderInHost() {
+        // The query would become the host and be sent to a server the user did not choose.
+        #expect(SearchWebEngine.validated(name: "A", urlTemplate: "https://%s.example.com") == .failure(.invalidURL))
+        #expect(SearchWebEngine.validated(name: "A", urlTemplate: "https://user%s@example.com/?q=%s") == .failure(.invalidURL))
+    }
+
+    @Test func acceptsPlaceholderInPathAndQuery() {
+        #expect((try? SearchWebEngine.validated(name: "A", urlTemplate: "https://example.com/%s?q=%s").get()) != nil)
+    }
+
     @Test func rejectsUnsupportedScheme() {
         #expect(SearchWebEngine.validated(name: "A", urlTemplate: "ftp://a.example/?q=%s") == .failure(.unsupportedScheme))
         #expect(SearchWebEngine.validated(name: "A", urlTemplate: "javascript://a.example/%s") == .failure(.unsupportedScheme))

@@ -2,9 +2,11 @@ import GestoCore
 
 /// Connects the search menu gesture to the panel and the launcher (issue #229).
 ///
-/// The event tap calls `requestOpen` inside its callback. The selection is read in a deferred task,
-/// so the tap never waits for Accessibility. A generation counter drops every request that a later
-/// trigger press, app switch or pause has overtaken. Nothing is stored between requests: the query
+/// The event tap calls `requestOpen` inside its callback. The selection is read in a deferred main-actor
+/// task, so the tap callback itself does not wait. The read still runs on the main thread with a 100 ms
+/// budget (see `FocusedSelectionReader`); a hung source app can delay the main thread by up to that
+/// budget. A generation counter drops every request that a later trigger press, app switch or pause
+/// has overtaken. Nothing is stored between requests: the query
 /// lives only in the content handed to `open`.
 @MainActor
 final class SearchMenuController {
