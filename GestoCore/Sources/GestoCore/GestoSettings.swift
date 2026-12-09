@@ -129,6 +129,12 @@ public struct GestoSettings: Codable, Sendable, Equatable {
     /// `setDirectionTolerance(_:)`.
     public private(set) var directionTolerance: Int
 
+    /// Entries of the search menu (issue #229), always normalized (see `SearchMenuEntry.normalized`).
+    /// Default: `SearchMenuEntry.defaults`. Stored under "searchMenuEntries" only when the list differs
+    /// from the defaults, so users who never changed it get future defaults. Decoding is lossy: a missing,
+    /// `null` or non-array value takes the defaults, a broken element is skipped.
+    public internal(set) var searchMenuEntries: [SearchMenuEntry]
+
     public init(
         gesturesEnabled: Bool = true,
         disabledActions: Set<GestureAction> = [],
@@ -149,7 +155,8 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         hudPosition: OverlayPosition = .bottomCenter,
         helpBarPosition: OverlayPosition = .bottomCenter,
         trailStyle: TrailStyle = .default,
-        directionTolerance: Int = DirectionTolerance.defaultPoints
+        directionTolerance: Int = DirectionTolerance.defaultPoints,
+        searchMenuEntries: [SearchMenuEntry] = SearchMenuEntry.defaults
     ) {
         self.gesturesEnabled = gesturesEnabled
         self.disabledActions = disabledActions
@@ -172,6 +179,7 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         self.helpBarPosition = helpBarPosition
         self.trailStyle = trailStyle
         self.directionTolerance = DirectionTolerance.clamped(directionTolerance)
+        self.searchMenuEntries = SearchMenuEntry.normalized(searchMenuEntries)
     }
 
     /// Most website entries a settings file can hold. Further entries are dropped on load and refused
@@ -321,6 +329,7 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         case helpBarPosition
         case trailStyle
         case directionTolerance
+        case searchMenuEntries
     }
 
     public init(from decoder: any Decoder) throws {
@@ -414,6 +423,12 @@ public struct GestoSettings: Codable, Sendable, Equatable {
             ?? defaults.helpBarPosition
         trailStyle = ((try? container.decodeIfPresent(LossyTrailStyle.self, forKey: .trailStyle)) ?? nil)?.value
             ?? defaults.trailStyle
+        // Issue #229. Lossy: a `null`, missing or non-array value takes the defaults; broken elements are skipped.
+        if let entries = try? container.decodeIfPresent([LossySearchMenuEntry].self, forKey: .searchMenuEntries) {
+            searchMenuEntries = SearchMenuEntry.normalized(entries.compactMap(\.entry))
+        } else {
+            searchMenuEntries = defaults.searchMenuEntries
+        }
         directionTolerance = ((try? container.decodeIfPresent(Int.self, forKey: .directionTolerance)) ?? nil)
             .map(DirectionTolerance.clamped)
             ?? defaults.directionTolerance
@@ -462,6 +477,11 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         try container.encode(EncodedOverlayPosition(helpBarPosition), forKey: .helpBarPosition)
         try container.encode(EncodedTrailStyle(trailStyle), forKey: .trailStyle)
         try container.encode(directionTolerance, forKey: .directionTolerance)
+        // Written only when changed, so unchanged settings keep the defaults of future versions.
+        try container.encodeIfPresent(
+            searchMenuEntries == SearchMenuEntry.defaults ? nil : searchMenuEntries.map(EncodedSearchMenuEntry.init),
+            forKey: .searchMenuEntries
+        )
         // Always true: whatever is saved has passed the one-time close tab carry-over (see `init(from:)`).
         try container.encode(true, forKey: .closeTabSwitchMigrated)
         try container.encode(helpBarDurationSeconds, forKey: .helpBarDurationSeconds)

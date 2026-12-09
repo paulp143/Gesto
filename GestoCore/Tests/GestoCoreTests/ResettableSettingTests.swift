@@ -116,11 +116,23 @@ struct ResettableSettingTests {
 
     @Test("all cases in display order")
     func allCasesOrder() {
-        // Issue #177 appended the overlay settings; issue #214 added statistics after the update check.
+        // Issue #177 appended the overlay settings; issue #214 added statistics after the update check;
+        // issue #229 appended the search menu.
         #expect(ResettableSetting.allCases == [
             .gesturesEnabled, .helpBar, .liquidGlass, .updateCheck, .statistics,
-            .hudPosition, .helpBarPosition, .trail, .directionTolerance,
+            .hudPosition, .helpBarPosition, .trail, .directionTolerance, .searchMenu,
         ])
+    }
+
+    @Test("search menu is modified by a changed list, and reset restores the default list")
+    func searchMenuModifiedAndReset() {
+        var settings = GestoSettings.default
+        #expect(!ResettableSetting.searchMenu.isModified(in: settings))
+        settings.setSearchMenuEntry(id: "google", enabled: false)
+        #expect(ResettableSetting.searchMenu.isModified(in: settings))
+        ResettableSetting.searchMenu.reset(in: &settings)
+        #expect(!ResettableSetting.searchMenu.isModified(in: settings))
+        #expect(settings.searchMenuEntries == SearchMenuEntry.defaults)
     }
 
     @Test("statistics is modified only when collection is off, and reset turns it back on")

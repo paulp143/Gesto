@@ -18,6 +18,8 @@ public enum ResettableSetting: CaseIterable, Hashable, Sendable {
     case trail
     /// `GestoSettings.directionTolerance` (issue #177).
     case directionTolerance
+    /// `GestoSettings.searchMenuEntries` (issue #229).
+    case searchMenu
 
     /// `true` if any field of this setting differs from `GestoSettings.default`.
     public func isModified(in settings: GestoSettings) -> Bool {
@@ -42,6 +44,8 @@ public enum ResettableSetting: CaseIterable, Hashable, Sendable {
             return settings.trailStyle != defaults.trailStyle
         case .directionTolerance:
             return settings.directionTolerance != defaults.directionTolerance
+        case .searchMenu:
+            return settings.searchMenuEntries != defaults.searchMenuEntries
         }
     }
 
@@ -69,6 +73,8 @@ public enum ResettableSetting: CaseIterable, Hashable, Sendable {
             settings.setTrailColor(defaults.trailStyle.color)
         case .directionTolerance:
             settings.setDirectionTolerance(defaults.directionTolerance)
+        case .searchMenu:
+            settings.searchMenuEntries = defaults.searchMenuEntries
         }
     }
 }
