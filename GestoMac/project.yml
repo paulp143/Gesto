@@ -130,6 +130,7 @@ targets:
       - path: Sources/GestoMac/TextTyper.swift
       - path: Sources/GestoMac/FocusedFieldInspector.swift
       - path: Sources/GestoMac/MacSearchLauncher.swift
+      - path: Sources/GestoMac/SearchMenuController.swift
       - path: Sources/GestoMac/OverlayPanel.swift
       - path: Sources/GestoMac/OverlayMaterial.swift
       - path: Sources/GestoMac/OverlayBackground.swift
