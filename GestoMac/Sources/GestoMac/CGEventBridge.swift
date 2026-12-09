@@ -129,6 +129,25 @@ enum CGEventBridge {
         up.post(tap: .cghidEventTap)
     }
 
+    /// Types `units` (UTF-16) into the focused field: a marked key-down and key-up on virtual key 0,
+    /// flags cleared, so held modifiers cannot turn the text into shortcuts (issue #229). Both events
+    /// are created before either is posted.
+    static func postUnicodeString(_ units: [UniChar]) {
+        guard let down = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: true),
+              let up = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: false)
+        else {
+            logger.error("Could not create synthetic unicode key event")
+            return
+        }
+        for event in [down, up] {
+            event.flags = []
+            event.keyboardSetUnicodeString(stringLength: units.count, unicodeString: units)
+            event.setIntegerValueField(.eventSourceUserData, value: syntheticEventMarker)
+        }
+        down.post(tap: .cghidEventTap)
+        up.post(tap: .cghidEventTap)
+    }
+
     private static func postSynthetic(_ type: CGEventType, at position: CGPoint) {
         guard let event = CGEvent(
             mouseEventSource: nil,
