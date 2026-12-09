@@ -9,16 +9,23 @@ struct ActionResolverTests {
         #expect(resolution.actionToPerform == .builtIn(.undo))
     }
 
+    @Test func enabledSearchMenuOpensTheMenuAndDoesNotPerform() {
+        let resolution = ActionResolver(map: .globalDefaults).resolve(Gesture(.down, .right))
+        #expect(resolution == .enabled(.builtIn(.searchMenu)))
+        #expect(resolution.opensSearchMenu)
+        #expect(!resolution.opensMenu)
+    }
+
     @Test func disabledActionResolvesToDisabled() {
-        let resolver = ActionResolver(map: .globalDefaults, disabledActions: [.hideApp])
+        let resolver = ActionResolver(map: .globalDefaults, disabledActions: [.searchMenu])
         let resolution = resolver.resolve(Gesture(.down, .right))
-        #expect(resolution == .disabled(.hideApp))
+        #expect(resolution == .disabled(.searchMenu))
         #expect(resolution.actionToPerform == nil)
     }
 
     @Test func disablingOneActionKeepsOthers() {
-        let resolver = ActionResolver(map: .globalDefaults, disabledActions: [.hideApp])
-        for (gesture, action) in ActionMap.globalDefaults.bindings where action != .hideApp {
+        let resolver = ActionResolver(map: .globalDefaults, disabledActions: [.searchMenu])
+        for (gesture, action) in ActionMap.globalDefaults.bindings where action != .searchMenu {
             #expect(resolver.resolve(gesture) == .enabled(.builtIn(action)))
         }
     }
@@ -58,7 +65,7 @@ struct ActionResolverTests {
     }
 
     @Test func resolveStaysFarBelowTheHotPathBudget() {
-        let resolver = ActionResolver(map: .globalDefaults, disabledActions: [.hideApp])
+        let resolver = ActionResolver(map: .globalDefaults, disabledActions: [.searchMenu])
         let gestures = [Gesture(.up, .left), Gesture(.down, .right), Gesture(.up), Gesture(.left)]
         let iterations = 10_000
         var enabledCount = 0

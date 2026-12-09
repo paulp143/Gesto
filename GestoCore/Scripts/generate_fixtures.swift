@@ -78,7 +78,7 @@ let specs: [FixtureSpec] = [
     FixtureSpec(name: "down", waypoints: [(200, 100), (200, 300)], stepsPerLeg: 40, noise: 1.5, seed: 4, expected: ["down"], expectedAction: "openAppMenu"),
     FixtureSpec(name: "up_left", waypoints: [(300, 300), (300, 150), (150, 150)], stepsPerLeg: 30, noise: 1.5, seed: 5, expected: ["up", "left"], expectedAction: "undo"),
     FixtureSpec(name: "up_right", waypoints: [(150, 300), (150, 150), (300, 150)], stepsPerLeg: 30, noise: 1.5, seed: 6, expected: ["up", "right"], expectedAction: "redo"),
-    FixtureSpec(name: "down_right", waypoints: [(150, 150), (150, 300), (300, 300)], stepsPerLeg: 30, noise: 1.5, seed: 7, expected: ["down", "right"], expectedAction: "hideApp"),
+    FixtureSpec(name: "down_right", waypoints: [(150, 150), (150, 300), (300, 300)], stepsPerLeg: 30, noise: 1.5, seed: 7, expected: ["down", "right"], expectedAction: "searchMenu"),
     FixtureSpec(name: "up_down", waypoints: [(200, 300), (200, 150), (200, 300)], stepsPerLeg: 30, noise: 1.5, seed: 8, expected: ["up", "down"], expectedAction: "openSettings"),
     FixtureSpec(name: "right_wobbly", waypoints: [(100, 100), (120, 106), (140, 100), (160, 94), (180, 100), (200, 106), (220, 100), (240, 94), (260, 100), (280, 106), (300, 100)], stepsPerLeg: 4, noise: 1.0, seed: 9, expected: ["right"], expectedAction: "forward"),
     FixtureSpec(name: "diagonal_dominant", waypoints: [(100, 100), (220, 160)], stepsPerLeg: 30, noise: 1.0, seed: 10, expected: ["right"], expectedAction: "forward"),

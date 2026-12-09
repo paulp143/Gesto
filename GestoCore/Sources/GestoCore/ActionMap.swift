@@ -55,7 +55,7 @@ public struct ActionMap: Sendable, Equatable {
             Gesture(.right): .forward,
             Gesture(.up, .left): .undo,
             Gesture(.up, .right): .redo,
-            Gesture(.down, .right): .hideApp,
+            Gesture(.down, .right): .searchMenu,
             Gesture(.left, .right): .closeTab,
             Gesture(.right, .left): .reopenTab,
             Gesture(.up, .down): .openSettings,

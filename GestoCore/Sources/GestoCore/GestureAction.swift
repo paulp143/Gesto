@@ -11,10 +11,11 @@ public enum GestureAction: String, Sendable, Codable, CaseIterable {
     case closeTab
     /// Reopens the last closed tab with ⇧⌘T (browsers, VS Code), the undo of `closeTab`. Default →←.
     case reopenTab
-    /// ⌘W like `closeTab`. No default gesture since ←→ closes tabs and ↓→ hides the app; still
+    /// ⌘W like `closeTab`. No default gesture since ←→ closes tabs and ↓→ opens the search menu; still
     /// bindable and decodable, so stored settings keep working.
     case closeWindow
-    /// Hides the frontmost app with ⌘H (macOS "Hide <App>"). Default ↓→.
+    /// Hides the frontmost app with ⌘H (macOS "Hide <App>"). No default gesture since ↓→ opens the
+    /// search menu (issue #229); still bindable.
     case hideApp
     case openSettings
     /// Opens the app menu at the pointer (issue #21). Handled by the input source, never by a performer.
@@ -40,4 +41,7 @@ public enum GestureAction: String, Sendable, Codable, CaseIterable {
     case switchApp
     case screenshot
     case openGestoSettings
+    /// Opens the search menu at the pointer when text is selected (issue #229). Handled by the input
+    /// source, never by a performer. Default ↓→.
+    case searchMenu
 }

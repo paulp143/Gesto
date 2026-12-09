@@ -20,7 +20,7 @@ struct GlobalDefaultsChangeTests {
 
     @Test func untouchedSettingsGetTheNewMap() {
         let settings = Self.settings(#"{"globalBindingOverrides":[]}"#)
-        #expect(settings.globalReference(for: Self.downRight, defaults: .globalDefaults) == .builtIn(.hideApp))
+        #expect(settings.globalReference(for: Self.downRight, defaults: .globalDefaults) == .builtIn(.searchMenu))
         #expect(settings.globalReference(for: Self.leftRight, defaults: .globalDefaults) == .builtIn(.closeTab))
         #expect(settings.globalGestures(for: .builtIn(.closeWindow), defaults: .globalDefaults).isEmpty)
     }
@@ -28,15 +28,15 @@ struct GlobalDefaultsChangeTests {
     @Test func customisedDownRightStays() {
         let settings = Self.settings(#"{"globalBindingOverrides":[{"gesture":["down","right"],"action":"openSettings"}]}"#)
         #expect(settings.globalBindings(defaults: .globalDefaults).action(for: Self.downRight) == .builtIn(.openSettings))
-        #expect(Self.entry(settings, Self.downRight)?.origin == .changed(default: .builtIn(.hideApp)))
+        #expect(Self.entry(settings, Self.downRight)?.origin == .changed(default: .builtIn(.searchMenu)))
     }
 
     @Test func removedDownRightStaysRemovedAndResetBringsHideAppBack() {
         var settings = Self.settings(#"{"globalBindingOverrides":[{"gesture":["down","right"],"removed":true}]}"#)
         #expect(settings.globalReference(for: Self.downRight, defaults: .globalDefaults) == nil)
-        #expect(Self.entry(settings, Self.downRight)?.origin == .removed(default: .builtIn(.hideApp)))
+        #expect(Self.entry(settings, Self.downRight)?.origin == .removed(default: .builtIn(.searchMenu)))
         settings.resetGlobalBinding(for: Self.downRight)
-        #expect(settings.globalReference(for: Self.downRight, defaults: .globalDefaults) == .builtIn(.hideApp))
+        #expect(settings.globalReference(for: Self.downRight, defaults: .globalDefaults) == .builtIn(.searchMenu))
     }
 
     @Test func userBindingOnLeftRightWins() {
@@ -62,12 +62,12 @@ struct GlobalDefaultsChangeTests {
 
     @Test func disabledCloseWindowLeavesHideAppOn() {
         let settings = Self.settings(#"{"disabledActions":["closeWindow"]}"#)
-        #expect(settings.isActionEnabled(.hideApp))
+        #expect(settings.isActionEnabled(.searchMenu))
         let resolver = ActionResolver(
             bindings: settings.globalBindings(defaults: .globalDefaults),
             disabledActions: settings.disabledActions
         )
-        #expect(resolver.resolve(Self.downRight) == .enabled(.builtIn(.hideApp)))
+        #expect(resolver.resolve(Self.downRight) == .enabled(.builtIn(.searchMenu)))
     }
 
     // MARK: - One-time carry-over of the "close window" switch to "close tab"

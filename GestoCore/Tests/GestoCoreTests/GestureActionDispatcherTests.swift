@@ -30,9 +30,9 @@ struct GestureActionDispatcherTests {
 
     @Test func disabledActionPerformsNothing() {
         let performer = RecordingPerformer()
-        let resolver = ActionResolver(map: .globalDefaults, disabledActions: [.hideApp])
+        let resolver = ActionResolver(map: .globalDefaults, disabledActions: [.searchMenu])
         let dispatcher = GestureActionDispatcher(resolver: resolver, performer: performer)
-        #expect(dispatcher.dispatch(Gesture(.down, .right)) == .disabled(.hideApp))
+        #expect(dispatcher.dispatch(Gesture(.down, .right)) == .disabled(.searchMenu))
         #expect(performer.performed.isEmpty)
     }
 

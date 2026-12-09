@@ -8,7 +8,7 @@ struct ActionMapTests {
         (Gesture(.right), .forward),
         (Gesture(.up, .left), .undo),
         (Gesture(.up, .right), .redo),
-        (Gesture(.down, .right), .hideApp),
+        (Gesture(.down, .right), .searchMenu),
         (Gesture(.left, .right), .closeTab),
         (Gesture(.right, .left), .reopenTab),
         (Gesture(.up, .down), .openSettings),
@@ -18,13 +18,17 @@ struct ActionMapTests {
         #expect(ActionMap.globalDefaults.action(for: gesture) == expected)
     }
 
-    /// `closeWindow` has no default gesture since ←→ closes tabs and ↓→ hides the app; it stays a
-    /// bindable action so stored settings keep decoding.
-    @Test func defaultsCoverAllActionsExceptCloseWindow() {
+    /// `closeWindow` has no default gesture since ←→ closes tabs and ↓→ opens the search menu; it stays a
+    /// bindable action so stored settings keep decoding. `hideApp` lost ↓→ to the search menu (issue #229).
+    @Test func defaultsCoverAllActionsExceptCloseWindowAndHideApp() {
         #expect(
             Set(ActionMap.globalDefaults.bindings.values)
-                == Set(GestureAction.allCases).subtracting([.closeWindow])
+                == Set(GestureAction.allCases).subtracting([.closeWindow, .hideApp])
         )
+    }
+
+    @Test func hideAppHasNoDefaultGesture() {
+        #expect(!ActionMap.globalDefaults.bindings.values.contains(.hideApp))
     }
 
     @Test func closeWindowHasNoDefaultGesture() {
@@ -71,7 +75,7 @@ struct ActionMapTests {
             "newWindow", "save", "saveAs", "newFolder", "rename",
             "selectAll", "copy", "paste", "cut", "italic",
             "toggleSidebar", "openHelp", "spotlight", "find", "switchApp",
-            "screenshot", "openGestoSettings",
+            "screenshot", "openGestoSettings", "searchMenu",
         ])
     }
 

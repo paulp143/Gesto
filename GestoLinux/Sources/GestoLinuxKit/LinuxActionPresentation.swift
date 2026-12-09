@@ -16,6 +16,7 @@ public enum LinuxActionPresentation {
         case .hideApp: "App ausblenden"
         case .openSettings: "Einstellungen öffnen"
         case .openAppMenu: "App-Menü öffnen"
+        case .searchMenu: "Such-Menü öffnen"
         case .quitApp: "App beenden"
         case .newWindow: "Neues Fenster"
         case .save: "Speichern"

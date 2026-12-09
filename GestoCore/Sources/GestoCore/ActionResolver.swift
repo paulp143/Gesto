@@ -25,6 +25,9 @@ public enum ActionResolution: Equatable, Sendable, CustomStringConvertible {
     /// `true` only for an enabled `openAppMenu`; the input source then opens the menu instead of dispatching.
     public var opensMenu: Bool { self == .enabled(.builtIn(.openAppMenu)) }
 
+    /// `true` only for an enabled `searchMenu`; the input source then opens the search menu (issue #229).
+    public var opensSearchMenu: Bool { self == .enabled(.builtIn(.searchMenu)) }
+
     /// Log text: "none", "undo", "custom(Reload Window)", "closeWindow (disabled)". Contains no coordinates.
     public var description: String {
         switch self {

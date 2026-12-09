@@ -61,7 +61,7 @@ struct VSCodeProfileTests {
         #expect(bindings.action(for: Gesture(.right)) == expectedProfile.action(for: Gesture(.right)))
         #expect(bindings.action(for: Gesture(.up, .left)) == .builtIn(.undo))
         #expect(bindings.action(for: Gesture(.up, .right)) == .builtIn(.redo))
-        #expect(bindings.action(for: Gesture(.down, .right)) == .builtIn(.hideApp))
+        #expect(bindings.action(for: Gesture(.down, .right)) == .builtIn(.searchMenu))
         // ←→ has no profile entry: the global "Tab schließen" action applies in VS Code.
         #expect(bindings.action(for: Gesture(.left, .right)) == .builtIn(.closeTab))
         #expect(bindings.action(for: Gesture(.up, .down)) == .builtIn(.openSettings))
