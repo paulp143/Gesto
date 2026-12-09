@@ -17,6 +17,14 @@ struct ActionShortcut: Equatable {
     /// `characters` are shown instead. Never posted.
     var keyGlyph: String? = nil
 
+    /// ⌥⌘Space, the system shortcut "Finder-Suchfenster einblenden" (issue #229, search menu for Finder).
+    static let finderSearchWindow = ActionShortcut(
+        characters: [],
+        fallbackKeyCode: SpecialKeyCode.keyCode(for: .space),
+        modifiers: [.maskCommand, .maskAlternate],
+        keyGlyph: SpecialKeyCode.glyph(for: .space)
+    )
+
     /// Shortcut for `action`, or `nil` if the action has no keyboard shortcut on macOS.
     /// Exhaustive switch without `default`, so every new `GestureAction` needs an explicit decision.
     static func shortcut(for action: GestureAction) -> ActionShortcut? {
@@ -79,6 +87,9 @@ struct ActionShortcut: Equatable {
             )
         case .openAppMenu:
             // Opens Gesto's own menu; no keyboard shortcut.
+            nil
+        case .searchMenu:
+            // Opens Gesto's search menu; no keyboard shortcut.
             nil
         case .quitApp:
             ActionShortcut(characters: Array("q".utf16), fallbackKeyCode: CGKeyCode(kVK_ANSI_Q), modifiers: [.maskCommand])

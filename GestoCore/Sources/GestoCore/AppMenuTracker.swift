@@ -14,23 +14,21 @@ public struct AppMenuTracker: Sendable {
     public private(set) var center: GesturePoint?
     /// Direction of the icon under the pointer, `nil` if none. Only occupied slots.
     private var highlighted: MenuDirection?
-    /// One bit per `PointerButton` whose down was swallowed and whose up has not arrived yet.
-    private var heldButtons: UInt8
-    private var isCancelKeyHeld: Bool
+    /// Swallowed presses and the cancel key that wait for their release.
+    private var hold: MenuPressHold
 
     public init(apps: MenuSlots<LauncherApp> = .empty, ring: AppMenuRing = .standard) {
         self.ring = ring
         self.apps = apps
         self.center = nil
         self.highlighted = nil
-        self.heldButtons = 0
-        self.isCancelKeyHeld = false
+        self.hold = MenuPressHold()
     }
 
     public var isOpen: Bool { center != nil }
 
     /// Open, or a swallowed button press or cancel key has not been released yet.
-    public var isEngaged: Bool { center != nil || heldButtons != 0 || isCancelKeyHeld }
+    public var isEngaged: Bool { center != nil || hold.isActive }
 
     /// Opens the ring centered on `center`. Returns `.none` and stays closed if no app is
     /// configured or `center` is not finite.
@@ -40,7 +38,7 @@ public struct AppMenuTracker: Sendable {
         highlighted = nil
         // A new open means a cancel key hold from before has ended (its up may have been lost);
         // a stale hold would swallow every Escape press and keep the auxiliary tap installed.
-        isCancelKeyHeld = false
+        hold.isCancelKeyHeld = false
         return .show(apps, center: center)
     }
 
@@ -99,15 +97,15 @@ public struct AppMenuTracker: Sendable {
     /// Processes the platform's cancel key (macOS: Escape without ⌘, ⌥ or ⌃).
     public mutating func handleCancelKey(isDown: Bool) -> AppMenuOutcome {
         if isDown {
-            if isCancelKeyHeld { return AppMenuOutcome(disposition: .suppress) } // auto-repeat
+            if hold.isCancelKeyHeld { return AppMenuOutcome(disposition: .suppress) } // auto-repeat
             guard isOpen else { return .notHandled }
             center = nil
             highlighted = nil
-            isCancelKeyHeld = true
+            hold.isCancelKeyHeld = true
             return AppMenuOutcome(disposition: .suppress, feedback: .hide)
         }
-        guard isCancelKeyHeld else { return .notHandled }
-        isCancelKeyHeld = false
+        guard hold.isCancelKeyHeld else { return .notHandled }
+        hold.isCancelKeyHeld = false
         return AppMenuOutcome(disposition: .suppress)
     }
 
@@ -126,22 +124,13 @@ public struct AppMenuTracker: Sendable {
         let wasOpen = isOpen
         center = nil
         highlighted = nil
-        heldButtons = 0
-        isCancelKeyHeld = false
+        hold.reset()
         return wasOpen ? .hide : .none
     }
 
     // MARK: - State helpers
 
-    private static func bit(_ button: PointerButton) -> UInt8 {
-        switch button {
-        case .primary: 1 << 0
-        case .secondary: 1 << 1
-        case .other: 1 << 2
-        }
-    }
-
-    private func isHeld(_ button: PointerButton) -> Bool { heldButtons & Self.bit(button) != 0 }
-    private mutating func setHold(_ button: PointerButton) { heldButtons |= Self.bit(button) }
-    private mutating func clearHold(_ button: PointerButton) { heldButtons &= ~Self.bit(button) }
+    private func isHeld(_ button: PointerButton) -> Bool { hold.isHeld(button) }
+    private mutating func setHold(_ button: PointerButton) { hold.hold(button) }
+    private mutating func clearHold(_ button: PointerButton) { hold.release(button) }
 }

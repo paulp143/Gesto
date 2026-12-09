@@ -25,6 +25,11 @@ final class MacGestureEventTap: GestureInputSource {
     private let onMenuSelection: @MainActor (LauncherApp) -> Void
     /// Called with the opening gesture once the ring has actually opened (issue #214).
     private let onMenuOpen: @MainActor (Gesture) -> Void
+    /// `true` if `gesture` must open the search menu instead of being delivered to `onGesture`.
+    private let opensSearchMenu: @MainActor (Gesture) -> Bool
+    /// The search menu gesture was recognized at the given point. The caller reads the selection and
+    /// opens the native menu later, never inside this callback.
+    private let onSearchMenuRequest: @MainActor (Gesture, GesturePoint) -> Void
     /// Auxiliary tap for Escape, left and other buttons. It exists only while the menu is engaged,
     /// so an idle Gesto never sees keystrokes or left clicks.
     private let menuTapDriver: MenuTapDriver?
@@ -128,6 +133,8 @@ final class MacGestureEventTap: GestureInputSource {
         menuTapDriver: MenuTapDriver? = nil,
         onMenuSelection: @escaping @MainActor (LauncherApp) -> Void = { _ in },
         onMenuOpen: @escaping @MainActor (Gesture) -> Void = { _ in },
+        opensSearchMenu: @escaping @MainActor (Gesture) -> Bool = { _ in false },
+        onSearchMenuRequest: @escaping @MainActor (Gesture, GesturePoint) -> Void = { _, _ in },
         siteSource: (any ActiveSiteSource)? = nil,
         blockState: GestureBlockState = .unblocked,
         onTriggerPress: @escaping @MainActor () -> Void = {},
@@ -140,6 +147,8 @@ final class MacGestureEventTap: GestureInputSource {
         self.menuPresenter = menuPresenter
         self.opensMenu = opensMenu
         self.onMenuOpen = onMenuOpen
+        self.opensSearchMenu = opensSearchMenu
+        self.onSearchMenuRequest = onSearchMenuRequest
         self.menuCenter = menuCenter
         self.menuTapDriver = menuTapDriver
         self.onMenuSelection = onMenuSelection
@@ -259,6 +268,10 @@ final class MacGestureEventTap: GestureInputSource {
                 }
                 syncMenuTap()
                 onStrokeWithoutGesture()
+            } else if opensSearchMenu(gesture) {
+                // The menu opens later, once the selection has been read. The stroke reports no gesture now.
+                onSearchMenuRequest(gesture, event.point)
+                onStrokeWithoutGesture()
             } else {
                 onGesture(gesture)
             }
@@ -331,19 +344,22 @@ final class MacGestureEventTap: GestureInputSource {
     /// Routes a left or other button event of the auxiliary tap through the menu. Returns
     /// `.passThrough` for events the menu does not care about.
     func menuDecision(for event: PointerEvent) -> StrokeDecision {
-        guard menu.isEngaged else { return .passThrough }
-        let outcome = menu.handle(event)
-        guard outcome.disposition != .notHandled else { return .passThrough }
-        return apply(outcome)
+        if menu.isEngaged {
+            let outcome = menu.handle(event)
+            if outcome.disposition != .notHandled { return apply(outcome) }
+        }
+        return .passThrough
     }
 
     /// Routes the cancel key (Escape without ⌘, ⌥ or ⌃) through the menu. `true` means the event
     /// must be swallowed.
     func processCancelKey(isDown: Bool) -> Bool {
         let outcome = menu.handleCancelKey(isDown: isDown)
-        guard outcome.disposition != .notHandled else { return false }
-        _ = apply(outcome)
-        return outcome.disposition == .suppress
+        if outcome.disposition != .notHandled {
+            _ = apply(outcome)
+            return outcome.disposition == .suppress
+        }
+        return false
     }
 
     /// Replaces the apps of the menu, e.g. when the settings change. An open menu closes.
@@ -354,11 +370,10 @@ final class MacGestureEventTap: GestureInputSource {
 
     /// Routes a pointer move through the menu for the hover highlight. Moves are never swallowed.
     func processHover(at point: GesturePoint) {
-        guard menu.isOpen else { return }
-        presentMenu(menu.hover(at: point))
+        if menu.isOpen { presentMenu(menu.hover(at: point)) }
     }
 
-    /// `true` while the menu panel is open.
+    /// `true` while the app menu is open.
     var isMenuOpen: Bool { menu.isOpen }
 
     /// `true` while the auxiliary tap exists. Only a started tap installs it.

@@ -34,7 +34,7 @@ struct ActionBindingsTests {
         #expect(merged.action(for: Gesture(.left)) == .builtIn(.back))
         #expect(merged.action(for: Gesture(.right)) == .builtIn(.forward))
         #expect(merged.action(for: Gesture(.up, .right)) == .builtIn(.redo))
-        #expect(merged.action(for: Gesture(.down, .right)) == .builtIn(.hideApp))
+        #expect(merged.action(for: Gesture(.down, .right)) == .builtIn(.searchMenu))
         #expect(merged.action(for: Gesture(.up, .down)) == .builtIn(.openSettings))
         #expect(merged.actions.count == ActionMap.globalDefaults.allReferences.count)
     }

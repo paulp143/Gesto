@@ -15,6 +15,7 @@ struct ActionPresentationTests {
         (GestureAction.openSettings, "Einstellungen öffnen"),
         (GestureAction.quitApp, "App beenden"),
         (GestureAction.openAppMenu, "App-Menü öffnen"),
+        (GestureAction.searchMenu, "Such-Menü öffnen"),
         (GestureAction.newWindow, "Neues Fenster"),
         (GestureAction.save, "Speichern"),
         (GestureAction.saveAs, "Speichern unter"),

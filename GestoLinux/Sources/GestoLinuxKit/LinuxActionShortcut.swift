@@ -30,6 +30,8 @@ public enum LinuxActionShortcut {
         case .hideApp: nil
         // Handled by Gesto itself, not by a shortcut.
         case .openSettings, .openAppMenu, .openGestoSettings: nil
+        // Search menu: Linux follows in #230.
+        case .searchMenu: nil
         // No equivalent key in `SpecialKey`, or the desktop environment defines it.
         case .rename, .toggleSidebar, .openHelp, .spotlight, .switchApp, .screenshot: nil
         }

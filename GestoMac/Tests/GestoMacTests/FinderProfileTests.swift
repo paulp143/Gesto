@@ -67,7 +67,7 @@ struct FinderProfileTests {
         #expect(bindings.action(for: Gesture(.right)) == .builtIn(.forward))
         #expect(bindings.action(for: Gesture(.up, .left)) == .builtIn(.undo))
         #expect(bindings.action(for: Gesture(.up, .right)) == .builtIn(.redo))
-        #expect(bindings.action(for: Gesture(.down, .right)) == .builtIn(.hideApp))
+        #expect(bindings.action(for: Gesture(.down, .right)) == .builtIn(.searchMenu))
         #expect(bindings.action(for: Gesture(.up, .down)) == .builtIn(.openSettings))
         #expect(bindings.action(for: Gesture(.down)) == .builtIn(.openAppMenu))
         for (gesture, action) in expected.actions {

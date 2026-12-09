@@ -218,7 +218,7 @@ Regel für Modifier: Zeichentasten, `tab` und `space` brauchen `command` oder `c
 
 ### 4.3 Eingebaute Aktionen (`action`)
 
-`back`, `forward`, `undo`, `redo`, `closeTab`, `reopenTab`, `closeWindow`, `hideApp`, `openSettings`, `openAppMenu`, `quitApp`, `newWindow`, `save`, `saveAs`, `newFolder`, `rename`, `selectAll`, `copy`, `paste`, `cut`, `italic`, `toggleSidebar`, `openHelp`, `spotlight`, `find`, `switchApp`, `screenshot`, `openGestoSettings`.
+`back`, `forward`, `undo`, `redo`, `closeTab`, `reopenTab`, `closeWindow`, `hideApp`, `openSettings`, `openAppMenu`, `searchMenu`, `quitApp`, `newWindow`, `save`, `saveAs`, `newFolder`, `rename`, `selectAll`, `copy`, `paste`, `cut`, `italic`, `toggleSidebar`, `openHelp`, `spotlight`, `find`, `switchApp`, `screenshot`, `openGestoSettings`.
 
 Groß-/Kleinschreibung ist wichtig (`closeTab`, nicht `closetab`). Die Aktionen senden das übliche macOS-Kürzel (`undo` = ⌘Z usw.). `openAppMenu` und `openGestoSettings` öffnen Gesto selbst. `quitApp` verlangt eine Bestätigungsgeste, `rename` wirkt nur im Finder. Für KI-Apps brauchst du fast immer ein eigenes Kürzel mit `shortcut`.
 

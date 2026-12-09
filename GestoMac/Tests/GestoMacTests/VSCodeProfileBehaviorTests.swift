@@ -66,7 +66,7 @@ struct VSCodeProfileBehaviorTests {
         }
         // The overridden ← and → no longer depend on the "back" and "forward" switches; the other globals still do.
         #expect(dispatcher.resolver.resolve(Gesture(.up, .left)) == .disabled(.undo))
-        #expect(dispatcher.resolver.resolve(Gesture(.down, .right)) == .disabled(.hideApp))
+        #expect(dispatcher.resolver.resolve(Gesture(.down, .right)) == .disabled(.searchMenu))
     }
 
     @Test func forwardSwitchDoesNotTurnOffGoForward() throws {

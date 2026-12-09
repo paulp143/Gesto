@@ -123,6 +123,14 @@ targets:
       - path: Sources/GestoMac/OneShotTimer.swift
       - path: Sources/GestoMac/GestureFeedbackController.swift
       - path: Sources/GestoMac/OverlayGeometry.swift
+      - path: Sources/GestoMac/FocusedSelectionReader.swift
+      - path: Sources/GestoMac/TextTyper.swift
+      - path: Sources/GestoMac/FocusedFieldInspector.swift
+      - path: Sources/GestoMac/MacSearchLauncher.swift
+      - path: Sources/GestoMac/SearchMenuController.swift
+      - path: Sources/GestoMac/SearchMenuNativeMenu.swift
+      - path: Sources/GestoMac/SearchMenuSettingsModel.swift
+      - path: Sources/GestoMac/SearchMenuSettingsPane.swift
       - path: Sources/GestoMac/OverlayPanel.swift
       - path: Sources/GestoMac/OverlayMaterial.swift
       - path: Sources/GestoMac/OverlayBackground.swift

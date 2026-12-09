@@ -25,7 +25,7 @@ public final class GestureActionDispatcher {
     /// it reads is the app the gesture was drawn in, not the app an action such as "activate app" or "hide"
     /// has just brought forward. The performer cannot fail visibly, so nothing is counted that was not meant
     /// to be performed. Never for unbound, disabled, awaiting or cancelled resolutions, and never for
-    /// openAppMenu (the input source reports the ring itself). For a confirmed quit, `gesture` is the quit
+    /// openAppMenu or searchMenu (the input source reports the opened menu itself). For a confirmed quit, `gesture` is the quit
     /// gesture that started the confirmation. Runs inside the input hook, so it must return quickly.
     public var onPerform: (@MainActor (Gesture, BoundAction) -> Void)?
     /// The quit gesture that started the pending confirmation, so a confirmed quit is counted under it.
@@ -77,8 +77,8 @@ public final class GestureActionDispatcher {
         } else {
             pendingConfirmation = nil
         }
-        // The input source opens the menu itself; the performer has no access to it.
-        if let action = resolution.actionToPerform, action != .builtIn(.openAppMenu) {
+        // The input source opens both menus itself; the performer has no access to them.
+        if let action = resolution.actionToPerform, action != .builtIn(.openAppMenu), action != .builtIn(.searchMenu) {
             // A confirmed quit is counted under the quit gesture that started it (issue #214).
             let counted = action == .builtIn(.quitApp) ? (startedQuit ?? gesture) : gesture
             onPerform?(counted, action)

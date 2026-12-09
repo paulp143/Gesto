@@ -75,7 +75,7 @@ struct ActionShortcutTests {
     }
 
     @Test func everyActionExceptAppLocalOnesHasAShortcut() {
-        let withoutShortcut: Set<GestureAction> = [.openAppMenu, .openGestoSettings]
+        let withoutShortcut: Set<GestureAction> = [.openAppMenu, .openGestoSettings, .searchMenu]
         let withShortcut = GestureAction.allCases.filter { !withoutShortcut.contains($0) }
         #expect(withShortcut.allSatisfy { ActionShortcut.shortcut(for: $0) != nil })
     }
@@ -87,7 +87,7 @@ struct ActionShortcutTests {
     }
 
     @Test func everyGlobalDefaultBindingHasAShortcut() {
-        let withoutShortcut: Set<GestureAction> = [.openAppMenu, .openGestoSettings]
+        let withoutShortcut: Set<GestureAction> = [.openAppMenu, .openGestoSettings, .searchMenu]
         let actions = ActionMap.globalDefaults.bindings.values.filter { !withoutShortcut.contains($0) }
         #expect(!actions.isEmpty)
         #expect(actions.allSatisfy { ActionShortcut.shortcut(for: $0) != nil })

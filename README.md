@@ -108,6 +108,8 @@ To revoke it, remove or switch off Gesto in the same list. Gestures then stop wo
 
 Gesto does not collect or transmit any data. The app makes no network connections, with one optional exception described below. Gesture data stays on your machine. Gesto keeps local statistics for Gesto Wrapped: per day, how often each gesture was used, which action it triggered, in which app, and which apps you launched from the app ring. While anything is listed under “Gesperrt” (blocked apps, websites or links), it also counts the domain of the page you used a gesture on, including private windows where Gesto can read them. It stores no times of day and no URLs, and the titles of shortcuts from app profiles are cut at 64 characters. The statistics are kept in `~/Library/Application Support/com.gesto.app/Statistics`, readable by you only, excluded from Time Machine backups, and never leave this Mac. You can switch them off and delete them under Settings › General › Statistik. Of the websites, only the domains and links you block yourself and the domains counted in these statistics are stored, on this Mac.
 
+The search menu is the other exception in a sense: selecting text and choosing a web search sends the search text to your default browser, as part of the search address you chose. It happens only after a click, and Gesto itself makes no request for it. Spotlight and Finder get the text as keystrokes, never through the clipboard.
+
 The only exception is the optional update check. It is off by default (General → Updates → “Nach Updates suchen”). When you turn it on, Gesto sends one HTTPS request to `api.github.com` at launch and when you click “Jetzt prüfen”. GitHub sees your IP address. Gesto sends no cookies and no account or device identifier, follows no redirects, and apart from the usual HTTP headers it sends only the app version in the User-Agent. Only when you click “Jetzt installieren” does Gesto download the update: it fetches the release's zip from `api.github.com` and follows exactly one HTTPS redirect to GitHub's download host (`release-assets.githubusercontent.com` or `objects.githubusercontent.com`), with the same headers. The file stays on your Mac and is deleted after the update, on failure or when you cancel. Nothing is downloaded automatically. With the setting off, Gesto makes no network access at all, and turning it off cancels a request or download that is still running.
 
 ## Updating
@@ -131,7 +133,7 @@ Available now:
 
 - Four-direction gesture recognition with fixed angle sectors and a minimum stroke length (adjustable: 5–80 px, default 20)
 - Configurable global gestures: map any gesture to built-in actions, the app menu, system functions, or custom shortcuts. Multiple gestures can trigger the same action
-- Global core actions: back, forward, undo, redo, close tab, reopen tab, hide app, open settings, open app menu (each can be switched off individually); close window has no default gesture but can be bound
+- Global core actions: back, forward, undo, redo, close tab, reopen tab, hide app (no default gesture), open settings, open app menu, search menu (each can be switched off individually); close window has no default gesture but can be bound
 - App menu: opens at the pointer (default: ↓, configurable); click an icon to start or activate that app. You choose the apps in the settings (see below)
 - Live feedback while drawing: a trail follows the pointer, and a small HUD (bottom center by default) shows the recognized directions as arrows plus the bound action, and below it up to three possible next gestures from the active profile (or global gestures)
 - System functions: volume, mute, brightness and Mission Control can be bound to any gesture in the unified global gestures list
@@ -161,7 +163,7 @@ The tutorial appears only once per installation, also across updates. Finishing,
 
 ## Gesture recognition
 
-`GestoCore` turns a stroke of mouse points into a sequence of the directions ↑ ↓ ← → and resolves it to an abstract action (`back`, `forward`, `undo`, `redo`, `closeTab`, `reopenTab`, `hideApp`, `openSettings`, `openAppMenu`). Recognition happens when the stroke ends.
+`GestoCore` turns a stroke of mouse points into a sequence of the directions ↑ ↓ ← → and resolves it to an abstract action (`back`, `forward`, `undo`, `redo`, `closeTab`, `reopenTab`, `hideApp`, `openSettings`, `openAppMenu`, `searchMenu`). Recognition happens when the stroke ends.
 
 Coordinates use the screen convention: origin top-left, `y` grows downward.
 
@@ -177,7 +179,7 @@ Non-finite parameter values fall back to the defaults.
 
 If macOS disables the event tap during a stroke (timeout or secure input), or a mouse-up gets lost, the stroke is discarded and triggers no action. The next right-button press starts a new stroke.
 
-Default bindings (`ActionMap.globalDefaults`) and the shortcuts GestoMac sends to the frontmost app: ← back (⌘[), → forward (⌘]), ↑← undo (⌘Z), ↑→ redo (⌘⇧Z), ↓→ hide app (⌘H), ←→ close tab (⌘W; apps without tabs close the window), →← reopen the last closed tab (⇧⌘T), ↑↓ open settings (⌘,), ↓ open the app menu (no shortcut, see "App menu"), ↑↓↑← quit app (⌘Q, confirmed by ↑↓↑→, see "Quit confirmation"). Unbound gestures do nothing.
+Default bindings (`ActionMap.globalDefaults`) and the shortcuts GestoMac sends to the frontmost app: ← back (⌘[), → forward (⌘]), ↑← undo (⌘Z), ↑→ redo (⌘⇧Z), ↓→ search menu for selected text (no shortcut; hide app ⌘H has no default gesture), ←→ close tab (⌘W; apps without tabs close the window), →← reopen the last closed tab (⇧⌘T), ↑↓ open settings (⌘,), ↓ open the app menu (no shortcut, see "App menu"), ↑↓↑← quit app (⌘Q, confirmed by ↑↓↑→, see "Quit confirmation"). Unbound gestures do nothing.
 
 **Side effects of ← and →:** they send ⌘[ and ⌘] to the frontmost app, also where these shortcuts edit instead of navigating: in Xcode and many other text editors they indent or outdent the current line. A slightly sloppy right or left drag is enough to trigger them. Undo (↑←) reverts it. Both can be switched off individually in the settings ("Vorwärts" and "Zurück"), and profiles can override them (VS Code does).
 
@@ -264,7 +266,7 @@ Gestures are lists of `up`, `down`, `left`, `right` without two equal neighbors,
 - **Go Back:** replaces the global ← (⌘[), which is "Outdent Line" in VS Code and would change your code. ⌃- is VS Code's default shortcut for navigating back through the cursor history. The "Zurück" switch in the settings does not apply to Go Back in VS Code, and the Gestures tab in the settings still lists the global ← (⌘[).
 - **Go Forward:** replaces the global → (⌘]), which is "Indent Line" in VS Code and would change your code. ⌃⇧- is VS Code's default shortcut for navigating forward through the cursor history. The "Vorwärts" switch in the settings does not apply to Go Forward in VS Code, and the Gestures tab in the settings still lists the global → (⌘]).
 - **Close Tab:** has no profile entry. The global ←→ (close tab, ⌘W) closes the active editor, and VS Code asks before discarding unsaved changes. The "Tab schließen" switch in the settings applies.
-- **Run in Terminal:** runs the selected editor text as shell commands in the active terminal, immediately, with your user's rights and **without a confirmation from Gesto**, exactly like the VS Code command. It only fires while the editor has focus and text is selected. Check the selection first: →↓ is the mirror image of ↓→ (hide app), so a mix-up runs the selected text, and text from untrusted sources (a cloned README, a pasted snippet) can contain harmful commands. There is no undo. To turn the gesture off, remove the `ctrl+alt+cmd+t` entry from your keybindings.
+- **Run in Terminal:** runs the selected editor text as shell commands in the active terminal, immediately, with your user's rights and **without a confirmation from Gesto**, exactly like the VS Code command. It only fires while the editor has focus and text is selected. Check the selection first: →↓ is the mirror image of ↓→ (search menu), so a mix-up runs the selected text, and text from untrusted sources (a cloned README, a pasted snippet) can contain harmful commands. There is no undo. To turn the gesture off, remove the `ctrl+alt+cmd+t` entry from your keybindings.
 - **Duplicate Workspace:** opens a new window with the same folders.
 - **New File:** opens an untitled file. To choose the file type, change `languageId` in the keybindings entry (for example `markdown` or `python`). The default is `plaintext`. Gesto has no picker for this.
 - VS Code Insiders (`com.microsoft.VSCodeInsiders`) has no profile. The ⌃⌥⌘ shortcuts are not known to clash with macOS or VS Code defaults, but ⌃⌘D is "Look Up" in macOS, so check ⌃⌥⌘D and your own hotkey tools for clashes.
@@ -285,7 +287,7 @@ No setup is needed: all three are Finder's default shortcuts. The gestures act o
 - **Next folder:** the global → (Forward) sends ⌘] (⌘Ä on German keyboards), which is Go > Forward in Finder. The profile has no entry for it. The "Vorwärts" switch in the settings turns it off in Finder too.
 - **Get Info:** sends ⌘I without checking the selection. With items selected, Finder opens one info window per item, so many selected items open many windows. With nothing selected, Finder shows the info of the current folder.
 - **Move (cut and paste):** Finder has no cut for files, so moving takes two gestures. Select the items and draw ←↓ (Copy), then open the target folder and draw →↓ (Move Item Here). Gesto keeps no state between the two gestures and never pastes on its own. Finder removes the items from their old place only as part of the move. If the clipboard holds no Finder items or the move fails, nothing happens and the originals stay where they were. Gesto deletes nothing. If an item with the same name exists in the target, Finder asks before replacing it. ↑← (Undo, ⌘Z) undoes the move in Finder. Gesto adds no confirmation of its own here, because Finder asks on name conflicts, undo is available and Gesto keeps no state.
-- Mix-ups are harmless: →↓ is the mirror image of ↓→ (hide app), ↓↑ of ↑↓ (Finder settings).
+- Mix-ups are harmless: →↓ is the mirror image of ↓→ (search menu), ↓↑ of ↑↓ (Finder settings).
 - Open and save dialogs in other apps belong to those apps and keep their gestures. The Gestures tab in the settings lists only the global gestures.
 
 ### Brave

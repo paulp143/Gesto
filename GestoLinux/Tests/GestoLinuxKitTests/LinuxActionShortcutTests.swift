@@ -25,6 +25,11 @@ struct LinuxActionShortcutTests {
         #expect(LinuxActionShortcut.keys(for: .hideApp) == nil)
     }
 
+    /// The search menu follows on Linux in #230; until then it has no shortcut and no default.
+    @Test func searchMenuIsNil() {
+        #expect(LinuxActionShortcut.keys(for: .searchMenu) == nil)
+    }
+
     @Test func backIsAltLeft() throws {
         let stroke = try #require(Self.stroke(.back))
         #expect(stroke.modifiers == [LinuxKeyCode.leftAlt])
@@ -62,7 +67,7 @@ struct LinuxActionShortcutTests {
 
     @Test func defaultsDropQuitHideMenuAndSettings() {
         let actions = Set(LinuxActionMap.defaults.bindings.values)
-        for dropped in [GestureAction.quitApp, .hideApp, .openAppMenu, .openSettings] {
+        for dropped in [GestureAction.quitApp, .hideApp, .openAppMenu, .openSettings, .searchMenu] {
             #expect(!actions.contains(dropped), "\(dropped) must not be a Linux default")
         }
         #expect(LinuxActionMap.defaults.appBindings.isEmpty)

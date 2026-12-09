@@ -3,7 +3,7 @@
     "down",
     "right"
   ],
-  "expectedAction" : "hideApp",
+  "expectedAction" : "searchMenu",
   "name" : "down_right",
   "points" : [
     {

@@ -50,7 +50,7 @@ final class MacShortcutActionPerformer: GestureActionPerformer {
         }
     }
 
-    private static func post(_ shortcut: ActionShortcut) {
+    static func post(_ shortcut: ActionShortcut) {
         post(
             shortcut,
             layouts: KeyboardLayoutResolver.currentLayouts(),

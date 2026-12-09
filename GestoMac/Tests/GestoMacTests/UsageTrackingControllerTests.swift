@@ -124,6 +124,18 @@ struct UsageTrackingControllerTests {
         }
     }
 
+    @Test("opening the search menu is recorded as searchMenu, under the gesture that opened it")
+    func searchMenuOpenedRecordsSearchMenu() async throws {
+        try await Self.withTemporaryDirectory { root in
+            let controller = Self.makeController(store: DirectoryUsageStore(directory: root), site: StubSiteSource(), app: AppBox())
+            controller.searchMenuOpened(by: Gesture(.down, .right))
+
+            let keys = Array(try await Self.counts(controller).keys)
+            #expect(keys.first?.action == .builtIn(.searchMenu))
+            #expect(keys.first?.gesture == Gesture(.down, .right))
+        }
+    }
+
     @Test("an app picked in the ring is recorded as a ring launch")
     func ringLaunchedRecordsRingLaunch() async throws {
         try await Self.withTemporaryDirectory { root in
