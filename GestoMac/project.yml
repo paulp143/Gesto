@@ -132,6 +132,7 @@ targets:
       - path: Sources/GestoMac/MacSearchLauncher.swift
       - path: Sources/GestoMac/SearchMenuController.swift
       - path: Sources/GestoMac/SearchMenuSettingsModel.swift
+      - path: Sources/GestoMac/SearchMenuSettingsPane.swift
       - path: Sources/GestoMac/OverlayPanel.swift
       - path: Sources/GestoMac/OverlayMaterial.swift
       - path: Sources/GestoMac/OverlayBackground.swift

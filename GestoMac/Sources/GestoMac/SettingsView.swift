@@ -222,6 +222,8 @@ struct SettingsPaneHost: View, Equatable {
                 picker: dependencies.applicationPicker,
                 defaults: dependencies.actionMap
             )
+        case .searchMenu:
+            SearchMenuSettingsPane(settings: dependencies.settings, defaults: dependencies.actionMap)
         case .permissions:
             PermissionsSettingsPane(
                 status: dependencies.status,

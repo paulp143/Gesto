@@ -5,7 +5,7 @@ import Testing
 struct SettingsTabTests {
     @Test("tabs are in display order")
     func tabsAreInDisplayOrder() {
-        #expect(SettingsTab.allCases == [.general, .appearance, .gestures, .apps, .appMenu, .blocked, .permissions])
+        #expect(SettingsTab.allCases == [.general, .appearance, .gestures, .apps, .appMenu, .searchMenu, .blocked, .permissions])
     }
 
     @Test("German titles", arguments: [
@@ -15,6 +15,7 @@ struct SettingsTabTests {
         (SettingsTab.apps, "Apps"),
         (SettingsTab.blocked, "Gesperrt"),
         (SettingsTab.appMenu, "App-Menü"),
+        (SettingsTab.searchMenu, "Such-Menü"),
         (SettingsTab.permissions, "Berechtigungen"),
     ])
     func germanTitles(_ tab: SettingsTab, _ title: String) {

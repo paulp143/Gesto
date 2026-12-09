@@ -7,6 +7,7 @@ enum SettingsTab: String, CaseIterable, Identifiable, Sendable {
     case gestures
     case apps
     case appMenu
+    case searchMenu
     case blocked
     case permissions
 
@@ -20,6 +21,7 @@ enum SettingsTab: String, CaseIterable, Identifiable, Sendable {
         case .gestures: "Gesten"
         case .apps: "Apps"
         case .appMenu: "App-Menü"
+        case .searchMenu: "Such-Menü"
         case .blocked: "Gesperrt"
         case .permissions: "Berechtigungen"
         }
@@ -33,6 +35,7 @@ enum SettingsTab: String, CaseIterable, Identifiable, Sendable {
         case .gestures: "hand.draw"
         case .apps: "square.grid.2x2"
         case .appMenu: "circle.grid.cross"
+        case .searchMenu: "magnifyingglass"
         case .blocked: "nosign"
         case .permissions: "lock.shield"
         }
