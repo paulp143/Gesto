@@ -1,3 +1,4 @@
+import ApplicationServices
 import GestoCore
 import Testing
 
@@ -15,9 +16,11 @@ private final class FakeSelectedText: SelectedTextSource {
 @MainActor
 private final class RecordingLauncher: SearchLaunching {
     private(set) var launched: [SearchMenuSelection] = []
+    private(set) var sources: [AXUIElement?] = []
 
-    func launch(_ selection: SearchMenuSelection) {
+    func launch(_ selection: SearchMenuSelection, sourceElement: AXUIElement?) {
         launched.append(selection)
+        sources.append(sourceElement)
     }
 
     func cancelPendingTyping() {}
@@ -152,5 +155,26 @@ struct SearchMenuControllerTests {
         #expect(launcher.launched.isEmpty)
         await settle()
         #expect(launcher.launched == [selection])
+    }
+
+    @Test func selectionCarriesTheElementFocusedWhenTheMenuOpened() async {
+        let launcher = RecordingLauncher()
+        let source = AXUIElementCreateApplication(5001)
+        let selected = FakeSelectedText()
+        selected.text = "hallo"
+        let controller = SearchMenuController(
+            selectedText: selected,
+            entries: { SearchMenuEntry.defaults },
+            origin: { anchor, _ in anchor },
+            open: { _, _, _ in },
+            launcher: launcher,
+            sourceElement: { source }
+        )
+        controller.requestOpen(for: gesture, at: anchor)
+        await settle()
+        controller.select(SearchMenuSelection(entry: SearchMenuEntry.defaults[0], query: SearchQuery(selection: "hallo")!))
+        await settle()
+        #expect(launcher.sources.count == 1)
+        #expect(launcher.sources.first.map { CFEqual($0, source) } == true)
     }
 }

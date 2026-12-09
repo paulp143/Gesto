@@ -1,4 +1,5 @@
 import AppKit
+import ApplicationServices
 import GestoCore
 import Testing
 
@@ -40,9 +41,14 @@ private final class RecordingTyper: TextTyper {
 @MainActor
 private final class FixedFocus: FocusedFieldInspecting {
     var field: FocusedField?
+    var element: AXUIElement?
 
     func focusedField() -> FocusedField? {
         field
+    }
+
+    func focusedElement() -> AXUIElement? {
+        element
     }
 }
 
@@ -96,7 +102,7 @@ struct MacSearchLauncherTests {
 
     @Test func webSelectionOpensTheEncodedURL() {
         let harness = Harness()
-        harness.launcher.launch(webSelection(query: "a b"))
+        harness.launcher.launch(webSelection(query: "a b"), sourceElement: nil)
         #expect(harness.opened.map(\.absoluteString) == ["https://www.google.com/search?q=a%20b"])
         #expect(harness.beeps == 0)
         #expect(harness.timer.scheduled.isEmpty)
@@ -105,13 +111,13 @@ struct MacSearchLauncherTests {
     @Test func webFailureBeeps() {
         let harness = Harness()
         harness.browserAccepts = false
-        harness.launcher.launch(webSelection(query: "x"))
+        harness.launcher.launch(webSelection(query: "x"), sourceElement: nil)
         #expect(harness.beeps == 1)
     }
 
     @Test func spotlightPostsCommandSpaceAndSchedulesTheDelay() {
         let harness = Harness()
-        harness.launcher.launch(spotlightSelection)
+        harness.launcher.launch(spotlightSelection, sourceElement: nil)
         #expect(harness.posted == [.maskCommand])
         #expect(harness.timer.scheduled == [MacSearchLauncher.spotlightTypingDelay])
         #expect(harness.typer.typed.isEmpty)
@@ -120,7 +126,7 @@ struct MacSearchLauncherTests {
     @Test func spotlightTypesWhenItsSearchFieldHasFocus() {
         let harness = Harness()
         harness.focus.field = campoSearch
-        harness.launcher.launch(spotlightSelection)
+        harness.launcher.launch(spotlightSelection, sourceElement: nil)
         harness.timer.fire()
         #expect(harness.typer.typed == ["hallo"])
         #expect(harness.beeps == 0)
@@ -129,7 +135,7 @@ struct MacSearchLauncherTests {
     @Test func spotlightDoesNotTypeIntoTheSourceApp() {
         let harness = Harness()
         harness.focus.field = sourceText
-        harness.launcher.launch(spotlightSelection)
+        harness.launcher.launch(spotlightSelection, sourceElement: nil)
         harness.timer.fire()
         #expect(harness.typer.typed.isEmpty)
         #expect(harness.beeps == 1)
@@ -138,7 +144,7 @@ struct MacSearchLauncherTests {
     @Test func spotlightDoesNotTypeWithoutAFocusedField() {
         let harness = Harness()
         harness.focus.field = nil
-        harness.launcher.launch(spotlightSelection)
+        harness.launcher.launch(spotlightSelection, sourceElement: nil)
         harness.timer.fire()
         #expect(harness.typer.typed.isEmpty)
         #expect(harness.beeps == 1)
@@ -146,7 +152,7 @@ struct MacSearchLauncherTests {
 
     @Test func finderPostsOptionCommandSpaceAndSchedulesItsDelay() {
         let harness = Harness()
-        harness.launcher.launch(finderSelection)
+        harness.launcher.launch(finderSelection, sourceElement: nil)
         #expect(harness.posted == [[.maskCommand, .maskAlternate]])
         #expect(harness.timer.scheduled == [MacSearchLauncher.finderTypingDelay])
     }
@@ -154,7 +160,7 @@ struct MacSearchLauncherTests {
     @Test func finderTypesOnlyIntoItsSearchField() {
         let harness = Harness()
         harness.focus.field = finderSearch
-        harness.launcher.launch(finderSelection)
+        harness.launcher.launch(finderSelection, sourceElement: nil)
         harness.timer.fire()
         #expect(harness.typer.typed == ["hallo"])
     }
@@ -162,7 +168,7 @@ struct MacSearchLauncherTests {
     @Test func finderDoesNotTypeIntoTheRenameField() {
         let harness = Harness()
         harness.focus.field = FocusedField(bundleIdentifier: "com.apple.finder", role: "AXTextField", subrole: nil)
-        harness.launcher.launch(finderSelection)
+        harness.launcher.launch(finderSelection, sourceElement: nil)
         harness.timer.fire()
         #expect(harness.typer.typed.isEmpty)
         #expect(harness.beeps == 1)
@@ -171,7 +177,7 @@ struct MacSearchLauncherTests {
     @Test func cancelDropsPendingTyping() {
         let harness = Harness()
         harness.focus.field = campoSearch
-        harness.launcher.launch(spotlightSelection)
+        harness.launcher.launch(spotlightSelection, sourceElement: nil)
         harness.launcher.cancelPendingTyping()
         #expect(!harness.timer.hasPending)
         harness.timer.fire()
@@ -181,10 +187,30 @@ struct MacSearchLauncherTests {
     @Test func newLaunchReplacesPendingTyping() {
         let harness = Harness()
         harness.focus.field = campoSearch
-        harness.launcher.launch(spotlightSelection)
-        harness.launcher.launch(webSelection(query: "y"))
+        harness.launcher.launch(spotlightSelection, sourceElement: nil)
+        harness.launcher.launch(webSelection(query: "y"), sourceElement: nil)
         #expect(harness.timer.cancels >= 1)
         harness.timer.fire()
         #expect(harness.typer.typed.isEmpty)
+    }
+
+    @Test func doesNotTypeIntoTheElementTheSelectionCameFrom() {
+        let harness = Harness()
+        let source = AXUIElementCreateApplication(4001)
+        harness.focus.field = campoSearch
+        harness.focus.element = source
+        harness.launcher.launch(spotlightSelection, sourceElement: source)
+        harness.timer.fire()
+        #expect(harness.typer.typed.isEmpty)
+        #expect(harness.beeps == 1)
+    }
+
+    @Test func typesIntoAnotherFocusedElementThanTheSource() {
+        let harness = Harness()
+        harness.focus.field = campoSearch
+        harness.focus.element = AXUIElementCreateApplication(4002)
+        harness.launcher.launch(spotlightSelection, sourceElement: AXUIElementCreateApplication(4001))
+        harness.timer.fire()
+        #expect(harness.typer.typed == ["hallo"])
     }
 }

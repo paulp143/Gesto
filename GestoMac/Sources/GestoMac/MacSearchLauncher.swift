@@ -4,7 +4,8 @@ import GestoCore
 /// Starts what the user picked in the search menu (issue #229). Faked in tests.
 @MainActor
 protocol SearchLaunching: AnyObject {
-    func launch(_ selection: SearchMenuSelection)
+    /// `sourceElement` is the focused element the selection was read from. Typing never goes into it.
+    func launch(_ selection: SearchMenuSelection, sourceElement: AXUIElement?)
     /// Drops typing that is still waiting for Spotlight or Finder to be ready.
     func cancelPendingTyping()
 }
@@ -42,7 +43,7 @@ final class MacSearchLauncher: SearchLaunching {
         self.onFailure = onFailure
     }
 
-    func launch(_ selection: SearchMenuSelection) {
+    func launch(_ selection: SearchMenuSelection, sourceElement: AXUIElement?) {
         // A new launch replaces typing that a previous Spotlight or Finder launch still waits for.
         timer.cancel()
         switch selection.entry.target {
@@ -57,10 +58,10 @@ final class MacSearchLauncher: SearchLaunching {
                 return
             }
             postShortcut(shortcut)
-            scheduleTyping(selection.query.text, into: .spotlight, after: Self.spotlightTypingDelay)
+            scheduleTyping(selection.query.text, into: .spotlight, source: sourceElement, after: Self.spotlightTypingDelay)
         case .finder:
             postShortcut(ActionShortcut.finderSearchWindow)
-            scheduleTyping(selection.query.text, into: .finderSearch, after: Self.finderTypingDelay)
+            scheduleTyping(selection.query.text, into: .finderSearch, source: sourceElement, after: Self.finderTypingDelay)
         }
     }
 
@@ -68,15 +69,25 @@ final class MacSearchLauncher: SearchLaunching {
         timer.cancel()
     }
 
-    private func scheduleTyping(_ text: String, into rule: TypingTargetRule, after delay: Duration) {
+    private func scheduleTyping(
+        _ text: String,
+        into rule: TypingTargetRule,
+        source: AXUIElement?,
+        after delay: Duration
+    ) {
         timer.schedule(after: delay) { [weak self] in
-            self?.typeIfFocused(text, into: rule)
+            self?.typeIfFocused(text, into: rule, source: source)
         }
     }
 
-    /// Types only if the focused field is a search field of the target app at this moment.
-    private func typeIfFocused(_ text: String, into rule: TypingTargetRule) {
+    /// Types only if the focused field is a search field of the target app at this moment, and it is not
+    /// the element the selection was read from (issue #229): a typed query must never replace the selection.
+    private func typeIfFocused(_ text: String, into rule: TypingTargetRule, source: AXUIElement?) {
         guard let field = focusedField.focusedField(), rule.accepts(field) else {
+            onFailure()
+            return
+        }
+        if let source, let focused = focusedField.focusedElement(), CFEqual(source, focused) {
             onFailure()
             return
         }

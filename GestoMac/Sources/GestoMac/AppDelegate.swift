@@ -125,10 +125,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var searchMenuPanel = SearchMenuPanelController(
         surface: AppKitSearchMenuPanelSurface(material: { [weak self] in self?.overlayMaterial ?? .visualEffect })
     )
+    /// Reads the focused field of the frontmost app for the search menu (issue #229).
+    private lazy var focusInspector = MacFocusedFieldInspector()
     /// Carries out the search menu entries: web searches in the default browser, Spotlight and Finder (issue #229).
     private lazy var searchLauncher = MacSearchLauncher(
         typer: CGEventTextTyper(),
-        focusedField: MacFocusedFieldInspector(),
+        focusedField: focusInspector,
         timer: TaskOneShotTimer()
     )
     /// Connects the search menu gesture to the selection, the panel and the launcher (issue #229).
@@ -142,7 +144,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         open: { [weak self] content, origin, gesture in
             self?.eventTap?.openSearchMenu(content, at: origin, gesture: gesture)
         },
-        launcher: searchLauncher
+        launcher: searchLauncher,
+        sourceElement: { [weak self] in self?.focusInspector.focusedElement() }
     )
     /// Window of the help bar (issue #28); its position comes from the settings (issue #177).
     private lazy var helpBarSurface = AppKitHelpBarSurface(

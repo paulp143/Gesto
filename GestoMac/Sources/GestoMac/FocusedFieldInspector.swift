@@ -51,12 +51,22 @@ struct TypingTargetRule: Sendable, Equatable {
 protocol FocusedFieldInspecting: AnyObject {
     /// The focused element of the frontmost app, or `nil` if it cannot be read.
     func focusedField() -> FocusedField?
+    /// The focused element itself, for identity checks only (`CFEqual`). Never read for its value.
+    func focusedElement() -> AXUIElement?
 }
 
 /// Reads the focused element through Accessibility, with the messaging timeout of the browser reader.
 @MainActor
 final class MacFocusedFieldInspector: FocusedFieldInspecting {
     init() {}
+
+    func focusedElement() -> AXUIElement? {
+        let system = AXUIElementCreateSystemWide()
+        AXUIElementSetMessagingTimeout(system, MacBrowserAccessibility.messagingTimeout)
+        guard let application = copyElement(kAXFocusedApplicationAttribute as String, of: system) else { return nil }
+        AXUIElementSetMessagingTimeout(application, MacBrowserAccessibility.messagingTimeout)
+        return copyElement(kAXFocusedUIElementAttribute as String, of: application)
+    }
 
     func focusedField() -> FocusedField? {
         let system = AXUIElementCreateSystemWide()
