@@ -36,9 +36,12 @@ Unit-Tests erreichen den Event-Tap, die Bedienungshilfen-Berechtigung und echte 
 13. In Safari mit Verlauf ← und → zeichnen. — **Erwartet:** zurück und vor.
 14. In Safari ←→ und danach →← zeichnen. — **Erwartet:** Der Tab schließt sich (⌘W) und öffnet sich wieder (⇧⌘T).
 15. In TextEdit mit getipptem Text ↑← und ↑→ zeichnen. — **Erwartet:** rückgängig (⌘Z) und wiederholen (⌘⇧Z).
-16. In TextEdit ↓→ zeichnen. — **Erwartet:** TextEdit wird ausgeblendet (⌘H).
+16. In TextEdit einen Satz markieren und ↓→ zeichnen, dann „Google“ wählen. — **Erwartet:** Das Such-Menü erscheint am Mauszeiger. Nach dem Klick öffnet sich der Browser mit der Google-Suche nach dem Satz.
 17. In Safari ↑↓ zeichnen. — **Erwartet:** Die Einstellungen von Safari öffnen sich (⌘,).
 18. Auf die deutsche Tastaturbelegung umschalten und Schritt 13 in Safari und im Finder wiederholen. — **Erwartet:** Zurück und Vor funktionieren auch hier.
+- Zusatz zu Schritt 16: In TextEdit einen Satz markieren, ↓→ zeichnen und „Spotlight“ wählen. — **Erwartet:** Spotlight öffnet sich und zeigt den Satz im Suchfeld. TextEdit bleibt unverändert.
+- Zusatz zu Schritt 16: Im Finder einen Dateinamen im Umbenennen-Modus markieren, ↓→ zeichnen und „Finder“ wählen. — **Erwartet:** Das Finder-Suchfenster zeigt den Text. Der Dateiname bleibt unverändert.
+- Zusatz zu Schritt 16: Unter „Gesten“ ⌘H (App ausblenden) einer anderen Geste zuweisen und ausprobieren. — **Erwartet:** Die Zuweisung wirkt.
 
 ## 6. Beenden mit Bestätigung (Kern) (1 min)
 

@@ -12,7 +12,7 @@ expected="L back Back
 R forward Forward
 UL undo Undo
 UR redo Redo
-DR hideApp Hide app
+DR searchMenu Search menu
 UD openSettings settings
 D openAppMenu app menu
 UDUL quitApp Quit"
