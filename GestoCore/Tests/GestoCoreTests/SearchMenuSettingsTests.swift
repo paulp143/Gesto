@@ -83,7 +83,7 @@ struct SearchMenuSettingsTests {
         var settings = GestoSettings()
         let change1 = settings.addSearchWebEntry(name: "Bing", urlTemplate: "https://www.bing.com/search?q=%s", id: "bing")
         #expect(change1 == .done)
-        #expect(settings.searchMenuEntries.map(\.id) == ["google", "duckduckgo", "wikipedia", "youtube", "idealo", "bing", "spotlight", "finder"])
+        #expect(settings.searchMenuEntries.map(\.id) == ["google", "duckduckgo", "wikipedia", "youtube", "idealo", "brave", "bing", "spotlight", "finder"])
         #expect(settings.searchMenuEntries.first { $0.id == "bing" }?.isEnabled == true)
     }
 
@@ -99,8 +99,8 @@ struct SearchMenuSettingsTests {
 
     @Test func addRefusesFullList() {
         var settings = GestoSettings()
-        // Defaults hold 7 entries; 9 web entries fill the list to 16.
-        for index in 0..<9 {
+        // Defaults hold 8 entries; 8 web entries fill the list to 16.
+        for index in 0..<8 {
             _ = settings.addSearchWebEntry(name: "W\(index)", urlTemplate: "https://w\(index).example/?q=%s", id: "w\(index)")
         }
         #expect(settings.searchMenuEntries.count == SearchMenuEntry.maximumCount)
@@ -168,14 +168,14 @@ struct SearchMenuSettingsTests {
     // MARK: Moving
 
     @Test func moveByIndexSetFollowsOnMoveGaps() {
-        // Default order: google, duckduckgo, wikipedia, youtube, idealo, spotlight, finder.
+        // Default order: google, duckduckgo, wikipedia, youtube, idealo, brave, spotlight, finder.
         // The gap is the position before which the moved entries land (SwiftUI onMove semantics).
         let cases: [(IndexSet, Int, [String])] = [
-            ([0], 2, ["duckduckgo", "google", "wikipedia", "youtube", "idealo", "spotlight", "finder"]),
-            ([0], 4, ["duckduckgo", "wikipedia", "youtube", "google", "idealo", "spotlight", "finder"]),
-            ([3], 0, ["youtube", "google", "duckduckgo", "wikipedia", "idealo", "spotlight", "finder"]),
-            ([0, 1], 3, ["wikipedia", "google", "duckduckgo", "youtube", "idealo", "spotlight", "finder"]),
-            ([1, 2], 0, ["duckduckgo", "wikipedia", "google", "youtube", "idealo", "spotlight", "finder"]),
+            ([0], 2, ["duckduckgo", "google", "wikipedia", "youtube", "idealo", "brave", "spotlight", "finder"]),
+            ([0], 4, ["duckduckgo", "wikipedia", "youtube", "google", "idealo", "brave", "spotlight", "finder"]),
+            ([3], 0, ["youtube", "google", "duckduckgo", "wikipedia", "idealo", "brave", "spotlight", "finder"]),
+            ([0, 1], 3, ["wikipedia", "google", "duckduckgo", "youtube", "idealo", "brave", "spotlight", "finder"]),
+            ([1, 2], 0, ["duckduckgo", "wikipedia", "google", "youtube", "idealo", "brave", "spotlight", "finder"]),
         ]
         for (offsets, gap, expected) in cases {
             var settings = GestoSettings()

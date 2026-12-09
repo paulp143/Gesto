@@ -154,7 +154,7 @@ Lokaler Jahresrückblick auf die Gestennutzung, nur macOS, englische Oberfläche
 ## Such-Menü (Issue #229)
 
 - **Auslöser (entschieden):** Text markieren, dann ↓→ zeichnen. Ohne Markierung passiert nichts. Die Einträge erscheinen als normales macOS-Menü am Mauszeiger (mit Liquid Glass unter macOS 26); Auswahl und Schließen übernimmt macOS.
-- **Einträge:** Google, DuckDuckGo, Wikipedia (deutsche Seite), YouTube, Idealo (Preisvergleich), Spotlight, Finder. Eigene Suchmaschinen haben Name und Adresse mit `%s` als Platzhalter; insgesamt höchstens 16 Einträge. Spotlight und Finder lassen sich nur ein- und ausschalten und verschieben.
+- **Einträge:** Google, DuckDuckGo, Wikipedia (deutsche Seite), YouTube, Idealo (Preisvergleich), Brave Search, Spotlight, Finder. Eigene Suchmaschinen haben Name und Adresse mit `%s` als Platzhalter; insgesamt höchstens 16 Einträge. Spotlight und Finder lassen sich nur ein- und ausschalten und verschieben.
 - **Markierung und Eintippen:** Die Markierung kommt nur über die Bedienungshilfen, nie über die Zwischenablage. Spotlight und Finder bekommen den Text als Tastenanschläge, aber nur in ein fokussiertes Suchfeld. Liegt der Fokus anderswo, passiert nichts außer einem Piepton.
 - **⌘H:** App ausblenden hat keine Standardgeste mehr und bleibt unter „Gesten“ belegbar. Wer ↓→ für ⌘H genutzt hat, bekommt das Such-Menü.
 - **Wrapped:** Das Öffnen des Such-Menüs zählt wie der App-Ring. Gezählt werden nie die gewählte Suche oder der Text.

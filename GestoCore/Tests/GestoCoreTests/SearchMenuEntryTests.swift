@@ -92,13 +92,13 @@ struct SearchMenuEntryTests {
     // MARK: Entries
 
     @Test func defaultsOrderAndIDs() {
-        #expect(SearchMenuEntry.defaults.map(\.id) == ["google", "duckduckgo", "wikipedia", "youtube", "idealo", "spotlight", "finder"])
-        #expect(SearchMenuEntry.defaults.map(\.title) == ["Google", "DuckDuckGo", "Wikipedia", "YouTube", "Idealo", "Spotlight", "Finder"])
+        #expect(SearchMenuEntry.defaults.map(\.id) == ["google", "duckduckgo", "wikipedia", "youtube", "idealo", "brave", "spotlight", "finder"])
+        #expect(SearchMenuEntry.defaults.map(\.title) == ["Google", "DuckDuckGo", "Wikipedia", "YouTube", "Idealo", "Brave Search", "Spotlight", "Finder"])
     }
 
     @Test func defaultsAreEnabledAndFixedKindsAreMarked() {
         #expect(SearchMenuEntry.defaults.allSatisfy { $0.isEnabled })
-        #expect(SearchMenuEntry.defaults.map(\.isFixed) == [false, false, false, false, false, true, true])
+        #expect(SearchMenuEntry.defaults.map(\.isFixed) == [false, false, false, false, false, false, true, true])
     }
 
     @Test func defaultWikipediaUsesGermanSite() {

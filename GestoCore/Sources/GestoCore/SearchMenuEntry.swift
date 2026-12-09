@@ -117,13 +117,14 @@ public struct SearchMenuEntry: Sendable, Hashable, Identifiable {
         }
     }
 
-    /// Default list: Google, DuckDuckGo, Wikipedia (German), YouTube, Idealo (price comparison), Spotlight, Finder. All enabled.
+    /// Default list: Google, DuckDuckGo, Wikipedia (German), YouTube, Idealo (price comparison), Brave Search, Spotlight, Finder. All enabled.
     public static let defaults: [SearchMenuEntry] = [
         webDefault(id: "google", name: "Google", template: "https://www.google.com/search?q=%s"),
         webDefault(id: "duckduckgo", name: "DuckDuckGo", template: "https://duckduckgo.com/?q=%s"),
         webDefault(id: "wikipedia", name: "Wikipedia", template: "https://de.wikipedia.org/w/index.php?search=%s"),
         webDefault(id: "youtube", name: "YouTube", template: "https://www.youtube.com/results?search_query=%s"),
         webDefault(id: "idealo", name: "Idealo", template: "https://www.idealo.de/preisvergleich/MainSearchProductCategory.html?q=%s"),
+        webDefault(id: "brave", name: "Brave Search", template: "https://search.brave.com/search?q=%s"),
         SearchMenuEntry(id: "spotlight", target: .spotlight),
         SearchMenuEntry(id: "finder", target: .finder),
     ].compactMap { $0 }
