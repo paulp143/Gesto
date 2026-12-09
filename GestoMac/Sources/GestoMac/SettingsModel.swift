@@ -1,3 +1,4 @@
+import Foundation
 import GestoCore
 import Observation
 
@@ -92,6 +93,42 @@ final class SettingsModel {
     var directionTolerance: Int {
         get { settings.directionTolerance }
         set { store.update { $0.setDirectionTolerance(newValue) } }
+    }
+
+    /// Entries of the search menu in list order (issue #229). Reads the mirror, so SwiftUI tracks it.
+    var searchMenuEntries: [SearchMenuEntry] { settings.searchMenuEntries }
+
+    func setSearchMenuEntry(id: String, enabled: Bool) {
+        store.update { $0.setSearchMenuEntry(id: id, enabled: enabled) }
+    }
+
+    func moveSearchMenuEntries(fromOffsets: IndexSet, toOffset: Int) {
+        store.update { $0.moveSearchMenuEntries(fromOffsets: fromOffsets, toOffset: toOffset) }
+    }
+
+    func moveSearchMenuEntry(id: String, by offset: Int) {
+        store.update { $0.moveSearchMenuEntry(id: id, by: offset) }
+    }
+
+    @discardableResult
+    func addSearchWebEntry(name: String, urlTemplate: String, id: String) -> SearchEntryChange {
+        var result = SearchEntryChange.notFound
+        store.update { result = $0.addSearchWebEntry(name: name, urlTemplate: urlTemplate, id: id) }
+        return result
+    }
+
+    @discardableResult
+    func updateSearchWebEntry(id: String, name: String, urlTemplate: String) -> SearchEntryChange {
+        var result = SearchEntryChange.notFound
+        store.update { result = $0.updateSearchWebEntry(id: id, name: name, urlTemplate: urlTemplate) }
+        return result
+    }
+
+    @discardableResult
+    func removeSearchMenuEntry(id: String) -> Bool {
+        var removed = false
+        store.update { removed = $0.removeSearchMenuEntry(id: id) }
+        return removed
     }
 
     /// `true` if the setting differs from its default (issue #95). Reads the observed mirror.
