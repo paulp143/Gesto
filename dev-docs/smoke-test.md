@@ -5,92 +5,109 @@ Unit-Tests erreichen den Event-Tap, die Bedienungshilfen-Berechtigung und echte 
 - **Standardlauf:** Abschnitte 1–11, höchstens 20 Minuten auf der aktuellen macOS-Version. Auf der niedrigsten unterstützten Version (macOS 14) nur die Abschnitte mit „(Kern)“, höchstens 11 Minuten.
 - **Erweiterte Prüfung:** Pflicht vor jedem öffentlichen Release und bei Änderungen an Onboarding, Berechtigung, Anmeldestart oder Einstellungen. Etwa 15 Minuten.
 - **Ergebnis:** Abhaken im Release-Issue (Vorlage „Release“), **ohne Geräte-, Benutzer- oder Hostnamen**. Jede Abweichung wird ein eigenes Issue, Blocker werden vor dem Veröffentlichen behoben.
+- **Wer macht was:** Jeder nummerierte Schritt trägt eine Markierung. **[Agent]** führt der Agent aus (Shell, Dateien, Prozesse, Prüfsummen). **[Nutzer]** macht der Nutzer (Gesten, Klicks, Systemeinstellungen, Gatekeeper, zweites Benutzerkonto, Linux-Rechner). **[sudo]** ist ein Befehl mit `sudo`: nur der Nutzer führt ihn aus, der Agent nennt ihn nur.
 - **Vorbereitung:** Safari, TextEdit und Finder sind vorhanden, VS Code und Brave möglichst auch. Gesten werden mit gedrückter rechter Maustaste gezeichnet.
 
 ## 1. Installation des Entwurfs (Kern) (2 min)
 
-1. Die `.dmg` des Release-Entwurfs auf der Release-Seite im Browser laden. — **Erwartet:** `xattr -p com.apple.quarantine ~/Downloads/Gesto-X.Y.Z.dmg` gibt einen Wert aus. Nur ein Browser-Download setzt das Flag, `curl` nicht.
-2. Im Download-Ordner `shasum -a 256 -c Gesto-X.Y.Z.dmg.sha256` ausführen. — **Erwartet:** `Gesto-X.Y.Z.dmg: OK`.
-3. Eine laufende Gesto beenden, Gesto nach Programme ziehen (vorhandene ersetzen), starten und bei Nachfrage unter Datenschutz & Sicherheit „Trotzdem öffnen“ wählen. — **Erwartet:** Das Statussymbol erscheint, das Statusmenü zeigt die Version X.Y.Z.
+1. [Nutzer] Die `.dmg` des Release-Entwurfs auf der Release-Seite im Browser laden. — **Erwartet:** `xattr -p com.apple.quarantine ~/Downloads/Gesto-X.Y.Z.dmg` gibt einen Wert aus. Nur ein Browser-Download setzt das Flag, `curl` nicht. Die Datei lädt der Nutzer im Browser; danach prüft der Agent die Prüfsumme im Download-Ordner.
+2. [Agent] Im Download-Ordner `shasum -a 256 -c Gesto-X.Y.Z.dmg.sha256` ausführen. — **Erwartet:** `Gesto-X.Y.Z.dmg: OK`.
+3. [Nutzer] Eine laufende Gesto beenden, Gesto nach Programme ziehen (vorhandene ersetzen), starten und bei Nachfrage unter Datenschutz & Sicherheit „Trotzdem öffnen“ wählen. — **Erwartet:** Das Statussymbol erscheint, das Statusmenü zeigt die Version X.Y.Z.
 
 ## 2. Berechtigung und Tutorial (Kern) (2 min)
 
-4. Das Statusmenü öffnen. — **Erwartet:** „Gesten aktiv“. Steht dort „Berechtigung fehlt“, über „Bedienungshilfen öffnen …“ erteilen; danach zeigt es ohne Neustart „Gesten aktiv“.
-5. Einstellungen → Allgemein → „Tutorial erneut starten“ → „Starten“ und die Grundgesten ausführen. — **Erwartet:** Das Tutorial erkennt die Gesten und löst dabei keine Aktionen aus, auch nicht außerhalb des Fensters.
-6. Das Tutorial-Fenster schließen und in Safari ← zeichnen. — **Erwartet:** Das Tutorial endet, Safari geht zurück.
+4. [Nutzer] Das Statusmenü öffnen. — **Erwartet:** „Gesten aktiv“. Steht dort „Berechtigung fehlt“, über „Bedienungshilfen öffnen …“ erteilen; danach zeigt es ohne Neustart „Gesten aktiv“.
+5. [Nutzer] Einstellungen → Allgemein → „Tutorial erneut starten“ → „Starten“ und die Grundgesten ausführen. — **Erwartet:** Das Tutorial erkennt die Gesten und löst dabei keine Aktionen aus, auch nicht außerhalb des Fensters.
+6. [Nutzer] Das Tutorial-Fenster schließen und in Safari ← zeichnen. — **Erwartet:** Das Tutorial endet, Safari geht zurück.
 
 ## 3. Bedienungshilfen entziehen und wieder erteilen (Kern) (1 min)
 
-7. Bei laufendem Gesto die Berechtigung in den Systemeinstellungen ausschalten. — **Erwartet:** Das Statusmenü zeigt „Berechtigung fehlt“ und „Bedienungshilfen öffnen …“. Ein Rechtsklick öffnet das normale Kontextmenü, Gesten lösen nichts aus.
-8. Die Berechtigung wieder einschalten. — **Erwartet:** Ohne Neustart zeigt das Statusmenü „Gesten aktiv“, und ← in Safari geht zurück.
+7. [Nutzer] Bei laufendem Gesto die Berechtigung in den Systemeinstellungen ausschalten. — **Erwartet:** Das Statusmenü zeigt „Berechtigung fehlt“ und „Bedienungshilfen öffnen …“. Ein Rechtsklick öffnet das normale Kontextmenü, Gesten lösen nichts aus.
+8. [Nutzer] Die Berechtigung wieder einschalten. — **Erwartet:** Ohne Neustart zeigt das Statusmenü „Gesten aktiv“, und ← in Safari geht zurück.
 
 ## 4. Gestenmodus und Rückmeldung (Kern) (2 min)
 
-9. In Safari mit gedrückter rechter Taste nach links ziehen. — **Erwartet:** Eine Spur folgt der Maus, unten erscheint die Anzeige mit dem Pfeil und Hinweiszeilen, danach geht Safari zurück.
-10. Einen einfachen Rechtsklick ohne Ziehen machen. — **Erwartet:** Das Kontextmenü öffnet sich beim Loslassen, keine Spur und keine Anzeige.
-11. Auf dem Trackpad mit zwei Fingern klicken und ziehen. — **Erwartet:** Gleiches Verhalten wie mit der Maus.
-12. Im Statusmenü „Gesten erkennen“ ausschalten, eine Geste zeichnen und wieder einschalten. — **Erwartet:** Ausgeschaltet zeigt der Status „Gesten pausiert“, und der Rechtsklick verhält sich wie ohne Gesto. Eingeschaltet funktionieren Gesten wieder.
+9. [Nutzer] In Safari mit gedrückter rechter Taste nach links ziehen. — **Erwartet:** Eine Spur folgt der Maus, unten erscheint die Anzeige mit dem Pfeil und Hinweiszeilen, danach geht Safari zurück.
+10. [Nutzer] Einen einfachen Rechtsklick ohne Ziehen machen. — **Erwartet:** Das Kontextmenü öffnet sich beim Loslassen, keine Spur und keine Anzeige.
+11. [Nutzer] Auf dem Trackpad mit zwei Fingern klicken und ziehen. — **Erwartet:** Gleiches Verhalten wie mit der Maus.
+12. [Nutzer] Im Statusmenü „Gesten erkennen“ ausschalten, eine Geste zeichnen und wieder einschalten. — **Erwartet:** Ausgeschaltet zeigt der Status „Gesten pausiert“, und der Rechtsklick verhält sich wie ohne Gesto. Eingeschaltet funktionieren Gesten wieder.
 
 ## 5. Globale Kernaktionen (Kern) (3 min)
 
-13. In Safari mit Verlauf ← und → zeichnen. — **Erwartet:** zurück und vor.
-14. In Safari ←→ und danach →← zeichnen. — **Erwartet:** Der Tab schließt sich (⌘W) und öffnet sich wieder (⇧⌘T).
-15. In TextEdit mit getipptem Text ↑← und ↑→ zeichnen. — **Erwartet:** rückgängig (⌘Z) und wiederholen (⌘⇧Z).
-16. In TextEdit einen Satz markieren und ↓→ zeichnen, dann „Google“ wählen. — **Erwartet:** Das Such-Menü erscheint am Mauszeiger. Nach dem Klick öffnet sich der Browser mit der Google-Suche nach dem Satz.
-17. In Safari ↑↓ zeichnen. — **Erwartet:** Die Einstellungen von Safari öffnen sich (⌘,).
-18. Auf die deutsche Tastaturbelegung umschalten und Schritt 13 in Safari und im Finder wiederholen. — **Erwartet:** Zurück und Vor funktionieren auch hier.
+13. [Nutzer] In Safari mit Verlauf ← und → zeichnen. — **Erwartet:** zurück und vor.
+14. [Nutzer] In Safari ←→ und danach →← zeichnen. — **Erwartet:** Der Tab schließt sich (⌘W) und öffnet sich wieder (⇧⌘T).
+15. [Nutzer] In TextEdit mit getipptem Text ↑← und ↑→ zeichnen. — **Erwartet:** rückgängig (⌘Z) und wiederholen (⌘⇧Z).
+16. [Nutzer] In TextEdit einen Satz markieren und ↓→ zeichnen, dann „Google“ wählen. — **Erwartet:** Das Such-Menü erscheint am Mauszeiger. Nach dem Klick öffnet sich der Browser mit der Google-Suche nach dem Satz.
+17. [Nutzer] In Safari ↑↓ zeichnen. — **Erwartet:** Die Einstellungen von Safari öffnen sich (⌘,).
+18. [Nutzer] Auf die deutsche Tastaturbelegung umschalten und Schritt 13 in Safari und im Finder wiederholen. — **Erwartet:** Zurück und Vor funktionieren auch hier.
 - Zusatz zu Schritt 16: In TextEdit einen Satz markieren, ↓→ zeichnen und „Spotlight“ wählen. — **Erwartet:** Spotlight öffnet sich und zeigt den Satz im Suchfeld. TextEdit bleibt unverändert.
 - Zusatz zu Schritt 16: Im Finder einen Dateinamen im Umbenennen-Modus markieren, ↓→ zeichnen und „Finder“ wählen. — **Erwartet:** Das Finder-Suchfenster zeigt den Text. Der Dateiname bleibt unverändert.
 - Zusatz zu Schritt 16: Unter „Gesten“ ⌘H (App ausblenden) einer anderen Geste zuweisen und ausprobieren. — **Erwartet:** Die Zuweisung wirkt.
 
 ## 6. Beenden mit Bestätigung (Kern) (1 min)
 
-19. In TextEdit ↑↓↑← zeichnen. — **Erwartet:** Die Anzeige bittet um Bestätigung mit ↑↓↑→, TextEdit läuft weiter.
-20. ↑↓↑→ zeichnen. — **Erwartet:** TextEdit wird beendet.
-21. TextEdit neu starten, ↑↓↑← und danach ← zeichnen. — **Erwartet:** Die Bestätigung ist abgebrochen, TextEdit läuft weiter, und ← löst nichts aus.
+19. [Nutzer] In TextEdit ↑↓↑← zeichnen. — **Erwartet:** Die Anzeige bittet um Bestätigung mit ↑↓↑→, TextEdit läuft weiter.
+20. [Nutzer] ↑↓↑→ zeichnen. — **Erwartet:** TextEdit wird beendet.
+21. [Nutzer] TextEdit neu starten, ↑↓↑← und danach ← zeichnen. — **Erwartet:** Die Bestätigung ist abgebrochen, TextEdit läuft weiter, und ← löst nichts aus.
 
 ## 7. App-Menü und Hilfeleiste (1 min)
 
-22. ↓ zeichnen und mit der Maus über die Felder fahren. — **Erwartet:** Der App-Ring erscheint, das Feld unter dem Zeiger wird vergrößert, ein Klick startet die App, Esc schließt den Ring.
-23. Zum Finder wechseln. — **Erwartet:** Die Hilfeleiste erscheint mit den Gesten des Finder-Profils, ein Klick schließt sie.
+22. [Nutzer] ↓ zeichnen und mit der Maus über die Felder fahren. — **Erwartet:** Der App-Ring erscheint, das Feld unter dem Zeiger wird vergrößert, ein Klick startet die App, Esc schließt den Ring.
+23. [Nutzer] Zum Finder wechseln. — **Erwartet:** Die Hilfeleiste erscheint mit den Gesten des Finder-Profils, ein Klick schließt sie.
 
 ## 8. App-Profile (1 min)
 
-24. Im Finder eine Datei auswählen und ↓↑ zeichnen. — **Erwartet:** Das Info-Fenster öffnet sich (⌘I aus dem Finder-Profil).
-25. In VS Code ↓↑ zeichnen, danach in Safari. — **Erwartet:** VS Code lädt das Fenster neu (VS-Code-Profil). In Safari startet die globale Aktion „Bildschirmfoto“; mit Esc abbrechen.
-26. In Einstellungen → Apps das Finder-Profil ausschalten, ↓↑ im Finder zeichnen und das Profil wieder einschalten. — **Erwartet:** Ausgeschaltet startet „Bildschirmfoto“ statt des Info-Fensters; eingeschaltet öffnet ↓↑ wieder das Info-Fenster.
+24. [Nutzer] Im Finder eine Datei auswählen und ↓↑ zeichnen. — **Erwartet:** Das Info-Fenster öffnet sich (⌘I aus dem Finder-Profil).
+25. [Nutzer] In VS Code ↓↑ zeichnen, danach in Safari. — **Erwartet:** VS Code lädt das Fenster neu (VS-Code-Profil). In Safari startet die globale Aktion „Bildschirmfoto“; mit Esc abbrechen.
+26. [Nutzer] In Einstellungen → Apps das Finder-Profil ausschalten, ↓↑ im Finder zeichnen und das Profil wieder einschalten. — **Erwartet:** Ausgeschaltet startet „Bildschirmfoto“ statt des Info-Fensters; eingeschaltet öffnet ↓↑ wieder das Info-Fenster.
 
 ## 9. Gesperrte Apps und Websites (3 min)
 
-27. In Einstellungen → Gesperrt TextEdit als App sperren und in TextEdit rechts ziehen. — **Erwartet:** TextEdit erhält den Rechtsklick, Gesto zeichnet keine Spur, und die Hilfeleiste erscheint beim Wechsel zu TextEdit nicht.
-28. In Safari eine Website öffnen und im Statusmenü „Gesten auf dieser Seite deaktivieren“ wählen. — **Erwartet:** Die Anzeige bestätigt es. Auf dieser Seite lösen Gesten nichts aus, auf einer anderen Website schon. Die Domain steht unter Gesperrt.
-29. In Einstellungen → Gesperrt über + → „Website eingeben …“ `example.com` sperren und die Seite in Brave öffnen. — **Erwartet:** Auf example.com lösen Gesten in Brave nichts aus, auf einer anderen Website schon. Ohne Brave: mit „nicht geprüft“ vermerken.
-30. Alle drei Sperren mit − entfernen. — **Erwartet:** Gesten funktionieren in TextEdit und auf beiden Websites wieder.
+27. [Nutzer] In Einstellungen → Gesperrt TextEdit als App sperren und in TextEdit rechts ziehen. — **Erwartet:** TextEdit erhält den Rechtsklick, Gesto zeichnet keine Spur, und die Hilfeleiste erscheint beim Wechsel zu TextEdit nicht.
+28. [Nutzer] In Safari eine Website öffnen und im Statusmenü „Gesten auf dieser Seite deaktivieren“ wählen. — **Erwartet:** Die Anzeige bestätigt es. Auf dieser Seite lösen Gesten nichts aus, auf einer anderen Website schon. Die Domain steht unter Gesperrt.
+29. [Nutzer] In Einstellungen → Gesperrt über + → „Website eingeben …“ `example.com` sperren und die Seite in Brave öffnen. — **Erwartet:** Auf example.com lösen Gesten in Brave nichts aus, auf einer anderen Website schon. Ohne Brave: mit „nicht geprüft“ vermerken.
+30. [Nutzer] Alle drei Sperren mit − entfernen. — **Erwartet:** Gesten funktionieren in TextEdit und auf beiden Websites wieder.
 
 ## 10. Statusmenü und Update-Prüfung (2 min)
 
-31. Das Statusmenü öffnen. — **Erwartet:** Version, Status „Gesten aktiv“, „Gesten erkennen“, „Gesten auf dieser Seite deaktivieren“, „Einstellungen …“ und „Beenden“ sind sichtbar.
-32. Mit ausgeschalteter Update-Prüfung `lsof -i -a -p "$(pgrep -x Gesto)"` ausführen. — **Erwartet:** keine Ausgabe, also keine Netzwerkverbindung.
-33. In Einstellungen → Allgemein „Nach Updates suchen“ einschalten und die Prüfung auslösen, danach wieder ausschalten. — **Erwartet:** Ein Ergebnis erscheint: „aktuell“, „Update verfügbar“ oder vor dem ersten veröffentlichten Release „Noch keine veröffentlichte Version gefunden.“
+31. [Nutzer] Das Statusmenü öffnen. — **Erwartet:** Version, Status „Gesten aktiv“, „Gesten erkennen“, „Gesten auf dieser Seite deaktivieren“, „Einstellungen …“ und „Beenden“ sind sichtbar.
+32. [Agent] Mit ausgeschalteter Update-Prüfung `lsof -i -a -p "$(pgrep -x Gesto)"` ausführen. — **Erwartet:** keine Ausgabe, also keine Netzwerkverbindung.
+33. [Nutzer] In Einstellungen → Allgemein „Nach Updates suchen“ einschalten und die Prüfung auslösen, danach wieder ausschalten. — **Erwartet:** Ein Ergebnis erscheint: „aktuell“, „Update verfügbar“ oder vor dem ersten veröffentlichten Release „Noch keine veröffentlichte Version gefunden.“
 
 ## 11. Einstellungen und Speicher (2 min)
 
-34. Seitenleiste, Gesten-Karten, Auswahl-Popover und den Apps-Tab durchklicken, das Fenster schließen und wieder öffnen. — **Erwartet:** Alles reagiert, die Fensterposition bleibt erhalten.
-35. Ein eigenes Tastenkürzel aufnehmen und eine Geste neu aufnehmen, dabei einmal mit Esc abbrechen und einmal den Tab wechseln. — **Erwartet:** Die Aufnahme bricht sauber ab, nichts wird halb gespeichert.
-36. Den Speicher mit geöffnetem und geschlossenem Einstellungsfenster messen: `ps -o rss= -p "$(pgrep -x Gesto)"` und `footprint Gesto`. — **Erwartet:** Die Werte sind im Release-Issue notiert und im Verhältnis zu früheren Läufen unauffällig.
+34. [Nutzer] Seitenleiste, Gesten-Karten, Auswahl-Popover und den Apps-Tab durchklicken, das Fenster schließen und wieder öffnen. — **Erwartet:** Alles reagiert, die Fensterposition bleibt erhalten.
+35. [Nutzer] Ein eigenes Tastenkürzel aufnehmen und eine Geste neu aufnehmen, dabei einmal mit Esc abbrechen und einmal den Tab wechseln. — **Erwartet:** Die Aufnahme bricht sauber ab, nichts wird halb gespeichert.
+36. [Agent] Den Speicher mit geöffnetem und geschlossenem Einstellungsfenster messen: `ps -o rss= -p "$(pgrep -x Gesto)"` und `footprint Gesto`. — **Erwartet:** Die Werte sind im Release-Issue notiert und im Verhältnis zu früheren Läufen unauffällig.
 
 ## Erweiterte Prüfung
 
 Pflicht vor jedem öffentlichen Release und bei Änderungen an Onboarding, Berechtigung, Anmeldestart oder Einstellungen. Etwa 15 Minuten.
 
-37. In einem neuen Benutzerkonto ohne Vorkonfiguration die Schritte 1–3 ausführen. — **Erwartet:** wie dort; „Trotzdem öffnen“ ist nötig und reicht.
-38. Im neuen Konto die Abfrage der Bedienungshilfen bestätigen und Gesto erlauben. — **Erwartet:** Das Tutorial startet von selbst, zeigt drei Schritte (Grundgesten, App-Menü, Einstellungen) und lässt sich abschließen.
-39. Einstellungen → Allgemein → „Bei Anmeldung starten“ einschalten, ab- und wieder anmelden. — **Erwartet:** Gesto läuft nach der Anmeldung.
-40. VoiceOver einschalten und das Einstellungsfenster nur mit der Tastatur bedienen. — **Erwartet:** Alle Bedienelemente sind erreichbar und sinnvoll beschriftet.
-41. Die vorherige Version installieren, Einstellungen ändern, die Update-Prüfung einschalten und danach durch die neue Version ersetzen (Programme-Ordner überschreiben). — **Erwartet:** Die Bedienungshilfen-Berechtigung und die geänderten Einstellungen bleiben erhalten.
-42. Drei Gesten ziehen, eine davon mit einer Auswahl im App-Menü, dann Gesto über das Statusmenü beenden. — **Erwartet:** Im Ordner `~/Library/Application Support/com.gesto.app/Statistics/` liegt `usage-<Jahr>.json` mit Einträgen. `ls -l` zeigt `-rw-------`.
-43. Den Schalter „Statistik erfassen“ ausschalten, drei Gesten ziehen, Gesto beenden. — **Erwartet:** Die Datei wird nicht größer.
-44. „Statistik löschen …“ und mit „Löschen“ bestätigen. — **Erwartet:** Im Ordner liegt keine `usage-*.json` mehr, der Ordner bleibt. Die Meldung „Statistik gelöscht.“ erscheint.
+37. [Nutzer] In einem neuen Benutzerkonto ohne Vorkonfiguration die Schritte 1–3 ausführen. — **Erwartet:** wie dort; „Trotzdem öffnen“ ist nötig und reicht.
+38. [Nutzer] Im neuen Konto die Abfrage der Bedienungshilfen bestätigen und Gesto erlauben. — **Erwartet:** Das Tutorial startet von selbst, zeigt drei Schritte (Grundgesten, App-Menü, Einstellungen) und lässt sich abschließen.
+39. [Nutzer] Einstellungen → Allgemein → „Bei Anmeldung starten“ einschalten, ab- und wieder anmelden. — **Erwartet:** Gesto läuft nach der Anmeldung.
+40. [Nutzer] VoiceOver einschalten und das Einstellungsfenster nur mit der Tastatur bedienen. — **Erwartet:** Alle Bedienelemente sind erreichbar und sinnvoll beschriftet.
+41. [Nutzer] Die vorherige Version installieren, Einstellungen ändern, die Update-Prüfung einschalten und danach durch die neue Version ersetzen (Programme-Ordner überschreiben). — **Erwartet:** Die Bedienungshilfen-Berechtigung und die geänderten Einstellungen bleiben erhalten.
+42. [Nutzer] Drei Gesten ziehen, eine davon mit einer Auswahl im App-Menü, dann Gesto über das Statusmenü beenden. — **Erwartet:** Im Ordner `~/Library/Application Support/com.gesto.app/Statistics/` liegt `usage-<Jahr>.json` mit Einträgen. `ls -l` zeigt `-rw-------`. Der Agent prüft danach die Datei.
+43. [Nutzer] Den Schalter „Statistik erfassen“ ausschalten, drei Gesten ziehen, Gesto beenden. — **Erwartet:** Die Datei wird nicht größer. Der Agent prüft danach die Dateigröße.
+44. [Nutzer] „Statistik löschen …“ und mit „Löschen“ bestätigen. — **Erwartet:** Im Ordner liegt keine `usage-*.json` mehr, der Ordner bleibt. Die Meldung „Statistik gelöscht.“ erscheint. Der Agent prüft danach den Ordner.
+
+## Agent-Prüfungen zum Release (nicht nummeriert)
+
+Diese Prüfungen führt der Agent direkt auf dem Release-Entwurf aus, ohne dass der Nutzer etwas tut. Ergebnis steht im Release-Issue.
+
+- [ ] **[Agent]** `.dmg` und `.zip` laden und mit den `.sha256`-Dateien prüfen (`shasum -a 256 -c`).
+- [ ] **[Agent]** `.dmg` schreibgeschützt mounten, `CFBundleIdentifier` (`com.gesto.app`) und `CFBundleShortVersionString` (`X.Y.Z`) prüfen, `codesign --verify --deep --strict` ausführen. Architekturen mit `lipo -archs` prüfen (x86_64 und arm64).
+- [ ] **[Agent]** `spctl -a -vvv -t exec` auf der App ausführen. Erwartet ist die Ablehnung mit dem Ursprung „Gesto Release Signing“, weil das Zertifikat selbst signiert und nicht notarisiert ist. Deshalb braucht der Nutzer in Schritt 3 „Trotzdem öffnen“.
+- [ ] **[Agent]** Linux-Archiv und `.deb` mit den `.sha256`-Dateien prüfen. Die `.sig` des Archivs mit `gpgv` gegen den Schlüssel aus dem Tag prüfen, wo `gpgv` vorhanden ist.
+- [ ] **[Agent]** Nach dem Veröffentlichen: Homebrew-Tap auf die neue Version und die neue Prüfsumme umstellen (Ablauf in `releasing.md`).
+
+## Befehle mit sudo (nur der Nutzer)
+
+Diese Befehle führt der Agent nicht aus. Er nennt sie nur, wenn der Schritt sie verlangt.
+
+- Schritt 50: `sudo apt install ./gesto_X.Y.Z_amd64.deb` (Linux, `.deb`-Installation).
 
 ## Nach dem Veröffentlichen
 
@@ -108,15 +125,15 @@ In-App-Update (#190), auf einer installierten Vorversion, die den Installer scho
 
 Eigener Lauf für Zorin OS unter X11, vor dem Merge von 11a (#207, #208). Die Nummern setzen die Liste fort (42–50). Das Ergebnis hängt von der neuesten veröffentlichten Version auf GitHub ab, also von `gh release view --repo paulp143/Gesto --json tagName`. Keine Geräte-, Benutzer- oder Hostnamen im Ergebnis.
 
-45. Die Installation aus dem Branch nach [INSTALLING.md](../INSTALLING.md) lokal einrichten (`GestoLinux/scripts/install-local.sh`) und `ls ~/.local/opt/gesto/bin/` ausführen. — **Erwartet:** `gesto`, `gesto-agent`, `gesto-settings` und `gesto-update` sind vorhanden. Fehlt `gesto-update`, ist das ein Fehler.
-46. `gesto` starten. — **Erwartet:** Das Tray-Symbol erscheint. In Gesto Einstellungen → Allgemein → Updates ist „Nach Updates suchen“ aus, „Jetzt prüfen“ ist inaktiv und es steht keine Statuszeile darunter.
-47. Bei ausgeschalteter Prüfung `ss -tnp | grep gesto` ausführen. — **Erwartet:** keine Ausgabe, also keine Verbindung.
-48. „Nach Updates suchen“ einschalten. — **Erwartet:** „Jetzt prüfen“ wird aktiv. Die Statuszeile zeigt „Suche nach Updates …“ und danach „Gesto ist aktuell (X.Y.Z).“, „Gesto X.Y.Z ist verfügbar.“ oder „Noch keine veröffentlichte Version gefunden.“, passend zur neuesten Version auf GitHub.
-49. Ist eine neuere Version veröffentlicht: Der Knopf „Release-Seite öffnen“ erscheint über dem Befehl und öffnet im Browser die Release-Seite. Im Tray-Menü steht ganz oben ein Eintrag mit der neuen Version, und ein Klick darauf öffnet die Einstellungen. — **Erwartet:** Beides passt. Ohne neuere Version fehlt beides.
-50. Nur bei einer `.deb`-Installation: Die Zeile „Gesto ist als Paket installiert. Neue Version von der Release-Seite laden und installieren mit:“ steht mit dem `apt`-Befehl darunter. Den Befehl nicht ausführen, `sudo` führt der Nutzer selbst aus. — **Erwartet:** Bei einer lokalen Installation erscheint keine dieser Zeilen, nur der Release-Seiten-Knopf.
-51. `ls -l "$XDG_RUNTIME_DIR/gesto-update.sock"` ausführen. — **Erwartet:** Ein Socket mit `srw-------`, nur der Besitzer hat Zugriff.
-52. „Nach Updates suchen“ wieder ausschalten, danach `ss -tnp | grep gesto-update` und `pgrep -x gesto-update` ausführen. — **Erwartet:** keine Ausgabe, die Statuszeile verschwindet und kein Helfer läuft.
-53. Gesto beenden (`pkill -x gesto; pkill -x gesto-agent; pkill -x gesto-settings`) und neu starten. — **Erwartet:** Der Schalter bleibt in dem Zustand, den er zuletzt hatte. Ist er an, wird die Prüfung genau einmal beim Start ausgeführt.
+45. [Nutzer] Die Installation aus dem Branch nach [INSTALLING.md](../INSTALLING.md) lokal einrichten (`GestoLinux/scripts/install-local.sh`) und `ls ~/.local/opt/gesto/bin/` ausführen. — **Erwartet:** `gesto`, `gesto-agent`, `gesto-settings` und `gesto-update` sind vorhanden. Fehlt `gesto-update`, ist das ein Fehler.
+46. [Nutzer] `gesto` starten. — **Erwartet:** Das Tray-Symbol erscheint. In Gesto Einstellungen → Allgemein → Updates ist „Nach Updates suchen“ aus, „Jetzt prüfen“ ist inaktiv und es steht keine Statuszeile darunter.
+47. [Nutzer] Bei ausgeschalteter Prüfung `ss -tnp | grep gesto` ausführen. — **Erwartet:** keine Ausgabe, also keine Verbindung.
+48. [Nutzer] „Nach Updates suchen“ einschalten. — **Erwartet:** „Jetzt prüfen“ wird aktiv. Die Statuszeile zeigt „Suche nach Updates …“ und danach „Gesto ist aktuell (X.Y.Z).“, „Gesto X.Y.Z ist verfügbar.“ oder „Noch keine veröffentlichte Version gefunden.“, passend zur neuesten Version auf GitHub.
+49. [Nutzer] Ist eine neuere Version veröffentlicht: Der Knopf „Release-Seite öffnen“ erscheint über dem Befehl und öffnet im Browser die Release-Seite. Im Tray-Menü steht ganz oben ein Eintrag mit der neuen Version, und ein Klick darauf öffnet die Einstellungen. — **Erwartet:** Beides passt. Ohne neuere Version fehlt beides.
+50. [Nutzer] Nur bei einer `.deb`-Installation: Die Zeile „Gesto ist als Paket installiert. Neue Version von der Release-Seite laden und installieren mit:“ steht mit dem `apt`-Befehl darunter. Den Befehl nicht ausführen, `sudo` führt der Nutzer selbst aus. — **Erwartet:** Bei einer lokalen Installation erscheint keine dieser Zeilen, nur der Release-Seiten-Knopf. **[sudo]** Den `apt`-Befehl führt nur der Nutzer aus.
+51. [Nutzer] `ls -l "$XDG_RUNTIME_DIR/gesto-update.sock"` ausführen. — **Erwartet:** Ein Socket mit `srw-------`, nur der Besitzer hat Zugriff.
+52. [Nutzer] „Nach Updates suchen“ wieder ausschalten, danach `ss -tnp | grep gesto-update` und `pgrep -x gesto-update` ausführen. — **Erwartet:** keine Ausgabe, die Statuszeile verschwindet und kein Helfer läuft.
+53. [Nutzer] Gesto beenden (`pkill -x gesto; pkill -x gesto-agent; pkill -x gesto-settings`) und neu starten. — **Erwartet:** Der Schalter bleibt in dem Zustand, den er zuletzt hatte. Ist er an, wird die Prüfung genau einmal beim Start ausgeführt.
 
 - [ ] Alle Schritte 45–53 wie erwartet. Abweichungen als eigenes Issue mit Verweis auf #207 oder #208.
 

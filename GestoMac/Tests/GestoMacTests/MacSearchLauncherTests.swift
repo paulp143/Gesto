@@ -126,7 +126,8 @@ struct MacSearchLauncherTests {
     @Test func spotlightTypesWhenItsSearchFieldHasFocus() {
         let harness = Harness()
         harness.focus.field = campoSearch
-        harness.launcher.launch(spotlightSelection, sourceElement: nil)
+        harness.focus.element = AXUIElementCreateApplication(4002)
+        harness.launcher.launch(spotlightSelection, sourceElement: AXUIElementCreateApplication(4001))
         harness.timer.fire()
         #expect(harness.typer.typed == ["hallo"])
         #expect(harness.beeps == 0)
@@ -160,7 +161,8 @@ struct MacSearchLauncherTests {
     @Test func finderTypesOnlyIntoItsSearchField() {
         let harness = Harness()
         harness.focus.field = finderSearch
-        harness.launcher.launch(finderSelection, sourceElement: nil)
+        harness.focus.element = AXUIElementCreateApplication(4002)
+        harness.launcher.launch(finderSelection, sourceElement: AXUIElementCreateApplication(4001))
         harness.timer.fire()
         #expect(harness.typer.typed == ["hallo"])
     }
@@ -212,5 +214,25 @@ struct MacSearchLauncherTests {
         harness.launcher.launch(spotlightSelection, sourceElement: AXUIElementCreateApplication(4001))
         harness.timer.fire()
         #expect(harness.typer.typed == ["hallo"])
+    }
+
+    @Test func failsClosedWithoutAKnownSourceElement() {
+        let harness = Harness()
+        harness.focus.field = campoSearch
+        harness.focus.element = AXUIElementCreateApplication(4002)
+        harness.launcher.launch(spotlightSelection, sourceElement: nil)
+        harness.timer.fire()
+        #expect(harness.typer.typed.isEmpty)
+        #expect(harness.beeps == 1)
+    }
+
+    @Test func failsClosedWithoutAReadableFocusedElement() {
+        let harness = Harness()
+        harness.focus.field = campoSearch
+        harness.focus.element = nil
+        harness.launcher.launch(spotlightSelection, sourceElement: AXUIElementCreateApplication(4001))
+        harness.timer.fire()
+        #expect(harness.typer.typed.isEmpty)
+        #expect(harness.beeps == 1)
     }
 }

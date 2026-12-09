@@ -26,15 +26,26 @@ private final class RecordingLauncher: SearchLaunching {
     func cancelPendingTyping() {}
 }
 
-/// Everything the controller reports back to the panel.
+/// Everything the controller reports back to the native menu: the menu contents, the anchor and the chooser.
 @MainActor
 private final class OpenRecord {
     private(set) var opened: [(content: SearchMenuContent, origin: GesturePoint, gesture: Gesture)] = []
+    private var choosers: [@MainActor (SearchMenuSelection) -> Void] = []
 
-    func open(_ content: SearchMenuContent, _ origin: GesturePoint, _ gesture: Gesture) {
+    func open(
+        _ content: SearchMenuContent,
+        _ origin: GesturePoint,
+        _ gesture: Gesture,
+        _ choose: @escaping @MainActor (SearchMenuSelection) -> Void
+    ) {
         opened.append((content, origin, gesture))
+        choosers.append(choose)
     }
 
+    /// Chooses an item of the last opened menu, as the user would click it.
+    func choose(_ selection: SearchMenuSelection) {
+        choosers.last?(selection)
+    }
 }
 
 /// The controller runs its work in deferred main-actor tasks; yielding a few times lets them finish.
@@ -62,7 +73,7 @@ struct SearchMenuControllerTests {
         let controller = SearchMenuController(
             selectedText: selected,
             entries: { entries },
-            open: { record.open($0, $1, $2) },
+            open: { record.open($0, $1, $2, $3) },
             launcher: launcher
         )
         return (controller, selected)
@@ -129,34 +140,59 @@ struct SearchMenuControllerTests {
         #expect(record.opened.first?.gesture == gesture)
     }
 
-    @Test func selectDefersToTheLauncher() async {
+    @Test func choosingAnEntryDefersToTheLauncher() async {
         let launcher = RecordingLauncher()
-        let (controller, _) = makeController(text: "x", record: OpenRecord(), launcher: launcher)
-        let selection = SearchMenuSelection(
-            entry: SearchMenuEntry.defaults[0],
-            query: SearchQuery(selection: "x")!
-        )
-        controller.select(selection)
+        let record = OpenRecord()
+        let (controller, _) = makeController(text: "x", record: record, launcher: launcher)
+        controller.requestOpen(for: gesture, at: anchor)
+        await settle()
+        let selection = SearchMenuSelection(entry: SearchMenuEntry.defaults[0], query: SearchQuery(selection: "x")!)
+        record.choose(selection)
         #expect(launcher.launched.isEmpty)
         await settle()
         #expect(launcher.launched == [selection])
     }
 
-    @Test func selectionCarriesTheElementFocusedWhenTheMenuOpened() async {
+    @Test func choiceCarriesTheElementFocusedWhenTheMenuOpened() async {
         let launcher = RecordingLauncher()
+        let record = OpenRecord()
         let source = AXUIElementCreateApplication(5001)
         let selected = FakeSelectedText()
         selected.text = "hallo"
         let controller = SearchMenuController(
             selectedText: selected,
             entries: { SearchMenuEntry.defaults },
-            open: { _, _, _ in },
+            open: { record.open($0, $1, $2, $3) },
             launcher: launcher,
             sourceElement: { source }
         )
         controller.requestOpen(for: gesture, at: anchor)
         await settle()
-        controller.select(SearchMenuSelection(entry: SearchMenuEntry.defaults[0], query: SearchQuery(selection: "hallo")!))
+        record.choose(SearchMenuSelection(entry: SearchMenuEntry.defaults[0], query: SearchQuery(selection: "hallo")!))
+        await settle()
+        #expect(launcher.sources.count == 1)
+        #expect(launcher.sources.first.map { CFEqual($0, source) } == true)
+    }
+
+    @Test func rightClickTriggerAfterOpeningKeepsTheSourceForTheChoice() async {
+        // A right-click on a menu item is also a trigger press, which cancels pending reads. It must not
+        // drop the source that was captured when the menu opened.
+        let launcher = RecordingLauncher()
+        let record = OpenRecord()
+        let source = AXUIElementCreateApplication(5002)
+        let selected = FakeSelectedText()
+        selected.text = "hallo"
+        let controller = SearchMenuController(
+            selectedText: selected,
+            entries: { SearchMenuEntry.defaults },
+            open: { record.open($0, $1, $2, $3) },
+            launcher: launcher,
+            sourceElement: { source }
+        )
+        controller.requestOpen(for: gesture, at: anchor)
+        await settle()
+        controller.cancelPendingOpen()
+        record.choose(SearchMenuSelection(entry: SearchMenuEntry.defaults[0], query: SearchQuery(selection: "hallo")!))
         await settle()
         #expect(launcher.sources.count == 1)
         #expect(launcher.sources.first.map { CFEqual($0, source) } == true)

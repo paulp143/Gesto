@@ -136,20 +136,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             enablesManualAccessibility: manualAccessibilityRule
         ),
         entries: { [weak self] in self?.settingsModel.settings.enabledSearchMenuEntries ?? [] },
-        open: { [weak self] content, anchor, gesture in
+        open: { [weak self] content, anchor, gesture, choose in
             self?.usageTracking?.searchMenuOpened(by: gesture)
-            SearchMenuNativeMenu.present(content, at: anchor) { selection in
-                self?.searchMenuChose(selection)
-            }
+            SearchMenuNativeMenu.present(content, at: anchor, choose: choose)
         },
         launcher: searchLauncher,
         sourceElement: { [weak self] in self?.focusInspector.focusedElement() }
     )
-    /// The user chose a search menu entry: hands it to the controller (issue #229). A method, so the lazy
-    /// controller's initializer does not refer to itself.
-    private func searchMenuChose(_ selection: SearchMenuSelection) {
-        searchMenuController.select(selection)
-    }
 
     /// Window of the help bar (issue #28); its position comes from the settings (issue #177).
     private lazy var helpBarSurface = AppKitHelpBarSurface(

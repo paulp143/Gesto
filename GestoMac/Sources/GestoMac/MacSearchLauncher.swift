@@ -82,12 +82,10 @@ final class MacSearchLauncher: SearchLaunching {
 
     /// Types only if the focused field is a search field of the target app at this moment, and it is not
     /// the element the selection was read from (issue #229): a typed query must never replace the selection.
+    /// Fails closed: without a known source element, or without a readable focused element, nothing is typed.
     private func typeIfFocused(_ text: String, into rule: TypingTargetRule, source: AXUIElement?) {
-        guard let field = focusedField.focusedField(), rule.accepts(field) else {
-            onFailure()
-            return
-        }
-        if let source, let focused = focusedField.focusedElement(), CFEqual(source, focused) {
+        guard let field = focusedField.focusedField(), rule.accepts(field),
+              let source, let focused = focusedField.focusedElement(), !CFEqual(source, focused) else {
             onFailure()
             return
         }
