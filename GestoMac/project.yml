@@ -124,6 +124,8 @@ targets:
       - path: Sources/GestoMac/GestureFeedbackController.swift
       - path: Sources/GestoMac/OverlayGeometry.swift
       - path: Sources/GestoMac/SearchMenuPanelLayout.swift
+      - path: Sources/GestoMac/SearchMenuPanelController.swift
+      - path: Sources/GestoMac/AppKitSearchMenuPanelSurface.swift
       - path: Sources/GestoMac/OverlayPanel.swift
       - path: Sources/GestoMac/OverlayMaterial.swift
       - path: Sources/GestoMac/OverlayBackground.swift
