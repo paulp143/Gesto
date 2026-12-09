@@ -30,16 +30,11 @@ private final class RecordingLauncher: SearchLaunching {
 @MainActor
 private final class OpenRecord {
     private(set) var opened: [(content: SearchMenuContent, origin: GesturePoint, gesture: Gesture)] = []
-    private(set) var rowCounts: [Int] = []
 
     func open(_ content: SearchMenuContent, _ origin: GesturePoint, _ gesture: Gesture) {
         opened.append((content, origin, gesture))
     }
 
-    func originFor(_ anchor: GesturePoint, _ rowCount: Int) -> GesturePoint {
-        rowCounts.append(rowCount)
-        return GesturePoint(x: anchor.x + 4, y: anchor.y + 4, timestamp: anchor.timestamp)
-    }
 }
 
 /// The controller runs its work in deferred main-actor tasks; yielding a few times lets them finish.
@@ -67,7 +62,6 @@ struct SearchMenuControllerTests {
         let controller = SearchMenuController(
             selectedText: selected,
             entries: { entries },
-            origin: { record.originFor($0, $1) },
             open: { record.open($0, $1, $2) },
             launcher: launcher
         )
@@ -120,7 +114,7 @@ struct SearchMenuControllerTests {
         controller.requestOpen(for: gesture, at: GesturePoint(x: 300, y: 300, timestamp: 4))
         await settle()
         #expect(record.opened.count == 1)
-        #expect(record.opened.first?.origin == GesturePoint(x: 304, y: 304, timestamp: 4))
+        #expect(record.opened.first?.origin == GesturePoint(x: 300, y: 300, timestamp: 4))
         #expect(selected.reads == 1)
     }
 
@@ -133,15 +127,6 @@ struct SearchMenuControllerTests {
         #expect(record.opened.first?.content.query.text == "Größe frage")
         #expect(record.opened.first?.content.entries.count == SearchMenuEntry.defaults.count)
         #expect(record.opened.first?.gesture == gesture)
-    }
-
-    @Test func originGetsTheRowCount() async {
-        let record = OpenRecord()
-        let (controller, _) = makeController(text: "hallo", record: record, launcher: RecordingLauncher())
-        controller.requestOpen(for: gesture, at: anchor)
-        await settle()
-        #expect(record.rowCounts == [SearchMenuEntry.defaults.count])
-        #expect(record.opened.first?.origin == GesturePoint(x: 104, y: 104, timestamp: 3))
     }
 
     @Test func selectDefersToTheLauncher() async {
@@ -165,7 +150,6 @@ struct SearchMenuControllerTests {
         let controller = SearchMenuController(
             selectedText: selected,
             entries: { SearchMenuEntry.defaults },
-            origin: { anchor, _ in anchor },
             open: { _, _, _ in },
             launcher: launcher,
             sourceElement: { source }

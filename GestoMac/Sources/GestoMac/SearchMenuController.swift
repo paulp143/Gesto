@@ -13,7 +13,6 @@ import GestoCore
 final class SearchMenuController {
     private let selectedText: any SelectedTextSource
     private let entries: @MainActor () -> [SearchMenuEntry]
-    private let origin: @MainActor (_ anchor: GesturePoint, _ rowCount: Int) -> GesturePoint
     private let open: @MainActor (SearchMenuContent, GesturePoint, Gesture) -> Void
     private let launcher: any SearchLaunching
     /// The focused element at the time the menu opened: the element the selection came from.
@@ -25,14 +24,12 @@ final class SearchMenuController {
     init(
         selectedText: any SelectedTextSource,
         entries: @escaping @MainActor () -> [SearchMenuEntry],
-        origin: @escaping @MainActor (_ anchor: GesturePoint, _ rowCount: Int) -> GesturePoint,
         open: @escaping @MainActor (SearchMenuContent, GesturePoint, Gesture) -> Void,
         launcher: any SearchLaunching,
         sourceElement: @escaping @MainActor () -> AXUIElement? = { nil }
     ) {
         self.selectedText = selectedText
         self.entries = entries
-        self.origin = origin
         self.open = open
         self.launcher = launcher
         self.sourceElement = sourceElement
@@ -50,7 +47,7 @@ final class SearchMenuController {
                   let content = SearchMenuContent(entries: entries(), query: query) else { return }
             // Read right after the selection, so both refer to the same focus.
             openedSource = sourceElement()
-            open(content, origin(anchor, content.entries.count), gesture)
+            open(content, anchor, gesture)
         }
     }
 

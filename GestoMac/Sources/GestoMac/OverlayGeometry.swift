@@ -192,42 +192,4 @@ enum OverlayGeometry {
             timestamp: anchor.timestamp
         )
     }
-
-    /// Top-left corner (`GesturePoint`, y down) of a search menu of `size` opened at `anchor`: the
-    /// pointer offset `SearchMenuLayout.pointerOffset` right of and below the anchor, moved into the
-    /// visible frame of the anchor's screen. A menu larger than the frame is pinned to its lower edge.
-    /// Returns `anchor` if no screen contains it (issue #229). Screens are index-aligned like `menuCenter`.
-    static func searchMenuOrigin(
-        for anchor: GesturePoint,
-        size: CGSize,
-        primaryScreenHeight: CGFloat,
-        screenFrames: [CGRect],
-        visibleFrames: [CGRect]
-    ) -> GesturePoint {
-        let topLeftFrames = screenFrames.map {
-            CGRect(x: $0.minX, y: primaryScreenHeight - $0.maxY, width: $0.width, height: $0.height)
-        }
-        guard let index = indexOfScreen(containing: CGPoint(x: anchor.x, y: anchor.y), in: topLeftFrames),
-              index < visibleFrames.count else {
-            return anchor
-        }
-        let visible = visibleFrames[index]
-        let visibleTopLeft = CGRect(
-            x: visible.minX,
-            y: primaryScreenHeight - visible.maxY,
-            width: visible.width,
-            height: visible.height
-        )
-        let offset = CGFloat(SearchMenuLayout.pointerOffset)
-        let x = placedEdge(CGFloat(anchor.x) + offset, length: size.width, lower: visibleTopLeft.minX, upper: visibleTopLeft.maxX)
-        let y = placedEdge(CGFloat(anchor.y) + offset, length: size.height, lower: visibleTopLeft.minY, upper: visibleTopLeft.maxY)
-        return GesturePoint(x: Double(x), y: Double(y), timestamp: anchor.timestamp)
-    }
-
-    /// Start of an edge of `length`, rounded to whole points and kept inside `lower`…`upper`.
-    /// A length larger than the range is pinned to `lower`.
-    private static func placedEdge(_ start: CGFloat, length: CGFloat, lower: CGFloat, upper: CGFloat) -> CGFloat {
-        guard length <= upper - lower else { return lower }
-        return min(max(start.rounded(), lower), upper - length)
-    }
 }

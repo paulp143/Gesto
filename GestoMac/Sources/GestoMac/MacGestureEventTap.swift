@@ -25,19 +25,11 @@ final class MacGestureEventTap: GestureInputSource {
     private let onMenuSelection: @MainActor (LauncherApp) -> Void
     /// Called with the opening gesture once the ring has actually opened (issue #214).
     private let onMenuOpen: @MainActor (Gesture) -> Void
-    /// Search menu state machine (issue #229). Shares the auxiliary tap and the routing rules of `menu`.
-    private var searchMenu: SearchMenuTracker
-    /// Shows the search menu panel. `nil` shows nothing.
-    private let searchMenuPresenter: (any SearchMenuPresenter)?
     /// `true` if `gesture` must open the search menu instead of being delivered to `onGesture`.
     private let opensSearchMenu: @MainActor (Gesture) -> Bool
     /// The search menu gesture was recognized at the given point. The caller reads the selection and
-    /// opens the menu later through `openSearchMenu`, never inside this callback.
+    /// opens the native menu later, never inside this callback.
     private let onSearchMenuRequest: @MainActor (Gesture, GesturePoint) -> Void
-    /// Called with the opening gesture once the search menu has actually opened (issue #214, Wrapped).
-    private let onSearchMenuOpen: @MainActor (Gesture) -> Void
-    /// Called for the entry the user clicked, with the query to search for.
-    private let onSearchMenuSelection: @MainActor (SearchMenuSelection) -> Void
     /// Auxiliary tap for Escape, left and other buttons. It exists only while the menu is engaged,
     /// so an idle Gesto never sees keystrokes or left clicks.
     private let menuTapDriver: MenuTapDriver?
@@ -141,11 +133,8 @@ final class MacGestureEventTap: GestureInputSource {
         menuTapDriver: MenuTapDriver? = nil,
         onMenuSelection: @escaping @MainActor (LauncherApp) -> Void = { _ in },
         onMenuOpen: @escaping @MainActor (Gesture) -> Void = { _ in },
-        searchMenuPresenter: (any SearchMenuPresenter)? = nil,
         opensSearchMenu: @escaping @MainActor (Gesture) -> Bool = { _ in false },
         onSearchMenuRequest: @escaping @MainActor (Gesture, GesturePoint) -> Void = { _, _ in },
-        onSearchMenuOpen: @escaping @MainActor (Gesture) -> Void = { _ in },
-        onSearchMenuSelection: @escaping @MainActor (SearchMenuSelection) -> Void = { _ in },
         siteSource: (any ActiveSiteSource)? = nil,
         blockState: GestureBlockState = .unblocked,
         onTriggerPress: @escaping @MainActor () -> Void = {},
@@ -158,12 +147,8 @@ final class MacGestureEventTap: GestureInputSource {
         self.menuPresenter = menuPresenter
         self.opensMenu = opensMenu
         self.onMenuOpen = onMenuOpen
-        self.searchMenu = SearchMenuTracker()
-        self.searchMenuPresenter = searchMenuPresenter
         self.opensSearchMenu = opensSearchMenu
         self.onSearchMenuRequest = onSearchMenuRequest
-        self.onSearchMenuOpen = onSearchMenuOpen
-        self.onSearchMenuSelection = onSearchMenuSelection
         self.menuCenter = menuCenter
         self.menuTapDriver = menuTapDriver
         self.onMenuSelection = onMenuSelection
@@ -208,7 +193,6 @@ final class MacGestureEventTap: GestureInputSource {
     func stop() {
         // The menu goes first: its auxiliary tap holds an unretained pointer to `self`.
         presentMenu(menu.cancel())
-        presentSearchMenu(searchMenu.cancel())
         removeMenuTap()
         // A pending capture ends here: nothing will complete its stroke any more.
         interruptCapture()
@@ -247,12 +231,6 @@ final class MacGestureEventTap: GestureInputSource {
                 return apply(outcome)
             }
         }
-        if searchMenu.isEngaged {
-            let outcome = searchMenu.handle(event)
-            if outcome.disposition != .notHandled {
-                return applySearch(outcome)
-            }
-        }
         // Only the down is checked. Without it the tracker stays idle, so drag and up pass through.
         // Never while a capture waits: Gesto's own windows are frontmost then, and Gesto cannot be blocked.
         if isTriggerDown, captureHandler == nil, !blockState.allowsGesture(siteSource: siteSource) {
@@ -280,7 +258,6 @@ final class MacGestureEventTap: GestureInputSource {
         }
         if case .deliver(let gesture) = decision {
             if opensMenu(gesture) {
-                presentSearchMenu(searchMenu.dismiss())
                 let opened = menu.open(at: menuCenter(event.point))
                 if opened == .none {
                     Self.logger.warning("App menu gesture recognized, but no app is configured or the position is invalid")
@@ -371,10 +348,6 @@ final class MacGestureEventTap: GestureInputSource {
             let outcome = menu.handle(event)
             if outcome.disposition != .notHandled { return apply(outcome) }
         }
-        if searchMenu.isEngaged {
-            let outcome = searchMenu.handle(event)
-            if outcome.disposition != .notHandled { return applySearch(outcome) }
-        }
         return .passThrough
     }
 
@@ -386,10 +359,7 @@ final class MacGestureEventTap: GestureInputSource {
             _ = apply(outcome)
             return outcome.disposition == .suppress
         }
-        let searchOutcome = searchMenu.handleCancelKey(isDown: isDown)
-        guard searchOutcome.disposition != .notHandled else { return false }
-        _ = applySearch(searchOutcome)
-        return searchOutcome.disposition == .suppress
+        return false
     }
 
     /// Replaces the apps of the menu, e.g. when the settings change. An open menu closes.
@@ -401,27 +371,10 @@ final class MacGestureEventTap: GestureInputSource {
     /// Routes a pointer move through the menu for the hover highlight. Moves are never swallowed.
     func processHover(at point: GesturePoint) {
         if menu.isOpen { presentMenu(menu.hover(at: point)) }
-        if searchMenu.isOpen { presentSearchMenu(searchMenu.hover(at: point)) }
     }
 
-    /// `true` while the app menu or the search menu panel is open.
-    var isMenuOpen: Bool { menu.isOpen || searchMenu.isOpen }
-
-    /// `true` while the search menu panel is open.
-    var isSearchMenuOpen: Bool { searchMenu.isOpen }
-
-    /// Opens the search menu with a snapshot taken after the gesture (issue #229). Ignored while a
-    /// stroke is active or the app menu is engaged; a request that arrives late is dropped.
-    /// `onSearchMenuOpen(gesture)` is called only when the menu actually opened.
-    func openSearchMenu(_ content: SearchMenuContent, at origin: GesturePoint, gesture: Gesture) {
-        guard !tracker.isStrokeActive, !menu.isEngaged else { return }
-        let feedback = searchMenu.open(content, at: origin)
-        presentSearchMenu(feedback)
-        if feedback != .none {
-            onSearchMenuOpen(gesture)
-        }
-        syncMenuTap()
-    }
+    /// `true` while the app menu is open.
+    var isMenuOpen: Bool { menu.isOpen }
 
     /// `true` while the auxiliary tap exists. Only a started tap installs it.
     var isMenuTapInstalled: Bool { menuTap != nil }
@@ -429,7 +382,6 @@ final class MacGestureEventTap: GestureInputSource {
     /// Closes the menu, e.g. on an app switch. Held buttons and keys stay swallowed until released.
     func dismissMenu() {
         presentMenu(menu.dismiss())
-        presentSearchMenu(searchMenu.dismiss())
         syncMenuTap()
     }
 
@@ -453,35 +405,14 @@ final class MacGestureEventTap: GestureInputSource {
         }
     }
 
-    private func presentSearchMenu(_ feedback: SearchMenuFeedback) {
-        if feedback != .none {
-            searchMenuPresenter?.present(feedback)
-        }
-    }
-
-    /// Search menu counterpart of `apply(_:)`: presents, reports the selection, syncs the tap and
-    /// maps the disposition to a decision for the tap callback.
-    private func applySearch(_ outcome: SearchMenuOutcome) -> StrokeDecision {
-        presentSearchMenu(outcome.feedback)
-        if let selection = outcome.selection {
-            onSearchMenuSelection(selection)
-        }
-        syncMenuTap()
-        switch outcome.disposition {
-        case .suppress: return .suppress
-        case .passThrough, .notHandled: return .passThrough
-        }
-    }
-
     /// Installs the auxiliary tap while the menu is engaged and removes it afterwards. If the tap
     /// cannot be created, the menu closes right away: a ring that no click or Escape can reach
     /// would stay on screen.
     private func syncMenuTap() {
-        if menu.isEngaged || searchMenu.isEngaged {
+        if menu.isEngaged {
             if !installMenuTap() {
                 Self.logger.error("Menu event tap could not be created; the menu is closed")
                 presentMenu(menu.dismiss())
-                presentSearchMenu(searchMenu.dismiss())
             }
         } else if isInMenuTapCallback {
             // Never invalidate a tap from inside its own callback: remove it right after.
@@ -492,7 +423,7 @@ final class MacGestureEventTap: GestureInputSource {
     }
 
     private func removeMenuTapIfIdle() {
-        if !menu.isEngaged && !searchMenu.isEngaged { removeMenuTap() }
+        if !menu.isEngaged { removeMenuTap() }
     }
 
     /// `true` if the auxiliary tap exists afterwards. The system tap needs a started main tap.
@@ -567,7 +498,6 @@ final class MacGestureEventTap: GestureInputSource {
         onStrokeWithoutGesture()
         // The menu is dropped with everything it swallowed; the auxiliary tap goes away right after.
         presentMenu(menu.cancel())
-        presentSearchMenu(searchMenu.cancel())
         Task { [weak self] in self?.removeMenuTapIfIdle() }
         #if DEBUG
         recorder?.cancelStroke()
@@ -582,7 +512,6 @@ final class MacGestureEventTap: GestureInputSource {
     /// are not involved.
     func recoverFromDisabledMenuTap(timedOut: Bool) {
         presentMenu(menu.cancel())
-        presentSearchMenu(searchMenu.cancel())
         Task { [weak self] in self?.removeMenuTapIfIdle() }
         Self.logger.warning("Menu event tap was disabled (\(timedOut ? "timeout" : "user input", privacy: .public)) and removed")
     }
