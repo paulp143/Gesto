@@ -89,6 +89,19 @@ struct SearchMenuEntryTests {
         #expect(engine.url(for: query)?.absoluteString == "https://a.example/?q=x&alt=x")
     }
 
+    @Test func urlStringMatchesURL() throws {
+        let engine = try #require(SearchWebEngine(name: "Google", urlTemplate: "https://www.google.com/search?q=%s"))
+        let query = try #require(SearchQuery(selection: "a b&c"))
+        #expect(engine.urlString(for: query) == "https://www.google.com/search?q=a%20b%26c")
+        #expect(engine.urlString(for: query) == engine.url(for: query)?.absoluteString)
+    }
+
+    @Test func urlStringPercentEncodesUnicode() throws {
+        let engine = try #require(SearchWebEngine(name: "A", urlTemplate: "https://a.example/?q=%s"))
+        let query = try #require(SearchQuery(selection: "Straße"))
+        #expect(try #require(engine.urlString(for: query)).contains("Stra%C3%9Fe"))
+    }
+
     // MARK: Entries
 
     @Test func defaultsOrderAndIDs() {

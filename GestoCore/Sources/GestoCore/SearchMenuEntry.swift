@@ -71,12 +71,21 @@ public struct SearchWebEngine: Sendable, Hashable {
     )
 }
 
+extension SearchWebEngine {
+    /// `url(for:)` as a string, for callers that do not import Foundation (GestoLinuxKit, issue #230).
+    /// `nil` exactly when `url(for:)` is `nil`.
+    public func urlString(for query: SearchQuery) -> String? {
+        url(for: query)?.absoluteString
+    }
+}
+
 /// What a search menu entry opens.
 public enum SearchMenuTarget: Sendable, Hashable {
     case web(SearchWebEngine)
     /// Spotlight: the query is typed into its search field by the platform layer.
     case spotlight
     /// The Finder search window: the query is typed into its search field by the platform layer.
+    /// On Linux the platform layer shows it as „Dateien" (Nautilus); Spotlight is hidden there (#230).
     case finder
 }
 

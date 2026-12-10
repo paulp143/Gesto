@@ -9,6 +9,44 @@ public enum XKBLayoutNames {
         return splitList(String(decoding: fields[2], as: UTF8.self))
     }
 
+    /// `_XKB_RULES_NAMES` bytes → the variant that belongs to the first layout: the fourth field split on "," with
+    /// empty parts kept (so ",nodeadkeys" is the variant of the second layout, not the first), the first part trimmed.
+    /// `""` if the field is missing or empty (issue #230).
+    public static func firstVariant(fromRulesNames bytes: [UInt8]) -> String {
+        let fields = bytes.split(separator: 0, omittingEmptySubsequences: false)
+        guard fields.count > 3 else { return "" }
+        let parts = String(decoding: fields[3], as: UTF8.self).split(separator: ",", omittingEmptySubsequences: false)
+        guard let first = parts.first else { return "" }
+        return trimmed(first)
+    }
+
+    /// The layout for typing text (issue #230), stricter than `resolve`: a text goes into a search field, so a wrong
+    /// guess types the wrong characters. `nil` unless the layout and its variant are known:
+    /// `us` without a variant, `de` or `at` without a variant or with `nodeadkeys`. An override "us" or "de" (from
+    /// GESTO_KEYBOARD_LAYOUT) wins. The variant comes from `x11Variant`, or from the form `name(variant)` of
+    /// the single layout if `x11Variant` is empty. With several layouts the answer is `nil`, because the active group
+    /// is not read and the keys could produce the characters of any of them; only the override helps then.
+    public static func textLayout(override: String?, x11Layouts: [String], x11Variant: String?) -> LinuxKeyboardLayout? {
+        if let override {
+            switch trimmed(Substring(override)).lowercased() {
+            case "us": return .us
+            case "de": return .german
+            default: break
+            }
+        }
+        guard x11Layouts.count == 1, let x11Layout = x11Layouts.first else { return nil }
+        let name = trimmed(x11Layout.prefix { $0 != "(" }).lowercased()
+        var variant = trimmed(Substring(x11Variant ?? "")).lowercased()
+        if variant.isEmpty, let open = x11Layout.firstIndex(of: "(") {
+            variant = trimmed(x11Layout[x11Layout.index(after: open)...].prefix { $0 != ")" }).lowercased()
+        }
+        switch (name, variant) {
+        case ("us", ""): return .us
+        case ("de", ""), ("de", "nodeadkeys"), ("at", ""), ("at", "nodeadkeys"): return .german
+        default: return nil
+        }
+    }
+
     /// `/etc/default/keyboard` text → first entry of `XKBLAYOUT=` (quotes stripped, split on ",").
     /// `nil` if absent or empty. Lines starting with "#" are ignored.
     public static func layout(fromDefaultKeyboardFile text: String) -> String? {

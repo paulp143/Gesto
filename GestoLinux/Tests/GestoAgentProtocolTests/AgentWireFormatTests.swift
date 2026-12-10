@@ -26,10 +26,18 @@ struct AgentWireFormatTests {
         // Issue #207: the update setting.
         .updateSetting(enabled: true),
         .updateSetting(enabled: false),
+        // Issue #230: the search menu.
+        .searchMenuOpen([SearchMenuItem(title: "Google", kind: .web(urlTemplate: "https://www.google.com/search?q=%s")), SearchMenuItem(title: "Dateien", kind: .files)]),
+        .searchMenuOpen([SearchMenuItem(title: "A\tB", kind: .web(urlTemplate: "https://a.example/?q=%s")), SearchMenuItem(title: "Zeile\nzwei", kind: .files), SearchMenuItem(title: "Back\\slash", kind: .files)]),
+        .searchMenuOpen((0..<SearchMenuItem.maximumCount).map { SearchMenuItem(title: "Eintrag \($0)", kind: .web(urlTemplate: "https://a.example/?q=%s&n=\($0)")) }),
+        .searchMenuOpen((0..<SearchMenuItem.maximumCount).map { SearchMenuItem(title: "Eintrag \($0)", kind: .web(urlTemplate: "https://a.example/" + String(repeating: "x", count: 100) + "?q=%s")) }),
+        .searchMenuClose,
+        .launchFiles,
     ]
 
     static let agentMessages: [AgentToDaemon] = [
         .ready(hud: true, trail: true), .ready(hud: true, trail: false), .ready(hud: false, trail: false), .openSettings, .togglePause, .quit,
+        .searchFiles(query: "Straße ü"), .filesLaunchFailed,
     ]
 
     private static func line(_ encoded: String) -> Substring {
@@ -197,5 +205,63 @@ struct AgentWireFormatTests {
     @Test(arguments: ["update-setting", "update-setting\t2", "update-setting\t", "update-setting\ttrue", "update-setting\t1\t1"])
     func malformedUpdateSettingLinesAreDropped(line: String) {
         #expect(AgentWireFormat.decodeDaemonMessage(Substring(line)) == nil)
+    }
+
+    // MARK: Search menu (issue #230)
+
+    private static func openLine(_ fields: [String]) -> Substring {
+        Substring((["search-menu-open"] + fields).joined(separator: "\t"))
+    }
+
+    private static let webRow = ["web", "Google", "https://www.google.com/search?q=%s"]
+
+    @Test func searchMenuOpenWithSixteenRowsIsAccepted() {
+        let fields = (0..<16).flatMap { _ in Self.webRow }
+        #expect(AgentWireFormat.decodeDaemonMessage(Self.openLine(fields)) != nil)
+    }
+
+    @Test func searchMenuOpenWithSeventeenRowsIsRejected() {
+        let fields = (0..<17).flatMap { _ in Self.webRow }
+        #expect(AgentWireFormat.decodeDaemonMessage(Self.openLine(fields)) == nil)
+    }
+
+    @Test(arguments: [
+        [],
+        ["web", "Google", "https://a.example/?q=%s", "files"],
+        ["ftp", "Google", "https://a.example/?q=%s"],
+        ["web", "Google", ""],
+        ["files", "Dateien", "https://a.example/?q=%s"],
+        ["files", "", ""],
+        ["web", "", "https://a.example/?q=%s"],
+        ["files", "Dateien", "bad\\x"],
+        ["web", "Bad\\x", "https://a.example/?q=%s"],
+    ])
+    func malformedSearchMenuOpenIsRejected(fields: [String]) {
+        #expect(AgentWireFormat.decodeDaemonMessage(Self.openLine(fields)) == nil)
+    }
+
+    @Test func searchMenuCommandsWithFieldsAreRejected() {
+        #expect(AgentWireFormat.decodeDaemonMessage("search-menu-close\tx") == nil)
+        #expect(AgentWireFormat.decodeDaemonMessage("launch-files\tx") == nil)
+        #expect(AgentWireFormat.decodeAgentMessage("files-launch-failed\tx") == nil)
+    }
+
+    @Test func searchFilesRejectsEmptyOversizedAndMultiFieldLines() {
+        #expect(AgentWireFormat.decodeAgentMessage("search-files") == nil)
+        #expect(AgentWireFormat.decodeAgentMessage("search-files\t") == nil)
+        #expect(AgentWireFormat.decodeAgentMessage("search-files\ta\tb") == nil)
+        #expect(AgentWireFormat.decodeAgentMessage("search-files\tab\\x") == nil)
+        let limit = AgentWireFormat.maximumQueryBytes
+        #expect(AgentWireFormat.decodeAgentMessage(Substring("search-files\t" + String(repeating: "a", count: limit))) != nil)
+        #expect(AgentWireFormat.decodeAgentMessage(Substring("search-files\t" + String(repeating: "a", count: limit + 1))) == nil)
+    }
+
+    @Test func aFullLengthTypableQueryFitsTheWireLimit() {
+        for character in ["€", "u\u{0308}"] {
+            let query = String(repeating: character, count: 200)
+            #expect(query.utf8.count <= AgentWireFormat.maximumQueryBytes)
+            let message = AgentToDaemon.searchFiles(query: query)
+            #expect(AgentWireFormat.decodeAgentMessage(Self.line(AgentWireFormat.encode(message))) == message)
+        }
     }
 }

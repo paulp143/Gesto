@@ -337,6 +337,8 @@ struct UpdateServiceTests {
         #expect(service.status.install == .idle)
         #expect(installer.discarded.contains(installer.workDirectories[0]))
         #expect(!FileManager.default.fileExists(atPath: installer.workDirectories[0].path))
+        // The check that switching on started may still be in flight; the service rests once it has finished.
+        await wait { recorder.rests > restsBefore }
         #expect(recorder.rests > restsBefore)
     }
 

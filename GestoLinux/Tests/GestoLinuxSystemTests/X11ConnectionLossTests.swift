@@ -22,6 +22,13 @@ struct X11ConnectionLossTests {
         return observer
     }
 
+    /// Without an X connection nothing is known, so the search menu must not type (issue #230).
+    @Test func withoutAConnectionModifiersCountAsHeldAndThereIsNoWindow() {
+        let observer = X11DesktopObserver(log: { _ in })
+        #expect(observer.modifierKeysHeld())
+        #expect(observer.readActiveWindowNow() == nil)
+    }
+
     @Test func lossReportsNoAppThenTheLossExactlyOnce() {
         let recorder = Recorder()
         let observer = Self.observer(activeApp: "firefox", recorder: recorder)

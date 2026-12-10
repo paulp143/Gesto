@@ -39,6 +39,7 @@ final class SettingsApp {
     private var generalPane: GeneralPane?
     private var gesturesPane: GesturesPane?
     private var appsPane: AppsPane?
+    private var searchMenuPane: SearchMenuPane?
     private var appearancePane: AppearancePane?
 
     init(directory: String, environment: [String: String]) {
@@ -84,17 +85,21 @@ final class SettingsApp {
             dataDirectory: LinuxPaths.dataDirectory(environment: environment, executablePath: SettingsMain.executablePath())
         )
         appsPane = apps
+        let searchMenu = SearchMenuPane(controller: controller)
+        searchMenuPane = searchMenu
 
         // Tabs in this order; the window opens on "Allgemein" while the input rights are missing.
         let notebook = gesto_notebook_new()!
         gesto_notebook_insert(notebook, gestures.root, "Gesten", -1)
         gesto_notebook_insert(notebook, apps.root, "Apps", -1)
+        gesto_notebook_insert(notebook, searchMenu.root, SearchMenuPaneModel.tabTitle, -1)
         gesto_notebook_insert(notebook, appearance.root, "Darstellung", -1)
-        let generalIndex: Int32 = 3
+        let generalIndex: Int32 = 4
         gesto_notebook_insert(notebook, general.root, "Allgemein", -1)
         let window = gesto_window_new(application, "Gesto Einstellungen", 600, 680)!
         gesto_window_set_child(window, notebook)
         gestures.parentWindow = window
+        searchMenu.parentWindow = window
         self.window = window
         if general.needsAttention { gesto_notebook_select(notebook, generalIndex) }
         // An update that is found while the window is open brings its tab to the front.

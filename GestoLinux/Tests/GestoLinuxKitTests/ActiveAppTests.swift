@@ -59,3 +59,83 @@ struct ActiveAppTests {
         source.stop()
     }
 }
+
+/// The window rule of the search menu (issue #230).
+@Suite("Files window rule")
+struct FilesWindowRuleTests {
+    @Test func aNewNautilusWindowIsAccepted() {
+        #expect(FilesWindowRule.accepts(ActiveWindow(id: 20, appIdentifier: "org.gnome.Nautilus"), source: 10))
+        #expect(FilesWindowRule.accepts(ActiveWindow(id: 20, appIdentifier: "org.gnome.nautilus"), source: 10))
+    }
+
+    @Test func theSourceWindowIsRefusedEvenIfItIsNautilus() {
+        #expect(!FilesWindowRule.accepts(ActiveWindow(id: 10, appIdentifier: "org.gnome.Nautilus"), source: 10))
+    }
+
+    @Test func otherAppsAreRefused() {
+        #expect(!FilesWindowRule.accepts(ActiveWindow(id: 20, appIdentifier: "gedit"), source: 10))
+        #expect(!FilesWindowRule.accepts(ActiveWindow(id: 20, appIdentifier: nil), source: 10))
+    }
+
+    @Test func aDialogIsRefusedEvenIfItIsNautilus() {
+        #expect(!FilesWindowRule.accepts(ActiveWindow(id: 20, appIdentifier: "org.gnome.Nautilus", isNormal: false), source: 10))
+    }
+
+    @Test func aWindowWithoutAnIdIsRefused() {
+        #expect(!FilesWindowRule.accepts(ActiveWindow(id: 0, appIdentifier: "org.gnome.Nautilus"), source: 10))
+    }
+}
+
+@Suite("ActiveWindow.isNormalWindow")
+struct ActiveWindowNormalTests {
+    private static let normal: UInt32 = 301
+    private static let dialog: UInt32 = 302
+
+    @Test func atomsAreDecodedLittleEndian() {
+        // 302 = 0x012E, 301 = 0x012D
+        #expect(ActiveWindow.atoms(fromPropertyBytes: [0x2E, 0x01, 0, 0, 0x2D, 0x01, 0, 0]) == [302, 301])
+        // Every byte position counts, not only the low two.
+        #expect(ActiveWindow.atoms(fromPropertyBytes: [0x01, 0x02, 0x03, 0x04]) == [0x0403_0201])
+    }
+
+    @Test func aTrailingPartialWordIsIgnored() {
+        #expect(ActiveWindow.atoms(fromPropertyBytes: [0x2E, 0x01, 0, 0, 0xFF, 0xFF, 0xFF]) == [302])
+        #expect(ActiveWindow.atoms(fromPropertyBytes: [1, 2, 3]).isEmpty)
+        #expect(ActiveWindow.atoms(fromPropertyBytes: []).isEmpty)
+    }
+
+    @Test func aPlainWindowWithoutATypeIsNormal() {
+        #expect(ActiveWindow.isNormalWindow(hasTransientFor: false, windowTypes: [], normalType: Self.normal))
+    }
+
+    @Test func aWindowTypedNormalIsNormal() {
+        #expect(ActiveWindow.isNormalWindow(hasTransientFor: false, windowTypes: [Self.normal], normalType: Self.normal))
+        #expect(ActiveWindow.isNormalWindow(hasTransientFor: false, windowTypes: [Self.dialog, Self.normal], normalType: Self.normal))
+    }
+
+    @Test func otherTypesAreNotNormal() {
+        #expect(!ActiveWindow.isNormalWindow(hasTransientFor: false, windowTypes: [Self.dialog], normalType: Self.normal))
+    }
+
+    @Test func aTransientWindowIsNeverNormal() {
+        #expect(!ActiveWindow.isNormalWindow(hasTransientFor: true, windowTypes: [], normalType: Self.normal))
+        #expect(!ActiveWindow.isNormalWindow(hasTransientFor: true, windowTypes: [Self.normal], normalType: Self.normal))
+    }
+}
+
+@Suite("LinuxModifierMask")
+struct LinuxModifierMaskTests {
+    @Test(arguments: [UInt16(0x01), 0x04, 0x08, 0x20, 0x40, 0x80])
+    func eachRealModifierAloneBlocksTyping(mask: UInt16) {
+        #expect(LinuxModifierMask.blocksTyping(mask))
+    }
+
+    @Test(arguments: [UInt16(0), 0x02, 0x10, 0x12, 0x100])
+    func lockKeysAndMouseButtonsDoNotBlockTyping(mask: UInt16) {
+        #expect(!LinuxModifierMask.blocksTyping(mask))
+    }
+
+    @Test func aModifierBesideCapsLockStillBlocks() {
+        #expect(LinuxModifierMask.blocksTyping(0x02 | 0x80))
+    }
+}

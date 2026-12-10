@@ -119,6 +119,15 @@ void gesto_color_button_connect_changed(void *button, gesto_int_cb cb, void *ctx
    `changed` gets the whole text after every edit. */
 void *gesto_search_entry_new(const char *placeholder);
 void gesto_search_entry_connect_changed(void *entry, gesto_text_cb cb, void *ctx, gesto_release release);
+/* Plain single-line text field with a placeholder, for dialogs. `get_text` is owned by the entry and valid until the
+   text changes; copy it at once. */
+void *gesto_entry_new(const char *placeholder);
+/* Enter in an entry made by `gesto_entry_new` presses `button`, the default button of `window`. */
+void gesto_window_set_default_button(void *window, void *button);
+/* One line, cut with "…" at the end when it does not fit; the full text as tooltip. For long URLs in lists. */
+void gesto_label_set_single_line(void *label);
+const char *gesto_entry_get_text(void *entry);
+void gesto_entry_set_text(void *entry, const char *text);
 /* Mini screen with a draggable placeholder box. The box is given in the widget's pixels; dragging draws it
    locally and calls `drop` with its new top-left corner when the drag ends. */
 void *gesto_position_preview_new(int width, int height);
@@ -174,6 +183,40 @@ void gesto_trail_point(void);
 void gesto_trail_hide(void);
 /* 1 if the last gesto_trail_begin found a compositing manager. */
 int gesto_trail_has_compositor(void);
+
+/*
+ * Search menu (issue #230, gesto_search.c; X11 only): the selected text, a popover at the pointer and the two ways to
+ * act on a row. Nothing here reads the CLIPBOARD: only the PRIMARY selection (what is highlighted) is read, and the text
+ * is handed to the callback for the duration of the call only.
+ */
+/* `length` is the number of bytes in `bytes` (at most the requested maximum), or -1 if there is no text: no
+   selection, no owner, an error or the timeout. `truncated` is 1 if more text was available than the maximum. */
+typedef void (*gesto_bytes_cb)(void *context, const unsigned char *bytes, int length, int truncated);
+/* Reads the PRIMARY selection as UTF-8 text, asynchronously: at most `max_bytes` bytes within `timeout_ms`. Calls
+   `done` once, unless the read was cancelled (then never). A new read cancels the one still running; `release(ctx)`
+   runs when the read is over. */
+void gesto_primary_read(int max_bytes, unsigned timeout_ms, gesto_bytes_cb done, void *ctx, gesto_release release);
+/* Cancels a running read without calling `done`. */
+void gesto_primary_read_cancel(void);
+/* 1 if GDK uses X11 and the menu can be shown, else 0. Call once after gesto_init(). */
+int gesto_search_menu_init(void);
+/* Shows a popover with one flat row per title at the pointer. A row only counts after a button press inside the menu
+   (so a click that started before the menu appeared, or a key press, never chooses anything): then a click on a row
+   calls `choose(ctx, index)`, then `closed(ctx)`. Closing without a choice (a press outside the menu, Esc,
+   gesto_search_menu_close) calls only `closed(ctx)`. `closed` runs exactly once; `release(ctx)` runs after it.
+   The anchor window is unmapped, from an idle, only after the popover is destroyed, so nothing lies at (0,0) outside
+   the menu. Returns 0 if the menu could not be shown (no pointer, no titles); `release` already ran then. A menu that
+   is still open is closed first. */
+int gesto_search_menu_show(const char *const *titles, int count, gesto_int_cb choose, gesto_cb closed, void *ctx, gesto_release release);
+/* Closes the menu if it is open (calls `closed`). */
+void gesto_search_menu_close(void);
+/* Opens a web search URL in the default browser, with the X server time so the browser takes the focus. Only
+   "https://" and "http://" are accepted; returns 0 for anything else (then `failed` is not called and `release`
+   runs at once), 1 if the launch was handed to GIO. GIO reports a failed launch later: then `failed` runs once.
+   `release` runs once in every case. */
+int gesto_open_web_uri(const char *uri, gesto_cb failed, void *ctx, gesto_release release);
+/* Starts a new Files (Nautilus) window with startup notification; 1 if it was started, else 0. */
+int gesto_open_files_window(void);
 
 /*
  * Tray icon and notifications over D-Bus on the session bus (GDBus, which ships with GLib).

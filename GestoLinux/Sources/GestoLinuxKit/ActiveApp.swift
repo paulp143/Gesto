@@ -69,3 +69,64 @@ public enum LinuxAppIdentity {
     /// WM_CLASS of the settings window; the help bar hides for it.
     public static let settingsAppIdentifier = "gesto-settings"
 }
+
+/// The active window: its X11 id and the app identifier of its `WM_CLASS` (issue #230). The id tells two windows of
+/// the same app apart, which the identifier alone cannot.
+public struct ActiveWindow: Equatable, Sendable {
+    public let id: UInt32
+    public let appIdentifier: String?
+    /// `true` for a normal top-level window, `false` for a dialog, popup or other special window
+    /// (`isNormalWindow`). Only a normal window counts as the Files window.
+    public let isNormal: Bool
+
+    public init(id: UInt32, appIdentifier: String?, isNormal: Bool = true) {
+        self.id = id
+        self.appIdentifier = appIdentifier
+        self.isNormal = isNormal
+    }
+
+    /// Decodes the bytes of an atom list property such as `_NET_WM_WINDOW_TYPE` into atoms. X delivers format-32
+    /// values in the byte order of the host that reads them; this decoder assumes a little-endian host, which holds
+    /// for the amd64 machines Gesto supports (and for arm64 Linux, where the tests run).
+    /// A trailing partial word is ignored.
+    public static func atoms(fromPropertyBytes bytes: [UInt8]) -> [UInt32] {
+        (0..<(bytes.count / 4)).map { index in
+            let base = index * 4
+            return UInt32(bytes[base]) | UInt32(bytes[base + 1]) << 8
+                | UInt32(bytes[base + 2]) << 16 | UInt32(bytes[base + 3]) << 24
+        }
+    }
+
+    /// A window is normal if it is not transient for another window and its `_NET_WM_WINDOW_TYPE` is missing or lists
+    /// `_NET_WM_WINDOW_TYPE_NORMAL`. A Nautilus dialog (a transient window) must not be taken for the Files window.
+    public static func isNormalWindow(hasTransientFor: Bool, windowTypes: [UInt32], normalType: UInt32) -> Bool {
+        guard !hasTransientFor else { return false }
+        return windowTypes.isEmpty || windowTypes.contains(normalType)
+    }
+}
+
+/// Which window counts as the Files window that the search menu opened (issue #230).
+public enum FilesWindowRule {
+    /// The `WM_CLASS` class of Nautilus (`org.gnome.Nautilus`), matched case-insensitively like the profiles.
+    public static let appIdentifier = "org.gnome.nautilus"
+
+    /// `true` for a normal Nautilus window that is not the window the menu was opened from: the text is only typed into
+    /// a window that is both active and new. A window without an id never counts, nor does a dialog.
+    public static func accepts(_ window: ActiveWindow, source: UInt32) -> Bool {
+        window.id != 0 && window.id != source && window.isNormal && window.appIdentifier?.lowercased() == appIdentifier
+    }
+}
+
+/// The X11 modifier mask of a pointer query (issue #230).
+public enum LinuxModifierMask {
+    /// Lock (Caps Lock) and Mod2 (Num Lock) do not change what a typed key means.
+    private static let ignored: UInt16 = 0x02 | 0x10
+    /// The eight modifier bits; the bits above are mouse buttons.
+    private static let modifierBits: UInt16 = 0xFF
+
+    /// `true` if any modifier but Caps Lock and Num Lock is set: Shift, Control, Mod1 (Alt), Mod3, Mod4 (Super) or
+    /// Mod5 (usually AltGr). Typing would then produce other characters or shortcuts. Mouse button bits do not count.
+    public static func blocksTyping(_ mask: UInt16) -> Bool {
+        mask & modifierBits & ~ignored != 0
+    }
+}

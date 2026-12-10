@@ -41,6 +41,8 @@ public final class DaemonApp {
     private var overlayStyle: OverlayStylePresenter?
     /// Passes the "check for updates" setting on to the agent, which owns the update helper (issue #207).
     private var updateSetting: UpdateSettingPresenter?
+    /// Opens the search menu and types into the Files window (issue #230).
+    private var searchMenu: SearchMenuCoordinator?
     /// Tolerance last handed to the source, to log and send only real changes.
     private var appliedRecognizer: RecognizerConfiguration?
     /// X11 only; follows the active window and the XKB layout (issues #169, #170).
@@ -98,19 +100,38 @@ public final class DaemonApp {
         self.helpBar = helpBar
         self.overlayStyle = OverlayStylePresenter(send: { [unowned self] in self.agent?.send($0) })
         self.updateSetting = UpdateSettingPresenter(send: { [unowned self] in self.agent?.send($0) })
+        let searchMenu = SearchMenuCoordinator(
+            send: { [unowned self] in self.agent?.send($0) },
+            activeWindow: { [unowned self] in self.x11Observer?.readActiveWindowNow() },
+            type: { [unowned self] strokes in
+                guard let keyboard = self.keyboard else { return false }
+                for stroke in strokes where !keyboard.send(stroke) { return false }
+                return true
+            },
+            modifiersHeld: { [unowned self] in self.x11Observer?.modifierKeysHeld() ?? true },
+            timer: TaskOneShotTimer(),
+            log: { log($0) }
+        )
+        self.searchMenu = searchMenu
+        let settings: @MainActor () -> GestoSettings = { [unowned self] in self.sync?.settings ?? .default }
         let source = LinuxGestureInputSource(
             configuration: LinuxRecognizerSettings.configuration(for: .default, overrideCounts: options.segmentLength),
             grabsDevices: options.grabsDevices,
             // Progress costs one hop to the main actor per new direction; only worth it if an agent draws it.
             reportsProgress: session.supportsOverlay && options.startsAgent,
             log: log,
-            onStrokeProgress: { hud.handle($0) },
+            onStrokeProgress: { progress in
+                if progress == .pressed { searchMenu.strokePressed() }
+                hud.handle(progress)
+            },
             onStrokeEnd: { end in
                 hud.strokeEnded(end)
                 switch end {
                 case .gesture(let gesture):
+                    let resolution = dispatcher.dispatch(gesture)
                     // Gestures and resolutions only; coordinates never reach the log.
-                    log("\(gesture) -> \(dispatcher.dispatch(gesture))")
+                    log("\(gesture) -> \(resolution)")
+                    if resolution.opensSearchMenu { searchMenu.requestOpen(settings()) }
                 case .withoutGesture:
                     dispatcher.cancelPendingConfirmation()
                 }
@@ -137,6 +158,7 @@ public final class DaemonApp {
                 reporter.resolveInputAccess()
                 self.openKeyboard()
             } else {
+                self.searchMenu?.stop()
                 self.closeKeyboard()
             }
             self.sendTrayState()
@@ -239,6 +261,7 @@ public final class DaemonApp {
             hud?.isEnabled = canDrawOverlay
             hud?.isTrailEnabled = canDrawOverlay && canDrawTrail
             helpBar?.isEnabled = canDrawOverlay
+            searchMenu?.isEnabled = canDrawOverlay
             overlayStyle?.isEnabled = canDrawOverlay
             overlayStyle?.agentReady()
             updateSetting?.agentReady()
@@ -252,6 +275,10 @@ public final class DaemonApp {
             sync?.update { $0.gesturesEnabled.toggle() }
         case .quit:
             shutdown()
+        case .searchFiles(let query):
+            searchMenu?.filesRequested(query: query)
+        case .filesLaunchFailed:
+            searchMenu?.filesLaunchFailed()
         }
     }
 
@@ -286,6 +313,7 @@ public final class DaemonApp {
             let observer = X11DesktopObserver(log: log)
             observer.dumpsWMClass = options.printsActiveApp
             observer.onKeyboardLayoutChange = { [unowned self] _ in self.updateKeyboardLayout() }
+            observer.onActiveWindowChange = { [unowned self] in self.searchMenu?.activeWindowChanged($0) }
             // The X session is over (logout or a crashed server): the agent and the windows are gone, and a
             // daemon left running would make the next login's autostart report "already running".
             observer.onConnectionLost = { [unowned self] in
@@ -295,6 +323,7 @@ public final class DaemonApp {
             x11Observer = observer
             // The first call carries the active app at start; later calls only actual changes.
             let started = observer.start { [unowned self] identifier in
+                self.searchMenu?.appSwitched()
                 self.dispatcher?.cancelPendingConfirmation()
                 self.switcher?.activate(bundleIdentifier: identifier)
                 if let switcher = self.switcher {
@@ -325,12 +354,18 @@ public final class DaemonApp {
         let environment = ProcessInfo.processInfo.environment
         let layout: LinuxKeyboardLayout
         if let observer = x11Observer {
+            searchMenu?.textLayout = XKBLayoutNames.textLayout(
+                override: environment["GESTO_KEYBOARD_LAYOUT"],
+                x11Layouts: observer.keyboardLayoutNames,
+                x11Variant: observer.keyboardVariantName
+            )
             layout = XKBLayoutNames.resolve(
                 override: environment["GESTO_KEYBOARD_LAYOUT"],
                 x11Layout: observer.keyboardLayoutName,
                 systemDefault: StaticKeyboardLayout.systemDefaultLayoutName()
             )
         } else {
+            searchMenu?.textLayout = nil
             layout = StaticKeyboardLayout.resolve(environment: environment)
         }
         guard layout != currentLayout else { return }

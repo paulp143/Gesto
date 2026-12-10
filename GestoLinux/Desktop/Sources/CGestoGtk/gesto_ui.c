@@ -395,6 +395,37 @@ void *gesto_search_entry_new(const char *placeholder) {
     return entry;
 }
 
+/* A plain single-line text field (no search icon) for dialogs, for example the search engine editor. */
+void *gesto_entry_new(const char *placeholder) {
+    GtkWidget *entry = gtk_entry_new();
+    gtk_entry_set_placeholder_text(GTK_ENTRY(entry), placeholder);
+    gtk_widget_set_hexpand(entry, TRUE);
+    /* Enter presses the window's default button (`gesto_window_set_default_button`). */
+    gtk_entry_set_activates_default(GTK_ENTRY(entry), TRUE);
+    return entry;
+}
+
+void gesto_window_set_default_button(void *window, void *button) {
+    gtk_window_set_default_widget(GTK_WINDOW(window), GTK_WIDGET(button));
+}
+
+void gesto_label_set_single_line(void *label) {
+    gtk_label_set_wrap(GTK_LABEL(label), FALSE);
+    gtk_label_set_single_line_mode(GTK_LABEL(label), TRUE);
+    gtk_label_set_ellipsize(GTK_LABEL(label), PANGO_ELLIPSIZE_END);
+    gtk_label_set_max_width_chars(GTK_LABEL(label), 40);
+    gtk_widget_set_tooltip_text(GTK_WIDGET(label), gtk_label_get_text(GTK_LABEL(label)));
+}
+
+/* Owned by the entry: valid until the text changes. Copy it before the next main loop pass. */
+const char *gesto_entry_get_text(void *entry) {
+    return gtk_editable_get_text(GTK_EDITABLE(entry));
+}
+
+void gesto_entry_set_text(void *entry, const char *text) {
+    gtk_editable_set_text(GTK_EDITABLE(entry), text);
+}
+
 static void search_trampoline(GtkEditable *editable, gpointer data) {
     ui_closure *closure = data;
     closure->text_cb(closure->ctx, gtk_editable_get_text(editable));

@@ -158,7 +158,7 @@ Lokaler Jahresrückblick auf die Gestennutzung, nur macOS, englische Oberfläche
 - **Markierung und Eintippen:** Die Markierung kommt nur über die Bedienungshilfen, nie über die Zwischenablage. Spotlight und Finder bekommen den Text als Tastenanschläge, aber nur in ein fokussiertes Suchfeld. Liegt der Fokus anderswo, passiert nichts außer einem Piepton.
 - **⌘H:** App ausblenden hat keine Standardgeste mehr und bleibt unter „Gesten“ belegbar. Wer ↓→ für ⌘H genutzt hat, bekommt das Such-Menü.
 - **Wrapped:** Das Öffnen des Such-Menüs zählt wie der App-Ring. Gezählt werden nie die gewählte Suche oder der Text.
-- **Offen:** Linux (#230) folgt in einem eigenen Plan.
+- **Linux (#230):** Die Markierung kommt aus der primären X11-Auswahl, nie aus der Zwischenablage; ist nichts mehr markiert, kann noch der zuletzt markierte Text erscheinen. Das Menü erscheint am Zeiger, Klick wählt, Klick daneben oder Esc schließt. Statt Finder gibt es „Dateien“ (Nautilus): Gesto öffnet ein neues Fenster und tippt den Text erst, wenn dieses Fenster aktiv ist; nur US- und deutsche Belegung, sonst ein Hinweis. Spotlight gibt es unter Linux nicht. ↓→ ist Standard; unter Wayland bleibt die Geste ohne Wirkung, weil Gesto dort kein Menü zeigen kann. Unter Linux gibt es keine Statistik.
 
 ## Offene Entscheidungen
 
