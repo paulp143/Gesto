@@ -85,6 +85,17 @@ public struct ActiveWindow: Equatable, Sendable {
         self.isNormal = isNormal
     }
 
+    /// Decodes the bytes of an atom list property such as `_NET_WM_WINDOW_TYPE` into atoms. X delivers the values in
+    /// the byte order of the client; this assumes little endian, which holds for the amd64 machines Gesto supports.
+    /// A trailing partial word is ignored.
+    public static func atoms(fromPropertyBytes bytes: [UInt8]) -> [UInt32] {
+        (0..<(bytes.count / 4)).map { index in
+            let base = index * 4
+            return UInt32(bytes[base]) | UInt32(bytes[base + 1]) << 8
+                | UInt32(bytes[base + 2]) << 16 | UInt32(bytes[base + 3]) << 24
+        }
+    }
+
     /// A window is normal if it is not transient for another window and its `_NET_WM_WINDOW_TYPE` is missing or lists
     /// `_NET_WM_WINDOW_TYPE_NORMAL`. A Nautilus dialog (a transient window) must not be taken for the Files window.
     public static func isNormalWindow(hasTransientFor: Bool, windowTypes: [UInt32], normalType: UInt32) -> Bool {

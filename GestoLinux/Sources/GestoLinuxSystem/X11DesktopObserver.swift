@@ -233,9 +233,7 @@ public final class X11DesktopObserver: ActiveAppSource {
         let transient = propertyBytes(window, xcb_atom_t(XCB_ATOM_WM_TRANSIENT_FOR.rawValue),
                                       type: xcb_atom_t(XCB_ATOM_WINDOW.rawValue), longLength: 1) != nil
         let typeBytes = propertyBytes(window, windowTypeAtom, type: xcb_atom_t(XCB_ATOM_ATOM.rawValue), longLength: 32) ?? []
-        let types = typeBytes.withUnsafeBytes { raw in
-            (0..<(raw.count / 4)).map { raw.loadUnaligned(fromByteOffset: $0 * 4, as: UInt32.self) }
-        }
+        let types = ActiveWindow.atoms(fromPropertyBytes: typeBytes)
         return ActiveWindow.isNormalWindow(hasTransientFor: transient, windowTypes: types, normalType: normalWindowTypeAtom)
     }
 

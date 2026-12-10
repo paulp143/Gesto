@@ -91,6 +91,17 @@ struct ActiveWindowNormalTests {
     private static let normal: UInt32 = 301
     private static let dialog: UInt32 = 302
 
+    @Test func atomsAreDecodedLittleEndian() {
+        // 302 = 0x012E, 301 = 0x012D
+        #expect(ActiveWindow.atoms(fromPropertyBytes: [0x2E, 0x01, 0, 0, 0x2D, 0x01, 0, 0]) == [302, 301])
+    }
+
+    @Test func aTrailingPartialWordIsIgnored() {
+        #expect(ActiveWindow.atoms(fromPropertyBytes: [0x2E, 0x01, 0, 0, 0xFF, 0xFF, 0xFF]) == [302])
+        #expect(ActiveWindow.atoms(fromPropertyBytes: [1, 2, 3]).isEmpty)
+        #expect(ActiveWindow.atoms(fromPropertyBytes: []).isEmpty)
+    }
+
     @Test func aPlainWindowWithoutATypeIsNormal() {
         #expect(ActiveWindow.isNormalWindow(hasTransientFor: false, windowTypes: [], normalType: Self.normal))
     }
