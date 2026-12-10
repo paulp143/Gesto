@@ -170,10 +170,12 @@ public final class X11DesktopObserver: ActiveAppSource {
     }
 
     /// One round trip to the X server for the active window now: the id of `_NET_ACTIVE_WINDOW` and the `WM_CLASS`
-    /// identifier of that window. `nil` without a connection or without an active window (issue #230).
+    /// identifier of that window, plus whether it is a normal window (`WM_TRANSIENT_FOR` and `_NET_WM_WINDOW_TYPE`).
+    /// `nil` without a connection or without an active window (issue #230). Only this read pays for the extra
+    /// requests: the search menu coordinator uses it right before typing and applies `FilesWindowRule` to the result.
     public func readActiveWindowNow() -> ActiveWindow? {
         guard connection != nil else { return nil }
-        let window = readActiveWindow()
+        let window = readActiveWindow(checkingWindowKind: true)
         scheduleDrain()
         return window
     }
@@ -206,12 +208,15 @@ public final class X11DesktopObserver: ActiveAppSource {
         return LinuxModifierMask.blocksTyping(reply.pointee.mask)
     }
 
-    private func readActiveWindow() -> ActiveWindow? {
+    /// `checkingWindowKind` adds two requests for `isNormal`; without it `isNormal` keeps its default `true`. Windows
+    /// reported through `PropertyNotify` (`drain()`) skip it so a window change costs no extra round trips: the
+    /// search menu re-reads the window with the check before it types (`readActiveWindowNow`).
+    private func readActiveWindow(checkingWindowKind: Bool = false) -> ActiveWindow? {
         guard let windowBytes = propertyBytes(root, activeWindowAtom, type: xcb_atom_t(XCB_ATOM_WINDOW.rawValue), longLength: 1),
               windowBytes.count >= 4 else { return nil }
         let window = windowBytes.withUnsafeBytes { $0.loadUnaligned(as: xcb_window_t.self) }
         guard window != 0 else { return nil }
-        let isNormal = isNormalWindow(window)
+        let isNormal = checkingWindowKind ? isNormalWindow(window) : true
         guard let classBytes = propertyBytes(window, xcb_atom_t(XCB_ATOM_WM_CLASS.rawValue),
                                              type: xcb_atom_t(XCB_ATOM_STRING.rawValue), longLength: 256)
         else { return ActiveWindow(id: window, appIdentifier: nil, isNormal: isNormal) }
