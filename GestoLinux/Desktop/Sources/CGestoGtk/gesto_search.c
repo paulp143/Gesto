@@ -441,7 +441,7 @@ static void web_uri_launched(GObject *source, GAsyncResult *result, gpointer dat
 
 int gesto_open_web_uri(const char *uri, gesto_cb failed, void *ctx, gesto_release release) {
     GdkAppLaunchContext *context = NULL;
-    if (uri != NULL && (g_str_has_prefix(uri, "https://") || g_str_has_prefix(uri, "http://"))) {
+    if (uri != NULL && (g_ascii_strncasecmp(uri, "https://", 8) == 0 || g_ascii_strncasecmp(uri, "http://", 7) == 0)) {
         context = launch_context_new();
     }
     if (context == NULL) {

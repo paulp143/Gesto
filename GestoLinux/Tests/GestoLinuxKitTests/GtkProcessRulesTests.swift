@@ -131,5 +131,8 @@ struct GtkProcessRulesTests {
         let source = try String(contentsOf: Self.packageRoot.appendingPathComponent(Self.webSearchSource), encoding: .utf8)
         #expect(source.contains("\"https://\""))
         #expect(source.contains("\"http://\""))
+        // The scheme check ignores case ("HTTPS://" is a valid URL) and the opener is called from exactly one place.
+        #expect(source.contains("g_ascii_strncasecmp"))
+        #expect(source.components(separatedBy: "g_app_info_launch_default_for_uri_async(").count == 2)
     }
 }
