@@ -235,6 +235,9 @@ int gesto_search_menu_init(void) {
     cairo_region_destroy(empty);
     anchor_window = window;
     anchor_box = box;
+    /* The popover asks its window for the focus widget when it opens; give the anchor one so it is never NULL. */
+    gtk_widget_set_focusable(box, TRUE);
+    gtk_window_set_focus(GTK_WINDOW(window), box);
     return 1;
 }
 
@@ -283,6 +286,22 @@ static void menu_pressed(GtkGestureClick *gesture, int presses, double x, double
     (void)x;
     (void)y;
     ((menu_state *)data)->armed = TRUE;
+}
+
+/* A press that GTK hands to the popover itself (it holds the grab) but that lies outside the rows: close the menu.
+   GTK 4.6 does not close an autohide popover on such a press when its parent is the unfocused anchor. */
+static void menu_outside_pressed(GtkGestureClick *gesture, int presses, double x, double y, gpointer data) {
+    (void)presses;
+    menu_state *state = data;
+    GtkWidget *content = gtk_popover_get_child(GTK_POPOVER(state->popover));
+    graphene_point_t point = GRAPHENE_POINT_INIT((float)x, (float)y);
+    graphene_point_t inner;
+    if (content != NULL && gtk_widget_compute_point(state->popover, content, &point, &inner) &&
+        gtk_widget_contains(content, inner.x, inner.y)) {
+        return;
+    }
+    gtk_gesture_set_state(GTK_GESTURE(gesture), GTK_EVENT_SEQUENCE_CLAIMED);
+    gesto_search_menu_close();
 }
 
 static void menu_row_clicked(GtkButton *button, gpointer data) {
@@ -361,6 +380,10 @@ int gesto_search_menu_show(const char *const *titles, int count, gesto_int_cb ch
     gtk_popover_set_autohide(GTK_POPOVER(popover), TRUE);
     gtk_popover_set_has_arrow(GTK_POPOVER(popover), FALSE);
     gtk_popover_set_child(GTK_POPOVER(popover), content);
+    GtkGesture *outside = gtk_gesture_click_new();
+    gtk_event_controller_set_propagation_phase(GTK_EVENT_CONTROLLER(outside), GTK_PHASE_CAPTURE);
+    g_signal_connect(outside, "pressed", G_CALLBACK(menu_outside_pressed), state);
+    gtk_widget_add_controller(popover, GTK_EVENT_CONTROLLER(outside));
     GdkRectangle target = { x / scale, y / scale, 1, 1 };
     gtk_popover_set_pointing_to(GTK_POPOVER(popover), &target);
     g_signal_connect(popover, "closed", G_CALLBACK(menu_closed), state);
