@@ -140,6 +140,17 @@ struct GtkProcessRulesTests {
     }
 
     /// The search menu handles the selected text, so its sources must not print or log anything (issue #230).
+    /// The dialog and modifier protections of the search menu (issue #230) live in X11 code that no unit test can
+    /// reach: the fresh read before typing must be the only read that checks the window kind, and the modifier query
+    /// must use the tested mask function, so a hand-written mask cannot bring back the Caps Lock or AltGr bugs.
+    @Test func typingChecksRunThroughTheTestedHelpers() throws {
+        let url = Self.packageRoot.appendingPathComponent("Sources/GestoLinuxSystem/X11DesktopObserver.swift")
+        let source = try String(contentsOf: url, encoding: .utf8)
+        #expect(source.components(separatedBy: "readActiveWindow(checkingWindowKind: true)").count == 2)
+        #expect(source.contains("func readActiveWindowNow()"))
+        #expect(source.contains("LinuxModifierMask.blocksTyping(reply.pointee.mask)"))
+    }
+
     @Test func searchMenuSourcesDoNotLog() throws {
         let paths = ["Desktop/Sources/GestoLinuxAgent/AgentSearchMenu.swift", Self.webSearchSource]
         for path in paths {

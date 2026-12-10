@@ -81,7 +81,7 @@ public final class X11DesktopObserver: ActiveAppSource {
 
         self.onChange = onChange
         readLayout()
-        activeWindow = readActiveWindow()
+        activeWindow = readActiveWindow(checkingWindowKind: false)
         currentAppIdentifier = activeWindow?.appIdentifier
         if dumpsWMClass { log("active app: \(currentAppIdentifier ?? "none")") }
         onChange(currentAppIdentifier)
@@ -114,7 +114,7 @@ public final class X11DesktopObserver: ActiveAppSource {
             let notify = UnsafeRawPointer(event).assumingMemoryBound(to: xcb_property_notify_event_t.self).pointee
             guard notify.window == root else { continue }
             if notify.atom == activeWindowAtom {
-                let window = readActiveWindow()
+                let window = readActiveWindow(checkingWindowKind: false)
                 let identifier = window?.appIdentifier
                 if window?.id != activeWindow?.id {
                     activeWindow = window
@@ -211,7 +211,7 @@ public final class X11DesktopObserver: ActiveAppSource {
     /// `checkingWindowKind` adds two requests for `isNormal`; without it `isNormal` keeps its default `true`. Windows
     /// reported through `PropertyNotify` (`drain()`) skip it so a window change costs no extra round trips: the
     /// search menu re-reads the window with the check before it types (`readActiveWindowNow`).
-    private func readActiveWindow(checkingWindowKind: Bool = false) -> ActiveWindow? {
+    private func readActiveWindow(checkingWindowKind: Bool) -> ActiveWindow? {
         guard let windowBytes = propertyBytes(root, activeWindowAtom, type: xcb_atom_t(XCB_ATOM_WINDOW.rawValue), longLength: 1),
               windowBytes.count >= 4 else { return nil }
         let window = windowBytes.withUnsafeBytes { $0.loadUnaligned(as: xcb_window_t.self) }

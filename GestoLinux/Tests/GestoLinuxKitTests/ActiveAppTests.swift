@@ -94,6 +94,8 @@ struct ActiveWindowNormalTests {
     @Test func atomsAreDecodedLittleEndian() {
         // 302 = 0x012E, 301 = 0x012D
         #expect(ActiveWindow.atoms(fromPropertyBytes: [0x2E, 0x01, 0, 0, 0x2D, 0x01, 0, 0]) == [302, 301])
+        // Every byte position counts, not only the low two.
+        #expect(ActiveWindow.atoms(fromPropertyBytes: [0x01, 0x02, 0x03, 0x04]) == [0x0403_0201])
     }
 
     @Test func aTrailingPartialWordIsIgnored() {

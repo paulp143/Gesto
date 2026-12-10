@@ -377,6 +377,21 @@ struct SearchMenuCoordinatorTests {
         #expect(harness.typed.isEmpty)
     }
 
+    /// The path production takes: change events do not read the window kind (they report every window as normal),
+    /// so a dialog reaches settling and only the fresh read before typing rejects it.
+    @Test func aDialogReportedAsNormalIsRejectedByTheFreshRead() {
+        let harness = Harness()
+        harness.requestFiles()
+        harness.coordinator.activeWindowChanged(ActiveWindow(id: 25, appIdentifier: "org.gnome.Nautilus"))
+        #expect(harness.coordinator.state == .settling(window: 25))
+        harness.active = ActiveWindow(id: 25, appIdentifier: "org.gnome.Nautilus", isNormal: false)
+        harness.timer.fire()
+        #expect(harness.typed.isEmpty)
+        #expect(harness.hints == [LinuxSearchMenu.filesNotReadyHint])
+        #expect(harness.coordinator.state == .idle)
+    }
+
+    /// The rule itself: a window known to be a dialog is never a Files window, also on a change event.
     @Test func aNautilusDialogWhileWaitingCancelsAndNothingIsTyped() {
         let harness = Harness()
         harness.requestFiles()

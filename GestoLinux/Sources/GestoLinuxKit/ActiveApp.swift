@@ -85,8 +85,9 @@ public struct ActiveWindow: Equatable, Sendable {
         self.isNormal = isNormal
     }
 
-    /// Decodes the bytes of an atom list property such as `_NET_WM_WINDOW_TYPE` into atoms. X delivers the values in
-    /// the byte order of the client; this assumes little endian, which holds for the amd64 machines Gesto supports.
+    /// Decodes the bytes of an atom list property such as `_NET_WM_WINDOW_TYPE` into atoms. X delivers format-32
+    /// values in the byte order of the host that reads them; this decoder assumes a little-endian host, which holds
+    /// for the amd64 machines Gesto supports (and for arm64 Linux, where the tests run).
     /// A trailing partial word is ignored.
     public static func atoms(fromPropertyBytes bytes: [UInt8]) -> [UInt32] {
         (0..<(bytes.count / 4)).map { index in
