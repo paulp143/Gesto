@@ -177,6 +177,9 @@ typedef struct {
     void *ctx;
     int chosen;
     gboolean finished;
+    /* Set by a button press inside the menu after it opened. A row only counts with it, so a click that started
+       before the menu appeared (its release landing on a row) or a stray key never chooses anything. */
+    gboolean armed;
 } menu_state;
 
 static GtkWidget *anchor_window = NULL;
@@ -238,6 +241,11 @@ int gesto_search_menu_init(void) {
 static gboolean menu_destroy_idle(gpointer data) {
     menu_state *state = data;
     gtk_widget_unparent(state->popover);
+    /* Unmapped only after the popover is gone, so GTK never handles a popup whose parent surface vanished; a menu
+       opened in the meantime keeps the anchor. */
+    if (active_menu == NULL) {
+        gtk_widget_set_visible(anchor_window, FALSE);
+    }
     if (state->release != NULL) {
         state->release(state->ctx);
     }
@@ -245,8 +253,8 @@ static gboolean menu_destroy_idle(gpointer data) {
     return G_SOURCE_REMOVE;
 }
 
-/* Reports the end of the menu exactly once: the choice (if any), then `closed`; unmaps the anchor so nothing lies
-   at (0,0) outside the menu. The widgets are destroyed from an idle, never from inside their own signal. */
+/* Reports the end of the menu exactly once: the choice (if any), then `closed`. The widgets are destroyed and the
+   anchor unmapped from an idle, never from inside their own signal, so nothing lies at (0,0) outside the menu. */
 static void menu_finish(menu_state *state) {
     if (state->finished) {
         return;
@@ -254,7 +262,6 @@ static void menu_finish(menu_state *state) {
     state->finished = TRUE;
     if (active_menu == state) {
         active_menu = NULL;
-        gtk_widget_set_visible(anchor_window, FALSE);
     }
     if (state->chosen >= 0 && state->choose != NULL) {
         state->choose(state->ctx, state->chosen);
@@ -270,9 +277,17 @@ static void menu_closed(GtkPopover *popover, gpointer data) {
     menu_finish(data);
 }
 
+static void menu_pressed(GtkGestureClick *gesture, int presses, double x, double y, gpointer data) {
+    (void)gesture;
+    (void)presses;
+    (void)x;
+    (void)y;
+    ((menu_state *)data)->armed = TRUE;
+}
+
 static void menu_row_clicked(GtkButton *button, gpointer data) {
     menu_state *state = data;
-    if (state->finished || state->chosen >= 0) {
+    if (state->finished || state->chosen >= 0 || !state->armed) {
         return;
     }
     state->chosen = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(button), "gesto-row"));
@@ -330,10 +345,17 @@ int gesto_search_menu_show(const char *const *titles, int count, gesto_int_cb ch
         GtkWidget *button = gtk_button_new();
         gtk_button_set_child(GTK_BUTTON(button), label);
         gtk_button_set_has_frame(GTK_BUTTON(button), FALSE);
+        /* No keyboard navigation (as on macOS): a row never takes focus, so Enter or Space cannot choose it. */
+        gtk_widget_set_focusable(button, FALSE);
         g_object_set_data(G_OBJECT(button), "gesto-row", GINT_TO_POINTER(index));
         g_signal_connect(button, "clicked", G_CALLBACK(menu_row_clicked), state);
         gtk_box_append(GTK_BOX(content), button);
     }
+    /* Capture phase: sees the press before the row's own click gesture does. */
+    GtkGesture *press = gtk_gesture_click_new();
+    gtk_event_controller_set_propagation_phase(GTK_EVENT_CONTROLLER(press), GTK_PHASE_CAPTURE);
+    g_signal_connect(press, "pressed", G_CALLBACK(menu_pressed), state);
+    gtk_widget_add_controller(content, GTK_EVENT_CONTROLLER(press));
     GtkWidget *popover = gtk_popover_new();
     gtk_widget_add_css_class(popover, "gesto-search-menu");
     gtk_popover_set_autohide(GTK_POPOVER(popover), TRUE);

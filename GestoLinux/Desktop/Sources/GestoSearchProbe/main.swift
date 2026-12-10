@@ -9,8 +9,11 @@ import Foundation
 /// Like the agent it runs the GLib main loop and uses no Swift concurrency: callbacks come from GLib through C
 /// function pointers and carry this object as their context.
 /// Writes one line straight to standard output, unbuffered, so a redirected log shows each round as it happens.
+/// Each line starts with the wall-clock time (HH:mm:ss.SSS), to line it up with the `xprop -spy` log.
 func say(_ line: String) {
-    FileHandle.standardOutput.write(Data((line + "\n").utf8))
+    let formatter = DateFormatter()
+    formatter.dateFormat = "HH:mm:ss.SSS"
+    FileHandle.standardOutput.write(Data((formatter.string(from: Date()) + " " + line + "\n").utf8))
 }
 
 final class SearchProbe {
@@ -96,7 +99,9 @@ final class SearchProbe {
                 )
             }
         }
-        if shown != 1 {
+        if shown == 1 {
+            say("menu: shown")
+        } else {
             say("menu: could not be shown")
             scheduleRound()
         }
