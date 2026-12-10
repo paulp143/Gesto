@@ -113,4 +113,20 @@ struct SearchMenuSessionTests {
         #expect(session.selectionRead(token: token, bytes: bytes, truncated: true) != nil)
         #expect(session.choose(index: 1) == .files(text: String(repeating: "a", count: SearchQuery.maximumLength)))
     }
+
+    @Test func aFullLengthQueryOfThreeByteCharactersStillFitsTheWire() {
+        var (session, token) = Self.begun()
+        let text = String(repeating: "€", count: SearchQuery.maximumLength)
+        #expect(session.selectionRead(token: token, bytes: Self.bytes(text), truncated: false) != nil)
+        #expect(session.choose(index: 1) == .files(text: text))
+    }
+
+    @Test func aQueryBeyondTheWireLimitIsNotTypable() {
+        var (session, token) = Self.begun()
+        // One letter with three combining acute accents is 7 bytes; 200 of them are 1400 bytes.
+        let text = String(repeating: "a\u{0301}\u{0301}\u{0301}", count: SearchQuery.maximumLength)
+        #expect(text.utf8.count > AgentWireFormat.maximumQueryBytes)
+        #expect(session.selectionRead(token: token, bytes: Self.bytes(text), truncated: false) != nil)
+        #expect(session.choose(index: 1) == .filesNotTypable)
+    }
 }

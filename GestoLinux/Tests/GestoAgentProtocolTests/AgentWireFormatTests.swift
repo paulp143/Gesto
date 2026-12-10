@@ -255,4 +255,13 @@ struct AgentWireFormatTests {
         #expect(AgentWireFormat.decodeAgentMessage(Substring("search-files\t" + String(repeating: "a", count: limit))) != nil)
         #expect(AgentWireFormat.decodeAgentMessage(Substring("search-files\t" + String(repeating: "a", count: limit + 1))) == nil)
     }
+
+    @Test func aFullLengthTypableQueryFitsTheWireLimit() {
+        for character in ["€", "u\u{0308}"] {
+            let query = String(repeating: character, count: 200)
+            #expect(query.utf8.count <= AgentWireFormat.maximumQueryBytes)
+            let message = AgentToDaemon.searchFiles(query: query)
+            #expect(AgentWireFormat.decodeAgentMessage(Self.line(AgentWireFormat.encode(message))) == message)
+        }
+    }
 }

@@ -35,6 +35,9 @@ public enum SearchMenuChoice: Equatable, Sendable {
     case web(urlString: String)
     /// The text for the Files window.
     case files(text: String)
+    /// A Files choice whose text is longer than the wire format allows (`AgentWireFormat.maximumQueryBytes`): it can
+    /// never reach the daemon, so the menu shows a hint instead of sending it.
+    case filesNotTypable
 }
 
 /// The state of one menu in the agent: the rows, the token of the read that belongs to it and the query (issue #230).
@@ -83,6 +86,8 @@ public struct SearchMenuSession: Sendable {
                   let urlString = engine.urlString(for: query) else { return nil }
             return .web(urlString: urlString)
         case .files:
+            // Characters with many combining marks can exceed the byte limit within the character limit.
+            guard query.text.utf8.count <= AgentWireFormat.maximumQueryBytes else { return .filesNotTypable }
             return .files(text: query.text)
         }
     }

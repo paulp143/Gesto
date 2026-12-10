@@ -117,6 +117,8 @@ final class AgentSearchMenu {
             if handed == 0 { hint(LinuxSearchMenu.openFailedHint) }
         case .files(let text):
             send(.searchFiles(query: text))
+        case .filesNotTypable:
+            hint(LinuxSearchMenu.notTypableHint)
         case nil:
             break
         }
