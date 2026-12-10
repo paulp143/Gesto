@@ -74,7 +74,9 @@ func makeTestSettingsDependencies(
     blockedApplicationPicker: any ApplicationPicker = FakeApplicationPicker(),
     currentSiteHost: @escaping @MainActor () -> String? = { nil },
     ownBundleIdentifier: String? = "com.gesto.app",
-    updateCheck: UpdateCheckModel? = nil
+    updateCheck: UpdateCheckModel? = nil,
+    appVersion: AppVersionDetails = AppVersionDetails(name: "Gesto", version: "1.0.0", build: "1"),
+    openURL: @escaping @MainActor (URL) -> Void = { _ in }
 ) -> SettingsDependencies {
     let settings = SettingsModel(store: SettingsStore(storage: InMemorySettingsStorage()))
     // Without an explicit model the update check answers 404 from a fake; tests never use the network.
@@ -106,7 +108,9 @@ func makeTestSettingsDependencies(
         currentSiteHost: currentSiteHost,
         ownBundleIdentifier: ownBundleIdentifier,
         updateCheck: updateCheck,
-        statistics: statistics
+        statistics: statistics,
+        appVersion: appVersion,
+        openURL: openURL
     )
 }
 

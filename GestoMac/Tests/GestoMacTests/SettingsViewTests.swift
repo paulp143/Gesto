@@ -66,6 +66,35 @@ struct SettingsViewTests {
         #expect(fitting.height > 0)
     }
 
+    @Test func aboutTabMakesNoUpdateRequest() async {
+        // The update check is switched on, so any request the About tab made would reach the transport.
+        let transport = FakeReleaseFeedTransport(result: .success(releaseResponse(tag: "v9.9.9")))
+        let updateCheck = UpdateCheckModel(
+            controller: UpdateCheckController(
+                currentVersion: ReleaseVersion(major: 1, minor: 0, patch: 0),
+                transport: transport,
+                isEnabled: { true }
+            ),
+            install: makeTestInstallModel(),
+            openURL: { _ in }
+        )
+        let opened = OpenedURLs()
+        let deps = makeTestSettingsDependencies(updateCheck: updateCheck, openURL: { opened.record($0) })
+        let selection = SettingsTabSelection()
+        selection.tab = .about
+        let hosting = NSHostingController(rootView: SettingsView(selection: selection, dependencies: deps))
+        hosting.view.frame = CGRect(x: 0, y: 0, width: SettingsView.windowWidth, height: SettingsView.windowHeight)
+        hosting.view.layoutSubtreeIfNeeded()
+
+        let pane = AboutSettingsPane(version: deps.appVersion, openURL: deps.openURL)
+        pane.reportBug()
+        pane.openRepository()
+
+        #expect(await transport.fetchCount == 0)
+        #expect(opened.urls.count == 2)
+        #expect(opened.urls.allSatisfy { $0.host == "github.com" })
+    }
+
     @Test func closingReleasesVisitedPaneModels() {
         weak var weakPicker: FakeApplicationPicker?
         weak var weakHosting: NSHostingController<SettingsView>?
