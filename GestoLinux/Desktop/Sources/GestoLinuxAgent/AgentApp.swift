@@ -36,6 +36,8 @@ final class AgentApp {
     private var isPaused = false
     /// Serves the update status and runs the update helper (issue #207).
     private var updateHub: AgentUpdateHub?
+    /// The search menu (issue #230); unavailable until `start` knows whether X11 is in use.
+    private var searchMenu = AgentSearchMenu(isAvailable: false, send: { _ in }, hint: { _ in })
 
     func start() {
         guard gesto_init() == 1 else {
@@ -46,6 +48,13 @@ final class AgentApp {
         // The trail needs the overlay (X11) and a 32-bit visual with XShape.
         let canDrawTrail = canDrawOverlay && gesto_trail_init() == 1
         overlay = AgentOverlay(canDrawOverlay: canDrawOverlay, canDrawTrail: canDrawTrail)
+        searchMenu = AgentSearchMenu(
+            isAvailable: canDrawOverlay && gesto_search_menu_init() == 1,
+            send: { [unowned self] in send($0) },
+            hint: { [unowned self] text in
+                overlay.handle(.hudText(text, milliseconds: LinuxSearchMenu.hintMilliseconds))
+            }
+        )
         // The daemon's end is non-blocking; reading must never stall the GTK loop.
         _ = fcntl(0, F_SETFL, fcntl(0, F_GETFL) | O_NONBLOCK)
         let context = Unmanaged.passRetained(self).toOpaque()
@@ -136,8 +145,12 @@ final class AgentApp {
 
     func handle(_ message: DaemonToAgent) {
         switch message {
+        case .strokeBegin:
+            // A new gesture closes an open search menu.
+            searchMenu.close()
+            overlay.handle(message)
         case .hudShow, .hudUpdate, .hudHide, .hudText, .helpBar, .helpBarHide,
-             .strokeBegin, .trailPoint, .overlayStyle:
+             .trailPoint, .overlayStyle:
             overlay.handle(message)
         case .tray(let state):
             switch state {
@@ -154,8 +167,12 @@ final class AgentApp {
             gesto_notify(title, body)
         case .updateSetting(let enabled):
             updateHub?.settingChanged(isEnabled: enabled)
-        case .searchMenuOpen, .searchMenuClose, .launchFiles:
-            break // Wired in #230 Task 12.
+        case .searchMenuOpen(let items):
+            searchMenu.open(items)
+        case .searchMenuClose:
+            searchMenu.close()
+        case .launchFiles:
+            searchMenu.launchFiles()
         }
     }
 
