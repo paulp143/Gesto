@@ -14,7 +14,14 @@ public final class X11DesktopObserver: ActiveAppSource {
     public internal(set) var currentAppIdentifier: String?
     /// First layout of `_XKB_RULES_NAMES`, `nil` if unknown.
     public private(set) var keyboardLayoutName: String?
+    /// Variant of the first layout (`_XKB_RULES_NAMES`, fourth field), `""` if it has none, `nil` if unknown (issue #230).
+    public private(set) var keyboardVariantName: String?
     public var onKeyboardLayoutChange: (@MainActor (String?) -> Void)?
+    /// The active window with its X11 id (issue #230); `nil` if there is none.
+    public private(set) var activeWindow: ActiveWindow?
+    /// Fires when the active window changes, even to another window of the same app (`onChange` only fires when
+    /// the app identifier changes). Not called for the initial value or when no window is active.
+    public var onActiveWindowChange: (@MainActor (ActiveWindow) -> Void)?
     /// `--print-active-app`: logs the identifier and base64 WM_CLASS bytes on every change.
     public var dumpsWMClass = false
 
@@ -66,7 +73,8 @@ public final class X11DesktopObserver: ActiveAppSource {
 
         self.onChange = onChange
         readLayout()
-        currentAppIdentifier = readActiveApp()
+        activeWindow = readActiveWindow()
+        currentAppIdentifier = activeWindow?.appIdentifier
         if dumpsWMClass { log("active app: \(currentAppIdentifier ?? "none")") }
         onChange(currentAppIdentifier)
 
@@ -98,7 +106,12 @@ public final class X11DesktopObserver: ActiveAppSource {
             let notify = UnsafeRawPointer(event).assumingMemoryBound(to: xcb_property_notify_event_t.self).pointee
             guard notify.window == root else { continue }
             if notify.atom == activeWindowAtom {
-                let identifier = readActiveApp()
+                let window = readActiveWindow()
+                let identifier = window?.appIdentifier
+                if window?.id != activeWindow?.id {
+                    activeWindow = window
+                    if let window { onActiveWindowChange?(window) }
+                }
                 if identifier != currentAppIdentifier {
                     currentAppIdentifier = identifier
                     if dumpsWMClass { log("active app: \(identifier ?? "none")") }
@@ -119,6 +132,7 @@ public final class X11DesktopObserver: ActiveAppSource {
         log("lost the X server connection")
         let callback = onChange
         stop()
+        activeWindow = nil
         if currentAppIdentifier != nil {
             currentAppIdentifier = nil
             callback?(nil)
@@ -147,26 +161,36 @@ public final class X11DesktopObserver: ActiveAppSource {
         return [UInt8](UnsafeRawBufferPointer(start: value, count: length))
     }
 
-    private func readActiveApp() -> String? {
+    /// One round trip to the X server for the active window now: the id of `_NET_ACTIVE_WINDOW` and the `WM_CLASS`
+    /// identifier of that window. `nil` without a connection or without an active window (issue #230).
+    public func readActiveWindowNow() -> ActiveWindow? {
+        guard connection != nil else { return nil }
+        return readActiveWindow()
+    }
+
+    private func readActiveWindow() -> ActiveWindow? {
         guard let windowBytes = propertyBytes(root, activeWindowAtom, type: xcb_atom_t(XCB_ATOM_WINDOW.rawValue), longLength: 1),
               windowBytes.count >= 4 else { return nil }
         let window = windowBytes.withUnsafeBytes { $0.loadUnaligned(as: xcb_window_t.self) }
-        guard window != 0,
-              let classBytes = propertyBytes(window, xcb_atom_t(XCB_ATOM_WM_CLASS.rawValue),
+        guard window != 0 else { return nil }
+        guard let classBytes = propertyBytes(window, xcb_atom_t(XCB_ATOM_WM_CLASS.rawValue),
                                              type: xcb_atom_t(XCB_ATOM_STRING.rawValue), longLength: 256)
-        else { return nil }
+        else { return ActiveWindow(id: window, appIdentifier: nil) }
         let identifier = WMClass.appIdentifier(fromProperty: classBytes)
         if dumpsWMClass {
             log("WM_CLASS base64 \(Data(classBytes).base64EncodedString())")
         }
-        return identifier
+        return ActiveWindow(id: window, appIdentifier: identifier)
     }
 
     private func readLayout() {
         let bytes = propertyBytes(root, rulesNamesAtom, type: xcb_atom_t(XCB_ATOM_STRING.rawValue), longLength: 1024)
         let name = bytes.flatMap { XKBLayoutNames.layouts(fromRulesNames: $0).first }
-        guard name != keyboardLayoutName else { return }
+        let variant = bytes.map { XKBLayoutNames.firstVariant(fromRulesNames: $0) }
+        // A changed variant matters for typed text (issue #230), so it reports too.
+        guard name != keyboardLayoutName || variant != keyboardVariantName else { return }
         keyboardLayoutName = name
+        keyboardVariantName = variant
         onKeyboardLayoutChange?(name)
     }
 }
