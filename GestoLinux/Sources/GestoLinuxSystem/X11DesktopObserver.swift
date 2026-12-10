@@ -33,6 +33,8 @@ public final class X11DesktopObserver: ActiveAppSource {
     private var source: MainQueueReadSource?
     var onChange: (@MainActor (String?) -> Void)?
     private var reportedConnectionLoss = false
+    /// `true` while one deferred `drain()` is waiting on the main actor (see `readActiveWindowNow`).
+    private var drainScheduled = false
     /// Called once when the X server connection breaks: the X session is over (logout or a crashed
     /// server). The observer has stopped by then; the app active at that moment is reported as `nil` first.
     public var onConnectionLost: (@MainActor () -> Void)?
@@ -165,7 +167,23 @@ public final class X11DesktopObserver: ActiveAppSource {
     /// identifier of that window. `nil` without a connection or without an active window (issue #230).
     public func readActiveWindowNow() -> ActiveWindow? {
         guard connection != nil else { return nil }
-        return readActiveWindow()
+        let window = readActiveWindow()
+        scheduleDrain()
+        return window
+    }
+
+    /// The round trip above can make xcb move a `_NET_ACTIVE_WINDOW` PropertyNotify that arrives meanwhile into its
+    /// own queue without the descriptor becoming readable again (as in `start()`), so the change would stay unseen
+    /// until the next X event. One drain on the main actor picks it up. It is never inline: the caller is the search
+    /// menu coordinator in the middle of a state change, and a drain calls back into it. At most one is pending.
+    private func scheduleDrain() {
+        guard !drainScheduled else { return }
+        drainScheduled = true
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            self.drainScheduled = false
+            self.drain()
+        }
     }
 
     private func readActiveWindow() -> ActiveWindow? {
