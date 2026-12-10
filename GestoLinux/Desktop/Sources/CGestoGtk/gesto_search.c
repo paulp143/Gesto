@@ -381,6 +381,8 @@ int gesto_search_menu_show(const char *const *titles, int count, gesto_int_cb ch
     gtk_popover_set_has_arrow(GTK_POPOVER(popover), FALSE);
     gtk_popover_set_child(GTK_POPOVER(popover), content);
     GtkGesture *outside = gtk_gesture_click_new();
+    /* Button 0 listens to every button, so a right or middle click outside closes the menu too. */
+    gtk_gesture_single_set_button(GTK_GESTURE_SINGLE(outside), 0);
     gtk_event_controller_set_propagation_phase(GTK_EVENT_CONTROLLER(outside), GTK_PHASE_CAPTURE);
     g_signal_connect(outside, "pressed", G_CALLBACK(menu_outside_pressed), state);
     gtk_widget_add_controller(popover, GTK_EVENT_CONTROLLER(outside));

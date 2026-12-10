@@ -72,9 +72,14 @@ final class AgentSearchMenu {
     }
 
     private func show(_ titles: [String]) -> Bool {
-        let context = Unmanaged.passRetained(self).toOpaque()
         var pointers: [UnsafeMutablePointer<CChar>?] = titles.map { strdup($0) }
         defer { for pointer in pointers { free(pointer) } }
+        // A failed `strdup` leaves a nil entry (the defer frees the others): the menu is not shown then.
+        guard !pointers.contains(where: { $0 == nil }) else {
+            session.close()
+            return false
+        }
+        let context = Unmanaged.passRetained(self).toOpaque()
         let shown = pointers.withUnsafeMutableBufferPointer { buffer in
             buffer.baseAddress!.withMemoryRebound(to: UnsafePointer<CChar>?.self, capacity: buffer.count) { rebound in
                 gesto_search_menu_show(

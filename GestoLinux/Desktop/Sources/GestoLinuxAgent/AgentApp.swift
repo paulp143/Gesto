@@ -48,8 +48,12 @@ final class AgentApp {
         // The trail needs the overlay (X11) and a 32-bit visual with XShape.
         let canDrawTrail = canDrawOverlay && gesto_trail_init() == 1
         overlay = AgentOverlay(canDrawOverlay: canDrawOverlay, canDrawTrail: canDrawTrail)
+        let canShowSearchMenu = canDrawOverlay && gesto_search_menu_init() == 1
+        if canDrawOverlay, !canShowSearchMenu {
+            Self.say("gesto-agent: search menu unavailable: no X11 anchor window")
+        }
         searchMenu = AgentSearchMenu(
-            isAvailable: canDrawOverlay && gesto_search_menu_init() == 1,
+            isAvailable: canShowSearchMenu,
             send: { [unowned self] in send($0) },
             hint: { [unowned self] text in
                 overlay.handle(.hudText(text, milliseconds: LinuxSearchMenu.hintMilliseconds))
