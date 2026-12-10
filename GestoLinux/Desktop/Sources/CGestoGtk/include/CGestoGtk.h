@@ -122,6 +122,10 @@ void gesto_search_entry_connect_changed(void *entry, gesto_text_cb cb, void *ctx
 /* Plain single-line text field with a placeholder, for dialogs. `get_text` is owned by the entry and valid until the
    text changes; copy it at once. */
 void *gesto_entry_new(const char *placeholder);
+/* Enter in an entry made by `gesto_entry_new` presses `button`, the default button of `window`. */
+void gesto_window_set_default_button(void *window, void *button);
+/* One line, cut with "…" at the end when it does not fit; the full text as tooltip. For long URLs in lists. */
+void gesto_label_set_single_line(void *label);
 const char *gesto_entry_get_text(void *entry);
 void gesto_entry_set_text(void *entry, const char *text);
 /* Mini screen with a draggable placeholder box. The box is given in the widget's pixels; dragging draws it

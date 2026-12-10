@@ -110,6 +110,7 @@ final class SearchMenuPane {
         gesto_box_append(texts, gesto_label_new(row.title)!)
         if let subtitle = row.subtitle {
             let url = hint(subtitle)
+            gesto_label_set_single_line(url)
             gesto_box_append(texts, url)
         }
         gesto_box_append(box, texts)
@@ -168,12 +169,12 @@ final class SearchMenuPane {
         }
     }
 
-    /// Runs `body` on the settings under the file lock and reports its result. A file that could not be written
-    /// counts as `.notFound`, so the dialog stays open instead of claiming a change that did not happen.
-    private func change(_ body: (inout GestoSettings) -> SearchEntryChange) -> SearchEntryChange {
+    /// Runs `body` on the settings under the file lock and returns the message for the dialog, `nil` when the
+    /// change is saved. A file that could not be written says so, and the dialog stays open.
+    private func change(_ body: (inout GestoSettings) -> SearchEntryChange) -> String? {
         var result = SearchEntryChange.notFound
         let written = controller.change { result = body(&$0) }
-        return written ? result : .notFound
+        return written ? SearchMenuPaneModel.message(for: result) : SearchMenuPaneModel.saveFailedMessage
     }
 }
 #endif

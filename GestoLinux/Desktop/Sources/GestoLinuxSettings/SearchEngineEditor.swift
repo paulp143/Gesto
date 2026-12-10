@@ -4,8 +4,8 @@ import GestoCore
 import GestoLinuxKit
 
 /// The dialog that adds or edits a web search of the search menu (issue #230): a name and an address with `%s`
-/// for the search term. "Sichern" asks `apply`; a refusal shows its message in the dialog, which stays open.
-/// "Abbrechen" and closing the window change nothing.
+/// for the search term. "Sichern" (also Enter in a field) asks `apply`; a refusal shows its message in the dialog,
+/// which stays open. "Abbrechen" and closing the window change nothing.
 ///
 /// The dialog owns itself: the button callbacks hold it, and GTK releases them when the window is gone.
 final class SearchEngineEditor {
@@ -13,20 +13,21 @@ final class SearchEngineEditor {
     private let nameEntry: Widget
     private let urlEntry: Widget
     private let message: Widget
-    private let apply: (String, String) -> SearchEntryChange
+    private let apply: (String, String) -> String?
 
-    /// `apply` gets the entered name and address and reports what became of them; only `.done` closes the dialog.
+    /// `apply` gets the entered name and address and returns the message to show, or `nil` when they were saved,
+    /// which closes the dialog.
     static func present(
         parent: Widget,
         title: String,
         name: String,
         urlTemplate: String,
-        apply: @escaping (String, String) -> SearchEntryChange
+        apply: @escaping (String, String) -> String?
     ) {
         _ = SearchEngineEditor(parent: parent, title: title, name: name, urlTemplate: urlTemplate, apply: apply)
     }
 
-    private init(parent: Widget, title: String, name: String, urlTemplate: String, apply: @escaping (String, String) -> SearchEntryChange) {
+    private init(parent: Widget, title: String, name: String, urlTemplate: String, apply: @escaping (String, String) -> String?) {
         // Every stored property first: the click handlers below capture `self`.
         self.apply = apply
         window = gesto_dialog_window_new(parent, title, 460, 240)
@@ -49,8 +50,7 @@ final class SearchEngineEditor {
         let save = gesto_button_new("Sichern")!
         onClicked(cancel) { [self] in gesto_window_close(window) }
         onClicked(save) { [self] in
-            let change = self.apply(Self.text(nameEntry), Self.text(urlEntry))
-            if let text = SearchMenuPaneModel.message(for: change) {
+            if let text = self.apply(Self.text(nameEntry), Self.text(urlEntry)) {
                 gesto_label_set_text(message, text)
                 gesto_widget_set_visible(message, 1)
             } else {
@@ -59,6 +59,7 @@ final class SearchEngineEditor {
         }
         gesto_box_append(actions, cancel)
         gesto_box_append(actions, save)
+        gesto_window_set_default_button(window, save)
         gesto_box_append(content, actions)
 
         gesto_window_set_child(window, content)

@@ -116,6 +116,7 @@ struct SearchMenuPaneModelTests {
         #expect(SearchMenuPaneModel.message(for: SearchEntryChange.listFull)
             == "Es sind höchstens 14 Suchmaschinen möglich.")
         #expect(SearchMenuPaneModel.message(for: SearchEntryChange.notFound) == "Der Eintrag ist nicht mehr vorhanden.")
+        #expect(SearchMenuPaneModel.saveFailedMessage == "Die Einstellungen konnten nicht gespeichert werden.")
     }
 
     @Test func introCoversDisabledUnboundAndBound() {

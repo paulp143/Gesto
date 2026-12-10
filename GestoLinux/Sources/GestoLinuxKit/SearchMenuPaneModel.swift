@@ -26,6 +26,8 @@ public enum SearchMenuPaneModel {
     public static let disabledHint = "„Such-Menü öffnen“ ist unter „Gesten“ deaktiviert."
     public static let unboundHint = "Dem Such-Menü ist keine Geste zugeordnet. Lege sie unter „Gesten“ fest."
     public static let notFoundMessage = "Der Eintrag ist nicht mehr vorhanden."
+    /// The settings file could not be written; the dialog stays open.
+    public static let saveFailedMessage = "Die Einstellungen konnten nicht gespeichert werden."
     /// Spotlight and „Dateien" always take a place, so this many web searches fit into the list.
     public static let maximumWebEngines = SearchMenuEntry.maximumCount - 2
     public static let listFullMessage = "Es sind höchstens \(maximumWebEngines) Suchmaschinen möglich."
