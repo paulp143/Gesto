@@ -190,6 +190,18 @@ public final class X11DesktopObserver: ActiveAppSource {
         }
     }
 
+    /// `true` if Shift, Control, Alt (Mod1) or Super (Mod4) is held right now (issue #230). Caps Lock and Num Lock
+    /// (Lock, Mod2) do not count. Without a connection, or if the query fails, the answer is `true`: unknown fails closed.
+    public func modifierKeysHeld() -> Bool {
+        guard let connection else { return true }
+        let cookie = xcb_query_pointer(connection, root)
+        guard let reply = xcb_query_pointer_reply(connection, cookie, nil) else { return true }
+        defer { free(reply) }
+        let relevant = UInt16(XCB_MOD_MASK_SHIFT.rawValue | XCB_MOD_MASK_CONTROL.rawValue
+                              | XCB_MOD_MASK_1.rawValue | XCB_MOD_MASK_4.rawValue)
+        return reply.pointee.mask & relevant != 0
+    }
+
     private func readActiveWindow() -> ActiveWindow? {
         guard let windowBytes = propertyBytes(root, activeWindowAtom, type: xcb_atom_t(XCB_ATOM_WINDOW.rawValue), longLength: 1),
               windowBytes.count >= 4 else { return nil }

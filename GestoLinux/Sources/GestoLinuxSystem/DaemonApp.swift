@@ -108,6 +108,7 @@ public final class DaemonApp {
                 for stroke in strokes where !keyboard.send(stroke) { return false }
                 return true
             },
+            modifiersHeld: { [unowned self] in self.x11Observer?.modifierKeysHeld() ?? true },
             timer: TaskOneShotTimer(),
             log: { log($0) }
         )

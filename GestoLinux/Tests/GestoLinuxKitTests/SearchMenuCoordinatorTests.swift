@@ -42,6 +42,7 @@ private final class Harness {
     var typed: [[LinuxKeyStroke]] = []
     var active: ActiveWindow? = Harness.source
     var typingSucceeds = true
+    var modifiersHeld = false
     let coordinator: SearchMenuCoordinator
 
     init() {
@@ -55,6 +56,7 @@ private final class Harness {
                 box.harness?.typed.append(strokes)
                 return box.harness?.typingSucceeds ?? false
             },
+            modifiersHeld: { box.harness?.modifiersHeld ?? true },
             timer: timer,
             log: { box.harness?.logs.append($0) }
         )
@@ -361,6 +363,29 @@ struct SearchMenuCoordinatorTests {
         #expect(harness.typed.isEmpty)
         #expect(harness.hints == [LinuxSearchMenu.filesNotReadyHint])
         #expect(harness.coordinator.state == .idle)
+    }
+
+    @Test func aHeldModifierCancelsInsteadOfTyping() {
+        let harness = Harness()
+        harness.requestFiles()
+        harness.active = Harness.files
+        harness.coordinator.activeWindowChanged(Harness.files)
+        harness.modifiersHeld = true
+        harness.timer.fire()
+        #expect(harness.typed.isEmpty)
+        #expect(harness.hints == [LinuxSearchMenu.filesNotReadyHint])
+        #expect(harness.coordinator.state == .idle)
+    }
+
+    @Test func withoutAHeldModifierTheTextIsTyped() {
+        let harness = Harness()
+        harness.requestFiles()
+        harness.active = Harness.files
+        harness.coordinator.activeWindowChanged(Harness.files)
+        harness.modifiersHeld = false
+        harness.timer.fire()
+        #expect(harness.typed.count == 1)
+        #expect(harness.hints.isEmpty)
     }
 
     @Test func aFailedTypingGivesAHint() {

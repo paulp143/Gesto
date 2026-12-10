@@ -43,6 +43,9 @@ public final class SearchMenuCoordinator {
     private let send: @MainActor (DaemonToAgent) -> Void
     private let activeWindow: @MainActor () -> ActiveWindow?
     private let type: @MainActor ([LinuxKeyStroke]) -> Bool
+    /// `true` while Shift, Ctrl, Alt or Super is held, or if that is unknown: a held modifier would change what the
+    /// typed keys mean, so the text is typed only when none is held.
+    private let modifiersHeld: @MainActor () -> Bool
     private let timer: any LinuxOneShotTimer
     private let log: @MainActor (String) -> Void
     /// The window the menu was opened from; the Files window must be another one.
@@ -53,11 +56,13 @@ public final class SearchMenuCoordinator {
     public init(send: @escaping @MainActor (DaemonToAgent) -> Void,
                 activeWindow: @escaping @MainActor () -> ActiveWindow?,
                 type: @escaping @MainActor ([LinuxKeyStroke]) -> Bool,
+                modifiersHeld: @escaping @MainActor () -> Bool,
                 timer: any LinuxOneShotTimer,
                 log: @escaping @MainActor (String) -> Void) {
         self.send = send
         self.activeWindow = activeWindow
         self.type = type
+        self.modifiersHeld = modifiersHeld
         self.timer = timer
         self.log = log
     }
@@ -168,6 +173,10 @@ public final class SearchMenuCoordinator {
     private func settle() {
         guard case .settling(let id) = state else { return }
         guard let window = activeWindow(), window.id == id, FilesWindowRule.accepts(window, source: sourceWindow) else {
+            cancel(hint: LinuxSearchMenu.filesNotReadyHint)
+            return
+        }
+        guard !modifiersHeld() else {
             cancel(hint: LinuxSearchMenu.filesNotReadyHint)
             return
         }
