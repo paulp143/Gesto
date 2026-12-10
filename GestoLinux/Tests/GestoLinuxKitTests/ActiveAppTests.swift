@@ -59,3 +59,25 @@ struct ActiveAppTests {
         source.stop()
     }
 }
+
+/// The window rule of the search menu (issue #230).
+@Suite("Files window rule")
+struct FilesWindowRuleTests {
+    @Test func aNewNautilusWindowIsAccepted() {
+        #expect(FilesWindowRule.accepts(ActiveWindow(id: 20, appIdentifier: "org.gnome.Nautilus"), source: 10))
+        #expect(FilesWindowRule.accepts(ActiveWindow(id: 20, appIdentifier: "org.gnome.nautilus"), source: 10))
+    }
+
+    @Test func theSourceWindowIsRefusedEvenIfItIsNautilus() {
+        #expect(!FilesWindowRule.accepts(ActiveWindow(id: 10, appIdentifier: "org.gnome.Nautilus"), source: 10))
+    }
+
+    @Test func otherAppsAreRefused() {
+        #expect(!FilesWindowRule.accepts(ActiveWindow(id: 20, appIdentifier: "gedit"), source: 10))
+        #expect(!FilesWindowRule.accepts(ActiveWindow(id: 20, appIdentifier: nil), source: 10))
+    }
+
+    @Test func aWindowWithoutAnIdIsRefused() {
+        #expect(!FilesWindowRule.accepts(ActiveWindow(id: 0, appIdentifier: "org.gnome.Nautilus"), source: 10))
+    }
+}

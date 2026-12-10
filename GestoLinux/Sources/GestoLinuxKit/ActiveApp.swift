@@ -69,3 +69,27 @@ public enum LinuxAppIdentity {
     /// WM_CLASS of the settings window; the help bar hides for it.
     public static let settingsAppIdentifier = "gesto-settings"
 }
+
+/// The active window: its X11 id and the app identifier of its `WM_CLASS` (issue #230). The id tells two windows of
+/// the same app apart, which the identifier alone cannot.
+public struct ActiveWindow: Equatable, Sendable {
+    public let id: UInt32
+    public let appIdentifier: String?
+
+    public init(id: UInt32, appIdentifier: String?) {
+        self.id = id
+        self.appIdentifier = appIdentifier
+    }
+}
+
+/// Which window counts as the Files window that the search menu opened (issue #230).
+public enum FilesWindowRule {
+    /// The `WM_CLASS` class of Nautilus (`org.gnome.Nautilus`), matched case-insensitively like the profiles.
+    public static let appIdentifier = "org.gnome.nautilus"
+
+    /// `true` for a Nautilus window that is not the window the menu was opened from: the text is only typed into
+    /// a window that is both active and new. A window without an id never counts.
+    public static func accepts(_ window: ActiveWindow, source: UInt32) -> Bool {
+        window.id != 0 && window.id != source && window.appIdentifier?.lowercased() == appIdentifier
+    }
+}
