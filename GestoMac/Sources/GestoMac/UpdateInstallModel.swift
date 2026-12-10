@@ -54,9 +54,9 @@ final class UpdateInstallModel {
     }
 
     /// Production wiring (issue #196): the GitHub downloader, the verifier and installer that use the signature
-    /// of the running app, the gate on `settings.checksForUpdates` and `NSApplication` to quit after the swap.
-    /// Tests pass a fake `downloader` or `installer` so they never reach the network or a real app; the gate and
-    /// everything else stay the production ones.
+    /// of the running app, the gate on `settings.checksForUpdates` and `AppTermination` to quit from the main run
+    /// loop after the swap (issue #234). Tests pass a fake `downloader` or `installer` so they never reach the
+    /// network or a real app; the gate and everything else stay the production ones.
     static func live(
         settings: SettingsModel,
         currentVersion: ReleaseVersion?,
@@ -74,7 +74,7 @@ final class UpdateInstallModel {
                 requirementText: RunningAppSigning.releaseRequirementText
             ),
             isEnabled: { [weak settings] in settings?.checksForUpdates ?? false },
-            terminateApp: { NSApplication.shared.terminate(nil) }
+            terminateApp: { AppTermination.terminateFromMainRunLoop() }
         )
         return UpdateInstallModel(
             controller: controller,

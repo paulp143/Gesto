@@ -185,6 +185,7 @@ targets:
       - path: Sources/GestoMac/RunningAppSigning.swift
       - path: Sources/GestoMac/UpdateArchiveVerifier.swift
       - path: Sources/GestoMac/UpdateInstallModel.swift
+      - path: Sources/GestoMac/AppTermination.swift
       - path: Sources/GestoMac/RelaunchHelper.swift
       - path: Sources/GestoMac/AppBundleInstaller.swift
       - path: Sources/GestoMac/UpdateCheckModel.swift
