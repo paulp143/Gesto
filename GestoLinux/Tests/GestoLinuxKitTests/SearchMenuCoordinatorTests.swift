@@ -342,6 +342,27 @@ struct SearchMenuCoordinatorTests {
         #expect(harness.hints == [LinuxSearchMenu.filesNotReadyHint])
     }
 
+    @Test func aNautilusDialogWhileWaitingCancelsAndNothingIsTyped() {
+        let harness = Harness()
+        harness.requestFiles()
+        harness.coordinator.activeWindowChanged(ActiveWindow(id: 25, appIdentifier: "org.gnome.Nautilus", isNormal: false))
+        #expect(harness.hints == [LinuxSearchMenu.filesNotReadyHint])
+        #expect(harness.coordinator.state == .idle)
+        #expect(!harness.timer.isWaiting)
+        #expect(harness.typed.isEmpty)
+    }
+
+    @Test func aFreshWindowThatIsNotNormalCancelsInsteadOfTyping() {
+        let harness = Harness()
+        harness.requestFiles()
+        harness.coordinator.activeWindowChanged(Harness.files)
+        harness.active = ActiveWindow(id: Harness.filesID, appIdentifier: "org.gnome.Nautilus", isNormal: false)
+        harness.timer.fire()
+        #expect(harness.typed.isEmpty)
+        #expect(harness.hints == [LinuxSearchMenu.filesNotReadyHint])
+        #expect(harness.coordinator.state == .idle)
+    }
+
     @Test func aFailedTypingGivesAHint() {
         let harness = Harness()
         harness.typingSucceeds = false

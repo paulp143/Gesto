@@ -77,7 +77,35 @@ struct FilesWindowRuleTests {
         #expect(!FilesWindowRule.accepts(ActiveWindow(id: 20, appIdentifier: nil), source: 10))
     }
 
+    @Test func aDialogIsRefusedEvenIfItIsNautilus() {
+        #expect(!FilesWindowRule.accepts(ActiveWindow(id: 20, appIdentifier: "org.gnome.Nautilus", isNormal: false), source: 10))
+    }
+
     @Test func aWindowWithoutAnIdIsRefused() {
         #expect(!FilesWindowRule.accepts(ActiveWindow(id: 0, appIdentifier: "org.gnome.Nautilus"), source: 10))
+    }
+}
+
+@Suite("ActiveWindow.isNormalWindow")
+struct ActiveWindowNormalTests {
+    private static let normal: UInt32 = 301
+    private static let dialog: UInt32 = 302
+
+    @Test func aPlainWindowWithoutATypeIsNormal() {
+        #expect(ActiveWindow.isNormalWindow(hasTransientFor: false, windowTypes: [], normalType: Self.normal))
+    }
+
+    @Test func aWindowTypedNormalIsNormal() {
+        #expect(ActiveWindow.isNormalWindow(hasTransientFor: false, windowTypes: [Self.normal], normalType: Self.normal))
+        #expect(ActiveWindow.isNormalWindow(hasTransientFor: false, windowTypes: [Self.dialog, Self.normal], normalType: Self.normal))
+    }
+
+    @Test func otherTypesAreNotNormal() {
+        #expect(!ActiveWindow.isNormalWindow(hasTransientFor: false, windowTypes: [Self.dialog], normalType: Self.normal))
+    }
+
+    @Test func aTransientWindowIsNeverNormal() {
+        #expect(!ActiveWindow.isNormalWindow(hasTransientFor: true, windowTypes: [], normalType: Self.normal))
+        #expect(!ActiveWindow.isNormalWindow(hasTransientFor: true, windowTypes: [Self.normal], normalType: Self.normal))
     }
 }

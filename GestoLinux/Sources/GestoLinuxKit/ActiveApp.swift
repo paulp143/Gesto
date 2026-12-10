@@ -75,10 +75,21 @@ public enum LinuxAppIdentity {
 public struct ActiveWindow: Equatable, Sendable {
     public let id: UInt32
     public let appIdentifier: String?
+    /// `true` for a normal top-level window, `false` for a dialog, popup or other special window
+    /// (`isNormalWindow`). Only a normal window counts as the Files window.
+    public let isNormal: Bool
 
-    public init(id: UInt32, appIdentifier: String?) {
+    public init(id: UInt32, appIdentifier: String?, isNormal: Bool = true) {
         self.id = id
         self.appIdentifier = appIdentifier
+        self.isNormal = isNormal
+    }
+
+    /// A window is normal if it is not transient for another window and its `_NET_WM_WINDOW_TYPE` is missing or lists
+    /// `_NET_WM_WINDOW_TYPE_NORMAL`. A Nautilus dialog (a transient window) must not be taken for the Files window.
+    public static func isNormalWindow(hasTransientFor: Bool, windowTypes: [UInt32], normalType: UInt32) -> Bool {
+        guard !hasTransientFor else { return false }
+        return windowTypes.isEmpty || windowTypes.contains(normalType)
     }
 }
 
@@ -87,9 +98,9 @@ public enum FilesWindowRule {
     /// The `WM_CLASS` class of Nautilus (`org.gnome.Nautilus`), matched case-insensitively like the profiles.
     public static let appIdentifier = "org.gnome.nautilus"
 
-    /// `true` for a Nautilus window that is not the window the menu was opened from: the text is only typed into
-    /// a window that is both active and new. A window without an id never counts.
+    /// `true` for a normal Nautilus window that is not the window the menu was opened from: the text is only typed into
+    /// a window that is both active and new. A window without an id never counts, nor does a dialog.
     public static func accepts(_ window: ActiveWindow, source: UInt32) -> Bool {
-        window.id != 0 && window.id != source && window.appIdentifier?.lowercased() == appIdentifier
+        window.id != 0 && window.id != source && window.isNormal && window.appIdentifier?.lowercased() == appIdentifier
     }
 }

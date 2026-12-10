@@ -30,6 +30,8 @@ public final class X11DesktopObserver: ActiveAppSource {
     private var root: xcb_window_t = 0
     private var activeWindowAtom: xcb_atom_t = 0
     private var rulesNamesAtom: xcb_atom_t = 0
+    private var windowTypeAtom: xcb_atom_t = 0
+    private var normalWindowTypeAtom: xcb_atom_t = 0
     private var source: MainQueueReadSource?
     var onChange: (@MainActor (String?) -> Void)?
     private var reportedConnectionLoss = false
@@ -68,6 +70,8 @@ public final class X11DesktopObserver: ActiveAppSource {
         root = screen.pointee.root
         activeWindowAtom = internAtom("_NET_ACTIVE_WINDOW")
         rulesNamesAtom = internAtom("_XKB_RULES_NAMES")
+        windowTypeAtom = internAtom("_NET_WM_WINDOW_TYPE")
+        normalWindowTypeAtom = internAtom("_NET_WM_WINDOW_TYPE_NORMAL")
 
         var mask: [UInt32] = [UInt32(XCB_EVENT_MASK_PROPERTY_CHANGE.rawValue)]
         _ = xcb_change_window_attributes(connection, root, UInt32(XCB_CW_EVENT_MASK.rawValue), &mask)
@@ -191,14 +195,27 @@ public final class X11DesktopObserver: ActiveAppSource {
               windowBytes.count >= 4 else { return nil }
         let window = windowBytes.withUnsafeBytes { $0.loadUnaligned(as: xcb_window_t.self) }
         guard window != 0 else { return nil }
+        let isNormal = isNormalWindow(window)
         guard let classBytes = propertyBytes(window, xcb_atom_t(XCB_ATOM_WM_CLASS.rawValue),
                                              type: xcb_atom_t(XCB_ATOM_STRING.rawValue), longLength: 256)
-        else { return ActiveWindow(id: window, appIdentifier: nil) }
+        else { return ActiveWindow(id: window, appIdentifier: nil, isNormal: isNormal) }
         let identifier = WMClass.appIdentifier(fromProperty: classBytes)
         if dumpsWMClass {
             log("WM_CLASS base64 \(Data(classBytes).base64EncodedString())")
         }
-        return ActiveWindow(id: window, appIdentifier: identifier)
+        return ActiveWindow(id: window, appIdentifier: identifier, isNormal: isNormal)
+    }
+
+    /// Reads `WM_TRANSIENT_FOR` and `_NET_WM_WINDOW_TYPE` of `window` (issue #230). A window whose type atom could
+    /// not be interned counts as having no type.
+    private func isNormalWindow(_ window: xcb_window_t) -> Bool {
+        let transient = propertyBytes(window, xcb_atom_t(XCB_ATOM_WM_TRANSIENT_FOR.rawValue),
+                                      type: xcb_atom_t(XCB_ATOM_WINDOW.rawValue), longLength: 1) != nil
+        let typeBytes = propertyBytes(window, windowTypeAtom, type: xcb_atom_t(XCB_ATOM_ATOM.rawValue), longLength: 32) ?? []
+        let types = typeBytes.withUnsafeBytes { raw in
+            (0..<(raw.count / 4)).map { raw.loadUnaligned(fromByteOffset: $0 * 4, as: UInt32.self) }
+        }
+        return ActiveWindow.isNormalWindow(hasTransientFor: transient, windowTypes: types, normalType: normalWindowTypeAtom)
     }
 
     private func readLayout() {
