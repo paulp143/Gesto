@@ -395,6 +395,23 @@ void *gesto_search_entry_new(const char *placeholder) {
     return entry;
 }
 
+/* A plain single-line text field (no search icon) for dialogs, for example the search engine editor. */
+void *gesto_entry_new(const char *placeholder) {
+    GtkWidget *entry = gtk_entry_new();
+    gtk_entry_set_placeholder_text(GTK_ENTRY(entry), placeholder);
+    gtk_widget_set_hexpand(entry, TRUE);
+    return entry;
+}
+
+/* Owned by the entry: valid until the text changes. Copy it before the next main loop pass. */
+const char *gesto_entry_get_text(void *entry) {
+    return gtk_editable_get_text(GTK_EDITABLE(entry));
+}
+
+void gesto_entry_set_text(void *entry, const char *text) {
+    gtk_editable_set_text(GTK_EDITABLE(entry), text);
+}
+
 static void search_trampoline(GtkEditable *editable, gpointer data) {
     ui_closure *closure = data;
     closure->text_cb(closure->ctx, gtk_editable_get_text(editable));

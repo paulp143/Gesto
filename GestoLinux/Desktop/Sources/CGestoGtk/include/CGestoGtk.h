@@ -119,6 +119,11 @@ void gesto_color_button_connect_changed(void *button, gesto_int_cb cb, void *ctx
    `changed` gets the whole text after every edit. */
 void *gesto_search_entry_new(const char *placeholder);
 void gesto_search_entry_connect_changed(void *entry, gesto_text_cb cb, void *ctx, gesto_release release);
+/* Plain single-line text field with a placeholder, for dialogs. `get_text` is owned by the entry and valid until the
+   text changes; copy it at once. */
+void *gesto_entry_new(const char *placeholder);
+const char *gesto_entry_get_text(void *entry);
+void gesto_entry_set_text(void *entry, const char *text);
 /* Mini screen with a draggable placeholder box. The box is given in the widget's pixels; dragging draws it
    locally and calls `drop` with its new top-left corner when the drag ends. */
 void *gesto_position_preview_new(int width, int height);
