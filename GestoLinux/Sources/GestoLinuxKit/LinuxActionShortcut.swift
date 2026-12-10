@@ -30,7 +30,7 @@ public enum LinuxActionShortcut {
         case .hideApp: nil
         // Handled by Gesto itself, not by a shortcut.
         case .openSettings, .openAppMenu, .openGestoSettings: nil
-        // Search menu: Linux follows in #230.
+        // Search menu: handled by Gesto itself (#230), no key.
         case .searchMenu: nil
         // No equivalent key in `SpecialKey`, or the desktop environment defines it.
         case .rename, .toggleSidebar, .openHelp, .spotlight, .switchApp, .screenshot: nil
@@ -73,6 +73,7 @@ public enum LinuxActionMap {
     public static func isPerformable(_ action: BoundAction) -> Bool {
         switch action {
         case .builtIn(.openGestoSettings): true
+        case .builtIn(.searchMenu): true
         case .builtIn(let builtIn): LinuxActionShortcut.keys(for: builtIn) != nil
         case .system(let function): LinuxSystemFunctionKey.code(for: function) != nil
         case .custom(let custom): LinuxKeyStroke(custom.keys) != nil
