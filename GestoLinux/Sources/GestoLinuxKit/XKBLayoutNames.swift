@@ -24,8 +24,9 @@ public enum XKBLayoutNames {
     /// guess types the wrong characters. `nil` unless the layout and its variant are known:
     /// `us` without a variant, `de` or `at` without a variant or with `nodeadkeys`. An override "us" or "de" (from
     /// GESTO_KEYBOARD_LAYOUT) wins. The variant comes from `x11Variant`, or from the form `name(variant)` of
-    /// `x11Layout` if `x11Variant` is empty.
-    public static func textLayout(override: String?, x11Layout: String?, x11Variant: String?) -> LinuxKeyboardLayout? {
+    /// the single layout if `x11Variant` is empty. With several layouts the answer is `nil`, because the active group
+    /// is not read and the keys could produce the characters of any of them; only the override helps then.
+    public static func textLayout(override: String?, x11Layouts: [String], x11Variant: String?) -> LinuxKeyboardLayout? {
         if let override {
             switch trimmed(Substring(override)).lowercased() {
             case "us": return .us
@@ -33,7 +34,7 @@ public enum XKBLayoutNames {
             default: break
             }
         }
-        guard let x11Layout else { return nil }
+        guard x11Layouts.count == 1, let x11Layout = x11Layouts.first else { return nil }
         let name = trimmed(x11Layout.prefix { $0 != "(" }).lowercased()
         var variant = trimmed(Substring(x11Variant ?? "")).lowercased()
         if variant.isEmpty, let open = x11Layout.firstIndex(of: "(") {

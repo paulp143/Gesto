@@ -356,7 +356,7 @@ public final class DaemonApp {
         if let observer = x11Observer {
             searchMenu?.textLayout = XKBLayoutNames.textLayout(
                 override: environment["GESTO_KEYBOARD_LAYOUT"],
-                x11Layout: observer.keyboardLayoutName,
+                x11Layouts: observer.keyboardLayoutNames,
                 x11Variant: observer.keyboardVariantName
             )
             layout = XKBLayoutNames.resolve(

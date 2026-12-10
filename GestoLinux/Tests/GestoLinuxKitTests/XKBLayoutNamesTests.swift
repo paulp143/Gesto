@@ -60,38 +60,45 @@ struct XKBLayoutNamesTests {
     }
 
     @Test func textLayoutAcceptsUSAndGermanWithoutAVariant() {
-        #expect(XKBLayoutNames.textLayout(override: nil, x11Layout: "us", x11Variant: "") == .us)
-        #expect(XKBLayoutNames.textLayout(override: nil, x11Layout: "de", x11Variant: "") == .german)
-        #expect(XKBLayoutNames.textLayout(override: nil, x11Layout: "at", x11Variant: nil) == .german)
+        #expect(XKBLayoutNames.textLayout(override: nil, x11Layouts: ["us"], x11Variant: "") == .us)
+        #expect(XKBLayoutNames.textLayout(override: nil, x11Layouts: ["de"], x11Variant: "") == .german)
+        #expect(XKBLayoutNames.textLayout(override: nil, x11Layouts: ["at"], x11Variant: nil) == .german)
     }
 
     @Test func textLayoutAcceptsNoDeadKeysFromEitherSource() {
-        #expect(XKBLayoutNames.textLayout(override: nil, x11Layout: "de", x11Variant: "nodeadkeys") == .german)
-        #expect(XKBLayoutNames.textLayout(override: nil, x11Layout: "de(nodeadkeys)", x11Variant: "") == .german)
-        #expect(XKBLayoutNames.textLayout(override: nil, x11Layout: " DE ", x11Variant: " NoDeadKeys ") == .german)
+        #expect(XKBLayoutNames.textLayout(override: nil, x11Layouts: ["de"], x11Variant: "nodeadkeys") == .german)
+        #expect(XKBLayoutNames.textLayout(override: nil, x11Layouts: ["de(nodeadkeys)"], x11Variant: "") == .german)
+        #expect(XKBLayoutNames.textLayout(override: nil, x11Layouts: [" DE "], x11Variant: " NoDeadKeys ") == .german)
     }
 
     @Test func textLayoutRefusesOtherVariants() {
-        #expect(XKBLayoutNames.textLayout(override: nil, x11Layout: "de", x11Variant: "dvorak") == nil)
-        #expect(XKBLayoutNames.textLayout(override: nil, x11Layout: "de(neo)", x11Variant: "") == nil)
-        #expect(XKBLayoutNames.textLayout(override: nil, x11Layout: "us", x11Variant: "dvorak") == nil)
-        #expect(XKBLayoutNames.textLayout(override: nil, x11Layout: "us", x11Variant: "intl") == nil)
+        #expect(XKBLayoutNames.textLayout(override: nil, x11Layouts: ["de"], x11Variant: "dvorak") == nil)
+        #expect(XKBLayoutNames.textLayout(override: nil, x11Layouts: ["de(neo)"], x11Variant: "") == nil)
+        #expect(XKBLayoutNames.textLayout(override: nil, x11Layouts: ["us"], x11Variant: "dvorak") == nil)
+        #expect(XKBLayoutNames.textLayout(override: nil, x11Layouts: ["us"], x11Variant: "intl") == nil)
     }
 
     @Test func textLayoutRefusesOtherLayoutsAndMissingOnes() {
-        #expect(XKBLayoutNames.textLayout(override: nil, x11Layout: "fr", x11Variant: "") == nil)
-        #expect(XKBLayoutNames.textLayout(override: nil, x11Layout: nil, x11Variant: nil) == nil)
-        #expect(XKBLayoutNames.textLayout(override: nil, x11Layout: "", x11Variant: "") == nil)
+        #expect(XKBLayoutNames.textLayout(override: nil, x11Layouts: ["fr"], x11Variant: "") == nil)
+        #expect(XKBLayoutNames.textLayout(override: nil, x11Layouts: [], x11Variant: nil) == nil)
+        #expect(XKBLayoutNames.textLayout(override: nil, x11Layouts: [""], x11Variant: "") == nil)
     }
 
     @Test func textLayoutOverrideWinsEvenOverAnUnknownLayout() {
-        #expect(XKBLayoutNames.textLayout(override: "de", x11Layout: "fr", x11Variant: "") == .german)
-        #expect(XKBLayoutNames.textLayout(override: " US ", x11Layout: "de", x11Variant: "neo") == .us)
-        #expect(XKBLayoutNames.textLayout(override: nil, x11Layout: nil, x11Variant: nil) == nil)
+        #expect(XKBLayoutNames.textLayout(override: "de", x11Layouts: ["fr"], x11Variant: "") == .german)
+        #expect(XKBLayoutNames.textLayout(override: " US ", x11Layouts: ["de"], x11Variant: "neo") == .us)
+        #expect(XKBLayoutNames.textLayout(override: nil, x11Layouts: [], x11Variant: nil) == nil)
+    }
+
+    @Test func textLayoutRefusesSeveralLayouts() {
+        // The active group of a multi-layout setup is not read, so the layout in use is unknown.
+        #expect(XKBLayoutNames.textLayout(override: nil, x11Layouts: ["de", "us"], x11Variant: "") == nil)
+        #expect(XKBLayoutNames.textLayout(override: nil, x11Layouts: ["us", "de"], x11Variant: "") == nil)
+        #expect(XKBLayoutNames.textLayout(override: "de", x11Layouts: ["de", "us"], x11Variant: "") == .german)
     }
 
     @Test func textLayoutIgnoresAnInvalidOverride() {
-        #expect(XKBLayoutNames.textLayout(override: "fr", x11Layout: "de", x11Variant: "") == .german)
-        #expect(XKBLayoutNames.textLayout(override: "fr", x11Layout: "fr", x11Variant: "") == nil)
+        #expect(XKBLayoutNames.textLayout(override: "fr", x11Layouts: ["de"], x11Variant: "") == .german)
+        #expect(XKBLayoutNames.textLayout(override: "fr", x11Layouts: ["fr"], x11Variant: "") == nil)
     }
 }

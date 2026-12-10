@@ -14,6 +14,8 @@ public final class X11DesktopObserver: ActiveAppSource {
     public internal(set) var currentAppIdentifier: String?
     /// First layout of `_XKB_RULES_NAMES`, `nil` if unknown.
     public private(set) var keyboardLayoutName: String?
+    /// All layouts of `_XKB_RULES_NAMES`; empty if unknown (issue #230).
+    public private(set) var keyboardLayoutNames: [String] = []
     /// Variant of the first layout (`_XKB_RULES_NAMES`, fourth field), `""` if it has none, `nil` if unknown (issue #230).
     public private(set) var keyboardVariantName: String?
     public var onKeyboardLayoutChange: (@MainActor (String?) -> Void)?
@@ -233,9 +235,11 @@ public final class X11DesktopObserver: ActiveAppSource {
     private func readLayout() {
         let bytes = propertyBytes(root, rulesNamesAtom, type: xcb_atom_t(XCB_ATOM_STRING.rawValue), longLength: 1024)
         let name = bytes.flatMap { XKBLayoutNames.layouts(fromRulesNames: $0).first }
+        let names = bytes.map { XKBLayoutNames.layouts(fromRulesNames: $0) } ?? []
         let variant = bytes.map { XKBLayoutNames.firstVariant(fromRulesNames: $0) }
         // A changed variant matters for typed text (issue #230), so it reports too.
-        guard name != keyboardLayoutName || variant != keyboardVariantName else { return }
+        guard name != keyboardLayoutName || variant != keyboardVariantName || names != keyboardLayoutNames else { return }
+        keyboardLayoutNames = names
         keyboardLayoutName = name
         keyboardVariantName = variant
         onKeyboardLayoutChange?(name)
