@@ -117,6 +117,29 @@ struct SearchMenuCoordinatorTests {
         #expect(harness.hints.isEmpty)
     }
 
+    @Test func aNewRequestReplacesASettlingRequest() {
+        let harness = Harness()
+        harness.requestFiles()
+        harness.active = Harness.files
+        harness.coordinator.activeWindowChanged(Harness.files)
+        #expect(harness.coordinator.state == .settling(window: Harness.filesID))
+        harness.coordinator.requestOpen(.default)
+        #expect(harness.coordinator.state == .menuRequested(source: Harness.filesID))
+        harness.timer.fire()
+        #expect(harness.typed.isEmpty)
+        #expect(harness.hints.isEmpty)
+    }
+
+    @Test func aSecondOpenWhileTheMenuIsOpenTakesTheNewSourceWindow() {
+        let harness = Harness()
+        harness.coordinator.requestOpen(.default)
+        harness.active = ActiveWindow(id: 15, appIdentifier: "firefox")
+        harness.coordinator.requestOpen(.default)
+        #expect(harness.coordinator.state == .menuRequested(source: 15))
+        harness.coordinator.filesRequested(query: "hello")
+        #expect(harness.coordinator.state == .waitingForFiles(source: 15))
+    }
+
     @Test func strokePressedClosesTheRequestSilentlyWhileTheMenuIsOpen() {
         let harness = Harness()
         harness.coordinator.requestOpen(.default)
@@ -342,6 +365,15 @@ struct SearchMenuCoordinatorTests {
         harness.timer.fire()
         #expect(harness.typed.isEmpty)
         #expect(harness.hints == [LinuxSearchMenu.filesNotReadyHint])
+    }
+
+    @Test func aFilesWindowWithoutWMClassCancels() {
+        let harness = Harness()
+        harness.requestFiles()
+        harness.coordinator.activeWindowChanged(ActiveWindow(id: 20, appIdentifier: nil))
+        #expect(harness.hints == [LinuxSearchMenu.filesNotReadyHint])
+        #expect(harness.coordinator.state == .idle)
+        #expect(harness.typed.isEmpty)
     }
 
     @Test func aNautilusDialogWhileWaitingCancelsAndNothingIsTyped() {

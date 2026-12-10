@@ -135,4 +135,15 @@ struct GtkProcessRulesTests {
         #expect(source.contains("g_ascii_strncasecmp"))
         #expect(source.components(separatedBy: "g_app_info_launch_default_for_uri_async(").count == 2)
     }
+
+    /// The search menu handles the selected text, so its sources must not print or log anything (issue #230).
+    @Test func searchMenuSourcesDoNotLog() throws {
+        let paths = ["Desktop/Sources/GestoLinuxAgent/AgentSearchMenu.swift", Self.webSearchSource]
+        for path in paths {
+            let text = try String(contentsOf: Self.packageRoot.appendingPathComponent(path), encoding: .utf8)
+            for token in ["print(", "g_print", "g_message", "g_warning", "g_debug", "printf", "NSLog"] {
+                #expect(!text.contains(token), "\(path) uses \(token)")
+            }
+        }
+    }
 }

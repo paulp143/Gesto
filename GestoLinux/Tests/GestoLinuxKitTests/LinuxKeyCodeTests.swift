@@ -27,6 +27,22 @@ struct LinuxKeyCodeTests {
         #expect(LinuxKeyCode.code(for: "ä") == nil)
     }
 
+    @Test func everyTypingStrokeLiesInTheVirtualKeyboardRange() {
+        let printable = (0x20...0x7E).compactMap { Unicode.Scalar($0).map(Character.init) }
+        let characters = printable + Array("äöüÄÖÜß§€°")
+        for layout in LinuxKeyboardLayout.allCases {
+            for character in characters {
+                guard let strokes = LinuxTextTyping.strokes(for: String(character), layout: layout) else { continue }
+                for stroke in strokes {
+                    #expect(LinuxKeyCode.virtualKeyboardKeys.contains(stroke.key), "\(character) on \(layout)")
+                    for modifier in stroke.modifiers {
+                        #expect(LinuxKeyCode.virtualKeyboardKeys.contains(modifier), "\(character) on \(layout)")
+                    }
+                }
+            }
+        }
+    }
+
     @Test func allCodesLieInTheVirtualKeyboardRange() {
         let characters = KeyCombination.supportedKeys.compactMap { LinuxKeyCode.code(for: $0) }
         let specials = SpecialKey.allCases.map { LinuxKeyCode.code(for: $0) }

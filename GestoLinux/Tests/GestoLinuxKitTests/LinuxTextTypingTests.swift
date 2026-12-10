@@ -23,6 +23,12 @@ struct LinuxTextTypingTests {
         #expect(LinuxTextTyping.strokes(for: "Ä@ß", layout: .german) == [Self.stroke(40, [Self.shift]), Self.stroke(16, [Self.altGr]), Self.stroke(12)])
     }
 
+    @Test func aDecomposedUmlautIsTypedLikeTheComposedOne() {
+        // "a" + combining diaeresis is the same Character as "ä", so it must give the same single stroke.
+        #expect(LinuxTextTyping.strokes(for: "a\u{0308}", layout: .german) == [Self.stroke(40)])
+        #expect(LinuxTextTyping.strokes(for: "a\u{0308}", layout: .german) == LinuxTextTyping.strokes(for: "ä", layout: .german))
+    }
+
     @Test func aDeadKeyMakesTheWholeTextNil() {
         #expect(LinuxTextTyping.strokes(for: "^", layout: .german) == nil)
         #expect(LinuxTextTyping.strokes(for: "a´", layout: .german) == nil)

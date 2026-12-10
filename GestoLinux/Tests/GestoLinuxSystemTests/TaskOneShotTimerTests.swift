@@ -36,5 +36,17 @@ struct TaskOneShotTimerTests {
         try? await Task.sleep(nanoseconds: 120_000_000)
         #expect(counter.fired == ["second"])
     }
+
+    @Test func cancelInsideTheActionLeavesTheTimerReusable() async {
+        let timer = TaskOneShotTimer()
+        let counter = Counter()
+        timer.schedule(afterMilliseconds: 10) {
+            counter.fired.append("first")
+            timer.cancel()
+        }
+        #expect(await eventually { counter.fired == ["first"] })
+        timer.schedule(afterMilliseconds: 10) { counter.fired.append("second") }
+        #expect(await eventually { counter.fired == ["first", "second"] })
+    }
 }
 #endif
