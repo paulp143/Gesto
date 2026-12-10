@@ -80,7 +80,7 @@ Unit-Tests erreichen den Event-Tap, die Bedienungshilfen-Berechtigung und echte 
 35. [Nutzer] Ein eigenes Tastenkürzel aufnehmen und eine Geste neu aufnehmen, dabei einmal mit Esc abbrechen und einmal den Tab wechseln. — **Erwartet:** Die Aufnahme bricht sauber ab, nichts wird halb gespeichert.
 36. [Agent] Den Speicher mit geöffnetem und geschlossenem Einstellungsfenster messen: `ps -o rss= -p "$(pgrep -x Gesto)"` und `footprint Gesto`. — **Erwartet:** Die Werte sind im Release-Issue notiert und im Verhältnis zu früheren Läufen unauffällig.
 
-- [ ] **[Nutzer]** Einstellungen → Über Gesto öffnen (#235). — **Erwartet:** Version und Build stimmen mit dem Statusmenü überein. „Star on GitHub“ öffnet das Repo im Browser. „Fehler melden“ öffnet das Bug-Formular auf GitHub, **nach dem Merge prüfen**: Solange `bug.yml` nicht auf `main` liegt, zeigt GitHub ein leeres Formular oder eine 404-Seite. Gesto selbst stellt beim Klick keine Anfrage (`lsof -i -a -p "$(pgrep -x Gesto)"` ohne Ausgabe).
+- [ ] **[Nutzer]** Einstellungen → Über Gesto öffnen (#235). — **Erwartet:** Version und Build stimmen mit dem Statusmenü überein. „Star on GitHub“ öffnet das Repo im Browser. „Sicherheitsproblem melden“ öffnet die private Meldung (nichts absenden). „Fehler melden“ öffnet das Bug-Formular auf GitHub, **nach dem Merge prüfen**: Solange `bug.yml` nicht auf `main` liegt, zeigt GitHub ein leeres Formular oder eine 404-Seite. Ebenfalls nach dem Merge: Unter Issues → New issue steht neben den Vorlagen der Eintrag „Report a security vulnerability“, und das Bug-Formular nennt den privaten Link. Gesto selbst stellt beim Klick keine Anfrage (`lsof -i -a -p "$(pgrep -x Gesto)"` ohne Ausgabe).
 
 ## Erweiterte Prüfung
 
@@ -138,7 +138,7 @@ Eigener Lauf für Zorin OS unter X11, vor dem Merge von 11a (#207, #208). Die Nu
 53. [Nutzer] Gesto beenden (`pkill -x gesto; pkill -x gesto-agent; pkill -x gesto-settings`) und neu starten. — **Erwartet:** Der Schalter bleibt in dem Zustand, den er zuletzt hatte. Ist er an, wird die Prüfung genau einmal beim Start ausgeführt.
 
 - [ ] Alle Schritte 45–53 wie erwartet. Abweichungen als eigenes Issue mit Verweis auf #207 oder #208.
-- [ ] **[Nutzer]** In `gesto-settings` den letzten Tab „Über Gesto“ öffnen (#235). — **Erwartet:** Die Version steht ohne Build, alle Texte brechen im Fenster um, „Star on GitHub“ öffnet das Repo im Browser. „Fehler melden“ öffnet das Bug-Formular, **nach dem Merge prüfen** (vorher leeres Formular oder 404). `ss -tnp | grep gesto` zeigt dabei keine Verbindung von Gesto. Am Ende von „Allgemein“ steht keine Versionszeile mehr.
+- [ ] **[Nutzer]** In `gesto-settings` den letzten Tab „Über Gesto“ öffnen (#235). — **Erwartet:** Die Version steht ohne Build, alle Texte brechen im Fenster um, die drei Knöpfe passen nebeneinander ins Fenster (sonst ist das ein Fehler), „Sicherheitsproblem melden“ öffnet die private Meldung, „Star on GitHub“ öffnet das Repo im Browser. „Fehler melden“ öffnet das Bug-Formular, **nach dem Merge prüfen** (vorher leeres Formular oder 404). `ss -tnp | grep gesto` zeigt dabei keine Verbindung von Gesto. Am Ende von „Allgemein“ steht keine Versionszeile mehr.
 
 ## Linux: Selbst-Update der Home-Ordner-Installation (manuell)
 

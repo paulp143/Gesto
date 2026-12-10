@@ -1,26 +1,28 @@
+import AppKit
 import GestoCore
 import SwiftUI
 
-/// "Über Gesto" tab (issue #235): name, version and build, links to the bug form and the repository, and
-/// what Gesto does with data. The links only hand a URL to the default browser; nothing here touches the network.
+/// "Über Gesto" tab (issue #235): app icon, name and version, two buttons that open GitHub, and a short
+/// privacy statement with the exceptions folded away. The buttons only hand a URL to the default browser;
+/// nothing here touches the network.
 struct AboutSettingsPane: View {
     let version: AppVersionDetails
     let openURL: @MainActor (URL) -> Void
 
-    static let versionSectionSymbol = "info.circle"
-    static let versionRowTitle = "Version"
-    static let buildRowTitle = "Build"
+    /// The exceptions stay folded until the user opens them.
+    @State private var showsDetails = false
+
     static let unknownValue = "unbekannt"
-    static let feedbackSectionTitle = "Mitmachen"
-    static let feedbackSectionSymbol = "bubble.left.and.bubble.right"
     static let reportBugTitle = "Fehler melden"
-    static let reportBugHint = "Öffnet die Vorlage für Fehlerberichte auf GitHub. Das Repo ist öffentlich: Trage keine privaten Daten wie Pfade, Hostnamen oder Geräte-IDs ein."
+    static let reportBugSymbol = "ladybug"
+    static let reportSecurityTitle = "Sicherheitsproblem melden"
+    static let reportSecuritySymbol = "lock.shield"
     static let starTitle = "Star on GitHub"
-    static let starHint = "Öffnet das Repo von Gesto auf GitHub."
-    static let linksHint = "Die Links öffnen sich im Standardbrowser. Gesto selbst stellt dabei keine Anfrage."
+    static let starSymbol = "star"
     static let privacySectionTitle = "Datenschutz"
     static let privacySectionSymbol = "hand.raised"
-    static let privacyText = "Gesto erhebt keine Daten und sendet keine an einen Online-Dienst. Gesten und Einstellungen bleiben auf diesem Gerät."
+    static let privacyText = "Gesto erhebt keine Daten und sendet keine an einen Online-Dienst."
+    static let detailsTitle = "Ausnahmen und Details"
     /// Names the update check by the titles of the tab and section it lives in, so the text cannot drift from them.
     static var updateExceptionText: String {
         "Einzige Ausnahme ist die Update-Prüfung unter \(SettingsTab.general.title) › \(UpdateCheckModel.sectionTitle). Sie ist standardmäßig aus und fragt eingeschaltet nur \(GitHubUpdateEndpoints.apiHost) nach der neuesten Version. Ein Update lädt Gesto nur, wenn du „Jetzt installieren“ drückst."
@@ -36,9 +38,21 @@ struct AboutSettingsPane: View {
         value ?? unknownValue
     }
 
+    /// "Version 0.1.0 (482)"; "Version 0.1.0" without a build number; "Version unbekannt" without a version.
+    static func versionLine(_ details: AppVersionDetails) -> String {
+        let text = "Version \(valueText(details.version))"
+        guard let build = details.build else { return text }
+        return "\(text) (\(build))"
+    }
+
     /// Hands the bug form to the default browser.
     func reportBug() {
         openURL(ProjectLinks.bugReportURL)
+    }
+
+    /// Hands the private vulnerability report to the default browser, so a security problem never lands in a public issue.
+    func reportSecurityProblem() {
+        openURL(ProjectLinks.securityReportURL)
     }
 
     /// Hands the repository page to the default browser.
@@ -47,41 +61,50 @@ struct AboutSettingsPane: View {
     }
 
     var body: some View {
-        Form {
-            Section {
-                SettingsRow(Self.versionRowTitle) {
-                    Text(Self.valueText(version.version)).textSelection(.enabled)
+        ScrollView {
+            VStack(spacing: 24) {
+                VStack(spacing: 6) {
+                    Image(nsImage: NSApplication.shared.applicationIconImage)
+                        .resizable()
+                        .frame(width: 96, height: 96)
+                        .accessibilityHidden(true)
+                    Text(version.name)
+                        .font(.largeTitle.bold())
+                    Text(Self.versionLine(version))
+                        .foregroundStyle(.secondary)
+                        .textSelection(.enabled)
                 }
-                SettingsRow(Self.buildRowTitle) {
-                    Text(Self.valueText(version.build)).textSelection(.enabled)
+                HStack(spacing: 12) {
+                    Button { reportBug() } label: {
+                        Label(Self.reportBugTitle, systemImage: Self.reportBugSymbol)
+                    }
+                    Button { reportSecurityProblem() } label: {
+                        Label(Self.reportSecurityTitle, systemImage: Self.reportSecuritySymbol)
+                    }
+                    Button { openRepository() } label: {
+                        Label(Self.starTitle, systemImage: Self.starSymbol)
+                    }
                 }
-            } header: {
-                SettingsSectionHeader(title: version.name, systemImage: Self.versionSectionSymbol)
+                .controlSize(.large)
+                VStack(alignment: .leading, spacing: 8) {
+                    SettingsSectionHeader(title: Self.privacySectionTitle, systemImage: Self.privacySectionSymbol)
+                    Text(Self.privacyText)
+                    DisclosureGroup(Self.detailsTitle, isExpanded: $showsDetails) {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(Self.updateExceptionText)
+                            Text(Self.searchMenuText)
+                            Text(Self.statisticsText)
+                        }
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .padding(.top, 4)
+                    }
+                }
+                .frame(maxWidth: 440, alignment: .leading)
             }
-            Section {
-                Button(Self.reportBugTitle) { reportBug() }
-                hint(Self.reportBugHint)
-                Button(Self.starTitle) { openRepository() }
-                hint(Self.starHint)
-                hint(Self.linksHint)
-            } header: {
-                SettingsSectionHeader(title: Self.feedbackSectionTitle, systemImage: Self.feedbackSectionSymbol)
-            }
-            Section {
-                hint(Self.privacyText)
-                hint(Self.updateExceptionText)
-                hint(Self.searchMenuText)
-                hint(Self.statisticsText)
-            } header: {
-                SettingsSectionHeader(title: Self.privacySectionTitle, systemImage: Self.privacySectionSymbol)
-            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 32)
+            .padding(.horizontal, 24)
         }
-        .formStyle(.grouped)
-    }
-
-    private func hint(_ text: String) -> some View {
-        Text(text)
-            .font(.callout)
-            .foregroundStyle(.secondary)
     }
 }

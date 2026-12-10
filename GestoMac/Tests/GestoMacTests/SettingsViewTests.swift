@@ -88,10 +88,11 @@ struct SettingsViewTests {
 
         let pane = AboutSettingsPane(version: deps.appVersion, openURL: deps.openURL)
         pane.reportBug()
+        pane.reportSecurityProblem()
         pane.openRepository()
 
         #expect(await transport.fetchCount == 0)
-        #expect(opened.urls.count == 2)
+        #expect(opened.urls.count == 3)
         #expect(opened.urls.allSatisfy { $0.host == "github.com" })
     }
 

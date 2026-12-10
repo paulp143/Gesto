@@ -12,12 +12,15 @@ struct AboutPaneModelTests {
     @Test("the shared texts equal the macOS texts literally")
     func sharedTextsEqualMacOSLiterally() {
         #expect(AboutPaneModel.reportBugTitle == "Fehler melden")
+        #expect(AboutPaneModel.reportSecurityTitle == "Sicherheitsproblem melden")
         #expect(AboutPaneModel.starTitle == "Star on GitHub")
-        #expect(AboutPaneModel.reportBugHint == "Öffnet die Vorlage für Fehlerberichte auf GitHub. Das Repo ist öffentlich: Trage keine privaten Daten wie Pfade, Hostnamen oder Geräte-IDs ein.")
-        #expect(AboutPaneModel.starHint == "Öffnet das Repo von Gesto auf GitHub.")
-        #expect(AboutPaneModel.linksHint == "Die Links öffnen sich im Standardbrowser. Gesto selbst stellt dabei keine Anfrage.")
-        #expect(AboutPaneModel.privacyText == "Gesto erhebt keine Daten und sendet keine an einen Online-Dienst. Gesten und Einstellungen bleiben auf diesem Gerät.")
+        #expect(AboutPaneModel.privacyText == "Gesto erhebt keine Daten und sendet keine an einen Online-Dienst.")
         #expect(AboutPaneModel.searchMenuText == "Das Such-Menü gibt markierten Text erst nach deinem Klick auf einen Web-Eintrag an den Standardbrowser weiter. Gesto selbst stellt dabei keine Anfrage.")
+    }
+
+    @Test("the details paragraph holds the three sentences in order")
+    func detailsTextHoldsTheThreeSentences() {
+        #expect(AboutPaneModel.detailsText == "\(AboutPaneModel.updateExceptionText) \(AboutPaneModel.searchMenuText) \(AboutPaneModel.statisticsText)")
     }
 
     @Test("the version text reads the version file")

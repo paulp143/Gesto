@@ -4,34 +4,38 @@ import Foundation
 import GestoCore
 import GestoLinuxKit
 
-/// The "Über Gesto" tab (issue #235): version, the two links and the privacy text. The link buttons hand the
-/// address to the desktop's browser; this process makes no request.
+/// The "Über Gesto" tab (issue #235): name and version, the three GitHub buttons side by side (bug, private
+/// security report, star) and a short privacy
+/// statement with the exceptions in one compact paragraph. The link buttons hand the address to the desktop's
+/// browser; this process makes no request.
 final class AboutPane {
     let root: Widget
 
     init(executablePath: String) {
-        root = gesto_box_new(1, 12)
-        gesto_widget_set_margins(root, 16)
+        root = gesto_box_new(1, 16)
+        gesto_widget_set_margins(root, 24)
 
-        gesto_box_append(root, heading(AboutPaneModel.appName))
+        let title = gesto_label_new(AboutPaneModel.appName)!
+        gesto_widget_add_class(title, "title-1")
+        gesto_box_append(root, title)
         let rawVersion = LinuxPaths.versionFile(executablePath: executablePath)
             .flatMap { try? String(contentsOfFile: $0, encoding: .utf8) }
         let versionLabel = gesto_label_new(AboutPaneModel.versionText(fileText: rawVersion))!
         gesto_label_set_selectable(versionLabel, 1)
+        gesto_widget_add_class(versionLabel, "dim-label")
         gesto_box_append(root, versionLabel)
 
-        gesto_box_append(root, heading(AboutPaneModel.feedbackTitle))
-        gesto_box_append(root, gesto_link_button_new(ProjectLinks.bugReportAddress, AboutPaneModel.reportBugTitle)!)
-        gesto_box_append(root, hint(AboutPaneModel.reportBugHint))
-        gesto_box_append(root, gesto_link_button_new(ProjectLinks.repositoryAddress, AboutPaneModel.starTitle)!)
-        gesto_box_append(root, hint(AboutPaneModel.starHint))
-        gesto_box_append(root, hint(AboutPaneModel.linksHint))
+        let buttons = gesto_box_new(0, 12)!
+        gesto_box_append(buttons, gesto_link_button_new(ProjectLinks.bugReportAddress, AboutPaneModel.reportBugTitle)!)
+        gesto_box_append(buttons, gesto_link_button_new(ProjectLinks.securityReportAddress, AboutPaneModel.reportSecurityTitle)!)
+        gesto_box_append(buttons, gesto_link_button_new(ProjectLinks.repositoryAddress, AboutPaneModel.starTitle)!)
+        gesto_box_append(root, buttons)
 
         gesto_box_append(root, heading(AboutPaneModel.privacyTitle))
-        gesto_box_append(root, hint(AboutPaneModel.privacyText))
-        gesto_box_append(root, hint(AboutPaneModel.updateExceptionText))
-        gesto_box_append(root, hint(AboutPaneModel.searchMenuText))
-        gesto_box_append(root, hint(AboutPaneModel.statisticsText))
+        let privacy = gesto_label_new(AboutPaneModel.privacyText)!
+        gesto_label_set_wrap(privacy, 1)
+        gesto_box_append(root, privacy)
+        gesto_box_append(root, hint(AboutPaneModel.detailsText))
     }
 }
 #endif

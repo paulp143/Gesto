@@ -19,6 +19,14 @@ struct AboutSettingsPaneTests {
         #expect(opened.urls == [ProjectLinks.bugReportURL])
     }
 
+    @Test("Sicherheitsproblem melden opens the private vulnerability report, not a public issue")
+    func reportSecurityOpensThePrivateReport() {
+        let opened = OpenedURLs()
+        pane(opened: opened).reportSecurityProblem()
+        #expect(opened.urls == [ProjectLinks.securityReportURL])
+        #expect(opened.urls.first?.path == "/paulp143/Gesto/security/advisories/new")
+    }
+
     @Test("Star on GitHub opens the repository")
     func starOpensTheRepository() {
         let opened = OpenedURLs()
@@ -31,14 +39,23 @@ struct AboutSettingsPaneTests {
         let opened = OpenedURLs()
         let about = pane(opened: opened)
         about.reportBug()
+        about.reportSecurityProblem()
         about.openRepository()
-        #expect(opened.urls.count == 2)
+        #expect(opened.urls.count == 3)
         #expect(opened.urls.allSatisfy { $0.host == "github.com" })
+    }
+
+    @Test("button titles")
+    func buttonTitles() {
+        #expect(AboutSettingsPane.reportBugTitle == "Fehler melden")
+        #expect(AboutSettingsPane.reportSecurityTitle == "Sicherheitsproblem melden")
+        #expect(AboutSettingsPane.starTitle == "Star on GitHub")
     }
 
     @Test("privacy text literal")
     func privacyTextLiteral() {
-        #expect(AboutSettingsPane.privacyText == "Gesto erhebt keine Daten und sendet keine an einen Online-Dienst. Gesten und Einstellungen bleiben auf diesem Gerät.")
+        #expect(AboutSettingsPane.privacyText == "Gesto erhebt keine Daten und sendet keine an einen Online-Dienst.")
+        #expect(AboutSettingsPane.detailsTitle == "Ausnahmen und Details")
     }
 
     @Test("the update text names only the API host and the general tab")
@@ -63,18 +80,28 @@ struct AboutSettingsPaneTests {
         #expect(text.contains("Allgemein › Statistik"))
     }
 
-    @Test("missing version and build show unbekannt")
-    func missingVersionAndBuildShowUnbekannt() {
+    @Test("missing version shows unbekannt")
+    func missingVersionShowsUnbekannt() {
         #expect(AboutSettingsPane.valueText(nil) == "unbekannt")
         #expect(AboutSettingsPane.valueText("0.1.0") == "0.1.0")
     }
 
-    @Test("section symbols exist")
-    func sectionSymbolsExist() {
+    @Test("the version line", arguments: [
+        (AppVersionDetails(name: "Gesto", version: "0.1.0", build: "482"), "Version 0.1.0 (482)"),
+        (AppVersionDetails(name: "Gesto", version: "0.1.0", build: nil), "Version 0.1.0"),
+        (AppVersionDetails(name: "Gesto", version: nil, build: nil), "Version unbekannt"),
+    ])
+    func versionLine(_ details: AppVersionDetails, _ expected: String) {
+        #expect(AboutSettingsPane.versionLine(details) == expected)
+    }
+
+    @Test("symbols exist")
+    func symbolsExist() {
         // Read in the body: the pane constants are main-actor isolated, which `arguments:` cannot await.
         let names = [
-            AboutSettingsPane.versionSectionSymbol,
-            AboutSettingsPane.feedbackSectionSymbol,
+            AboutSettingsPane.reportBugSymbol,
+            AboutSettingsPane.reportSecuritySymbol,
+            AboutSettingsPane.starSymbol,
             AboutSettingsPane.privacySectionSymbol,
         ]
         for name in names {
