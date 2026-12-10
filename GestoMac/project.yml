@@ -153,6 +153,7 @@ targets:
       - path: Sources/GestoMac/GestureStatusModel.swift
       - path: Sources/GestoMac/GeneralSettingsPane.swift
       - path: Sources/GestoMac/PermissionsSettingsPane.swift
+      - path: Sources/GestoMac/AboutSettingsPane.swift
       - path: Sources/GestoMac/PermissionOnboarding.swift
       - path: Sources/GestoMac/ActionPresentation.swift
       - path: Sources/GestoMac/GesturePresentation.swift
