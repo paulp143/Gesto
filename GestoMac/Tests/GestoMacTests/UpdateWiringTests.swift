@@ -56,13 +56,19 @@ struct UpdateWiringTests {
         #expect(count(of: "install.settingDidChange(isEnabled:", in: text) == 1)
     }
 
-    @Test("the production install uses the release signature of the running app and quits through NSApplication")
+    @Test("the production install uses the release signature of the running app and quits from the main run loop")
     func productionInstallWiring() throws {
         let text = try source("UpdateInstallModel.swift")
         #expect(count(of: "RunningAppSigning.releaseRequirementText", in: text) == 2)
         #expect(count(of: "GitHubReleaseAssetDownloader(", in: text) == 1)
         #expect(count(of: "AppBundleInstaller(", in: text) == 1)
-        #expect(count(of: "NSApplication.shared.terminate(nil)", in: text) == 1)
+        #expect(count(of: "terminateApp: { AppTermination.terminateFromMainRunLoop() }", in: text) == 1)
+        // Never `terminate` from inside the install task: it deadlocks with `.terminateLater` (issue #234).
+        #expect(count(of: "NSApplication.shared.terminate(nil)", in: text) == 0)
+        let termination = try source("AppTermination.swift")
+        // The exact call line: the docstring of `terminateFromMainRunLoop` names the API once more.
+        #expect(count(of: "performOnMainRunLoop { NSApplication.shared.terminate(nil) }", in: termination) == 1)
+        #expect(count(of: "RunLoop.main.perform(inModes: [.common])", in: termination) == 1)
         // The production install is gated by the update setting (also proved by a test with this model).
         #expect(count(of: "settings?.checksForUpdates ?? false", in: text) == 1)
     }
