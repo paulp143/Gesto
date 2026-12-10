@@ -405,7 +405,7 @@ struct SearchMenuCoordinatorTests {
         harness.modifiersHeld = true
         harness.timer.fire()
         #expect(harness.typed.isEmpty)
-        #expect(harness.hints == [LinuxSearchMenu.filesNotReadyHint])
+        #expect(harness.hints == [LinuxSearchMenu.releaseModifiersHint])
         #expect(harness.coordinator.state == .idle)
     }
 

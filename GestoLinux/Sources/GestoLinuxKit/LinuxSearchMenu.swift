@@ -11,6 +11,7 @@ public enum LinuxSearchMenu {
     public static let hintMilliseconds = 2500
     public static let notTypableHint = "Such-Menü: Text lässt sich mit dieser Tastaturbelegung nicht eintippen"
     public static let filesNotReadyHint = "Such-Menü: „Dateien“ war nicht bereit, nichts eingetippt"
+    public static let releaseModifiersHint = "Such-Menü: Bitte Umschalt-, Strg-, Alt- und AltGr-Taste loslassen"
     public static let openFailedHint = "Such-Menü: Suche konnte nicht geöffnet werden"
 
     /// The `search-menu-open` line must stay below the line limit of the wire format (16 KiB); 15 KiB leaves room

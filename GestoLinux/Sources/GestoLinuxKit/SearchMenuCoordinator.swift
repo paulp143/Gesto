@@ -177,7 +177,7 @@ public final class SearchMenuCoordinator {
             return
         }
         guard !modifiersHeld() else {
-            cancel(hint: LinuxSearchMenu.filesNotReadyHint)
+            cancel(hint: LinuxSearchMenu.releaseModifiersHint)
             return
         }
         let strokes = pending

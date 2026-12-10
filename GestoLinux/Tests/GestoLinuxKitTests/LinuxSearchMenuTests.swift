@@ -7,6 +7,10 @@ import Testing
 struct LinuxSearchMenuTests {
     private static func titles(_ items: [SearchMenuItem]) -> [String] { items.map(\.title) }
 
+    @Test func theHintForHeldModifierKeysIsTheApprovedText() {
+        #expect(LinuxSearchMenu.releaseModifiersHint == "Such-Menü: Bitte Umschalt-, Strg-, Alt- und AltGr-Taste loslassen")
+    }
+
     @Test func defaultsShowTheWebEntriesAndFilesButNotSpotlight() {
         let items = LinuxSearchMenu.items(for: .default)
         let expectedWeb = SearchMenuEntry.defaults.filter { if case .web = $0.target { true } else { false } }
