@@ -8,6 +8,9 @@ body:
         This repository is public. Do not enter private data: user names, absolute paths such as
         `/Users/<name>/...` or `/home/<name>/...`, hostnames, device names or IDs, serial numbers or
         e-mail addresses.
+
+        **Do not report security problems here.** This form is public. Report a vulnerability privately:
+        https://github.com/paulp143/Gesto/security/advisories/new
   - type: dropdown
     id: platform
     attributes:
