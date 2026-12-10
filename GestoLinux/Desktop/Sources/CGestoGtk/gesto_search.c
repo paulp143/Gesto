@@ -289,10 +289,21 @@ void gesto_search_menu_close(void) {
     }
 }
 
+/* Pointer position in X11 device pixels; FALSE if the pointer is on another screen. Queried here rather than through
+   gesto_overlay_pointer, which answers only once the HUD overlays exist: the menu must not depend on them. */
+static gboolean search_pointer(int *x, int *y) {
+    Display *display = search_display();
+    Window root_return, child_return;
+    int window_x, window_y;
+    unsigned int mask;
+    return XQueryPointer(display, DefaultRootWindow(display), &root_return, &child_return, x, y, &window_x,
+                         &window_y, &mask);
+}
+
 int gesto_search_menu_show(const char *const *titles, int count, gesto_int_cb choose, gesto_cb closed, void *ctx, gesto_release release) {
     gesto_search_menu_close();
     int x = 0, y = 0;
-    if (anchor_window == NULL || titles == NULL || count <= 0 || !gesto_overlay_pointer(&x, &y)) {
+    if (anchor_window == NULL || titles == NULL || count <= 0 || !search_pointer(&x, &y)) {
         if (release != NULL) {
             release(ctx);
         }

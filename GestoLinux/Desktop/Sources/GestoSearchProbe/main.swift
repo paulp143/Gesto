@@ -8,17 +8,22 @@ import Foundation
 ///
 /// Like the agent it runs the GLib main loop and uses no Swift concurrency: callbacks come from GLib through C
 /// function pointers and carry this object as their context.
+/// Writes one line straight to standard output, unbuffered, so a redirected log shows each round as it happens.
+func say(_ line: String) {
+    FileHandle.standardOutput.write(Data((line + "\n").utf8))
+}
+
 final class SearchProbe {
     static let roundMilliseconds: UInt32 = 5000
     private let titles = ["Google", "DuckDuckGo", "Dateien"]
 
     func start() {
         guard gesto_init() == 1 else {
-            print("search menu: no usable display")
+            say("search menu: no usable display")
             exit(1)
         }
         guard gesto_search_menu_init() == 1 else {
-            print("search menu: not available (no X11)")
+            say("search menu: not available (no X11)")
             exit(0)
         }
         scheduleRound()
@@ -41,7 +46,7 @@ final class SearchProbe {
     }
 
     private func readSelection() {
-        print("round: reading PRIMARY")
+        say("round: reading PRIMARY")
         let context = Unmanaged.passRetained(self).toOpaque()
         gesto_primary_read(
             8192,
@@ -59,11 +64,11 @@ final class SearchProbe {
 
     private func selectionRead(length: Int, truncated: Bool) {
         guard length > 0 else {
-            print("primary: none, no menu")
+            say("primary: none, no menu")
             scheduleRound()
             return
         }
-        print("primary: \(length) bytes, truncated=\(truncated)")
+        say("primary: \(length) bytes, truncated=\(truncated)")
         showMenu()
     }
 
@@ -92,7 +97,7 @@ final class SearchProbe {
             }
         }
         if shown != 1 {
-            print("menu: could not be shown")
+            say("menu: could not be shown")
             scheduleRound()
         }
     }
@@ -100,16 +105,16 @@ final class SearchProbe {
     private func choose(_ index: Int) {
         switch index {
         case 0:
-            print("web: launched=\(gesto_open_web_uri("https://www.google.com/search?q=gesto-probe"))")
+            say("web: launched=\(gesto_open_web_uri("https://www.google.com/search?q=gesto-probe"))")
         case 1:
-            print("ftp refused: \(gesto_open_web_uri("ftp://example.com") == 0 ? "yes" : "no")")
+            say("ftp refused: \(gesto_open_web_uri("ftp://example.com") == 0 ? "yes" : "no")")
         default:
-            print("files: launched=\(gesto_open_files_window())")
+            say("files: launched=\(gesto_open_files_window())")
         }
     }
 
     private func menuClosed() {
-        print("menu closed")
+        say("menu closed")
         scheduleRound()
     }
 }
