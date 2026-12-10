@@ -415,24 +415,47 @@ static GdkAppLaunchContext *launch_context_new(void) {
     return context;
 }
 
+typedef struct {
+    GdkAppLaunchContext *context;
+    gesto_cb failed;
+    gesto_release release;
+    void *ctx;
+} web_launch;
+
 static void web_uri_launched(GObject *source, GAsyncResult *result, gpointer data) {
     (void)source;
+    web_launch *launch = data;
     GError *error = NULL;
-    g_app_info_launch_default_for_uri_finish(result, &error);
+    gboolean ok = g_app_info_launch_default_for_uri_finish(result, &error);
     g_clear_error(&error);
+    if (!ok && launch->failed != NULL) {
+        launch->failed(launch->ctx);
+    }
+    if (launch->release != NULL) {
+        launch->release(launch->ctx);
+    }
     /* The launch context stays alive until here. */
-    g_object_unref(data);
+    g_object_unref(launch->context);
+    g_free(launch);
 }
 
-int gesto_open_web_uri(const char *uri) {
-    if (uri == NULL || !(g_str_has_prefix(uri, "https://") || g_str_has_prefix(uri, "http://"))) {
-        return 0;
+int gesto_open_web_uri(const char *uri, gesto_cb failed, void *ctx, gesto_release release) {
+    GdkAppLaunchContext *context = NULL;
+    if (uri != NULL && (g_str_has_prefix(uri, "https://") || g_str_has_prefix(uri, "http://"))) {
+        context = launch_context_new();
     }
-    GdkAppLaunchContext *context = launch_context_new();
     if (context == NULL) {
+        if (release != NULL) {
+            release(ctx);
+        }
         return 0;
     }
-    g_app_info_launch_default_for_uri_async(uri, G_APP_LAUNCH_CONTEXT(context), NULL, web_uri_launched, context);
+    web_launch *launch = g_new0(web_launch, 1);
+    launch->context = context;
+    launch->failed = failed;
+    launch->release = release;
+    launch->ctx = ctx;
+    g_app_info_launch_default_for_uri_async(uri, G_APP_LAUNCH_CONTEXT(context), NULL, web_uri_launched, launch);
     return 1;
 }
 

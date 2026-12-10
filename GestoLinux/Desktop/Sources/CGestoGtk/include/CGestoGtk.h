@@ -207,8 +207,10 @@ int gesto_search_menu_show(const char *const *titles, int count, gesto_int_cb ch
 /* Closes the menu if it is open (calls `closed`). */
 void gesto_search_menu_close(void);
 /* Opens a web search URL in the default browser, with the X server time so the browser takes the focus. Only
-   "https://" and "http://" are accepted; returns 0 for anything else, 1 if the launch was handed to GIO. */
-int gesto_open_web_uri(const char *uri);
+   "https://" and "http://" are accepted; returns 0 for anything else (then `failed` is not called and `release`
+   runs at once), 1 if the launch was handed to GIO. GIO reports a failed launch later: then `failed` runs once.
+   `release` runs once in every case. */
+int gesto_open_web_uri(const char *uri, gesto_cb failed, void *ctx, gesto_release release);
 /* Starts a new Files (Nautilus) window with startup notification; 1 if it was started, else 0. */
 int gesto_open_files_window(void);
 

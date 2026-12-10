@@ -26,6 +26,8 @@ final class AgentSearchMenu {
     /// Reads the selection for a menu with `items` and shows the menu if there is usable text.
     func open(_ items: [SearchMenuItem]) {
         guard isAvailable else { return }
+        // An old menu still open would report `closed` while the new one is shown and drop the new query.
+        gesto_search_menu_close()
         let token = session.begin(items)
         let box = Unmanaged.passRetained(TokenBox(menu: self, token: token)).toOpaque()
         gesto_primary_read(
@@ -99,7 +101,20 @@ final class AgentSearchMenu {
     private func choose(_ index: Int) {
         switch session.choose(index: index) {
         case .web(let urlString):
-            if gesto_open_web_uri(urlString) == 0 { hint(LinuxSearchMenu.openFailedHint) }
+            // GIO reports a failed launch later; the callback shows the same hint then.
+            let context = Unmanaged.passRetained(self).toOpaque()
+            let handed = gesto_open_web_uri(
+                urlString,
+                { context in
+                    guard let context else { return }
+                    Unmanaged<AgentSearchMenu>.fromOpaque(context).takeUnretainedValue().hint(LinuxSearchMenu.openFailedHint)
+                },
+                context,
+                { context in
+                    if let context { Unmanaged<AgentSearchMenu>.fromOpaque(context).release() }
+                }
+            )
+            if handed == 0 { hint(LinuxSearchMenu.openFailedHint) }
         case .files(let text):
             send(.searchFiles(query: text))
         case nil:
