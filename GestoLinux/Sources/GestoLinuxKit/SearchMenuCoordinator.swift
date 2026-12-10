@@ -43,7 +43,7 @@ public final class SearchMenuCoordinator {
     private let send: @MainActor (DaemonToAgent) -> Void
     private let activeWindow: @MainActor () -> ActiveWindow?
     private let type: @MainActor ([LinuxKeyStroke]) -> Bool
-    /// `true` while Shift, Ctrl, Alt or Super is held, or if that is unknown: a held modifier would change what the
+    /// `true` while Shift, Ctrl, Alt, AltGr or Super is held, or if that is unknown: a held modifier would change what the
     /// typed keys mean, so the text is typed only when none is held.
     private let modifiersHeld: @MainActor () -> Bool
     private let timer: any LinuxOneShotTimer

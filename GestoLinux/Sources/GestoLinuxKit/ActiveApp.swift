@@ -104,3 +104,17 @@ public enum FilesWindowRule {
         window.id != 0 && window.id != source && window.isNormal && window.appIdentifier?.lowercased() == appIdentifier
     }
 }
+
+/// The X11 modifier mask of a pointer query (issue #230).
+public enum LinuxModifierMask {
+    /// Lock (Caps Lock) and Mod2 (Num Lock) do not change what a typed key means.
+    private static let ignored: UInt16 = 0x02 | 0x10
+    /// The eight modifier bits; the bits above are mouse buttons.
+    private static let modifierBits: UInt16 = 0xFF
+
+    /// `true` if any modifier but Caps Lock and Num Lock is set: Shift, Control, Mod1 (Alt), Mod3, Mod4 (Super) or
+    /// Mod5 (usually AltGr). Typing would then produce other characters or shortcuts. Mouse button bits do not count.
+    public static func blocksTyping(_ mask: UInt16) -> Bool {
+        mask & modifierBits & ~ignored != 0
+    }
+}

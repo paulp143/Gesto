@@ -109,3 +109,20 @@ struct ActiveWindowNormalTests {
         #expect(!ActiveWindow.isNormalWindow(hasTransientFor: true, windowTypes: [Self.normal], normalType: Self.normal))
     }
 }
+
+@Suite("LinuxModifierMask")
+struct LinuxModifierMaskTests {
+    @Test(arguments: [UInt16(0x01), 0x04, 0x08, 0x20, 0x40, 0x80])
+    func eachRealModifierAloneBlocksTyping(mask: UInt16) {
+        #expect(LinuxModifierMask.blocksTyping(mask))
+    }
+
+    @Test(arguments: [UInt16(0), 0x02, 0x10, 0x12, 0x100])
+    func lockKeysAndMouseButtonsDoNotBlockTyping(mask: UInt16) {
+        #expect(!LinuxModifierMask.blocksTyping(mask))
+    }
+
+    @Test func aModifierBesideCapsLockStillBlocks() {
+        #expect(LinuxModifierMask.blocksTyping(0x02 | 0x80))
+    }
+}

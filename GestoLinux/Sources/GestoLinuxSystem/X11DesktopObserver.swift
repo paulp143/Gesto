@@ -192,16 +192,18 @@ public final class X11DesktopObserver: ActiveAppSource {
         }
     }
 
-    /// `true` if Shift, Control, Alt (Mod1) or Super (Mod4) is held right now (issue #230). Caps Lock and Num Lock
-    /// (Lock, Mod2) do not count. Without a connection, or if the query fails, the answer is `true`: unknown fails closed.
+    /// `true` if any modifier but Caps Lock and Num Lock is held right now (issue #230): Shift, Control, Alt (Mod1),
+    /// Super (Mod4), AltGr (usually Mod5) and the rarer Mod3 (`LinuxModifierMask`). Without a connection, or if the
+    /// query fails, the answer is `true`: unknown fails closed. The round trip can pull a `PropertyNotify` into
+    /// xcb's queue without waking the descriptor, so one drain is scheduled afterwards (see `scheduleDrain`).
     public func modifierKeysHeld() -> Bool {
         guard let connection else { return true }
         let cookie = xcb_query_pointer(connection, root)
-        guard let reply = xcb_query_pointer_reply(connection, cookie, nil) else { return true }
+        let reply = xcb_query_pointer_reply(connection, cookie, nil)
+        scheduleDrain()
+        guard let reply else { return true }
         defer { free(reply) }
-        let relevant = UInt16(XCB_MOD_MASK_SHIFT.rawValue | XCB_MOD_MASK_CONTROL.rawValue
-                              | XCB_MOD_MASK_1.rawValue | XCB_MOD_MASK_4.rawValue)
-        return reply.pointee.mask & relevant != 0
+        return LinuxModifierMask.blocksTyping(reply.pointee.mask)
     }
 
     private func readActiveWindow() -> ActiveWindow? {
