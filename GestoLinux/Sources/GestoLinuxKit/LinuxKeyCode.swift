@@ -10,6 +10,8 @@ public enum LinuxKeyCode {
     public static let leftShift: UInt16 = 42
     public static let leftAlt: UInt16 = 56
     public static let leftMeta: UInt16 = 125
+    public static let rightAlt: UInt16 = 100 // KEY_RIGHTALT, AltGr on German
+    public static let lessGreater: UInt16 = 86 // KEY_102ND
 
     // Media and brightness keys for system functions (issue #168).
     public static let mute: UInt16 = 113
@@ -96,7 +98,7 @@ public enum LinuxKeyCode {
 
 /// One shortcut as evdev key presses.
 public struct LinuxKeyStroke: Equatable, Sendable {
-    /// Modifier codes in the order Ctrl, Shift, Alt, without duplicates.
+    /// Modifier codes in the order Ctrl, Shift, Alt, AltGr, without duplicates.
     public let modifiers: [UInt16]
     public let key: UInt16
 
@@ -117,6 +119,12 @@ public struct LinuxKeyStroke: Equatable, Sendable {
         self.key = code
     }
 
+    /// A key with modifiers as codes, for typed text (#230). Pass them in the order Ctrl, Shift, Alt, AltGr.
+    public init(key: UInt16, modifiers: [UInt16]) {
+        self.modifiers = modifiers
+        self.key = key
+    }
+
     /// A single key without modifiers (media and brightness keys).
     public init(rawKey: UInt16) {
         self.modifiers = []
@@ -129,9 +137,9 @@ public struct LinuxKeyStroke: Equatable, Sendable {
         Self.releaseEvents(for: modifiers + [key])
     }
 
-    /// Key up for Ctrl, Shift, Alt and Meta, then SYN_REPORT. Sent before the keyboard is destroyed.
+    /// Key up for Ctrl, Shift, Alt, AltGr and Meta, then SYN_REPORT. Sent before the keyboard is destroyed.
     public static var releaseAllModifiersEvents: [InputEvent] {
-        releaseEvents(for: [LinuxKeyCode.leftCtrl, LinuxKeyCode.leftShift, LinuxKeyCode.leftAlt, LinuxKeyCode.leftMeta])
+        releaseEvents(for: [LinuxKeyCode.leftCtrl, LinuxKeyCode.leftShift, LinuxKeyCode.leftAlt, LinuxKeyCode.rightAlt, LinuxKeyCode.leftMeta])
     }
 
     private static func releaseEvents(for codes: [UInt16]) -> [InputEvent] {

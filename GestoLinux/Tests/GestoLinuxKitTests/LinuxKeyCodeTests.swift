@@ -86,9 +86,9 @@ struct LinuxKeyCodeTests {
         ])
     }
 
-    @Test func releaseAllModifiersCoversCtrlShiftAltMeta() {
+    @Test func releaseAllModifiersCoversCtrlShiftAltMetaAltGr() {
         let codes = LinuxKeyStroke.releaseAllModifiersEvents.filter { $0.type == EventType.key }.map(\.code)
-        #expect(codes == [LinuxKeyCode.leftCtrl, LinuxKeyCode.leftShift, LinuxKeyCode.leftAlt, LinuxKeyCode.leftMeta])
+        #expect(codes == [LinuxKeyCode.leftCtrl, LinuxKeyCode.leftShift, LinuxKeyCode.leftAlt, LinuxKeyCode.rightAlt, LinuxKeyCode.leftMeta])
         #expect(LinuxKeyStroke.releaseAllModifiersEvents.last == .synReport())
     }
     @Test func ctrlZOnGermanSendsKeyY() throws {
