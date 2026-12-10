@@ -6,6 +6,9 @@ import AppKit
 /// loop cannot drain the main queue, so the reply never comes and Gesto never quits. A run-loop block is not a
 /// main-queue block, so from there the nested loop drains the queue. Every programmatic quit goes through
 /// `terminateFromMainRunLoop()`; a menu item action is already a run-loop callout and may call `terminate` directly.
+/// Limit: the block only helps if it runs from the outer run loop. A main-actor job that spins the run loop itself
+/// (`NSAlert.runModal()` from a task, `RunLoop.main.run`) runs pending blocks inside its own main-queue job, so a
+/// quit scheduled while such a job is running would deadlock again. Never schedule a quit next to one.
 enum AppTermination {
     /// Runs `action` on a later turn of the main run loop, in its common modes (default, menu tracking, modal
     /// panels). Never synchronously.

@@ -37,17 +37,19 @@ private func mainQueueDrains(
     return result.drained
 }
 
+/// The positive proof (from the main run loop, the nested loop of `terminate:` drains the main queue and Gesto
+/// quits) lives in scripts/tests/test-app-termination.sh, which runs a real `NSApplication` in its own process.
+/// It cannot live here: Swift Testing interleaves main-actor tests of other suites at suspension points, and
+/// suites that spin `RunLoop.main` themselves (settings, gestures, tutorial) can run a pending run-loop block
+/// inside their own main-queue job, which would make such a check fail without a bug. The tests below do not
+/// depend on that: the first never leaves its own job, the second only checks when the action runs.
 @MainActor
-@Suite("App termination from the main run loop (issue #234)")
+@Suite("App termination from the main run loop (issue #234)", .serialized)
 struct AppTerminationTests {
+    // Blocks the main thread for `nestedLoop` (0.3 s) by design: the nested loop cannot end early.
     @Test("a direct call inside a main-actor job cannot drain the main queue (the #234 deadlock condition)")
     func directCallStarvesTheMainQueue() async throws {
         #expect(try await mainQueueDrains(whenScheduledBy: { $0() }) == false)
-    }
-
-    @Test("performOnMainRunLoop lets the nested run loop drain the main queue")
-    func mainRunLoopDrainsTheMainQueue() async throws {
-        #expect(try await mainQueueDrains(whenScheduledBy: AppTermination.performOnMainRunLoop) == true)
     }
 
     @Test("performOnMainRunLoop never runs the action synchronously")
