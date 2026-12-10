@@ -19,6 +19,9 @@ struct GtkProcessRulesTests {
         "g_socket_client", "g_network", "gtk_show_uri", "launch_default_for_uri", "libcurl", "WebKit",
     ]
 
+    /// The only file that may open a URI (issue #230); the path is relative to the package root.
+    static let webSearchSource = "Desktop/Sources/CGestoGtk/gesto_search.c"
+
     /// The GestoLinux package directory.
     static let packageRoot = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent()
@@ -70,6 +73,9 @@ struct GtkProcessRulesTests {
             let text = try String(contentsOf: url, encoding: .utf8)
             for token in Self.forbiddenNetworkAPIs {
                 if token == "socket(", url.lastPathComponent == "UnixDomainSocket.swift" { continue }
+                // The one exception for web search (issue #230): the search menu hands a validated http(s) search URL
+                // to the default browser, and only in this file. `webSearchIsTheOnlyURIOpener` below pins that down.
+                if token == "launch_default_for_uri", url.path.hasSuffix(Self.webSearchSource) { continue }
                 #expect(!text.contains(token), "\(url.lastPathComponent) uses \(token)")
             }
         }
@@ -94,5 +100,36 @@ struct GtkProcessRulesTests {
         let code = try String(contentsOf: url, encoding: .utf8).split(separator: "\n").filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
         #expect(!code.contains { $0.contains("umask(") })
         #expect(code.contains { $0.contains("chmod(path, 0o600)") })
+    }
+
+    /// The search menu reads the selection of the user (issue #230) and nothing else. Only the X11 PRIMARY selection
+    /// (what is highlighted) may be read: the CLIPBOARD (what was copied) holds passwords and other private data.
+    @Test func searchMenuNeverTouchesTheClipboard() throws {
+        let files = try Self.sourceFiles(under: "Desktop/Sources")
+        #expect(!files.isEmpty)
+        for url in files {
+            let text = try String(contentsOf: url, encoding: .utf8)
+            #expect(!text.contains("gdk_display_get_clipboard"), "\(url.lastPathComponent) reads the clipboard")
+        }
+        let search = Self.packageRoot.appendingPathComponent(Self.webSearchSource)
+        let source = try String(contentsOf: search, encoding: .utf8)
+        #expect(source.contains("gdk_display_get_primary_clipboard"))
+    }
+
+    /// A web search opens a URL in the default browser. That is the only place in the Linux layer that may, and it
+    /// refuses everything but http and https, so the search menu cannot be turned into an opener for other schemes.
+    @Test func webSearchIsTheOnlyURIOpener() throws {
+        let files = try Self.sourceFiles(under: "Sources") + Self.sourceFiles(under: "Desktop/Sources")
+        #expect(!files.isEmpty)
+        var openers: [String] = []
+        for url in files {
+            let text = try String(contentsOf: url, encoding: .utf8)
+            if text.contains("launch_default_for_uri") { openers.append(url.path) }
+        }
+        #expect(openers.count == 1)
+        #expect(openers.first?.hasSuffix(Self.webSearchSource) == true)
+        let source = try String(contentsOf: Self.packageRoot.appendingPathComponent(Self.webSearchSource), encoding: .utf8)
+        #expect(source.contains("\"https://\""))
+        #expect(source.contains("\"http://\""))
     }
 }

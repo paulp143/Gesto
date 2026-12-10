@@ -176,6 +176,35 @@ void gesto_trail_hide(void);
 int gesto_trail_has_compositor(void);
 
 /*
+ * Search menu (issue #230, gesto_search.c; X11 only): the selected text, a popover at the pointer and the two ways to
+ * act on a row. Nothing here reads the CLIPBOARD: only the PRIMARY selection (what is highlighted) is read, and the text
+ * is handed to the callback for the duration of the call only.
+ */
+/* `length` is the number of bytes in `bytes` (at most the requested maximum), or -1 if there is no text: no
+   selection, no owner, an error or the timeout. `truncated` is 1 if more text was available than the maximum. */
+typedef void (*gesto_bytes_cb)(void *context, const unsigned char *bytes, int length, int truncated);
+/* Reads the PRIMARY selection as UTF-8 text, asynchronously: at most `max_bytes` bytes within `timeout_ms`. Calls
+   `done` once, unless the read was cancelled (then never). A new read cancels the one still running; `release(ctx)`
+   runs when the read is over. */
+void gesto_primary_read(int max_bytes, unsigned timeout_ms, gesto_bytes_cb done, void *ctx, gesto_release release);
+/* Cancels a running read without calling `done`. */
+void gesto_primary_read_cancel(void);
+/* 1 if GDK uses X11 and the menu can be shown, else 0. Call once after gesto_init(). */
+int gesto_search_menu_init(void);
+/* Shows a popover with one flat row per title at the pointer. A click on a row calls `choose(ctx, index)`, then
+   `closed(ctx)`; closing without a choice (a click outside, Esc, gesto_search_menu_close) calls only `closed(ctx)`.
+   `closed` runs exactly once; `release(ctx)` runs after it. Returns 0 if the menu could not be shown (no pointer,
+   no titles); `release` already ran then. A menu that is still open is closed first. */
+int gesto_search_menu_show(const char *const *titles, int count, gesto_int_cb choose, gesto_cb closed, void *ctx, gesto_release release);
+/* Closes the menu if it is open (calls `closed`). */
+void gesto_search_menu_close(void);
+/* Opens a web search URL in the default browser, with the X server time so the browser takes the focus. Only
+   "https://" and "http://" are accepted; returns 0 for anything else, 1 if the launch was handed to GIO. */
+int gesto_open_web_uri(const char *uri);
+/* Starts a new Files (Nautilus) window with startup notification; 1 if it was started, else 0. */
+int gesto_open_files_window(void);
+
+/*
  * Tray icon and notifications over D-Bus on the session bus (GDBus, which ships with GLib).
  * The icon is a StatusNotifierItem with a small dbusmenu; hosts are the KDE tray and the GNOME
  * "AppIndicator" extension.

@@ -14,6 +14,8 @@ let package = Package(
     products: [
         .executable(name: "gesto-agent", targets: ["GestoLinuxAgent"]),
         .executable(name: "gesto-settings", targets: ["GestoLinuxSettings"]),
+        // Developer probe for the search menu (issue #230); not packaged, removed in Task 12.
+        .executable(name: "gesto-search-probe", targets: ["GestoSearchProbe"]),
     ],
     dependencies: [.package(path: ".."), .package(path: "../../GestoCore")],
     targets: [
@@ -34,6 +36,7 @@ let package = Package(
                 .product(name: "GestoLinuxSystem", package: "GestoLinux"),
             ]
         ),
+        .executableTarget(name: "GestoSearchProbe", dependencies: ["CGestoGtk", "CGtk4"]),
         // The settings window uses the same GestoCore and Linux layer as the daemon, through plain C widgets.
         .executableTarget(
             name: "GestoLinuxSettings",
