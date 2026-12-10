@@ -125,6 +125,7 @@ struct SearchMenuCoordinatorTests {
         #expect(harness.coordinator.state == .settling(window: Harness.filesID))
         harness.coordinator.requestOpen(.default)
         #expect(harness.coordinator.state == .menuRequested(source: Harness.filesID))
+        #expect(!harness.timer.isWaiting)
         harness.timer.fire()
         #expect(harness.typed.isEmpty)
         #expect(harness.hints.isEmpty)

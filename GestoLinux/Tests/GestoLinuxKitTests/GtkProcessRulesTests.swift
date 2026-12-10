@@ -133,6 +133,9 @@ struct GtkProcessRulesTests {
         #expect(source.contains("\"http://\""))
         // The scheme check ignores case ("HTTPS://" is a valid URL) and the opener is called from exactly one place.
         #expect(source.contains("g_ascii_strncasecmp"))
+        #expect(source.contains("g_ascii_strncasecmp(uri, \"https://\", 8)"))
+        #expect(source.contains("g_ascii_strncasecmp(uri, \"http://\", 7)"))
+        #expect(!source.contains("g_str_has_prefix(uri, \"http"))
         #expect(source.components(separatedBy: "g_app_info_launch_default_for_uri_async(").count == 2)
     }
 
@@ -141,7 +144,8 @@ struct GtkProcessRulesTests {
         let paths = ["Desktop/Sources/GestoLinuxAgent/AgentSearchMenu.swift", Self.webSearchSource]
         for path in paths {
             let text = try String(contentsOf: Self.packageRoot.appendingPathComponent(path), encoding: .utf8)
-            for token in ["print(", "g_print", "g_message", "g_warning", "g_debug", "printf", "NSLog"] {
+            for token in ["print(", "g_print", "g_message", "g_warning", "g_debug", "printf", "NSLog",
+                          "debugPrint(", "dump(", "puts(", "fputs(", "g_log", "g_critical", "g_error", "syslog", "standardError"] {
                 #expect(!text.contains(token), "\(path) uses \(token)")
             }
         }
