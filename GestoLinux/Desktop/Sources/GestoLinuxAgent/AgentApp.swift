@@ -154,6 +154,8 @@ final class AgentApp {
             gesto_notify(title, body)
         case .updateSetting(let enabled):
             updateHub?.settingChanged(isEnabled: enabled)
+        case .searchMenuOpen, .searchMenuClose, .launchFiles:
+            break // Wired in #230 Task 12.
         }
     }
 

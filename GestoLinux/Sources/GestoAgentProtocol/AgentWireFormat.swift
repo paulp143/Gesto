@@ -4,6 +4,9 @@
 public enum AgentWireFormat {
     /// Longest accepted line in bytes, without the newline. Longer lines are dropped.
     public static let maximumLineBytes = 16_384
+    /// Longest selected text in UTF-8 bytes that `search-files` carries (issue #230). The core cuts a query to 200
+    /// characters, so this only bounds a damaged or hostile line.
+    public static let maximumQueryBytes = 1024
 
     // MARK: Encoding
 
@@ -48,6 +51,19 @@ public enum AgentWireFormat {
             return line(fields)
         case .updateSetting(let enabled):
             return line(["update-setting", enabled ? "1" : "0"])
+        case .searchMenuOpen(let items):
+            var fields = ["search-menu-open"]
+            for item in items {
+                switch item.kind {
+                case .web(let template): fields.append(contentsOf: ["web", escaped(item.title), escaped(template)])
+                case .files: fields.append(contentsOf: ["files", escaped(item.title), ""])
+                }
+            }
+            return line(fields)
+        case .searchMenuClose:
+            return line(["search-menu-close"])
+        case .launchFiles:
+            return line(["launch-files"])
         }
     }
 
@@ -58,6 +74,8 @@ public enum AgentWireFormat {
         case .openSettings: line(["open-settings"])
         case .togglePause: line(["toggle-pause"])
         case .quit: line(["quit"])
+        case .searchFiles(let query): line(["search-files", escaped(query)])
+        case .filesLaunchFailed: line(["files-launch-failed"])
         }
     }
 
@@ -130,6 +148,13 @@ public enum AgentWireFormat {
         case ("update-setting", 1):
             guard let enabled = flag(arguments[arguments.startIndex]) else { return nil }
             return .updateSetting(enabled: enabled)
+        case ("search-menu-open", 3...):
+            guard let items = searchMenuItems(arguments) else { return nil }
+            return .searchMenuOpen(items)
+        case ("search-menu-close", 0):
+            return .searchMenuClose
+        case ("launch-files", 0):
+            return .launchFiles
         default:
             return nil
         }
@@ -153,6 +178,11 @@ public enum AgentWireFormat {
         case ("open-settings", 0): return .openSettings
         case ("toggle-pause", 0): return .togglePause
         case ("quit", 0): return .quit
+        case ("search-files", 1):
+            guard let query = unescaped(fields[1]), !query.isEmpty,
+                  query.utf8.count <= maximumQueryBytes else { return nil }
+            return .searchFiles(query: query)
+        case ("files-launch-failed", 0): return .filesLaunchFailed
         default: return nil
         }
     }
@@ -166,6 +196,32 @@ public enum AgentWireFormat {
         case "0": false
         default: nil
         }
+    }
+
+    /// The rows of `search-menu-open`: three fields each. `nil` if the count is not a multiple of three or above
+    /// `SearchMenuItem.maximumCount`, a title is empty, a kind is unknown, a `web` row has no template, a `files` row
+    /// has one, or an escape is invalid.
+    private static func searchMenuItems(_ fields: ArraySlice<Substring>) -> [SearchMenuItem]? {
+        guard !fields.isEmpty, fields.count.isMultiple(of: 3),
+              fields.count / 3 <= SearchMenuItem.maximumCount else { return nil }
+        var items: [SearchMenuItem] = []
+        var index = fields.startIndex
+        while index < fields.endIndex {
+            guard let title = unescaped(fields[index + 1]), !title.isEmpty,
+                  let template = unescaped(fields[index + 2]) else { return nil }
+            switch fields[index] {
+            case "web":
+                guard !template.isEmpty else { return nil }
+                items.append(SearchMenuItem(title: title, kind: .web(urlTemplate: template)))
+            case "files":
+                guard template.isEmpty else { return nil }
+                items.append(SearchMenuItem(title: title, kind: .files))
+            default:
+                return nil
+            }
+            index += 3
+        }
+        return items
     }
 
     /// Mode, x and y of an anchor: "pointer\t0\t0" or "screen\t<x>\t<y>" (issue #177).

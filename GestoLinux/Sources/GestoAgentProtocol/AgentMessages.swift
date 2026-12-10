@@ -54,6 +54,27 @@ public struct OverlayStyleMessage: Equatable, Sendable {
     }
 }
 
+/// One search menu row on the wire (issue #230). No ids: the agent answers with the row index or the query.
+public struct SearchMenuItem: Equatable, Sendable {
+    public enum Kind: Equatable, Sendable {
+        /// A web search; the template has `%s` where the query goes (validated by the daemon).
+        case web(urlTemplate: String)
+        /// The Files (Nautilus) window.
+        case files
+    }
+
+    /// Most rows a menu holds, as in `SearchMenuEntry.maximumCount`.
+    public static let maximumCount = 16
+
+    public let title: String
+    public let kind: Kind
+
+    public init(title: String, kind: Kind) {
+        self.title = title
+        self.kind = kind
+    }
+}
+
 /// Messages from the daemon to the agent (issue #172): what to draw and report.
 public enum DaemonToAgent: Equatable, Sendable {
     /// The stroke left the click radius: show the HUD at the pointer.
@@ -79,6 +100,12 @@ public enum DaemonToAgent: Equatable, Sendable {
     /// The "check for updates" setting; sent when it changes and after the agent became ready (issue #207).
     /// The daemon only passes the flag on; the update helper that the agent starts does the network work.
     case updateSetting(enabled: Bool)
+    /// Read PRIMARY, then show these rows at the pointer (issue #230). Nothing happens without a selection.
+    case searchMenuOpen([SearchMenuItem])
+    /// Close the menu, cancel a pending read and drop the query.
+    case searchMenuClose
+    /// Open a new Files window now; the daemon waits for it to become active.
+    case launchFiles
 }
 
 /// Messages from the agent to the daemon.
@@ -90,4 +117,8 @@ public enum AgentToDaemon: Equatable, Sendable {
     case openSettings
     case togglePause
     case quit
+    /// The „Dateien" row was chosen. The only message that carries the selected text.
+    case searchFiles(query: String)
+    /// The Files window could not be started.
+    case filesLaunchFailed
 }

@@ -80,7 +80,7 @@ final class AgentOverlay {
             if canDrawOverlay { gesto_help_bar_hide() }
         case .trailPoint:
             if trailIsArmed { gesto_trail_point() }
-        case .tray, .problem, .updateSetting:
+        case .tray, .problem, .updateSetting, .searchMenuOpen, .searchMenuClose, .launchFiles:
             break
         }
     }

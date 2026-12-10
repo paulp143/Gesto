@@ -252,6 +252,8 @@ public final class DaemonApp {
             sync?.update { $0.gesturesEnabled.toggle() }
         case .quit:
             shutdown()
+        case .searchFiles, .filesLaunchFailed:
+            break // Wired in #230 Task 10.
         }
     }
 
