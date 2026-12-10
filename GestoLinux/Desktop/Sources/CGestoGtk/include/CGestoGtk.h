@@ -191,10 +191,13 @@ void gesto_primary_read(int max_bytes, unsigned timeout_ms, gesto_bytes_cb done,
 void gesto_primary_read_cancel(void);
 /* 1 if GDK uses X11 and the menu can be shown, else 0. Call once after gesto_init(). */
 int gesto_search_menu_init(void);
-/* Shows a popover with one flat row per title at the pointer. A click on a row calls `choose(ctx, index)`, then
-   `closed(ctx)`; closing without a choice (a click outside, Esc, gesto_search_menu_close) calls only `closed(ctx)`.
-   `closed` runs exactly once; `release(ctx)` runs after it. Returns 0 if the menu could not be shown (no pointer,
-   no titles); `release` already ran then. A menu that is still open is closed first. */
+/* Shows a popover with one flat row per title at the pointer. A row only counts after a button press inside the menu
+   (so a click that started before the menu appeared, or a key press, never chooses anything): then a click on a row
+   calls `choose(ctx, index)`, then `closed(ctx)`. Closing without a choice (a press outside the menu, Esc,
+   gesto_search_menu_close) calls only `closed(ctx)`. `closed` runs exactly once; `release(ctx)` runs after it.
+   The anchor window is unmapped, from an idle, only after the popover is destroyed, so nothing lies at (0,0) outside
+   the menu. Returns 0 if the menu could not be shown (no pointer, no titles); `release` already ran then. A menu that
+   is still open is closed first. */
 int gesto_search_menu_show(const char *const *titles, int count, gesto_int_cb choose, gesto_cb closed, void *ctx, gesto_release release);
 /* Closes the menu if it is open (calls `closed`). */
 void gesto_search_menu_close(void);
