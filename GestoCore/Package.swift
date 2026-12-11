@@ -9,6 +9,7 @@ let package = Package(
     ],
     targets: [
         .target(name: "GestoCore"),
+        .executableTarget(name: "ReleaseNotesCheck", dependencies: ["GestoCore"]),
         .testTarget(
             name: "GestoCoreTests",
             dependencies: ["GestoCore"],
