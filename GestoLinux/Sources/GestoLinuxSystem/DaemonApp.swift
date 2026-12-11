@@ -33,6 +33,8 @@ public final class DaemonApp {
     /// The GTK agent: tray, notifications, HUD and help bar (issue #172). `nil` without one.
     private var agent: AgentConnection?
     private var launcher: ProcessLauncher?
+    /// Set once the release notes were checked in this daemon run (issue #243).
+    private var releaseNotesChecked = false
     private var hud: StrokeHudPresenter?
     private var helpBar: HelpBarPresenter?
     /// Input source, kept to hand it a new tolerance on settings changes (issue #177).
@@ -269,6 +271,7 @@ public final class DaemonApp {
             for problem in reporter?.active ?? [] {
                 agent?.send(.problem(title: problem.title, body: problem.body(executablePath: executable)))
             }
+            checkReleaseNotesOnce()
         case .openSettings:
             launchSettings()
         case .togglePause:
@@ -293,6 +296,29 @@ public final class DaemonApp {
         } else {
             agent.send(.tray(.running))
         }
+    }
+
+    /// Release notes after an update (issue #243): checked once per daemon run, when the agent is ready and a display
+    /// exists. Reads only the version and state files; gesto-settings parses the notes.
+    private func checkReleaseNotesOnce() {
+        guard !releaseNotesChecked else { return }
+        releaseNotesChecked = true
+        let environment = ProcessInfo.processInfo.environment
+        guard let configDirectory = LinuxPaths.configDirectory(environment: environment),
+              let statePath = LinuxPaths.releaseNotesStateFile(environment: environment) else { return }
+        let versionText = LinuxPaths.versionFile(executablePath: executable)
+            .flatMap { try? String(contentsOfFile: $0, encoding: .utf8) }
+        let prior = [LinuxSettingsFile(directory: configDirectory).path, LinuxPaths.autostartFile(environment: environment)]
+            .compactMap { $0 }
+        guard let selection = ReleaseNotesStartupCheck.selection(
+            versionFileText: versionText,
+            store: ReleaseNotesStateFile(path: statePath),
+            priorInstallationPaths: prior
+        ) else { return }
+        launcher?.launchDetached(
+            LinuxPaths.sibling("gesto-settings", ofExecutable: executable),
+            arguments: LinuxReleaseNotesLaunch.arguments(for: selection)
+        )
     }
 
     private func launchSettings() {
