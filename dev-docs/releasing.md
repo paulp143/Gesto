@@ -2,15 +2,60 @@
 
 Ablauf für einen neuen Release `vX.Y.Z` und die Pflege des Homebrew-Taps (Issue #135). Die Signierung und das Zertifikat stehen in [docs/signing.md](../docs/signing.md); das Zertifikat wechselt nie.
 
+## Versionsnummer festlegen
+
+Gesto folgt [Semantic Versioning 2.0.0](https://semver.org/lang/de/) (`MAJOR.MINOR.PATCH`). Die Version steht nur im Git-Tag `vX.Y.Z`; der Workflow reicht sie an `MARKETING_VERSION` und die Dateinamen weiter (`project.yml` bleibt bei `0.0.0`). Das Tag-Muster `v*.*.*` in `release.yml` löst den Workflow aus.
+
+**Grundregeln (SemVer):**
+
+- Versionen steigen immer. Ein veröffentlichtes `vX.Y.Z` wird nie geändert, verschoben oder wiederverwendet; ein Fehler wird mit einer neuen Version behoben.
+- Beim Erhöhen einer Stelle werden alle Stellen rechts davon auf `0` gesetzt (`0.1.2` → `0.2.0`).
+- Keine führenden Nullen (`0.1.2`, nicht `0.01.2`).
+
+**Solange `MAJOR` = 0 ist (Stand jetzt: Initialentwicklung nach SemVer 4):** Alles darf sich jederzeit ändern, die öffentliche Schnittstelle gilt nicht als stabil. Wir nutzen die Stellen so:
+
+| Änderung seit dem letzten Release | Erhöhen | Beispiel |
+| --- | --- | --- |
+| Nur Fehlerbehebungen, Dokumentation, Tests, interne Umbauten, neue Profile oder Standard-Gesten-Anpassungen ohne neues Verhalten | `PATCH` | `0.1.2` → `0.1.3` |
+| Neue Funktion oder neues Verhalten für Nutzer (z. B. neuer Einstellungsbereich, neue Plattform-Funktion, neue Aktionsart) | `MINOR` | `0.1.2` → `0.2.0` |
+| Inkompatible Änderung an der öffentlichen Schnittstelle (siehe unten) | `MINOR` | `0.1.2` → `0.2.0` |
+| `MAJOR` | bleibt `0` | |
+
+**Ab `1.0.0`** gelten die Regeln von SemVer vollständig:
+
+| Änderung | Erhöhen |
+| --- | --- |
+| Inkompatible Änderung an der öffentlichen Schnittstelle | `MAJOR` (`1.4.2` → `2.0.0`) |
+| Neue, abwärtskompatible Funktion; Teile der Schnittstelle als veraltet markiert | `MINOR` (`1.4.2` → `1.5.0`) |
+| Abwärtskompatible Fehlerbehebung ohne neues Verhalten | `PATCH` (`1.4.2` → `1.4.3`) |
+
+**Öffentliche Schnittstelle von Gesto** (nur Änderungen hier können inkompatibel sein):
+
+- Das Profil-Format (JSON-Schlüssel, Aktionsnamen, Bundle-ID-/`WM_CLASS`-Zuordnung) und das Format der Nutzer-Einstellungen und -Bindungen auf der Platte, soweit eine ältere Datei nach dem Update nicht mehr gelesen oder anders gedeutet wird.
+- Die Standardbelegung der Gesten, wenn sie bestehende Nutzer-Gewohnheiten bricht (eine Geste löst eine andere Aktion aus oder fällt weg).
+- Der lokale Socket-Vertrag zwischen Daemon und Agent unter Linux, der Name der Release-Dateien (`Gesto-X.Y.Z.dmg`, `Gesto-X.Y.Z.zip`, `gesto_X.Y.Z_amd64.deb`, `gesto-X.Y.Z-linux-amd64.tar.gz`) und das Update-Format, das ältere Versionen lesen müssen.
+
+Nicht dazu gehören: Oberfläche, Texte, interne Swift-APIs von `GestoCore`, Build-Skripte.
+
+**Vorgehen:**
+
+1. Letztes veröffentlichtes Release bestimmen: `gh release list --exclude-drafts --limit 1` (nicht `git tag`, dort stehen auch Testtags).
+2. Änderungen seitdem durchsehen: `git log --oneline vLETZTE..main`. Die **höchste** passende Zeile der Tabelle gewinnt (eine neue Funktion plus drei Fehlerbehebungen ergibt `MINOR`).
+3. Die neue Version im Release-Issue nennen, bevor das Tag gesetzt wird.
+4. `MAJOR` auf `1` setzen ist eine Entscheidung des Nutzers (Zusage, die Schnittstelle stabil zu halten); nie selbst festlegen, sondern nachfragen.
+
+**Vorabversionen und Testreleases:** Eine Vorabversion hängt einen Bindestrich und Bezeichner an die geplante Version (`v0.2.0-rc.1`). Sie sortiert vor `v0.2.0`. Für Testläufe der Pipeline gilt weiter der Abschnitt „Testreleases“; Testtags bleiben Entwürfe und werden gelöscht, damit sie keine Version „verbrauchen“, die später echt veröffentlicht wird. Build-Metadaten (`+…`) werden nicht verwendet.
+
 ## Release erzeugen
 
 Zuerst ein Release-Issue aus der Vorlage „Release“ anlegen und darin die [Release-Checkliste](#release-checkliste) abhaken.
 
-1. Sicherstellen, dass `main` grün ist (CI) und die Version in der README und den Release-Notizen stimmt.
-2. Tag setzen und pushen: `git tag vX.Y.Z && git push origin vX.Y.Z`.
-3. Den Workflow „Release“ abwarten. Er baut die universelle App, signiert sie, erzeugt `Gesto-X.Y.Z.dmg` und `Gesto-X.Y.Z.zip` (das Archiv für das In-App-Update) samt `.sha256`-Dateien und legt einen Entwurf an. Unter Linux kommen das `.deb` und, wenn der Signaturschlüssel im Repo liegt, `gesto-X.Y.Z-linux-amd64.tar.gz` mit `.sha256` und `.sig` dazu (siehe „Linux-Update-Archiv“).
-4. Den Entwurf auf GitHub prüfen und den Smoke-Test nach [smoke-test.md](smoke-test.md) durchführen.
-5. Erst danach veröffentlichen und den Homebrew-Tap aktualisieren.
+1. Version `X.Y.Z` nach „Versionsnummer festlegen“ bestimmen.
+2. Sicherstellen, dass `main` grün ist (CI) und die Version in der README und den Release-Notizen stimmt.
+3. Tag setzen und pushen: `git tag vX.Y.Z && git push origin vX.Y.Z`.
+4. Den Workflow „Release“ abwarten. Er baut die universelle App, signiert sie, erzeugt `Gesto-X.Y.Z.dmg` und `Gesto-X.Y.Z.zip` (das Archiv für das In-App-Update) samt `.sha256`-Dateien und legt einen Entwurf an. Unter Linux kommen das `.deb` und, wenn der Signaturschlüssel im Repo liegt, `gesto-X.Y.Z-linux-amd64.tar.gz` mit `.sha256` und `.sig` dazu (siehe „Linux-Update-Archiv“).
+5. Den Entwurf auf GitHub prüfen und den Smoke-Test nach [smoke-test.md](smoke-test.md) durchführen.
+6. Erst danach veröffentlichen und den Homebrew-Tap aktualisieren.
 
 ## Linux-Update-Archiv
 
