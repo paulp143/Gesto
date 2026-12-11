@@ -54,7 +54,7 @@ struct AboutSettingsPaneTests {
 
     @Test("privacy text literal")
     func privacyTextLiteral() {
-        #expect(AboutSettingsPane.privacyText == "Gesto erhebt keine Daten und sendet keine an einen Online-Dienst.")
+        #expect(AboutSettingsPane.privacyText == "Gesto sendet keine Daten an einen Online-Dienst. Die Statistik bleibt auf dem Mac.")
         #expect(AboutSettingsPane.detailsTitle == "Ausnahmen und Details")
     }
 

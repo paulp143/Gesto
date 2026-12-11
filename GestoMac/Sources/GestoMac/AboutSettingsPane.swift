@@ -2,9 +2,9 @@ import AppKit
 import GestoCore
 import SwiftUI
 
-/// "Über Gesto" tab (issue #235): app icon, name and version, two buttons that open GitHub, and a short
-/// privacy statement with the exceptions folded away. The buttons only hand a URL to the default browser;
-/// nothing here touches the network.
+/// "Über Gesto" tab (issue #235): app icon, name and version, three buttons that open GitHub pages (bug form,
+/// private security report, repository), and a short privacy statement with the exceptions folded away. The
+/// buttons only hand a URL to the default browser; nothing here touches the network.
 struct AboutSettingsPane: View {
     let version: AppVersionDetails
     let openURL: @MainActor (URL) -> Void
@@ -21,7 +21,9 @@ struct AboutSettingsPane: View {
     static let starSymbol = "star"
     static let privacySectionTitle = "Datenschutz"
     static let privacySectionSymbol = "hand.raised"
-    static let privacyText = "Gesto erhebt keine Daten und sendet keine an einen Online-Dienst."
+    /// Not "erhebt keine Daten": on the Mac Gesto counts a local statistic (on by default), so the sentence says
+    /// what is true: nothing is sent, and the statistic stays on the Mac. Linux has no statistic and says "erhebt keine".
+    static let privacyText = "Gesto sendet keine Daten an einen Online-Dienst. Die Statistik bleibt auf dem Mac."
     static let detailsTitle = "Ausnahmen und Details"
     /// Names the update check by the titles of the tab and section it lives in, so the text cannot drift from them.
     static var updateExceptionText: String {

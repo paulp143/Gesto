@@ -5,9 +5,8 @@ import GestoCore
 import GestoLinuxKit
 
 /// The "Über Gesto" tab (issue #235): name and version, the three GitHub buttons side by side (bug, private
-/// security report, star) and a short privacy
-/// statement with the exceptions in one compact paragraph. The link buttons hand the address to the desktop's
-/// browser; this process makes no request.
+/// security report, star) and a short privacy statement with the exceptions in one compact paragraph. The
+/// link buttons hand the address to the desktop's browser; this process makes no request.
 final class AboutPane {
     let root: Widget
 

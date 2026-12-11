@@ -67,7 +67,9 @@ struct SettingsViewTests {
     }
 
     @Test func aboutTabMakesNoUpdateRequest() async {
-        // The update check is switched on, so any request the About tab made would reach the transport.
+        // The update check is switched on, so any request the About tab made would reach the transport. Every tab
+        // except "Allgemein" is shown (it is the one that owns the update check), the main actor gets time to run
+        // any work they started, and a control at the end proves that this transport counts requests at all.
         let transport = FakeReleaseFeedTransport(result: .success(releaseResponse(tag: "v9.9.9")))
         let updateCheck = UpdateCheckModel(
             controller: UpdateCheckController(
@@ -91,9 +93,20 @@ struct SettingsViewTests {
         pane.reportSecurityProblem()
         pane.openRepository()
 
+        for tab in SettingsTab.allCases where tab != .general {
+            selection.tab = tab
+            hosting.view.layoutSubtreeIfNeeded()
+        }
+        // Lets work that the panes started asynchronously reach the transport, if there were any.
+        for _ in 0..<50 { await Task.yield() }
+
         #expect(await transport.fetchCount == 0)
         #expect(opened.urls.count == 3)
         #expect(opened.urls.allSatisfy { $0.host == "github.com" })
+
+        // Control: the same transport does count a real check, so the zero above is not vacuous.
+        await updateCheck.checkNow()
+        #expect(await transport.fetchCount == 1)
     }
 
     @Test func closingReleasesVisitedPaneModels() {

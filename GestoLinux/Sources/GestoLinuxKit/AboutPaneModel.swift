@@ -1,9 +1,10 @@
 import GestoCore
 
 /// Texts of the "Über Gesto" tab of the Linux settings window (issue #235). Pure, so the tab is tested without
-/// GTK. The tab title, button titles, privacy sentence and search menu sentence equal the macOS
-/// `AboutSettingsPane` literally; only the update and statistics sentences differ. The macOS tab folds the
-/// exceptions away; this tab shows them as one compact paragraph (`detailsText`).
+/// GTK. The tab title, button titles and search menu sentence equal the macOS `AboutSettingsPane` literally.
+/// The privacy sentence differs on purpose (macOS keeps a local statistic and says so; Linux has none), and so
+/// do the update and statistics sentences. The macOS tab folds the exceptions away; this tab shows them as one
+/// compact paragraph (`detailsText`).
 public enum AboutPaneModel {
     public static let tabTitle = "Über Gesto"
     public static let appName = "Gesto"

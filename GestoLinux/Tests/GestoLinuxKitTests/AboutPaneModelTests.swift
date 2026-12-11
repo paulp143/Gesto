@@ -14,8 +14,12 @@ struct AboutPaneModelTests {
         #expect(AboutPaneModel.reportBugTitle == "Fehler melden")
         #expect(AboutPaneModel.reportSecurityTitle == "Sicherheitsproblem melden")
         #expect(AboutPaneModel.starTitle == "Star on GitHub")
-        #expect(AboutPaneModel.privacyText == "Gesto erhebt keine Daten und sendet keine an einen Online-Dienst.")
         #expect(AboutPaneModel.searchMenuText == "Das Such-Menü gibt markierten Text erst nach deinem Klick auf einen Web-Eintrag an den Standardbrowser weiter. Gesto selbst stellt dabei keine Anfrage.")
+    }
+
+    @Test("the privacy sentence says Gesto collects nothing, as Linux has no statistic")
+    func privacyTextLiteral() {
+        #expect(AboutPaneModel.privacyText == "Gesto erhebt keine Daten und sendet keine an einen Online-Dienst.")
     }
 
     @Test("the details paragraph holds the three sentences in order")
