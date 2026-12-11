@@ -13,12 +13,43 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Runs before the release environment is requested: the tag needs a valid section in ReleaseNotes.md (issue #245).
+  # No environment and no secrets, so it never asks for an approval.
+  release-notes:
+    name: Check the release notes
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container:
+      image: swift:6.0-jammy@sha256:ae8eacc602559b7060d5aabdfcdf69f79a9fcaac778162ec1be291b71c018331
+    permissions:
+      contents: read
+    steps:
+      - name: Require a release tag
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+        run: |
+          if [ "$REF_TYPE" != "tag" ]; then
+            echo "::error::Run this workflow on a tag vX.Y.Z, not on a branch."
+            exit 1
+          fi
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Check that ReleaseNotes.md has a valid section for the tag
+        shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
+        run: scripts/release/check-release-notes.sh --version "${TAG#v}"
+
   build:
     name: Build, sign and package
     runs-on: macos-latest
     # Holds the signing secrets. Protected in the repository settings (required reviewer, tags only).
     environment: release
     timeout-minutes: 45
+    needs: release-notes
     permissions:
       contents: read
     steps:
@@ -125,6 +156,7 @@ jobs:
     name: Build and package (Linux)
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    needs: release-notes
     container:
       # Pinned by digest: the archive built here is signed, so the image must not change under the same tag.
       image: swift:6.0-jammy@sha256:ae8eacc602559b7060d5aabdfcdf69f79a9fcaac778162ec1be291b71c018331
