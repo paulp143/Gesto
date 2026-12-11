@@ -118,3 +118,22 @@ struct LinuxPathsTests {
         #expect(LinuxPaths.updateFingerprintFile(executablePath: "gesto-update") == nil)
     }
 }
+
+@Suite("Release notes paths (issue #243)")
+struct LinuxReleaseNotesPathsTests {
+    @Test func releaseNotesFileNextToTheVersionFile() {
+        #expect(LinuxPaths.releaseNotesFile(executablePath: "/x/bin/gesto") == "/x/bin/../share/gesto/ReleaseNotes.md")
+        #expect(LinuxPaths.releaseNotesFile(executablePath: "/x/bin/gesto") == LinuxPaths.versionFile(executablePath: "/x/bin/gesto").map { String($0.dropLast("version".count)) + "ReleaseNotes.md" })
+    }
+
+    @Test func unsafeOrRelativeExecutableGivesNoFile() {
+        #expect(LinuxPaths.releaseNotesFile(executablePath: "bin/gesto") == nil)
+        #expect(LinuxPaths.releaseNotesFile(executablePath: "/x/\u{202E}gesto") == nil)
+    }
+
+    @Test func stateFileUnderConfigDirectory() {
+        #expect(LinuxPaths.releaseNotesStateFile(environment: ["XDG_CONFIG_HOME": "/cfg", "HOME": "/h"]) == "/cfg/gesto/release-notes-seen")
+        #expect(LinuxPaths.releaseNotesStateFile(environment: ["HOME": "/h"]) == "/h/.config/gesto/release-notes-seen")
+        #expect(LinuxPaths.releaseNotesStateFile(environment: [:]) == nil)
+    }
+}
