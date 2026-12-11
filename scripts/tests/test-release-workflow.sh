@@ -171,7 +171,7 @@ check "the archive step runs in bash, not in the container's sh" archive_step_us
 # The release-notes job checks the tag's section before any job that asks for the release environment (issue #245).
 release_notes_job() { awk '/^  release-notes:$/ { on = 1; print; next } on && /^  [a-z][a-z-]*:$/ { exit } on' "$workflow"; }
 release_notes_runs_the_check() {
-    release_notes_job | grep -q -F -- 'scripts/release/check-release-notes.sh --version "${TAG#v}"'
+    release_notes_job | grep -q -F -- "scripts/release/check-release-notes.sh --version \"\${TAG#v}\""
 }
 release_notes_has_no_environment_or_secrets() {
     ! release_notes_job | grep -q -E 'environment:|secrets\.'
