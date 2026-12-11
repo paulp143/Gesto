@@ -1,5 +1,10 @@
 # Neuerungen in Gesto
 
+## 0.2.0
+
+### Neu
+- Neuerungen in der App: Nach einem Update zeigt Gesto die Neuerungen einmal an. Im Tab „Über Gesto“ öffnet „Neuerungen“ den gesamten Verlauf (macOS und Linux)
+
 ## 0.1.2
 
 ### Neu
