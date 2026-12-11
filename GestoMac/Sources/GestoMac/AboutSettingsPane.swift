@@ -8,6 +8,8 @@ import SwiftUI
 struct AboutSettingsPane: View {
     let version: AppVersionDetails
     let openURL: @MainActor (URL) -> Void
+    /// Opens the release notes window with the whole history (issue #242). Changes no setting.
+    let showReleaseNotes: @MainActor () -> Void
 
     /// The exceptions stay folded until the user opens them.
     @State private var showsDetails = false
@@ -19,6 +21,8 @@ struct AboutSettingsPane: View {
     static let reportSecuritySymbol = "lock.shield"
     static let starTitle = "Star on GitHub"
     static let starSymbol = "star"
+    static let releaseNotesTitle = ReleaseNotesPresentation.buttonTitle
+    static let releaseNotesSymbol = ReleaseNotesPresentation.buttonSymbol
     static let privacySectionTitle = "Datenschutz"
     static let privacySectionSymbol = "hand.raised"
     /// Not "erhebt keine Daten": on the Mac Gesto counts a local statistic (on by default), so the sentence says
@@ -48,6 +52,10 @@ struct AboutSettingsPane: View {
     }
 
     /// Hands the bug form to the default browser.
+    func openReleaseNotes() {
+        showReleaseNotes()
+    }
+
     func reportBug() {
         openURL(ProjectLinks.bugReportURL)
     }
@@ -75,6 +83,10 @@ struct AboutSettingsPane: View {
                     Text(Self.versionLine(version))
                         .foregroundStyle(.secondary)
                         .textSelection(.enabled)
+                    Button { openReleaseNotes() } label: {
+                        Label(Self.releaseNotesTitle, systemImage: Self.releaseNotesSymbol)
+                    }
+                    .buttonStyle(.bordered)
                 }
                 HStack(spacing: 12) {
                     Button { reportBug() } label: {

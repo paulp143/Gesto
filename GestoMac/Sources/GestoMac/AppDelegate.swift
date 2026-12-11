@@ -32,6 +32,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Debug-only site detection measurements and the `AXManualAccessibility` switch (manual test #114).
     let siteDiagnostics = SiteDetectionDiagnostics()
     #endif
+    /// Release notes window after an update and from "Neuerungen" in the About tab (issue #242). Created
+    /// on demand; the notes file is read only when the window opens.
+    private lazy var releaseNotes = ReleaseNotesController(
+        factory: AppKitReleaseNotesWindowFactory(),
+        loadNotes: { ReleaseNotesBundleFile.load(from: ReleaseNotesBundleFile.bundledURL) }
+    )
     /// Gesto's settings window. Lazy so the factory can reference the models and `self`. The
     /// window itself is created only when the user opens it and released when it closes.
     private lazy var settingsWindow = SettingsWindowController(factory: AppKitSettingsWindowFactory(
@@ -53,7 +59,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             updateCheck: updateCheck,
             statistics: statisticsSettings,
             appVersion: AppVersion.details(in: Bundle.main.infoDictionary),
-            openURL: { _ = NSWorkspace.shared.open($0) }
+            openURL: { _ = NSWorkspace.shared.open($0) },
+            showReleaseNotes: { [weak self] in self?.showReleaseNotes() }
         )
     ))
     /// Delete action and status of the statistics section (issue #215). Deleting before any tracking
@@ -391,6 +398,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         tutorial.onWindowPresenceChange = { [weak self] _ in
             self?.updateRegularAppPresence()
         }
+        releaseNotes.onWindowPresenceChange = { [weak self] _ in
+            self?.updateRegularAppPresence()
+        }
         // Restore pause before the first refresh, so a paused launch never installs the tap.
         controller.isEnabled = settingsModel.gesturesEnabled
         settingsModel.onChange = { [weak self] settings in
@@ -425,12 +435,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self?.refreshSettingsState()
             }
         }
+        // Release notes (issue #242): decided before PermissionOnboarding marks the first launch as completed,
+        // because the "prior installation" check reads that flag. The decision stores the version at once.
+        let releaseNotesSelection = ReleaseNotesLaunchPolicy.run(
+            current: AppVersion.shortVersion(in: Bundle.main.infoDictionary).flatMap { ReleaseVersion($0) },
+            hasPriorInstallation: UserDefaultsReleaseNotesStore.hasPriorInstallation(in: .standard),
+            store: UserDefaultsReleaseNotesStore()
+        )
         // First launch without permission: window first, so the system prompt shown by
         // `activate()` ends up in front of it and keeps the focus.
         if PermissionOnboarding().shouldOpenPermissionsTab(isPermissionGranted: permission.isGranted) {
             presentSettingsWindow(tab: .permissions)
         }
         controller.activate()
+        // Shown after the gesture recognition has started; the window opens on the next main-actor turn.
+        if let releaseNotesSelection {
+            Task { @MainActor [weak self] in
+                self?.releaseNotes.showAfterLaunch(releaseNotesSelection)
+            }
+        }
         // Update check (issue #133): once per launch, and only if the user turned it on. With the
         // setting off this returns without a request.
         Task { @MainActor [weak self] in
@@ -558,9 +581,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// Regular app while the settings or the tutorial window is open, menu-bar-only otherwise.
+    /// Regular app while the settings, the tutorial or the release notes window is open, menu-bar-only otherwise.
     private func updateRegularAppPresence() {
-        setRegularAppPresence(settingsWindow.isWindowOpen || tutorial.isWindowOpen)
+        setRegularAppPresence(settingsWindow.isWindowOpen || tutorial.isWindowOpen || releaseNotes.isWindowOpen)
+    }
+
+    /// "Neuerungen" in the About tab (issue #242): the whole history, on the next main-actor turn.
+    func showReleaseNotes() {
+        Task { @MainActor [weak self] in
+            self?.releaseNotes.showAll()
+        }
     }
 
     /// Opens the tutorial at step 1 on the next main-actor turn, regardless of the one-time flag.
