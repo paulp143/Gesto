@@ -1,0 +1,4 @@
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/paulp143/Gesto/security/advisories/new
+    about: Report security problems privately, never as a public issue. Only the maintainer can read the report.

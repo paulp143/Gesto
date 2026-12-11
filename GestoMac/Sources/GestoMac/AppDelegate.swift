@@ -51,7 +51,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             currentSiteHost: { [weak self] in self?.manualSiteReader.currentHost() },
             ownBundleIdentifier: ownBundleIdentifier,
             updateCheck: updateCheck,
-            statistics: statisticsSettings
+            statistics: statisticsSettings,
+            appVersion: AppVersion.details(in: Bundle.main.infoDictionary),
+            openURL: { _ = NSWorkspace.shared.open($0) }
         )
     ))
     /// Delete action and status of the statistics section (issue #215). Deleting before any tracking

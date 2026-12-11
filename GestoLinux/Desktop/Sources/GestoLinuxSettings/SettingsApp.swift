@@ -41,6 +41,7 @@ final class SettingsApp {
     private var appsPane: AppsPane?
     private var searchMenuPane: SearchMenuPane?
     private var appearancePane: AppearancePane?
+    private var aboutPane: AboutPane?
 
     init(directory: String, environment: [String: String]) {
         self.directory = directory
@@ -87,6 +88,8 @@ final class SettingsApp {
         appsPane = apps
         let searchMenu = SearchMenuPane(controller: controller)
         searchMenuPane = searchMenu
+        let about = AboutPane(executablePath: SettingsMain.executablePath())
+        aboutPane = about
 
         // Tabs in this order; the window opens on "Allgemein" while the input rights are missing.
         let notebook = gesto_notebook_new()!
@@ -96,6 +99,8 @@ final class SettingsApp {
         gesto_notebook_insert(notebook, appearance.root, "Darstellung", -1)
         let generalIndex: Int32 = 4
         gesto_notebook_insert(notebook, general.root, "Allgemein", -1)
+        // Last, so generalIndex stays 4.
+        gesto_notebook_insert(notebook, about.root, AboutPaneModel.tabTitle, -1)
         let window = gesto_window_new(application, "Gesto Einstellungen", 600, 680)!
         gesto_window_set_child(window, notebook)
         gestures.parentWindow = window

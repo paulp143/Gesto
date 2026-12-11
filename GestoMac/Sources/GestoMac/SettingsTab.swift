@@ -10,6 +10,7 @@ enum SettingsTab: String, CaseIterable, Identifiable, Sendable {
     case searchMenu
     case blocked
     case permissions
+    case about
 
     var id: Self { self }
 
@@ -24,6 +25,7 @@ enum SettingsTab: String, CaseIterable, Identifiable, Sendable {
         case .searchMenu: "Such-Menü"
         case .blocked: "Gesperrt"
         case .permissions: "Berechtigungen"
+        case .about: "Über Gesto"
         }
     }
 
@@ -38,6 +40,7 @@ enum SettingsTab: String, CaseIterable, Identifiable, Sendable {
         case .searchMenu: "magnifyingglass"
         case .blocked: "nosign"
         case .permissions: "lock.shield"
+        case .about: "info.circle"
         }
     }
 }

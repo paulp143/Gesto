@@ -33,6 +33,10 @@ struct SettingsDependencies {
     let updateCheck: UpdateCheckModel
     /// Delete action and status of the statistics section (issues #214, #215).
     let statistics: StatisticsSettingsModel
+    /// Name, version and build shown in the "Über Gesto" tab (issue #235).
+    let appVersion: AppVersionDetails
+    /// Hands a URL to the default browser; Gesto itself makes no request (issue #235).
+    let openURL: @MainActor (URL) -> Void
 }
 
 // MARK: - Pane activity
@@ -179,7 +183,7 @@ struct SettingsPaneHost: View, Equatable {
 
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool { lhs.tab == rhs.tab }
 
-    /// Plug-in point for the panes: #50/#103 (general), #95 (appearance), #51 (permissions), #52/#53/#56 (gestures), #73/#74 (apps), #113 (blocked) and #24 (app menu).
+    /// Plug-in point for the panes: #50/#103 (general), #95 (appearance), #51 (permissions), #52/#53/#56 (gestures), #73/#74 (apps), #113 (blocked), #24 (app menu) and #235 (about).
     var body: some View {
         switch tab {
         case .general:
@@ -229,6 +233,8 @@ struct SettingsPaneHost: View, Equatable {
                 status: dependencies.status,
                 openAccessibilitySettings: dependencies.openAccessibilitySettings
             )
+        case .about:
+            AboutSettingsPane(version: dependencies.appVersion, openURL: dependencies.openURL)
         }
     }
 }

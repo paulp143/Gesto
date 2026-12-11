@@ -70,6 +70,32 @@ struct AppVersionTests {
         #expect(AppVersion.menuTitle(for: info) == "Gesto 0.1.0")
     }
 
+    @Test("Details carry name, version and build")
+    func detailsCarryNameVersionAndBuild() {
+        let info: [String: Any] = [
+            "CFBundleName": "Gesto Debug", "CFBundleShortVersionString": "0.1.0", "CFBundleVersion": "482",
+        ]
+        #expect(AppVersion.details(in: info) == AppVersionDetails(name: "Gesto Debug", version: "0.1.0", build: "482"))
+    }
+
+    @Test("Details without a dictionary are the plain name")
+    func detailsWithoutDictionary() {
+        #expect(AppVersion.details(in: nil) == AppVersionDetails(name: "Gesto", version: nil, build: nil))
+    }
+
+    @Test("Empty values in the details are missing")
+    func emptyValuesAreMissing() {
+        let info: [String: Any] = ["CFBundleName": "", "CFBundleShortVersionString": "", "CFBundleVersion": ""]
+        #expect(AppVersion.details(in: info) == AppVersionDetails(name: "Gesto", version: nil, build: nil))
+    }
+
+    @Test("The name falls back to Gesto")
+    func nameFallsBackToGesto() {
+        #expect(AppVersion.name(in: nil) == "Gesto")
+        #expect(AppVersion.name(in: ["CFBundleName": NSNumber(value: 7)]) == "Gesto")
+        #expect(AppVersion.name(in: ["CFBundleName": "Gesto Debug"]) == "Gesto Debug")
+    }
+
     @Test("Bundle name that is not a string falls back to Gesto")
     func titleWithNonStringBundleName() {
         let info: [String: Any] = ["CFBundleName": NSNumber(value: 7), "CFBundleShortVersionString": "0.1.0"]

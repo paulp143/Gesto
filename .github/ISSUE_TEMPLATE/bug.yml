@@ -1,0 +1,51 @@
+name: Bug report
+description: Something in Gesto does not work as expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This repository is public. Do not enter private data: user names, absolute paths such as
+        `/Users/<name>/...` or `/home/<name>/...`, hostnames, device names or IDs, serial numbers or
+        e-mail addresses. Check screenshots and logs before you attach them and remove private data.
+
+        **Do not report security problems here.** This form is public. Report a vulnerability privately:
+        https://github.com/paulp143/Gesto/security/advisories/new
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - macOS
+        - Linux (X11)
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Gesto version
+      description: Shown in Settings › Über Gesto, e.g. 0.1.0 (482) on macOS or 0.1.0 on Linux (no build number there)
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: macOS version or Linux distribution
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+    validations:
+      required: true

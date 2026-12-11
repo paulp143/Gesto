@@ -160,6 +160,15 @@ Lokaler Jahresrückblick auf die Gestennutzung, nur macOS, englische Oberfläche
 - **Wrapped:** Das Öffnen des Such-Menüs zählt wie der App-Ring. Gezählt werden nie die gewählte Suche oder der Text.
 - **Linux (#230):** Die Markierung kommt aus der primären X11-Auswahl, nie aus der Zwischenablage; ist nichts mehr markiert, kann noch der zuletzt markierte Text erscheinen. Das Menü erscheint am Zeiger, Klick wählt, Klick daneben oder Esc schließt. Statt Finder gibt es „Dateien“ (Nautilus): Gesto öffnet ein neues Fenster und tippt den Text erst, wenn dieses Fenster aktiv ist; nur US- und deutsche Belegung, sonst ein Hinweis. Spotlight gibt es unter Linux nicht. ↓→ ist Standard; unter Wayland bleibt die Geste ohne Wirkung, weil Gesto dort kein Menü zeigen kann. Unter Linux gibt es keine Statistik.
 
+## Über Gesto (Issue #235)
+
+- **Tab:** „Über Gesto“ ist der letzte Tab der Einstellungen, auf macOS (Symbol `info.circle`) und unter Linux (nach „Allgemein“). Die Versionszeile am Ende von „Allgemein“ unter Linux ist dorthin gewandert.
+- **Inhalt:** Name, Version und Build (macOS). Unter Linux nur die Version, weil das Linux-Paket nur `X.Y.Z` enthält und das Format an mehreren Stellen geprüft wird.
+- **Knöpfe:** Drei Knöpfe nebeneinander. „Fehler melden“ öffnet im Standardbrowser die Fehlervorlage `.github/ISSUE_TEMPLATE/bug.yml` auf GitHub (greift erst, wenn die Datei auf `main` liegt). „Sicherheitsproblem melden“ öffnet die private Meldung von GitHub (`…/security/advisories/new`), die nur der Maintainer lesen kann, damit eine Sicherheitslücke nie in einem öffentlichen Issue landet. Derselbe Link steht im Bug-Formular und in der Auswahl der Issue-Vorlagen (`.github/ISSUE_TEMPLATE/config.yml`). „Star on GitHub“ öffnet das Repo. Gesto selbst stellt dabei keine Anfrage.
+- **Aufbau:** Auf macOS App-Icon, Name und Version in einer Zeile, darunter die Knöpfe und der Datenschutz-Satz; die Ausnahmen sind eingeklappt („Ausnahmen und Details“). Unter Linux dieselbe Anordnung ohne Icon, die Ausnahmen als ein Absatz.
+- **Datenschutztext:** Auf macOS „Gesto sendet keine Daten an einen Online-Dienst. Die Statistik bleibt auf dem Mac.“ (nicht „erhebt keine Daten“, weil Gesto dort lokal zählt), unter Linux „Gesto erhebt keine Daten und sendet keine an einen Online-Dienst.“ (keine Statistik). Genannt werden die Ausnahme (optionale Update-Prüfung, nur `api.github.com`), das Such-Menü (Text geht erst nach dem Klick auf einen Web-Eintrag an den Browser) und die lokale Wrapped-Statistik (macOS; unter Linux gibt es keine).
+- **Nicht dabei:** Update-Bedienelemente (Verweis auf „Allgemein › Updates“), ein eigenes Feedback-Formular, Telemetrie oder Klickzählung, Credits, Lizenztext.
+
 ## Offene Entscheidungen
 
 - **Auslöser:** Vorerst Rechtsklick ziehen (Trackpad: Zwei-Finger-Klick und ziehen). Ein reiner Klick ohne Geste wird nachgespielt, damit das Kontextmenü funktioniert. Später in den Einstellungen wählbar, z. B. Modifier-Taste. Mehrfingergesten nur als optionales späteres Feature.

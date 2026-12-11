@@ -81,9 +81,6 @@ final class GeneralPane {
                 "Wayland: Gesten wirken in allen Apps gleich. App-Profile, HUD und Hilfeleiste gibt es nur unter X11."
             ))
         }
-        let rawVersion = LinuxPaths.versionFile(executablePath: executablePath)
-            .flatMap { try? String(contentsOfFile: $0, encoding: .utf8) }
-        gesto_box_append(root, hint("Gesto \(LinuxPaths.resolvedVersion(fileText: rawVersion))"))
 
         connectSignals()
         apply(controller.settings)
