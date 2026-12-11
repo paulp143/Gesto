@@ -33,6 +33,7 @@ make_stage() {
     echo "1.2.3" > "$dir/share/gesto/version"
     echo "key bytes" > "$dir/share/gesto/update-key.gpg"
     echo "0123456789ABCDEF0123456789ABCDEF01234567" > "$dir/share/gesto/update-key.fingerprint"
+    printf '# Neuerungen in Gesto\n\n## 1.2.3\n' > "$dir/share/gesto/ReleaseNotes.md"
 }
 stage="$TEST_TMP/stage"
 make_stage "$stage"
@@ -40,6 +41,12 @@ make_stage "$stage"
 assert_exit 0 "$make_archive" --stage "$stage" --version 1.2.3 --output "$TEST_TMP/out1" --epoch 1700000000 --require-key
 archive="$TEST_TMP/out1/gesto-1.2.3-linux-amd64.tar.gz"
 assert_output_contains "$archive"
+# A stage without the release notes is refused (issue #243).
+no_notes="$TEST_TMP/stage-no-notes"
+make_stage "$no_notes"
+rm "$no_notes/share/gesto/ReleaseNotes.md"
+assert_exit 1 "$make_archive" --stage "$no_notes" --version 1.2.3 --output "$TEST_TMP/out-no-notes" --epoch 1700000000
+assert_output_contains "ReleaseNotes.md"
 
 # Reproducible: the same input gives the same bytes, also from another directory and after touching the stage.
 touch "$stage/bin/gesto"

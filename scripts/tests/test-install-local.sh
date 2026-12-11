@@ -24,6 +24,7 @@ assert_output_contains "Exec=\"/opt/a b\\\\${dollar}c/gesto-settings\""
 assert_file_contains "$script" "install_binary \"\$package/.build/release/gesto-update\" gesto-update"
 # A source build drops the version file and the update key of an earlier release install.
 assert_file_contains "$script" "rm -f \"\$prefix/share/gesto/version\" \"\$prefix/share/gesto/update-key.gpg\""
+assert_file_contains "$script" "install -m 0644 \"\$repo/ReleaseNotes.md\" \"\$prefix/share/gesto/ReleaseNotes.md\""
 assert_exit 64 bash "$script" --print-launcher
 assert_exit 64 bash "$script" --print-launcher relative/gesto-settings
 if [ "$(uname -s)" != "Linux" ]; then

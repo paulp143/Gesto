@@ -108,6 +108,7 @@ make_content_archive() {
     cp "$tag_key" "$dir/gesto-1.2.3/share/gesto/update-key.gpg"
     cp "$tag_fingerprint" "$dir/gesto-1.2.3/share/gesto/update-key.fingerprint"
     echo "${2:-1.2.3}" > "$dir/gesto-1.2.3/share/gesto/version"
+    printf '# Neuerungen in Gesto\n\n## %s\n' "${2:-1.2.3}" > "$dir/gesto-1.2.3/share/gesto/ReleaseNotes.md"
     tar -czf "$dir/archive.tar.gz" -C "$dir" gesto-1.2.3
     echo "$dir/archive.tar.gz"
 }
@@ -138,5 +139,16 @@ echo "1.2.3" > "$missing/gesto-1.2.3/share/gesto/version"
 tar -czf "$missing/archive.tar.gz" -C "$missing" gesto-1.2.3
 assert_exit 1 "$check" --archive "$missing/archive.tar.gz" --version 1.2.3 --key "$tag_key" --fingerprint-file "$tag_fingerprint"
 assert_output_contains "update-key.fingerprint is missing"
+
+# A release whose ReleaseNotes.md has no section for the tag is refused (issue #245).
+nosection="$TEST_TMP/content/nosection"
+mkdir -p "$nosection/gesto-1.2.3/share/gesto"
+cp "$tag_key" "$nosection/gesto-1.2.3/share/gesto/update-key.gpg"
+cp "$tag_fingerprint" "$nosection/gesto-1.2.3/share/gesto/update-key.fingerprint"
+echo "1.2.3" > "$nosection/gesto-1.2.3/share/gesto/version"
+printf '# Neuerungen in Gesto\n\n## 1.2.2\n' > "$nosection/gesto-1.2.3/share/gesto/ReleaseNotes.md"
+tar -czf "$nosection/archive.tar.gz" -C "$nosection" gesto-1.2.3
+assert_exit 1 "$check" --archive "$nosection/archive.tar.gz" --version 1.2.3 --key "$tag_key" --fingerprint-file "$tag_fingerprint"
+assert_output_contains "ReleaseNotes.md has no section for 1.2.3"
 
 finish

@@ -62,6 +62,10 @@ if [ ! -x "$stage/share/gesto/setup-permissions.sh" ]; then
     echo "error: missing staged script: $stage/share/gesto/setup-permissions.sh" >&2
     exit 1
 fi
+if [ ! -f "$stage/share/gesto/ReleaseNotes.md" ]; then
+    echo "error: missing staged file: $stage/share/gesto/ReleaseNotes.md" >&2
+    exit 1
+fi
 
 pkgroot=$(mktemp -d)
 trap 'rm -rf "$pkgroot"' EXIT
@@ -88,6 +92,7 @@ if [ "$profile_count" -eq 0 ]; then
 fi
 
 install -m 0755 -- "$stage/share/gesto/setup-permissions.sh" "$pkgroot/usr/share/gesto/setup-permissions.sh"
+install -m 0644 -- "$stage/share/gesto/ReleaseNotes.md" "$pkgroot/usr/share/gesto/ReleaseNotes.md"
 printf '%s\n' "$version" > "$pkgroot/usr/share/gesto/version"
 chmod 0644 "$pkgroot/usr/share/gesto/version"
 
