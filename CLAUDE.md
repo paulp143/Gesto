@@ -22,6 +22,7 @@ GestoLinux/    Linux-Schicht (X11, amd64): Daemon (evdev/uinput), Profile, GTK-4
   Desktop/     Separates Swift-Package für GTK-4-Prozesse (gesto-agent, gesto-settings)
 .vscode/       Tasks für Build und Tests
 gesto_features.md  Produktumfang, Gesten-Liste, Reihenfolge
+ReleaseNotes.md    Neuerungen je Version (deutsch, Nutzertext), wird in App, Archiv und .deb gebündelt
 ```
 
 `Profiles/` enthält die macOS-App-Profile als JSON (werden ins App-Bundle kopiert); Linux-Profile liegen in `GestoLinux/Resources/profiles/` (Zuordnung über `WM_CLASS`). Testfixtures (aufgezeichnete Mausbahnen, Profil-Dateien) liegen in `GestoCore/Tests/`.
@@ -41,6 +42,7 @@ gesto_features.md  Produktumfang, Gesten-Liste, Reihenfolge
 - Tests mit dem Swift-Testing-Framework (`import Testing`, `@Suite`, `@Test`, `#expect`), wie in `GestoCoreTests.swift`.
 - Einrückung: 4 Leerzeichen (siehe `.vscode/settings.json`).
 - **Alle Quelldateien, Tests, Skripte, Konfigurationsdateien (z. B. Workflows, JSON-Profile und -Fixtures) sowie alle Kommentare, Docstrings und Bezeichner sind auf Englisch.**
+- **Ausnahme: `ReleaseNotes.md`** ist Nutzertext und bleibt Deutsch (wie die UI-Texte). Die Gruppenüberschriften `Neu`, `Verbessert`, `Behoben` und der Titel `# Neuerungen in Gesto` sind Teil des Formats und dürfen auch in Fixtures stehen.
 - Doku-Dateien wie diese `CLAUDE.md`, `README.md` und `gesto_features.md` bleiben auf Deutsch.
 - Keine Abkürzungen durch Unterdrücken: keine Tests überspringen, keine Warnungen oder Fehler per Compiler-Direktive ausblenden. Ursachen beheben.
 - Bestehende Kommentare, Docstrings und Tests nicht ohne Grund löschen oder kürzen.
@@ -91,6 +93,7 @@ scripts/ci/test-linux.sh
 - **Lokale Statistik für Gesto Wrapped (#213, #214, #215).** Tageszähler pro Geste, Aktion, App (auch gestartete Apps) und – solange etwas in „Gesperrt“ steht, weil Gesto die Domain dann ohnehin liest – Domain, auch aus privaten Fenstern, soweit lesbar. Titel von Profil-Kürzeln werden auf 64 Zeichen gekürzt; keine Uhrzeiten, keine URLs. Standard an, abschaltbar und löschbar in Allgemein › Statistik, eine Datei je Jahr (nur für den Nutzer lesbar, aus Backups ausgenommen) in `Application Support/<Bundle-ID>/Statistics`. Verlässt den Mac nie.
 - **Such-Menü (#229).** Gesto liest markierten Text nur nach der Geste des Such-Menüs über die Bedienungshilfen und hält ihn nur, solange das Menü offen ist oder bis er eingetippt ist. Er wird nie in die Zwischenablage gelegt, gespeichert oder protokolliert. Erst ein Klick auf einen Web-Eintrag übergibt die Such-URL mit dem Text an den Standardbrowser; Gesto selbst stellt dabei keine Anfrage. Spotlight und Finder bekommen den Text nur per Tastenereignis und nur in ein fokussiertes Suchfeld. Gespeichert werden nur die Einträge des Nutzers, für Wrapped gezählt wird nur das Öffnen des Menüs, nie der Text oder die gewählte Suche.
 - **Such-Menü unter Linux (#230).** Gesto liest markierten Text nur nach der Geste des Such-Menüs, und zwar ausschließlich aus der primären X11-Auswahl (PRIMARY); die Zwischenablage (CLIPBOARD) wird unter Linux weder gelesen noch beschrieben. Den Text liest nur der Agent `gesto-agent` (höchstens 8 KiB, höchstens 300 ms) und hält ihn nur, solange das Menü offen ist. Nur für „Dateien“ geht er einmal über den lokalen Socket an den Daemon, der ihn ausschließlich in ein neu aktiviertes Fenster der Dateiverwaltung (Nautilus, geprüft per `_NET_ACTIVE_WINDOW` und `WM_CLASS`, nie in das Quellfenster) eintippt und ihn danach, nach 3 Sekunden oder bei Abbruch verwirft. Der Text wird nie gespeichert, protokolliert oder gezählt. Erst ein Klick auf einen Web-Eintrag übergibt die Such-URL (nur http/https) an den Standardbrowser; Gesto selbst stellt keine Anfrage, und der Daemon enthält weiterhin keinen Netzwerkcode. Unter Linux gibt es keine Statistik.
+- **Neuerungen (#240).** Gesto zeigt nur die mitgelieferte `ReleaseNotes.md`; gespeichert wird lokal nur die zuletzt gesehene Version (macOS: UserDefaults `releaseNotesLastSeenVersion`, Linux: `~/.config/gesto/release-notes-seen`). Kein Netzwerkzugriff.
 - Keine Dritt-Abhängigkeiten hinzufügen, ohne Nutzen und Performance-Kosten zu nennen und Freigabe einzuholen.
 
 ## Workflow
@@ -101,6 +104,7 @@ Entwicklungsaufgaben laufen über die Skills `/plan` → `/build auto` → `/rev
 - **Build:** Inkrementell im Red-Green-Refactor-Loop. Nach jedem Schritt Build und Tests laufen lassen. Saubere, atomare Commits.
 - **Review:** Vor jedem Merge. Befunde nach Critical, Required, Optional und Nit einordnen.
 - **Ship:** GO/NO-GO mit Rollback-Plan. **Bei Änderungen an UI, UX, Styling oder Abläufen zuerst eine Zusammenfassung vorlegen und auf Freigabe warten.**
+- **Release:** Vor jedem Tag schreibt der Agent den Abschnitt `## X.Y.Z` in `ReleaseNotes.md`, der Nutzer liest gegen (Ablauf in `dev-docs/releasing.md`). Ohne gültigen Abschnitt bricht der Release-Workflow ab.
 
 ## Git
 

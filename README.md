@@ -118,6 +118,8 @@ The only exception is the optional update check. It is off by default (General �
 
 With the update check on (Settings › General), Gesto shows a hint when a new version is published. Click “Jetzt installieren”: Gesto downloads the update, checks that it is signed with the same certificate as the running app, asks once, then quits and restarts as the new version. The Accessibility permission stays in place because every release is signed with the same certificate.
 
+After an update, Gesto shows the new features once, at the first start of the new version (see Features).
+
 If Gesto cannot replace itself (for example when it runs from the disk image or from a folder you cannot write to), it opens the download page instead: download the new `.dmg`, quit Gesto and replace the app in Applications. If you ran an early development build with another bundle identifier, remove its old Accessibility entry and enable the new one once.
 
 With Homebrew, `brew upgrade --cask gesto` works as before. The cask is marked `auto_updates`, so Homebrew leaves an app that updated itself alone.
@@ -150,6 +152,7 @@ Available now:
 - Low resource usage as a top priority
 
 See [`gesto_features.md`](gesto_features.md) (German) for the full scope and the planned order of work.
+- **What’s new:** after an update, Gesto shows the new features once (macOS and Linux). Settings › About › “Neuerungen” shows the full history; the notes are in German for now.
 
 ## Usage
 
