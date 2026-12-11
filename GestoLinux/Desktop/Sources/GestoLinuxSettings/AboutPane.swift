@@ -10,7 +10,7 @@ import GestoLinuxKit
 final class AboutPane {
     let root: Widget
 
-    init(executablePath: String) {
+    init(executablePath: String, showReleaseNotes: @escaping () -> Void) {
         root = gesto_box_new(1, 16)
         gesto_widget_set_margins(root, 24)
 
@@ -23,6 +23,12 @@ final class AboutPane {
         gesto_label_set_selectable(versionLabel, 1)
         gesto_widget_add_class(versionLabel, "dim-label")
         gesto_box_append(root, versionLabel)
+
+        let releaseNotesRow = gesto_box_new(0, 12)!
+        let releaseNotesButton = gesto_button_new(ReleaseNotesPaneModel.buttonTitle)!
+        onClicked(releaseNotesButton, showReleaseNotes)
+        gesto_box_append(releaseNotesRow, releaseNotesButton)
+        gesto_box_append(root, releaseNotesRow)
 
         let buttons = gesto_box_new(0, 12)!
         gesto_box_append(buttons, gesto_link_button_new(ProjectLinks.bugReportAddress, AboutPaneModel.reportBugTitle)!)

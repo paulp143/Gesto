@@ -8,6 +8,15 @@ import GestoLinuxKit
 /// in Swift 6; everything below is plain synchronous code on the GTK main thread.
 enum SettingsMain {
     static func run() -> Never {
+        switch LinuxReleaseNotesLaunch.mode(arguments: Array(CommandLine.arguments.dropFirst())) {
+        case let .releaseNotes(selection):
+            ReleaseNotesApp(selection: selection, executablePath: executablePath()).run()
+        case .invalid:
+            FileHandle.standardError.write(Data("gesto-settings: invalid --release-notes arguments\n".utf8))
+            exit(2)
+        case .settings:
+            break
+        }
         let environment = ProcessInfo.processInfo.environment
         guard let directory = LinuxPaths.configDirectory(environment: environment) else {
             FileHandle.standardError.write(Data("gesto-settings: neither XDG_CONFIG_HOME nor HOME is an absolute path\n".utf8))
@@ -66,6 +75,13 @@ final class SettingsApp {
         exit(gesto_application_run(application))
     }
 
+    /// "Neuerungen" in the About tab: the whole history in a dialog over the settings window (issue #243).
+    private func showReleaseNotes() {
+        guard let window else { return }
+        let sections = ReleaseNotesWindow.load(executablePath: SettingsMain.executablePath())?.sections(for: .all) ?? []
+        ReleaseNotesWindow.presentDialog(parent: window, sections: sections)
+    }
+
     private func activate() {
         if let window {
             gesto_window_present(window)
@@ -88,7 +104,9 @@ final class SettingsApp {
         appsPane = apps
         let searchMenu = SearchMenuPane(controller: controller)
         searchMenuPane = searchMenu
-        let about = AboutPane(executablePath: SettingsMain.executablePath())
+        let about = AboutPane(executablePath: SettingsMain.executablePath(), showReleaseNotes: { [weak self] in
+            self?.showReleaseNotes()
+        })
         aboutPane = about
 
         // Tabs in this order; the window opens on "Allgemein" while the input rights are missing.
