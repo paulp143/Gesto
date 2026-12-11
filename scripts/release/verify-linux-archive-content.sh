@@ -56,7 +56,8 @@ if [ "$(tr -d '\n' < "$top/share/gesto/version")" != "$version" ]; then
     echo "error: the archive's version file does not hold $version." >&2
     exit 1
 fi
-if ! grep -qx -- "## $version" "$top/share/gesto/ReleaseNotes.md"; then
+# The parser accepts trailing spaces and CRLF, so the archive check accepts them too (issue #245).
+if ! grep -qE -- "^## ${version//./\\.}[[:space:]]*\$" "$top/share/gesto/ReleaseNotes.md"; then
     echo "error: the archive's ReleaseNotes.md has no section for $version." >&2
     exit 1
 fi

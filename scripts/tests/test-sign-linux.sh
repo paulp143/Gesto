@@ -151,4 +151,14 @@ tar -czf "$nosection/archive.tar.gz" -C "$nosection" gesto-1.2.3
 assert_exit 1 "$check" --archive "$nosection/archive.tar.gz" --version 1.2.3 --key "$tag_key" --fingerprint-file "$tag_fingerprint"
 assert_output_contains "ReleaseNotes.md has no section for 1.2.3"
 
+# The parser accepts trailing spaces and CRLF, so an archive with such a heading passes the archive check too.
+trailing="$TEST_TMP/content/trailing"
+mkdir -p "$trailing/gesto-1.2.3/share/gesto"
+cp "$tag_key" "$trailing/gesto-1.2.3/share/gesto/update-key.gpg"
+cp "$tag_fingerprint" "$trailing/gesto-1.2.3/share/gesto/update-key.fingerprint"
+echo "1.2.3" > "$trailing/gesto-1.2.3/share/gesto/version"
+printf '# Neuerungen in Gesto\r\n\r\n## 1.2.3  \r\n' > "$trailing/gesto-1.2.3/share/gesto/ReleaseNotes.md"
+tar -czf "$trailing/archive.tar.gz" -C "$trailing" gesto-1.2.3
+assert_exit 0 "$check" --archive "$trailing/archive.tar.gz" --version 1.2.3 --key "$tag_key" --fingerprint-file "$tag_fingerprint"
+
 finish

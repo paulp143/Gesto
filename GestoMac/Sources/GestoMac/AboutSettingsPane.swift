@@ -51,11 +51,12 @@ struct AboutSettingsPane: View {
         return "\(text) (\(build))"
     }
 
-    /// Hands the bug form to the default browser.
+    /// Opens the release notes window with the whole history (issue #242). Changes no setting.
     func openReleaseNotes() {
         showReleaseNotes()
     }
 
+    /// Hands the bug form to the default browser.
     func reportBug() {
         openURL(ProjectLinks.bugReportURL)
     }
