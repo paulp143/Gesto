@@ -124,6 +124,10 @@ final class SettingsApp {
         gestures.parentWindow = window
         searchMenu.parentWindow = window
         self.window = window
+        // The daemon status row (issue #252) is refreshed whenever the settings window gains focus.
+        onWindowActiveChanged(window) { [unowned general] isActive in
+            if isActive { general.refreshDaemonStatus() }
+        }
         if general.needsAttention { gesto_notebook_select(notebook, generalIndex) }
         // An update that is found while the window is open brings its tab to the front.
         general.updateSection.onUpdateFound = { gesto_notebook_select(notebook, generalIndex) }

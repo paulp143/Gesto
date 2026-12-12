@@ -9,6 +9,8 @@ public enum DaemonStatusModel {
     public static let runningText = "Gesto läuft"
     public static let notRunningText = "Gesto läuft nicht"
     public static let startButtonTitle = "Starten"
+    /// One check after a start: the daemon takes its lock a moment after it was spawned (issue #252).
+    public static let startCheckDelayMilliseconds: UInt32 = 500
 
     public static func statusText(_ status: DaemonStatus) -> String {
         switch status {

@@ -154,6 +154,15 @@ func afterCurrentEvent(_ action: @escaping () -> Void) {
     }, box, releaseClosureBox)
 }
 
+/// Runs `action` once after `milliseconds` on the GLib main loop (issue #252). Not repeated.
+func afterDelay(milliseconds: UInt32, _ action: @escaping () -> Void) {
+    let box = Unmanaged.passRetained(ClosureBox(action)).toOpaque()
+    _ = gesto_timeout_once(milliseconds, { context in
+        guard let context else { return }
+        Unmanaged<ClosureBox>.fromOpaque(context).takeUnretainedValue().action()
+    }, box, releaseClosureBox)
+}
+
 // MARK: Building blocks
 
 /// A heading above a group of rows.

@@ -9,6 +9,7 @@ struct DaemonStatusModelTests {
         #expect(DaemonStatusModel.startButtonTitle == "Starten")
         #expect(DaemonStatusModel.statusText(.running) == "Gesto läuft")
         #expect(DaemonStatusModel.statusText(.notRunning) == "Gesto läuft nicht")
+        #expect(DaemonStatusModel.startCheckDelayMilliseconds == 500)
     }
 
     @Test func startButtonOnlyWhenNotRunning() {
