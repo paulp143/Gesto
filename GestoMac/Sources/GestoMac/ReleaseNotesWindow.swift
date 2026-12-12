@@ -21,6 +21,7 @@ final class AppKitReleaseNotesWindow: NSObject, ReleaseNotesWindowHandle, NSWind
     var onClose: (@MainActor () -> Void)?
 
     override init() {
+        // A placeholder view: `self` can only be captured after `super.init`, so the real view is set below.
         hosting = NSHostingView(rootView: ReleaseNotesView(sections: [], close: {}))
         let window = ReleaseNotesNSWindow(
             contentRect: NSRect(x: 0, y: 0, width: ReleaseNotesView.width, height: ReleaseNotesView.height),

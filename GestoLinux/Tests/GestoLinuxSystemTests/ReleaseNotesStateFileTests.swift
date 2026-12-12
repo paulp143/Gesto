@@ -49,6 +49,17 @@ struct ReleaseNotesStateFileTests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: folder) == ["release-notes-seen"])
     }
 
+    @Test func writingOntoAFolderFailsAndLeavesNoTemporaryFile() throws {
+        let directory = try Self.temporaryDirectory()
+        defer { try? FileManager.default.removeItem(atPath: directory) }
+        let target = directory + "/release-notes-seen"
+        try FileManager.default.createDirectory(atPath: target, withIntermediateDirectories: true)
+        let current = try version("0.1.2")
+        let saved = ReleaseNotesStateFile(path: target).saveLastSeen(current)
+        #expect(!saved)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: directory) == ["release-notes-seen"])
+    }
+
     @Test func invalidTextLoadsNothing() throws {
         let directory = try Self.temporaryDirectory()
         defer { try? FileManager.default.removeItem(atPath: directory) }

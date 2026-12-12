@@ -308,6 +308,8 @@ public final class DaemonApp {
               let statePath = LinuxPaths.releaseNotesStateFile(environment: environment) else { return }
         let versionText = LinuxPaths.versionFile(executablePath: executable)
             .flatMap { try? String(contentsOfFile: $0, encoding: .utf8) }
+        // Heuristic for "Gesto ran before": a settings file or an autostart entry. A user who never changed a setting
+        // and never enabled autostart counts as a first install and sees no notes (documented in releasing.md).
         let prior = [LinuxSettingsFile(directory: configDirectory).path, LinuxPaths.autostartFile(environment: environment)]
             .compactMap { $0 }
         guard let selection = ReleaseNotesStartupCheck.selection(

@@ -161,4 +161,17 @@ printf '# Neuerungen in Gesto\r\n\r\n## 1.2.3  \r\n' > "$trailing/gesto-1.2.3/sh
 tar -czf "$trailing/archive.tar.gz" -C "$trailing" gesto-1.2.3
 assert_exit 0 "$check" --archive "$trailing/archive.tar.gz" --version 1.2.3 --key "$tag_key" --fingerprint-file "$tag_fingerprint"
 
+# A heading must equal the tag exactly: 1.2.30, a suffix and other characters do not count as 1.2.3 (issue #245).
+for heading in "1.2.30" "1.2.3-rc" "1x2y3"; do
+    wrong="$TEST_TMP/content/wrong-${heading//[^0-9A-Za-z]/_}"
+    mkdir -p "$wrong/gesto-1.2.3/share/gesto"
+    cp "$tag_key" "$wrong/gesto-1.2.3/share/gesto/update-key.gpg"
+    cp "$tag_fingerprint" "$wrong/gesto-1.2.3/share/gesto/update-key.fingerprint"
+    echo "1.2.3" > "$wrong/gesto-1.2.3/share/gesto/version"
+    printf '# Neuerungen in Gesto\n\n## %s\n' "$heading" > "$wrong/gesto-1.2.3/share/gesto/ReleaseNotes.md"
+    tar -czf "$wrong/archive.tar.gz" -C "$wrong" gesto-1.2.3
+    assert_exit 1 "$check" --archive "$wrong/archive.tar.gz" --version 1.2.3 --key "$tag_key" --fingerprint-file "$tag_fingerprint"
+    assert_output_contains "ReleaseNotes.md has no section for 1.2.3"
+done
+
 finish

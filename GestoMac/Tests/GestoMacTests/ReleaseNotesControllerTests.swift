@@ -81,6 +81,26 @@ struct ReleaseNotesControllerTests {
         #expect(log.values == [true, false])
     }
 
+    @Test("Showing again after the user closed the window opens a new one")
+    func reopensAfterClose() {
+        let (controller, factory, log) = makeController(notes: notes())
+        controller.showAll()
+        factory.windows[0].closeByUser()
+        controller.showAll()
+        #expect(factory.makeCount == 2)
+        #expect(log.values == [true, false, true])
+        #expect(controller.isWindowOpen)
+    }
+
+    @Test("A launch selection while a window is open replaces its content")
+    func showAfterLaunchWhileOpen() {
+        let (controller, factory, _) = makeController(notes: notes())
+        controller.showAll()
+        controller.showAfterLaunch(.only(version("0.1.2")))
+        #expect(factory.makeCount == 1)
+        #expect(factory.windows.first?.shownSections.last?.map(\.version.description) == ["0.1.2"])
+    }
+
     @Test("A late close of an older window is ignored")
     func lateCloseIgnored() {
         let (controller, factory, log) = makeController(notes: notes())

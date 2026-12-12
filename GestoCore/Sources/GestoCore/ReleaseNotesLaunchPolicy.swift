@@ -34,6 +34,9 @@ public enum ReleaseNotesLaunchPolicy {
 
     /// Reads, decides and stores before returning. Storing first means the window shows only once, even if Gesto
     /// quits while it is open. Returns what to show, or nil.
+    ///
+    /// Consequence: if showing the window then fails (for example the Linux settings process cannot start), the notes
+    /// are not shown again on the next start. The stored version is not rolled back.
     public static func run(
         current: ReleaseVersion?,
         hasPriorInstallation: Bool,

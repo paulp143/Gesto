@@ -229,6 +229,30 @@ struct ReleaseNotesParserTests {
         #expect(text.contains("line 2: unexpected line"))
     }
 
+    @Test("Malformed lines are reported at their line")
+    func malformedLines() {
+        let cases: [(text: String, line: Int, reason: ReleaseNotesIssue.Reason)] = [
+            ("# T\n##0.1.0\n### Neu\n- a\n", 2, .unexpectedLine),
+            ("# T\n## v0.1.0\n### Neu\n- a\n", 2, .invalidVersionHeading("v0.1.0")),
+            ("# T\n## 0.1.0\n### Neu\n-\n- a\n", 4, .emptyItem),
+            ("# T\n## 0.1.0\n### Neu\n\t- a\n", 4, .unexpectedLine),
+        ]
+        for testCase in cases {
+            let result = ReleaseNotesParser.parse(testCase.text)
+            #expect(
+                result.issues.contains(ReleaseNotesIssue(line: testCase.line, reason: testCase.reason)),
+                "\(testCase.text.debugDescription) should report \(testCase.reason) at line \(testCase.line)"
+            )
+        }
+    }
+
+    @Test("A lone carriage return ends a line like a newline")
+    func loneCarriageReturn() {
+        let result = ReleaseNotesParser.parse("# T\r## 0.1.0\r### Neu\r- a\r")
+        #expect(result.issues.isEmpty)
+        #expect(result.notes.sections.first?.groups.first?.items == ["a"])
+    }
+
     @Test("Five hundred sections are read without problems")
     func manySections() {
         var text = "# Neuerungen in Gesto\n"
