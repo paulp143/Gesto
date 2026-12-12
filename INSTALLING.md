@@ -62,6 +62,7 @@ A line with `rw` means the grant is active. If the status in the settings still 
 ## 4. Start
 
 - Open **Gesto** from the application menu. It starts Gesto without a terminal. Or open **Gesto Einstellungen**, or run `gesto` in a terminal (add `--no-agent` to run the service without the tray icon, HUD and help bar).
+- In **Gesto Einstellungen › Allgemein**, the row under Start shows whether Gesto runs. When it does not, the button **Starten** starts it.
 - Turn on **autostart** in **Gesto Einstellungen** so Gesto starts with your session.
 
 After starting, a Gesto icon appears in the top panel. Draw a gesture with the right mouse button held down, for example ← then → to close a tab in Brave.

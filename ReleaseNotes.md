@@ -1,5 +1,10 @@
 # Neuerungen in Gesto
 
+## 0.3.0
+
+### Neu
+- Gesto startet jetzt ohne Terminal: über den neuen Eintrag „Gesto“ im Anwendungsmenü oder mit „Starten“ unter Einstellungen › Allgemein, wo jetzt auch steht, ob Gesto läuft (nur Linux)
+
 ## 0.2.0
 
 ### Neu

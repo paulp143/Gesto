@@ -62,6 +62,15 @@ func onSwitchChanged(_ toggle: Widget, _ action: @escaping (Bool) -> Void) {
     }, box, releaseIntClosureBox)
 }
 
+/// Runs `action(isActive)` whenever `window` gains or loses focus (issue #252).
+func onWindowActiveChanged(_ window: Widget, _ action: @escaping (Bool) -> Void) {
+    let box = Unmanaged.passRetained(IntClosureBox { action($0 != 0) }).toOpaque()
+    gesto_window_connect_active(window, { context, value in
+        guard let context else { return }
+        Unmanaged<IntClosureBox>.fromOpaque(context).takeUnretainedValue().action(Int(value))
+    }, box, releaseIntClosureBox)
+}
+
 func onSpinChanged(_ spin: Widget, _ action: @escaping (Int) -> Void) {
     let box = Unmanaged.passRetained(IntClosureBox(action)).toOpaque()
     gesto_spin_connect_changed(spin, { context, value in
@@ -140,6 +149,15 @@ func spawn(_ arguments: [String], onExit: @escaping (Int) -> Void) -> Bool {
 func afterCurrentEvent(_ action: @escaping () -> Void) {
     let box = Unmanaged.passRetained(ClosureBox(action)).toOpaque()
     _ = gesto_timeout_once(0, { context in
+        guard let context else { return }
+        Unmanaged<ClosureBox>.fromOpaque(context).takeUnretainedValue().action()
+    }, box, releaseClosureBox)
+}
+
+/// Runs `action` once after `milliseconds` on the GLib main loop (issue #252). Not repeated.
+func afterDelay(milliseconds: UInt32, _ action: @escaping () -> Void) {
+    let box = Unmanaged.passRetained(ClosureBox(action)).toOpaque()
+    _ = gesto_timeout_once(milliseconds, { context in
         guard let context else { return }
         Unmanaged<ClosureBox>.fromOpaque(context).takeUnretainedValue().action()
     }, box, releaseClosureBox)

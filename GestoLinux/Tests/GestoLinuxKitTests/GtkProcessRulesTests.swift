@@ -83,6 +83,16 @@ struct GtkProcessRulesTests {
 
     /// `UnixDomainSocket.swift` is exempt from the `socket(` rule above because it creates the local socket of the
     /// update hub; it must stay local: `AF_UNIX` and none of the internet address families.
+    /// The status probe reads /proc/locks and never takes the daemon's lock. A probe that locks the file could make a
+    /// daemon that starts at the same moment exit as "already running" (issue #252).
+    @Test func daemonProbeNeverTakesTheLock() throws {
+        let url = Self.packageRoot.appendingPathComponent("Sources/GestoLinuxSystem/DaemonLockProbe.swift")
+        let text = try String(contentsOf: url, encoding: .utf8)
+        #expect(!text.contains("flock("), "DaemonLockProbe.swift takes a lock")
+        #expect(!text.contains("O_CREAT"), "DaemonLockProbe.swift may create the lock file")
+        #expect(text.contains("/proc/locks"))
+    }
+
     @Test func theLocalSocketFileStaysLocal() throws {
         let url = Self.packageRoot.appendingPathComponent("Sources/GestoLinuxSystem/UnixDomainSocket.swift")
         let text = try String(contentsOf: url, encoding: .utf8)

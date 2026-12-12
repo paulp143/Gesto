@@ -183,7 +183,7 @@ Nach einem Update zeigt Gesto beim ersten Start der neuen Version einmal ein Fen
 
 - **Menüeintrag „Gesto“:** Im Anwendungsmenü startet „Gesto“ den Daemon ohne Terminal. Das gilt für das .deb, die Installation im Home-Ordner und die lokale Installation. Ein zweiter Start beendet sich leise, weil der Daemon schon läuft.
 - **Home-Ordner-Installationen nach einem Update:** Das Update über die App ergänzt den Menüeintrag nicht. Ein einmaliges `install-user.sh` aus dem neuen Archiv bei beendetem Gesto holt ihn nach.
-- **Statuszeile in Allgemein:** folgt mit PR 2 (Platzhalter, bis dahin nicht umgesetzt).
+- **Statuszeile in Allgemein:** Unter „Start“ zeigt die Zeile „Gesto läuft“ oder „Gesto läuft nicht“. Bei „Gesto läuft nicht“ startet der Knopf „Starten“ den Daemon. Der Stand wird über `/proc/locks` gelesen, ohne die Sperrdatei zu berühren, und beim Aktivieren des Fensters sowie nach einem Start aktualisiert. Es gibt kein Polling. Wird Gesto beendet, während das Fenster aktiv ist, zeigt die Zeile den neuen Stand erst beim nächsten Aktivieren des Fensters.
 
 ## Offene Entscheidungen
 

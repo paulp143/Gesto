@@ -6,8 +6,8 @@ import GestoCore
 import GestoLinuxKit
 import GestoLinuxSystem
 
-/// The "Allgemein" tab (issue #172): pausing, the help bar, autostart, the input rights and a hint for
-/// Wayland sessions. The opt-in update check has its own section (issue #208).
+/// The "Allgemein" tab (issue #172): pausing, the help bar, the daemon status and start button (issue #252),
+/// autostart, the input rights and a hint for Wayland sessions. The opt-in update check has its own section (issue #208).
 final class GeneralPane {
     let root: Widget
     /// The update section; `SettingsApp` reacts when it finds an update (issue #208).
@@ -26,14 +26,25 @@ final class GeneralPane {
     /// The terminal alternative to the button; only useful while the rights are missing.
     private let terminalHint: Widget
     private let terminalCommand: Widget
+    /// The daemon of this install, the sibling `gesto` of the settings program (issue #252).
+    private let daemonExecutable: String
+    /// The daemon's instance lock file, or `nil` without a runtime or config folder.
+    private let daemonLockFile: String?
+    private let daemonStatusLabel: Widget
+    private let startButton: Widget
+    private let daemonHint: Widget
+    private var isStartingDaemon = false
     /// Set while the widgets are updated from the settings, so their signals do not write the values back.
     private var isApplying = false
 
     init(controller: SettingsController, environment: [String: String], executablePath: String) {
         self.controller = controller
         self.executablePath = executablePath
+        let daemon = LinuxPaths.sibling("gesto", ofExecutable: executablePath)
+        daemonExecutable = daemon
+        daemonLockFile = LinuxPaths.runtimeLockFile(environment: environment)
         autostart = LinuxPaths.autostartFile(environment: environment).map {
-            AutostartFile(path: $0, executablePath: LinuxPaths.sibling("gesto", ofExecutable: executablePath))
+            AutostartFile(path: $0, executablePath: daemon)
         }
 
         root = gesto_box_new(1, 12)
@@ -53,6 +64,15 @@ final class GeneralPane {
         gesto_box_append(root, settingsRow("Dauer in Sekunden", control: helpBarDuration))
 
         gesto_box_append(root, heading("Start"))
+        daemonStatusLabel = gesto_label_new("")
+        startButton = gesto_button_new(DaemonStatusModel.startButtonTitle)
+        let daemonRow = gesto_box_new(0, 12)
+        gesto_box_append(daemonRow, daemonStatusLabel)
+        gesto_box_append(daemonRow, startButton)
+        gesto_box_append(root, daemonRow)
+        daemonHint = hint("")
+        gesto_widget_set_visible(daemonHint, 0)
+        gesto_box_append(root, daemonHint)
         autostartSwitch = gesto_switch_new()
         gesto_box_append(root, settingsRow("Beim Anmelden starten", control: autostartSwitch))
 
@@ -86,6 +106,7 @@ final class GeneralPane {
         apply(controller.settings)
         controller.onChange { [unowned self] settings in self.apply(settings) }
         refreshAccess()
+        refreshDaemonStatus()
         // udev applies the ACLs to the device nodes when the setup ran: that is when the state may change.
         _ = InotifyListener(watches: [
             ("/dev/input", UInt32(IN_ATTRIB | IN_CREATE)),
@@ -122,6 +143,55 @@ final class GeneralPane {
             }
         }
         onClicked(setupButton) { [unowned self] in runSetup() }
+        onClicked(startButton) { [unowned self] in startDaemon() }
+    }
+
+    // MARK: Daemon status (issue #252)
+
+    /// Probes the daemon lock and updates the status row. Called when the settings window gains focus, after a
+    /// start, and when a start ends. The probe reads /proc/locks only, it does not poll.
+    func refreshDaemonStatus() {
+        let status = DaemonLockProbe.status(lockFile: daemonLockFile)
+        if status == .running {
+            isStartingDaemon = false
+            gesto_widget_set_visible(daemonHint, 0)
+        }
+        gesto_label_set_text(daemonStatusLabel, DaemonStatusModel.statusText(status))
+        gesto_widget_set_visible(startButton, DaemonStatusModel.showsStartButton(status) ? 1 : 0)
+        gesto_widget_set_sensitive(startButton, isStartingDaemon ? 0 : 1)
+    }
+
+    private func showDaemonHint(_ text: String) {
+        gesto_label_set_text(daemonHint, text)
+        gesto_widget_set_visible(daemonHint, 1)
+    }
+
+    /// Starts the daemon as a child of the settings program. The child watch reports the exit only when the
+    /// daemon ends, or at once when an earlier daemon already holds the lock (exit 0, no message).
+    private func startDaemon() {
+        isStartingDaemon = true
+        gesto_widget_set_sensitive(startButton, 0)
+        gesto_widget_set_visible(daemonHint, 0)
+        let started = spawn([daemonExecutable]) { [unowned self] code in
+            isStartingDaemon = false
+            refreshDaemonStatus()
+            if DaemonLockProbe.status(lockFile: daemonLockFile) == .notRunning,
+               let text = DaemonStatusModel.exitText(code: code, executablePath: daemonExecutable) {
+                showDaemonHint(text)
+            }
+        }
+        if started {
+            // The daemon takes its lock a moment after the spawn: one check shortly after, not a repeated timer.
+            // Not running yet: the button becomes usable again, a second press is harmless (the second daemon exits 0).
+            afterDelay(milliseconds: DaemonStatusModel.startCheckDelayMilliseconds) { [unowned self] in
+                isStartingDaemon = false
+                refreshDaemonStatus()
+            }
+        } else {
+            isStartingDaemon = false
+            refreshDaemonStatus()
+            showDaemonHint(DaemonStatusModel.spawnFailedText(executablePath: daemonExecutable))
+        }
     }
 
     /// Puts the settings on the widgets without writing anything back.

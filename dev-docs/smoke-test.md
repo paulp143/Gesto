@@ -153,6 +153,15 @@ Nicht nummeriert, weil die Abnahme für Linux nicht Teil des macOS-Standardlaufs
 - [ ] Im Dialog „Abbrechen“ und das Fenster schließen, je einmal: beides ändert die Installation nicht.
 - [ ] Ein `.deb`-Test: nur der Hinweis mit `sudo apt install ./gesto_X.Y.Z_amd64.deb`, kein „Jetzt installieren“.
 
+## Linux: Start ohne Terminal (#252)
+
+Auf einem Zorin- oder Ubuntu-Rechner mit X11, nach der Installation des `.deb` aus dem Entwurf.
+
+- [ ] **[Nutzer]** Im Anwendungsmenü „Gesto“ anklicken. — **Erwartet:** Das Tray-Symbol erscheint ohne Warte-Cursor; ein zweiter Klick legt kein zweites Symbol an.
+- [ ] **[Nutzer]** „Gesto Einstellungen“ › Allgemein: Unter „Start“ steht „Gesto läuft“, der Knopf „Starten“ ist aus. — **Erwartet:** Nach dem Beenden von Gesto über das Tray-Menü steht dort „Gesto läuft nicht“ und „Starten“ wird sichtbar, sobald das Fenster aktiv wird.
+- [ ] **[Nutzer]** „Starten“ klicken. — **Erwartet:** „Gesto läuft“, das Tray-Symbol erscheint, Gesten funktionieren.
+- [ ] **[Agent]** `pgrep -c -x gesto` nach dem zweiten Start. — **Erwartet:** `1`.
+
 ## Betriebssysteme
 
 | macOS | getestet | nicht getestet | Bemerkung |
