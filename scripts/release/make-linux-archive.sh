@@ -64,7 +64,7 @@ for bin in gesto gesto-agent gesto-settings gesto-update; do
         exit 1
     fi
 done
-for file in share/gesto/setup-permissions.sh share/gesto/version; do
+for file in share/gesto/setup-permissions.sh share/gesto/version share/gesto/ReleaseNotes.md; do
     if [ ! -f "$stage/$file" ]; then
         echo "error: missing staged file: $stage/$file" >&2
         exit 1

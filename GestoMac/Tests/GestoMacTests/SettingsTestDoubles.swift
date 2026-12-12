@@ -76,7 +76,8 @@ func makeTestSettingsDependencies(
     ownBundleIdentifier: String? = "com.gesto.app",
     updateCheck: UpdateCheckModel? = nil,
     appVersion: AppVersionDetails = AppVersionDetails(name: "Gesto", version: "1.0.0", build: "1"),
-    openURL: @escaping @MainActor (URL) -> Void = { _ in }
+    openURL: @escaping @MainActor (URL) -> Void = { _ in },
+    showReleaseNotes: @escaping @MainActor () -> Void = {}
 ) -> SettingsDependencies {
     let settings = SettingsModel(store: SettingsStore(storage: InMemorySettingsStorage()))
     // Without an explicit model the update check answers 404 from a fake; tests never use the network.
@@ -110,7 +111,8 @@ func makeTestSettingsDependencies(
         updateCheck: updateCheck,
         statistics: statistics,
         appVersion: appVersion,
-        openURL: openURL
+        openURL: openURL,
+        showReleaseNotes: showReleaseNotes
     )
 }
 

@@ -88,7 +88,7 @@ struct SettingsViewTests {
         hosting.view.frame = CGRect(x: 0, y: 0, width: SettingsView.windowWidth, height: SettingsView.windowHeight)
         hosting.view.layoutSubtreeIfNeeded()
 
-        let pane = AboutSettingsPane(version: deps.appVersion, openURL: deps.openURL)
+        let pane = AboutSettingsPane(version: deps.appVersion, openURL: deps.openURL, showReleaseNotes: deps.showReleaseNotes)
         pane.reportBug()
         pane.reportSecurityProblem()
         pane.openRepository()

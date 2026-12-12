@@ -37,6 +37,8 @@ struct SettingsDependencies {
     let appVersion: AppVersionDetails
     /// Hands a URL to the default browser; Gesto itself makes no request (issue #235).
     let openURL: @MainActor (URL) -> Void
+    /// Opens the release notes window with the whole history (issue #242).
+    let showReleaseNotes: @MainActor () -> Void
 }
 
 // MARK: - Pane activity
@@ -234,7 +236,11 @@ struct SettingsPaneHost: View, Equatable {
                 openAccessibilitySettings: dependencies.openAccessibilitySettings
             )
         case .about:
-            AboutSettingsPane(version: dependencies.appVersion, openURL: dependencies.openURL)
+            AboutSettingsPane(
+                version: dependencies.appVersion,
+                openURL: dependencies.openURL,
+                showReleaseNotes: dependencies.showReleaseNotes
+            )
         }
     }
 }

@@ -29,6 +29,10 @@ struct ReleaseArchiveIntegrationTests {
         try (version + "\n").write(to: stage.appendingPathComponent("share/gesto/version"), atomically: true, encoding: .utf8)
         try "key".write(to: stage.appendingPathComponent("share/gesto/update-key.gpg"), atomically: true, encoding: .utf8)
         try (fingerprint + "\n").write(to: stage.appendingPathComponent("share/gesto/update-key.fingerprint"), atomically: true, encoding: .utf8)
+        // make-linux-archive.sh requires the release notes and checks their section for the version (issue #243).
+        try "# Neuerungen in Gesto\n\n## \(version)\n".write(
+            to: stage.appendingPathComponent("share/gesto/ReleaseNotes.md"), atomically: true, encoding: .utf8
+        )
         return stage
     }
 
@@ -76,6 +80,7 @@ struct ReleaseArchiveIntegrationTests {
         let installer = update.appURL.appendingPathComponent("install-user.sh")
         #expect(FileManager.default.isExecutableFile(atPath: installer.path))
         #expect(FileManager.default.fileExists(atPath: update.appURL.appendingPathComponent("share/gesto/profiles/a.json").path))
+        #expect(FileManager.default.fileExists(atPath: update.appURL.appendingPathComponent("share/gesto/ReleaseNotes.md").path))
     }
 }
 #endif

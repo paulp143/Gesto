@@ -46,16 +46,35 @@ Nicht dazu gehören: Oberfläche, Texte, interne Swift-APIs von `GestoCore`, Bui
 
 **Vorabversionen und Testreleases:** Eine Vorabversion hängt einen Bindestrich und Bezeichner an die geplante Version (`v0.2.0-rc.1`). Sie sortiert vor `v0.2.0`. Für Testläufe der Pipeline gilt weiter der Abschnitt „Testreleases“; Testtags bleiben Entwürfe und werden gelöscht, damit sie keine Version „verbrauchen“, die später echt veröffentlicht wird. Build-Metadaten (`+…`) werden nicht verwendet.
 
+## Neuerungen schreiben (ReleaseNotes.md)
+
+`ReleaseNotes.md` im Repo-Root enthält die Neuerungen je Version. Gesto zeigt sie nach einem Update einmal an (macOS und Linux) und im Tab „Über Gesto“ über „Neuerungen“. Die Datei ist deutscher Nutzertext und deshalb eine dokumentierte Ausnahme von der Regel „alles auf Englisch“.
+
+- Ein Abschnitt je Version, neueste oben: `## X.Y.Z` (ohne `v`, ohne führende Nullen).
+- Darunter höchstens je eine Gruppe in dieser Reihenfolge: `### Neu`, `### Verbessert`, `### Behoben`. Jede Gruppe hat mindestens einen Eintrag `- Text`.
+- Nutzersichtbare Änderungen, kurz, auf Deutsch. Plattformbezogene Punkte enden mit „(nur macOS)“ oder „(nur Linux)“. Reine CI-, Test-, Doku- und Release-Technik gehört nicht hinein.
+- Keine Formatierung im Text: kein `**`, `__`, Backticks und keine Links `](`.
+
+Der Agent schreibt den Abschnitt aus den gemergten PRs und geschlossenen Issues seit dem letzten Tag. Der Nutzer liest ihn gegen. Die Befehle zum Sammeln:
+
+```bash
+git log --first-parent --format='%h %s' vLETZTE..main
+gh pr view N --json number,title,body,closingIssuesReferences
+```
+
+Prüfen mit `scripts/release/check-release-notes.sh --version X.Y.Z`. Die Prüfung meldet jedes Problem mit Zeilennummer.
+
 ## Release erzeugen
 
 Zuerst ein Release-Issue aus der Vorlage „Release“ anlegen und darin die [Release-Checkliste](#release-checkliste) abhaken.
 
 1. Version `X.Y.Z` nach „Versionsnummer festlegen“ bestimmen.
-2. Sicherstellen, dass `main` grün ist (CI) und die Version in der README und den Release-Notizen stimmt.
-3. Tag setzen und pushen: `git tag vX.Y.Z && git push origin vX.Y.Z`.
-4. Den Workflow „Release“ abwarten. Er baut die universelle App, signiert sie, erzeugt `Gesto-X.Y.Z.dmg` und `Gesto-X.Y.Z.zip` (das Archiv für das In-App-Update) samt `.sha256`-Dateien und legt einen Entwurf an. Unter Linux kommen das `.deb` und, wenn der Signaturschlüssel im Repo liegt, `gesto-X.Y.Z-linux-amd64.tar.gz` mit `.sha256` und `.sig` dazu (siehe „Linux-Update-Archiv“).
-5. Den Entwurf auf GitHub prüfen und den Smoke-Test nach [smoke-test.md](smoke-test.md) durchführen.
-6. Erst danach veröffentlichen und den Homebrew-Tap aktualisieren.
+2. Sicherstellen, dass `main` grün ist (CI) und die Version in der README stimmt.
+3. Den Abschnitt `## X.Y.Z` in `ReleaseNotes.md` schreiben (siehe „Neuerungen schreiben“), den Nutzer gegenlesen lassen und per PR nach `main` bringen. `scripts/release/check-release-notes.sh --version X.Y.Z` muss grün sein. Der Workflow bricht sonst vor dem Build ab.
+4. Tag setzen und pushen: `git tag vX.Y.Z && git push origin vX.Y.Z`.
+5. Den Workflow „Release“ abwarten. Er prüft zuerst `ReleaseNotes.md`, baut danach die universelle App, signiert sie, erzeugt `Gesto-X.Y.Z.dmg` und `Gesto-X.Y.Z.zip` (das Archiv für das In-App-Update) samt `.sha256`-Dateien und legt einen Entwurf an. Unter Linux kommen das `.deb` und, wenn der Signaturschlüssel im Repo liegt, `gesto-X.Y.Z-linux-amd64.tar.gz` mit `.sha256` und `.sig` dazu (siehe „Linux-Update-Archiv“). Das Linux-Archiv und das `.deb` enthalten `share/gesto/ReleaseNotes.md`.
+6. Den Entwurf auf GitHub prüfen und den Smoke-Test nach [smoke-test.md](smoke-test.md) durchführen.
+7. Erst danach veröffentlichen und den Homebrew-Tap aktualisieren.
 
 ## Linux-Update-Archiv
 
@@ -106,7 +125,7 @@ Einmalig auf dem Mac, nicht in einem Agenten-Lauf. Der private Schlüssel verlä
 Diese Liste ist die einzige Stelle; die Issue-Vorlage `.github/ISSUE_TEMPLATE/release.md` übernimmt sie. Ein Release wird erst veröffentlicht, wenn alles abgehakt ist und keine Blocker offen sind.
 
 1. Release-Issue aus der Vorlage „Release“ angelegt.
-2. CI auf `main` ist grün, auch die macOS-Matrix (macos-latest und macos-15).
+2. CI auf `main` ist grün, auch die macOS-Matrix (macos-latest und macos-15), und `ReleaseNotes.md` hat den freigegebenen Abschnitt `## X.Y.Z`.
 3. Coverage geprüft: Die Job-Zusammenfassungen von `core-linux` und `app-macos` liegen auf oder über `scripts/ci/coverage-threshold.txt`, und jede neue Logikdatei unter 60 % ist begründet (siehe [coverage-baseline.md](coverage-baseline.md)).
 4. Tag gepusht und das Environment `release` freigegeben.
 5. Smoke-Test nach [smoke-test.md](smoke-test.md) mit der `.dmg` aus dem Entwurf durchgeführt: der Standardlauf immer, die Erweiterte Prüfung vor öffentlichen Releases und bei Änderungen an Onboarding, Berechtigung, Anmeldestart oder Einstellungen. Ergebnis im Release-Issue festgehalten (Version, Datum, macOS-Version, Befund).
@@ -119,7 +138,7 @@ Entschieden am 01.12.2026: **keine zusätzliche Hürde.** Der Job in `release.ym
 
 ## Testreleases
 
-Ein **veröffentlichtes** Release wird `releases/latest` und löst bei allen Nutzern mit eingeschalteter Update-Prüfung einen Hinweis aus. Testreleases (z. B. `v0.0.1`) bleiben deshalb Entwürfe und werden danach mit `gh release delete vX.Y.Z --yes --cleanup-tag` gelöscht. Entwürfe ignorieren sowohl die GitHub-API als auch `ReleaseFeed`. Dasselbe gilt für die Update-Prüfung auf Linux (Phase 11a): Sie fragt dieselbe Stelle und zeigt für das `.deb` den Befehl `sudo apt install ./gesto_X.Y.Z_amd64.deb`, deshalb muss jedes veröffentlichte Release ein `.deb` mit diesem Namen enthalten (`publish-draft.sh --require-deb` stellt das sicher). Das `.deb` enthält jetzt auch `gesto-update`. Ohne `--cleanup-tag` bleibt der Tag stehen, und `--generate-notes` des nächsten Releases vergleicht gegen ihn.
+Ein **veröffentlichtes** Release wird `releases/latest` und löst bei allen Nutzern mit eingeschalteter Update-Prüfung einen Hinweis aus. Testreleases (z. B. `v0.0.1`) bleiben deshalb Entwürfe und werden danach mit `gh release delete vX.Y.Z --yes --cleanup-tag` gelöscht. Ein Testrelease braucht trotzdem einen Abschnitt `## X.Y.Z` in `ReleaseNotes.md`, sonst bricht der Release-Workflow ab. Dafür hängt der Testbranch am Ende der Datei einen Platzhalter an (`## X.Y.Z`, `### Behoben`, `- Testrelease, wird nicht veröffentlicht.`). Dieser Platzhalter wird nie nach `main` gemergt. Entwürfe ignorieren sowohl die GitHub-API als auch `ReleaseFeed`. Dasselbe gilt für die Update-Prüfung auf Linux (Phase 11a): Sie fragt dieselbe Stelle und zeigt für das `.deb` den Befehl `sudo apt install ./gesto_X.Y.Z_amd64.deb`, deshalb muss jedes veröffentlichte Release ein `.deb` mit diesem Namen enthalten (`publish-draft.sh --require-deb` stellt das sicher). Das `.deb` enthält jetzt auch `gesto-update`. Ohne `--cleanup-tag` bleibt der Tag stehen, und `--generate-notes` des nächsten Releases vergleicht gegen ihn.
 
 ## Homebrew-Tap aktualisieren
 

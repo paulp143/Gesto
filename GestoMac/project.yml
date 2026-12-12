@@ -20,6 +20,8 @@ targets:
       - path: ../Profiles
         type: folder
         buildPhase: resources
+      - path: ../ReleaseNotes.md
+        buildPhase: resources
     dependencies:
       - package: GestoCore
     info:
@@ -67,7 +69,7 @@ targets:
       - name: Verify bundled data
         basedOnDependencyAnalysis: false
         script: |
-          for path in Profiles; do
+          for path in Profiles ReleaseNotes.md; do
             test -e "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/$path" || { echo "error: $path is missing from the app bundle"; exit 1; }
           done
     scheme:
@@ -83,6 +85,12 @@ targets:
     sources:
       - path: Tests/GestoMacTests
       - path: Sources/GestoMac/UsageTrackingController.swift
+      - path: Sources/GestoMac/ReleaseNotesPresentation.swift
+      - path: Sources/GestoMac/ReleaseNotesSeenVersionDefaults.swift
+      - path: Sources/GestoMac/ReleaseNotesBundleFile.swift
+      - path: Sources/GestoMac/ReleaseNotesController.swift
+      - path: Sources/GestoMac/ReleaseNotesView.swift
+      - path: Sources/GestoMac/ReleaseNotesWindow.swift
       - path: Sources/GestoMac/StatisticsLocation.swift
       - path: Sources/GestoMac/StatisticsSettingsModel.swift
       - path: Sources/GestoMac/StatisticsSettingsSection.swift

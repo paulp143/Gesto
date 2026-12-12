@@ -1,0 +1,49 @@
+# Neuerungen in Gesto
+
+## 0.2.0
+
+### Neu
+- Neuerungen in der App: Nach einem Update zeigt Gesto die Neuerungen einmal an. Im Tab „Über Gesto“ öffnet „Neuerungen“ den gesamten Verlauf (macOS und Linux)
+
+## 0.1.2
+
+### Neu
+- Neuer Tab „Über Gesto“ mit Version, Links zu Fehlermeldung, Sicherheitsmeldung und Projektseite sowie einem kurzen Datenschutzhinweis
+
+## 0.1.1
+
+### Behoben
+- Nach „Installieren und neu starten“ hängt Gesto bei einem Update nicht mehr. Wer von v0.0.8 bis v0.1.0 aktualisiert, wählt einmal „Beenden“ im Statusmenü; danach startet die neue Version von selbst (nur macOS)
+
+## 0.1.0
+
+### Neu
+- Das Such-Menü für markierten Text gibt es jetzt auch unter Linux (X11)
+
+## 0.0.9
+
+### Neu
+- Such-Menü für markierten Text: Eine Geste öffnet ein Menü mit Suchmaschinen, Dateien und Spotlight (nur macOS)
+
+### Behoben
+- Das Such-Menü führt im Zweifel nichts aus, sondern bricht ab (nur macOS)
+
+## 0.0.8
+
+### Neu
+- Lokale Statistik für Gesto Wrapped: Gesto zählt auf deinem Mac, welche Geste in welcher App welche Aktion auslöst. Es speichert keine Uhrzeiten und keine Adressen, und nichts verlässt den Mac. Solange Websites unter „Gesperrt“ stehen, zählt Gesto zusätzlich die Domain der Seite. Die Zählung ist standardmäßig an und lässt sich unter Allgemein › Statistik abschalten und löschen (nur macOS)
+
+## 0.0.7
+
+### Neu
+- Gesto prüft unter Linux auf neue Versionen. Bei einer Installation im Home-Ordner lässt sich das Update direkt in den Einstellungen installieren; das .deb-Paket zeigt nur den Hinweis zum Update mit apt (nur Linux)
+
+## 0.0.6
+
+### Behoben
+- Die Homebrew-Installation (Cask) ist korrigiert (nur macOS)
+
+## 0.0.5
+
+### Neu
+- Updates lassen sich in der App installieren: Gesto lädt die neue Version erst, wenn du „Jetzt installieren“ drückst (nur macOS)

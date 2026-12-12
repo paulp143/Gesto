@@ -169,6 +169,16 @@ Lokaler Jahresrückblick auf die Gestennutzung, nur macOS, englische Oberfläche
 - **Datenschutztext:** Auf macOS „Gesto sendet keine Daten an einen Online-Dienst. Die Statistik bleibt auf dem Mac.“ (nicht „erhebt keine Daten“, weil Gesto dort lokal zählt), unter Linux „Gesto erhebt keine Daten und sendet keine an einen Online-Dienst.“ (keine Statistik). Genannt werden die Ausnahme (optionale Update-Prüfung, nur `api.github.com`), das Such-Menü (Text geht erst nach dem Klick auf einen Web-Eintrag an den Browser) und die lokale Wrapped-Statistik (macOS; unter Linux gibt es keine).
 - **Nicht dabei:** Update-Bedienelemente (Verweis auf „Allgemein › Updates“), ein eigenes Feedback-Formular, Telemetrie oder Klickzählung, Credits, Lizenztext.
 
+## Neuerungen (Phase 14, Issues #240–#247)
+
+Nach einem Update zeigt Gesto beim ersten Start der neuen Version einmal ein Fenster mit allen Neuerungen seit der zuletzt gesehenen Version (macOS und Linux). Quelle ist die kumulative `ReleaseNotes.md`, die der Agent pro Release schreibt und die im Build landet. Im Tab „Über Gesto“ öffnet „Neuerungen“ dasselbe Fenster mit dem gesamten Verlauf.
+
+- Inhalt nutzerorientiert, gegliedert in Neu, Verbessert, Behoben; vorerst nur Deutsch (Englisch später als eigenes Issue).
+- Eine Datei, ein Abschnitt pro Version, neueste oben. Bei Sprung über mehrere Versionen werden alle neueren Abschnitte gezeigt.
+- Erstinstallation: kein Fenster, die Version wird still gemerkt. Ein Update von einer Version ohne Notes zeigt nur den Abschnitt der aktuellen Version.
+- Einmal, ohne Einstellung zum Abschalten. Keine Netzwerkzugriffe, keine Timer, kein Polling.
+- Der Release-Workflow prüft vor dem Tag, dass `ReleaseNotes.md` einen gültigen Abschnitt für die Version hat.
+
 ## Offene Entscheidungen
 
 - **Auslöser:** Vorerst Rechtsklick ziehen (Trackpad: Zwei-Finger-Klick und ziehen). Ein reiner Klick ohne Geste wird nachgespielt, damit das Kontextmenü funktioniert. Später in den Einstellungen wählbar, z. B. Modifier-Taste. Mehrfingergesten nur als optionales späteres Feature.

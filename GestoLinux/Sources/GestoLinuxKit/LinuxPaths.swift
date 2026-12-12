@@ -88,6 +88,18 @@ public enum LinuxPaths {
         return dataDirectory(environment: [:], executablePath: executablePath) + "/version"
     }
 
+    /// Packaged `ReleaseNotes.md`, next to the version file (`<directory>/../share/gesto/ReleaseNotes.md`), or `nil`
+    /// for an unsafe or relative `executablePath` (issue #243).
+    public static func releaseNotesFile(executablePath: String) -> String? {
+        guard isSafeAbsoluteExecutablePath(executablePath) else { return nil }
+        return dataDirectory(environment: [:], executablePath: executablePath) + "/ReleaseNotes.md"
+    }
+
+    /// Last release notes version the user has seen: "release-notes-seen" in the config folder (issue #243).
+    public static func releaseNotesStateFile(environment: [String: String]) -> String? {
+        configDirectory(environment: environment).map { $0 + "/release-notes-seen" }
+    }
+
     /// Trims `fileText` and returns it if it is a valid `X.Y.Z` release version; otherwise returns `fallback`.
     public static func resolvedVersion(fileText: String?, fallback: String = GestoCore.version) -> String {
         releaseVersion(fileText: fileText).map(\.description) ?? fallback

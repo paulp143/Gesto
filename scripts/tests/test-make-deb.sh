@@ -56,6 +56,7 @@ if [ "$(uname -s)" = "Linux" ] && command -v dpkg-deb >/dev/null 2>&1; then
     printf '{"app":"firefox"}\n' > "$stage/share/gesto/profiles/firefox.json"
     printf '#!/bin/sh\nexit 0\n' > "$stage/share/gesto/setup-permissions.sh"
     chmod 0755 "$stage/share/gesto/setup-permissions.sh"
+    printf '# Neuerungen in Gesto\n\n## 9.9.9\n' > "$stage/share/gesto/ReleaseNotes.md"
 
     out1="$TEST_TMP/dist1"
     out2="$TEST_TMP/dist2"
@@ -92,6 +93,12 @@ if [ "$(uname -s)" = "Linux" ] && command -v dpkg-deb >/dev/null 2>&1; then
                 failures=$((failures + 1))
             fi
         done
+
+        # The release notes ship in the package (issue #243).
+        if ! dpkg-deb -c "$deb1" | grep -q './usr/share/gesto/ReleaseNotes.md$'; then
+            echo "FAIL: the .deb does not contain usr/share/gesto/ReleaseNotes.md"
+            failures=$((failures + 1))
+        fi
 
         # Control archive must contain only ./ and ./control (no root maintainer scripts).
         ctrl_entries=$(dpkg-deb --ctrl-tarfile "$deb1" | tar -tf - | sort | tr '\n' ' ')

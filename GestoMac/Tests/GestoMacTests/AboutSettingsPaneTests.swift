@@ -8,8 +8,19 @@ import Testing
 struct AboutSettingsPaneTests {
     private let details = AppVersionDetails(name: "Gesto", version: "0.1.0", build: "482")
 
-    private func pane(opened: OpenedURLs) -> AboutSettingsPane {
-        AboutSettingsPane(version: details, openURL: { opened.record($0) })
+    private func pane(opened: OpenedURLs, showReleaseNotes: @escaping @MainActor () -> Void = {}) -> AboutSettingsPane {
+        AboutSettingsPane(version: details, openURL: { opened.record($0) }, showReleaseNotes: showReleaseNotes)
+    }
+
+    @Test("Neuerungen shows the release notes and opens no URL (issue #242)")
+    func releaseNotesButtonShowsNotes() {
+        let opened = OpenedURLs()
+        let counter = ReleaseNotesActionCounter()
+        pane(opened: opened, showReleaseNotes: { counter.count += 1 }).openReleaseNotes()
+        #expect(counter.count == 1)
+        #expect(opened.urls.isEmpty)
+        #expect(AboutSettingsPane.releaseNotesTitle == "Neuerungen")
+        #expect(AboutSettingsPane.releaseNotesSymbol == "sparkles")
     }
 
     @Test("Fehler melden opens the bug template")
@@ -117,4 +128,10 @@ struct AboutSettingsPaneTests {
         host.layoutSubtreeIfNeeded()
         #expect(opened.urls.isEmpty)
     }
+}
+
+/// Counts calls of an action closure in tests.
+@MainActor
+final class ReleaseNotesActionCounter {
+    var count = 0
 }
