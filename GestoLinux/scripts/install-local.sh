@@ -172,8 +172,14 @@ done
 # The menu entry of the daemon (issue #252) is written whenever the daemon is installed.
 applications="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
 mkdir -p "$applications"
-print_daemon_launcher "$prefix/bin/gesto" > "$applications/gesto.desktop.new"
-mv -f "$applications/gesto.desktop.new" "$applications/gesto.desktop"
+# A random temporary name in the same folder: a planted symlink at a fixed name cannot redirect the write.
+tmp_entry=$(mktemp "$applications/.gesto.desktop.XXXXXX")
+if ! print_daemon_launcher "$prefix/bin/gesto" > "$tmp_entry"; then
+    rm -f -- "$tmp_entry"
+    exit 1
+fi
+chmod 0644 -- "$tmp_entry"
+mv -f -- "$tmp_entry" "$applications/gesto.desktop"
 echo "installed $applications/gesto.desktop"
 
 if [ -x "$prefix/bin/gesto-settings" ]; then

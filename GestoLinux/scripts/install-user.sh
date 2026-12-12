@@ -198,8 +198,14 @@ mkdir -p "$applications"
 print_launcher "$prefix/bin/gesto-settings" > "$applications/gesto-settings.desktop.new"
 mv -f "$applications/gesto-settings.desktop.new" "$applications/gesto-settings.desktop"
 echo "installed $applications/gesto-settings.desktop"
-print_daemon_launcher "$prefix/bin/gesto" > "$applications/gesto.desktop.new"
-mv -f "$applications/gesto.desktop.new" "$applications/gesto.desktop"
+# A random temporary name in the same folder: a planted symlink at a fixed name cannot redirect the write.
+tmp_entry=$(mktemp "$applications/.gesto.desktop.XXXXXX")
+if ! print_daemon_launcher "$prefix/bin/gesto" > "$tmp_entry"; then
+    rm -f -- "$tmp_entry"
+    exit 1
+fi
+chmod 0644 -- "$tmp_entry"
+mv -f -- "$tmp_entry" "$applications/gesto.desktop"
 echo "installed $applications/gesto.desktop"
 
 echo
