@@ -6,6 +6,17 @@ source "$(dirname "$0")/lib.sh"
 make_deb="$scripts_dir/release/make-deb.sh"
 checksum="$scripts_dir/release/checksum.sh"
 
+# The menu entry of the .deb is a heredoc in make-deb.sh. Compare its text on every host (issue #252), not only where
+# dpkg-deb exists, with the text install-local.sh prints for the same path.
+deb_entry_text="$TEST_TMP/make-deb-gesto.desktop"
+sed -n '/gesto\.desktop" <<.EOF./,/^EOF$/p' "$make_deb" | sed '1d;$d' > "$deb_entry_text"
+if [ ! -s "$deb_entry_text" ] || ! cmp -s "$deb_entry_text" <(bash "$scripts_dir/../GestoLinux/scripts/install-local.sh" --print-daemon-launcher /usr/bin/gesto); then
+    echo "FAIL: the gesto.desktop heredoc in make-deb.sh differs from the install script's entry"
+    failures=$((failures + 1))
+else
+    echo "ok: the .deb menu entry matches the install script on this host"
+fi
+
 # Usage errors.
 assert_exit 2 "$make_deb"
 assert_exit 2 "$make_deb" --stage "$TEST_TMP/missing" --version 1.0 --output "$TEST_TMP/out"
