@@ -39,6 +39,8 @@ sudo /usr/share/gesto/setup-permissions.sh
 
 Or install into your home folder, where Gesto can install its updates itself (`gesto-X.Y.Z-linux-amd64.tar.gz`, then `./install-user.sh`, see [INSTALLING.md](INSTALLING.md#home-folder-install-updates-itself)).
 
+After installing, start **Gesto** from the application menu.
+
 The full guide (verification, permissions, autostart, updating, uninstalling, switching between the two installs, known limits) is in [INSTALLING.md](INSTALLING.md).
 
 ## First launch

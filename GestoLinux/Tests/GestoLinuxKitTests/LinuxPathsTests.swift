@@ -71,6 +71,34 @@ struct LinuxPathsTests {
         #expect(entry.contains("Name=Gesto Einstellungen"))
     }
 
+    @Test func daemonLauncherContent() {
+        let expected = """
+            [Desktop Entry]
+            Type=Application
+            Name=Gesto
+            Comment=Mausgesten in jeder App
+            Exec="/usr/bin/gesto"
+            Icon=input-mouse
+            Terminal=false
+            StartupNotify=false
+            Categories=Utility;
+            Keywords=Mausgesten;Gesten;Maus;
+
+            """
+        #expect(DesktopEntry.daemonLauncher(executablePath: "/usr/bin/gesto") == expected)
+    }
+
+    @Test func daemonLauncherRejectsUnsafePaths() {
+        #expect(DesktopEntry.daemonLauncher(executablePath: "relative/gesto") == nil)
+        #expect(DesktopEntry.daemonLauncher(executablePath: "/a\nb/gesto") == nil)
+    }
+
+    @Test func daemonLauncherIsRecognisedAsAutostart() throws {
+        let path = "/home/u/.local/opt/gesto/bin/gesto"
+        let entry = try #require(DesktopEntry.daemonLauncher(executablePath: path))
+        #expect(DesktopEntry.isGestoAutostart(entry, executablePath: path))
+    }
+
     @Test func versionFileAndResolvedVersion() {
         #expect(LinuxPaths.versionFile(executablePath: "/usr/bin/gesto-settings") == "/usr/bin/../share/gesto/version")
         #expect(LinuxPaths.versionFile(executablePath: "gesto-settings") == nil)

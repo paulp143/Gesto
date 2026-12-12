@@ -6,6 +6,17 @@ source "$(dirname "$0")/lib.sh"
 make_deb="$scripts_dir/release/make-deb.sh"
 checksum="$scripts_dir/release/checksum.sh"
 
+# The menu entry of the .deb is a heredoc in make-deb.sh. Compare its text on every host (issue #252), not only where
+# dpkg-deb exists, with the text install-local.sh prints for the same path.
+deb_entry_text="$TEST_TMP/make-deb-gesto.desktop"
+sed -n '/gesto\.desktop" <<.EOF./,/^EOF$/p' "$make_deb" | sed '1d;$d' > "$deb_entry_text"
+if [ ! -s "$deb_entry_text" ] || ! cmp -s "$deb_entry_text" <(bash "$scripts_dir/../GestoLinux/scripts/install-local.sh" --print-daemon-launcher /usr/bin/gesto); then
+    echo "FAIL: the gesto.desktop heredoc in make-deb.sh differs from the install script's entry"
+    failures=$((failures + 1))
+else
+    echo "ok: the .deb menu entry matches the install script on this host"
+fi
+
 # Usage errors.
 assert_exit 2 "$make_deb"
 assert_exit 2 "$make_deb" --stage "$TEST_TMP/missing" --version 1.0 --output "$TEST_TMP/out"
@@ -114,6 +125,14 @@ if [ "$(uname -s)" = "Linux" ] && command -v dpkg-deb >/dev/null 2>&1; then
         assert_file_contains "$listing" "./usr/bin/gesto-update"
         assert_file_contains "$listing" "./usr/share/gesto/version"
         assert_file_contains "$listing" "./usr/share/applications/gesto-settings.desktop"
+        # The menu entry "Gesto" (issue #252) must have the text that install-local.sh prints for /usr/bin/gesto.
+        assert_file_contains "$listing" "./usr/share/applications/gesto.desktop"
+        daemon_entry="$TEST_TMP/deb-gesto.desktop"
+        dpkg-deb --fsys-tarfile "$deb1" | tar -xOf - ./usr/share/applications/gesto.desktop > "$daemon_entry"
+        if ! cmp -s "$daemon_entry" <(bash "$scripts_dir/../GestoLinux/scripts/install-local.sh" --print-daemon-launcher /usr/bin/gesto); then
+            echo "FAIL: gesto.desktop in the .deb differs from the install script's entry"
+            failures=$((failures + 1))
+        fi
         if awk '{print $2}' "$listing" | grep -v -qx 'root/root'; then
             echo "FAIL: non-root ownership found in .deb payload"
             failures=$((failures + 1))

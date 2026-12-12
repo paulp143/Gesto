@@ -107,6 +107,21 @@ StartupWMClass=gesto-settings
 EOF
 chmod 0644 "$pkgroot/usr/share/applications/gesto-settings.desktop"
 
+# The application menu entry "Gesto" starts the daemon (issue #252); same text as install-local.sh --print-daemon-launcher.
+cat > "$pkgroot/usr/share/applications/gesto.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=Gesto
+Comment=Mausgesten in jeder App
+Exec="/usr/bin/gesto"
+Icon=input-mouse
+Terminal=false
+StartupNotify=false
+Categories=Utility;
+Keywords=Mausgesten;Gesten;Maus;
+EOF
+chmod 0644 "$pkgroot/usr/share/applications/gesto.desktop"
+
 cat > "$pkgroot/DEBIAN/control" <<EOF
 Package: gesto
 Version: $version

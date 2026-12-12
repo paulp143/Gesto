@@ -53,6 +53,9 @@ assert_exit 0 bash -c "ls -A '$home/opt' | grep -q '^\\.gesto-install-' && exit 
 # The menu entry is the one install-local.sh prints.
 bash "$local_script" --print-launcher "$prefix/bin/gesto-settings" > "$TEST_TMP/expected.desktop"
 assert_exit 0 cmp "$TEST_TMP/expected.desktop" "$home/.local/share/applications/gesto-settings.desktop"
+# The application menu entry "Gesto" starts the daemon (issue #252).
+bash "$local_script" --print-daemon-launcher "$prefix/bin/gesto" > "$TEST_TMP/expected-daemon.desktop"
+assert_exit 0 cmp "$TEST_TMP/expected-daemon.desktop" "$home/.local/share/applications/gesto.desktop"
 
 # A second install replaces the first completely and leaves no copy of the old one behind.
 # The old files sit in bin/ and share/, the only folders a Gesto install holds (a file next to them makes the
@@ -68,7 +71,7 @@ assert_file_contains "$home/.config/sentinel" "keep"
 # Nothing else changed: the home folder holds the prefix, the menu entry and what was there before.
 listing=$(cd "$home" && find . -mindepth 1 -not -path './opt/gesto*' | sort)
 expected_listing=$(printf '%s\n' ./.config ./.config/sentinel ./.local ./.local/share ./.local/share/applications \
-    ./.local/share/applications/gesto-settings.desktop ./opt | sort)
+    ./.local/share/applications/gesto-settings.desktop ./.local/share/applications/gesto.desktop ./opt | sort)
 if [ "$listing" != "$expected_listing" ]; then
     echo "FAIL: unexpected files in the home folder:"
     printf '%s\n' "$listing" | sed 's/^/    /'
