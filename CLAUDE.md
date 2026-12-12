@@ -2,7 +2,7 @@
 
 Systemweite Mausgesten-App für macOS und Linux (X11). Eine Geste mit der Maus zeichnen, in jeder App eine Aktion auslösen, ohne Tastatur.
 
-**Status:** Frühe Entwicklung. Die App ist noch nicht nutzbar. Der erste Meilenstein ist die Gestenerkennung im Kern.
+**Status:** Veröffentlicht. Aktuelles Release ist `v0.3.0` (12.12.2026) für macOS und Linux (X11). Die App ist für den Autor nutzbar, aber nicht für andere Geräte optimiert (siehe `README.md`). Die Gestenerkennung im Kern, die Oberflächen und die Veröffentlichung sind umgesetzt; der Umfang steht in `gesto_features.md`.
 
 Vollständiger Umfang und Reihenfolge stehen in [gesto_features.md](gesto_features.md). Diese Datei ist die Quelle für Gesten, Profile und offene Entscheidungen.
 
@@ -21,7 +21,11 @@ GestoMac/      macOS-App: Event-Tap, Tastenkürzel, Berechtigungen, Oberfläche
 GestoLinux/    Linux-Schicht (X11, amd64): Daemon (evdev/uinput), Profile, GTK-4-Agent und Einstellungen
   Desktop/     Separates Swift-Package für GTK-4-Prozesse (gesto-agent, gesto-settings)
 .vscode/       Tasks für Build und Tests
+scripts/          Build-, Test-, Release- und CI-Skripte (scripts/ci/test-linux.sh, scripts/release/, scripts/tests/)
+dev-docs/         Interne Doku: Release-Ablauf (releasing.md), Smoke-Test, Coverage
+docs/             Website (statisches HTML, englisch, GitHub Pages bleibt aus)
 gesto_features.md  Produktumfang, Gesten-Liste, Reihenfolge
+INSTALLING.md      Installation und Update unter Linux (englisch)
 ReleaseNotes.md    Neuerungen je Version (deutsch, Nutzertext), wird in App, Archiv und .deb gebündelt
 ```
 
@@ -43,7 +47,7 @@ ReleaseNotes.md    Neuerungen je Version (deutsch, Nutzertext), wird in App, Arc
 - Einrückung: 4 Leerzeichen (siehe `.vscode/settings.json`).
 - **Alle Quelldateien, Tests, Skripte, Konfigurationsdateien (z. B. Workflows, JSON-Profile und -Fixtures) sowie alle Kommentare, Docstrings und Bezeichner sind auf Englisch.**
 - **Ausnahme: `ReleaseNotes.md`** ist Nutzertext und bleibt Deutsch (wie die UI-Texte). Die Gruppenüberschriften `Neu`, `Verbessert`, `Behoben` und der Titel `# Neuerungen in Gesto` sind Teil des Formats und dürfen auch in Fixtures stehen.
-- Doku-Dateien wie diese `CLAUDE.md`, `README.md` und `gesto_features.md` bleiben auf Deutsch.
+- Interne Doku wie diese `CLAUDE.md`, `gesto_features.md` und `dev-docs/` bleibt auf Deutsch. Die öffentliche Nutzer-Doku `README.md`, `INSTALLING.md` und `docs/` ist englisch.
 - Keine Abkürzungen durch Unterdrücken: keine Tests überspringen, keine Warnungen oder Fehler per Compiler-Direktive ausblenden. Ursachen beheben.
 - Bestehende Kommentare, Docstrings und Tests nicht ohne Grund löschen oder kürzen.
 
@@ -90,6 +94,7 @@ scripts/ci/test-linux.sh
 - Gesto erhebt und überträgt **keine Daten**. Gestendaten bleiben auf dem Gerät. Keine Netzwerkzugriffe, keine Telemetrie, keine Analytics-Bibliotheken ohne ausdrückliche Freigabe.
 - **Einzige Ausnahme: die optionale Update-Prüfung und -Installation (#132/#133, #190).** Standardmäßig aus. Eingeschaltet sendet Gesto beim Start und auf Knopfdruck eine HTTPS-Anfrage an `api.github.com`, ohne Cookies, Cache, Konto- oder Gerätekennung und ohne Weiterleitungen zu folgen; gesendet werden nur die üblichen HTTP-Kopfzeilen und `User-Agent: Gesto/<Version>`. Nur wenn der Nutzer „Jetzt installieren“ drückt, lädt Gesto das ZIP des Releases über `api.github.com/repos/paulp143/Gesto/releases/assets/<id>` und folgt dabei genau einer HTTPS-Weiterleitung auf `release-assets.githubusercontent.com` oder `objects.githubusercontent.com` (nur diese beiden Hosts, Port 443, ohne Zugangsdaten), mit denselben Kopfzeilen. Die Datei bleibt lokal und wird nach Erfolg, Fehler oder Abbruch gelöscht. Es wird nichts automatisch geladen. Mit ausgeschalteter Einstellung findet kein Netzwerkzugriff statt, und eine laufende Anfrage oder ein laufender Download wird beim Ausschalten abgebrochen; Tests belegen das.
 - **Linux (#202, #207, #208, #211).** Dieselben Regeln gelten für den Helfer `gesto-update`, der als einziges Programm libcurl einbindet. Der Daemon `gesto` enthält keinen Netzwerkcode. Eine Installation im Home-Ordner lädt das Linux-Archiv nur nach „Jetzt installieren“ über dieselben Hosts und prüft es mit `gpgv` gegen den Schlüssel der laufenden Installation; die Datei bleibt lokal. Die `.deb`-Installation bekommt nur den Hinweis mit dem `apt`-Befehl und keine eigene Installation. Ohne Einschalten gibt es auch unter Linux keinen Netzwerkzugriff.
+- **Start ohne Terminal unter Linux (#252).** Der Menüeintrag „Gesto“ startet nur den Daemon. Die Statuszeile in den Einstellungen liest `/proc/locks` und öffnet die Sperrdatei nie zum Sperren; gestartet wird `gesto` nur auf Knopfdruck. Kein Netzwerkzugriff, kein Polling.
 - **Lokale Statistik für Gesto Wrapped (#213, #214, #215).** Tageszähler pro Geste, Aktion, App (auch gestartete Apps) und – solange etwas in „Gesperrt“ steht, weil Gesto die Domain dann ohnehin liest – Domain, auch aus privaten Fenstern, soweit lesbar. Titel von Profil-Kürzeln werden auf 64 Zeichen gekürzt; keine Uhrzeiten, keine URLs. Standard an, abschaltbar und löschbar in Allgemein › Statistik, eine Datei je Jahr (nur für den Nutzer lesbar, aus Backups ausgenommen) in `Application Support/<Bundle-ID>/Statistics`. Verlässt den Mac nie.
 - **Such-Menü (#229).** Gesto liest markierten Text nur nach der Geste des Such-Menüs über die Bedienungshilfen und hält ihn nur, solange das Menü offen ist oder bis er eingetippt ist. Er wird nie in die Zwischenablage gelegt, gespeichert oder protokolliert. Erst ein Klick auf einen Web-Eintrag übergibt die Such-URL mit dem Text an den Standardbrowser; Gesto selbst stellt dabei keine Anfrage. Spotlight und Finder bekommen den Text nur per Tastenereignis und nur in ein fokussiertes Suchfeld. Gespeichert werden nur die Einträge des Nutzers, für Wrapped gezählt wird nur das Öffnen des Menüs, nie der Text oder die gewählte Suche.
 - **Such-Menü unter Linux (#230).** Gesto liest markierten Text nur nach der Geste des Such-Menüs, und zwar ausschließlich aus der primären X11-Auswahl (PRIMARY); die Zwischenablage (CLIPBOARD) wird unter Linux weder gelesen noch beschrieben. Den Text liest nur der Agent `gesto-agent` (höchstens 8 KiB, höchstens 300 ms) und hält ihn nur, solange das Menü offen ist. Nur für „Dateien“ geht er einmal über den lokalen Socket an den Daemon, der ihn ausschließlich in ein neu aktiviertes Fenster der Dateiverwaltung (Nautilus, geprüft per `_NET_ACTIVE_WINDOW` und `WM_CLASS`, nie in das Quellfenster) eintippt und ihn danach, nach 3 Sekunden oder bei Abbruch verwirft. Der Text wird nie gespeichert, protokolliert oder gezählt. Erst ein Klick auf einen Web-Eintrag übergibt die Such-URL (nur http/https) an den Standardbrowser; Gesto selbst stellt keine Anfrage, und der Daemon enthält weiterhin keinen Netzwerkcode. Unter Linux gibt es keine Statistik.
@@ -104,7 +109,7 @@ Entwicklungsaufgaben laufen über die Skills `/plan` → `/build auto` → `/rev
 - **Build:** Inkrementell im Red-Green-Refactor-Loop. Nach jedem Schritt Build und Tests laufen lassen. Saubere, atomare Commits.
 - **Review:** Vor jedem Merge. Befunde nach Critical, Required, Optional und Nit einordnen.
 - **Ship:** GO/NO-GO mit Rollback-Plan. **Bei Änderungen an UI, UX, Styling oder Abläufen zuerst eine Zusammenfassung vorlegen und auf Freigabe warten.**
-- **Release:** Vor jedem Tag schreibt der Agent den Abschnitt `## X.Y.Z` in `ReleaseNotes.md`, der Nutzer liest gegen (Ablauf in `dev-docs/releasing.md`). Ohne gültigen Abschnitt bricht der Release-Workflow ab.
+- **Release:** Vor jedem Tag schreibt der Agent den Abschnitt `## X.Y.Z` in `ReleaseNotes.md`, der Nutzer liest gegen (Ablauf in `dev-docs/releasing.md`). Ohne gültigen Abschnitt bricht der Release-Workflow ab. Die Versionsnummer folgt SemVer mit `0.x`-Regeln aus `dev-docs/releasing.md`: neues Verhalten für Nutzer erhöht `MINOR`, reine Fehlerbehebungen `PATCH`.
 
 ## Git
 
@@ -123,4 +128,4 @@ Diese Punkte sind noch nicht entschieden. Vor der Umsetzung nachfragen, nicht se
 
 ## Repo-Sichtbarkeit
 
-Das Repo ist **öffentlich** (seit 30.11.2026), ursprünglich damit CI kostenlos läuft. Seit 01.12.2026 gibt es veröffentlichte Releases (erstes: `v0.0.4`), die App ist aber weiterhin nicht für andere Geräte optimiert (siehe Hinweis in der `README.md`). Alles im Repo, in Issues, PRs, Kommentaren und Commit-Nachrichten ist öffentlich: keine Geheimnisse und keine persönlichen Daten (private E-Mail-Adresse, absolute Pfade wie `/Users/…`, Hostnamen, Geräte-IDs). Persönliche Abläufe stehen in `CLAUDE.local.md`, nicht in dieser Datei. Releases laufen nach `dev-docs/releasing.md`; der Homebrew-Tap `paulp143/homebrew-gesto` wird mit jedem veröffentlichten Release direkt danach aktualisiert, ohne weitere Rückfrage (Ablauf dort). Die Website (GitHub Pages) bleibt vorerst aus.
+Das Repo ist **öffentlich** (seit 30.11.2026), ursprünglich damit CI kostenlos läuft. Seit 01.12.2026 gibt es veröffentlichte Releases (erstes: `v0.0.4`, aktuell: `v0.3.0`, Liste im Second Brain unter „Gesto – Veröffentlichung und Repo“), die App ist aber weiterhin nicht für andere Geräte optimiert (siehe Hinweis in der `README.md`). Alles im Repo, in Issues, PRs, Kommentaren und Commit-Nachrichten ist öffentlich: keine Geheimnisse und keine persönlichen Daten (private E-Mail-Adresse, absolute Pfade wie `/Users/…`, Hostnamen, Geräte-IDs). Persönliche Abläufe stehen in `CLAUDE.local.md`, nicht in dieser Datei. Releases laufen nach `dev-docs/releasing.md`; der Homebrew-Tap `paulp143/homebrew-gesto` wird mit jedem veröffentlichten Release direkt danach aktualisiert, ohne weitere Rückfrage (Ablauf dort). Die Website (GitHub Pages) bleibt vorerst aus.
