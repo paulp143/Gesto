@@ -114,6 +114,14 @@ if [ "$(uname -s)" = "Linux" ] && command -v dpkg-deb >/dev/null 2>&1; then
         assert_file_contains "$listing" "./usr/bin/gesto-update"
         assert_file_contains "$listing" "./usr/share/gesto/version"
         assert_file_contains "$listing" "./usr/share/applications/gesto-settings.desktop"
+        # The menu entry "Gesto" (issue #252) must have the text that install-local.sh prints for /usr/bin/gesto.
+        assert_file_contains "$listing" "./usr/share/applications/gesto.desktop"
+        daemon_entry="$TEST_TMP/deb-gesto.desktop"
+        dpkg-deb --fsys-tarfile "$deb1" | tar -xOf - ./usr/share/applications/gesto.desktop > "$daemon_entry"
+        if ! cmp -s "$daemon_entry" <(bash "$scripts_dir/../GestoLinux/scripts/install-local.sh" --print-daemon-launcher /usr/bin/gesto); then
+            echo "FAIL: gesto.desktop in the .deb differs from the install script's entry"
+            failures=$((failures + 1))
+        fi
         if awk '{print $2}' "$listing" | grep -v -qx 'root/root'; then
             echo "FAIL: non-root ownership found in .deb payload"
             failures=$((failures + 1))
