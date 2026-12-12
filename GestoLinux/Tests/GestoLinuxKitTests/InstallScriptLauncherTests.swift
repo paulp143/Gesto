@@ -13,9 +13,17 @@ struct InstallScriptLauncherTests {
         .appendingPathComponent("scripts/install-local.sh")
 
     static func printLauncher(_ path: String) throws -> (status: Int32, output: String) {
+        try runScript(["--print-launcher", path])
+    }
+
+    static func printDaemonLauncher(_ path: String) throws -> (status: Int32, output: String) {
+        try runScript(["--print-daemon-launcher", path])
+    }
+
+    static func runScript(_ arguments: [String]) throws -> (status: Int32, output: String) {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/bash")
-        process.arguments = [script.path, "--print-launcher", path]
+        process.arguments = [script.path] + arguments
         let pipe = Pipe()
         process.standardOutput = pipe
         process.standardError = Pipe()
@@ -38,6 +46,25 @@ struct InstallScriptLauncherTests {
         let result = try Self.printLauncher(path)
         #expect(result.status == 0)
         #expect(result.output == DesktopEntry.settingsLauncher(executablePath: path))
+    }
+
+    @Test(arguments: [
+        "/home/u/.local/opt/gesto/bin/gesto",
+        "/opt/with space/bin/gesto",
+        "/opt/quote\"d/gesto",
+        "/opt/dollar$home/gesto",
+        "/opt/back`tick/gesto",
+        "/opt/back\\slash/gesto",
+        "/opt/percent%s/gesto",
+    ])
+    func daemonScriptMatchesTheSwiftReference(path: String) throws {
+        let result = try Self.printDaemonLauncher(path)
+        #expect(result.status == 0)
+        #expect(result.output == DesktopEntry.daemonLauncher(executablePath: path))
+    }
+
+    @Test func daemonRelativePathIsRefused() throws {
+        #expect(try Self.printDaemonLauncher("relative/gesto").status == 64)
     }
 
     @Test func relativePathIsRefused() throws {

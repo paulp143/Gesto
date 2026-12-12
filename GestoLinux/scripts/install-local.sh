@@ -3,16 +3,19 @@
 #
 # Usage: install-local.sh [--skip-build] [--prefix <absolute-dir>] [--help]
 #        install-local.sh --print-launcher <absolute-path-of-gesto-settings>
+#        install-local.sh --print-daemon-launcher <absolute-path-of-gesto>
 #
 # Builds the release binaries and copies them to <prefix>/bin, the app profiles and the permission
-# setup script to <prefix>/share/gesto, and adds "Gesto Einstellungen" to the application menu.
+# setup script to <prefix>/share/gesto, and adds "Gesto" and "Gesto Einstellungen" to the application menu.
 # Default prefix: $HOME/.local/opt/gesto. Never uses sudo: the one-time rights setup is a separate,
-# explicit step (printed at the end). --print-launcher only prints the menu entry for that path.
+# explicit step (printed at the end). --print-launcher and --print-daemon-launcher only print the menu entry
+# for that path.
 set -euo pipefail
 
 usage() {
     echo "usage: $0 [--skip-build] [--prefix <absolute-dir>] [--help]" >&2
     echo "       $0 --print-launcher <absolute-path-of-gesto-settings>" >&2
+    echo "       $0 --print-daemon-launcher <absolute-path-of-gesto>" >&2
 }
 
 # exec_value <absolute-path>: the path as one quoted Exec argument of a Desktop Entry. Inside the double
@@ -50,12 +53,33 @@ StartupWMClass=gesto-settings
 LAUNCHER
 }
 
+# print_daemon_launcher <absolute-path-of-gesto>: the application menu entry "Gesto" that starts the daemon
+# (issue #252). Mirrors DesktopEntry.daemonLauncher in GestoLinuxKit; no StartupWMClass, the daemon has no window.
+print_daemon_launcher() {
+    if [[ "$1" != /* ]] || [[ "$1" == *[[:cntrl:]]* ]]; then
+        echo "the path must be absolute and free of control characters" >&2
+        exit 64
+    fi
+    cat <<LAUNCHER
+[Desktop Entry]
+Type=Application
+Name=Gesto
+Comment=Mausgesten in jeder App
+Exec=$(exec_value "$1")
+Icon=input-mouse
+Terminal=false
+StartupNotify=false
+Categories=Utility;
+Keywords=Mausgesten;Gesten;Maus;
+LAUNCHER
+}
+
 skip_build=0
 prefix="${HOME:-}/.local/opt/gesto"
 while [ $# -gt 0 ]; do
     case "$1" in
         --help|-h)
-            sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'
+            sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'
             exit 0
             ;;
         --skip-build)
@@ -67,6 +91,14 @@ while [ $# -gt 0 ]; do
                 exit 64
             fi
             print_launcher "$2"
+            exit 0
+            ;;
+        --print-daemon-launcher)
+            if [ $# -lt 2 ]; then
+                usage
+                exit 64
+            fi
+            print_daemon_launcher "$2"
             exit 0
             ;;
         --prefix)
@@ -137,9 +169,14 @@ for name in gesto-agent gesto-settings; do
     fi
 done
 
+# The menu entry of the daemon (issue #252) is written whenever the daemon is installed.
+applications="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+mkdir -p "$applications"
+print_daemon_launcher "$prefix/bin/gesto" > "$applications/gesto.desktop.new"
+mv -f "$applications/gesto.desktop.new" "$applications/gesto.desktop"
+echo "installed $applications/gesto.desktop"
+
 if [ -x "$prefix/bin/gesto-settings" ]; then
-    applications="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
-    mkdir -p "$applications"
     print_launcher "$prefix/bin/gesto-settings" > "$applications/gesto-settings.desktop.new"
     mv -f "$applications/gesto-settings.desktop.new" "$applications/gesto-settings.desktop"
     echo "installed $applications/gesto-settings.desktop"
