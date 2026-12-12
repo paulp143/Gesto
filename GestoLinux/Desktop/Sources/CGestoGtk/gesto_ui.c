@@ -167,6 +167,17 @@ void gesto_spin_connect_changed(void *spin, gesto_int_cb cb, void *ctx, gesto_re
                           ui_closure_new(NULL, cb, ctx, release), ui_closure_free, 0);
 }
 
+static void window_active_trampoline(GObject *object, GParamSpec *spec, gpointer data) {
+    (void)spec;
+    ui_closure *closure = data;
+    closure->int_cb(closure->ctx, gtk_window_is_active(GTK_WINDOW(object)) ? 1 : 0);
+}
+
+void gesto_window_connect_active(void *window, gesto_int_cb cb, void *ctx, gesto_release release) {
+    g_signal_connect_data(window, "notify::is-active", G_CALLBACK(window_active_trampoline),
+                          ui_closure_new(NULL, cb, ctx, release), ui_closure_free, 0);
+}
+
 void *gesto_button_new(const char *label) {
     GtkWidget *button = gtk_button_new_with_label(label);
     gtk_widget_set_valign(button, GTK_ALIGN_CENTER);
