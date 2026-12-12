@@ -166,6 +166,26 @@ public enum DesktopEntry {
             """
     }
 
+    /// Application-menu entry "Gesto" that starts the daemon (issue #252). `nil` if `executablePath` cannot be
+    /// quoted safely (same rules as `settingsLauncher`). No StartupWMClass: the daemon has no window.
+    /// StartupNotify=false avoids a busy cursor while the daemon starts.
+    public static func daemonLauncher(executablePath: String) -> String? {
+        guard let exec = execValue(executablePath) else { return nil }
+        return """
+            [Desktop Entry]
+            Type=Application
+            Name=Gesto
+            Comment=Mausgesten in jeder App
+            Exec=\(exec)
+            Icon=input-mouse
+            Terminal=false
+            StartupNotify=false
+            Categories=Utility;
+            Keywords=Mausgesten;Gesten;Maus;
+
+            """
+    }
+
     /// `true` if `text` has an `Exec=` line equal to the quoted path of `executablePath`.
     public static func isGestoAutostart(_ text: String, executablePath: String) -> Bool {
         guard let exec = execValue(executablePath) else { return false }
