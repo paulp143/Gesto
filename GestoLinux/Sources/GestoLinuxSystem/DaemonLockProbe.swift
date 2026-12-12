@@ -10,18 +10,23 @@ public enum DaemonLockProbe {
         status(lockFile: lockFile, procLocksPath: "/proc/locks")
     }
 
+    /// The device number is the one of the lock file's filesystem. On btrfs subvolumes /proc/locks may print another
+    /// number; then the answer is "not running", which only enables a start that the daemon ends quietly.
     static func status(lockFile: String?, procLocksPath: String) -> DaemonStatus {
         guard let lockFile else { return .notRunning }
-        // lstat, as in UnixDomainSocket: the daemon creates a plain file. For a symlink the inode would be the
-        // link's, which /proc/locks does not list, so the answer stays "not running" (the safe side).
+        // The daemon's open call follows a symlink and locks the target. realpath resolves the same way without
+        // opening anything, so the inode is the one /proc/locks lists.
+        guard let resolved = realpath(lockFile, nil) else { return .notRunning }
+        defer { free(resolved) }
         var info = stat()
-        guard lstat(lockFile, &info) == 0 else { return .notRunning }
+        guard lstat(String(cString: resolved), &info) == 0 else { return .notRunning }
         let identity = LockFileIdentity(device: UInt64(info.st_dev), inode: UInt64(info.st_ino))
         guard let text = readText(procLocksPath) else { return .notRunning }
         return ProcLocks.hasExclusiveFlock(in: text, on: identity) ? .running : .notRunning
     }
 
-    /// Reads at most 4 MiB until end of file. procfs reports size 0, so the size cannot be used.
+    /// Reads at most 4 MiB until end of file. procfs reports size 0, so the size cannot be used. At the cap the last
+    /// line may be cut: it is dropped, because a cut inode number could match another file.
     private static func readText(_ path: String) -> String? {
         let descriptor = open(path, O_RDONLY | O_CLOEXEC)
         guard descriptor >= 0 else { return nil }
@@ -34,6 +39,9 @@ public enum DaemonLockProbe {
             if count < 0 { return nil }
             if count == 0 { break }
             bytes.append(contentsOf: chunk[0..<count])
+        }
+        if bytes.count >= limit, let lastNewline = bytes.lastIndex(of: UInt8(ascii: "\n")) {
+            bytes.removeSubrange((lastNewline + 1)...)
         }
         return String(decoding: bytes, as: UTF8.self)
     }

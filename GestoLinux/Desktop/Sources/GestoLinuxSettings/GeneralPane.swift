@@ -182,7 +182,9 @@ final class GeneralPane {
         }
         if started {
             // The daemon takes its lock a moment after the spawn: one check shortly after, not a repeated timer.
+            // Not running yet: the button becomes usable again, a second press is harmless (the second daemon exits 0).
             afterDelay(milliseconds: DaemonStatusModel.startCheckDelayMilliseconds) { [unowned self] in
+                isStartingDaemon = false
                 refreshDaemonStatus()
             }
         } else {

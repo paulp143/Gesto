@@ -57,11 +57,12 @@ void *gesto_window_new(void *application, const char *title, int width, int heig
 void gesto_window_set_child(void *window, void *child);
 void gesto_window_present(void *window);
 
-/* Calls `cb(ctx, active)` whenever the "is-active" property of a GtkWindow changes (1 = focused). */
-void gesto_window_connect_active(void *window, gesto_int_cb cb, void *ctx, gesto_release release);
 /* A window that sits on `parent` and blocks it until closed. */
 void *gesto_dialog_window_new(void *parent, const char *title, int width, int height);
 void gesto_window_close(void *window);
+
+/* Calls `cb(ctx, active)` whenever the "is-active" property of a GtkWindow changes (1 = focused). */
+void gesto_window_connect_active(void *window, gesto_int_cb cb, void *ctx, gesto_release release);
 void *gesto_box_new(int vertical, int spacing);
 void gesto_box_append(void *box, void *child);
 void gesto_box_remove_all(void *box);

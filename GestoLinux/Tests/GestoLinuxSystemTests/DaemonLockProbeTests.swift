@@ -1,6 +1,7 @@
 #if os(Linux)
 import Foundation
 import Glibc
+import GestoLinuxKit
 import Testing
 @testable import GestoLinuxSystem
 
@@ -61,6 +62,47 @@ struct DaemonLockProbeTests {
         defer { close(holder); unlink(path) }
         try #require(flock(holder, LOCK_EX | LOCK_NB) == 0)
         #expect(DaemonLockProbe.status(lockFile: path, procLocksPath: "/nonexistent") == .notRunning)
+    }
+
+    /// The daemon locks the target of a symlink, so the probe must look at the target too.
+    @Test func symlinkedLockFileFollowsTheTarget() throws {
+        let target = try Self.makeLockPath()
+        let link = try Self.makeLockPath()
+        let holder = try Self.openLockFile(target)
+        defer { close(holder); unlink(target); unlink(link) }
+        try #require(flock(holder, LOCK_EX | LOCK_NB) == 0)
+        try #require(symlink(target, link) == 0)
+        #expect(DaemonLockProbe.status(lockFile: link) == .running)
+    }
+
+    /// A read error on /proc/locks (here: a directory) counts as not running, even while the lock is held.
+    @Test func readFailureOnProcLocksIsNotRunning() throws {
+        let path = try Self.makeLockPath()
+        let holder = try Self.openLockFile(path)
+        defer { close(holder); unlink(path) }
+        try #require(flock(holder, LOCK_EX | LOCK_NB) == 0)
+        #expect(DaemonLockProbe.status(lockFile: path, procLocksPath: "/dev/shm") == .notRunning)
+    }
+
+    /// At the 4 MiB cap the text is cut inside the inode digits of a line that belongs to another file. Without
+    /// the cut-off of the unterminated last line, that partial number would match the held lock.
+    @Test func truncatedLastLineAtTheCapNeverMatches() throws {
+        let path = try Self.makeLockPath()
+        let holder = try Self.openLockFile(path)
+        defer { close(holder); unlink(path) }
+        try #require(flock(holder, LOCK_EX | LOCK_NB) == 0)
+        var info = stat()
+        try #require(lstat(path, &info) == 0)
+        let identity = LockFileIdentity(device: UInt64(info.st_dev), inode: UInt64(info.st_ino))
+        let prefix = "1: FLOCK  ADVISORY  WRITE 1 \(String(identity.major, radix: 16)):"
+            + "\(String(identity.minor, radix: 16)):\(identity.inode)"
+        // The digits of the held inode end exactly at the cap; the line goes on with a digit of another inode.
+        let limit = 4 * 1024 * 1024
+        let procPath = try Self.makeLockPath()
+        defer { unlink(procPath) }
+        let text = String(repeating: "\n", count: limit - prefix.utf8.count) + prefix + "7 0 EOF\n"
+        try text.write(toFile: procPath, atomically: false, encoding: .utf8)
+        #expect(DaemonLockProbe.status(lockFile: path, procLocksPath: procPath) == .notRunning)
     }
 
     /// After a probe, a daemon that starts now still gets the lock at once.
