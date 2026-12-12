@@ -5,7 +5,7 @@
 # Usage: install-user.sh [--prefix <absolute-dir>] [--help]
 #
 # Copies bin/ and share/ to <prefix> (default: $HOME/.local/opt/gesto) in one step, replacing an earlier install in
-# that folder, and adds "Gesto Einstellungen" to the application menu. Never uses sudo: the one-time rights setup is
+# that folder, and adds "Gesto" and "Gesto Einstellungen" to the application menu. Never uses sudo: the one-time rights setup is
 # a separate, explicit step (printed at the end). Refuses while Gesto runs and while the .deb is installed.
 set -euo pipefail
 
@@ -45,6 +45,27 @@ Exec=$(exec_value "$1")
 Icon=input-mouse
 Categories=Settings;
 StartupWMClass=gesto-settings
+LAUNCHER
+}
+
+# print_daemon_launcher <absolute-path-of-gesto>: the application menu entry "Gesto" that starts the daemon
+# (issue #252). Mirrors print_daemon_launcher in install-local.sh (tested against it).
+print_daemon_launcher() {
+    if [[ "$1" != /* ]] || [[ "$1" == *[[:cntrl:]]* ]]; then
+        echo "the path must be absolute and free of control characters" >&2
+        exit 64
+    fi
+    cat <<LAUNCHER
+[Desktop Entry]
+Type=Application
+Name=Gesto
+Comment=Mausgesten in jeder App
+Exec=$(exec_value "$1")
+Icon=input-mouse
+Terminal=false
+StartupNotify=false
+Categories=Utility;
+Keywords=Mausgesten;Gesten;Maus;
 LAUNCHER
 }
 
@@ -177,9 +198,12 @@ mkdir -p "$applications"
 print_launcher "$prefix/bin/gesto-settings" > "$applications/gesto-settings.desktop.new"
 mv -f "$applications/gesto-settings.desktop.new" "$applications/gesto-settings.desktop"
 echo "installed $applications/gesto-settings.desktop"
+print_daemon_launcher "$prefix/bin/gesto" > "$applications/gesto.desktop.new"
+mv -f "$applications/gesto.desktop.new" "$applications/gesto.desktop"
+echo "installed $applications/gesto.desktop"
 
 echo
 echo "Next: grant the input rights once (mice and /dev/uinput only, no keyboards):"
 echo "  sudo $prefix/share/gesto/setup-permissions.sh"
-echo "Then start Gesto:  $prefix/bin/gesto"
+echo "Then start Gesto from the application menu (Gesto) or:  $prefix/bin/gesto"
 echo "To start Gesto at login, switch on \"Beim Anmelden starten\" in the settings window."
