@@ -33,11 +33,11 @@ sudo apt install ./gesto_X.Y.Z_amd64.deb
 
 | Program | Purpose |
 | --- | --- |
-| `gesto` | Background service: reads the mouse and sends the shortcuts. |
+| `gesto` | Background service: reads the mouse and sends the shortcuts. Also listed as **Gesto** in the application menu (issue #252). |
 | `gesto-agent` | Tray icon, gesture overlay (HUD) and help bar. Started by `gesto`. |
 | `gesto-settings` | Settings window. Also listed as **Gesto Einstellungen** in the application menu. |
 
-The package has no root scripts. It does not change your system beyond the files under `/usr/bin` and `/usr/share/gesto`.
+The package has no root scripts. It does not change your system beyond the files under `/usr/bin`, `/usr/share/gesto` and `/usr/share/applications`.
 
 ## 3. Grant input permissions
 
@@ -61,7 +61,7 @@ A line with `rw` means the grant is active. If the status in the settings still 
 
 ## 4. Start
 
-- Open **Gesto Einstellungen** from the application menu, or run `gesto` in a terminal (add `--no-agent` to run the service without the tray icon, HUD and help bar).
+- Open **Gesto** from the application menu. It starts Gesto without a terminal. Or open **Gesto Einstellungen**, or run `gesto` in a terminal (add `--no-agent` to run the service without the tray icon, HUD and help bar).
 - Turn on **autostart** in **Gesto Einstellungen** so Gesto starts with your session.
 
 After starting, a Gesto icon appears in the top panel. Draw a gesture with the right mouse button held down, for example ← then → to close a tab in Brave.
@@ -103,7 +103,7 @@ cd gesto-X.Y.Z
 ./install-user.sh
 ```
 
-`install-user.sh` copies Gesto to `~/.local/opt/gesto`, adds **Gesto Einstellungen** to the application menu and prints the next step. It refuses to run while Gesto is running (`pkill -x gesto` stops it), while the Debian package is installed, and when `libcurl4` is missing (`sudo apt install libcurl4`). It never uses `sudo`.
+`install-user.sh` copies Gesto to `~/.local/opt/gesto`, adds **Gesto** and **Gesto Einstellungen** to the application menu and prints the next step. It refuses to run while Gesto is running (`pkill -x gesto` stops it), while the Debian package is installed, and when `libcurl4` is missing (`sudo apt install libcurl4`). It never uses `sudo`.
 
 ### 3. Grant input permissions
 
@@ -115,13 +115,15 @@ sudo ~/.local/opt/gesto/share/gesto/setup-permissions.sh
 
 ### 4. Start
 
-Open **Gesto Einstellungen** from the application menu, or run `~/.local/opt/gesto/bin/gesto`. Turn on autostart in the settings as usual.
+Open **Gesto** from the application menu, or run `~/.local/opt/gesto/bin/gesto`. Turn on autostart in the settings as usual.
 
 ### Updates
 
 With the update check on (Settings → General → Updates → "Nach Updates suchen"), Gesto shows a new version as described in "Update" below. Click **Jetzt installieren**: Gesto downloads the archive and its signature, checks the signature with the release key in the install, checks the contents of the archive and its version, and then asks **Installieren und neu starten**. Click it and Gesto restarts as the new version. **Abbrechen** or closing the dialog removes the download and changes nothing.
 
 Gesto refuses to update itself, and shows the reason in the Updates section, when the install is not a folder of its own (it must be named `gesto` and contain only `bin/` and `share/`), when the folder is not writable for you, or when the install was made without a signed release. In that case the release page link still works: install the new archive by hand as above.
+
+An update installed with **Jetzt installieren** does not add the **Gesto** menu entry (issue #252). Once after updating from 0.2.x, quit Gesto and run `./install-user.sh` from the new archive (section 2) to add it.
 
 ### Switching from the .deb to a home folder install
 
@@ -189,7 +191,7 @@ In **Gesto Einstellungen → Allgemein → Updates**, **Nach Updates suchen** is
 3. Remove the program and its menu entry:
 
    ```sh
-   rm -rf ~/.local/opt/gesto ~/.local/share/applications/gesto-settings.desktop
+   rm -rf ~/.local/opt/gesto ~/.local/share/applications/gesto-settings.desktop ~/.local/share/applications/gesto.desktop
    ```
 
 Your own profiles in `~/.config/gesto/` are kept in both cases. Delete that folder if you no longer need them.
@@ -201,7 +203,7 @@ Earlier test builds were installed with `GestoLinux/scripts/install-local.sh` in
 ```sh
 pkill -x gesto; pkill -x gesto-agent; pkill -x gesto-settings
 rm -rf ~/.local/opt/gesto
-rm -f ~/.config/autostart/gesto.desktop ~/.local/share/applications/gesto-settings.desktop
+rm -f ~/.config/autostart/gesto.desktop ~/.local/share/applications/gesto-settings.desktop ~/.local/share/applications/gesto.desktop
 ```
 
 Then follow steps 2 to 4 above.

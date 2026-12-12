@@ -179,6 +179,12 @@ Nach einem Update zeigt Gesto beim ersten Start der neuen Version einmal ein Fen
 - Einmal, ohne Einstellung zum Abschalten. Keine Netzwerkzugriffe, keine Timer, kein Polling.
 - Der Release-Workflow prüft vor dem Tag, dass `ReleaseNotes.md` einen gültigen Abschnitt für die Version hat.
 
+## Linux: Start ohne Terminal (Issue #252)
+
+- **Menüeintrag „Gesto“:** Im Anwendungsmenü startet „Gesto“ den Daemon ohne Terminal. Das gilt für das .deb, die Installation im Home-Ordner und die lokale Installation. Ein zweiter Start beendet sich leise, weil der Daemon schon läuft.
+- **Home-Ordner-Installationen nach einem Update:** Das Update über die App ergänzt den Menüeintrag nicht. Ein einmaliges `install-user.sh` aus dem neuen Archiv bei beendetem Gesto holt ihn nach.
+- **Statuszeile in Allgemein:** folgt mit PR 2 (Platzhalter, bis dahin nicht umgesetzt).
+
 ## Offene Entscheidungen
 
 - **Auslöser:** Vorerst Rechtsklick ziehen (Trackpad: Zwei-Finger-Klick und ziehen). Ein reiner Klick ohne Geste wird nachgespielt, damit das Kontextmenü funktioniert. Später in den Einstellungen wählbar, z. B. Modifier-Taste. Mehrfingergesten nur als optionales späteres Feature.
