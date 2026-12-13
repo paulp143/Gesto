@@ -3,7 +3,7 @@
 ## 0.6.0
 
 ### Neu
-- Eigener Auslöser für Gesten: In Allgemein › Gesten › Auslöser wählst du „Eigener Auslöser …“ und drückst die gewünschte Taste. Möglich sind eine Maustaste (auch die Seitentasten), eine Maustaste mit Zusatztasten, eine einzelne Taste wie F13 und eine Kombination aus Zusatztasten allein (macOS und Linux)
+- Eigener Auslöser für Gesten: In Allgemein › Gesten › Auslöser wählen Sie „Eigener Auslöser …“ und drücken die gewünschte Taste. Möglich sind eine Maustaste (auch die Seitentasten), eine Maustaste mit Zusatztasten, eine einzelne Taste wie F13 und eine Kombination aus Zusatztasten allein (macOS und Linux)
 - Eigene Auslöser warnen, wenn sie einer Systemfunktion ähneln, etwa ⌃ + Linksklick auf dem Mac oder Alt + Linksklick unter Linux. Gewählt werden kann trotzdem
 - Unter Linux (X11) gibt es jetzt auch den Mittelklick, ⌥, ⌃ oder ⇧ mit Linksklick und alle eigenen Auslöser. Unter Wayland bleibt es beim Rechtsklick-Ziehen, und Gesto sagt das
 
