@@ -36,7 +36,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// on demand; the notes file is read only when the window opens.
     #if DEBUG
     /// The Debug preview window of the Wrapped (issue #217). Release builds get it in Task 19/21.
-    private lazy var wrappedWindow = WrappedWindowController()
+    private lazy var wrappedWindow: WrappedWindowController = {
+        let controller = WrappedWindowController(factory: AppKitWrappedWindowFactory())
+        controller.onWindowPresenceChange = { [weak self] _ in self?.updateRegularAppPresence() }
+        return controller
+    }()
     #endif
     private lazy var releaseNotes = ReleaseNotesController(
         factory: AppKitReleaseNotesWindowFactory(),
@@ -587,7 +591,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Regular app while the settings, the tutorial or the release notes window is open, menu-bar-only otherwise.
     private func updateRegularAppPresence() {
-        setRegularAppPresence(settingsWindow.isWindowOpen || tutorial.isWindowOpen || releaseNotes.isWindowOpen)
+        #if DEBUG
+        let wrappedOpen = wrappedWindow.isWindowOpen
+        #else
+        let wrappedOpen = false
+        #endif
+        setRegularAppPresence(settingsWindow.isWindowOpen || tutorial.isWindowOpen || releaseNotes.isWindowOpen || wrappedOpen)
     }
 
     /// "Neuerungen" in the About tab (issue #242): the whole history, on the next main-actor turn.

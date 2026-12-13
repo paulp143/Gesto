@@ -1,33 +1,38 @@
-import AppKit
-import SwiftUI
+import Foundation
 
-/// Shows the Wrapped in one window of 420×760 points (issue #217). A second `show` while the window is open
-/// replaces its content instead of opening another window.
+/// Owns at most one Wrapped window (issue #217). Nothing exists while the window is closed. A second `show`
+/// while it is open replaces the content of that window.
 @MainActor
 final class WrappedWindowController {
-    private var window: NSWindow?
+    /// `true` just before a window is shown, `false` after it closed. Keeps the app in the regular presence while open.
+    var onWindowPresenceChange: (@MainActor (Bool) -> Void)?
+
+    private let factory: any WrappedWindowFactory
+    private var handle: (any WrappedWindowHandle)?
+
+    init(factory: any WrappedWindowFactory) {
+        self.factory = factory
+    }
+
+    /// True while a window exists.
+    var isWindowOpen: Bool {
+        handle != nil
+    }
 
     func show(model: WrappedModel) {
-        let title = WrappedPresentation.windowTitle(year: model.report.period.year)
-        let content = NSHostingView(rootView: WrappedView(model: model))
-        if let window {
-            window.title = title
-            window.contentView = content
-        } else {
-            let window = NSWindow(
-                contentRect: NSRect(x: 0, y: 0, width: 420, height: 760),
-                styleMask: [.titled, .closable],
-                backing: .buffered,
-                defer: false
-            )
-            window.title = title
-            window.isReleasedWhenClosed = false
-            window.collectionBehavior = [.moveToActiveSpace]
-            window.contentView = content
-            window.center()
-            self.window = window
+        if let handle {
+            handle.show(model: model)
+            return
         }
-        NSApp.activate()
-        window?.makeKeyAndOrderFront(nil)
+        let newHandle = factory.makeWindow()
+        // The identity check ignores a late close of an older window, so it cannot drop a newer one.
+        newHandle.onClose = { [weak self, weak newHandle] in
+            guard let self, let newHandle, self.handle === newHandle else { return }
+            self.handle = nil
+            self.onWindowPresenceChange?(false)
+        }
+        handle = newHandle
+        onWindowPresenceChange?(true)
+        newHandle.show(model: model)
     }
 }

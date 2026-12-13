@@ -91,6 +91,7 @@
 		3B4F9A530E29EC6D5E7CBDA0 /* GitHubReleaseAssetDownloader.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9CB09279576D2A0C621633B /* GitHubReleaseAssetDownloader.swift */; };
 		3CF9840C9A85D89118C4999E /* LauncherIconCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6081C52B62FFDC9833001995 /* LauncherIconCache.swift */; };
 		3D29111CFD4892F7CC59E5A2 /* HelpBarLayoutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA2E1AF61DCB5BF06606031B /* HelpBarLayoutTests.swift */; };
+		3DE9ABE5AD37FAA8CE073579 /* WrappedWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60016F10145A14F36BF7912D /* WrappedWindow.swift */; };
 		3E2BE2EB26C06DF18E7E6CE3 /* TutorialSettingsStep.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0293F6EF73C1008C5F4CE02 /* TutorialSettingsStep.swift */; };
 		3E4C2202EDD1B5A482E9543E /* TutorialController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 201419E2224FB36C87D46F11 /* TutorialController.swift */; };
 		3F11A07C74B7EE11A23FC723 /* AboutSettingsPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = E916FD645700B0CD9AE8FD02 /* AboutSettingsPane.swift */; };
@@ -190,6 +191,7 @@
 		7BFC3D19F127411C118E0271 /* WrappedSampleData.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9EEEECE73642EED206097AC /* WrappedSampleData.swift */; };
 		7D0C70BF1DC35F9D288F73F1 /* ShortcutKeyMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0859A995C7F2DBCFE5F40D2 /* ShortcutKeyMonitor.swift */; };
 		7D284C30B0E39FE9887C79B6 /* CGEventBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B5A6E6C9306417B916845DB /* CGEventBridge.swift */; };
+		7D9387D048A3A63BA8F71791 /* WrappedWindowControllerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6F6B2120D92466B95DFFB43 /* WrappedWindowControllerTests.swift */; };
 		7DD70A4F703391D9A6FAF9AE /* UserDefaultsSettingsStorage.swift in Sources */ = {isa = PBXBuildFile; fileRef = C572E9237AF77669FA865F82 /* UserDefaultsSettingsStorage.swift */; };
 		7E309C044D7FA154884EEEC9 /* ReleaseNotesPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE41E46B895E0C6995014795 /* ReleaseNotesPresentation.swift */; };
 		7E43EA87FFF78EB5A50746B0 /* UsageTrackingController.swift in Sources */ = {isa = PBXBuildFile; fileRef = D87501571D0EA5657025F22D /* UsageTrackingController.swift */; };
@@ -370,9 +372,11 @@
 		EDB8BDD3CD9035EDE875D4B7 /* MacGestureEventTap.swift in Sources */ = {isa = PBXBuildFile; fileRef = C25BCA735B725FBD0B9BD89A /* MacGestureEventTap.swift */; };
 		EDD68FCB67D1490D10FA0B4F /* GestureFeedbackControllerPerformanceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8EF7A97609FC130B4C41853F /* GestureFeedbackControllerPerformanceTests.swift */; };
 		EEC8FC7363DF2D8953EA89AA /* DebugMenuBarIcon.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53D1358D8D52197F53AB09BB /* DebugMenuBarIcon.swift */; };
+		EF068ED868E28A8B5B62D022 /* WrappedWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = B13CF7C480B2583F424F034A /* WrappedWindowController.swift */; };
 		EF90313A5A2D2B7E38AFB4CF /* TutorialSettingsStep.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0293F6EF73C1008C5F4CE02 /* TutorialSettingsStep.swift */; };
 		EFE3F34DAD5582B869155B34 /* OverlayPanelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0C22A4E7408960585789118 /* OverlayPanelTests.swift */; };
 		F0F1DAE3E2DCE963E9A25C0D /* TutorialView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 642979C73076F9BB76AC9530 /* TutorialView.swift */; };
+		F15E5B80606990B7DE916F1E /* WrappedWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60016F10145A14F36BF7912D /* WrappedWindow.swift */; };
 		F1C4E2118500432701219B32 /* AppKitAppMenuPanelSurfaceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5BF84C4673BA1BE1A643A125 /* AppKitAppMenuPanelSurfaceTests.swift */; };
 		F20D8A67CFC278DEC6FF56DF /* BindingRowViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96B5A9DAD7891B570D548C51 /* BindingRowViews.swift */; };
 		F21A3A38149DA513A955A33D /* MacGestureEventTap.swift in Sources */ = {isa = PBXBuildFile; fileRef = C25BCA735B725FBD0B9BD89A /* MacGestureEventTap.swift */; };
@@ -391,6 +395,7 @@
 		F93DD1643C325DDA4750398C /* FeedbackTestDoubles.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2A58D4CC13F32110290EBEE /* FeedbackTestDoubles.swift */; };
 		F9996DA0C81446953D73E3FC /* ActionShortcut.swift in Sources */ = {isa = PBXBuildFile; fileRef = 421B820708C4FBC089D1541B /* ActionShortcut.swift */; };
 		F9D56D6E5431B1D0BF336F13 /* LegacyDefaultsMigration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23A25EF4E93E2922D40E6781 /* LegacyDefaultsMigration.swift */; };
+		F9EEF5962E14D7315114CD05 /* WrappedWindowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80E0978EB8D372079D61FF5A /* WrappedWindowTests.swift */; };
 		FAAE6BAEB9227ED21E23605C /* FocusedSelectionReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = A644B94F1C2D9CDB12C70742 /* FocusedSelectionReader.swift */; };
 		FACB1C8B6677A1E486A30D90 /* GitHubReleaseFeedTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A62AC64D54852C20812327F /* GitHubReleaseFeedTransport.swift */; };
 		FBAEB8E7657AF50C080BEA15 /* GestureStatusPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9AD1F38A408D73977D232C5 /* GestureStatusPresentation.swift */; };
@@ -504,6 +509,7 @@
 		5C88DD4B379562D70AF22B98 /* StatisticsLocationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatisticsLocationTests.swift; sourceTree = "<group>"; };
 		5D96BA8E6BA008D76BD4BBC0 /* MacSearchLauncher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacSearchLauncher.swift; sourceTree = "<group>"; };
 		5EBCB3A31C4A942E13963D0B /* TutorialPresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TutorialPresentation.swift; sourceTree = "<group>"; };
+		60016F10145A14F36BF7912D /* WrappedWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WrappedWindow.swift; sourceTree = "<group>"; };
 		6081C52B62FFDC9833001995 /* LauncherIconCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LauncherIconCache.swift; sourceTree = "<group>"; };
 		60B09C02E013633FD5A54C6F /* MacGestureEventTapStrokeEndTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacGestureEventTapStrokeEndTests.swift; sourceTree = "<group>"; };
 		60C5C3DC695BBC5DBF44435C /* LauncherIconCacheTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LauncherIconCacheTests.swift; sourceTree = "<group>"; };
@@ -542,6 +548,7 @@
 		7EA030BF90E8F1F42B220D8A /* GestureStatusModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GestureStatusModel.swift; sourceTree = "<group>"; };
 		7F5EFCCD418DEBCC058A47C5 /* TutorialAppMenuStepTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TutorialAppMenuStepTests.swift; sourceTree = "<group>"; };
 		7FF8B6EB37C328C5F7640D5E /* StatisticsLocation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatisticsLocation.swift; sourceTree = "<group>"; };
+		80E0978EB8D372079D61FF5A /* WrappedWindowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WrappedWindowTests.swift; sourceTree = "<group>"; };
 		84922B358983808AD4EF37BF /* AppKitHelpBarSurfaceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppKitHelpBarSurfaceTests.swift; sourceTree = "<group>"; };
 		84DAE37D529C6D2CB0CB0CA7 /* USANSIKeyCodeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = USANSIKeyCodeTests.swift; sourceTree = "<group>"; };
 		882373D2CDF21F3CD915C53E /* SettingsTab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsTab.swift; sourceTree = "<group>"; };
@@ -663,6 +670,7 @@
 		F64FAD5B95AC92CDD24C2082 /* SearchMenuSettingsPaneTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchMenuSettingsPaneTests.swift; sourceTree = "<group>"; };
 		F6D95761F44655751B7D751F /* GeneralSettingsPane.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GeneralSettingsPane.swift; sourceTree = "<group>"; };
 		F6E82B0B6161941BE303DDAA /* GitHubReleaseFeedTransportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitHubReleaseFeedTransportTests.swift; sourceTree = "<group>"; };
+		F6F6B2120D92466B95DFFB43 /* WrappedWindowControllerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WrappedWindowControllerTests.swift; sourceTree = "<group>"; };
 		F73BE9F5476995FFC58DA34E /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		F75F2173F2B1B623E7B3503F /* GestureFeedbackPresenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GestureFeedbackPresenter.swift; sourceTree = "<group>"; };
 		F7C5C7AB5F4EB7EC768CBE5E /* TutorialControllerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TutorialControllerTests.swift; sourceTree = "<group>"; };
@@ -854,6 +862,8 @@
 				AC212BF4F1541583830BF129 /* WrappedModelTests.swift */,
 				23696F1C723FC02C9828FC9C /* WrappedPresentationTests.swift */,
 				186CA08B2431E0D5BE196B6E /* WrappedViewsTests.swift */,
+				F6F6B2120D92466B95DFFB43 /* WrappedWindowControllerTests.swift */,
+				80E0978EB8D372079D61FF5A /* WrappedWindowTests.swift */,
 			);
 			name = GestoMacTests;
 			path = Tests/GestoMacTests;
@@ -1000,6 +1010,7 @@
 				124B7BCE1A31CDF755321625 /* WrappedStyle.swift */,
 				5993DB61F76E0B9350238754 /* WrappedSummaryCard.swift */,
 				1DA718CD12C5B4FB6722F52B /* WrappedView.swift */,
+				60016F10145A14F36BF7912D /* WrappedWindow.swift */,
 				B13CF7C480B2583F424F034A /* WrappedWindowController.swift */,
 			);
 			name = GestoMac;
@@ -1405,6 +1416,10 @@
 				79C25DABAF4F7DB10EA5A99A /* WrappedSummaryCard.swift in Sources */,
 				3826FD21C22D2048437EA50F /* WrappedView.swift in Sources */,
 				3F60B8B03EC1A20FC4647EF1 /* WrappedViewsTests.swift in Sources */,
+				3DE9ABE5AD37FAA8CE073579 /* WrappedWindow.swift in Sources */,
+				EF068ED868E28A8B5B62D022 /* WrappedWindowController.swift in Sources */,
+				7D9387D048A3A63BA8F71791 /* WrappedWindowControllerTests.swift in Sources */,
+				F9EEF5962E14D7315114CD05 /* WrappedWindowTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1539,6 +1554,7 @@
 				02FF225FD2E844A4F7E6BA62 /* WrappedStyle.swift in Sources */,
 				998FA37EABB3C6FB24CEE9E3 /* WrappedSummaryCard.swift in Sources */,
 				E764EB23D93151CC40ECC55D /* WrappedView.swift in Sources */,
+				F15E5B80606990B7DE916F1E /* WrappedWindow.swift in Sources */,
 				D1FB6F29AE7A765E900240A7 /* WrappedWindowController.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
