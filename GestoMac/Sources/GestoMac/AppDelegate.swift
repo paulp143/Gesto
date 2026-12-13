@@ -348,6 +348,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let searchController = searchMenuController
         let searchLaunch = searchLauncher
         let source = MacGestureEventTap(
+            trigger: settingsModel.settings.gestureTrigger,
             configuration: settingsModel.settings.recognizerConfiguration,
             feedback: gestureFeedback,
             menu: AppMenuTracker(apps: appliedLauncherApps),
@@ -437,6 +438,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.applyLauncherApps(settings.launcherApps)
             self?.applyProfiles(settings)
             self?.applyGestureBlockState(settings)
+            self?.applyGestureTrigger(settings)
             self?.applyOverlayAppearance(settings)
             self?.updateCheck.settingsDidChange(settings)
             self?.usageTracking?.apply(settings)
@@ -514,6 +516,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Pushes HUD and help bar position, trail look and tolerance to the overlays and the tap (issue #177).
     /// Runs on settings changes only; each target is touched only when its value changed, so nothing
     /// extra happens while the mouse moves.
+    /// Hands a changed gesture trigger to the event tap (issue #260). Called on settings changes only. If the tap
+    /// cannot be started again, the input controller reports it through its usual status.
+    private func applyGestureTrigger(_ settings: GestoSettings) {
+        guard let eventTap, eventTap.trigger != settings.gestureTrigger else { return }
+        if !eventTap.setTrigger(settings.gestureTrigger) {
+            inputController?.refresh()
+        }
+    }
+
     private func applyOverlayAppearance(_ settings: GestoSettings) {
         let appearance = FeedbackAppearance(settings)
         if feedbackSurface.appearance != appearance { feedbackSurface.appearance = appearance }
