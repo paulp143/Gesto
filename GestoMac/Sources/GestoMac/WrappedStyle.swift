@@ -56,7 +56,8 @@ struct WrappedCardFrame<Content: View>: View {
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(48)
+        .padding(.horizontal, 36)
+        .padding(.vertical, 48)
         .frame(width: 540, height: 960)
         .background(WrappedStyle.gradient)
         .foregroundStyle(.white)

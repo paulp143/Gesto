@@ -124,9 +124,6 @@ private struct TopGesturesCardView: View {
                                 .font(.system(size: 30, weight: .semibold))
                                 .foregroundStyle(WrappedStyle.accent)
                                 .accessibilityLabel(WrappedPresentation.gestureWords(usage.gesture))
-                            Text(model.actionTitle(usage.mainAction))
-                                .font(.system(size: 28, weight: .semibold))
-                                .lineLimit(1)
                             Spacer()
                             Text(WrappedPresentation.count(usage.count))
                                 .font(.system(size: 28, weight: .bold, design: .rounded))
@@ -135,6 +132,11 @@ private struct TopGesturesCardView: View {
                                 .foregroundStyle(WrappedStyle.secondary)
                                 .frame(width: 70, alignment: .trailing)
                         }
+                        // The name gets the full width and may wrap, so it is never cut off.
+                        Text(model.actionTitle(usage.mainAction))
+                            .font(.system(size: 28, weight: .semibold))
+                            .lineLimit(2)
+                            .fixedSize(horizontal: false, vertical: true)
                         ShareBar(share: usage.share)
                     }
                 }
@@ -311,6 +313,8 @@ private struct TipsCardView: View {
                 Eyebrow(text: WrappedPresentation.tipsEyebrow)
                 Text(WrappedPresentation.tipsTitle)
                     .font(.system(size: 52, weight: .semibold))
+                    .lineLimit(3)
+                    .fixedSize(horizontal: false, vertical: true)
                 Spacer()
                 if report.tips.isEmpty {
                     Text(WrappedPresentation.tipsEmpty)
@@ -319,24 +323,28 @@ private struct TipsCardView: View {
                 }
                 let backgrounds = [WrappedStyle.rowStrong, WrappedStyle.rowMedium, WrappedStyle.rowSoft]
                 ForEach(Array(report.tips.enumerated()), id: \.offset) { index, tip in
-                    HStack(spacing: 20) {
-                        Text(String(format: "%02d", index + 1))
-                            .font(.system(size: 36, weight: .bold, design: .rounded))
-                            .foregroundStyle(WrappedStyle.eyebrow)
-                        Text(tip.gesture.description)
-                            .font(.system(size: 52, weight: .semibold))
-                            .foregroundStyle(WrappedStyle.accent)
-                            .accessibilityLabel(WrappedPresentation.gestureWords(tip.gesture))
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack(spacing: 16) {
+                            Text(String(format: "%02d", index + 1))
+                                .font(.system(size: 34, weight: .bold, design: .rounded))
+                                .foregroundStyle(WrappedStyle.eyebrow)
+                            Text(tip.gesture.description)
+                                .font(.system(size: 46, weight: .semibold))
+                                .foregroundStyle(WrappedStyle.accent)
+                                .accessibilityLabel(WrappedPresentation.gestureWords(tip.gesture))
+                            Spacer()
+                            Text(WrappedPresentation.tryIt)
+                                .font(.system(size: 26))
+                                .foregroundStyle(WrappedStyle.secondary)
+                        }
+                        // The name gets the full row width and may wrap, so it is never cut off.
                         Text(WrappedPresentation.title(for: tip.action))
-                            .font(.system(size: 34, weight: .semibold))
-                            .lineLimit(1)
-                        Spacer()
-                        Text(WrappedPresentation.tryIt)
-                            .font(.system(size: 28))
-                            .foregroundStyle(WrappedStyle.secondary)
+                            .font(.system(size: 36, weight: .semibold))
+                            .lineLimit(2)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     .padding(.horizontal, 24)
-                    .padding(.vertical, 30)
+                    .padding(.vertical, 26)
                     .background(backgrounds[min(index, backgrounds.count - 1)], in: RoundedRectangle(cornerRadius: 28))
                 }
                 Spacer()
