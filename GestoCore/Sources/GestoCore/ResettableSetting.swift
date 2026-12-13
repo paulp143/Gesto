@@ -20,6 +20,8 @@ public enum ResettableSetting: CaseIterable, Hashable, Sendable {
     case directionTolerance
     /// `GestoSettings.searchMenuEntries` (issue #229).
     case searchMenu
+    /// `GestoSettings.gestureTrigger` (issue #260).
+    case gestureTrigger
 
     /// `true` if any field of this setting differs from `GestoSettings.default`.
     public func isModified(in settings: GestoSettings) -> Bool {
@@ -46,6 +48,8 @@ public enum ResettableSetting: CaseIterable, Hashable, Sendable {
             return settings.directionTolerance != defaults.directionTolerance
         case .searchMenu:
             return settings.searchMenuEntries != defaults.searchMenuEntries
+        case .gestureTrigger:
+            return settings.gestureTrigger != defaults.gestureTrigger
         }
     }
 
@@ -75,6 +79,8 @@ public enum ResettableSetting: CaseIterable, Hashable, Sendable {
             settings.setDirectionTolerance(defaults.directionTolerance)
         case .searchMenu:
             settings.searchMenuEntries = defaults.searchMenuEntries
+        case .gestureTrigger:
+            settings.setGestureTrigger(defaults.gestureTrigger)
         }
     }
 }
