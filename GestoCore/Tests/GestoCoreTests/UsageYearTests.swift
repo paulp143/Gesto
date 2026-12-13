@@ -12,6 +12,29 @@ struct UsageYearTests {
         UsageKey(day: UsageDay(year: year, month: month, day: day)!, gesture: gesture, action: action, bundleIdentifier: app, site: nil)
     }
 
+    @Test("a year with only ring launches has no gestures")
+    func hasGesturesIgnoresRingLaunches() throws {
+        let period = try #require(WrappedPeriod(year: 2027))
+        let year = UsageYear(year: 2027, counts: [
+            Self.key(3, 1, action: .ringLaunch(bundleIdentifier: "com.apple.Safari")): 4,
+        ])
+        #expect(!year.hasGestures(in: period))
+    }
+
+    @Test("gestures in December do not count for the period")
+    func hasGesturesIgnoresDecember() throws {
+        let period = try #require(WrappedPeriod(year: 2027))
+        let year = UsageYear(year: 2027, counts: [Self.key(12, 3): 2])
+        #expect(!year.hasGestures(in: period))
+    }
+
+    @Test("a counted gesture inside the period is found")
+    func hasGesturesInside() throws {
+        let period = try #require(WrappedPeriod(year: 2027))
+        let year = UsageYear(year: 2027, counts: [Self.key(11, 30): 1])
+        #expect(year.hasGestures(in: period))
+    }
+
     @Test("adding sums counts for the same key")
     func addSums() {
         let key = Self.key(1, 5)

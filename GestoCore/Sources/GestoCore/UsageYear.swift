@@ -25,3 +25,12 @@ public struct UsageYear: Equatable, Sendable {
     /// The first day with a count, `nil` if the year is empty.
     public var earliestDay: UsageDay? { counts.keys.map(\.day).min() }
 }
+
+extension UsageYear {
+    /// `true` if any counted gesture (not a ring launch) happened inside `period`.
+    public func hasGestures(in period: WrappedPeriod) -> Bool {
+        counts.keys.contains { key in
+            period.contains(key.day) && key.action.countsAsGesture
+        }
+    }
+}

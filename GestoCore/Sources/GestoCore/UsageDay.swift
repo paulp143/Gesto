@@ -53,6 +53,9 @@ public struct UsageDay: Hashable, Comparable, Sendable, CustomStringConvertible 
         return era * 146_097 + dayOfEra - 719_468
     }
 
+    /// True on Saturday and Sunday. `dayNumber` 0 is Thursday 1970-01-01 (index 3 with Monday = 0).
+    public var isWeekend: Bool { (dayNumber + 3) % 7 >= 5 }
+
     /// Inverse of `dayNumber` (Hinnant's `civil_from_days`). Precondition: the result is a year in 1970...9999.
     public init(dayNumber: Int) {
         let z = dayNumber + 719_468
