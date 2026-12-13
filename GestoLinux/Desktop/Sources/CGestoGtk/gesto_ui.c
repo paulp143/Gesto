@@ -184,6 +184,10 @@ void *gesto_button_new(const char *label) {
     return button;
 }
 
+void gesto_button_set_label(void *button, const char *label) {
+    gtk_button_set_label(GTK_BUTTON(button), label);
+}
+
 void *gesto_link_button_new(const char *uri, const char *label) {
     /* The user opens the page by clicking; GTK hands the address to the desktop's browser. The process itself
      * makes no network request. */
@@ -585,3 +589,112 @@ void gesto_position_preview_connect_drop(void *preview, gesto_point_cb cb, void 
 }
 
 #endif
+
+/* ---- Trigger recorder (issue #282) ----------------------------------------------------------------------- */
+
+typedef struct {
+    GtkWidget *window;
+    GtkEventController *keys;
+    GtkGesture *click;
+    gesto_trigger_cb cb;
+    void *context;
+    gesto_release release;
+    unsigned modifiers;
+} trigger_capture;
+
+/* Gesto's modifier bits: shift 1, control 2, alt 4, super 8. */
+static unsigned trigger_modifier_bit(guint keyval) {
+    switch (keyval) {
+    case GDK_KEY_Shift_L: case GDK_KEY_Shift_R: return 1;
+    case GDK_KEY_Control_L: case GDK_KEY_Control_R: return 2;
+    case GDK_KEY_Alt_L: case GDK_KEY_Alt_R: case GDK_KEY_Meta_L: case GDK_KEY_Meta_R: return 4;
+    case GDK_KEY_Super_L: case GDK_KEY_Super_R: return 8;
+    default: return 0;
+    }
+}
+
+static unsigned trigger_bits_from_state(GdkModifierType state) {
+    unsigned bits = 0;
+    if (state & GDK_SHIFT_MASK) bits |= 1;
+    if (state & GDK_CONTROL_MASK) bits |= 2;
+    if (state & GDK_ALT_MASK) bits |= 4;
+    if (state & GDK_SUPER_MASK) bits |= 8;
+    return bits;
+}
+
+static gboolean trigger_key_pressed(GtkEventControllerKey *controller, guint keyval, guint keycode,
+                                    GdkModifierType state, gpointer data) {
+    (void)controller;
+    trigger_capture *capture = data;
+    unsigned bit = trigger_modifier_bit(keyval);
+    if (bit != 0) {
+        capture->modifiers |= bit;
+        capture->cb(capture->context, 2, 0, capture->modifiers, "");
+        return TRUE;
+    }
+    unsigned modifiers = trigger_bits_from_state(state);
+    const char *name = gdk_keyval_name(gdk_keyval_to_upper(keyval));
+    capture->cb(capture->context, 1, keycode, modifiers, name != NULL ? name : "");
+    return TRUE;
+}
+
+static void trigger_key_released(GtkEventControllerKey *controller, guint keyval, guint keycode,
+                                 GdkModifierType state, gpointer data) {
+    (void)controller;
+    (void)keycode;
+    (void)state;
+    trigger_capture *capture = data;
+    unsigned bit = trigger_modifier_bit(keyval);
+    if (bit != 0) {
+        capture->modifiers &= ~bit;
+        capture->cb(capture->context, 2, 0, capture->modifiers, "");
+    }
+}
+
+static void trigger_click_pressed(GtkGestureClick *gesture, int n_press, double x, double y, gpointer data) {
+    (void)n_press;
+    (void)x;
+    (void)y;
+    trigger_capture *capture = data;
+    guint button = gtk_gesture_single_get_current_button(GTK_GESTURE_SINGLE(gesture));
+    GdkModifierType state = gtk_event_controller_get_current_event_state(GTK_EVENT_CONTROLLER(gesture));
+    unsigned modifiers = trigger_bits_from_state(state);
+    if (button == GDK_BUTTON_PRIMARY && modifiers == 0) {
+        /* A plain left click is never a trigger: it goes on to the recorder's own "Abbrechen" button. */
+        gtk_gesture_set_state(GTK_GESTURE(gesture), GTK_EVENT_SEQUENCE_DENIED);
+    }
+    capture->cb(capture->context, 0, button, modifiers, "");
+}
+
+void *gesto_trigger_capture_start(void *window, gesto_trigger_cb cb, void *context, gesto_release release) {
+    trigger_capture *capture = g_new0(trigger_capture, 1);
+    capture->window = GTK_WIDGET(window);
+    capture->cb = cb;
+    capture->context = context;
+    capture->release = release;
+
+    capture->keys = gtk_event_controller_key_new();
+    gtk_event_controller_set_propagation_phase(capture->keys, GTK_PHASE_CAPTURE);
+    g_signal_connect(capture->keys, "key-pressed", G_CALLBACK(trigger_key_pressed), capture);
+    g_signal_connect(capture->keys, "key-released", G_CALLBACK(trigger_key_released), capture);
+    gtk_widget_add_controller(capture->window, capture->keys);
+
+    capture->click = GTK_GESTURE(gtk_gesture_click_new());
+    gtk_gesture_single_set_button(GTK_GESTURE_SINGLE(capture->click), 0);
+    gtk_event_controller_set_propagation_phase(GTK_EVENT_CONTROLLER(capture->click), GTK_PHASE_CAPTURE);
+    g_signal_connect(capture->click, "pressed", G_CALLBACK(trigger_click_pressed), capture);
+    gtk_widget_add_controller(capture->window, GTK_EVENT_CONTROLLER(capture->click));
+    return capture;
+}
+
+void gesto_trigger_capture_stop(void *token) {
+    trigger_capture *capture = token;
+    if (capture == NULL) return;
+    gtk_widget_remove_controller(capture->window, capture->keys);
+    gtk_widget_remove_controller(capture->window, GTK_EVENT_CONTROLLER(capture->click));
+    if (capture->release != NULL) {
+        capture->release(capture->context);
+    }
+    g_free(capture);
+}
+

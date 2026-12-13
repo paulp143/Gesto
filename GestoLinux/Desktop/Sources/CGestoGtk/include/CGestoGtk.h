@@ -84,6 +84,7 @@ void *gesto_spin_new(int minimum, int maximum);
 void gesto_spin_set_value(void *spin, int value);
 void gesto_spin_connect_changed(void *spin, gesto_int_cb cb, void *ctx, gesto_release release);
 void *gesto_button_new(const char *label);
+void gesto_button_set_label(void *button, const char *label);
 /* A flat button that opens `uri` in the browser when clicked (GtkLinkButton). */
 void *gesto_link_button_new(const char *uri, const char *label);
 void gesto_link_button_set_uri(void *button, const char *uri);
@@ -128,6 +129,13 @@ void gesto_search_entry_connect_changed(void *entry, gesto_text_cb cb, void *ctx
 void *gesto_entry_new(const char *placeholder);
 /* Enter in an entry made by `gesto_entry_new` presses `button`, the default button of `window`. */
 void gesto_window_set_default_button(void *window, void *button);
+
+/* The trigger recorder (issue #282). kind 0 button (code = GDK button), 1 key (code = X hardware keycode, label =
+ * name of the key), 2 modifiers changed. modifiers: 1 shift, 2 control, 4 alt, 8 super. The recorder sees the
+ * window's events in the capture phase; handled key events stop there, a plain left click is passed on. */
+typedef void (*gesto_trigger_cb)(void *context, int kind, unsigned code, unsigned modifiers, const char *label);
+void *gesto_trigger_capture_start(void *window, gesto_trigger_cb cb, void *context, gesto_release release);
+void gesto_trigger_capture_stop(void *token);
 /* One line, cut with "…" at the end when it does not fit; the full text as tooltip. For long URLs in lists. */
 void gesto_label_set_single_line(void *label);
 const char *gesto_entry_get_text(void *entry);
