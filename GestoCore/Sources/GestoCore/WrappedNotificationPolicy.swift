@@ -43,8 +43,10 @@ public enum WrappedNotificationPolicy {
         if authorization == .notDetermined, inRequestWindow, state.permissionRequestedYear != year {
             return .requestPermission(year: year)
         }
-        // The notification itself waits until 1 December.
-        guard !(today.month == 11 && today.year == year) else { return .none }
+        // The notification belongs to 1 December to 31 January. A later catch-up would surprise the user,
+        // while the Wrapped stays reachable from the menu for the whole year.
+        let inNotifyWindow = (today.month == 12 && today.year == year) || (today.month == 1 && today.year == year + 1)
+        guard inNotifyWindow else { return .none }
 
         switch authorization {
         case .authorized:

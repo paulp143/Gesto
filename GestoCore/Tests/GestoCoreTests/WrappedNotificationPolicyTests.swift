@@ -94,6 +94,23 @@ struct WrappedNotificationPolicyTests {
         #expect(step == .notify(year: 2027))
     }
 
+    @Test("a notification is posted only from 1 December to 31 January, never later in the year")
+    func noCatchUpAfterJanuary() {
+        let authorized = WrappedNotificationState(permissionRequestedYear: 2027)
+        let june = WrappedNotificationPolicy.step(
+            today: Self.day(2028, 6, 1), state: authorized, hasData: true, authorization: .authorized
+        )
+        let february = WrappedNotificationPolicy.step(
+            today: Self.day(2028, 2, 1), state: authorized, hasData: true, authorization: .authorized
+        )
+        let lastJanuaryDay = WrappedNotificationPolicy.step(
+            today: Self.day(2028, 1, 31), state: authorized, hasData: true, authorization: .authorized
+        )
+        #expect(june == .none)
+        #expect(february == .none)
+        #expect(lastJanuaryDay == .notify(year: 2027))
+    }
+
     @Test("the state survives a round trip through JSON")
     func stateRoundTrip() throws {
         let state = WrappedNotificationState(notifiedYear: 2027, permissionRequestedYear: 2027)
