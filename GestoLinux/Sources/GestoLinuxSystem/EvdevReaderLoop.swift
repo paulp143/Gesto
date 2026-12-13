@@ -86,6 +86,9 @@ struct EvdevReaderLoop {
     private var trigger: GestureTrigger
     /// Strokes of a held key or modifier trigger, fed with the key events and the frames of every mouse.
     private var keyStroke: KeyStrokeEngine
+    /// Reads the modifiers at a press of a button trigger with modifiers; `nil` when none is needed or no X server
+    /// is available (issue #282).
+    private var modifierProbe: X11ModifierProbe?
     /// `false` once the control pipe hung up; its poll entry is then ignored instead of spinning.
     private var controlIsOpen = true
     /// Turns the bytes of the control pipe into tolerances.
@@ -109,6 +112,7 @@ struct EvdevReaderLoop {
     /// Returns after a stop request or a fatal poll error. Ungrabs, destroys the twins and logs the
     /// latency summary on the way out.
     mutating func run() {
+        updateModifierProbe()
         let buffer = UnsafeMutableBufferPointer<input_event>.allocate(capacity: Self.bufferCapacity)
         buffer.initialize(repeating: input_event())
         defer { buffer.deallocate() }
@@ -142,6 +146,8 @@ struct EvdevReaderLoop {
             if !gone.isEmpty || hotplug { rebuildPollFDs() }
         }
 
+        modifierProbe?.close()
+        modifierProbe = nil
         for device in devices { release(device) }
         devices.removeAll()
         watcher?.close()
@@ -289,6 +295,18 @@ struct EvdevReaderLoop {
         }
         if keyStroke.cancelStroke() { pendingEnds.append(.withoutGesture) }
         keyStroke = KeyStrokeEngine(tracker: StrokeTracker(trigger: newTrigger, configuration: recognizer))
+        updateModifierProbe()
+    }
+
+    /// Opens the probe for a button trigger with modifiers, closes it otherwise (issue #282).
+    private mutating func updateModifierProbe() {
+        let needed = trigger.button != nil && trigger.requiredModifiers != nil
+        if needed, modifierProbe == nil {
+            modifierProbe = X11ModifierProbe.connect()
+        } else if !needed {
+            modifierProbe?.close()
+            modifierProbe = nil
+        }
     }
 
     /// Monotonic seconds for the trail throttle of key strokes; the key events carry no kernel time.
@@ -348,7 +366,8 @@ struct EvdevReaderLoop {
         case .incomplete:
             break
         case .complete:
-            if let end = device.engine.process(device.assembler.frame, into: &output) {
+            let probe = modifierProbe
+            if let end = device.engine.process(device.assembler.frame, into: &output, readModifiers: { probe?.currentModifiers() }) {
                 pendingEnds.append(end)
             }
             if keyStroke.isStrokeActive, let end = keyStroke.observe(device.assembler.frame) {
