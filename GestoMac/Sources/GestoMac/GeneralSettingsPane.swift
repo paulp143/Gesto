@@ -17,7 +17,8 @@ struct GeneralSettingsPane: View {
     static let gesturesSectionTitle = "Gesten"
     static let gesturesSectionSymbol = "hand.draw"
     static let gesturesToggleTitle = "Gesten erkennen"
-    static let gesturesHint = "Ausgeschaltet erkennt Gesto keine Gesten, und der Rechtsklick verhält sich wie ohne Gesto."
+    static let gesturesHint = "Ausgeschaltet erkennt Gesto keine Gesten, und die Maustasten verhalten sich wie ohne Gesto."
+    static let gestureTriggerTitle = "Auslöser"
     static let loginSectionTitle = "Anmeldung"
     static let loginSectionSymbol = "power"
     static let launchAtLoginTitle = "Bei Anmeldung starten"
@@ -38,6 +39,18 @@ struct GeneralSettingsPane: View {
                 ) {
                     Toggle(Self.gesturesToggleTitle, isOn: $settings.gesturesEnabled)
                         .toggleStyle(.switch)
+                }
+                SettingsRow(
+                    Self.gestureTriggerTitle,
+                    subtitle: settings.gestureTrigger.detail,
+                    reset: settings.isModified(.gestureTrigger) ? resetGestureTrigger : nil
+                ) {
+                    Picker(Self.gestureTriggerTitle, selection: $settings.gestureTrigger) {
+                        ForEach(GestureTrigger.allCases, id: \.self) { trigger in
+                            Text(trigger.displayName).tag(trigger)
+                        }
+                    }
+                    .labelsHidden()
                 }
             } header: {
                 SettingsSectionHeader(title: Self.gesturesSectionTitle, systemImage: Self.gesturesSectionSymbol)
@@ -147,5 +160,10 @@ struct GeneralSettingsPane: View {
     /// Resets "Gesten erkennen" to its default (issue #95).
     private var resetGestures: @MainActor () -> Void {
         { settings.reset(.gesturesEnabled) }
+    }
+
+    /// Resets "Auslöser" to the right-button drag (issue #260).
+    private var resetGestureTrigger: @MainActor () -> Void {
+        { settings.reset(.gestureTrigger) }
     }
 }

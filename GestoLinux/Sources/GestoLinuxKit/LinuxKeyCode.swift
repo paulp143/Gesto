@@ -92,6 +92,7 @@ public enum LinuxKeyCode {
         case .end: 107
         case .downArrow: 108
         case .pageDown: 109
+        case .backspace: 14
         }
     }
 }

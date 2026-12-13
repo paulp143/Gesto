@@ -25,6 +25,7 @@ struct MenuPressHold: Sendable, Equatable {
         case .primary: 1 << 0
         case .secondary: 1 << 1
         case .other: 1 << 2
+        case .middle: 1 << 3
         }
     }
 }

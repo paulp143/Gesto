@@ -95,6 +95,13 @@ final class SettingsModel {
         set { store.update { $0.setDirectionTolerance(newValue) } }
     }
 
+    /// Button and modifiers that start gesture mode (issue #260). Writing persists; the app delegate
+    /// hands it to the event tap.
+    var gestureTrigger: GestureTrigger {
+        get { settings.gestureTrigger }
+        set { store.update { $0.setGestureTrigger(newValue) } }
+    }
+
     /// Entries of the search menu in list order (issue #229). Reads the mirror, so SwiftUI tracks it.
     var searchMenuEntries: [SearchMenuEntry] { settings.searchMenuEntries }
 

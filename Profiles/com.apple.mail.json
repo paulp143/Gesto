@@ -1,0 +1,15 @@
+{
+  "formatVersion": 1,
+  "bundleIdentifier": "com.apple.mail",
+  "comment": "Apple Mail shortcuts. Back (left), Forward (right) and Close Tab (left, right) stay global. Overrides the global Rename (left, up) with Get New Mail and New Folder (down, left) with Forward. Move to Trash sends command-backspace without a confirmation and does not empty the trash. See README.md (App profiles > Mail).",
+  "bindings": [
+    { "gesture": ["left", "up"], "title": "Get New Mail", "shortcut": { "key": "n", "modifiers": ["shift", "command"] } },
+    { "gesture": ["right", "up"], "title": "New Message", "shortcut": { "key": "n", "modifiers": ["command"] } },
+    { "gesture": ["left", "down"], "title": "Reply", "shortcut": { "key": "r", "modifiers": ["command"] } },
+    { "gesture": ["right", "down"], "title": "Reply All", "shortcut": { "key": "r", "modifiers": ["shift", "command"] } },
+    { "gesture": ["down", "left"], "title": "Forward", "shortcut": { "key": "f", "modifiers": ["shift", "command"] } },
+    { "gesture": ["up", "left", "down"], "title": "Archive", "shortcut": { "key": "a", "modifiers": ["control", "command"] } },
+    { "gesture": ["down", "right", "up"], "title": "Move to Trash", "shortcut": { "key": "backspace", "modifiers": ["command"] } },
+    { "gesture": ["down", "left", "down"], "title": "Mark as Read or Unread", "shortcut": { "key": "u", "modifiers": ["shift", "command"] } }
+  ]
+}

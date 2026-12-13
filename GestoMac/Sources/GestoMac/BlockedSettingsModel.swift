@@ -31,7 +31,7 @@ final class BlockedSettingsModel {
         let isBlocked: Bool
     }
 
-    static let intro = "In gesperrten Apps und auf gesperrten Websites erkennt Gesto keine Gesten. Rechtsklick und Rechts-Ziehen gehen dort direkt an die App oder die Seite."
+    static let intro = "In gesperrten Apps und auf gesperrten Websites erkennt Gesto keine Gesten. Der Auslöser (standardmäßig Rechtsklick ziehen) geht dort direkt an die App oder die Seite."
     static let appsHeader = "Apps"
     static let emptyAppsText = "Keine gesperrten Apps."
     static let addAppTitle = "App hinzufügen …"

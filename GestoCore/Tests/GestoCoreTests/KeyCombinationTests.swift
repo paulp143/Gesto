@@ -46,8 +46,16 @@ struct KeyCombinationTests {
     @Test func specialKeyRawValuesAreStable() {
         #expect(SpecialKey.allCases.map(\.rawValue) == [
             "leftArrow", "rightArrow", "upArrow", "downArrow", "tab", "space",
-            "escape", "pageUp", "pageDown", "home", "end",
+            "escape", "pageUp", "pageDown", "home", "end", "backspace",
         ])
+    }
+
+    @Test func backspaceNeedsCommandOrControl() {
+        #expect(KeyCombination(special: .backspace, modifiers: []) == nil)
+        #expect(KeyCombination(special: .backspace, modifiers: [.shift]) == nil)
+        #expect(KeyCombination(special: .backspace, modifiers: [.option]) == nil)
+        #expect(KeyCombination(special: .backspace, modifiers: [.command]) != nil)
+        #expect(KeyCombination(special: .backspace, modifiers: [.control]) != nil)
     }
 
     @Test(arguments: [SpecialKey.leftArrow, .rightArrow, .upArrow, .downArrow, .escape, .pageUp, .pageDown, .home, .end])

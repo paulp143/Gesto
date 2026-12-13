@@ -122,7 +122,7 @@ Entwicklungsaufgaben laufen über die Skills `/plan` → `/build auto` → `/rev
 
 Diese Punkte sind noch nicht entschieden. Vor der Umsetzung nachfragen, nicht selbst festlegen:
 
-- **Weitere Auslöser** für den Gestenmodus (z. B. Modifier-Taste) und deren Auswahl in den Einstellungen. Entschieden ist vorerst Rechtsklick ziehen (Trackpad: Zwei-Finger-Klick und ziehen), siehe Issue #5.
+- **Auslöser (entschieden, Issue #260, umgesetzt für macOS):** Standard Rechtsklick ziehen (Trackpad: Zwei-Finger-Klick und ziehen). Wählbar in Allgemein: Mittelklick ziehen, ⌥/⌃/⇧ mit Linksklick ziehen. Offen: Maus-Zusatztasten als Auslöser, Modifier-Auslöser und Mitteltaste unter Linux.
 - **„App schließen“ (⌘Q)** als globale Aktion: ob und wie. Entschieden sind die Kernaktionen (⌘[, ⌘Z, ⌘⇧Z, ⌘W, ⌘,); Neuladen ist nicht global, sondern kommt über App-Profile.
 - **KI-App-Profile**: ob und wann sie kommen. Liquid Glass ist entschieden (Issues #38, #39).
 

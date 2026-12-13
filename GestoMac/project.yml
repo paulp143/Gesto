@@ -84,6 +84,7 @@ targets:
     # Xcode 27 fails with "Unable to resolve module dependency: 'Gesto'" (issue #142).
     sources:
       - path: Tests/GestoMacTests
+      - path: Sources/GestoMac/GestureTriggerPresentation.swift
       - path: Sources/GestoMac/UsageTrackingController.swift
       - path: Sources/GestoMac/ReleaseNotesPresentation.swift
       - path: Sources/GestoMac/ReleaseNotesSeenVersionDefaults.swift

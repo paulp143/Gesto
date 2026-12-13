@@ -43,12 +43,14 @@ public enum SpecialKey: String, CaseIterable, Hashable, Sendable {
     case pageDown
     case home
     case end
+    /// Backspace (⌫). Deletes text, so like Space and Tab it needs ⌘ or ⌃ (issue #260).
+    case backspace
 
-    /// Space and Tab type text or move focus, so like printable keys they need ⌘ or ⌃.
+    /// Space, Tab and Backspace type or delete text, or move focus, so like printable keys they need ⌘ or ⌃.
     /// Arrows, Escape, Page Up/Down, Home and End are valid with any modifiers, including none.
     public var requiresCommandOrControl: Bool {
         switch self {
-        case .space, .tab: true
+        case .space, .tab, .backspace: true
         default: false
         }
     }

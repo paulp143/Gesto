@@ -60,6 +60,7 @@ struct KernelConstantsTests {
         #expect(LinuxKeyCode.code(for: SpecialKey.escape) == UInt16(KEY_ESC))
         #expect(LinuxKeyCode.code(for: SpecialKey.tab) == UInt16(KEY_TAB))
         #expect(LinuxKeyCode.code(for: SpecialKey.space) == UInt16(KEY_SPACE))
+        #expect(LinuxKeyCode.code(for: SpecialKey.backspace) == UInt16(KEY_BACKSPACE))
         #expect(LinuxKeyCode.virtualKeyboardKeys.upperBound == UInt16(KEY_MICMUTE))
     }
 }

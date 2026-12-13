@@ -7,7 +7,7 @@ import GestoCore
 /// are and never resolved through `UCKeyTranslate`.
 enum SpecialKeyCode {
     /// Virtual key code of `key`: kVK_LeftArrow, kVK_RightArrow, kVK_UpArrow, kVK_DownArrow, kVK_Tab,
-    /// kVK_Space, kVK_Escape, kVK_PageUp, kVK_PageDown, kVK_Home, kVK_End.
+    /// kVK_Space, kVK_Escape, kVK_PageUp, kVK_PageDown, kVK_Home, kVK_End, kVK_Delete (Backspace).
     static func keyCode(for key: SpecialKey) -> CGKeyCode {
         switch key {
         case .leftArrow: CGKeyCode(kVK_LeftArrow)
@@ -21,10 +21,11 @@ enum SpecialKeyCode {
         case .pageDown: CGKeyCode(kVK_PageDown)
         case .home: CGKeyCode(kVK_Home)
         case .end: CGKeyCode(kVK_End)
+        case .backspace: CGKeyCode(kVK_Delete)
         }
     }
 
-    /// Inverse of `keyCode(for:)`; `nil` for every other code (letters, Return, Delete, keypad, F-keys).
+    /// Inverse of `keyCode(for:)`; `nil` for every other code (letters, Return, forward delete, keypad, F-keys).
     static func specialKey(forKeyCode keyCode: CGKeyCode) -> SpecialKey? {
         SpecialKey.allCases.first { self.keyCode(for: $0) == keyCode }
     }
@@ -43,6 +44,7 @@ enum SpecialKeyCode {
         case .pageDown: "⇟"
         case .home: "↖"
         case .end: "↘"
+        case .backspace: "⌫"
         }
     }
 
@@ -52,7 +54,7 @@ enum SpecialKeyCode {
         switch key {
         case .leftArrow, .rightArrow, .upArrow, .downArrow: [.maskNumericPad, .maskSecondaryFn]
         case .pageUp, .pageDown, .home, .end: .maskSecondaryFn
-        case .tab, .space, .escape: []
+        case .tab, .space, .escape, .backspace: []
         }
     }
 }
