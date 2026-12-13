@@ -134,7 +134,8 @@ public final class DaemonApp {
                     // Gestures and resolutions only; coordinates never reach the log.
                     log("\(gesture) -> \(resolution)")
                     if resolution.opensSearchMenu { searchMenu.requestOpen(settings()) }
-                case .withoutGesture:
+                case .withoutGesture, .replayTriggerKey:
+                    // The trigger key is replayed by the key-stroke path (issue #282); until then it is a plain stroke end.
                     dispatcher.cancelPendingConfirmation()
                 }
             },

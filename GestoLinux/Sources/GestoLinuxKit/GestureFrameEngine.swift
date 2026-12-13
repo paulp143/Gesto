@@ -4,6 +4,8 @@ import GestoCore
 public enum StrokeEnd: Sendable, Equatable {
     case gesture(Gesture)
     case withoutGesture
+    /// A key stroke ended as a plain press: the trigger key is replayed through the virtual keyboard (issue #282).
+    case replayTriggerKey
 }
 
 /// Feeds the evdev frames of one mouse into GestoCore's `StrokeTracker` and produces the events
@@ -17,22 +19,26 @@ public struct GestureFrameEngine: Sendable {
     /// Plain right click replayed after a stroke that never left the click radius. All events carry
     /// the time of the frame that triggered the replay, so latency measurements against the kernel
     /// timestamps stay valid (a timestamp of 0 would look like hours of delay).
-    public static func replayFrames(seconds: Int = 0, microseconds: Int = 0) -> [InputEvent] {
+    public static func replayFrames(button code: UInt16 = EventCode.btnRight, seconds: Int = 0, microseconds: Int = 0) -> [InputEvent] {
         [
-            InputEvent(type: EventType.key, code: EventCode.btnRight, value: 1, seconds: seconds, microseconds: microseconds),
+            InputEvent(type: EventType.key, code: code, value: 1, seconds: seconds, microseconds: microseconds),
             .synReport(seconds: seconds, microseconds: microseconds),
-            InputEvent(type: EventType.key, code: EventCode.btnRight, value: 0, seconds: seconds, microseconds: microseconds),
+            InputEvent(type: EventType.key, code: code, value: 0, seconds: seconds, microseconds: microseconds),
             .synReport(seconds: seconds, microseconds: microseconds),
         ]
     }
 
     private var tracker: StrokeTracker
+    /// The trigger that starts the stroke (issue #282). Its button is the one swallowed and replayed.
+    private var trigger: GestureTrigger
+    /// evdev code of the trigger's button; `nil` for key and modifier triggers, whose button the engine never sees.
+    private var triggerCode: UInt16?
     /// Position relative to the down point, in raw counts. Reset on every right down.
     private var x: Double = 0
     private var y: Double = 0
-    private var isRightHeld = false
+    private var isTriggerHeld = false
     /// `true` from a swallowed right down until its up: BTN_RIGHT events must not reach the twin.
-    private var dropsRightButton = false
+    private var dropsTriggerButton = false
     /// Key and button codes the twin currently holds down. Lets `resynchronize` release them after
     /// SYN_DROPPED: a lost release would otherwise leave the compositor dragging forever.
     private var pressedKeys: [UInt16] = []
@@ -50,6 +56,8 @@ public struct GestureFrameEngine: Sendable {
 
     public init(tracker: StrokeTracker = StrokeTracker()) {
         self.tracker = tracker
+        self.trigger = tracker.trigger
+        self.triggerCode = tracker.trigger.button.flatMap(LinuxTriggerMapping.evdevCode(for:))
         pressedKeys.reserveCapacity(8)
         directions.reserveCapacity(RecognizerConfiguration.defaultMaximumDirections)
     }
@@ -74,6 +82,15 @@ public struct GestureFrameEngine: Sendable {
         return trailTick
     }
 
+    /// Changes the trigger (issue #282). An active stroke is cancelled, because its button may be gone.
+    public mutating func setTrigger(_ trigger: GestureTrigger) {
+        self.trigger = trigger
+        triggerCode = trigger.button.flatMap(LinuxTriggerMapping.evdevCode(for:))
+        tracker = StrokeTracker(trigger: trigger, configuration: tracker.configuration)
+        isTriggerHeld = false
+        dropsTriggerButton = false
+    }
+
     /// Changes the tolerance for the next stroke (issue #177); an active stroke keeps its click radius.
     public mutating func setConfiguration(_ configuration: RecognizerConfiguration) {
         tracker.setConfiguration(configuration)
@@ -82,7 +99,11 @@ public struct GestureFrameEngine: Sendable {
     public var isStrokeActive: Bool { tracker.isStrokeActive }
 
     /// `frame` ends with SYN_REPORT. Appends forwarded and replayed events to `output`; never clears it.
-    public mutating func process(_ frame: [InputEvent], into output: inout [InputEvent]) -> StrokeEnd? {
+    public mutating func process(
+        _ frame: [InputEvent],
+        into output: inout [InputEvent],
+        readModifiers: () -> PointerModifiers? = { [] }
+    ) -> StrokeEnd? {
         guard let last = frame.last else { return nil }
         let timestamp = last.timestamp
         var pendingX = 0.0
@@ -98,18 +119,20 @@ public struct GestureFrameEngine: Sendable {
                 pendingX += Double(event.value)
             case (EventType.rel, EventCode.relY):
                 pendingY += Double(event.value)
-            case (EventType.key, EventCode.btnRight):
+            case (EventType.key, let code) where code == triggerCode:
                 flush(&pendingX, &pendingY, timestamp)
                 switch event.value {
                 case 1:
+                    // The modifiers are read only here, at the press; `nil` lets the press pass through.
+                    guard let modifiers = pressModifiers(readModifiers) else { break }
                     // Motion earlier in the frame happened before the press and is no part of the stroke.
                     pendingX = 0
                     pendingY = 0
                     x = 0
                     y = 0
-                    isRightHeld = true
-                    if case .suppress = tracker.handle(Self.pointer(.down, x, y, timestamp)) {
-                        dropsRightButton = true
+                    isTriggerHeld = true
+                    if case .suppress = tracker.handle(pointer(.down, x, y, timestamp, modifiers: modifiers)) {
+                        dropsTriggerButton = true
                         dropRightInFrame = true
                         directions.removeAll(keepingCapacity: true)
                         trailThrottle.reset()
@@ -117,8 +140,8 @@ public struct GestureFrameEngine: Sendable {
                         pressed = true
                     }
                 case 0:
-                    isRightHeld = false
-                    switch tracker.handle(Self.pointer(.up, x, y, timestamp)) {
+                    isTriggerHeld = false
+                    switch tracker.handle(pointer(.up, x, y, timestamp)) {
                     case .replayClick:
                         replay = true
                         end = .withoutGesture
@@ -129,13 +152,13 @@ public struct GestureFrameEngine: Sendable {
                     case .passThrough:
                         break
                     }
-                    if dropsRightButton {
+                    if dropsTriggerButton {
                         dropRightInFrame = true
-                        dropsRightButton = false
+                        dropsTriggerButton = false
                     }
                 default:
                     // Autorepeat (value 2) never reaches the tracker.
-                    if dropsRightButton { dropRightInFrame = true }
+                    if dropsTriggerButton { dropRightInFrame = true }
                 }
             default:
                 break
@@ -143,13 +166,13 @@ public struct GestureFrameEngine: Sendable {
         }
         flush(&pendingX, &pendingY, timestamp)
 
-        // Pass 2: copy everything except the held-back right button and its scan code.
+        // Pass 2: copy everything except the held-back trigger button and its scan code.
         let endsWithSync = last.type == EventType.syn && last.code == EventCode.synReport
         var copied = 0
         for event in frame {
             if event.type == EventType.syn, event.code == EventCode.synReport { continue }
             if dropRightInFrame {
-                if event.type == EventType.key, event.code == EventCode.btnRight { continue }
+                if event.type == EventType.key, event.code == triggerCode { continue }
                 if event.type == EventType.msc, event.code == EventCode.mscScan { continue }
             }
             output.append(event)
@@ -157,7 +180,7 @@ public struct GestureFrameEngine: Sendable {
             if event.type == EventType.key { trackKey(event) }
         }
         if copied > 0, endsWithSync { output.append(last) }
-        if replay { output.append(contentsOf: Self.replayFrames(seconds: last.seconds, microseconds: last.microseconds)) }
+        if replay { output.append(contentsOf: Self.replayFrames(button: triggerCode ?? EventCode.btnRight, seconds: last.seconds, microseconds: last.microseconds)) }
         return end
     }
 
@@ -165,8 +188,8 @@ public struct GestureFrameEngine: Sendable {
     public mutating func cancelStroke() -> Bool {
         let wasActive = tracker.isStrokeActive
         tracker.cancel()
-        dropsRightButton = false
-        isRightHeld = false
+        dropsTriggerButton = false
+        isTriggerHeld = false
         return wasActive
     }
 
@@ -201,12 +224,12 @@ public struct GestureFrameEngine: Sendable {
     /// Applies the motion collected so far to the position and feeds it to the tracker as a drag.
     /// The decision is ignored: motion is always forwarded. The feedback becomes the HUD progress.
     private mutating func flush(_ pendingX: inout Double, _ pendingY: inout Double, _ timestamp: Double) {
-        guard isRightHeld, pendingX != 0 || pendingY != 0 else { return }
+        guard isTriggerHeld, pendingX != 0 || pendingY != 0 else { return }
         x += pendingX
         y += pendingY
         pendingX = 0
         pendingY = 0
-        let outcome = tracker.handleWithFeedback(Self.pointer(.dragged, x, y, timestamp))
+        let outcome = tracker.handleWithFeedback(pointer(.dragged, x, y, timestamp))
         // One bool and one timestamp compare per motion frame; ticks only while the stroke is visible.
         if tracker.isStrokeVisible, trailThrottle.shouldEmit(at: timestamp) {
             trailTick = true
@@ -220,7 +243,13 @@ public struct GestureFrameEngine: Sendable {
         }
     }
 
-    private static func pointer(_ phase: PointerEvent.Phase, _ x: Double, _ y: Double, _ timestamp: Double) -> PointerEvent {
-        PointerEvent(phase, button: .secondary, at: GesturePoint(x: x, y: y, timestamp: timestamp))
+    /// Modifiers of a press of the trigger button: none unless the trigger has modifiers, then the ones read from
+    /// the system. `nil` if they cannot be read, so the press passes through.
+    private func pressModifiers(_ read: () -> PointerModifiers?) -> PointerModifiers? {
+        trigger.requiredModifiers == nil ? [] : read()
+    }
+
+    private func pointer(_ phase: PointerEvent.Phase, _ x: Double, _ y: Double, _ timestamp: Double, modifiers: PointerModifiers = []) -> PointerEvent {
+        PointerEvent(phase, button: trigger.button ?? .secondary, at: GesturePoint(x: x, y: y, timestamp: timestamp), modifiers: modifiers)
     }
 }

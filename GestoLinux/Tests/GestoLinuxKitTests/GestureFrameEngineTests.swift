@@ -507,4 +507,62 @@ struct GestureFrameEngineTests {
         let pressed = engine.takePressed()
         #expect(!pressed)
     }
+
+    // MARK: Triggers (issue #282)
+
+    private static func engine(trigger: GestureTrigger) -> GestureFrameEngine {
+        GestureFrameEngine(tracker: StrokeTracker(trigger: trigger))
+    }
+
+    @Test func sideButtonTriggerSwallowsAndReplaysItsCode() throws {
+        var engine = Self.engine(trigger: try #require(GestureTrigger(button: .other(3))))
+        let result = Self.run(&engine, [
+            Self.frame([Self.button(0x113, 1)]),
+            Self.frame([Self.button(0x113, 0)]),
+        ])
+        #expect(result.output == GestureFrameEngine.replayFrames(button: 0x113))
+        #expect(result.end == .withoutGesture)
+    }
+
+    @Test func middleTriggerLeavesRightButtonAlone() {
+        var engine = Self.engine(trigger: .middleButtonDrag)
+        let result = Self.run(&engine, [Self.frame([Self.button(EventCode.btnRight, 1)])])
+        #expect(result.output.contains(Self.button(EventCode.btnRight, 1)))
+        #expect(!engine.isStrokeActive)
+    }
+
+    @Test func modifierTriggerReadsModifiersOnlyAtTriggerDown() throws {
+        var engine = Self.engine(trigger: try #require(GestureTrigger(button: .primary, modifiers: [.option])))
+        var reads = 0
+        var output: [InputEvent] = []
+        let readModifiers: () -> PointerModifiers? = { reads += 1; return [.option] }
+        _ = engine.process(Self.frame([Self.button(EventCode.btnLeft, 1)]), into: &output, readModifiers: readModifiers)
+        _ = engine.process(Self.frame(Self.rel(30, 0)), into: &output, readModifiers: readModifiers)
+        _ = engine.process(Self.frame([Self.button(EventCode.btnLeft, 0)]), into: &output, readModifiers: readModifiers)
+        #expect(reads == 1)
+    }
+
+    @Test func failedModifierReadPassesThrough() throws {
+        var engine = Self.engine(trigger: try #require(GestureTrigger(button: .primary, modifiers: [.option])))
+        var output: [InputEvent] = []
+        _ = engine.process(Self.frame([Self.button(EventCode.btnLeft, 1)]), into: &output, readModifiers: { nil })
+        #expect(output.contains(Self.button(EventCode.btnLeft, 1)))
+        #expect(!engine.isStrokeActive)
+    }
+
+    @Test func wrongModifiersPassThrough() throws {
+        var engine = Self.engine(trigger: try #require(GestureTrigger(button: .primary, modifiers: [.option])))
+        var output: [InputEvent] = []
+        _ = engine.process(Self.frame([Self.button(EventCode.btnLeft, 1)]), into: &output, readModifiers: { [.control] })
+        #expect(output.contains(Self.button(EventCode.btnLeft, 1)))
+        #expect(!engine.isStrokeActive)
+    }
+
+    @Test func keyTriggerForwardsEverything() throws {
+        var engine = Self.engine(trigger: GestureTrigger(key: try #require(TriggerKey(code: 67, label: "F9"))))
+        let result = Self.run(&engine, [Self.frame([Self.button(EventCode.btnRight, 1)]), Self.frame([Self.button(EventCode.btnRight, 0)])])
+        #expect(result.output.contains(Self.button(EventCode.btnRight, 1)))
+        #expect(result.output.contains(Self.button(EventCode.btnRight, 0)))
+        #expect(result.end == nil)
+    }
 }
