@@ -19,7 +19,15 @@ enum CGEventBridge {
 
     /// Maps mouse down/dragged/up events of any button to a `PointerEvent`; `nil` for all other
     /// event types. `location` is already in global coordinates, origin top-left, `y` down.
-    static func pointerEvent(type: CGEventType, location: CGPoint, timestamp: CGEventTimestamp) -> PointerEvent? {
+    /// `buttonNumber` (`.mouseEventButtonNumber`, read only for other-button events) tells the middle
+    /// button (2) from the rest. `flags` gives the modifiers (issue #260).
+    static func pointerEvent(
+        type: CGEventType,
+        location: CGPoint,
+        timestamp: CGEventTimestamp,
+        buttonNumber: Int64 = 0,
+        flags: CGEventFlags = []
+    ) -> PointerEvent? {
         let phase: PointerEvent.Phase
         let button: PointerButton
         switch type {
@@ -43,13 +51,13 @@ enum CGEventBridge {
             button = .secondary
         case .otherMouseDown:
             phase = .down
-            button = .other
+            button = otherButton(buttonNumber)
         case .otherMouseDragged:
             phase = .dragged
-            button = .other
+            button = otherButton(buttonNumber)
         case .otherMouseUp:
             phase = .up
-            button = .other
+            button = otherButton(buttonNumber)
         default:
             return nil
         }
@@ -58,7 +66,34 @@ enum CGEventBridge {
             y: Double(location.y),
             timestamp: Double(timestamp) * secondsPerTick
         )
-        return PointerEvent(phase, button: button, at: point)
+        return PointerEvent(phase, button: button, at: point, modifiers: pointerModifiers(from: flags))
+    }
+
+    /// Button number 2 is the middle button; every other number (side buttons) is `.other`.
+    static func otherButton(_ buttonNumber: Int64) -> PointerButton {
+        buttonNumber == 2 ? .middle : .other
+    }
+
+    /// ⇧, ⌃, ⌥ and ⌘ of `flags`. Caps Lock, Fn and the numeric-pad and other bits are ignored, so a
+    /// held Caps Lock never changes which trigger matches (issue #260).
+    static func pointerModifiers(from flags: CGEventFlags) -> PointerModifiers {
+        var modifiers: PointerModifiers = []
+        if flags.contains(.maskShift) { modifiers.insert(.shift) }
+        if flags.contains(.maskControl) { modifiers.insert(.control) }
+        if flags.contains(.maskAlternate) { modifiers.insert(.option) }
+        if flags.contains(.maskCommand) { modifiers.insert(.command) }
+        return modifiers
+    }
+
+    /// The flags a replayed click carries: the modifiers that started its trigger, so a ⌥-click that
+    /// was swallowed while drawing reaches the app as a ⌥-click again (issue #260).
+    static func eventFlags(for modifiers: PointerModifiers) -> CGEventFlags {
+        var flags: CGEventFlags = []
+        if modifiers.contains(.shift) { flags.insert(.maskShift) }
+        if modifiers.contains(.control) { flags.insert(.maskControl) }
+        if modifiers.contains(.option) { flags.insert(.maskAlternate) }
+        if modifiers.contains(.command) { flags.insert(.maskCommand) }
+        return flags
     }
 
     /// Escape (`kVK_Escape`) key-down maps to `true`, key-up to `false`. `nil` for any other key or
@@ -103,12 +138,23 @@ enum CGEventBridge {
         event.getIntegerValueField(.eventSourceUserData) == syntheticEventMarker
     }
 
-    /// Posts a marked right-button down followed by up at `point`, so the app under the cursor
-    /// receives the click that was swallowed while waiting for a gesture.
-    static func postReplayClick(at point: GesturePoint) {
+    /// Posts a marked down followed by up of the trigger's button at `point`, so the app under the cursor
+    /// receives the click that was swallowed while waiting for a gesture. A modifier trigger replays
+    /// its modifiers too (issue #260).
+    static func postReplayClick(at point: GesturePoint, trigger: GestureTrigger) {
         let position = CGPoint(x: point.x, y: point.y)
-        postSynthetic(.rightMouseDown, at: position)
-        postSynthetic(.rightMouseUp, at: position)
+        let flags = eventFlags(for: trigger.requiredModifiers ?? [])
+        let kind: (down: CGEventType, up: CGEventType, button: CGMouseButton)
+        switch trigger {
+        case .secondaryButtonDrag:
+            kind = (.rightMouseDown, .rightMouseUp, .right)
+        case .middleButtonDrag:
+            kind = (.otherMouseDown, .otherMouseUp, .center)
+        case .optionPrimaryButtonDrag, .controlPrimaryButtonDrag, .shiftPrimaryButtonDrag:
+            kind = (.leftMouseDown, .leftMouseUp, .left)
+        }
+        postSynthetic(kind.down, button: kind.button, at: position, flags: flags)
+        postSynthetic(kind.up, button: kind.button, at: position, flags: flags)
     }
 
     /// Posts a marked key-down and key-up for `keyCode` carrying exactly `flags`. Creates both
@@ -148,16 +194,20 @@ enum CGEventBridge {
         up.post(tap: .cghidEventTap)
     }
 
-    private static func postSynthetic(_ type: CGEventType, at position: CGPoint) {
+    private static func postSynthetic(_ type: CGEventType, button: CGMouseButton, at position: CGPoint, flags: CGEventFlags) {
         guard let event = CGEvent(
             mouseEventSource: nil,
             mouseType: type,
             mouseCursorPosition: position,
-            mouseButton: .right
+            mouseButton: button
         ) else {
             logger.error("Could not create synthetic mouse event")
             return
         }
+        if button == .center {
+            event.setIntegerValueField(.mouseEventButtonNumber, value: 2)
+        }
+        event.flags = flags
         event.setIntegerValueField(.eventSourceUserData, value: syntheticEventMarker)
         event.setIntegerValueField(.mouseEventClickState, value: 1)
         event.post(tap: .cghidEventTap)

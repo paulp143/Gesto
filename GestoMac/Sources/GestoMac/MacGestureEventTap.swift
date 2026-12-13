@@ -65,6 +65,28 @@ final class MacGestureEventTap: GestureInputSource {
         tracker.setConfiguration(configuration)
     }
 
+    /// The trigger that starts gesture mode (issue #260).
+    var trigger: GestureTrigger { tracker.trigger }
+
+    /// Switches the trigger (issue #260). Called on settings changes only. A running tap is stopped and
+    /// started again, because the event mask depends on the trigger; an active stroke ends with the
+    /// switch. Returns `false` if the tap was running and could not be started again.
+    @discardableResult
+    func setTrigger(_ trigger: GestureTrigger) -> Bool {
+        guard trigger != tracker.trigger else { return true }
+        let wasRunning = isRunning
+        if wasRunning { stop() }
+        tracker = StrokeTracker(trigger: trigger, configuration: tracker.configuration)
+        guard wasRunning else { return true }
+        do {
+            try start()
+            return true
+        } catch {
+            Self.logger.error("Event tap could not be restarted after the trigger changed")
+            return false
+        }
+    }
+
     #if DEBUG
     /// Active fixture recording (issue #8). `nil` when not recording, which is the only cost on
     /// the hot path in Debug builds.
@@ -455,7 +477,8 @@ final class MacGestureEventTap: GestureInputSource {
         keyCode: Int64,
         flags: CGEventFlags,
         location: CGPoint,
-        timestamp: CGEventTimestamp
+        timestamp: CGEventTimestamp,
+        buttonNumber: Int64 = 0
     ) -> Bool {
         isInMenuTapCallback = true
         defer { isInMenuTapCallback = false }
@@ -470,7 +493,9 @@ final class MacGestureEventTap: GestureInputSource {
             }
             return processCancelKey(isDown: isDown)
         default:
-            guard let input = CGEventBridge.pointerEvent(type: type, location: location, timestamp: timestamp) else {
+            guard let input = CGEventBridge.pointerEvent(
+                type: type, location: location, timestamp: timestamp, buttonNumber: buttonNumber, flags: flags
+            ) else {
                 return false
             }
             return menuDecision(for: input) != .passThrough
@@ -554,17 +579,28 @@ private func gestureEventTapCallback(
     if CGEventBridge.isSynthetic(event) {
         return Unmanaged.passUnretained(event)
     }
-    guard let input = CGEventBridge.pointerEvent(type: type, location: event.location, timestamp: event.timestamp) else {
+    // Only other-button events read the button number; flags are one field read (issue #260).
+    let buttonNumber = type == .otherMouseDown || type == .otherMouseDragged || type == .otherMouseUp
+        ? event.getIntegerValueField(.mouseEventButtonNumber)
+        : 0
+    guard let input = CGEventBridge.pointerEvent(
+        type: type,
+        location: event.location,
+        timestamp: event.timestamp,
+        buttonNumber: buttonNumber,
+        flags: event.flags
+    ) else {
         return Unmanaged.passUnretained(event)
     }
-    let decision = MainActor.assumeIsolated { tap.process(input) }
+    // Plain values cross out of the main actor; the replay uses the trigger that produced the stroke.
+    let (decision, trigger) = MainActor.assumeIsolated { (tap.process(input), tap.trigger) }
     switch decision {
     case .passThrough:
         return Unmanaged.passUnretained(event)
     case .suppress, .deliver:
         return nil
     case .replayClick(let point):
-        CGEventBridge.postReplayClick(at: point)
+        CGEventBridge.postReplayClick(at: point, trigger: trigger)
         return nil
     }
 }
@@ -593,8 +629,14 @@ private func menuEventTapCallback(
     let flags = event.flags
     let location = event.location
     let timestamp = event.timestamp
+    // Same button classification as the main tap, so a press and its release always agree (issue #260).
+    let buttonNumber = type == .otherMouseDown || type == .otherMouseDragged || type == .otherMouseUp
+        ? event.getIntegerValueField(.mouseEventButtonNumber)
+        : 0
     let swallow = MainActor.assumeIsolated {
-        tap.processMenuTapEvent(type: type, keyCode: keyCode, flags: flags, location: location, timestamp: timestamp)
+        tap.processMenuTapEvent(
+            type: type, keyCode: keyCode, flags: flags, location: location, timestamp: timestamp, buttonNumber: buttonNumber
+        )
     }
     return swallow ? nil : Unmanaged.passUnretained(event)
 }
