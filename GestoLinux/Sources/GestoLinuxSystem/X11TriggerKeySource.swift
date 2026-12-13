@@ -32,6 +32,15 @@ public final class X11TriggerKeySource {
     private static let ownerNoOwner: UInt8 = 0
     /// `XCB_INPUT_DEVICE_ALL` (0) for hierarchy events, `XCB_INPUT_DEVICE_ALL_MASTER` (1) for raw events.
     private static let deviceAll: UInt16 = 0
+    private static let deviceAllMaster: UInt16 = 1
+    /// RawKeyPress 8192, RawKeyRelease 16384; raw events carry the keycode of the key on any master device.
+    private static let rawKeyMask: UInt32 = 8192 | 16384
+    private static let rawKeyPressType: UInt16 = 13
+    private static let rawKeyReleaseType: UInt16 = 14
+    /// `XCB_MAPPING_NOTIFY`: the core event that says the keyboard mapping changed.
+    private static let mappingNotifyResponse: UInt8 = 34
+    /// X modifier bits Gesto knows (Shift 0, Control 2, Mod1 3, Mod4 6); Lock and the rest are not trigger modifiers.
+    private static let trackedModifierBits = [0, 2, 3, 6]
     /// Virtual keyboards that must never be grabbed: our own uinput keyboard and the XTEST one.
     private static let excludedKeyboardNames = [VirtualDeviceIdentity.keyboardName, "Virtual core XTEST keyboard"]
 
@@ -52,6 +61,14 @@ public final class X11TriggerKeySource {
     private var isSuspended = false
     private var gate = ModifierReleaseGate()
     private var pendingAction: (@MainActor () -> Void)?
+    /// Keycode of each modifier key to its X mask bit, from the server's modifier mapping (issue #282).
+    private var modifierBits: [UInt32: UInt16] = [:]
+    /// X mask bits of the modifiers held now, from the raw key events; valid while the raw events are selected.
+    private var heldMask: UInt16 = 0
+    /// `true` while the raw key events are selected on all master devices.
+    private var rawSelected = false
+    /// Device id of Gesto's own uinput keyboard, whose events are never read as trigger input.
+    private var ownKeyboardId: UInt16?
 
     /// `true` once the server accepted XInput 2.2.
     public private(set) var isAvailable = false
@@ -128,6 +145,7 @@ public final class X11TriggerKeySource {
     public func suspend() {
         isSuspended = true
         releaseGrabs()
+        updateRawSelection()
     }
 
     public func resume() {
@@ -158,6 +176,11 @@ public final class X11TriggerKeySource {
 
     public func stop() {
         releaseGrabs()
+        if rawSelected, let connection {
+            select(device: Self.deviceAllMaster, mask: 0)
+            rawSelected = false
+            xcb_flush(connection)
+        }
         readSource?.cancel()
         readSource = nil
         if let connection {
@@ -172,6 +195,7 @@ public final class X11TriggerKeySource {
 
     private func applyGrabs() {
         releaseGrabs()
+        updateRawSelection()
         guard isAvailable, !isSuspended, case .key(let key) = trigger.input else { return }
         let variants = LinuxTriggerMapping.grabModifierVariants(for: trigger.modifiers)
         let detail = LinuxTriggerMapping.xKeycode(forEvdev: key.code)
@@ -246,6 +270,9 @@ public final class X11TriggerKeySource {
                 let text = name.map {
                     String(decoding: UnsafeRawBufferPointer(start: UnsafeRawPointer($0), count: length), as: UTF8.self)
                 } ?? ""
+                if text == VirtualDeviceIdentity.keyboardName {
+                    ownKeyboardId = device.pointee.deviceid
+                }
                 if !Self.excludedKeyboardNames.contains(text) {
                     keyboards.append((id: device.pointee.deviceid, name: text))
                 }
@@ -275,6 +302,86 @@ public final class X11TriggerKeySource {
         return LinuxTriggerMapping.pointerModifiers(xMask: reply.pointee.mask)
     }
 
+    // MARK: Modifiers (issue #282)
+
+    /// Selects the raw key events while a trigger with modifiers is set and the source is not paused, and drops them
+    /// otherwise. Raw events carry no grab, so they are read from every master device.
+    private func updateRawSelection() {
+        let wanted = isAvailable && !isSuspended && !trigger.modifiers.isEmpty
+        if wanted, !rawSelected {
+            loadModifierMap()
+            heldMask = queryHeldMask()
+            select(device: Self.deviceAllMaster, mask: Self.rawKeyMask)
+            rawSelected = true
+        } else if !wanted, rawSelected {
+            select(device: Self.deviceAllMaster, mask: 0)
+            rawSelected = false
+            heldMask = 0
+        }
+    }
+
+    /// Reads the modifier keys of the server's mapping: which keycodes carry Shift, Control, Mod1 and Mod4.
+    private func loadModifierMap() {
+        guard let connection else { return }
+        let reply = xcb_get_modifier_mapping_reply(connection, xcb_get_modifier_mapping(connection), nil)
+        guard let reply else { return }
+        defer { free(reply) }
+        let perModifier = Int(reply.pointee.keycodes_per_modifier)
+        let keycodes = xcb_get_modifier_mapping_keycodes(reply)
+        let count = Int(xcb_get_modifier_mapping_keycodes_length(reply))
+        var bits: [UInt32: UInt16] = [:]
+        for modifierIndex in Self.trackedModifierBits {
+            for slot in 0..<perModifier {
+                let index = modifierIndex * perModifier + slot
+                guard index < count, let keycodes else { break }
+                let keycode = UInt32(keycodes[index])
+                if keycode != 0 {
+                    bits[keycode] = UInt16(1 << modifierIndex)
+                }
+            }
+        }
+        modifierBits = bits
+    }
+
+    private var heldPointerModifiers: PointerModifiers {
+        LinuxTriggerMapping.pointerModifiers(xMask: heldMask)
+    }
+
+    /// The X modifier mask held now, from one pointer query; 0 if the query fails.
+    private func queryHeldMask() -> UInt16 {
+        guard let connection else { return 0 }
+        let cookie = xcb_query_pointer(connection, root)
+        guard let reply = xcb_query_pointer_reply(connection, cookie, nil) else { return 0 }
+        defer { free(reply) }
+        return reply.pointee.mask
+    }
+
+    /// Tracks the modifier keys from the raw events. A modifier change reaches the trigger; a release re-checks a
+    /// waiting action. For a modifier-only trigger, any other key press while exactly its modifiers are held cancels
+    /// the stroke (`unidentifiedKeyCode`), so typing a shortcut never leaves a gesture running.
+    private func handleRawKey(_ event: UnsafeMutablePointer<xcb_generic_event_t>, isPress: Bool) {
+        let raw = UnsafeRawPointer(event).assumingMemoryBound(to: xcb_input_raw_key_press_event_t.self).pointee
+        guard raw.sourceid != ownKeyboardId else { return }
+        let before = heldMask
+        if let bit = modifierBits[raw.detail] {
+            if isPress {
+                heldMask |= bit
+            } else {
+                heldMask &= ~bit
+            }
+            if heldMask != before {
+                onInput(.modifiersChanged(heldPointerModifiers))
+            }
+            if !isPress, gate.isWaiting, gate.modifiersChanged(held: heldPointerModifiers), let action = pendingAction {
+                pendingAction = nil
+                action()
+            }
+        } else if isPress, case .modifiers = trigger.input,
+                  heldMask == LinuxTriggerMapping.xMask(for: trigger.modifiers) {
+            onInput(.keyDown(code: TriggerKeyInput.unidentifiedKeyCode, modifiers: heldPointerModifiers, isRepeat: false))
+        }
+    }
+
     // MARK: Events
 
     /// Reads every pending event. Runs on the main queue when the connection's descriptor is readable.
@@ -282,11 +389,17 @@ public final class X11TriggerKeySource {
         guard let connection else { return }
         while let event = xcb_poll_for_event(connection) {
             defer { free(event) }
+            if event.pointee.response_type & 0x7f == Self.mappingNotifyResponse {
+                loadModifierMap()
+                continue
+            }
             guard event.pointee.response_type & 0x7f == Self.genericResponse else { continue }
             let generic = UnsafeRawPointer(event).assumingMemoryBound(to: xcb_ge_generic_event_t.self).pointee
             switch generic.event_type {
             case Self.keyPressType, Self.keyReleaseType:
                 handleKey(event, isPress: generic.event_type == Self.keyPressType)
+            case Self.rawKeyPressType, Self.rawKeyReleaseType:
+                handleRawKey(event, isPress: generic.event_type == Self.rawKeyPressType)
             case Self.hierarchyType:
                 // A keyboard was plugged or removed: the grabs are placed again on the current devices.
                 applyGrabs()
@@ -304,7 +417,7 @@ public final class X11TriggerKeySource {
             onInput(.keyDown(code: code, modifiers: modifiers, isRepeat: key.flags & Self.keyRepeatFlag != 0))
         } else {
             onInput(.keyUp(code: code))
-            if gate.isWaiting, gate.modifiersChanged(held: heldModifiers()), let action = pendingAction {
+            if gate.isWaiting, gate.modifiersChanged(held: rawSelected ? heldPointerModifiers : heldModifiers()), let action = pendingAction {
                 pendingAction = nil
                 action()
             }
