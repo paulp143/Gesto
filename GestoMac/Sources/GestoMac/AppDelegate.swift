@@ -1,5 +1,6 @@
 import AppKit
 import GestoCore
+import UserNotifications
 import os
 
 /// Owns the system-wide gesture input for the app's lifetime.
@@ -34,14 +35,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     #endif
     /// Release notes window after an update and from "Neuerungen" in the About tab (issue #242). Created
     /// on demand; the notes file is read only when the window opens.
-    #if DEBUG
-    /// The Debug preview window of the Wrapped (issue #217). Release builds get it in Task 19/21.
+    /// The Wrapped window, shared by the coordinator and the Debug preview (issue #217).
     private lazy var wrappedWindow: WrappedWindowController = {
         let controller = WrappedWindowController(factory: AppKitWrappedWindowFactory())
         controller.onWindowPresenceChange = { [weak self] _ in self?.updateRegularAppPresence() }
         return controller
     }()
-    #endif
+    /// The menu entry of the Wrapped. Owned here so the menu can observe it from launch (issue #217).
+    let wrappedMenu = WrappedMenuModel()
+    /// Delivers the Wrapped notifications and their clicks (issue #219).
+    private let wrappedNotifier = UserNotificationCenterAdapter()
+    /// Created together with the usage tracking; `nil` when the statistics folder is unavailable.
+    private var wrappedCoordinator: WrappedCoordinator?
     private lazy var releaseNotes = ReleaseNotesController(
         factory: AppKitReleaseNotesWindowFactory(),
         loadNotes: { ReleaseNotesBundleFile.load(from: ReleaseNotesBundleFile.bundledURL) }
@@ -75,7 +80,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// has started only confirms; there is nothing to remove then.
     private lazy var statisticsSettings = StatisticsSettingsModel(
         delete: { [weak self] in try await self?.usageTracking?.recorder.deleteAll() },
-        onDeleted: {}
+        onDeleted: { [weak self] in
+            Task { @MainActor in await self?.wrappedCoordinator?.statisticsDeleted() }
+        }
     )
     /// Whether a site reader may set `AXManualAccessibility`. Debug builds can switch it off for manual test #114.
     private var manualAccessibilityRule: @MainActor (SupportedBrowser) -> Bool {
@@ -255,6 +262,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        // Set before launch finishes, so a click on a Wrapped notification that started Gesto is delivered.
+        UNUserNotificationCenter.current().delegate = wrappedNotifier
+        wrappedNotifier.onOpen = { [weak self] identifier in
+            Task { @MainActor in
+                await self?.wrappedCoordinator?.notificationOpened(identifier: identifier)
+            }
+        }
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Shortcuts for gestures, media keys and Mission Control for the system functions (issue #25),
         // plus Finder activation and Gesto settings (issue #78).
@@ -318,6 +335,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             usageTracking = nil
         }
         let tracking = usageTracking
+        if let tracking {
+            wrappedCoordinator = makeWrappedCoordinator(recorder: tracking.recorder)
+        }
         dispatcher.onPerform = { gesture, action in tracking?.gesturePerformed(gesture, action) }
         // The gate reads the host through the remembering wrapper, so the statistics reuse that read.
         var gateSource: any ActiveSiteSource = siteSource
@@ -456,6 +476,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             presentSettingsWindow(tab: .permissions)
         }
         controller.activate()
+        wrappedCoordinator?.start()
         // Shown after the gesture recognition has started; the window opens on the next main-actor turn.
         if let releaseNotesSelection {
             Task { @MainActor [weak self] in
@@ -591,12 +612,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Regular app while the settings, the tutorial or the release notes window is open, menu-bar-only otherwise.
     private func updateRegularAppPresence() {
-        #if DEBUG
-        let wrappedOpen = wrappedWindow.isWindowOpen
-        #else
-        let wrappedOpen = false
-        #endif
-        setRegularAppPresence(settingsWindow.isWindowOpen || tutorial.isWindowOpen || releaseNotes.isWindowOpen || wrappedOpen)
+        setRegularAppPresence(
+            settingsWindow.isWindowOpen || tutorial.isWindowOpen || releaseNotes.isWindowOpen || wrappedWindow.isWindowOpen
+        )
     }
 
     /// "Neuerungen" in the About tab (issue #242): the whole history, on the next main-actor turn.
@@ -606,18 +624,59 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// Opens the Wrapped of a year from the status menu, on the next main-actor turn so the menu closes first.
+    func openWrapped(year: Int) {
+        Task { @MainActor [weak self] in
+            await self?.wrappedCoordinator?.openWrapped(year: year)
+        }
+    }
+
+    /// The Wrapped composition: the coordinator needs the recorder, so it exists only with the usage tracking.
+    private func makeWrappedCoordinator(recorder: UsageRecorder) -> WrappedCoordinator {
+        WrappedCoordinator(
+            recorder: recorder,
+            menu: wrappedMenu,
+            notifications: wrappedNotifier,
+            window: wrappedWindow,
+            bindings: { [weak self] in
+                guard let settings = self?.settingsModel.settings else { return (ActionBindings(), []) }
+                var disabled = settings.disabledActions
+                // Without any search menu entry, the search menu cannot be used, so it is not suggested either.
+                if settings.enabledSearchMenuEntries.isEmpty {
+                    disabled.insert(.searchMenu)
+                }
+                return (settings.globalBindings(defaults: ActionMap.globalDefaults), disabled)
+            },
+            userShortcuts: { [weak self] in self?.settingsModel.settings.userShortcuts ?? [] },
+            appName: { LauncherAppReader.installedApp(bundleIdentifier: $0)?.name },
+            exporter: SavePanelWrappedExporter(),
+            showError: { message in
+                let alert = NSAlert()
+                alert.messageText = message
+                alert.runModal()
+            }
+        )
+    }
+
     #if DEBUG
-    /// Opens the Wrapped window with the sample report on the next main-actor turn, so the menu closes first.
+    /// Debug preview with the sample report, from the status menu.
     func showWrappedSample() {
         Task { @MainActor [weak self] in
-            guard let self else { return }
-            let model = WrappedModel(
-                report: WrappedSampleData.report(),
-                appName: { LauncherAppReader.installedApp(bundleIdentifier: $0)?.name },
-                userShortcutTitles: ["sample": "Reload Window"],
-                exporter: SavePanelWrappedExporter()
-            )
-            self.wrappedWindow.show(model: model)
+            self?.wrappedCoordinator?.openSamplePreview()
+        }
+    }
+
+    /// Debug preview of the current year from the real data, from the status menu.
+    func previewWrappedCurrentYear() {
+        Task { @MainActor [weak self] in
+            await self?.wrappedCoordinator?.openPreviewOfCurrentYear()
+        }
+    }
+
+    /// Debug: a test notification right away, from the status menu.
+    func sendTestWrappedNotification() {
+        Task { @MainActor [weak self] in
+            await self?.wrappedCoordinator?.sendTestNotification()
         }
     }
     #endif
@@ -656,6 +715,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         workspaceActivationObserver?.invalidate()
         usageTracking?.invalidate()
+        wrappedCoordinator?.invalidate()
         inputController?.deactivate()
         // A download or verification that is still running is stopped and its work directory removed, as the
         // privacy text promises (issue #196). An install that already swapped the app is not touched: its work

@@ -39,6 +39,10 @@ struct StatusMenuContent: View {
     let siteDiagnostics: SiteDetectionDiagnostics
     /// Opens the Wrapped window with the sample report (issue #217, card check).
     let showWrappedSample: () -> Void
+    /// Opens the Wrapped of the current year from the real data, up to today.
+    let previewWrappedCurrentYear: () -> Void
+    /// Posts a test notification right away (issue #219).
+    let sendTestWrappedNotification: () -> Void
     #endif
     /// Opens the Accessibility pane in System Settings.
     let openAccessibilitySettings: () -> Void
@@ -48,6 +52,10 @@ struct StatusMenuContent: View {
     let disableCurrentSite: () -> Void
     /// Shows a hint when the opt-in update check found a newer release (issue #133).
     let updateCheck: UpdateCheckModel
+    /// The year the Wrapped can be opened for, `nil` when there is none (issue #217).
+    let wrappedMenu: WrappedMenuModel
+    /// Opens the Wrapped of the given year.
+    let openWrapped: (Int) -> Void
 
     var body: some View {
         Text(AppVersion.menuTitle(for: Bundle.main.infoDictionary))
@@ -73,7 +81,13 @@ struct StatusMenuContent: View {
         Divider()
         SiteDetectionMenuSection(diagnostics: siteDiagnostics)
         Button("Wrapped Preview (Sample)", action: showWrappedSample)
+        Button("Wrapped Preview (My Data So Far)", action: previewWrappedCurrentYear)
+        Button("Send Test Wrapped Notification", action: sendTestWrappedNotification)
         #endif
+        if let year = wrappedMenu.availableYear {
+            Divider()
+            Button(WrappedPresentation.menuTitle(year: year)) { openWrapped(year) }
+        }
         Divider()
         Button("Einstellungen …", action: showSettingsWindow)
             .keyboardShortcut(",")

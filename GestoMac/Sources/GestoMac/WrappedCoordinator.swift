@@ -19,7 +19,8 @@ final class WrappedCoordinator {
     static let failureText = "Your Wrapped could not be created."
     private static let log = Logger(subsystem: "com.gesto.app", category: "Wrapped")
 
-    let menu = WrappedMenuModel()
+    /// The menu entry this coordinator keeps up to date. The app owns it, so the menu can observe it from launch.
+    let menu: WrappedMenuModel
 
     private let recorder: UsageRecorder
     private let notifications: any WrappedNotificationCenter
@@ -40,6 +41,7 @@ final class WrappedCoordinator {
 
     init(
         recorder: UsageRecorder,
+        menu: WrappedMenuModel = WrappedMenuModel(),
         notifications: any WrappedNotificationCenter,
         window: WrappedWindowController,
         stateDefaults: UserDefaults = .standard,
@@ -54,6 +56,7 @@ final class WrappedCoordinator {
         wakes: NotificationCenter = NSWorkspace.shared.notificationCenter
     ) {
         self.recorder = recorder
+        self.menu = menu
         self.notifications = notifications
         self.window = window
         self.stateDefaults = stateDefaults

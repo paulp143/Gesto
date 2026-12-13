@@ -14,10 +14,14 @@ struct GestoApp: App {
                 showHelpBar: { appDelegate.showHelpBarForFrontmostApp() },
                 siteDiagnostics: appDelegate.siteDiagnostics,
                 showWrappedSample: { appDelegate.showWrappedSample() },
+                previewWrappedCurrentYear: { appDelegate.previewWrappedCurrentYear() },
+                sendTestWrappedNotification: { appDelegate.sendTestWrappedNotification() },
                 openAccessibilitySettings: { appDelegate.openAccessibilitySettings() },
                 showSettingsWindow: { appDelegate.showSettingsWindow() },
                 disableCurrentSite: { appDelegate.disableGesturesOnCurrentSite() },
-                updateCheck: appDelegate.updateCheck
+                updateCheck: appDelegate.updateCheck,
+                wrappedMenu: appDelegate.wrappedMenu,
+                openWrapped: { appDelegate.openWrapped(year: $0) }
             )
             #else
             StatusMenuContent(
@@ -26,7 +30,9 @@ struct GestoApp: App {
                 openAccessibilitySettings: { appDelegate.openAccessibilitySettings() },
                 showSettingsWindow: { appDelegate.showSettingsWindow() },
                 disableCurrentSite: { appDelegate.disableGesturesOnCurrentSite() },
-                updateCheck: appDelegate.updateCheck
+                updateCheck: appDelegate.updateCheck,
+                wrappedMenu: appDelegate.wrappedMenu,
+                openWrapped: { appDelegate.openWrapped(year: $0) }
             )
             #endif
         } label: {
