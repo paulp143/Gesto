@@ -31,10 +31,17 @@ final class TutorialModel {
     @ObservationIgnored private var isWindowKey = false
     /// Bumped on every arm and disarm, so a completion scheduled before a disarm is ignored.
     @ObservationIgnored private var session = 0
+    /// The trigger the user chose, read when a hint is shown (issue #279).
+    @ObservationIgnored private let trigger: @MainActor () -> GestureTrigger
 
-    init(progress: TutorialProgress, capture: GestureCaptureController) {
+    init(
+        progress: TutorialProgress,
+        capture: GestureCaptureController,
+        trigger: @escaping @MainActor () -> GestureTrigger = { .secondaryButtonDrag }
+    ) {
         self.progress = progress
         self.capture = capture
+        self.trigger = trigger
     }
 
     /// The window became (`true`) or stopped being (`false`) the key window.
@@ -114,7 +121,7 @@ final class TutorialModel {
         let attempt = progress.record(result)
         if let text = TutorialPresentation.confirmation(for: attempt) {
             feedback = .confirmed(text)
-        } else if let text = TutorialPresentation.hint(for: attempt, expected: expected) {
+        } else if let text = TutorialPresentation.hint(for: attempt, expected: expected, trigger: trigger()) {
             feedback = .hint(text)
         }
         rearm(preempt: false)

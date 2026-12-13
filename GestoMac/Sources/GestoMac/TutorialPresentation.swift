@@ -10,7 +10,11 @@ enum TutorialPresentation {
     static let unavailableText = "Üben geht nur, während Gesten erkannt werden (Allgemein) und die Berechtigung erteilt ist."
     static let anywhereNote = "Solange dieses Fenster aktiv ist, zählt jede Geste und löst keine Aktion aus."
     static let stepDoneText = "Alle Grundgesten geschafft. Klicke auf „Weiter“."
-    static let basicGesturesIntro = "Rechte Maustaste halten, ziehen, loslassen. Auf dem Trackpad: mit zwei Fingern klicken und ziehen."
+    /// Intro of the basic-gestures step: how to perform the trigger the user chose (issue #279). The default is
+    /// the right-button drag, the trigger the tutorial taught before triggers became a setting.
+    static func basicGesturesIntro(for trigger: GestureTrigger = .secondaryButtonDrag) -> String {
+        trigger.howTo
+    }
     /// Headline of the first step; the later steps use their own title.
     static let welcomeTitle = "Willkommen bei Gesto"
     /// Note below the app-menu grid while no error shows (issue #101).
@@ -78,10 +82,10 @@ enum TutorialPresentation {
     }
 
     /// Intro of the step, shown in the header above the practice area.
-    static func explanation(for step: TutorialStep) -> String {
+    static func explanation(for step: TutorialStep, trigger: GestureTrigger = .secondaryButtonDrag) -> String {
         switch step {
         case .basicGestures:
-            basicGesturesIntro
+            basicGesturesIntro(for: trigger)
         case .appMenu:
             "Mit ↓ öffnest du das App-Menü am Mauszeiger. Klicke auf ein Feld, um eine App hineinzulegen; × leert es."
         case .settings:
@@ -90,15 +94,15 @@ enum TutorialPresentation {
     }
 
     /// Large symbol of the exercise: arrows, or "Rechtsklick ziehen" for any gesture.
-    static func symbol(for exercise: TutorialExercise) -> String {
-        exercise.expectedGesture?.description ?? "Rechtsklick ziehen"
+    static func symbol(for exercise: TutorialExercise, trigger: GestureTrigger = .secondaryButtonDrag) -> String {
+        exercise.expectedGesture?.description ?? trigger.displayName
     }
 
     /// Row title in the checklist, e.g. "Nach rechts →" or "Zurück ←".
-    static func checklistTitle(for exercise: TutorialExercise) -> String {
+    static func checklistTitle(for exercise: TutorialExercise, trigger: GestureTrigger = .secondaryButtonDrag) -> String {
         switch exercise {
         case .anyGesture:
-            "Rechtsklick ziehen"
+            trigger.displayName
         case .direction(let direction):
             "\(capitalized(GesturePresentation.name(for: direction))) \(Gesture(direction))"
         case .action(let action, let gesture):
@@ -107,10 +111,10 @@ enum TutorialPresentation {
     }
 
     /// What to do now.
-    static func instruction(for exercise: TutorialExercise) -> String {
+    static func instruction(for exercise: TutorialExercise, trigger: GestureTrigger = .secondaryButtonDrag) -> String {
         switch exercise {
         case .anyGesture:
-            "Zeichne eine beliebige Geste mit der rechten Maustaste."
+            "Zeichne eine beliebige Geste: \(trigger.howTo)"
         case .direction(let direction):
             "Zeichne einen Strich \(GesturePresentation.name(for: direction)): \(Gesture(direction))"
         case .action(let action, let gesture):
@@ -119,8 +123,8 @@ enum TutorialPresentation {
     }
 
     /// VoiceOver text of the exercise symbol.
-    static func accessibilityLabel(for exercise: TutorialExercise) -> String {
-        guard let gesture = exercise.expectedGesture else { return "Rechtsklick ziehen" }
+    static func accessibilityLabel(for exercise: TutorialExercise, trigger: GestureTrigger = .secondaryButtonDrag) -> String {
+        guard let gesture = exercise.expectedGesture else { return trigger.displayName }
         return GesturePresentation.accessibilityLabel(for: gesture)
     }
 
@@ -131,13 +135,13 @@ enum TutorialPresentation {
     }
 
     /// Hint after a failed attempt; `nil` for success, interruption and ignored captures.
-    static func hint(for attempt: TutorialAttempt, expected: TutorialExercise?) -> String? {
+    static func hint(for attempt: TutorialAttempt, expected: TutorialExercise?, trigger: GestureTrigger = .secondaryButtonDrag) -> String? {
         switch attempt {
         case .wrongGesture(let gesture):
             guard let expected else { return nil }
-            return "Das war \(gesture). Gesucht: \(symbol(for: expected))."
+            return "Das war \(gesture). Gesucht: \(symbol(for: expected, trigger: trigger))."
         case .noGesture:
-            return "Nur geklickt. Rechte Maustaste gedrückt halten, ziehen, dann loslassen."
+            return trigger.noStrokeHint
         case .tooManyDirections:
             return "Zu viele Richtungswechsel. Zeichne die Geste in einem ruhigen Zug."
         case .accepted, .interrupted, .ignored:

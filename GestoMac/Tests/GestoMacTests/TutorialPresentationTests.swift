@@ -113,4 +113,27 @@ struct TutorialPresentationTests {
         #expect(TutorialPresentation.accessibilityLabel(for: .direction(.left)) == "nach links")
         #expect(TutorialPresentation.accessibilityLabel(for: .anyGesture) == "Rechtsklick ziehen")
     }
+
+    @Test func tutorialNamesTheChosenTrigger() throws {
+        let key = GestureTrigger(key: try #require(TriggerKey(code: 105, label: "F13")))
+        #expect(TutorialPresentation.symbol(for: .anyGesture, trigger: key) == "F13 halten")
+        #expect(TutorialPresentation.instruction(for: .anyGesture, trigger: key)
+            == "Zeichne eine beliebige Geste: F13 halten, die Maus bewegen, loslassen.")
+        #expect(TutorialPresentation.explanation(for: .basicGestures, trigger: key) == key.howTo)
+        #expect(TutorialPresentation.accessibilityLabel(for: .anyGesture, trigger: key) == "F13 halten")
+        #expect(TutorialPresentation.checklistTitle(for: .anyGesture, trigger: key) == "F13 halten")
+        #expect(TutorialPresentation.hint(for: .noGesture, expected: .anyGesture, trigger: key) == key.noStrokeHint)
+    }
+
+    @Test func sideButtonTriggerIsNamedWithItsNumber() throws {
+        let side = try #require(GestureTrigger(button: .other(3)))
+        #expect(TutorialPresentation.symbol(for: .anyGesture, trigger: side) == "Maustaste 4 ziehen")
+        #expect(TutorialPresentation.accessibilityLabel(for: .anyGesture, trigger: side) == "Maustaste 4 ziehen")
+    }
+
+    @Test func defaultTriggerKeepsTheRightButtonWording() {
+        #expect(TutorialPresentation.symbol(for: .anyGesture) == "Rechtsklick ziehen")
+        #expect(TutorialPresentation.explanation(for: .basicGestures)
+            == "Rechte Maustaste halten, ziehen, loslassen. Auf dem Trackpad: mit zwei Fingern klicken und ziehen.")
+    }
 }

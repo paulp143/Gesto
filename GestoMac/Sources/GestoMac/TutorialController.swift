@@ -32,18 +32,22 @@ final class TutorialController {
     private let capture: GestureCaptureController
     private let onboarding: TutorialOnboarding
     private let exercises: @MainActor () -> [TutorialExercise]
+    /// The trigger the user chose; handed to every new model (issue #279).
+    private let trigger: @MainActor () -> GestureTrigger
     private var window: (any TutorialWindowHandle)?
 
     init(
         factory: any TutorialWindowFactory,
         capture: GestureCaptureController,
         onboarding: TutorialOnboarding = TutorialOnboarding(),
-        exercises: @escaping @MainActor () -> [TutorialExercise]
+        exercises: @escaping @MainActor () -> [TutorialExercise],
+        trigger: @escaping @MainActor () -> GestureTrigger = { .secondaryButtonDrag }
     ) {
         self.factory = factory
         self.capture = capture
         self.onboarding = onboarding
         self.exercises = exercises
+        self.trigger = trigger
     }
 
     /// True while a window exists.
@@ -65,7 +69,7 @@ final class TutorialController {
             window.show()
             return
         }
-        let model = TutorialModel(progress: TutorialProgress(basicExercises: exercises()), capture: capture)
+        let model = TutorialModel(progress: TutorialProgress(basicExercises: exercises()), capture: capture, trigger: trigger)
         model.onFinish = { [weak self] _ in self?.finish() }
         let handle = factory.makeWindow(model: model)
         handle.onKeyChange = { [weak model] isKey in model?.windowKeyDidChange(isKey) }

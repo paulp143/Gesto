@@ -130,7 +130,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         exercises: { [weak self] in
             guard let self else { return TutorialExercise.basicGestures(back: nil, undo: nil) }
             return self.settingsModel.settings.tutorialBasicExercises(defaults: self.actionMap)
-        }
+        },
+        trigger: { [weak self] in self?.settingsModel.gestureTrigger ?? .secondaryButtonDrag }
     )
     /// Material of the help bar and the app menu (issues #38, #39). Read on every show, never per event.
     private var overlayMaterial: OverlayMaterial {
