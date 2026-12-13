@@ -174,7 +174,7 @@ Choose the trigger in **General › Gesten › Auslöser**. The five presets are
 
 A plain left click cannot be a trigger, because every normal click would be delayed. Warnings explain clashes with system gestures (for example ⌃ + left click on macOS, or Alt + left drag on Linux), and they never block a choice.
 
-Limits: on macOS some function keys belong to the system and may never reach Gesto. On Linux, key and modifier triggers need X11; under Wayland, or without XInput 2.2, Gesto runs the right-button drag and says so. A downgrade to an older version turns a custom trigger into the right-button drag.
+Limits: on macOS some function keys belong to the system and may never reach Gesto. On Linux, key and modifier triggers need X11; under Wayland, or without XInput 2.2, Gesto runs the right-button drag and says so. On Linux, a key trigger with modifiers (for example Control + F13) does not end its stroke when you press another key during it. A downgrade to an older version turns a custom trigger into the right-button drag.
 
 Open the settings from the Gesto menu-bar icon.
 
