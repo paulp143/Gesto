@@ -7,8 +7,14 @@ import UniformTypeIdentifiers
 enum WrappedImageRenderer {
     static let pixelSize = (width: 1080, height: 1920)
 
+    /// The summary card, the image that is shared.
     static func pngData(model: WrappedModel) -> Data? {
-        let renderer = ImageRenderer(content: WrappedSummaryCard(model: model).frame(width: 540, height: 960))
+        cardPNGData(card: .summary, model: model)
+    }
+
+    /// Any card at the same size and scale as the export. Used for the PNG export and for the card check.
+    static func cardPNGData(card: WrappedCard, model: WrappedModel) -> Data? {
+        let renderer = ImageRenderer(content: WrappedCardView(card: card, model: model).frame(width: 540, height: 960))
         renderer.scale = 2
         guard let image = renderer.cgImage else { return nil }
         return NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
