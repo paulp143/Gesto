@@ -125,6 +125,12 @@ if command -v ldd >/dev/null 2>&1 && { ldd "$source_dir/bin/gesto-update" 2>/dev
     exit 1
 fi
 
+# The daemon needs libxcb-xinput for the trigger keys (issue #282).
+if command -v ldd >/dev/null 2>&1 && { ldd "$source_dir/bin/gesto" 2>/dev/null || true; } | grep -q 'not found'; then
+    echo "Eine Bibliothek fehlt (libxcb-xinput0). Installieren mit: sudo apt install libxcb-xinput0" >&2
+    exit 1
+fi
+
 # A running Gesto holds the instance lock (the same file the daemon uses, see LinuxPaths.runtimeLockFile).
 if [ -n "${XDG_RUNTIME_DIR:-}" ] && [[ "$XDG_RUNTIME_DIR" == /* ]]; then
     lock="$XDG_RUNTIME_DIR/gesto.lock"

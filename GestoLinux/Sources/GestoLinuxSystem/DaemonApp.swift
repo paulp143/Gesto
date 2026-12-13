@@ -39,6 +39,11 @@ public final class DaemonApp {
     private var helpBar: HelpBarPresenter?
     /// Input source, kept to hand it a new tolerance on settings changes (issue #177).
     private var source: LinuxGestureInputSource?
+    /// The trigger the user chose, and the one the daemon runs: they differ when X11 cannot provide the chosen one.
+    private var wantedTrigger: GestureTrigger = .secondaryButtonDrag
+    private var appliedTrigger: GestureTrigger = .secondaryButtonDrag
+    /// Trigger keys under X11 (issue #282). `nil` outside X11 or without XInput 2.2.
+    private var triggerKeys: X11TriggerKeySource?
     /// Sends HUD, help bar and trail settings to the agent (issue #177).
     private var overlayStyle: OverlayStylePresenter?
     /// Passes the "check for updates" setting on to the agent, which owns the update helper (issue #207).
@@ -122,18 +127,28 @@ public final class DaemonApp {
             // Progress costs one hop to the main actor per new direction; only worth it if an agent draws it.
             reportsProgress: session.supportsOverlay && options.startsAgent,
             log: log,
-            onStrokeProgress: { progress in
-                if progress == .pressed { searchMenu.strokePressed() }
+            onStrokeProgress: { [unowned self] progress in
+                if progress == .pressed {
+                    searchMenu.strokePressed()
+                    // A new press runs a waiting action at once (issue #282).
+                    self.triggerKeys?.flushPendingRelease()
+                }
                 hud.handle(progress)
             },
-            onStrokeEnd: { end in
+            onStrokeEnd: { [unowned self] end in
                 hud.strokeEnded(end)
                 switch end {
                 case .gesture(let gesture):
-                    let resolution = dispatcher.dispatch(gesture)
-                    // Gestures and resolutions only; coordinates never reach the log.
-                    log("\(gesture) -> \(resolution)")
-                    if resolution.opensSearchMenu { searchMenu.requestOpen(settings()) }
+                    // A trigger with modifiers waits until they are up, so the shortcut of the action does not merge with them.
+                    self.runWhenTriggerModifiersReleased {
+                        let resolution = dispatcher.dispatch(gesture)
+                        // Gestures and resolutions only; coordinates never reach the log.
+                        log("\(gesture) -> \(resolution)")
+                        if resolution.opensSearchMenu { searchMenu.requestOpen(settings()) }
+                    }
+                case .replayTriggerKey:
+                    self.replayTriggerKey()
+                    dispatcher.cancelPendingConfirmation()
                 case .withoutGesture:
                     dispatcher.cancelPendingConfirmation()
                 }
@@ -156,6 +171,8 @@ public final class DaemonApp {
         let controller = GestureInputController(source: source, permission: permission)
         controller.onStatusChange = { [unowned self] status in
             log("status: \(status)")
+            // A pause must give the trigger key back to the apps (issue #282).
+            if status == .running { self.triggerKeys?.resume() } else { self.triggerKeys?.suspend() }
             if status == .running {
                 reporter.resolveInputAccess()
                 self.openKeyboard()
@@ -374,7 +391,67 @@ public final class DaemonApp {
                 switcher?.activate(bundleIdentifier: nil)
             }
         }
+        triggerKeys = nil
+        if session.supportsActiveApp {
+            let keys = X11TriggerKeySource(
+                log: log,
+                onInput: { [unowned self] in self.source?.sendKeyInput($0) },
+                onUnavailable: { [unowned self] in
+                    // A key that another program holds: the right-button drag runs until the setting changes.
+                    self.reporter?.report(.triggerUnavailable)
+                    self.useTrigger(.secondaryButtonDrag)
+                }
+            )
+            if keys.start() { triggerKeys = keys }
+        }
+        applyTrigger(wantedTrigger)
         updateKeyboardLayout()
+    }
+
+    /// Chooses the trigger the user set, or the right-button drag when X11 cannot provide it (issue #282).
+    private func applyTrigger(_ wanted: GestureTrigger) {
+        wantedTrigger = wanted
+        let effective = LinuxTriggerMapping.effective(
+            wanted, hasX11: triggerKeys != nil, hasXInput: triggerKeys?.isAvailable ?? false
+        )
+        if effective != wanted {
+            reporter?.report(.triggerUnavailable)
+        } else {
+            reporter?.resolve(.triggerUnavailable)
+        }
+        useTrigger(effective)
+    }
+
+    /// Hands a trigger to the reader, the trigger keys and the stroke bookkeeping.
+    private func useTrigger(_ trigger: GestureTrigger) {
+        appliedTrigger = trigger
+        source?.setTrigger(trigger)
+        triggerKeys?.configure(trigger)
+    }
+
+    /// Runs `action` now, or once the modifiers of the applied trigger are up (issue #282).
+    private func runWhenTriggerModifiersReleased(_ action: @escaping @MainActor () -> Void) {
+        guard let triggerKeys, !appliedTrigger.modifiers.isEmpty else {
+            action()
+            return
+        }
+        triggerKeys.waitForRelease(of: appliedTrigger.modifiers, then: action)
+    }
+
+    /// Plays the trigger key as a press through the virtual keyboard (issue #282). Only a key trigger replays.
+    private func replayTriggerKey() {
+        guard case .key(let key) = appliedTrigger.input, let keyboard else { return }
+        _ = keyboard.send(LinuxKeyStroke(key: key.code, modifiers: Self.strokeModifiers(appliedTrigger.modifiers)))
+    }
+
+    /// The left-hand modifier keys of a trigger's modifier set, for the virtual keyboard.
+    static func strokeModifiers(_ modifiers: PointerModifiers) -> [UInt16] {
+        var codes: [UInt16] = []
+        if modifiers.contains(.control) { codes.append(LinuxKeyCode.leftCtrl) }
+        if modifiers.contains(.shift) { codes.append(LinuxKeyCode.leftShift) }
+        if modifiers.contains(.option) { codes.append(LinuxKeyCode.leftAlt) }
+        if modifiers.contains(.command) { codes.append(LinuxKeyCode.leftMeta) }
+        return codes
     }
 
     /// X11: override > first layout of the X server > system default. Elsewhere: override > system default.
@@ -409,6 +486,7 @@ public final class DaemonApp {
     /// Applies the settings at launch and on every change of the file. Cheap and never per gesture.
     private func apply(_ settings: GestoSettings) {
         controller?.isEnabled = settings.gesturesEnabled
+        applyTrigger(settings.gestureTrigger)
         dispatcher?.apply(settings)
         applyOverlayAndTolerance(settings)
         guard let switcher else { return }

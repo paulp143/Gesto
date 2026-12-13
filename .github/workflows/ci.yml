@@ -89,7 +89,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Install GTK 4, xcb and GnuPG
-        run: apt-get update && apt-get install -y --no-install-recommends libgtk-4-dev libxcb1-dev libxext-dev libcairo2-dev pkg-config gnupg gpgv
+        run: apt-get update && apt-get install -y --no-install-recommends libgtk-4-dev libxcb1-dev libxcb-xinput-dev libxext-dev libcairo2-dev pkg-config gnupg gpgv
 
       - name: Build
         working-directory: GestoLinux

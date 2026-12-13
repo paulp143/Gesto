@@ -3,5 +3,6 @@
 #define CXCB_H
 #if defined(__linux__)
 #include <xcb/xcb.h>
+#include <xcb/xinput.h>
 #endif
 #endif

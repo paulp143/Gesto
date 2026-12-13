@@ -14,6 +14,15 @@ public final class LinuxGestureInputSource: GestureInputSource {
 
     /// The tolerance the reader uses or will use at its next start (issue #177).
     private(set) var recognizerConfiguration: RecognizerConfiguration
+    /// The trigger the reader uses or will use at its next start (issue #282).
+    private(set) var trigger: GestureTrigger = .secondaryButtonDrag
+    /// Trigger and key-event writes that went through, for tests.
+    private(set) var triggerWriteCount = 0
+    private(set) var keyInputWriteCount = 0
+    /// Key events the full control pipe refused. The key code is never logged.
+    private(set) var droppedKeyInputs = 0
+    /// `true` while the last trigger write did not go through; the next call sends it again.
+    private var triggerWriteIsPending = false
     private let grabsDevices: Bool
     private let log: @Sendable (String) -> Void
     private let reportsProgress: Bool
@@ -69,10 +78,35 @@ public final class LinuxGestureInputSource: GestureInputSource {
         guard configuration != recognizerConfiguration || controlWriteIsPending else { return }
         recognizerConfiguration = configuration
         guard let control = controlPipe else { return }
-        let bytes = ToleranceControlDecoder.encode(configuration.minimumSegmentLength)
+        let bytes = ReaderControlDecoder.encode(.tolerance(configuration.minimumSegmentLength))
         let written = bytes.withUnsafeBytes { Glibc.write(control.write, $0.baseAddress, $0.count) }
-        controlWriteIsPending = written != 8
-        if written == 8 { recognizerWriteCount += 1 }
+        controlWriteIsPending = written != bytes.count
+        if written == bytes.count { recognizerWriteCount += 1 }
+    }
+
+    /// Hands the trigger to the reader thread (issue #282). Nothing happens if it did not change. Never blocks: a
+    /// write that does not go through is sent again by the next call. Before the start the value is only stored.
+    public func setTrigger(_ trigger: GestureTrigger) {
+        guard trigger != self.trigger || triggerWriteIsPending else { return }
+        self.trigger = trigger
+        guard let control = controlPipe else { return }
+        let bytes = ReaderControlDecoder.encode(.trigger(ReaderTriggerSpec(trigger)))
+        let written = bytes.withUnsafeBytes { Glibc.write(control.write, $0.baseAddress, $0.count) }
+        triggerWriteIsPending = written != bytes.count
+        if written == bytes.count { triggerWriteCount += 1 }
+    }
+
+    /// Sends one key event of the trigger to the reader thread (issue #282). Never blocks: a full pipe drops the
+    /// event and counts it.
+    public func sendKeyInput(_ input: TriggerKeyInput) {
+        guard let control = controlPipe else { return }
+        let bytes = ReaderControlDecoder.encode(.keyInput(input))
+        let written = bytes.withUnsafeBytes { Glibc.write(control.write, $0.baseAddress, $0.count) }
+        if written == bytes.count {
+            keyInputWriteCount += 1
+        } else {
+            droppedKeyInputs += 1
+        }
     }
 
     public func start() throws(GestureInputError) {
@@ -112,6 +146,7 @@ public final class LinuxGestureInputSource: GestureInputSource {
             stopReadFD: pipeEnds.read,
             controlReadFD: controlEnds.read,
             recognizer: recognizerConfiguration,
+            trigger: trigger,
             grabsDevices: grabsDevices,
             log: log,
             onStrokeEnd: { end in Task { @MainActor in handler(end) } },

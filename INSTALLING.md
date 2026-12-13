@@ -106,6 +106,8 @@ cd gesto-X.Y.Z
 
 `install-user.sh` copies Gesto to `~/.local/opt/gesto`, adds **Gesto** and **Gesto Einstellungen** to the application menu and prints the next step. It refuses to run while Gesto is running (`pkill -x gesto` stops it), while the Debian package is installed, and when `libcurl4` is missing (`sudo apt install libcurl4`). It never uses `sudo`.
 
+The home-folder installation also needs `libxcb-xinput0` for the trigger keys (issue #282). If it is missing, `install-user.sh` says so and names the command: `sudo apt install libxcb-xinput0`.
+
 ### 3. Grant input permissions
 
 Same as section 3, with the path of the home folder install:

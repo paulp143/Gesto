@@ -63,4 +63,9 @@ struct ProblemReporterTests {
         let problem = LinuxProblem.inputAccessMissing(.setupNeeded)
         #expect(problem.body(executablePath: "/usr/bin/gesto").contains("sudo /usr/share/gesto/setup-permissions.sh"))
     }
+
+    @Test func triggerUnavailableNamesTheFallback() {
+        #expect(LinuxProblem.triggerUnavailable.title == "Der Auslöser funktioniert nicht")
+        #expect(LinuxProblem.triggerUnavailable.body(executablePath: "/x").contains("Rechtsklick ziehen"))
+    }
 }

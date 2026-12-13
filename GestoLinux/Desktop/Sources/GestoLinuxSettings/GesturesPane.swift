@@ -11,6 +11,8 @@ final class GesturesPane {
     var parentWindow: Widget?
 
     private let controller: SettingsController
+    /// Names the trigger in use above the gesture list (issue #282).
+    private let triggerHint: Widget
     private let list: Widget
     /// Shown instead of the rows when the search finds nothing (issue #177).
     private let noResults: Widget
@@ -27,7 +29,8 @@ final class GesturesPane {
         root = gesto_box_new(1, 8)
         gesto_widget_set_margins(root, 16)
         gesto_box_append(root, heading("Gesten"))
-        gesto_box_append(root, hint("Rechte Maustaste gedrückt halten und in die Richtungen ziehen, die die Pfeile zeigen."))
+        triggerHint = hint(LinuxTriggerPresentation.gesturesHint(controller.settings.gestureTrigger))
+        gesto_box_append(root, triggerHint)
         let search = gesto_search_entry_new(GesturesPaneModel.searchPlaceholder)!
         gesto_box_append(root, search)
         noResults = hint(GesturesPaneModel.noResultsText)
@@ -60,6 +63,7 @@ final class GesturesPane {
     /// else rebuilds the list on the next main loop pass (never inside the signal of a row that is about
     /// to disappear).
     private func settingsChanged(_ settings: GestoSettings) {
+        gesto_label_set_text(triggerHint, LinuxTriggerPresentation.gesturesHint(settings.gestureTrigger))
         let next = currentRows(settings)
         guard next != rows else { return }
         if Self.sameStructure(next, rows) {

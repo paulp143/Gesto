@@ -1,4 +1,5 @@
 #if os(Linux)
+import Foundation
 import Testing
 @testable import GestoLinuxSystem
 
@@ -43,6 +44,19 @@ struct X11ConnectionLossTests {
         let observer = Self.observer(activeApp: nil, recorder: recorder)
         observer.handleConnectionLoss()
         #expect(recorder.events == ["lost"])
+    }
+
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["DISPLAY"] == nil, "only meaningful without a display"))
+    func modifierProbeWithoutDisplayIsNil() {
+        #expect(X11ModifierProbe.connect() == nil)
+    }
+
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["DISPLAY"] == nil, "only meaningful without a display"))
+    @MainActor
+    func keySourceWithoutDisplayDoesNotStart() {
+        let source = X11TriggerKeySource(log: { _ in }, onInput: { _ in }, onUnavailable: {})
+        #expect(!source.start())
+        #expect(!source.isAvailable)
     }
 }
 #endif

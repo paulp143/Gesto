@@ -17,4 +17,10 @@ struct SetupScriptRuleTests {
         let rule = lines[(start + 1)..<end].joined(separator: "\n") + "\n"
         #expect(rule == LinuxAccessSetup.expectedRule)
     }
+
+    /// The daemon never reads a keyboard (issue #171): the trigger keys go through X11 instead (issue #282).
+    @Test func keyboardsStayClosed() {
+        #expect(LinuxAccessSetup.expectedRule.contains(#"ENV{ID_INPUT_KEYBOARD}!="1""#))
+        #expect(LinuxAccessSetup.expectedRule.contains(#"ENV{ID_INPUT_KEY}!="1""#))
+    }
 }

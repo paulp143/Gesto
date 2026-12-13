@@ -17,6 +17,8 @@ final class GeneralPane {
     private let autostart: AutostartFile?
     private let executablePath: String
     private let gesturesSwitch: Widget
+    /// The trigger choice and recorder (issue #282).
+    private let triggerSection: TriggerSection
     private let helpBarSwitch: Widget
     private let helpBarDuration: Widget
     private let autostartSwitch: Widget
@@ -53,6 +55,8 @@ final class GeneralPane {
         gesto_box_append(root, heading("Gesten"))
         gesturesSwitch = gesto_switch_new()
         gesto_box_append(root, settingsRow("Gesten aktiv", control: gesturesSwitch))
+        triggerSection = TriggerSection(controller: controller, surface: root, environment: environment)
+        gesto_box_append(root, triggerSection.root)
 
         gesto_box_append(root, heading("Hilfeleiste"))
         helpBarSwitch = gesto_switch_new()
