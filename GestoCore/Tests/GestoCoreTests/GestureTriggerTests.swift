@@ -163,6 +163,21 @@ struct GestureTriggerTests {
         #expect(!tracker.isStrokeActive)
     }
 
+    /// Issue #260: the up of a ⇧+left stroke was lost. A later plain left down must not leave the old stroke
+    /// running; it passes through and the stroke is gone.
+    @Test func plainLeftDownDiscardsAStaleModifierStroke() throws {
+        let trigger = GestureTrigger.shiftPrimaryButtonDrag
+        var tracker = StrokeTracker(trigger: trigger)
+        _ = tracker.handle(PointerEvent(.down, button: .primary, at: GesturePoint(x: 0, y: 0, timestamp: 0), modifiers: [.shift]))
+        _ = tracker.handle(PointerEvent(.dragged, button: .primary, at: GesturePoint(x: 300, y: 0, timestamp: 0.01), modifiers: [.shift]))
+        #expect(tracker.isStrokeActive)
+
+        let plainDown = PointerEvent(.down, button: .primary, at: GesturePoint(x: 310, y: 0, timestamp: 0.02))
+        #expect(tracker.handle(plainDown) == .passThrough)
+        #expect(!tracker.isStrokeActive)
+        #expect(tracker.handle(PointerEvent(.dragged, button: .primary, at: GesturePoint(x: 400, y: 0, timestamp: 0.03))) == .passThrough)
+    }
+
     @Test func lostUpStartsANewStrokeForModifierTriggers() throws {
         let fixture = try Fixtures.load("right")
         let expected = GestureRecognizer.recognize(fixture.points)

@@ -371,7 +371,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             onSearchMenuRequest: { gesture, point in searchController.requestOpen(for: gesture, at: point) },
             siteSource: gateSource,
             blockState: gestureBlockState(for: settingsModel.settings),
-            // Any right-button press (gesture, capture, app menu, context menu) closes the help bar.
+            // Any press of the gesture trigger (gesture, capture, app menu, context menu) closes the help bar (issue #260).
             onTriggerPress: { [weak self] in
                 // A new press starts a new gesture: the host of the previous page must not leak into it.
                 tracking?.triggerPressed()

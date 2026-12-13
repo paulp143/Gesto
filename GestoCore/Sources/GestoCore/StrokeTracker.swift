@@ -66,7 +66,16 @@ public struct StrokeTracker: Sendable {
     /// Like `handle(_:)`, and also returns the visible feedback for the same event. Costs O(1)
     /// and does not allocate.
     public mutating func handleWithFeedback(_ event: PointerEvent) -> StrokeOutcome {
-        guard trigger.matches(event) else { return StrokeOutcome(decision: .passThrough, feedback: .none) }
+        guard trigger.matches(event) else {
+            // A down of the trigger's button without its modifiers while a stroke is active means the up of that
+            // stroke was lost (issue #260). The stale stroke is discarded, so it cannot linger until the next press.
+            if event.phase == .down, event.button == trigger.button, downPoint != nil {
+                let wasVisible = hasLeftClickRadius
+                cancel()
+                return StrokeOutcome(decision: .passThrough, feedback: wasVisible ? .end(.discarded) : .none)
+            }
+            return StrokeOutcome(decision: .passThrough, feedback: .none)
+        }
         let point = event.point
         switch event.phase {
         case .down:
