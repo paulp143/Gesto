@@ -1,0 +1,16 @@
+{
+  "name": "key_f13_other_key_cancels",
+  "trigger": {
+    "key": 105,
+    "label": "F13"
+  },
+  "path": "right",
+  "events": [
+    "press",
+    "moves",
+    "otherKey"
+  ],
+  "expected": {
+    "none": true
+  }
+}

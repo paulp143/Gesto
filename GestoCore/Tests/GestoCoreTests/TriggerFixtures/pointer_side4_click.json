@@ -1,0 +1,14 @@
+{
+  "name": "pointer_side4_click",
+  "trigger": {
+    "button": 4
+  },
+  "path": "right",
+  "events": [
+    "press",
+    "releaseInPlace"
+  ],
+  "expected": {
+    "replay": true
+  }
+}

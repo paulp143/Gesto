@@ -1,0 +1,16 @@
+{
+  "name": "key_f13_click_cancels",
+  "trigger": {
+    "key": 105,
+    "label": "F13"
+  },
+  "path": "right",
+  "events": [
+    "press",
+    "moves",
+    "click"
+  ],
+  "expected": {
+    "none": true
+  }
+}

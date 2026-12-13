@@ -1,0 +1,17 @@
+{
+  "name": "modifiers_control_option_still",
+  "trigger": {
+    "modifiers": [
+      "control",
+      "option"
+    ]
+  },
+  "path": "right",
+  "events": [
+    "press",
+    "releaseInPlace"
+  ],
+  "expected": {
+    "replay": true
+  }
+}

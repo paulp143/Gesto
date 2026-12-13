@@ -1,0 +1,17 @@
+{
+  "name": "modifiers_shift_other_key_cancels",
+  "trigger": {
+    "modifiers": [
+      "shift"
+    ]
+  },
+  "path": "right",
+  "events": [
+    "press",
+    "moves",
+    "otherKey"
+  ],
+  "expected": {
+    "none": true
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "name": "key_f13_down_right_with_repeats",
+  "trigger": {
+    "key": 105,
+    "label": "F13"
+  },
+  "path": "down_right",
+  "events": [
+    "press",
+    "repeat",
+    "moves",
+    "repeat",
+    "release"
+  ],
+  "expected": {
+    "gesture": [
+      "down",
+      "right"
+    ]
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "name": "pointer_option_command_middle_wrong_modifiers",
+  "trigger": {
+    "button": 2,
+    "modifiers": [
+      "option",
+      "command"
+    ]
+  },
+  "path": "right",
+  "events": [
+    "pressWithout",
+    "moves",
+    "release"
+  ],
+  "expected": {
+    "none": true
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "name": "modifiers_control_option_partial_release",
+  "trigger": {
+    "modifiers": [
+      "control",
+      "option"
+    ]
+  },
+  "path": "right",
+  "events": [
+    "press",
+    "releasePartial",
+    "moves",
+    "release"
+  ],
+  "expected": {
+    "gesture": [
+      "right"
+    ]
+  }
+}

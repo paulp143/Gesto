@@ -1,0 +1,17 @@
+{
+  "name": "pointer_side3_down",
+  "trigger": {
+    "button": 3
+  },
+  "path": "right",
+  "events": [
+    "press",
+    "moves",
+    "release"
+  ],
+  "expected": {
+    "gesture": [
+      "right"
+    ]
+  }
+}
