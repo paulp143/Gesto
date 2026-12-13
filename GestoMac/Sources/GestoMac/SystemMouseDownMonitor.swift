@@ -69,7 +69,7 @@ final class SystemMouseDownMonitor: MouseDownMonitor {
 
     private let driver: MouseDownTapDriver
     /// Decides the mask of the tap: the right button is watched unless it is the trigger (issue #279).
-    private let trigger: GestureTrigger
+    private var trigger: GestureTrigger
     private var tap: AnyObject?
     private var handler: (@MainActor () -> Void)?
     private var retainedSelf: Unmanaged<SystemMouseDownMonitor>?
@@ -78,6 +78,19 @@ final class SystemMouseDownMonitor: MouseDownMonitor {
     init(trigger: GestureTrigger = .secondaryButtonDrag, driver: MouseDownTapDriver = .system) {
         self.trigger = trigger
         self.driver = driver
+    }
+
+    /// Changes the trigger the mask follows (issue #279). An installed tap is reinstalled with the new mask and the
+    /// same handler. During a callback the new mask applies at the next start.
+    func setTrigger(_ newTrigger: GestureTrigger) {
+        guard newTrigger != trigger else { return }
+        guard let current = handler, tap != nil, !isInCallback else {
+            trigger = newTrigger
+            return
+        }
+        removeTap()
+        trigger = newTrigger
+        _ = start(current)
     }
 
     /// `true` while a tap is installed (also during a deferred removal).

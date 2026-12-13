@@ -57,6 +57,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         dependencies: SettingsDependencies(
             status: statusModel,
             settings: settingsModel,
+            gestureTrigger: gestureTriggerModel,
             launchAtLogin: launchAtLogin,
             actionMap: actionMap,
             openAccessibilitySettings: { [weak self] in self?.openAccessibilitySettings() },
@@ -177,8 +178,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var helpBar = HelpBarController(
         surface: helpBarSurface,
         timer: TaskOneShotTimer(),
-        mouseDownMonitor: SystemMouseDownMonitor()
+        mouseDownMonitor: helpBarMouseDownMonitor
     )
+    /// Mouse-down watch of the help bar; follows the gesture trigger (issue #279).
+    private let helpBarMouseDownMonitor = SystemMouseDownMonitor()
+    /// The General tab's trigger section: preset picker and recorder (issue #281).
+    private lazy var gestureTriggerModel = GestureTriggerSettingsModel(settings: settingsModel)
     /// Starts or activates the app the user clicked in the menu.
     private let appLauncher = WorkspaceAppLauncher()
     /// Launcher for "App aktivieren" gestures (issue #80): a HUD hint instead of a beep when the app is missing.
@@ -519,6 +524,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Hands a changed gesture trigger to the event tap (issue #260). Called on settings changes only. If the tap
     /// cannot be started again, the input controller reports it through its usual status.
     private func applyGestureTrigger(_ settings: GestoSettings) {
+        helpBarMouseDownMonitor.setTrigger(settings.gestureTrigger)
         guard let eventTap, eventTap.trigger != settings.gestureTrigger else { return }
         if !eventTap.setTrigger(settings.gestureTrigger) {
             inputController?.refresh()

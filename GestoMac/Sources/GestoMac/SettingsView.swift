@@ -7,6 +7,8 @@ import SwiftUI
 struct SettingsDependencies {
     let status: GestureStatusModel
     let settings: SettingsModel
+    /// The trigger section of the General tab: preset picker and recorder (issue #281).
+    let gestureTrigger: GestureTriggerSettingsModel
     let launchAtLogin: LaunchAtLoginModel
     /// Default global bindings; the user's changes come from the settings.
     let actionMap: ActionMap
@@ -194,6 +196,7 @@ struct SettingsPaneHost: View, Equatable {
                 launchAtLogin: dependencies.launchAtLogin,
                 updateCheck: dependencies.updateCheck,
                 statistics: dependencies.statistics,
+                gestureTrigger: dependencies.gestureTrigger,
                 startTutorial: dependencies.startTutorial
             )
         case .appearance:
