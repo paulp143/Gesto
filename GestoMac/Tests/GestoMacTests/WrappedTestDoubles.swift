@@ -49,6 +49,9 @@ final class FakeWrappedNotificationCenter: WrappedNotificationCenter {
     var grantOnRequest: Bool
     var failsToPost: Bool
     private(set) var requestCount = 0
+    private(set) var authorizationCalls = 0
+    /// Optional pause inside `authorization()`, so a test can start a second refresh while the first one waits.
+    var gate: (@MainActor () async -> Void)?
     private(set) var posts: [(identifier: String, title: String, body: String)] = []
 
     init(status: NotificationAuthorization, grantOnRequest: Bool = true, failsToPost: Bool = false) {
@@ -58,7 +61,11 @@ final class FakeWrappedNotificationCenter: WrappedNotificationCenter {
     }
 
     func authorization() async -> NotificationAuthorization {
-        status
+        authorizationCalls += 1
+        if let gate {
+            await gate()
+        }
+        return status
     }
 
     func requestAuthorization() async -> Bool {
@@ -81,4 +88,10 @@ final class NoopUsageFlushTimer: UsageFlushTimer {
     func schedule(after delay: Duration, _ action: @escaping @MainActor () -> Void) {}
 
     func cancel() {}
+}
+
+/// Holds the continuation a test resumes later.
+@MainActor
+final class ContinuationBox {
+    var continuation: CheckedContinuation<Void, Never>?
 }

@@ -164,6 +164,19 @@ struct WrappedReportBuilderTests {
         #expect(profile.weekendCount == 0)
     }
 
+    @Test("counts saturate at Int.max instead of trapping")
+    func saturatingCounts() throws {
+        let day = Self.day(2027, 3, 10)
+        let usage = UsageYear(year: 2027, counts: [
+            UsageKey(day: day, gesture: Gesture(.left), action: .builtIn(.back), bundleIdentifier: "com.apple.Safari", site: nil): Int.max,
+            UsageKey(day: day, gesture: Gesture(.left), action: .builtIn(.back), bundleIdentifier: "com.apple.finder", site: nil): 1,
+        ])
+        let report = try Self.build(usage)
+        #expect(report.totalGestures == Int.max)
+        #expect(report.countedDays >= 1)
+        #expect(report.topGestures.first?.share.isFinite == true)
+    }
+
     @Test("no counted gesture in the period gives no report")
     func emptyPeriod() throws {
         let period = try #require(WrappedPeriod(year: 2027))

@@ -73,6 +73,19 @@ struct WrappedImageRendererTests {
         #expect(FileManager.default.fileExists(atPath: target.path))
     }
 
+    @Test("a write that fails reports failure and creates no file")
+    func writeFailure() {
+        let missing = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString)
+            .appendingPathComponent("never-created")
+        let exporter = SavePanelWrappedExporter(
+            chooseURL: { _ in missing.appendingPathComponent("card.png") },
+            pngData: { _ in Data([0x89, 0x50, 0x4E, 0x47]) }
+        )
+        #expect(!exporter.export(Self.model()))
+        #expect(!FileManager.default.fileExists(atPath: missing.path))
+    }
+
     @Test("a cancelled save panel writes nothing and reports failure")
     func cancelledWritesNothing() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

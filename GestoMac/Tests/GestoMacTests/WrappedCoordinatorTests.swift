@@ -168,6 +168,54 @@ struct WrappedCoordinatorTests {
         #expect(try harness.storedState()?.notifiedYear == 2027)
     }
 
+    @Test("a permission that is denied is requested once and nothing is posted")
+    func deniedPermissionRequestedOnce() async throws {
+        let harness = try Harness.make(
+            usage: Self.usage2027(), now: Self.day(2027, 12, 1), status: .notDetermined, grantOnRequest: false
+        )
+        defer { harness.cleanUp() }
+        await harness.coordinator.refresh()
+        await harness.coordinator.refresh()
+        #expect(harness.notifications.requestCount == 1)
+        #expect(harness.notifications.posts.isEmpty)
+        #expect(try harness.storedState()?.permissionRequestedYear == 2027)
+    }
+
+    @Test("refreshes requested while one runs wait for it, and the policy runs once more, not once per call")
+    func coalescedRefreshes() async throws {
+        let harness = try Harness.make(usage: Self.usage2027(), now: Self.day(2027, 12, 1), status: .authorized)
+        defer { harness.cleanUp() }
+        let box = ContinuationBox()
+        harness.notifications.gate = { await withCheckedContinuation { box.continuation = $0 } }
+        async let first: Void = harness.coordinator.refresh()
+        while box.continuation == nil {
+            await Task.yield()
+        }
+        async let second: Void = harness.coordinator.refresh()
+        async let third: Void = harness.coordinator.refresh()
+        for _ in 0..<10 {
+            await Task.yield()
+        }
+        harness.notifications.gate = nil
+        box.continuation?.resume()
+        _ = await (first, second, third)
+        #expect(harness.notifications.authorizationCalls == 2)
+        #expect(harness.notifications.posts.count == 1)
+    }
+
+    @Test("a store that cannot be read shows no menu entry, posts nothing, and opens no window")
+    func unreadableStore() async throws {
+        let harness = try Harness.make(usage: nil, now: Self.day(2027, 12, 1), status: .authorized)
+        defer { harness.cleanUp() }
+        try Data("not a usage file".utf8).write(to: harness.directory.appendingPathComponent("usage-2027.json"))
+        await harness.coordinator.refresh()
+        #expect(harness.coordinator.menu.availableYear == nil)
+        #expect(harness.notifications.posts.isEmpty)
+        await harness.coordinator.openWrapped(year: 2027)
+        #expect(harness.windows.made.isEmpty)
+        #expect(harness.errors.messages == [WrappedCoordinator.failureText])
+    }
+
     @Test("a failed post does not mark the year, so the next refresh tries again")
     func failedPostNotMarked() async throws {
         let harness = try Harness.make(

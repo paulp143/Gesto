@@ -18,6 +18,20 @@ private final class FakeExporter: WrappedExporting {
     }
 }
 
+/// Returns the given results in order, one per export call.
+@MainActor
+private final class SequenceExporter: WrappedExporting {
+    private var results: [Bool]
+
+    init(results: [Bool]) {
+        self.results = results
+    }
+
+    func export(_ model: WrappedModel) -> Bool {
+        results.isEmpty ? false : results.removeFirst()
+    }
+}
+
 @Suite("WrappedModel")
 @MainActor
 struct WrappedModelTests {
@@ -105,6 +119,23 @@ struct WrappedModelTests {
         model.export()
         #expect(exporter.calls == 1)
         #expect(model.exportState == .failed)
+    }
+
+    @Test("after a failed export, a second export can succeed")
+    func exportRetry() {
+        let model = WrappedModel(
+            report: Self.report(),
+            appName: { _ in nil },
+            userShortcutTitles: [:],
+            exporter: SequenceExporter(results: [false, true])
+        )
+        while model.card != .summary {
+            model.next()
+        }
+        model.export()
+        #expect(model.exportState == .failed)
+        model.export()
+        #expect(model.exportState == .saved)
     }
 
     @Test("app names are resolved once, unknown bundles fall back to the identifier")
