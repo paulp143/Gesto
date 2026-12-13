@@ -18,6 +18,7 @@ struct SpecialKeyCodeTests {
         .pageDown: kVK_PageDown,
         .home: kVK_Home,
         .end: kVK_End,
+        .backspace: kVK_Delete,
     ]
 
     @Test(arguments: SpecialKey.allCases)
@@ -32,8 +33,8 @@ struct SpecialKeyCodeTests {
     }
 
     @Test func otherCodesAreNotSpecial() {
-        // Return, Delete, keypad Enter, keypad 1 and F1.
-        let codes: [UInt16] = [0, 36, 51, 76, 83, 122]
+        // Return, forward delete, keypad Enter, keypad 1 and F1.
+        let codes: [UInt16] = [0, 36, 117, 76, 83, 122]
         for code in codes {
             #expect(SpecialKeyCode.specialKey(forKeyCode: code) == nil, "code \(code) should not be special")
         }
@@ -51,6 +52,7 @@ struct SpecialKeyCodeTests {
         #expect(SpecialKeyCode.glyph(for: .pageDown) == "⇟")
         #expect(SpecialKeyCode.glyph(for: .home) == "↖")
         #expect(SpecialKeyCode.glyph(for: .end) == "↘")
+        #expect(SpecialKeyCode.glyph(for: .backspace) == "⌫")
     }
 
     @Test func implicitFlagsPerGroup() {
@@ -60,7 +62,7 @@ struct SpecialKeyCodeTests {
         for key in [SpecialKey.pageUp, .pageDown, .home, .end] {
             #expect(SpecialKeyCode.implicitFlags(for: key) == [.maskSecondaryFn])
         }
-        for key in [SpecialKey.tab, .space, .escape] {
+        for key in [SpecialKey.tab, .space, .escape, .backspace] {
             #expect(SpecialKeyCode.implicitFlags(for: key) == [])
         }
     }
