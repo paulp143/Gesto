@@ -298,7 +298,7 @@ struct AppsSettingsPane: View {
                 }
             }
             if model.recordingTarget == .newBinding {
-                Text(GlobalBindingsSettingsModel.recordingHint)
+                Text(GlobalBindingsSettingsModel.recordingHint(for: settings.gestureTrigger))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } else if let hint = model.hint, hint.target == .newBinding {

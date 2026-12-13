@@ -1,0 +1,32 @@
+import GestoCore
+import Testing
+
+/// Hints of the apps and blocked tabs name the trigger the user chose (issue #279).
+@MainActor
+@Suite("Trigger hint texts")
+struct TriggerHintTextTests {
+    @Test func recordingHintNamesTheTrigger() throws {
+        let key = GestureTrigger(key: try #require(TriggerKey(code: 105, label: "F13")))
+        #expect(GlobalBindingsSettingsModel.recordingHint(for: key)
+            == "Zeichne jetzt die Geste: F13 halten, die Maus bewegen, loslassen. Escape bricht ab.")
+        #expect(GlobalBindingsSettingsModel.recordingHint(for: .secondaryButtonDrag).hasPrefix(
+            "Zeichne jetzt die Geste: Rechte Maustaste halten, ziehen, loslassen."))
+    }
+
+    @Test func noGestureHintNamesTheTrigger() throws {
+        let side = try #require(GestureTrigger(button: .other(3)))
+        #expect(GlobalBindingsSettingsModel.noGestureHint(for: side) == "Keine Geste erkannt. Maustaste 4 halten, ziehen, loslassen.")
+    }
+
+    @Test func quitCaptionNoLongerNamesRightClickOnly() {
+        #expect(GlobalBindingsSettingsModel.quitConfirmationCaption.contains("ein Klick ohne Strich"))
+        #expect(!GlobalBindingsSettingsModel.quitConfirmationCaption.contains("ein Rechtsklick"))
+    }
+
+    @Test func blockedTextsUseTheGenericTrigger() {
+        #expect(!BlockedSettingsModel.intro.contains("Rechtsklick"))
+        #expect(BlockedSettingsModel.intro.contains("Der Auslöser geht dort direkt an die App"))
+        #expect(!BlockedSettingsModel.appsFooter.contains("Rechts-Ziehen"))
+        #expect(BlockedSettingsModel.appsFooter.contains("erreicht der Auslöser immer die App selbst"))
+    }
+}

@@ -139,7 +139,7 @@ struct GlobalBindingsSettingsModelTests {
         f.source.deliver(.click)
         await settle()
         #expect(f.model.hint?.isError == true)
-        #expect(f.model.hint?.text == GlobalBindingsSettingsModel.noGestureHint)
+        #expect(f.model.hint?.text == GlobalBindingsSettingsModel.noGestureHint(for: .secondaryButtonDrag))
     }
 
     @Test func overflowReportsTooManyDirections() async {

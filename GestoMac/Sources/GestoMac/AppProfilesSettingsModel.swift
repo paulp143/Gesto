@@ -754,7 +754,7 @@ final class AppProfilesSettingsModel: BindingListModel {
                 hint = nil
             }
         case .conflict, .noGesture, .tooManyDirections, .interrupted:
-            hint = GlobalBindingsSettingsModel.refusalHint(assignment, target: .newBinding)
+            hint = GlobalBindingsSettingsModel.refusalHint(assignment, target: .newBinding, trigger: settings.gestureTrigger)
         }
     }
 
@@ -793,7 +793,7 @@ final class AppProfilesSettingsModel: BindingListModel {
                 hint = GlobalBindingsSettingsModel.Hint(target: .row(source), text: GlobalBindingsSettingsModel.interruptedHint, isError: true)
             }
         case .conflict, .noGesture, .tooManyDirections, .interrupted:
-            hint = GlobalBindingsSettingsModel.refusalHint(assignment, target: .row(source))
+            hint = GlobalBindingsSettingsModel.refusalHint(assignment, target: .row(source), trigger: settings.gestureTrigger)
         }
     }
 }

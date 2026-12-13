@@ -44,7 +44,7 @@ struct GlobalBindingsSection: View {
                         .font(.callout)
                         .foregroundStyle(.secondary)
                     if model.isRecording, model.hint == nil {
-                        Text(GlobalBindingsSettingsModel.recordingHint)
+                        Text(GlobalBindingsSettingsModel.recordingHint(for: settings.gestureTrigger))
                             .font(.callout)
                             .foregroundStyle(.secondary)
                     }
@@ -128,7 +128,7 @@ private struct QuitConfirmationRowView: View {
                 }
             }
             if model.isRecordingQuitConfirmation {
-                Text(GlobalBindingsSettingsModel.recordingHint)
+                Text(model.recordingPrompt)
                     .font(.callout)
                     .foregroundStyle(.secondary)
             } else if let hint = model.quitConfirmationHint {

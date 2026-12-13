@@ -31,12 +31,12 @@ final class BlockedSettingsModel {
         let isBlocked: Bool
     }
 
-    static let intro = "In gesperrten Apps und auf gesperrten Websites erkennt Gesto keine Gesten. Der Auslöser (standardmäßig Rechtsklick ziehen) geht dort direkt an die App oder die Seite."
+    static let intro = "In gesperrten Apps und auf gesperrten Websites erkennt Gesto keine Gesten. Der Auslöser geht dort direkt an die App oder die Seite."
     static let appsHeader = "Apps"
     static let emptyAppsText = "Keine gesperrten Apps."
     static let addAppTitle = "App hinzufügen …"
     static let pickerMessage = "App auswählen, in der Gesten aus sein sollen"
-    static let appsFooter = "In diesen Apps erreicht das Rechts-Ziehen immer die App selbst. Die Hilfeleiste erscheint dort nicht. Ausgeschaltete Einträge bleiben in der Liste, sperren aber nichts."
+    static let appsFooter = "In diesen Apps erreicht der Auslöser immer die App selbst. Die Hilfeleiste erscheint dort nicht. Ausgeschaltete Einträge bleiben in der Liste, sperren aber nichts."
     static let ownAppMessage = "Gesto selbst kann nicht gesperrt werden."
     static let sitesHeader = "Websites"
     static let emptySitesText = "Keine gesperrten Websites."
