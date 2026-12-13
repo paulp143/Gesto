@@ -43,4 +43,9 @@ struct LinuxTriggerPresentationTests {
         #expect(LinuxTriggerPresentation.waylandHint == "Unter Wayland gelten nur Maustasten ohne Zusatztasten.")
         #expect(LinuxTriggerPresentation.customChoiceTitle == "Eigener Auslöser …")
     }
+
+    @Test func gesturesHintNamesTheTrigger() {
+        #expect(LinuxTriggerPresentation.gesturesHint(.secondaryButtonDrag)
+            == "Halte den Auslöser („Rechtsklick ziehen“) und ziehe in die Richtungen, die die Pfeile zeigen.")
+    }
 }

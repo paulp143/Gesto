@@ -35,6 +35,11 @@ public enum LinuxTriggerPresentation {
         }
     }
 
+    /// Hint above the gesture list: how to draw the gestures with the trigger in use.
+    public static func gesturesHint(_ trigger: GestureTrigger) -> String {
+        "Halte den Auslöser („\(displayName(trigger))“) und ziehe in die Richtungen, die die Pfeile zeigen."
+    }
+
     /// Shown when the user performed the trigger without a stroke.
     public static func noStrokeHint(_ trigger: GestureTrigger) -> String {
         (trigger.isKeyTrigger ? "Nicht bewegt. " : "Nur geklickt. ") + howTo(trigger)
