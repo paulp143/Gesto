@@ -12,7 +12,7 @@ private final class FakeMenuTapDriver {
 
     var driver: MenuTapDriver {
         MenuTapDriver(
-            install: { _ in
+            install: { _, _ in
                 self.installs += 1
                 return self.failsToInstall ? nil : NSObject()
             },

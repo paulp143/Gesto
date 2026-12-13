@@ -190,7 +190,7 @@ final class MacGestureEventTap: GestureInputSource {
             tap: .cgSessionEventTap,
             place: .headInsertEventTap,
             options: .defaultTap,
-            eventsOfInterest: Self.eventMask(for: tracker.trigger),
+            eventsOfInterest: CGEventBridge.gestureEventMask(for: tracker.trigger),
             callback: gestureEventTapCallback,
             userInfo: retained.toOpaque()
         ) else {
@@ -460,7 +460,7 @@ final class MacGestureEventTap: GestureInputSource {
             return true
         }
         // `retainedSelf` keeps `self` alive from `start()` to `stop()`, which removes this tap first.
-        menuTap = driver.install(Unmanaged.passUnretained(self).toOpaque())
+        menuTap = driver.install(CGEventBridge.menuEventMask(for: tracker.trigger), Unmanaged.passUnretained(self).toOpaque())
         return menuTap != nil
     }
 
@@ -540,25 +540,6 @@ final class MacGestureEventTap: GestureInputSource {
         Task { [weak self] in self?.removeMenuTapIfIdle() }
         Self.logger.warning("Menu event tap was disabled (\(timedOut ? "timeout" : "user input", privacy: .public)) and removed")
     }
-
-    /// Event types the tap listens to for `trigger`. Everything else never reaches Gesto.
-    private static func eventMask(for trigger: GestureTrigger) -> CGEventMask {
-        switch trigger.button {
-        case .secondary?, nil:
-            // Key and modifier triggers listen to the right button until Task 9 adds their masks.
-            (CGEventMask(1) << CGEventType.rightMouseDown.rawValue)
-                | (CGEventMask(1) << CGEventType.rightMouseDragged.rawValue)
-                | (CGEventMask(1) << CGEventType.rightMouseUp.rawValue)
-        case .middle?, .other(_)?:
-            (CGEventMask(1) << CGEventType.otherMouseDown.rawValue)
-                | (CGEventMask(1) << CGEventType.otherMouseDragged.rawValue)
-                | (CGEventMask(1) << CGEventType.otherMouseUp.rawValue)
-        case .primary?:
-            (CGEventMask(1) << CGEventType.leftMouseDown.rawValue)
-                | (CGEventMask(1) << CGEventType.leftMouseDragged.rawValue)
-                | (CGEventMask(1) << CGEventType.leftMouseUp.rawValue)
-        }
-    }
 }
 
 /// C callback of the event tap. Runs on the main thread because the run-loop source is only
@@ -601,7 +582,7 @@ private func gestureEventTapCallback(
     case .suppress, .deliver:
         return nil
     case .replayClick(let point):
-        CGEventBridge.postReplayClick(at: point, trigger: trigger)
+        CGEventBridge.postReplay(for: trigger, at: point)
         return nil
     }
 }
@@ -645,18 +626,18 @@ private func menuEventTapCallback(
 /// Creates and removes the auxiliary menu tap. A seam so the tap lifecycle can be tested without
 /// a real event tap. The token returned by `install` is opaque to the caller.
 struct MenuTapDriver {
-    /// Creates and enables the tap; `userInfo` goes to its callback. `nil` if it could not be created.
-    let install: @MainActor (_ userInfo: UnsafeMutableRawPointer) -> AnyObject?
+    /// Creates and enables the tap for `mask`; `userInfo` goes to its callback. `nil` if it could not be created.
+    let install: @MainActor (_ mask: CGEventMask, _ userInfo: UnsafeMutableRawPointer) -> AnyObject?
     let remove: @MainActor (AnyObject) -> Void
 
-    /// The real tap: a session event tap for the menu event mask on the main run loop.
+    /// The real tap: a session event tap for the given mask on the main run loop.
     static let system = MenuTapDriver(
-        install: { userInfo in
+        install: { mask, userInfo in
             guard let port = CGEvent.tapCreate(
                 tap: .cgSessionEventTap,
                 place: .headInsertEventTap,
                 options: .defaultTap,
-                eventsOfInterest: CGEventBridge.menuEventMask,
+                eventsOfInterest: mask,
                 callback: menuEventTapCallback,
                 userInfo: userInfo
             ) else { return nil }

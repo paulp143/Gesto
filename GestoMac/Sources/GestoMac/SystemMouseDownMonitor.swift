@@ -1,21 +1,22 @@
 import CoreGraphics
 import Foundation
+import GestoCore
 import os
 
 /// Creates and removes the help bar tap. A seam so the lifecycle is testable without a real tap.
 /// The token returned by `install` is opaque to the caller.
 struct MouseDownTapDriver {
-    let install: @MainActor (_ userInfo: UnsafeMutableRawPointer) -> AnyObject?
+    let install: @MainActor (_ mask: CGEventMask, _ userInfo: UnsafeMutableRawPointer) -> AnyObject?
     let remove: @MainActor (AnyObject) -> Void
     /// Session tap, head insert, `.defaultTap` (Accessibility suffices; `.listenOnly` would need
-    /// Input Monitoring), mask `CGEventBridge.helpBarDismissEventMask`, main run loop, common modes.
+    /// Input Monitoring), mask from `CGEventBridge.helpBarDismissEventMask(for:)`, main run loop, common modes.
     static let system = MouseDownTapDriver(
-        install: { userInfo in
+        install: { mask, userInfo in
             guard let port = CGEvent.tapCreate(
                 tap: .cgSessionEventTap,
                 place: .headInsertEventTap,
                 options: .defaultTap,
-                eventsOfInterest: CGEventBridge.helpBarDismissEventMask,
+                eventsOfInterest: mask,
                 callback: mouseDownMonitorCallback,
                 userInfo: userInfo
             ) else { return nil }
@@ -67,12 +68,15 @@ final class SystemMouseDownMonitor: MouseDownMonitor {
     private static let logger = Logger(subsystem: "com.gesto.app", category: "helpBar")
 
     private let driver: MouseDownTapDriver
+    /// Decides the mask of the tap: the right button is watched unless it is the trigger (issue #279).
+    private let trigger: GestureTrigger
     private var tap: AnyObject?
     private var handler: (@MainActor () -> Void)?
     private var retainedSelf: Unmanaged<SystemMouseDownMonitor>?
     private var isInCallback = false
 
-    init(driver: MouseDownTapDriver = .system) {
+    init(trigger: GestureTrigger = .secondaryButtonDrag, driver: MouseDownTapDriver = .system) {
+        self.trigger = trigger
         self.driver = driver
     }
 
@@ -83,7 +87,7 @@ final class SystemMouseDownMonitor: MouseDownMonitor {
         handler = onMouseDown
         if tap != nil { return true }
         let retained = Unmanaged.passRetained(self)
-        guard let newTap = driver.install(retained.toOpaque()) else {
+        guard let newTap = driver.install(CGEventBridge.helpBarDismissEventMask(for: trigger), retained.toOpaque()) else {
             retained.release()
             handler = nil
             Self.logger.error("Help bar event tap could not be created")

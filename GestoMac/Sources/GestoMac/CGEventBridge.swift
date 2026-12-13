@@ -114,50 +114,119 @@ enum CGEventBridge {
     }
 
     /// Event types of the auxiliary tap that runs only while the menu is engaged: left and other
-    /// mouse buttons (down, dragged, up), pointer moves (for the hover highlight) and keys. No
-    /// right-button events: the main tap has those.
-    static let menuEventMask: CGEventMask = {
-        let types: [CGEventType] = [
+    /// mouse buttons (down, dragged, up), pointer moves (for the hover highlight) and keys. The right
+    /// button is added unless the trigger is the right button, because the main tap reports those only
+    /// for the right-button trigger (issue #279).
+    static func menuEventMask(for trigger: GestureTrigger) -> CGEventMask {
+        var types: [CGEventType] = [
             .leftMouseDown, .leftMouseDragged, .leftMouseUp,
             .otherMouseDown, .otherMouseDragged, .otherMouseUp,
             .mouseMoved,
             .keyDown, .keyUp,
         ]
-        return types.reduce(CGEventMask(0)) { $0 | (CGEventMask(1) << $1.rawValue) }
-    }()
+        if trigger.button != .secondary {
+            types += [.rightMouseDown, .rightMouseDragged, .rightMouseUp]
+        }
+        return mask(types)
+    }
 
-    /// Event types of the help bar tap (issue #28): left and other button downs only. No moves, no
-    /// keys, no right button (the main tap reports trigger presses through `onTriggerPress`).
-    static let helpBarDismissEventMask: CGEventMask = {
-        let types: [CGEventType] = [.leftMouseDown, .otherMouseDown]
-        return types.reduce(CGEventMask(0)) { $0 | (CGEventMask(1) << $1.rawValue) }
-    }()
+    /// Event types of the help bar tap (issue #28): left and other button downs. The right button is added
+    /// unless it is the trigger (issue #279). No moves, no keys.
+    static func helpBarDismissEventMask(for trigger: GestureTrigger) -> CGEventMask {
+        var types: [CGEventType] = [.leftMouseDown, .otherMouseDown]
+        if trigger.button != .secondary {
+            types.append(.rightMouseDown)
+        }
+        return mask(types)
+    }
+
+    /// Event types of the main tap for `trigger` (issues #260, #279): the trigger button's down, drag and up,
+    /// or keys and modifier changes for key and modifier triggers. Everything else never reaches Gesto.
+    static func gestureEventMask(for trigger: GestureTrigger) -> CGEventMask {
+        switch trigger.input {
+        case .button(.primary):
+            mask([.leftMouseDown, .leftMouseDragged, .leftMouseUp])
+        case .button(.secondary):
+            mask([.rightMouseDown, .rightMouseDragged, .rightMouseUp])
+        case .button(.middle), .button(.other(_)):
+            mask([.otherMouseDown, .otherMouseDragged, .otherMouseUp])
+        case .key:
+            mask([.keyDown, .keyUp])
+        case .modifiers:
+            mask([.flagsChanged])
+        }
+    }
+
+    /// Extra event types of the stroke tap of a key or modifier trigger (issue #281): pointer moves and button
+    /// downs while the trigger is held, plus key downs for modifier triggers (they interrupt the stroke).
+    /// Zero for button triggers.
+    static func strokeEventMask(for trigger: GestureTrigger) -> CGEventMask {
+        guard trigger.isKeyTrigger else { return 0 }
+        var types: [CGEventType] = [.mouseMoved, .leftMouseDown, .rightMouseDown, .otherMouseDown]
+        if case .modifiers = trigger.input {
+            types.append(.keyDown)
+        }
+        return mask(types)
+    }
+
+    /// Maps a key or modifier event to the input of the trigger (issue #281). `keyCode` is clamped to the
+    /// 16-bit range, so an out-of-range code never matches a trigger. `nil` for every other event type.
+    static func triggerKeyInput(type: CGEventType, keyCode: Int64, flags: CGEventFlags, isRepeat: Bool) -> TriggerKeyInput? {
+        let code = UInt16(clamping: keyCode)
+        switch type {
+        case .keyDown:
+            return .keyDown(code: code, modifiers: pointerModifiers(from: flags), isRepeat: isRepeat)
+        case .keyUp:
+            return .keyUp(code: code)
+        case .flagsChanged:
+            return .modifiersChanged(pointerModifiers(from: flags))
+        default:
+            return nil
+        }
+    }
+
+    private static func mask(_ types: [CGEventType]) -> CGEventMask {
+        types.reduce(CGEventMask(0)) { $0 | (CGEventMask(1) << $1.rawValue) }
+    }
 
     /// `true` if Gesto posted this event itself.
     static func isSynthetic(_ event: CGEvent) -> Bool {
         event.getIntegerValueField(.eventSourceUserData) == syntheticEventMarker
     }
 
-    /// Posts a marked down followed by up of the trigger's button at `point`, so the app under the cursor
-    /// receives the click that was swallowed while waiting for a gesture. A modifier trigger replays
-    /// its modifiers too (issue #260).
-    static func postReplayClick(at point: GesturePoint, trigger: GestureTrigger) {
+    /// Replays the press that was swallowed while waiting for a gesture (issues #260, #280, #281): a marked
+    /// click of the trigger's button at `point` (the original down location) with its button number, or the
+    /// trigger key. Modifier triggers replay nothing, because their modifier events were never swallowed.
+    /// The trigger's modifiers are part of the replayed event.
+    static func postReplay(for trigger: GestureTrigger, at point: GesturePoint) {
         let position = CGPoint(x: point.x, y: point.y)
-        let flags = eventFlags(for: trigger.requiredModifiers ?? [])
-        let kind: (down: CGEventType, up: CGEventType, button: CGMouseButton)
-        switch trigger.button {
-        case .secondary?:
-            kind = (.rightMouseDown, .rightMouseUp, .right)
-        case .middle?:
-            kind = (.otherMouseDown, .otherMouseUp, .center)
-        case .primary?:
-            kind = (.leftMouseDown, .leftMouseUp, .left)
-        case .other(_)?, nil:
-            // Side buttons (Task 8) and key or modifier triggers (Task 9) replay later; until then nothing is posted.
+        let flags = eventFlags(for: trigger.modifiers)
+        switch trigger.input {
+        case .button(.primary):
+            postClick(.leftMouseDown, .leftMouseUp, button: .left, buttonNumber: nil, at: position, flags: flags)
+        case .button(.secondary):
+            postClick(.rightMouseDown, .rightMouseUp, button: .right, buttonNumber: nil, at: position, flags: flags)
+        case .button(.middle):
+            postClick(.otherMouseDown, .otherMouseUp, button: .center, buttonNumber: nil, at: position, flags: flags)
+        case .button(.other(let number)):
+            postClick(.otherMouseDown, .otherMouseUp, button: .center, buttonNumber: Int64(number), at: position, flags: flags)
+        case .key(let key):
+            postKeystroke(keyCode: CGKeyCode(key.code), flags: flags)
+        case .modifiers:
             return
         }
-        postSynthetic(kind.down, button: kind.button, at: position, flags: flags)
-        postSynthetic(kind.up, button: kind.button, at: position, flags: flags)
+    }
+
+    private static func postClick(
+        _ down: CGEventType,
+        _ up: CGEventType,
+        button: CGMouseButton,
+        buttonNumber: Int64?,
+        at position: CGPoint,
+        flags: CGEventFlags
+    ) {
+        postSynthetic(down, button: button, buttonNumber: buttonNumber, at: position, flags: flags)
+        postSynthetic(up, button: button, buttonNumber: buttonNumber, at: position, flags: flags)
     }
 
     /// Posts a marked key-down and key-up for `keyCode` carrying exactly `flags`. Creates both
@@ -197,7 +266,13 @@ enum CGEventBridge {
         up.post(tap: .cghidEventTap)
     }
 
-    private static func postSynthetic(_ type: CGEventType, button: CGMouseButton, at position: CGPoint, flags: CGEventFlags) {
+    private static func postSynthetic(
+        _ type: CGEventType,
+        button: CGMouseButton,
+        buttonNumber: Int64?,
+        at position: CGPoint,
+        flags: CGEventFlags
+    ) {
         guard let event = CGEvent(
             mouseEventSource: nil,
             mouseType: type,
@@ -207,7 +282,9 @@ enum CGEventBridge {
             logger.error("Could not create synthetic mouse event")
             return
         }
-        if button == .center {
+        if let buttonNumber {
+            event.setIntegerValueField(.mouseEventButtonNumber, value: buttonNumber)
+        } else if button == .center {
             event.setIntegerValueField(.mouseEventButtonNumber, value: 2)
         }
         event.flags = flags

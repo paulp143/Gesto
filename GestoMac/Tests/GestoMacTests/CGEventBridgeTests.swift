@@ -61,7 +61,7 @@ struct CGEventBridgeTests {
 
     @Test func menuMaskCoversLeftOtherMoveAndKeyEventsButNoRightButton() {
         func isSet(_ type: CGEventType) -> Bool {
-            CGEventBridge.menuEventMask & (CGEventMask(1) << type.rawValue) != 0
+            CGEventBridge.menuEventMask(for: .secondaryButtonDrag) & (CGEventMask(1) << type.rawValue) != 0
         }
         let wanted: [CGEventType] = [
             .leftMouseDown, .leftMouseDragged, .leftMouseUp,
@@ -75,7 +75,7 @@ struct CGEventBridgeTests {
 
     @Test func helpBarMaskHasOnlyLeftAndOtherDown() {
         func isSet(_ type: CGEventType) -> Bool {
-            CGEventBridge.helpBarDismissEventMask & (CGEventMask(1) << type.rawValue) != 0
+            CGEventBridge.helpBarDismissEventMask(for: .secondaryButtonDrag) & (CGEventMask(1) << type.rawValue) != 0
         }
         #expect(isSet(.leftMouseDown))
         #expect(isSet(.otherMouseDown))
