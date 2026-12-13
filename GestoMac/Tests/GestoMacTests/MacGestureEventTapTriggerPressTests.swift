@@ -51,7 +51,7 @@ struct MacGestureEventTapTriggerPressTests {
         let counter = Counter()
         let tap = MacGestureEventTap(onTriggerPress: { counter.count += 1 }, onGesture: { _ in })
         _ = tap.process(pointerEvent(.down, button: .primary))
-        _ = tap.process(pointerEvent(.down, button: .other))
+        _ = tap.process(pointerEvent(.down, button: .other(3)))
         #expect(counter.count == 0)
     }
 

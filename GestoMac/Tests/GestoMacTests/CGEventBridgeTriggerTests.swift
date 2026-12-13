@@ -25,9 +25,11 @@ struct CGEventBridgeTriggerTests {
 
     @Test func otherButtonNumberTwoIsTheMiddleButton() {
         #expect(CGEventBridge.otherButton(2) == .middle)
-        #expect(CGEventBridge.otherButton(3) == .other)
-        #expect(CGEventBridge.otherButton(4) == .other)
-        #expect(CGEventBridge.otherButton(0) == .other)
+    }
+
+    @Test func sideButtonNumbersMapToOther() {
+        #expect(CGEventBridge.otherButton(3) == .other(3))
+        #expect(CGEventBridge.otherButton(4) == .other(4))
     }
 
     @Test func otherMouseDownWithButtonTwoIsMiddle() throws {
@@ -40,7 +42,7 @@ struct CGEventBridgeTriggerTests {
 
     @Test func otherMouseWithoutButtonNumberStaysOther() throws {
         let event = try #require(CGEventBridge.pointerEvent(type: .otherMouseUp, location: .zero, timestamp: 0))
-        #expect(event.button == .other)
+        #expect(event.button == .other(0))
         #expect(event.phase == .up)
     }
 

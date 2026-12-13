@@ -69,9 +69,9 @@ enum CGEventBridge {
         return PointerEvent(phase, button: button, at: point, modifiers: pointerModifiers(from: flags))
     }
 
-    /// Button number 2 is the middle button; every other number (side buttons) is `.other`.
+    /// Button number 2 is the middle button; every other number (side buttons) is `.other(n)`.
     static func otherButton(_ buttonNumber: Int64) -> PointerButton {
-        buttonNumber == 2 ? .middle : .other
+        buttonNumber == 2 ? .middle : .other(Int(buttonNumber))
     }
 
     /// ⇧, ⌃, ⌥ and ⌘ of `flags`. Caps Lock, Fn and the numeric-pad and other bits are ignored, so a

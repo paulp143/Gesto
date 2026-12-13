@@ -112,7 +112,7 @@ struct StrokeTrackerTests {
 
     @Test func otherButtonPassesThrough() {
         var tracker = StrokeTracker()
-        #expect(tracker.handle(event(.down, 0, 0, button: .other)) == .passThrough)
+        #expect(tracker.handle(event(.down, 0, 0, button: .other(3))) == .passThrough)
     }
 
     @Test func strayDragAndUpPassThrough() {
