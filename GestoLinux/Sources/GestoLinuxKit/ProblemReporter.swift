@@ -8,6 +8,8 @@ public enum LinuxProblem: Hashable, Sendable {
     case keyboardWriteFailed
     /// The evdev reader ended without being asked to.
     case readerStopped
+    /// The chosen trigger cannot run here (Wayland, no XInput 2, a key already taken); the right-button drag runs.
+    case triggerUnavailable
 
     public var title: String {
         switch self {
@@ -15,6 +17,7 @@ public enum LinuxProblem: Hashable, Sendable {
         case .keyboardUnavailable: "Gesto kann keine Tastenkürzel senden"
         case .keyboardWriteFailed: "Ein Tastenkürzel ging verloren"
         case .readerStopped: "Gesten sind ausgefallen"
+        case .triggerUnavailable: "Der Auslöser funktioniert nicht"
         }
     }
 
@@ -28,6 +31,8 @@ public enum LinuxProblem: Hashable, Sendable {
             "Gesto konnte das Kürzel nicht senden. Prüfe den Zugriff in den Gesto-Einstellungen."
         case .readerStopped:
             "Gesto liest die Maus nicht mehr. Starte Gesto neu."
+        case .triggerUnavailable:
+            "Die gewählte Taste ist von einem anderen Programm belegt, XInput2 fehlt oder die Sitzung ist kein X11. Bis dahin gilt Rechtsklick ziehen."
         }
     }
 }
