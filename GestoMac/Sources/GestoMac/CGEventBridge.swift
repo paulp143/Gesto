@@ -15,6 +15,11 @@ enum CGEventBridge {
     /// 333 ms between points instead of 8 ms.
     static let secondsPerTick: Double = 1e-9
 
+    /// Screen point and time of a platform event, in the units of `pointerEvent` (issue #281).
+    static func gesturePoint(location: CGPoint, timestamp: CGEventTimestamp) -> GesturePoint {
+        GesturePoint(x: Double(location.x), y: Double(location.y), timestamp: Double(timestamp) * secondsPerTick)
+    }
+
     static let logger = Logger(subsystem: "com.gesto.app", category: "eventTap")
 
     /// Maps mouse down/dragged/up events of any button to a `PointerEvent`; `nil` for all other

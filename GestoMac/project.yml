@@ -140,6 +140,7 @@ targets:
       - path: Sources/GestoMac/UserShortcutsSettingsModel.swift
       - path: Sources/GestoMac/FixtureDirectoryWriter.swift
       - path: Sources/GestoMac/MacGestureEventTap.swift
+      - path: Sources/GestoMac/KeyTriggerStrokeTap.swift
       - path: Sources/GestoMac/GestureFeedbackPresenter.swift
       - path: Sources/GestoMac/OneShotTimer.swift
       - path: Sources/GestoMac/GestureFeedbackController.swift
