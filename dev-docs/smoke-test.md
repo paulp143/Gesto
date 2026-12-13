@@ -28,9 +28,9 @@ Unit-Tests erreichen den Event-Tap, die Bedienungshilfen-Berechtigung und echte 
 ## 4. Gestenmodus und Rückmeldung (Kern) (2 min)
 
 9. [Nutzer] In Safari mit gedrückter rechter Taste nach links ziehen. — **Erwartet:** Eine Spur folgt der Maus, unten erscheint die Anzeige mit dem Pfeil und Hinweiszeilen, danach geht Safari zurück.
-10. [Nutzer] Einen einfachen Rechtsklick ohne Ziehen machen. — **Erwartet:** Das Kontextmenü öffnet sich beim Loslassen, keine Spur und keine Anzeige.
+10. [Nutzer] Einen einfachen Klick mit dem Auslöser (Standard: Rechtsklick) ohne Ziehen machen. — **Erwartet:** Das Kontextmenü öffnet sich beim Loslassen, keine Spur und keine Anzeige.
 11. [Nutzer] Auf dem Trackpad mit zwei Fingern klicken und ziehen. — **Erwartet:** Gleiches Verhalten wie mit der Maus.
-12. [Nutzer] Im Statusmenü „Gesten erkennen“ ausschalten, eine Geste zeichnen und wieder einschalten. — **Erwartet:** Ausgeschaltet zeigt der Status „Gesten pausiert“, und der Rechtsklick verhält sich wie ohne Gesto. Eingeschaltet funktionieren Gesten wieder.
+12. [Nutzer] Im Statusmenü „Gesten erkennen“ ausschalten, eine Geste mit dem Auslöser zeichnen und wieder einschalten. — **Erwartet:** Ausgeschaltet zeigt der Status „Gesten pausiert“, und der Auslöser verhält sich wie ohne Gesto. Eingeschaltet funktionieren Gesten wieder.
 
 ## 5. Globale Kernaktionen (Kern) (3 min)
 
@@ -63,7 +63,7 @@ Unit-Tests erreichen den Event-Tap, die Bedienungshilfen-Berechtigung und echte 
 
 ## 9. Gesperrte Apps und Websites (3 min)
 
-27. [Nutzer] In Einstellungen → Gesperrt TextEdit als App sperren und in TextEdit rechts ziehen. — **Erwartet:** TextEdit erhält den Rechtsklick, Gesto zeichnet keine Spur, und die Hilfeleiste erscheint beim Wechsel zu TextEdit nicht.
+27. [Nutzer] In Einstellungen → Gesperrt TextEdit als App sperren und in TextEdit mit dem Auslöser ziehen (Standard: rechts). — **Erwartet:** TextEdit erhält den Rechtsklick, Gesto zeichnet keine Spur, und die Hilfeleiste erscheint beim Wechsel zu TextEdit nicht.
 28. [Nutzer] In Safari eine Website öffnen und im Statusmenü „Gesten auf dieser Seite deaktivieren“ wählen. — **Erwartet:** Die Anzeige bestätigt es. Auf dieser Seite lösen Gesten nichts aus, auf einer anderen Website schon. Die Domain steht unter Gesperrt.
 29. [Nutzer] In Einstellungen → Gesperrt über + → „Website eingeben …“ `example.com` sperren und die Seite in Brave öffnen. — **Erwartet:** Auf example.com lösen Gesten in Brave nichts aus, auf einer anderen Website schon. Ohne Brave: mit „nicht geprüft“ vermerken.
 30. [Nutzer] Alle drei Sperren mit − entfernen. — **Erwartet:** Gesten funktionieren in TextEdit und auf beiden Websites wieder.
@@ -180,6 +180,36 @@ Vor dem Release mit Wrapped. Ergänzt die Schritte aus der Erweiterten Prüfung.
 - 57 bestanden: Vorschau mit eigenen Daten vom Nutzer geprüft.
 - 58 offen: Die Test-Mitteilung ist nur in einem signierten Build prüfbar. Bis dahin ist die Mitteilung nicht praktisch getestet.
 
+## macOS: Auslöser (#280, #281)
+
+Zeile 1 ist der Standard und steht oben (Schritte 7 bis 12). Die Schritte nutzen eine Maus mit Zusatztasten, das Trackpad und TextEdit.
+
+59. [Nutzer] Einstellungen → Allgemein → Gesten → Auslöser → Mittelklick ziehen, dann ⌥⌘ halten und Mitteltaste klicken. — **Erwartet:** Anzeige „⌥⌘ + Mittelklick ziehen“. Die Geste wirkt nur mit ⌥⌘, ein Mittelklick ohne Modifier passiert unverändert.
+60. [Nutzer] Eigener Auslöser → Aufnehmen → Zusatztaste „Zurück“ drücken. — **Erwartet:** Anzeige „Maustaste 4 ziehen“. Die Geste wirkt. Ein Klick ohne Strich führt „Zurück“ im Browser aus.
+61. [Nutzer] Aufnehmen → F13 (oder eine freie Taste) → halten, bewegen, loslassen. — **Erwartet:** Geste. Kurz tippen: die Taste kommt in der App an. Halten ohne Bewegung: keine Wiederholung. Klick während des Haltens: der Strich bricht ab, der Klick kommt an.
+62. [Nutzer] Aufnehmen → ⌃⌥ halten und loslassen, dann ⌃⌥ halten und bewegen. — **Erwartet:** Anzeige „⌃⌥ halten“. Geste beim Loslassen. ⌃⌥ + Pfeil in einer App ohne Bewegung wirkt normal, ohne Geste.
+63. [Nutzer] Aufnehmen → einfacher Linksklick. — **Erwartet:** Hinweis „Linksklick ohne Zusatztaste geht nicht …“. Die Einstellung bleibt unverändert.
+64. [Nutzer] Aufnehmen → ⌃ + Linksklick. — **Erwartet:** Aufgenommen, orange Warnung „⌃ + Linksklick ist unter macOS ein Rechtsklick …“.
+65. [Nutzer] Mit dem Auslöser aus Schritt 62 auf dem Trackpad ziehen (Zwei-Finger-Bewegung bei gehaltenem ⌃⌥). — **Erwartet:** Eine Geste wird gezeichnet und ausgeführt.
+66. [Nutzer] Auslöser aus Schritt 61: TextEdit in Einstellungen → Gesperrt eintragen, in TextEdit F13 tippen. — **Erwartet:** F13 kommt normal an, keine Geste.
+67. [Nutzer] Auslöser aus Schritt 61, Statusmenü → „Gesten erkennen“ aus. Taste tippen. — **Erwartet:** Die Taste kommt normal an.
+68. [Nutzer] Systemeinstellungen → Datenschutz & Sicherheit → Eingabeüberwachung ansehen, dann Auslöser aus Schritt 62 eine Minute nutzen, dabei normal tippen. — **Erwartet:** Gesto steht nicht in der Liste, und es erschien keine Abfrage. Die CPU in der Aktivitätsanzeige bleibt nahe 0 %.
+
+## Linux: Auslöser (#282)
+
+Auf dem Laptop unter X11, mit einer Maus mit Seitentaste. Vorher `echo $XDG_SESSION_TYPE` (muss `x11` ausgeben).
+
+69. [Nutzer] Einstellungen → Allgemein → Auslöser → Eigener Auslöser → Aufnehmen, dann die Seitentaste drücken. — **Erwartet:** Anzeige „Maustaste 4 ziehen“. Die Geste mit der Seitentaste wirkt.
+70. [Nutzer] Aufnehmen → Strg und Alt halten, Mittelklick drücken. — **Erwartet:** Anzeige „Strg+Alt + Mittelklick ziehen“.
+71. [Nutzer] Aufnehmen → F9. Halten, bewegen, loslassen. — **Erwartet:** Geste. Kurz tippen: F9 kommt in der App an. Klick während des Haltens bricht den Strich ab.
+72. [Nutzer] Aufnehmen → Strg und Alt halten und loslassen, dann Strg+Alt halten und bewegen. — **Erwartet:** Geste beim Loslassen, Pfeile kommen in der App nicht an.
+73. [Nutzer] Alt + Linksklick ziehen wählen. — **Erwartet:** Orange Warnung zum Fensterverschieben. Die Geste wirkt trotzdem.
+74. [Nutzer] Super allein aufnehmen. — **Erwartet:** Warnung zur GNOME-Übersicht.
+75. [Nutzer] Den Auslöser F9 aktiv lassen, in einer Textanwendung F9 drücken. — **Erwartet:** Die App bekommt F9 nicht, solange Gesto den Auslöser hält. Nach dem Pausieren über das Tray-Menü kommt F9 an.
+76. [Nutzer] Eine USB-Tastatur einstecken, während Gesto läuft, dann F9 halten und bewegen. — **Erwartet:** Der Grab sitzt auch auf der neuen Tastatur, die Geste wirkt.
+77. [Nutzer] Unter Wayland anmelden, Auslöser Alt + Linksklick wählen. — **Erwartet:** Hinweis „Unter Wayland gelten nur Maustasten ohne Zusatztasten.“ Der Daemon fällt auf den Rechtsklick zurück, und „Der Auslöser funktioniert nicht“ erscheint.
+78. [Nutzer] Latenz messen: `GestoLinux/scripts/measure-daemon.sh --help` ausführen und danach mit Alt + Linksklick ziehen. — **Erwartet:** p99 unter 1 ms. Den Wert im Issue #282 eintragen.
+
 ## Betriebssysteme
 
 | macOS | getestet | nicht getestet | Bemerkung |
@@ -196,7 +226,7 @@ Funktionen aus [gesto_features.md](../gesto_features.md), die Event-Tap oder Ber
 | Funktion | Schritte |
 | --- | --- |
 | Bedienungshilfen-Berechtigung erteilen, entziehen, Statusanzeige | 4, 7, 8, 38 |
-| Gestenmodus per Rechts-Ziehen, Kontextmenü beim Loslassen (#5, #9) | 9, 10, 12 |
+| Gestenmodus per Auslöser (Standard Rechts-Ziehen), Kontextmenü beim Loslassen (#5, #9) | 9, 10, 12 |
 | Trackpad: Zwei-Finger-Klick und ziehen | 11 |
 | Gesto Wrapped: Menüeintrag, Mitteilung, Erlaubnis, Fenster, PNG (#217, #219) | 54–58 |
 | Spur und Anzeige mit Hinweiszeilen (#27) | 9, 19 |

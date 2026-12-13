@@ -150,7 +150,7 @@ Available now:
 - Shortcuts resolved for the current keyboard layout (e.g. German QWERTZ)
 - App profiles as JSON files: the profile of the frontmost app adds or overrides gestures (VS Code, Finder, Brave and Apple Mail so far, see below)
 - Shortcut help bar (bottom center by default, position adjustable): shown whenever another app is activated and hidden when Gesto itself is activated (can be switched off in the General tab; duration 1–15 s, default 4 s)
-- First-launch tutorial: practise right-click dragging, the four directions, back and undo; pick the apps of the app menu; a short tour of the settings; shown once per installation, skippable, restartable from the General tab
+- First-launch tutorial: practise the trigger (right-button drag by default), the four directions, back and undo; pick the apps of the app menu; a short tour of the settings; shown once per installation, skippable, restartable from the General tab
 - Gesto Wrapped (macOS, English interface): a yearly review of your gestures, with top gestures, time saved, your most used apps, a month-by-month table, a gesture title, tips for gestures you never used, and a 1080×1920 PNG to share. It runs on your Mac only and is ready on 1 December; the first full year is 2027.
 - Low resource usage as a top priority
 
@@ -159,15 +159,28 @@ See [`gesto_features.md`](gesto_features.md) (German) for the full scope and the
 
 ## Usage
 
-Hold the **right mouse button** (trackpad: two-finger click) and drag to draw a gesture, then release. A plain right-click without a gesture is replayed, so context menus keep working.
+Hold the **trigger** and drag to draw a gesture, then release. By default the trigger is the **right mouse button** (trackpad: two-finger click). A plain click with the trigger and no gesture is replayed, so context menus and the other clicks keep working.
 
-**Trigger:** in **General › Trigger** you can choose the **middle** button, or **⌥**, **⌃** or **⇧** with the left button, instead of the right button (macOS only; Linux keeps the right button). Each choice works the same way: hold it, draw, release. A plain click without a gesture is replayed with that button and modifier, so context menus and ⌥- or ⇧-clicks keep working.
+### Triggers
+
+Choose the trigger in **General › Gesten › Auslöser**. The five presets are the right button (default), the middle button, and **⌥**, **⌃** or **⇧** with the left button. **Eigener Auslöser …** records your own: a mouse button (including side buttons), a button with modifiers, a single key such as F13, or a set of modifiers alone. Both platforms offer the same kinds.
+
+| Kind | Example | Notes |
+|---|---|---|
+| Mouse button | middle, side button 4 | A click without a stroke is replayed with that button. |
+| Button with modifiers | ⌥⌘ + middle button | The modifiers must be held exactly at the press. |
+| Key | F13 | Holding the key and drawing starts the stroke. A short tap is replayed. |
+| Modifiers only | ⌃⌥ | Hold the modifiers and draw. Typing shortcuts with them does not start a stroke. |
+
+A plain left click cannot be a trigger, because every normal click would be delayed. Warnings explain clashes with system gestures (for example ⌃ + left click on macOS, or Alt + left drag on Linux), and they never block a choice.
+
+Limits: on macOS some function keys belong to the system and may never reach Gesto. On Linux, key and modifier triggers need X11; under Wayland, or without XInput 2.2, Gesto runs the right-button drag and says so. A downgrade to an older version turns a custom trigger into the right-button drag.
 
 Open the settings from the Gesto menu-bar icon.
 
 ### Tutorial
 
-On the first launch with Accessibility access (or as soon as access is granted), Gesto opens a short tutorial: "Grundgesten" (practise right-click dragging, →, ←, ↑, ↓, back and undo), then "App-Menü" (a 3×3 grid laid out like the app menu: click a slot to pick an app, × clears it; stored like in the App menu tab, "Weiter" also works without picking) and "Einstellungen" (one line each about the Gestures, App menu and General tabs, plus a button that opens the settings). While the tutorial window is active, every gesture counts, even outside the window, and triggers no action. Each attempt is confirmed; a wrong gesture, a plain click or too many direction changes show a hint. Back and undo use your current gestures; an action you removed or switched off is left out.
+On the first launch with Accessibility access (or as soon as access is granted), Gesto opens a short tutorial: "Grundgesten" (practise the trigger, →, ←, ↑, ↓, back and undo), then "App-Menü" (a 3×3 grid laid out like the app menu: click a slot to pick an app, × clears it; stored like in the App menu tab, "Weiter" also works without picking) and "Einstellungen" (one line each about the Gestures, App menu and General tabs, plus a button that opens the settings). While the tutorial window is active, every gesture counts, even outside the window, and triggers no action. Each attempt is confirmed; a wrong gesture, a plain click or too many direction changes show a hint. Back and undo use your current gestures; an action you removed or switched off is left out.
 
 The tutorial appears only once per installation, also across updates. Finishing, "Überspringen" or closing the window ends it for good. The state is a single flag in the local user defaults (`tutorialFinished`); nothing is sent anywhere. Settings → General → "Tutorial erneut starten" opens it again at step 1 at any time; this does not change the flag.
 
@@ -451,7 +464,7 @@ Gesto cannot tell whether a media key had an effect, so it logs nothing about it
 
 ## Blocked apps and websites
 
-In the **Gesperrt** tab you can switch gestures off in chosen apps and on chosen websites. Right-click and right-drag then go straight to the app or page.
+In the **Gesperrt** tab you can switch gestures off in chosen apps and on chosen websites. The trigger then goes straight to the app or page.
 
 - **Lists:** apps and websites are two lists like the ones in System Settings. Every entry has a switch: switched off, it stays in the list but blocks nothing. Select a row and click **−** to remove it.
 - **Apps:** **+** below the app list opens the app picker. Gesto itself cannot be blocked. The help bar does not appear in blocked apps.
@@ -459,7 +472,7 @@ In the **Gesperrt** tab you can switch gestures off in chosen apps and on chosen
 - **Domain or link:** the input is recognized by its path. `example.com` (or any URL without a path) is a **domain** and blocks the website with all its subdomains. An input with a path, such as `youtube.com/watch`, is a **link**: it blocks that exact host (no subdomains) and the pages below that path (`/watch` and `/watch/x`, not `/watchlist`). Scheme, port, `www.`, query and fragment are ignored (a link cannot target a hash-routed page such as `/app/#/inbox`), so pasting `https://www.youtube.com/watch?v=abc` blocks every page under `/watch`. Paths are compared as written (case-sensitive). The list holds at most 1000 websites.
 - **Current page:** **Aktuelle Seite** in the **+** menu, or **Gesten auf dieser Seite deaktivieren** in the status menu, blocks the domain of the website of the last app other than Gesto.
 - Changes take effect on the next right-button press, without a restart.
-- **On a blocked page:** only the press is checked. The right-drag reaches the page unchanged, and a tab switch counts from the next press.
+- **On a blocked page:** only the press is checked. The trigger reaches the page unchanged, and a tab switch counts from the next press.
 - **Limits:** unknown pages (start page, `about:` or `file:` pages, a browser that does not answer within about 40 ms) stay allowed. In the manual test Safari returned a page address in 14 of 17 reads; the other reads stayed allowed. Gesto sets `AXManualAccessibility` once per Chrome or Brave process when a read fails; Brave was read without it in the manual test, Chrome was not measured.
 - **Latency:** measured on a Mac16,1 with macOS 27.2.1, per right-button press in a browser with blocked sites: Safari median 8.4 ms, at most 42.6 ms; Brave median 0.5 ms, at most 8.5 ms. In other apps, or with no blocked site, Gesto reads nothing. A blocked link needs the same Accessibility read as a blocked domain, no additional call.
 - **Privacy:** Gesto reads the page address only on a right-button press in Safari, Chrome or Brave while at least one website is blocked. It uses the domain, and the path only while a link is blocked, and keeps neither: nothing about the pages you visit is stored. It stores only the domains and links you enter (or the domain of the current page you block), on this Mac, transmits nothing and never writes page addresses, domains or paths to the log. Paused entries cause no read.
