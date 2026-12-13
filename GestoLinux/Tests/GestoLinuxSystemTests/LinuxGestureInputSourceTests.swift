@@ -140,5 +140,25 @@ struct LinuxGestureInputSourceTests {
         #expect(source.recognizerConfiguration == Self.strict)
         #expect(source.isRunning)
     }
+
+    @Test func setTriggerWritesOnce() throws {
+        let source = Self.source()
+        try source.start()
+        let key = GestureTrigger(key: try #require(TriggerKey(code: 67, label: "F9")))
+        source.setTrigger(key)
+        source.setTrigger(key)
+        #expect(source.triggerWriteCount == 1)
+        #expect(source.trigger == key)
+        #expect(source.stopAndReportTimeout())
+    }
+
+    @Test func sendKeyInputWritesMessage() throws {
+        let source = Self.source()
+        try source.start()
+        source.sendKeyInput(.keyUp(code: 67))
+        #expect(source.keyInputWriteCount == 1)
+        #expect(source.droppedKeyInputs == 0)
+        #expect(source.stopAndReportTimeout())
+    }
 }
 #endif
