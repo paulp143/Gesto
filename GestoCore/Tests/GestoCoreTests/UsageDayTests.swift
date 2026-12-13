@@ -121,6 +121,14 @@ struct UsageDayTests {
         #expect(UsageDay.epoch.description == "1970-01-01")
     }
 
+    @Test("Saturday and Sunday are weekend days, Monday is not")
+    func weekend() {
+        #expect(UsageDay(year: 2027, month: 1, day: 2)!.isWeekend)
+        #expect(UsageDay(year: 2027, month: 1, day: 3)!.isWeekend)
+        #expect(!UsageDay(year: 2027, month: 1, day: 4)!.isWeekend)
+        #expect(!UsageDay(year: 1970, month: 1, day: 1)!.isWeekend)
+    }
+
     @Test("day arithmetic holds at the limits and across non-leap century years")
     func dayArithmeticAtTheLimits() {
         #expect(UsageDay(year: 2000, month: 2, day: 28)!.adding(days: 1) == UsageDay(year: 2000, month: 2, day: 29))

@@ -162,6 +162,24 @@ Auf einem Zorin- oder Ubuntu-Rechner mit X11, nach der Installation des `.deb` a
 - [ ] **[Nutzer]** „Starten“ klicken. — **Erwartet:** „Gesto läuft“, das Tray-Symbol erscheint, Gesten funktionieren.
 - [ ] **[Agent]** `pgrep -c -x gesto` nach dem zweiten Start. — **Erwartet:** `1`.
 
+## Gesto Wrapped (#216–#222)
+
+Vor dem Release mit Wrapped. Ergänzt die Schritte aus der Erweiterten Prüfung. Etwa 10 Minuten; Schritt 54 gilt bis zum 1. November 2027.
+
+54. [Nutzer] Vor dem 1. November 2027 das Statusmenü öffnen. — **Erwartet:** Kein Eintrag „Your … Wrapped“ und keine Erlaubnisabfrage für Mitteilungen, auch wenn Statistik vorhanden ist.
+55. [Nutzer] Bei geöffnetem Wrapped-Fenster `lsof -i -a -c Gesto` im Terminal ausführen. — **Erwartet:** Keine Netzwerkverbindung von Gesto.
+56. [Nutzer] Debug-Build starten, Statusmenü → „Wrapped Preview (Sample)“. Alle neun Karten mit den Pfeiltasten durchblättern, auf Karte 9 „Save as PNG“ nach `~/Desktop` speichern und `sips -g pixelWidth -g pixelHeight ~/Desktop/Gesto-Wrapped-2027.png` ausführen. — **Erwartet:** Karten entsprechen den Vorlagen aus `tasks/design/`, keine abgeschnittenen Namen. PNG hat 1080 × 1920 Pixel.
+57. [Nutzer] Debug-Build starten, Statusmenü → „Wrapped Preview (My Data So Far)“. — **Erwartet:** Gesamtzahl, Top-Gesten, Apps und Titel passen zu den eigenen Zählungen. Bei offensichtlich falschen Zahlen stoppen und melden.
+58. [Nutzer] Debug-Build mit Signierung starten, Statusmenü → „Send Test Wrapped Notification“. — **Erwartet:** Beim ersten Mal die Erlaubnisabfrage; danach der Banner „Your Gesto Wrapped is ready“. Ein Klick darauf öffnet die Vorschau. Bleibt der Banner aus, ist das ein Befund für den Plan, kein Grund weiterzubauen. Die echte Mitteilung ist erst am 1. Dezember 2027 prüfbar.
+
+**Ergebnisse (13.12.2026, Debug-Build aus dem Feature-Branch):**
+
+- 54 bestanden: Im Statusmenü steht vor dem Stichtag kein „Your … Wrapped“. Eine Erlaubnisabfrage war nicht zu sehen.
+- 55 bestanden: `lsof` zeigt bei offenem Wrapped-Fenster keine Netzwerkverbindung der App.
+- 56 bestanden: Zusammenfassung mit den erwarteten Werten. Export als PNG mit 1080 × 1920 Pixeln. Kartenabgleich mit den Figma-Vorlagen durch den Nutzer.
+- 57 bestanden: Vorschau mit eigenen Daten vom Nutzer geprüft.
+- 58 offen: Die Test-Mitteilung ist nur in einem signierten Build prüfbar. Bis dahin ist die Mitteilung nicht praktisch getestet.
+
 ## Betriebssysteme
 
 | macOS | getestet | nicht getestet | Bemerkung |
@@ -180,6 +198,7 @@ Funktionen aus [gesto_features.md](../gesto_features.md), die Event-Tap oder Ber
 | Bedienungshilfen-Berechtigung erteilen, entziehen, Statusanzeige | 4, 7, 8, 38 |
 | Gestenmodus per Rechts-Ziehen, Kontextmenü beim Loslassen (#5, #9) | 9, 10, 12 |
 | Trackpad: Zwei-Finger-Klick und ziehen | 11 |
+| Gesto Wrapped: Menüeintrag, Mitteilung, Erlaubnis, Fenster, PNG (#217, #219) | 54–58 |
 | Spur und Anzeige mit Hinweiszeilen (#27) | 9, 19 |
 | Globale Kernaktionen (#7), deutsche Tastatur (#43) | 13–18 |
 | Beenden mit Bestätigung (#76, #77) | 19–21 |
