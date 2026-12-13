@@ -523,6 +523,14 @@ final class MacGestureEventTap: GestureInputSource {
             (CGEventMask(1) << CGEventType.rightMouseDown.rawValue)
                 | (CGEventMask(1) << CGEventType.rightMouseDragged.rawValue)
                 | (CGEventMask(1) << CGEventType.rightMouseUp.rawValue)
+        case .middleButtonDrag:
+            (CGEventMask(1) << CGEventType.otherMouseDown.rawValue)
+                | (CGEventMask(1) << CGEventType.otherMouseDragged.rawValue)
+                | (CGEventMask(1) << CGEventType.otherMouseUp.rawValue)
+        case .optionPrimaryButtonDrag, .controlPrimaryButtonDrag, .shiftPrimaryButtonDrag:
+            (CGEventMask(1) << CGEventType.leftMouseDown.rawValue)
+                | (CGEventMask(1) << CGEventType.leftMouseDragged.rawValue)
+                | (CGEventMask(1) << CGEventType.leftMouseUp.rawValue)
         }
     }
 }

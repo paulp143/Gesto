@@ -5,7 +5,13 @@ import Testing
 @Suite("Pointer input")
 struct PointerInputTests {
     @Test func triggerCases() {
-        #expect(GestureTrigger.allCases == [.secondaryButtonDrag])
+        #expect(GestureTrigger.allCases == [
+            .secondaryButtonDrag,
+            .middleButtonDrag,
+            .optionPrimaryButtonDrag,
+            .controlPrimaryButtonDrag,
+            .shiftPrimaryButtonDrag,
+        ])
     }
 
     @Test func triggerRawValueIsStable() {
