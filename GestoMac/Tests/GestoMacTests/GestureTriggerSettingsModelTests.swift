@@ -43,4 +43,45 @@ struct GestureTriggerSettingsModelTests {
         #expect(model.gestureTrigger == .secondaryButtonDrag)
         #expect(!model.isModified(.gestureTrigger))
     }
+
+    @Test("a side button and a modifier-and-button trigger are named and described")
+    func customButtonTexts() throws {
+        let side = try #require(GestureTrigger(button: .other(3)))
+        #expect(side.displayName == "Maustaste 4 ziehen")
+        #expect(side.howTo == "Maustaste 4 halten, ziehen, loslassen.")
+        #expect(side.noStrokeHint == "Nur geklickt. Maustaste 4 halten, ziehen, loslassen.")
+        #expect(side.detail == "Ein Klick ohne Strich wird nachgespielt.")
+        let middle = try #require(GestureTrigger(button: .middle, modifiers: [.command, .option]))
+        #expect(middle.displayName == "⌥⌘ + Mittelklick ziehen")
+        #expect(middle.howTo == "⌥⌘ halten, mit der Mitteltaste klicken und ziehen, loslassen.")
+    }
+
+    @Test("a key trigger and a modifier-only trigger are named and described")
+    func keyAndModifierTexts() throws {
+        let key = GestureTrigger(key: try #require(TriggerKey(code: 105, label: "F13")))
+        #expect(key.displayName == "F13 halten")
+        #expect(key.howTo == "F13 halten, die Maus bewegen, loslassen.")
+        #expect(key.noStrokeHint == "Nicht bewegt. F13 halten, die Maus bewegen, loslassen.")
+        let withModifier = GestureTrigger(key: try #require(TriggerKey(code: 105, label: "F13")), modifiers: [.control])
+        #expect(withModifier.displayName == "⌃ + F13 halten")
+        let modifiers = try #require(GestureTrigger(holding: [.control, .option]))
+        #expect(modifiers.displayName == "⌃⌥ halten")
+        #expect(modifiers.howTo == "⌃⌥ halten, die Maus bewegen, loslassen.")
+    }
+
+    @Test("the right button keeps its guidance and gets the no-stroke hint")
+    func rightButtonGuidance() {
+        #expect(GestureTrigger.secondaryButtonDrag.howTo
+            == "Rechte Maustaste halten, ziehen, loslassen. Auf dem Trackpad: mit zwei Fingern klicken und ziehen.")
+        #expect(GestureTrigger.secondaryButtonDrag.noStrokeHint.hasPrefix("Nur geklickt. "))
+    }
+
+    @Test("rejections and conflicts have German texts")
+    func rejectionAndConflictTexts() {
+        #expect(TriggerRejection.plainPrimaryButton.message.contains("Linksklick"))
+        #expect(TriggerRejection.unsupportedKey.message == "Diese Taste kann Gesto nicht nachspielen.")
+        #expect(TriggerConflict.controlClickIsSecondaryClick.macMessage.hasPrefix("⌃ + Linksklick"))
+        #expect(TriggerConflict.singleModifier.macMessage.hasPrefix("Eine einzelne Zusatztaste"))
+        #expect(TriggerConflict.windowManagerDrag.macMessage.isEmpty)
+    }
 }

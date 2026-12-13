@@ -85,6 +85,7 @@ targets:
     sources:
       - path: Tests/GestoMacTests
       - path: Sources/GestoMac/GestureTriggerPresentation.swift
+      - path: Sources/GestoMac/TriggerKeyLabel.swift
       - path: Sources/GestoMac/UsageTrackingController.swift
       - path: Sources/GestoMac/ReleaseNotesPresentation.swift
       - path: Sources/GestoMac/ReleaseNotesSeenVersionDefaults.swift
