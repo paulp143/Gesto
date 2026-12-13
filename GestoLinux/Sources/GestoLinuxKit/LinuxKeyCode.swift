@@ -10,7 +10,10 @@ public enum LinuxKeyCode {
     public static let leftShift: UInt16 = 42
     public static let leftAlt: UInt16 = 56
     public static let leftMeta: UInt16 = 125
+    public static let rightCtrl: UInt16 = 97
+    public static let rightShift: UInt16 = 54
     public static let rightAlt: UInt16 = 100 // KEY_RIGHTALT, AltGr on German
+    public static let rightMeta: UInt16 = 126
     public static let lessGreater: UInt16 = 86 // KEY_102ND
 
     // Media and brightness keys for system functions (issue #168).

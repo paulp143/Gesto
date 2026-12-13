@@ -49,6 +49,10 @@ public enum EventCode {
     public static let btnLeft: UInt16 = 0x110
     public static let btnRight: UInt16 = 0x111
     public static let btnMiddle: UInt16 = 0x112
+    /// Side and extra buttons (BTN_SIDE ... BTN_TASK), numbered 3 ... 7 as `PointerButton.other`.
+    public static let btnSide: UInt16 = 0x113
+    public static let btnTask: UInt16 = 0x117
+    public static let keyEsc: UInt16 = 1
     public static let btnToolFinger: UInt16 = 0x145
     public static let btnTouch: UInt16 = 0x14a
     public static let mscScan: UInt16 = 4
