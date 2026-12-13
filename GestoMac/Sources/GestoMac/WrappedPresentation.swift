@@ -187,6 +187,19 @@ enum WrappedPresentation {
         "Ø \(count(Int(value.rounded()))) per day"
     }
 
+    /// Spoken form of a gesture for VoiceOver: "left right" instead of "← →".
+    static func gestureWords(_ gesture: Gesture) -> String {
+        gesture.directions.map { direction in
+            switch direction {
+            case .up: "up"
+            case .down: "down"
+            case .left: "left"
+            case .right: "right"
+            }
+        }
+        .joined(separator: " ")
+    }
+
     /// "3 h 12 min", "45 min", "59 s", "0 s".
     static func timeSaved(seconds: Int) -> String {
         if seconds >= 3600 {
