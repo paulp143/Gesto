@@ -77,4 +77,31 @@ final class StrokeTrackerPerformanceTests: XCTestCase {
             }
         }
     }
+
+    /// Key-trigger stroke (issue #281): the same 200 points, driven by a key down, `handleMove` and a key up.
+    private static func keyStroke(on tracker: inout StrokeTracker, points: [GesturePoint]) -> StrokeOutcome {
+        _ = tracker.handleKey(.keyDown(code: 105, modifiers: [], isRepeat: false), at: points[0])
+        for point in points.dropFirst().dropLast() {
+            _ = tracker.handleMove(to: point)
+        }
+        return tracker.handleKey(.keyUp(code: 105), at: points[points.count - 1])
+    }
+
+    func testKeyStrokeDelivers() throws {
+        let key = try XCTUnwrap(TriggerKey(code: 105, label: "F13"))
+        var tracker = StrokeTracker(trigger: GestureTrigger(key: key))
+        let points = Self.typicalStroke().map(\.point)
+        XCTAssertEqual(Self.keyStroke(on: &tracker, points: points).decision, .deliver(Gesture(.right, .down)))
+    }
+
+    func testKeyStrokePerformance() throws {
+        let key = try XCTUnwrap(TriggerKey(code: 105, label: "F13"))
+        let points = Self.typicalStroke().map(\.point)
+        var tracker = StrokeTracker(trigger: GestureTrigger(key: key))
+        measure {
+            for _ in 0..<1_000 {
+                _ = Self.keyStroke(on: &tracker, points: points)
+            }
+        }
+    }
 }

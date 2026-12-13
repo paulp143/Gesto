@@ -15,6 +15,11 @@ public struct StrokeTracker: Sendable {
     /// Configuration set while a stroke was active (issue #177). Applied when that stroke ends, is
     /// cancelled or replaced by a new down, so the active stroke keeps its click radius.
     private var pendingConfiguration: RecognizerConfiguration?
+    /// Key triggers: the trigger key (or, for modifier triggers, the whole modifier set) is held. Set at the
+    /// down, cleared at the up. Survives `cancel()`, so the swallowed up of a cancelled stroke is recognized.
+    private var keyHeld = false
+    /// Modifier triggers: the modifier set of the last `modifiersChanged`, to detect the transition into the trigger.
+    private var lastModifiers: PointerModifiers = []
 
     public init(
         trigger: GestureTrigger = .secondaryButtonDrag,
@@ -69,15 +74,63 @@ public struct StrokeTracker: Sendable {
         guard trigger.matches(event) else {
             // A down of the trigger's button without its modifiers while a stroke is active means the up of that
             // stroke was lost (issue #260). The stale stroke is discarded, so it cannot linger until the next press.
-            if event.phase == .down, event.button == trigger.button, downPoint != nil {
-                let wasVisible = hasLeftClickRadius
-                cancel()
-                return StrokeOutcome(decision: .passThrough, feedback: wasVisible ? .end(.discarded) : .none)
+            // A key trigger is interrupted by any button down (issue #281).
+            if event.phase == .down, trigger.isKeyTrigger || event.button == trigger.button {
+                return cancelForInterruption()
             }
             return StrokeOutcome(decision: .passThrough, feedback: .none)
         }
-        let point = event.point
-        switch event.phase {
+        return process(event.phase, at: event.point)
+    }
+
+    /// Feeds a key event to a key trigger, or a modifier change to a modifier trigger (issue #281). Button
+    /// triggers ignore every key event. O(1) and no allocation.
+    public mutating func handleKey(_ input: TriggerKeyInput, at point: GesturePoint) -> StrokeOutcome {
+        switch trigger.input {
+        case .button:
+            return StrokeOutcome(decision: .passThrough, feedback: .none)
+        case .key(let key):
+            return handleKeyTrigger(key, input, at: point)
+        case .modifiers:
+            if case .modifiersChanged(let now) = input {
+                return handleModifierChange(now, at: point)
+            }
+            if case .keyDown = input {
+                return cancelForInterruption()
+            }
+            return StrokeOutcome(decision: .passThrough, feedback: .none)
+        }
+    }
+
+    /// Pointer move while a key trigger is held (the platform reports moves without buttons, issue #281).
+    /// The decision is always `.passThrough`; the move extends the stroke and returns its feedback.
+    public mutating func handleMove(to point: GesturePoint) -> StrokeOutcome {
+        guard trigger.isKeyTrigger, downPoint != nil else {
+            return StrokeOutcome(decision: .passThrough, feedback: .none)
+        }
+        let outcome = process(.dragged, at: point)
+        return StrokeOutcome(decision: .passThrough, feedback: outcome.feedback)
+    }
+
+    /// `true` if `handleKey(_:at:)` would start a stroke for `input` (for the block check before starting).
+    /// Reads only the trigger and the held state, so it is O(1).
+    public func wouldBegin(_ input: TriggerKeyInput) -> Bool {
+        switch (trigger.input, input) {
+        case (.key(let key), .keyDown(let code, let modifiers, let isRepeat)):
+            return !isRepeat && code == key.code && modifiers == trigger.modifiers
+        case (.modifiers, .modifiersChanged(let now)):
+            return downPoint == nil && now == trigger.modifiers && lastModifiers != trigger.modifiers
+        default:
+            return false
+        }
+    }
+
+    /// `true` from the swallowed trigger key down (or the modifier start) until its up or `cancel()`.
+    public var isTriggerKeyHeld: Bool { keyHeld }
+
+    /// Stroke logic shared by pointer and key events. The caller has checked that the event belongs to the trigger.
+    private mutating func process(_ phase: PointerEvent.Phase, at point: GesturePoint) -> StrokeOutcome {
+        switch phase {
         case .down:
             guard point.x.isFinite, point.y.isFinite else {
                 return StrokeOutcome(decision: .passThrough, feedback: .none)
@@ -131,6 +184,62 @@ public struct StrokeTracker: Sendable {
             }
             return StrokeOutcome(decision: .deliver(gesture), feedback: .end(.recognized(gesture)))
         }
+    }
+
+    /// Key trigger: a down of the trigger key starts, its repeats are swallowed, its up ends. Any other key
+    /// down interrupts a stroke in progress.
+    private mutating func handleKeyTrigger(_ key: TriggerKey, _ input: TriggerKeyInput, at point: GesturePoint) -> StrokeOutcome {
+        switch input {
+        case .keyDown(let code, let modifiers, let isRepeat):
+            guard code == key.code, modifiers == trigger.modifiers else {
+                return cancelForInterruption()
+            }
+            if isRepeat {
+                return StrokeOutcome(decision: keyHeld ? .suppress : .passThrough, feedback: .none)
+            }
+            keyHeld = true
+            let outcome = process(.down, at: point)
+            return outcome
+        case .keyUp(let code):
+            guard code == key.code, keyHeld else {
+                return StrokeOutcome(decision: .passThrough, feedback: .none)
+            }
+            keyHeld = false
+            guard downPoint != nil else { return StrokeOutcome(decision: .suppress, feedback: .none) }
+            return process(.up, at: point)
+        case .modifiersChanged:
+            return StrokeOutcome(decision: .passThrough, feedback: .none)
+        }
+    }
+
+    /// Modifier trigger: the stroke starts on the transition into exactly the trigger set and ends once none of
+    /// its modifiers is held. The modifier event itself is always forwarded (`StrokeTracker` never suppresses it).
+    private mutating func handleModifierChange(_ now: PointerModifiers, at point: GesturePoint) -> StrokeOutcome {
+        let before = lastModifiers
+        lastModifiers = now
+        let required = trigger.modifiers
+        if downPoint == nil {
+            guard now == required, before != required else {
+                return StrokeOutcome(decision: .passThrough, feedback: .none)
+            }
+            keyHeld = true
+            let started = process(.down, at: point)
+            return StrokeOutcome(decision: .passThrough, feedback: started.feedback)
+        }
+        guard now.isDisjoint(with: required) else {
+            return StrokeOutcome(decision: .passThrough, feedback: .none)
+        }
+        keyHeld = false
+        return process(.up, at: point)
+    }
+
+    /// Ends an active stroke because another key or a button went down. The trigger's held state is kept, so its
+    /// up is still swallowed. Returns a pass-through with the discard feedback if the stroke was visible.
+    private mutating func cancelForInterruption() -> StrokeOutcome {
+        guard downPoint != nil else { return StrokeOutcome(decision: .passThrough, feedback: .none) }
+        let wasVisible = hasLeftClickRadius
+        cancel()
+        return StrokeOutcome(decision: .passThrough, feedback: wasVisible ? .end(.discarded) : .none)
     }
 
     /// Discards the active stroke (e.g. after the platform hook was disabled). Following
