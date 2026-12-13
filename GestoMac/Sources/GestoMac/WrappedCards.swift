@@ -60,7 +60,7 @@ private struct TotalCardView: View {
         WrappedCardFrame(card: .total, year: report.period.year) {
             VStack(alignment: .leading, spacing: 24) {
                 Eyebrow(text: WrappedPresentation.eyebrow)
-                Text("Gestures in \(report.period.year)")
+                Text(verbatim: "Gestures in \(report.period.year)")
                     .font(.system(size: 56, weight: .semibold))
                 Spacer()
                 Text(WrappedPresentation.count(report.totalGestures))
@@ -94,7 +94,7 @@ private struct TimeSavedCardView: View {
                     .font(.system(size: 96, weight: .heavy, design: .rounded))
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
-                Text("\(WrappedReport.secondsSavedPerGesture) seconds per gesture")
+                Text(verbatim: "\(WrappedReport.secondsSavedPerGesture) seconds per gesture")
                     .font(.system(size: 36))
                     .foregroundStyle(WrappedStyle.secondary)
                 Spacer()
@@ -204,7 +204,7 @@ private struct ActiveDayCardView: View {
                 }
                 Spacer()
                 if let streak = report.longestStreak {
-                    Label("Longest streak: \(streak.length) days", systemImage: "flame.fill")
+                    Label(String("Longest streak: \(streak.length) days"), systemImage: "flame.fill")
                         .font(.system(size: 32, weight: .semibold))
                         .foregroundStyle(WrappedStyle.accent)
                 }

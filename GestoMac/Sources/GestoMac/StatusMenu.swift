@@ -37,6 +37,8 @@ struct StatusMenuContent: View {
     let showHelpBar: () -> Void
     /// Site detection measurements for manual test #114.
     let siteDiagnostics: SiteDetectionDiagnostics
+    /// Opens the Wrapped window with the sample report (issue #217, card check).
+    let showWrappedSample: () -> Void
     #endif
     /// Opens the Accessibility pane in System Settings.
     let openAccessibilitySettings: () -> Void
@@ -70,6 +72,7 @@ struct StatusMenuContent: View {
             .disabled(model.status != .running)
         Divider()
         SiteDetectionMenuSection(diagnostics: siteDiagnostics)
+        Button("Wrapped Preview (Sample)", action: showWrappedSample)
         #endif
         Divider()
         Button("Einstellungen …", action: showSettingsWindow)

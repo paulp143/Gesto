@@ -187,6 +187,7 @@
 		7A40627E18372FA7E97F587E /* AppMenuPanelControllerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C904EF520F53F6D0C0DC5433 /* AppMenuPanelControllerTests.swift */; };
 		7AF6149F30176133EDACFC68 /* LaunchAtLoginModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6A4A9B1358DB3F2F88EA7A9 /* LaunchAtLoginModelTests.swift */; };
 		7B61C840ADB0DF0A7004361D /* SearchMenuSettingsPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3869207859EA69888990E69 /* SearchMenuSettingsPane.swift */; };
+		7BFC3D19F127411C118E0271 /* WrappedSampleData.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9EEEECE73642EED206097AC /* WrappedSampleData.swift */; };
 		7D0C70BF1DC35F9D288F73F1 /* ShortcutKeyMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0859A995C7F2DBCFE5F40D2 /* ShortcutKeyMonitor.swift */; };
 		7D284C30B0E39FE9887C79B6 /* CGEventBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B5A6E6C9306417B916845DB /* CGEventBridge.swift */; };
 		7DD70A4F703391D9A6FAF9AE /* UserDefaultsSettingsStorage.swift in Sources */ = {isa = PBXBuildFile; fileRef = C572E9237AF77669FA865F82 /* UserDefaultsSettingsStorage.swift */; };
@@ -321,6 +322,7 @@
 		D0D0ED3F535018492AA7EE45 /* RelaunchHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9B59EE44A67ADF1589C0A2F /* RelaunchHelper.swift */; };
 		D0D9BF265656AD29FD9D9CC9 /* GesturePresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07B9B7C4EF42859C17DC0911 /* GesturePresentation.swift */; };
 		D115370133A959129CCA35D3 /* BlockedSettingsModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53FBCFC408B61E0BE5A293CD /* BlockedSettingsModel.swift */; };
+		D1FB6F29AE7A765E900240A7 /* WrappedWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = B13CF7C480B2583F424F034A /* WrappedWindowController.swift */; };
 		D2083EE76BC86AB5CF8EF40F /* SiteDetectionDiagnostics.swift in Sources */ = {isa = PBXBuildFile; fileRef = B33BA0629E7E585BE7396A2E /* SiteDetectionDiagnostics.swift */; };
 		D2308DCB6C323B7730B56482 /* HelpBarLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B36FCD0073A41950B73CA93 /* HelpBarLayout.swift */; };
 		D2D3753A06B047CF5E2CE48B /* GesturesSettingsPaneTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 218B53B9894E1932981D022B /* GesturesSettingsPaneTests.swift */; };
@@ -578,6 +580,7 @@
 		AEBC86A34A34C59AC30E35E2 /* TutorialPresentationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TutorialPresentationTests.swift; sourceTree = "<group>"; };
 		AF1F622D26181EB9FD48E2E2 /* GlobalBindingsSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlobalBindingsSection.swift; sourceTree = "<group>"; };
 		B0041FFCE8183E05C4AB10BA /* SettlingWriter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettlingWriter.swift; sourceTree = "<group>"; };
+		B13CF7C480B2583F424F034A /* WrappedWindowController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WrappedWindowController.swift; sourceTree = "<group>"; };
 		B31E83F74CC162ED676C8B50 /* UserShortcutsSettingsModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserShortcutsSettingsModel.swift; sourceTree = "<group>"; };
 		B33BA0629E7E585BE7396A2E /* SiteDetectionDiagnostics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SiteDetectionDiagnostics.swift; sourceTree = "<group>"; };
 		B4F160B6EBF6698147EEE786 /* TutorialAppMenuStep.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TutorialAppMenuStep.swift; sourceTree = "<group>"; };
@@ -665,6 +668,7 @@
 		F7C5C7AB5F4EB7EC768CBE5E /* TutorialControllerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TutorialControllerTests.swift; sourceTree = "<group>"; };
 		F8ACC4E0ECB5A732DC431C07 /* TutorialOnboarding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TutorialOnboarding.swift; sourceTree = "<group>"; };
 		F97B5880D3E72922C0940B6D /* UpdateCheckModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateCheckModel.swift; sourceTree = "<group>"; };
+		F9EEEECE73642EED206097AC /* WrappedSampleData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WrappedSampleData.swift; sourceTree = "<group>"; };
 		FA42A1EAB54E551B0FE31213 /* StatusMenu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusMenu.swift; sourceTree = "<group>"; };
 		FC1D1874C4467145FB40C5BB /* GestureCaptureController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GestureCaptureController.swift; sourceTree = "<group>"; };
 		FCBEFC6BE250D1A497CED3C6 /* FocusedFieldInspectorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocusedFieldInspectorTests.swift; sourceTree = "<group>"; };
@@ -992,9 +996,11 @@
 				DBAF1F3AF64786B4F38769AD /* WrappedImageExporter.swift */,
 				77393603E3EA19512A9623E0 /* WrappedModel.swift */,
 				65F6E071955BAF4F81BBC1CE /* WrappedPresentation.swift */,
+				F9EEEECE73642EED206097AC /* WrappedSampleData.swift */,
 				124B7BCE1A31CDF755321625 /* WrappedStyle.swift */,
 				5993DB61F76E0B9350238754 /* WrappedSummaryCard.swift */,
 				1DA718CD12C5B4FB6722F52B /* WrappedView.swift */,
+				B13CF7C480B2583F424F034A /* WrappedWindowController.swift */,
 			);
 			name = GestoMac;
 			path = Sources/GestoMac;
@@ -1529,9 +1535,11 @@
 				F4AE3174857BE56CD6158115 /* WrappedImageExporter.swift in Sources */,
 				199FD44D53E42DE85FA8A343 /* WrappedModel.swift in Sources */,
 				E024C0E2F0E31CB34080FEA0 /* WrappedPresentation.swift in Sources */,
+				7BFC3D19F127411C118E0271 /* WrappedSampleData.swift in Sources */,
 				02FF225FD2E844A4F7E6BA62 /* WrappedStyle.swift in Sources */,
 				998FA37EABB3C6FB24CEE9E3 /* WrappedSummaryCard.swift in Sources */,
 				E764EB23D93151CC40ECC55D /* WrappedView.swift in Sources */,
+				D1FB6F29AE7A765E900240A7 /* WrappedWindowController.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

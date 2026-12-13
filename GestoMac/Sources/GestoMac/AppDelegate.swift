@@ -34,6 +34,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     #endif
     /// Release notes window after an update and from "Neuerungen" in the About tab (issue #242). Created
     /// on demand; the notes file is read only when the window opens.
+    #if DEBUG
+    /// The Debug preview window of the Wrapped (issue #217). Release builds get it in Task 19/21.
+    private lazy var wrappedWindow = WrappedWindowController()
+    #endif
     private lazy var releaseNotes = ReleaseNotesController(
         factory: AppKitReleaseNotesWindowFactory(),
         loadNotes: { ReleaseNotesBundleFile.load(from: ReleaseNotesBundleFile.bundledURL) }
@@ -592,6 +596,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.releaseNotes.showAll()
         }
     }
+
+    #if DEBUG
+    /// Opens the Wrapped window with the sample report on the next main-actor turn, so the menu closes first.
+    func showWrappedSample() {
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            let model = WrappedModel(
+                report: WrappedSampleData.report(),
+                appName: { LauncherAppReader.installedApp(bundleIdentifier: $0)?.name },
+                userShortcutTitles: ["sample": "Reload Window"],
+                exporter: SavePanelWrappedExporter()
+            )
+            self.wrappedWindow.show(model: model)
+        }
+    }
+    #endif
 
     /// Opens the tutorial at step 1 on the next main-actor turn, regardless of the one-time flag.
     /// Called by "Tutorial erneut starten" in the general settings tab (issue #103).

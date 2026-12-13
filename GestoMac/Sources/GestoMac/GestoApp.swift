@@ -13,6 +13,7 @@ struct GestoApp: App {
                 recording: appDelegate.strokeRecording,
                 showHelpBar: { appDelegate.showHelpBarForFrontmostApp() },
                 siteDiagnostics: appDelegate.siteDiagnostics,
+                showWrappedSample: { appDelegate.showWrappedSample() },
                 openAccessibilitySettings: { appDelegate.openAccessibilitySettings() },
                 showSettingsWindow: { appDelegate.showSettingsWindow() },
                 disableCurrentSite: { appDelegate.disableGesturesOnCurrentSite() },

@@ -121,22 +121,24 @@ struct WrappedViewsTests {
         }
     }
 
-    @Test("card check: with GESTO_WRAPPED_CARD_DIR set, the nine cards are written as PNG files")
+    /// Card check for the design review: writes the nine cards as PNG files to a fixed folder in the home
+    /// directory. The folder is created if missing; any write failure fails the test. Running the tests
+    /// overwrites these files on purpose.
+    @Test("card check: the nine cards are written as PNG files for the design review")
     func cardCheck() throws {
-        guard let directory = ProcessInfo.processInfo.environment["GESTO_WRAPPED_CARD_DIR"] else {
-            // Not set: nothing to write. The rendering itself is covered by `everyCardRenders`.
-            return
-        }
         let model = Self.filledModel()
         let names = [
             "01-total", "02-time-saved", "03-top-gestures", "04-top-apps", "05-active-day",
             "06-months", "07-title", "08-tips", "09-summary",
         ]
-        let url = URL(fileURLWithPath: directory, isDirectory: true)
+        let url = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("projects/Gesto-local/Gesto-logs/wrapped-cards", isDirectory: true)
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         for (card, name) in zip(WrappedCard.allCases, names) {
             let data = try #require(WrappedImageRenderer.cardPNGData(card: card, model: model))
             try data.write(to: url.appendingPathComponent("\(name).png"), options: .atomic)
         }
+        let written = try FileManager.default.contentsOfDirectory(atPath: url.path)
+        #expect(names.allSatisfy { written.contains("\($0).png") })
     }
 }
