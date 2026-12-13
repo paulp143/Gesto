@@ -33,6 +33,14 @@ struct WrappedNotificationPolicyTests {
         #expect(step == .none)
     }
 
+    @Test("the permission is never asked outside November and December of the year it is for")
+    func noPermissionRequestInMarch() {
+        let step = WrappedNotificationPolicy.step(
+            today: Self.day(2027, 3, 10), state: WrappedNotificationState(), hasData: true, authorization: .notDetermined
+        )
+        #expect(step == .none)
+    }
+
     @Test("during November nothing is posted, even when authorized")
     func noNotificationInNovember() {
         let step = WrappedNotificationPolicy.step(

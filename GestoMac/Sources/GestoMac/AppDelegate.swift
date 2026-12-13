@@ -651,6 +651,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             appName: { LauncherAppReader.installedApp(bundleIdentifier: $0)?.name },
             exporter: SavePanelWrappedExporter(),
             showError: { message in
+                // The app is an accessory app: without activation the alert can stay behind other windows.
+                NSApp.activate()
                 let alert = NSAlert()
                 alert.messageText = message
                 alert.runModal()

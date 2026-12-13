@@ -38,8 +38,9 @@ public enum WrappedNotificationPolicy {
         let year = WrappedPeriod.notificationYear(on: today)
         guard hasData, (state.notifiedYear ?? .min) < year else { return .none }
 
-        // The permission is asked from 1 November on, once per year.
-        if authorization == .notDetermined, state.permissionRequestedYear != year {
+        // The permission is asked from 1 November on, once per year, and only in that year's November or December.
+        let inRequestWindow = today.year == year && today.month >= 11
+        if authorization == .notDetermined, inRequestWindow, state.permissionRequestedYear != year {
             return .requestPermission(year: year)
         }
         // The notification itself waits until 1 December.
