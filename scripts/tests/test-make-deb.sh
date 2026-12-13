@@ -98,7 +98,7 @@ if [ "$(uname -s)" = "Linux" ] && command -v dpkg-deb >/dev/null 2>&1; then
             echo "FAIL: unexpected control metadata ($pkg_name / $pkg_ver / $pkg_arch)"
             failures=$((failures + 1))
         fi
-        for dep in libc6 libgtk-4-1 libxcb1 libx11-6 libxext6 libcairo2 libcurl4; do
+        for dep in libc6 libgtk-4-1 libxcb1 libxcb-xinput0 libx11-6 libxext6 libcairo2 libcurl4; do
             if [[ "$pkg_deps" != *"$dep"* ]]; then
                 echo "FAIL: Depends missing $dep ($pkg_deps)"
                 failures=$((failures + 1))

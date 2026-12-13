@@ -25,7 +25,11 @@ let package = Package(
         .testTarget(name: "GestoLinuxKitTests", dependencies: ["GestoLinuxKit", "GestoAgentProtocol", core], exclude: ["Fixtures"]),
         .target(name: "CLinuxInput"),
         // libxcb (system library, headers in /usr/include) for the X11 active-app observer (issue #169).
-        .target(name: "CXCB", linkerSettings: [.linkedLibrary("xcb", .when(platforms: [.linux]))]),
+        .target(name: "CXCB", linkerSettings: [
+            .linkedLibrary("xcb", .when(platforms: [.linux])),
+            // XInput 2 for the trigger keys (issue #282).
+            .linkedLibrary("xcb-xinput", .when(platforms: [.linux])),
+        ]),
         .target(
             name: "GestoLinuxSystem",
             dependencies: ["GestoLinuxKit", "GestoAgentProtocol", "CLinuxInput", .target(name: "CXCB", condition: .when(platforms: [.linux])), core]
