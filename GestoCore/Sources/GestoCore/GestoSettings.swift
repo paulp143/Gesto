@@ -129,9 +129,11 @@ public struct GestoSettings: Codable, Sendable, Equatable {
     /// `setDirectionTolerance(_:)`.
     public private(set) var directionTolerance: Int
 
-    /// Button and modifiers that start gesture mode (issue #260). Default `.secondaryButtonDrag`. Stored under
-    /// "gestureTrigger" as the raw value, written only when it differs from the default. A missing, `null`,
-    /// non-string or unknown value takes the default. Change it through `setGestureTrigger(_:)`.
+    /// Button, key or modifiers that start gesture mode (issues #260, #279). Default `.secondaryButtonDrag`.
+    /// Stored under "gestureTrigger": a preset as its identifier string, any other trigger as an object (see
+    /// `GestureTriggerCoding.swift`). Written only when it differs from the default. A missing, `null`, or
+    /// invalid value takes the default. Older versions read an object as the default. Change it through
+    /// `setGestureTrigger(_:)`.
     public private(set) var gestureTrigger: GestureTrigger
 
     /// Entries of the search menu (issue #229), always normalized (see `SearchMenuEntry.normalized`).
@@ -446,8 +448,8 @@ public struct GestoSettings: Codable, Sendable, Equatable {
             .map(DirectionTolerance.clamped)
             ?? defaults.directionTolerance
         // Issue #260. Lossy: a missing, `null`, non-string or unknown value takes the default.
-        gestureTrigger = ((try? container.decodeIfPresent(String.self, forKey: .gestureTrigger)) ?? nil)
-            .flatMap(GestureTrigger.init(presetIdentifier:))
+        gestureTrigger = ((try? container.decodeIfPresent(LossyGestureTrigger.self, forKey: .gestureTrigger)) ?? nil)?
+            .value
             ?? defaults.gestureTrigger
 
         // Legacy field (issue #25), folded into `globalBindingOverrides` on decode and never written again (issue #72).
@@ -495,10 +497,9 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         try container.encode(EncodedTrailStyle(trailStyle), forKey: .trailStyle)
         try container.encode(directionTolerance, forKey: .directionTolerance)
         // Written only when changed (issue #260), so unchanged settings keep the defaults of future versions.
-        try container.encodeIfPresent(
-            gestureTrigger == .secondaryButtonDrag ? nil : gestureTrigger.presetIdentifier,
-            forKey: .gestureTrigger
-        )
+        if gestureTrigger != .secondaryButtonDrag {
+            try container.encode(EncodedGestureTrigger(gestureTrigger), forKey: .gestureTrigger)
+        }
         // Written only when changed, so unchanged settings keep the defaults of future versions.
         try container.encodeIfPresent(
             searchMenuEntries == SearchMenuEntry.defaults ? nil : searchMenuEntries.map(EncodedSearchMenuEntry.init),
