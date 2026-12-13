@@ -22,8 +22,8 @@
 ## 0.4.0
 
 ### Neu
-- Gesto Wrapped: ein Rückblick auf deine Gesten im Jahr, nur auf deinem Mac. Im Statusmenü erscheint „Your 2027 Wrapped“, sobald es Daten für das Jahr gibt. Das Wrapped zeigt deine Top-Gesten, die gesparte Zeit, deine meistgenutzten Apps, eine Monatsübersicht, einen Titel für deinen Gesten-Stil und Tipps für Gesten, die du nie benutzt hast. Die Zusammenfassung lässt sich als Bild speichern (nur macOS)
-- Am 1. Dezember erinnert dich eine Mitteilung an dein Gesto Wrapped. Die Erlaubnis dafür fragt Gesto ab November einmal (nur macOS)
+- Gesto Wrapped: ein Rückblick auf Ihre Gesten im Jahr, nur auf Ihrem Mac. Im Statusmenü erscheint „Your 2027 Wrapped“, sobald es Daten für das Jahr gibt. Das Wrapped zeigt Ihre Top-Gesten, die gesparte Zeit, Ihre meistgenutzten Apps, eine Monatsübersicht, einen Titel für Ihren Gesten-Stil und Tipps für Gesten, die Sie nie benutzt haben. Die Zusammenfassung lässt sich als Bild speichern (nur macOS)
+- Am 1. Dezember erinnert eine Mitteilung an Ihr Gesto Wrapped. Die Erlaubnis dafür fragt Gesto ab November einmal (nur macOS)
 
 ## 0.3.0
 
@@ -61,7 +61,7 @@
 ## 0.0.8
 
 ### Neu
-- Lokale Statistik für Gesto Wrapped: Gesto zählt auf deinem Mac, welche Geste in welcher App welche Aktion auslöst. Es speichert keine Uhrzeiten und keine Adressen, und nichts verlässt den Mac. Solange Websites unter „Gesperrt“ stehen, zählt Gesto zusätzlich die Domain der Seite. Die Zählung ist standardmäßig an und lässt sich unter Allgemein › Statistik abschalten und löschen (nur macOS)
+- Lokale Statistik für Gesto Wrapped: Gesto zählt auf Ihrem Mac, welche Geste in welcher App welche Aktion auslöst. Es speichert keine Uhrzeiten und keine Adressen, und nichts verlässt den Mac. Solange Websites unter „Gesperrt“ stehen, zählt Gesto zusätzlich die Domain der Seite. Die Zählung ist standardmäßig an und lässt sich unter Allgemein › Statistik abschalten und löschen (nur macOS)
 
 ## 0.0.7
 
@@ -76,4 +76,4 @@
 ## 0.0.5
 
 ### Neu
-- Updates lassen sich in der App installieren: Gesto lädt die neue Version erst, wenn du „Jetzt installieren“ drückst (nur macOS)
+- Updates lassen sich in der App installieren: Gesto lädt die neue Version erst, wenn Sie „Jetzt installieren“ drücken (nur macOS)
