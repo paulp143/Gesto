@@ -1,0 +1,19 @@
+{
+  "name": "key_control_f13_wrong_modifiers",
+  "trigger": {
+    "key": 105,
+    "label": "F13",
+    "modifiers": [
+      "control"
+    ]
+  },
+  "path": "right",
+  "events": [
+    "pressWithout",
+    "moves",
+    "release"
+  ],
+  "expected": {
+    "none": true
+  }
+}

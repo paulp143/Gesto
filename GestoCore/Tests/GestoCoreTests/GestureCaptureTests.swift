@@ -83,4 +83,17 @@ struct GestureCaptureTests {
         let outcome = StrokeOutcome(decision: .deliver(.empty), feedback: .none)
         #expect(GestureCapture(stroke: outcome, phase: .up) == nil)
     }
+
+    @Test func endsStrokeInitializerMatchesPhaseInitializer() {
+        let outcomes: [StrokeOutcome] = [
+            StrokeOutcome(decision: .passThrough, feedback: .none),
+            StrokeOutcome(decision: .suppress, feedback: .end(.discarded)),
+            StrokeOutcome(decision: .replayClick(at: point(0, 0)), feedback: .none),
+            StrokeOutcome(decision: .deliver(Gesture(.right)), feedback: .end(.recognized(Gesture(.right)))),
+        ]
+        for outcome in outcomes {
+            #expect(GestureCapture(stroke: outcome, endsStroke: true) == GestureCapture(stroke: outcome, phase: .up))
+            #expect(GestureCapture(stroke: outcome, endsStroke: false) == GestureCapture(stroke: outcome, phase: .dragged))
+        }
+    }
 }

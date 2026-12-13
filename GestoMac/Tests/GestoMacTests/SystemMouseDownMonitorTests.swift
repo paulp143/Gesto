@@ -10,7 +10,7 @@ private final class FakeMouseDownTapDriver {
 
     var driver: MouseDownTapDriver {
         MouseDownTapDriver(
-            install: { _ in
+            install: { _, _ in
                 self.installs += 1
                 return self.failsToInstall ? nil : NSObject()
             },

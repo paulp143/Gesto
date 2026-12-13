@@ -1,0 +1,21 @@
+{
+  "name": "modifiers_control_option_up_left",
+  "trigger": {
+    "modifiers": [
+      "control",
+      "option"
+    ]
+  },
+  "path": "up_left",
+  "events": [
+    "press",
+    "moves",
+    "release"
+  ],
+  "expected": {
+    "gesture": [
+      "up",
+      "left"
+    ]
+  }
+}

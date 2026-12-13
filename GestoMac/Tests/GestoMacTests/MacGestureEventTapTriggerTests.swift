@@ -94,4 +94,30 @@ struct MacGestureEventTapTriggerTests {
         tap.setTrigger(.secondaryButtonDrag)
         #expect(tap.process(triggerEvent(.up, button: .secondary, t: 0.1)) == .passThrough)
     }
+
+    @Test("a side-button trigger delivers its stroke and ignores the middle button")
+    func sideButtonTriggerDelivers() throws {
+        let log = TriggerGestureLog()
+        let trigger = try #require(GestureTrigger(button: .other(3)))
+        let tap = MacGestureEventTap(trigger: trigger, onGesture: { log.gestures.append($0) })
+        let middle = downStroke(button: .middle, modifiers: []).map { tap.process($0) }
+        #expect(middle.allSatisfy { $0 == .passThrough })
+        for event in downStroke(button: .other(3), modifiers: []) {
+            _ = tap.process(event)
+        }
+        #expect(log.gestures == [Gesture(.down)])
+    }
+
+    @Test("a custom modifier-and-button trigger needs exactly its modifier set")
+    func customModifierButtonTriggerNeedsExactSet() throws {
+        let log = TriggerGestureLog()
+        let trigger = try #require(GestureTrigger(button: .middle, modifiers: [.option, .command]))
+        let tap = MacGestureEventTap(trigger: trigger, onGesture: { log.gestures.append($0) })
+        let partial = downStroke(button: .middle, modifiers: [.option]).map { tap.process($0) }
+        #expect(partial.allSatisfy { $0 == .passThrough })
+        for event in downStroke(button: .middle, modifiers: [.option, .command]) {
+            _ = tap.process(event)
+        }
+        #expect(log.gestures == [Gesture(.down)])
+    }
 }

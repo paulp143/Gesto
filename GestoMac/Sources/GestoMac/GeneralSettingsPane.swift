@@ -11,10 +11,14 @@ struct GeneralSettingsPane: View {
     @Bindable var updateCheck: UpdateCheckModel
     /// Delete action and status of the statistics section (issues #214, #215).
     @Bindable var statistics: StatisticsSettingsModel
+    /// The trigger section: preset picker and recorder for a custom trigger (issue #281).
+    let gestureTrigger: GestureTriggerSettingsModel
     /// Opens the onboarding tutorial at step 1 (issue #103). Changes no setting.
     let startTutorial: @MainActor () -> Void
 
     static let gesturesSectionTitle = "Gesten"
+    static let recordTitle = "Aufnehmen"
+    static let cancelRecordingTitle = "Abbrechen"
     static let gesturesSectionSymbol = "hand.draw"
     static let gesturesToggleTitle = "Gesten erkennen"
     static let gesturesHint = "Ausgeschaltet erkennt Gesto keine Gesten, und die Maustasten verhalten sich wie ohne Gesto."
@@ -45,12 +49,35 @@ struct GeneralSettingsPane: View {
                     subtitle: settings.gestureTrigger.detail,
                     reset: settings.isModified(.gestureTrigger) ? resetGestureTrigger : nil
                 ) {
-                    Picker(Self.gestureTriggerTitle, selection: $settings.gestureTrigger) {
-                        ForEach(GestureTrigger.allCases, id: \.self) { trigger in
-                            Text(trigger.displayName).tag(trigger)
+                    Picker(Self.gestureTriggerTitle, selection: triggerChoice) {
+                        ForEach(GestureTrigger.presets, id: \.self) { trigger in
+                            Text(trigger.displayName).tag(GestureTriggerSettingsModel.Choice.preset(trigger))
                         }
+                        Text(GestureTrigger.customChoiceTitle).tag(GestureTriggerSettingsModel.Choice.custom)
                     }
                     .labelsHidden()
+                }
+                if gestureTrigger.choice == .custom {
+                    SettingsRow(gestureTrigger.trigger.displayName) {
+                        Button(gestureTrigger.isRecording ? Self.cancelRecordingTitle : Self.recordTitle) {
+                            if gestureTrigger.isRecording {
+                                gestureTrigger.cancelRecording()
+                            } else {
+                                gestureTrigger.startRecording()
+                            }
+                        }
+                    }
+                    .onDisappear { gestureTrigger.cancelRecording() }
+                    if let hint = gestureTrigger.hint {
+                        Text(hint)
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                    }
+                    ForEach(gestureTrigger.warnings, id: \.self) { warning in
+                        Text(warning)
+                            .font(.callout)
+                            .foregroundStyle(.orange)
+                    }
                 }
             } header: {
                 SettingsSectionHeader(title: Self.gesturesSectionTitle, systemImage: Self.gesturesSectionSymbol)
@@ -165,5 +192,10 @@ struct GeneralSettingsPane: View {
     /// Resets "Auslöser" to the right-button drag (issue #260).
     private var resetGestureTrigger: @MainActor () -> Void {
         { settings.reset(.gestureTrigger) }
+    }
+
+    /// The picker's selection, read from and written to the trigger model (issue #281).
+    private var triggerChoice: Binding<GestureTriggerSettingsModel.Choice> {
+        Binding(get: { gestureTrigger.choice }, set: { gestureTrigger.choice = $0 })
     }
 }

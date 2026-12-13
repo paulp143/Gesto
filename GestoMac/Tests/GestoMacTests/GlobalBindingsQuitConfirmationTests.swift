@@ -91,7 +91,7 @@ struct GlobalBindingsQuitConfirmationTests {
 
     @Test func clickOverflowInterruptedHints() async {
         let cases: [(GestureCapture, String)] = [
-            (.click, GlobalBindingsSettingsModel.noGestureHint),
+            (.click, GlobalBindingsSettingsModel.noGestureHint(for: .secondaryButtonDrag)),
             (.overflow, GlobalBindingsSettingsModel.tooManyHint),
             (.interrupted, GlobalBindingsSettingsModel.interruptedHint),
         ]

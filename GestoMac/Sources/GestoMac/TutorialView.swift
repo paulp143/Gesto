@@ -23,6 +23,8 @@ struct TutorialView: View {
     let appMenu: AppMenuSettingsModel
     /// Settings, icons and the open-settings action of steps 2 and 3 (issues #101, #102).
     let dependencies: TutorialDependencies
+    /// The trigger the user chose; the texts name it (issue #279).
+    private var gestureTrigger: GestureTrigger { dependencies.settings.gestureTrigger }
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// `false` until the view appeared; flipping it starts the start sequence. Stays `true`, so
@@ -57,7 +59,7 @@ struct TutorialView: View {
                 Text(TutorialPresentation.headerTitle(for: step))
                     .font(.system(size: 26, weight: .bold))
                     .introReveal(isRevealed, reduceMotion: reduceMotion, delay: 0.25)
-                Text(TutorialPresentation.explanation(for: step))
+                Text(TutorialPresentation.explanation(for: step, trigger: gestureTrigger))
                     .font(.body)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
@@ -98,7 +100,7 @@ struct TutorialView: View {
         GestureTrail(isDrawn: isRevealed, reduceMotion: reduceMotion, delay: 0.9)
         if let exercise = progress.currentExercise {
             exerciseSymbol(exercise)
-            Text(TutorialPresentation.instruction(for: exercise))
+            Text(TutorialPresentation.instruction(for: exercise, trigger: gestureTrigger))
                 .font(.headline)
                 .multilineTextAlignment(.center)
                 .lineLimit(2)
@@ -132,14 +134,14 @@ struct TutorialView: View {
                 Image(systemName: name)
                     .font(.system(size: 28, weight: .semibold))
             } else {
-                Text(TutorialPresentation.symbol(for: exercise))
+                Text(TutorialPresentation.symbol(for: exercise, trigger: gestureTrigger))
                     .font(.system(size: 24, weight: .semibold, design: .rounded))
             }
         }
         .foregroundStyle(Color.accentColor)
         .frame(width: 64, height: 64)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(TutorialPresentation.accessibilityLabel(for: exercise))
+        .accessibilityLabel(TutorialPresentation.accessibilityLabel(for: exercise, trigger: gestureTrigger))
     }
 
     /// Feedback of the last attempt or the availability note. Always two lines high.
@@ -174,7 +176,7 @@ struct TutorialView: View {
             ForEach(Array(progress.currentExercises.enumerated()), id: \.offset) { index, exercise in
                 let isSolved = index < progress.solvedExerciseCount
                 Label(
-                    TutorialPresentation.checklistTitle(for: exercise),
+                    TutorialPresentation.checklistTitle(for: exercise, trigger: gestureTrigger),
                     systemImage: isSolved ? "checkmark.circle.fill" : "circle"
                 )
                 .font(.callout)

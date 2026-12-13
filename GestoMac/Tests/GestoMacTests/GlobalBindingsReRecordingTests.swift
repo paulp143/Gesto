@@ -155,7 +155,7 @@ struct GlobalBindingsReRecordingTests {
         f.model.toggleRecording(for: .row(left))
         f.source.deliver(.click)
         await settle()
-        #expect(f.model.hint == .init(target: .row(left), text: GlobalBindingsSettingsModel.noGestureHint, isError: true))
+        #expect(f.model.hint == .init(target: .row(left), text: GlobalBindingsSettingsModel.noGestureHint(for: .secondaryButtonDrag), isError: true))
         #expect(f.settings.settings == before)
 
         // Overflow

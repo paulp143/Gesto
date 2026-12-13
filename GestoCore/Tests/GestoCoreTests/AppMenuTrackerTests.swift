@@ -90,7 +90,7 @@ struct AppMenuTrackerTests {
         }
     }
 
-    @Test(arguments: [PointerButton.secondary, .other])
+    @Test(arguments: [PointerButton.secondary, .other(3)])
     func anotherButtonClosesAndSwallowsTheWholeClickEvenOnAnIcon(button: PointerButton) {
         var tracker = openTracker()
         let down = tracker.handle(event(.down, button, dx: upIcon.dx, dy: upIcon.dy))
@@ -102,7 +102,7 @@ struct AppMenuTrackerTests {
         #expect(!tracker.isEngaged)
     }
 
-    @Test(arguments: [PointerButton.primary, .secondary, .other])
+    @Test(arguments: [PointerButton.primary, .secondary, .other(3)])
     func anUpWithoutItsDownPassesThroughWhileOpen(button: PointerButton) {
         var tracker = openTracker()
         #expect(tracker.handle(event(.up, button)) == AppMenuOutcome(disposition: .passThrough))
@@ -170,13 +170,13 @@ struct AppMenuTrackerTests {
 
     @Test func dismissKeepsTheHoldAndCancelDropsEverything() {
         var tracker = openTracker()
-        _ = tracker.handle(event(.down, .other))
+        _ = tracker.handle(event(.down, .other(3)))
         _ = tracker.open(at: center)
         #expect(tracker.dismiss() == .hide)
         #expect(tracker.isEngaged)
         #expect(tracker.cancel() == .none)
         #expect(!tracker.isEngaged)
-        #expect(tracker.handle(event(.up, .other)) == .notHandled)
+        #expect(tracker.handle(event(.up, .other(3))) == .notHandled)
     }
 
     @Test func cancelWhileOpenHides() {

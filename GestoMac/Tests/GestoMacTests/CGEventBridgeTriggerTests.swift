@@ -25,9 +25,11 @@ struct CGEventBridgeTriggerTests {
 
     @Test func otherButtonNumberTwoIsTheMiddleButton() {
         #expect(CGEventBridge.otherButton(2) == .middle)
-        #expect(CGEventBridge.otherButton(3) == .other)
-        #expect(CGEventBridge.otherButton(4) == .other)
-        #expect(CGEventBridge.otherButton(0) == .other)
+    }
+
+    @Test func sideButtonNumbersMapToOther() {
+        #expect(CGEventBridge.otherButton(3) == .other(3))
+        #expect(CGEventBridge.otherButton(4) == .other(4))
     }
 
     @Test func otherMouseDownWithButtonTwoIsMiddle() throws {
@@ -40,7 +42,7 @@ struct CGEventBridgeTriggerTests {
 
     @Test func otherMouseWithoutButtonNumberStaysOther() throws {
         let event = try #require(CGEventBridge.pointerEvent(type: .otherMouseUp, location: .zero, timestamp: 0))
-        #expect(event.button == .other)
+        #expect(event.button == .other(0))
         #expect(event.phase == .up)
     }
 
@@ -50,5 +52,57 @@ struct CGEventBridgeTriggerTests {
         ))
         #expect(event.button == .primary)
         #expect(event.modifiers == [.option])
+    }
+
+    @Test func gestureMaskPerTriggerKind() {
+        func isSet(_ mask: CGEventMask, _ type: CGEventType) -> Bool { mask & (CGEventMask(1) << type.rawValue) != 0 }
+        let right = CGEventBridge.gestureEventMask(for: .secondaryButtonDrag)
+        #expect(isSet(right, .rightMouseDown) && isSet(right, .rightMouseUp) && !isSet(right, .otherMouseDown))
+        let side = CGEventBridge.gestureEventMask(for: GestureTrigger(button: .other(3))!)
+        #expect(isSet(side, .otherMouseDown) && !isSet(side, .rightMouseDown) && !isSet(side, .keyDown))
+        let key = CGEventBridge.gestureEventMask(for: GestureTrigger(key: TriggerKey(code: 105, label: "F13")!))
+        #expect(isSet(key, .keyDown) && isSet(key, .keyUp) && !isSet(key, .leftMouseDown) && !isSet(key, .flagsChanged))
+        let modifiers = CGEventBridge.gestureEventMask(for: GestureTrigger(holding: [.control])!)
+        #expect(isSet(modifiers, .flagsChanged) && !isSet(modifiers, .keyDown) && !isSet(modifiers, .leftMouseDown))
+    }
+
+    @Test func strokeMaskOnlyForKeyTriggers() {
+        func isSet(_ mask: CGEventMask, _ type: CGEventType) -> Bool { mask & (CGEventMask(1) << type.rawValue) != 0 }
+        #expect(CGEventBridge.strokeEventMask(for: .secondaryButtonDrag) == 0)
+        #expect(CGEventBridge.strokeEventMask(for: .middleButtonDrag) == 0)
+        let key = CGEventBridge.strokeEventMask(for: GestureTrigger(key: TriggerKey(code: 105, label: "F13")!))
+        #expect(isSet(key, .mouseMoved) && isSet(key, .leftMouseDown) && isSet(key, .otherMouseDown) && !isSet(key, .keyDown))
+        let modifiers = CGEventBridge.strokeEventMask(for: GestureTrigger(holding: [.control])!)
+        #expect(isSet(modifiers, .keyDown) && isSet(modifiers, .mouseMoved))
+    }
+
+    @Test func menuMaskAddsRightButtonForNonRightTriggers() {
+        func isSet(_ mask: CGEventMask, _ type: CGEventType) -> Bool { mask & (CGEventMask(1) << type.rawValue) != 0 }
+        #expect(!isSet(CGEventBridge.menuEventMask(for: .secondaryButtonDrag), .rightMouseDown))
+        #expect(isSet(CGEventBridge.menuEventMask(for: .middleButtonDrag), .rightMouseDown))
+        #expect(isSet(CGEventBridge.menuEventMask(for: .shiftPrimaryButtonDrag), .rightMouseUp))
+        #expect(isSet(CGEventBridge.menuEventMask(for: GestureTrigger(holding: [.control])!), .rightMouseDragged))
+    }
+
+    @Test func helpBarMaskAddsRightDownForNonRightTriggers() {
+        func isSet(_ mask: CGEventMask, _ type: CGEventType) -> Bool { mask & (CGEventMask(1) << type.rawValue) != 0 }
+        #expect(!isSet(CGEventBridge.helpBarDismissEventMask(for: .secondaryButtonDrag), .rightMouseDown))
+        #expect(isSet(CGEventBridge.helpBarDismissEventMask(for: .optionPrimaryButtonDrag), .rightMouseDown))
+        #expect(isSet(CGEventBridge.helpBarDismissEventMask(for: .optionPrimaryButtonDrag), .leftMouseDown))
+    }
+
+    @Test func triggerKeyInputMapsDownUpFlags() {
+        #expect(CGEventBridge.triggerKeyInput(type: .keyDown, keyCode: 105, flags: [.maskCommand], isRepeat: true)
+            == .keyDown(code: 105, modifiers: [.command], isRepeat: true))
+        #expect(CGEventBridge.triggerKeyInput(type: .keyUp, keyCode: 105, flags: [], isRepeat: false) == .keyUp(code: 105))
+        #expect(CGEventBridge.triggerKeyInput(type: .flagsChanged, keyCode: 0, flags: [.maskControl], isRepeat: false)
+            == .modifiersChanged([.control]))
+        #expect(CGEventBridge.triggerKeyInput(type: .keyDown, keyCode: 1_000_000, flags: [], isRepeat: false)
+            == .keyDown(code: TriggerKeyInput.unidentifiedKeyCode, modifiers: [], isRepeat: false))
+    }
+
+    @Test func nonKeyTypesGiveNoKeyInput() {
+        #expect(CGEventBridge.triggerKeyInput(type: .leftMouseDown, keyCode: 105, flags: [], isRepeat: false) == nil)
+        #expect(CGEventBridge.triggerKeyInput(type: .mouseMoved, keyCode: 0, flags: [], isRepeat: false) == nil)
     }
 }

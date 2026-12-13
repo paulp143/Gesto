@@ -1,0 +1,21 @@
+{
+  "name": "pointer_command_secondary_up_right",
+  "trigger": {
+    "button": 1,
+    "modifiers": [
+      "command"
+    ]
+  },
+  "path": "up_right",
+  "events": [
+    "press",
+    "moves",
+    "release"
+  ],
+  "expected": {
+    "gesture": [
+      "up",
+      "right"
+    ]
+  }
+}

@@ -3,17 +3,19 @@ import Testing
 
 @Suite("MenuPressHold")
 struct MenuPressHoldTests {
+    private static let allButtons: [PointerButton] = [.primary, .secondary, .middle, .other(3)]
+
     @Test func startsIdle() {
         #expect(!MenuPressHold().isActive)
     }
 
     @Test func holdsAndReleasesEachButtonIndependently() {
         var hold = MenuPressHold()
-        for button in PointerButton.allCases {
+        for button in Self.allButtons {
             hold.hold(button)
             #expect(hold.isHeld(button))
             #expect(hold.isActive)
-            for other in PointerButton.allCases where other != button {
+            for other in Self.allButtons where other != button {
                 #expect(!hold.isHeld(other))
             }
             hold.release(button)
@@ -33,11 +35,11 @@ struct MenuPressHoldTests {
     @Test func resetClearsButtonsAndCancelKey() {
         var hold = MenuPressHold()
         hold.hold(.primary)
-        hold.hold(.other)
+        hold.hold(.other(3))
         hold.isCancelKeyHeld = true
         hold.reset()
         #expect(!hold.isActive)
         #expect(!hold.isHeld(.primary))
-        #expect(!hold.isHeld(.other))
+        #expect(!hold.isHeld(.other(3)))
     }
 }

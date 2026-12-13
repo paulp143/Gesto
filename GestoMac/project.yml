@@ -85,6 +85,9 @@ targets:
     sources:
       - path: Tests/GestoMacTests
       - path: Sources/GestoMac/GestureTriggerPresentation.swift
+      - path: Sources/GestoMac/TriggerKeyLabel.swift
+      - path: Sources/GestoMac/GestureTriggerSettingsModel.swift
+      - path: Sources/GestoMac/TriggerRecorderMonitor.swift
       - path: Sources/GestoMac/UsageTrackingController.swift
       - path: Sources/GestoMac/ReleaseNotesPresentation.swift
       - path: Sources/GestoMac/ReleaseNotesSeenVersionDefaults.swift
@@ -140,6 +143,7 @@ targets:
       - path: Sources/GestoMac/UserShortcutsSettingsModel.swift
       - path: Sources/GestoMac/FixtureDirectoryWriter.swift
       - path: Sources/GestoMac/MacGestureEventTap.swift
+      - path: Sources/GestoMac/KeyTriggerStrokeTap.swift
       - path: Sources/GestoMac/GestureFeedbackPresenter.swift
       - path: Sources/GestoMac/OneShotTimer.swift
       - path: Sources/GestoMac/GestureFeedbackController.swift

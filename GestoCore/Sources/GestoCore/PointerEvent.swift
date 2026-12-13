@@ -1,13 +1,34 @@
 /// Mouse button of a platform pointer event.
-public enum PointerButton: Sendable, Equatable, CaseIterable {
+public enum PointerButton: Sendable, Hashable {
     /// Left button, or a one-finger click on a trackpad.
     case primary
     /// Right button, or a two-finger click on a trackpad.
     case secondary
     /// Middle button (button number 2), issue #260.
     case middle
-    /// Any further button (side buttons).
-    case other
+    /// Side button with its platform-independent number (≥ 3): 3 = back / BTN_SIDE, 4 = forward / BTN_EXTRA, …
+    case other(Int)
+
+    /// Platform-independent number: 0 primary, 1 secondary, 2 middle, n for `.other(n)`.
+    public var number: Int {
+        switch self {
+        case .primary: 0
+        case .secondary: 1
+        case .middle: 2
+        case .other(let number): number
+        }
+    }
+
+    /// `nil` for negative numbers; 0, 1 and 2 give the named cases; n ≥ 3 gives `.other(n)`.
+    public init?(number: Int) {
+        switch number {
+        case ..<0: return nil
+        case 0: self = .primary
+        case 1: self = .secondary
+        case 2: self = .middle
+        default: self = .other(number)
+        }
+    }
 }
 
 /// Modifier keys held during a pointer event (issue #260). A platform-independent subset of the

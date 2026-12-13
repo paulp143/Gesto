@@ -1,0 +1,15 @@
+{
+  "name": "key_f13_tap",
+  "trigger": {
+    "key": 105,
+    "label": "F13"
+  },
+  "path": "right",
+  "events": [
+    "press",
+    "releaseInPlace"
+  ],
+  "expected": {
+    "replay": true
+  }
+}

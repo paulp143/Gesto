@@ -1,0 +1,21 @@
+{
+  "name": "pointer_option_command_middle_left",
+  "trigger": {
+    "button": 2,
+    "modifiers": [
+      "option",
+      "command"
+    ]
+  },
+  "path": "left",
+  "events": [
+    "press",
+    "moves",
+    "release"
+  ],
+  "expected": {
+    "gesture": [
+      "left"
+    ]
+  }
+}

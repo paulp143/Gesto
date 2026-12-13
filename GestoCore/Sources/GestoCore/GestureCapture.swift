@@ -16,6 +16,12 @@ public enum GestureCapture: Equatable, Sendable {
     /// reports a discarded stroke is `.overflow`. Everything else (drags, downs, pass-through)
     /// is `nil`. O(1), no allocation beyond the gesture itself.
     public init?(stroke outcome: StrokeOutcome, phase: PointerEvent.Phase) {
+        self.init(stroke: outcome, endsStroke: phase == .up)
+    }
+
+    /// Same as `init?(stroke:phase:)`, for platforms that report a stroke end without a pointer phase
+    /// (key triggers, issue #281): `endsStroke` is `true` for the event that ended the stroke.
+    public init?(stroke outcome: StrokeOutcome, endsStroke: Bool) {
         switch outcome.decision {
         case .deliver(let gesture):
             guard !gesture.isEmpty else { return nil }
@@ -23,7 +29,7 @@ public enum GestureCapture: Equatable, Sendable {
         case .replayClick:
             self = .click
         case .suppress:
-            guard phase == .up, outcome.feedback == .end(.discarded) else { return nil }
+            guard endsStroke, outcome.feedback == .end(.discarded) else { return nil }
             self = .overflow
         case .passThrough:
             return nil

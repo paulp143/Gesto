@@ -231,7 +231,7 @@ struct MacGestureEventTapSiteTests {
         let source = FakeActiveSiteSource(host: "example.com")
         let tap = makeTap(log: log, source: source, state: blockedSite)
         _ = tap.process(event(.down, 100, 100, button: .primary))
-        _ = tap.process(event(.down, 100, 100, button: .other))
+        _ = tap.process(event(.down, 100, 100, button: .other(3)))
         #expect(source.readCount == 0)
     }
 

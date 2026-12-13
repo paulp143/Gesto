@@ -171,7 +171,7 @@ struct AppProfilesBundledRecordingTests {
         f.model.startAddingGesture()
         f.source.deliver(.click)
         await settle()
-        #expect(f.model.hint?.text == GlobalBindingsSettingsModel.noGestureHint)
+        #expect(f.model.hint?.text == GlobalBindingsSettingsModel.noGestureHint(for: .secondaryButtonDrag))
 
         f.model.startAddingGesture()
         f.source.deliver(.overflow)

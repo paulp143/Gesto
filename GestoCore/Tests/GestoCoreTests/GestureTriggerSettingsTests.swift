@@ -22,7 +22,7 @@ struct GestureTriggerSettingsTests {
         #expect(!json.contains("gestureTrigger"))
     }
 
-    @Test(arguments: GestureTrigger.allCases)
+    @Test(arguments: GestureTrigger.presets)
     func changedTriggerRoundTrips(trigger: GestureTrigger) throws {
         var settings = GestoSettings.default
         settings.setGestureTrigger(trigger)
@@ -30,7 +30,7 @@ struct GestureTriggerSettingsTests {
         if trigger == .secondaryButtonDrag {
             #expect(!json.contains("gestureTrigger"))
         } else {
-            #expect(json.contains(#""gestureTrigger":"\#(trigger.rawValue)""#))
+            #expect(json.contains(#""gestureTrigger":"\#(trigger.presetIdentifier ?? "")""#))
         }
         #expect(try decode(json).gestureTrigger == trigger)
     }
@@ -66,5 +66,84 @@ struct GestureTriggerSettingsTests {
         #expect(settings.gestureTrigger == .secondaryButtonDrag)
         #expect(!ResettableSetting.gestureTrigger.isModified(in: settings))
         #expect(settings.directionTolerance == 40)
+    }
+
+    @Test func presetsStayStrings() throws {
+        var settings = GestoSettings.default
+        settings.setGestureTrigger(.middleButtonDrag)
+        #expect(try encodedJSON(settings).contains(#""gestureTrigger":"middleButtonDrag""#))
+    }
+
+    @Test func customButtonIsAnObject() throws {
+        var settings = GestoSettings.default
+        settings.setGestureTrigger(try #require(GestureTrigger(button: .other(3), modifiers: [.command, .option])))
+        let json = try encodedJSON(settings)
+        #expect(json.contains(#""button":3"#))
+        #expect(json.contains(#""modifiers":["option","command"]"#))
+        #expect(try decode(json).gestureTrigger == settings.gestureTrigger)
+    }
+
+    @Test func keyTriggerRoundTrips() throws {
+        let key = try #require(TriggerKey(code: 105, label: "F13"))
+        var settings = GestoSettings.default
+        settings.setGestureTrigger(GestureTrigger(key: key, modifiers: [.control]))
+        let json = try encodedJSON(settings)
+        #expect(json.contains(#""key":105"#))
+        #expect(json.contains(#""label":"F13""#))
+        #expect(try decode(json).gestureTrigger == settings.gestureTrigger)
+    }
+
+    @Test func modifierOnlyRoundTrips() throws {
+        var settings = GestoSettings.default
+        settings.setGestureTrigger(try #require(GestureTrigger(holding: [.control, .option])))
+        let json = try encodedJSON(settings)
+        #expect(try decode(json).gestureTrigger == settings.gestureTrigger)
+    }
+
+    @Test func objectEqualToPresetIsWrittenAsString() throws {
+        let settings = try decode(#"{"gestureTrigger":{"button":2}}"#)
+        #expect(settings.gestureTrigger == .middleButtonDrag)
+        var changed = settings
+        changed.setGestureTrigger(.middleButtonDrag)
+        #expect(try encodedJSON(changed).contains(#""gestureTrigger":"middleButtonDrag""#))
+    }
+
+    @Test func modifierNamesAreWrittenInFixedOrder() throws {
+        let modifiers: PointerModifiers = [.command, .control, .shift, .option]
+        #expect(modifiers.encodedNames == ["control", "option", "shift", "command"])
+        let settings = try decode(#"{"gestureTrigger":{"button":3,"modifiers":["command","control"]}}"#)
+        #expect(settings.gestureTrigger == GestureTrigger(button: .other(3), modifiers: [.control, .command]))
+    }
+
+    @Test func labelIsTruncated() throws {
+        let long = String(repeating: "x", count: 40)
+        let settings = try decode(#"{"gestureTrigger":{"key":65,"label":"\#(long)"}}"#)
+        guard case .key(let key) = settings.gestureTrigger.input else {
+            Issue.record("expected a key trigger")
+            return
+        }
+        #expect(key.label.count == TriggerKey.maximumLabelLength)
+    }
+
+    @Test(arguments: [
+        #"{"button":2,"modifiers":["hyper"]}"#,
+        #"{"button":3,"key":105,"label":"F13"}"#,
+        #"{"button":32}"#,
+        #"{"button":0}"#,
+        #"{"button":-1}"#,
+        #"{"modifiers":[]}"#,
+        #"{"key":105,"label":""}"#,
+        #"{"key":65535,"label":"X"}"#,
+        #"{"key":"x","label":"X"}"#,
+    ])
+    func invalidObjectTakesTheDefault(object: String) throws {
+        let settings = try decode(#"{"gestureTrigger":\#(object)}"#)
+        #expect(settings.gestureTrigger == .secondaryButtonDrag)
+    }
+
+    @Test(arguments: GestureTrigger.presets)
+    func oldStringFilesStillDecode(trigger: GestureTrigger) throws {
+        let identifier = try #require(trigger.presetIdentifier)
+        #expect(try decode(#"{"gestureTrigger":"\#(identifier)"}"#).gestureTrigger == trigger)
     }
 }
