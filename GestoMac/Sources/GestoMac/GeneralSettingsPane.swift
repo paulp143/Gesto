@@ -46,7 +46,7 @@ struct GeneralSettingsPane: View {
                     reset: settings.isModified(.gestureTrigger) ? resetGestureTrigger : nil
                 ) {
                     Picker(Self.gestureTriggerTitle, selection: $settings.gestureTrigger) {
-                        ForEach(GestureTrigger.allCases, id: \.self) { trigger in
+                        ForEach(GestureTrigger.presets, id: \.self) { trigger in
                             Text(trigger.displayName).tag(trigger)
                         }
                     }

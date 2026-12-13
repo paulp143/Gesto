@@ -543,16 +543,17 @@ final class MacGestureEventTap: GestureInputSource {
 
     /// Event types the tap listens to for `trigger`. Everything else never reaches Gesto.
     private static func eventMask(for trigger: GestureTrigger) -> CGEventMask {
-        switch trigger {
-        case .secondaryButtonDrag:
+        switch trigger.button {
+        case .secondary?, nil:
+            // Key and modifier triggers listen to the right button until Task 9 adds their masks.
             (CGEventMask(1) << CGEventType.rightMouseDown.rawValue)
                 | (CGEventMask(1) << CGEventType.rightMouseDragged.rawValue)
                 | (CGEventMask(1) << CGEventType.rightMouseUp.rawValue)
-        case .middleButtonDrag:
+        case .middle?, .other(_)?:
             (CGEventMask(1) << CGEventType.otherMouseDown.rawValue)
                 | (CGEventMask(1) << CGEventType.otherMouseDragged.rawValue)
                 | (CGEventMask(1) << CGEventType.otherMouseUp.rawValue)
-        case .optionPrimaryButtonDrag, .controlPrimaryButtonDrag, .shiftPrimaryButtonDrag:
+        case .primary?:
             (CGEventMask(1) << CGEventType.leftMouseDown.rawValue)
                 | (CGEventMask(1) << CGEventType.leftMouseDragged.rawValue)
                 | (CGEventMask(1) << CGEventType.leftMouseUp.rawValue)

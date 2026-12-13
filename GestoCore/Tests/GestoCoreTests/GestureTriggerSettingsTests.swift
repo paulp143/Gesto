@@ -22,7 +22,7 @@ struct GestureTriggerSettingsTests {
         #expect(!json.contains("gestureTrigger"))
     }
 
-    @Test(arguments: GestureTrigger.allCases)
+    @Test(arguments: GestureTrigger.presets)
     func changedTriggerRoundTrips(trigger: GestureTrigger) throws {
         var settings = GestoSettings.default
         settings.setGestureTrigger(trigger)
@@ -30,7 +30,7 @@ struct GestureTriggerSettingsTests {
         if trigger == .secondaryButtonDrag {
             #expect(!json.contains("gestureTrigger"))
         } else {
-            #expect(json.contains(#""gestureTrigger":"\#(trigger.rawValue)""#))
+            #expect(json.contains(#""gestureTrigger":"\#(trigger.presetIdentifier ?? "")""#))
         }
         #expect(try decode(json).gestureTrigger == trigger)
     }

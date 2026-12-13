@@ -145,13 +145,16 @@ enum CGEventBridge {
         let position = CGPoint(x: point.x, y: point.y)
         let flags = eventFlags(for: trigger.requiredModifiers ?? [])
         let kind: (down: CGEventType, up: CGEventType, button: CGMouseButton)
-        switch trigger {
-        case .secondaryButtonDrag:
+        switch trigger.button {
+        case .secondary?:
             kind = (.rightMouseDown, .rightMouseUp, .right)
-        case .middleButtonDrag:
+        case .middle?:
             kind = (.otherMouseDown, .otherMouseUp, .center)
-        case .optionPrimaryButtonDrag, .controlPrimaryButtonDrag, .shiftPrimaryButtonDrag:
+        case .primary?:
             kind = (.leftMouseDown, .leftMouseUp, .left)
+        case .other(_)?, nil:
+            // Side buttons (Task 8) and key or modifier triggers (Task 9) replay later; until then nothing is posted.
+            return
         }
         postSynthetic(kind.down, button: kind.button, at: position, flags: flags)
         postSynthetic(kind.up, button: kind.button, at: position, flags: flags)

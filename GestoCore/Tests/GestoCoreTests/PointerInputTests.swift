@@ -5,7 +5,7 @@ import Testing
 @Suite("Pointer input")
 struct PointerInputTests {
     @Test func triggerCases() {
-        #expect(GestureTrigger.allCases == [
+        #expect(GestureTrigger.presets == [
             .secondaryButtonDrag,
             .middleButtonDrag,
             .optionPrimaryButtonDrag,
@@ -14,14 +14,12 @@ struct PointerInputTests {
         ])
     }
 
-    @Test func triggerRawValueIsStable() {
-        #expect(GestureTrigger.secondaryButtonDrag.rawValue == "secondaryButtonDrag")
+    @Test func triggerIdentifierIsStable() {
+        #expect(GestureTrigger.secondaryButtonDrag.presetIdentifier == "secondaryButtonDrag")
     }
 
-    @Test func triggerRoundTripsThroughJSON() throws {
-        let data = try JSONEncoder().encode([GestureTrigger.secondaryButtonDrag])
-        let decoded = try JSONDecoder().decode([GestureTrigger].self, from: data)
-        #expect(decoded == [.secondaryButtonDrag])
+    @Test func triggerIdentifierRoundTrips() {
+        #expect(GestureTrigger(presetIdentifier: "secondaryButtonDrag") == .secondaryButtonDrag)
     }
 
     @Test func otherButtonKeepsItsNumber() {

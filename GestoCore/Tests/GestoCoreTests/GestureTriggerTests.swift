@@ -29,8 +29,8 @@ struct GestureTriggerTests {
         return decision
     }
 
-    @Test func rawValuesAreStable() {
-        #expect(GestureTrigger.allCases.map(\.rawValue) == [
+    @Test func presetIdentifiersAreStable() {
+        #expect(GestureTrigger.presets.map(\.presetIdentifier) == [
             "secondaryButtonDrag",
             "middleButtonDrag",
             "optionPrimaryButtonDrag",
@@ -39,10 +39,10 @@ struct GestureTriggerTests {
         ])
     }
 
-    @Test(arguments: GestureTrigger.allCases)
-    func roundTripsThroughJSON(trigger: GestureTrigger) throws {
-        let data = try JSONEncoder().encode(trigger)
-        #expect(try JSONDecoder().decode(GestureTrigger.self, from: data) == trigger)
+    @Test(arguments: GestureTrigger.presets)
+    func presetIdentifierRoundTrips(trigger: GestureTrigger) throws {
+        let identifier = try #require(trigger.presetIdentifier)
+        #expect(GestureTrigger(presetIdentifier: identifier) == trigger)
     }
 
     @Test func buttonAndRequiredModifiersPerTrigger() {
@@ -84,12 +84,12 @@ struct GestureTriggerTests {
 
     /// The same recorded stroke (`right`, expected → ) must be delivered under every trigger, with
     /// the trigger's own button and modifiers.
-    @Test(arguments: GestureTrigger.allCases)
+    @Test(arguments: GestureTrigger.presets)
     func recordedStrokeIsDeliveredUnderEveryTrigger(trigger: GestureTrigger) throws {
         let fixture = try Fixtures.load("right")
         let expected = GestureRecognizer.recognize(fixture.points)
         try #require(!expected.isEmpty)
-        let input = Self.events(fixture.points, button: trigger.button, modifiers: trigger.requiredModifiers ?? [])
+        let input = Self.events(fixture.points, button: try #require(trigger.button), modifiers: trigger.requiredModifiers ?? [])
         #expect(Self.lastDecision(input, trigger: trigger) == .deliver(expected))
     }
 
@@ -103,7 +103,7 @@ struct GestureTriggerTests {
         let fixture = try Fixtures.load(name)
         let expected = GestureRecognizer.recognize(fixture.points)
         try #require(!expected.isEmpty)
-        let input = Self.events(fixture.points, button: trigger.button, modifiers: trigger.requiredModifiers ?? [])
+        let input = Self.events(fixture.points, button: try #require(trigger.button), modifiers: trigger.requiredModifiers ?? [])
         #expect(Self.lastDecision(input, trigger: trigger) == .deliver(expected))
     }
 
@@ -124,10 +124,10 @@ struct GestureTriggerTests {
 
     @Test func recordedStrokeWithAnotherButtonPassesThrough() throws {
         let fixture = try Fixtures.load("right")
-        for trigger in GestureTrigger.allCases {
+        for trigger in GestureTrigger.presets {
             let otherButton: PointerButton = trigger.button == .secondary ? .primary : .secondary
             let input = Self.events(fixture.points, button: otherButton, modifiers: trigger.requiredModifiers ?? [])
-            #expect(Self.lastDecision(input, trigger: trigger) == .passThrough, "\(trigger.rawValue)")
+            #expect(Self.lastDecision(input, trigger: trigger) == .passThrough, "\(trigger.presetIdentifier ?? "")")
         }
     }
 
@@ -145,13 +145,14 @@ struct GestureTriggerTests {
     }
 
     @Test func plainClickReplaysForEveryTrigger() throws {
-        for trigger in GestureTrigger.allCases {
+        for trigger in GestureTrigger.presets {
             let point = GesturePoint(x: 40, y: 50, timestamp: 0)
             let modifiers = trigger.requiredModifiers ?? []
+            let button = try #require(trigger.button)
             var tracker = StrokeTracker(trigger: trigger)
-            #expect(tracker.handle(PointerEvent(.down, button: trigger.button, at: point, modifiers: modifiers)) == .suppress)
-            let up = PointerEvent(.up, button: trigger.button, at: GesturePoint(x: 41, y: 50, timestamp: 0.1), modifiers: modifiers)
-            #expect(tracker.handle(up) == .replayClick(at: point), "\(trigger.rawValue)")
+            #expect(tracker.handle(PointerEvent(.down, button: button, at: point, modifiers: modifiers)) == .suppress)
+            let up = PointerEvent(.up, button: button, at: GesturePoint(x: 41, y: 50, timestamp: 0.1), modifiers: modifiers)
+            #expect(tracker.handle(up) == .replayClick(at: point), "\(trigger.presetIdentifier ?? "")")
         }
     }
 
@@ -192,5 +193,77 @@ struct GestureTriggerTests {
             decision = tracker.handle(event)
         }
         #expect(decision == .deliver(expected))
+    }
+
+    @Test func plainPrimaryButtonIsRefused() {
+        #expect(GestureTrigger(button: .primary) == nil)
+        #expect(GestureTrigger(button: .primary, modifiers: [.option]) != nil)
+    }
+
+    @Test func emptyModifierOnlyTriggerIsRefused() {
+        #expect(GestureTrigger(holding: []) == nil)
+        #expect(GestureTrigger(holding: [.control, .option]) != nil)
+    }
+
+    @Test func sideButtonMatchesOnlyItsNumber() throws {
+        let trigger = try #require(GestureTrigger(button: .other(3)))
+        let point = GesturePoint(x: 0, y: 0, timestamp: 0)
+        #expect(trigger.matches(PointerEvent(.down, button: .other(3), at: point)))
+        #expect(!trigger.matches(PointerEvent(.down, button: .other(4), at: point)))
+        #expect(!trigger.matches(PointerEvent(.down, button: .middle, at: point)))
+    }
+
+    @Test func sideButtonOutsideTheValidRangeIsRefused() {
+        #expect(GestureTrigger(button: .other(2)) == nil)
+        #expect(GestureTrigger(button: .other(32)) == nil)
+        #expect(GestureTrigger(button: .other(31)) != nil)
+    }
+
+    @Test func buttonWithoutModifiersIgnoresModifiers() {
+        let point = GesturePoint(x: 0, y: 0, timestamp: 0)
+        let event = PointerEvent(.down, button: .middle, at: point, modifiers: [.shift])
+        #expect(GestureTrigger.middleButtonDrag.matches(event))
+    }
+
+    @Test func buttonWithModifiersNeedsExactSet() {
+        let point = GesturePoint(x: 0, y: 0, timestamp: 0)
+        let exact = PointerEvent(.down, button: .primary, at: point, modifiers: [.option])
+        let extra = PointerEvent(.down, button: .primary, at: point, modifiers: [.option, .command])
+        #expect(GestureTrigger.optionPrimaryButtonDrag.matches(exact))
+        #expect(!GestureTrigger.optionPrimaryButtonDrag.matches(extra))
+    }
+
+    @Test func keyTriggersNeverMatchPointerEvents() throws {
+        let key = try #require(TriggerKey(code: 105, label: "F13"))
+        let trigger = GestureTrigger(key: key)
+        let point = GesturePoint(x: 0, y: 0, timestamp: 0)
+        for phase in PointerEvent.Phase.allCases {
+            #expect(!trigger.matches(PointerEvent(phase, button: .secondary, at: point)))
+        }
+        #expect(trigger.button == nil)
+        #expect(trigger.isKeyTrigger)
+        #expect(trigger.presetIdentifier == nil)
+    }
+
+    @Test func replaysPressIsFalseOnlyForModifierTriggers() throws {
+        let key = try #require(TriggerKey(code: 105, label: "F13"))
+        #expect(GestureTrigger.secondaryButtonDrag.replaysPress)
+        #expect(GestureTrigger(key: key).replaysPress)
+        #expect(try #require(GestureTrigger(holding: [.control])).replaysPress == false)
+    }
+
+    @Test func recordedRightButtonEqualsPreset() throws {
+        #expect(try #require(GestureTrigger(button: .secondary)) == .secondaryButtonDrag)
+    }
+
+    @Test func triggerKeyRejectsUnidentifiedCodeAndEmptyLabel() {
+        #expect(TriggerKey(code: TriggerKeyInput.unidentifiedKeyCode, label: "?") == nil)
+        #expect(TriggerKey(code: 105, label: "") == nil)
+    }
+
+    @Test func triggerKeyTruncatesLabel() throws {
+        let long = String(repeating: "x", count: 40)
+        let key = try #require(TriggerKey(code: 1, label: long))
+        #expect(key.label.count == TriggerKey.maximumLabelLength)
     }
 }

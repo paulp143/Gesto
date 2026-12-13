@@ -447,7 +447,7 @@ public struct GestoSettings: Codable, Sendable, Equatable {
             ?? defaults.directionTolerance
         // Issue #260. Lossy: a missing, `null`, non-string or unknown value takes the default.
         gestureTrigger = ((try? container.decodeIfPresent(String.self, forKey: .gestureTrigger)) ?? nil)
-            .flatMap(GestureTrigger.init(rawValue:))
+            .flatMap(GestureTrigger.init(presetIdentifier:))
             ?? defaults.gestureTrigger
 
         // Legacy field (issue #25), folded into `globalBindingOverrides` on decode and never written again (issue #72).
@@ -496,7 +496,7 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         try container.encode(directionTolerance, forKey: .directionTolerance)
         // Written only when changed (issue #260), so unchanged settings keep the defaults of future versions.
         try container.encodeIfPresent(
-            gestureTrigger == .secondaryButtonDrag ? nil : gestureTrigger.rawValue,
+            gestureTrigger == .secondaryButtonDrag ? nil : gestureTrigger.presetIdentifier,
             forKey: .gestureTrigger
         )
         // Written only when changed, so unchanged settings keep the defaults of future versions.

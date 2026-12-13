@@ -7,12 +7,12 @@ import Testing
 struct GestureTriggerSettingsModelTests {
     @Test("every trigger has its own non-empty name and description")
     func namesAndDetailsAreUniqueAndFilled() {
-        let names = GestureTrigger.allCases.map(\.displayName)
-        let details = GestureTrigger.allCases.map(\.detail)
+        let names = GestureTrigger.presets.map(\.displayName)
+        let details = GestureTrigger.presets.map(\.detail)
         #expect(names.allSatisfy { !$0.isEmpty })
         #expect(details.allSatisfy { !$0.isEmpty })
-        #expect(Set(names).count == GestureTrigger.allCases.count)
-        #expect(Set(details).count == GestureTrigger.allCases.count)
+        #expect(Set(names).count == GestureTrigger.presets.count)
+        #expect(Set(details).count == GestureTrigger.presets.count)
     }
 
     @Test("the right-button drag keeps its name")

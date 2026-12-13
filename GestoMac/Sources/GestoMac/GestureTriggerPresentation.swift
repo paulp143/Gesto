@@ -11,6 +11,7 @@ extension GestureTrigger {
         case .optionPrimaryButtonDrag: "⌥ + Linksklick ziehen"
         case .controlPrimaryButtonDrag: "⌃ + Linksklick ziehen"
         case .shiftPrimaryButtonDrag: "⇧ + Linksklick ziehen"
+        default: "Eigener Auslöser" // Names of custom triggers follow in Task 10.
         }
     }
 
@@ -27,6 +28,8 @@ extension GestureTrigger {
             "Halte ⌃ beim Drücken der linken Maustaste. Ein Klick ohne Strich wird mit ⌃ nachgespielt."
         case .shiftPrimaryButtonDrag:
             "Halte ⇧ beim Drücken der linken Maustaste. Ein Klick ohne Strich wird mit ⇧ nachgespielt. Mit ⇧ wählt Finder sonst Bereiche aus."
+        default:
+            "Eigener Auslöser" // Descriptions of custom triggers follow in Task 10.
         }
     }
 }
