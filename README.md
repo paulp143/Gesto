@@ -13,7 +13,7 @@ Website: not available yet (GitHub Pages is off).
 
 ## Status
 
-> **Status:** Early development (see the note above). Releases are on the [releases page](https://github.com/paulp143/Gesto/releases/latest). Draw gestures with the right mouse button to trigger actions in any app: global core actions, an app menu, a shortcut help bar and app profiles for VS Code, Finder and Brave ship with the app. Expect rough edges; this is a personal project, so issues may not get a response.
+> **Status:** Early development (see the note above). Releases are on the [releases page](https://github.com/paulp143/Gesto/releases/latest). Draw gestures with the right mouse button to trigger actions in any app: global core actions, an app menu, a shortcut help bar and app profiles for VS Code, Finder, Brave and Apple Mail ship with the app. Expect rough edges; this is a personal project, so issues may not get a response.
 
 ## Download and installation
 
@@ -148,7 +148,7 @@ Available now:
 - Gesture search: filter the gesture list by directions (arrows or words such as "rechts") or by action name
 - Menu-bar app with a settings window (General, Appearance, Gestures, Apps, App menu, Search menu, Blocked, Permissions, About), launch at login, and a pause switch
 - Shortcuts resolved for the current keyboard layout (e.g. German QWERTZ)
-- App profiles as JSON files: the profile of the frontmost app adds or overrides gestures (VS Code and Finder so far, see below)
+- App profiles as JSON files: the profile of the frontmost app adds or overrides gestures (VS Code, Finder, Brave and Apple Mail so far, see below)
 - Shortcut help bar (bottom center by default, position adjustable): shown whenever another app is activated and hidden when Gesto itself is activated (can be switched off in the General tab; duration 1–15 s, default 4 s)
 - First-launch tutorial: practise right-click dragging, the four directions, back and undo; pick the apps of the app menu; a short tour of the settings; shown once per installation, skippable, restartable from the General tab
 - Gesto Wrapped (macOS, English interface): a yearly review of your gestures, with top gestures, time saved, your most used apps, a month-by-month table, a gesture title, tips for gestures you never used, and a 1080×1920 PNG to share. It runs on your Mac only and is ready on 1 December; the first full year is 2027.
@@ -160,6 +160,8 @@ See [`gesto_features.md`](gesto_features.md) (German) for the full scope and the
 ## Usage
 
 Hold the **right mouse button** (trackpad: two-finger click) and drag to draw a gesture, then release. A plain right-click without a gesture is replayed, so context menus keep working.
+
+**Trigger:** in **General › Trigger** you can choose the **middle** button, or **⌥**, **⌃** or **⇧** with the left button, instead of the right button (macOS only; Linux keeps the right button). Each choice works the same way: hold it, draw, release. A plain click without a gesture is replayed with that button and modifier, so context menus and ⌥- or ⇧-clicks keep working.
 
 Open the settings from the Gesto menu-bar icon.
 
@@ -315,6 +317,25 @@ No setup is needed: all three are Finder's default shortcuts. The gestures act o
 - **↓← – Stop Loading** (`Esc`) — while off, ↓← sends the global „Neuer Ordner“ (`⇧⌘N`), which opens a private window in Brave.
 - **→↓←↑ – Brave Settings** (`⌘,`) — while off, →↓←↑ opens Gesto settings.
 
+### Mail
+
+`Profiles/com.apple.mail.json` adds eight active gestures in Apple Mail (macOS only). ← (Back), → (Forward) and ←→ (Close Tab) stay global. In Mail, ←↑ replaces the global Rename and ↓← replaces the global New Folder.
+
+| Gesture | HUD title | Shortcut | Mail menu item |
+|---|---|---|---|
+| ←↑ | Get New Mail | ⇧⌘N | Mailbox > Get New Messages |
+| →↑ | New Message | ⌘N | File > New Message |
+| ←↓ | Reply | ⌘R | Message > Reply |
+| →↓ | Reply All | ⇧⌘R | Message > Reply All |
+| ↓← | Forward | ⇧⌘F | Message > Forward |
+| ↑←↓ | Archive | ⌃⌘A | Message > Archive |
+| ↓→↑ | Move to Trash | ⌘⌫ | Message > Move to Trash |
+| ↓←↓ | Mark as Read or Unread | ⇧⌘U | Message > Mark |
+
+- **Trash:** Move to Trash sends ⌘⌫ at once, without a confirmation of Gesto's own. Mail moves the messages to the Trash and does not empty it.
+- **Global gestures:** the rest of the global gestures keep working in Mail, including the ones for opening and closing windows.
+- The menu item names are those of the English menus. Verify them in your language's menu if they differ.
+
 ### Claude (local profile)
 
 Gesto ships no profile for Claude Desktop (`com.anthropic.claudefordesktop`). You create it yourself in the settings, so it stays on your Mac and needs no file:
@@ -335,7 +356,7 @@ Gesto ships no profile for Claude Desktop (`com.anthropic.claudefordesktop`). Yo
 
 ### Changing the bundled profiles
 
-Bundled profiles (VS Code, Finder, Brave) can be customized or turned off in the **Apps** tab of the settings:
+Bundled profiles (VS Code, Finder, Brave, Apple Mail) can be customized or turned off in the **Apps** tab of the settings:
 
 - **Enable/disable switch:** Turning a bundled profile off keeps the profile in the list, but disables all of its app-specific gestures. While off, only global gestures apply in that app.
 - **Customizations:** Every gesture in a bundled profile can be changed, removed, supplemented with new gestures, or re-recorded just like global bindings. Changes are stored as an overlay diff over the bundled defaults, referencing profile shortcuts by their title. If you previously created a user profile for an app that later gains a bundled profile, your existing overrides automatically become customizations on top of the bundled defaults.

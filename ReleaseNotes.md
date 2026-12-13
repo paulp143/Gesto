@@ -1,5 +1,14 @@
 # Neuerungen in Gesto
 
+## 0.5.0
+
+### Neu
+- Profil für Apple Mail mit acht Gesten, nur Tastenkürzel: ←↑ ruft neue Nachrichten ab, →↑ schreibt eine neue Nachricht, ←↓ und →↓ antworten, ↓← leitet weiter, ↑←↓ archiviert, ↓→↑ legt die Nachricht ohne Rückfrage in den Papierkorb (der Papierkorb wird nicht geleert) und ↓←↓ markiert als gelesen oder ungelesen (nur macOS)
+- Der Auslöser für Gesten ist in Allgemein wählbar: Rechtsklick ziehen (Standard), Mittelklick ziehen oder ⌥, ⌃ oder ⇧ mit Linksklick ziehen. Ein Klick ohne Geste wird mit dem gewählten Auslöser nachgespielt (nur macOS)
+
+### Verbessert
+- Tastenkürzel in Profilen und eigenen Kürzeln können ⌘⌫ und ⌃⌫ nutzen
+
 ## 0.4.0
 
 ### Neu
