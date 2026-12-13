@@ -30,7 +30,7 @@ final class UserNotificationCenterAdapter: NSObject, WrappedNotificationCenter, 
     }
 
     func requestAuthorization() async -> Bool {
-        (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])) ?? false
+        (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert])) ?? false
     }
 
     func post(identifier: String, title: String, body: String) async throws {

@@ -33,8 +33,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Debug-only site detection measurements and the `AXManualAccessibility` switch (manual test #114).
     let siteDiagnostics = SiteDetectionDiagnostics()
     #endif
-    /// Release notes window after an update and from "Neuerungen" in the About tab (issue #242). Created
-    /// on demand; the notes file is read only when the window opens.
     /// The Wrapped window, shared by the coordinator and the Debug preview (issue #217).
     private lazy var wrappedWindow: WrappedWindowController = {
         let controller = WrappedWindowController(factory: AppKitWrappedWindowFactory())
@@ -47,6 +45,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let wrappedNotifier = UserNotificationCenterAdapter()
     /// Created together with the usage tracking; `nil` when the statistics folder is unavailable.
     private var wrappedCoordinator: WrappedCoordinator?
+    /// Release notes window after an update and from "Neuerungen" in the About tab (issue #242). Created
+    /// on demand; the notes file is read only when the window opens.
     private lazy var releaseNotes = ReleaseNotesController(
         factory: AppKitReleaseNotesWindowFactory(),
         loadNotes: { ReleaseNotesBundleFile.load(from: ReleaseNotesBundleFile.bundledURL) }

@@ -17,6 +17,7 @@ final class WrappedMenuModel {
 final class WrappedCoordinator {
     static let stateKey = "wrappedNotificationState"
     static let failureText = "Your Wrapped could not be created."
+    static let noDataText = "No gestures were counted for this year."
     private static let log = Logger(subsystem: "com.gesto.app", category: "Wrapped")
 
     /// The menu entry this coordinator keeps up to date. The app owns it, so the menu can observe it from launch.
@@ -166,10 +167,14 @@ final class WrappedCoordinator {
         case .none:
             return
         case .requestPermission(let year):
-            _ = await notifications.requestAuthorization()
+            let granted = await notifications.requestAuthorization()
             var state = loadState()
             state.permissionRequestedYear = year
             saveState(state)
+            // A permission granted now may be the one the notification needs today: run the policy once more.
+            if granted {
+                needsAnotherRefresh = true
+            }
         case .notify(let year):
             do {
                 try await notifications.post(
@@ -208,7 +213,7 @@ final class WrappedCoordinator {
                 bindings: actionBindings,
                 disabledActions: disabled
             ) else {
-                showError(Self.failureText)
+                showError(Self.noDataText)
                 return
             }
             let titles = Dictionary(

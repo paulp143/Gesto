@@ -28,7 +28,8 @@ private struct Harness {
         usage: UsageYear?,
         now: UsageDay,
         status: NotificationAuthorization,
-        failsToPost: Bool = false
+        failsToPost: Bool = false,
+        grantOnRequest: Bool = true
     ) throws -> Harness {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -51,7 +52,9 @@ private struct Harness {
             isEnabled: true
         )
         let windows = RecordingWrappedWindowFactory()
-        let notifications = FakeWrappedNotificationCenter(status: status, failsToPost: failsToPost)
+        let notifications = FakeWrappedNotificationCenter(
+            status: status, grantOnRequest: grantOnRequest, failsToPost: failsToPost
+        )
         let errors = ErrorLog()
         let suiteName = "wrapped-tests-\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suiteName))
@@ -155,6 +158,16 @@ struct WrappedCoordinatorTests {
         #expect(try harness.storedState()?.notifiedYear == 2027)
     }
 
+    @Test("permission granted on 1 December posts the notification in the same refresh")
+    func grantedOnFirstDecemberPosts() async throws {
+        let harness = try Harness.make(usage: Self.usage2027(), now: Self.day(2027, 12, 1), status: .notDetermined)
+        defer { harness.cleanUp() }
+        await harness.coordinator.refresh()
+        #expect(harness.notifications.requestCount == 1)
+        #expect(harness.notifications.posts.count == 1)
+        #expect(try harness.storedState()?.notifiedYear == 2027)
+    }
+
     @Test("a failed post does not mark the year, so the next refresh tries again")
     func failedPostNotMarked() async throws {
         let harness = try Harness.make(
@@ -192,7 +205,7 @@ struct WrappedCoordinatorTests {
         defer { harness.cleanUp() }
         await harness.coordinator.openWrapped(year: 2027)
         #expect(harness.windows.made.isEmpty)
-        #expect(harness.errors.messages == [WrappedCoordinator.failureText])
+        #expect(harness.errors.messages == [WrappedCoordinator.noDataText])
     }
 
     @Test("a click on the notification opens its year")
