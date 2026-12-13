@@ -1,5 +1,11 @@
 # Neuerungen in Gesto
 
+## 0.4.0
+
+### Neu
+- Gesto Wrapped: ein Rückblick auf deine Gesten im Jahr, nur auf deinem Mac. Im Statusmenü erscheint „Your 2027 Wrapped“, sobald es Daten für das Jahr gibt. Das Wrapped zeigt deine Top-Gesten, die gesparte Zeit, deine meistgenutzten Apps, eine Monatsübersicht, einen Titel für deinen Gesten-Stil und Tipps für Gesten, die du nie benutzt hast. Die Zusammenfassung lässt sich als Bild speichern (nur macOS)
+- Am 1. Dezember erinnert dich eine Mitteilung an dein Gesto Wrapped. Die Erlaubnis dafür fragt Gesto ab November einmal (nur macOS)
+
 ## 0.3.0
 
 ### Neu

@@ -172,6 +172,14 @@ Vor dem Release mit Wrapped. Ergänzt die Schritte aus der Erweiterten Prüfung.
 57. [Nutzer] Debug-Build starten, Statusmenü → „Wrapped Preview (My Data So Far)“. — **Erwartet:** Gesamtzahl, Top-Gesten, Apps und Titel passen zu den eigenen Zählungen. Bei offensichtlich falschen Zahlen stoppen und melden.
 58. [Nutzer] Debug-Build mit Signierung starten, Statusmenü → „Send Test Wrapped Notification“. — **Erwartet:** Beim ersten Mal die Erlaubnisabfrage; danach der Banner „Your Gesto Wrapped is ready“. Ein Klick darauf öffnet die Vorschau. Bleibt der Banner aus, ist das ein Befund für den Plan, kein Grund weiterzubauen. Die echte Mitteilung ist erst am 1. Dezember 2027 prüfbar.
 
+**Ergebnisse (13.12.2026, Debug-Build aus dem Feature-Branch):**
+
+- 54 bestanden: Im Statusmenü steht vor dem Stichtag kein „Your … Wrapped“. Eine Erlaubnisabfrage war nicht zu sehen.
+- 55 bestanden: `lsof` zeigt bei offenem Wrapped-Fenster keine Netzwerkverbindung der App.
+- 56 bestanden: Zusammenfassung mit den erwarteten Werten. Export als PNG mit 1080 × 1920 Pixeln. Kartenabgleich mit den Figma-Vorlagen durch den Nutzer.
+- 57 bestanden: Vorschau mit eigenen Daten vom Nutzer geprüft.
+- 58 offen: Die Test-Mitteilung ist nur in einem signierten Build prüfbar. Bis dahin ist die Mitteilung nicht praktisch getestet.
+
 ## Betriebssysteme
 
 | macOS | getestet | nicht getestet | Bemerkung |
