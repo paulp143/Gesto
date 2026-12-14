@@ -19,6 +19,12 @@ public struct ReleaseNotesIssue: Equatable, Sendable, CustomStringConvertible {
         case unexpectedLine
         /// Only reported by `ReleaseNotesValidation`, never by the parser.
         case missingReleaseSection(ReleaseVersion)
+        /// Only reported by `ReleaseNotesParity` (issue #266): the version has a section in one file only.
+        case sectionOnlyIn(ReleaseVersion, Language)
+        /// Only reported by `ReleaseNotesParity`: the two files hold different groups for the version.
+        case groupsDiffer(ReleaseVersion)
+        /// Only reported by `ReleaseNotesParity`: a group has a different number of items in the two files.
+        case itemCountDiffers(ReleaseVersion, ReleaseNotesGroupKind)
 
         public var description: String {
             switch self {
@@ -51,6 +57,13 @@ public struct ReleaseNotesIssue: Equatable, Sendable, CustomStringConvertible {
                 return "unexpected line"
             case let .missingReleaseSection(version):
                 return "no section ## \(version)"
+            case let .sectionOnlyIn(version, language):
+                let name = language == .german ? "German" : "English"
+                return "section \(version) exists only in the \(name) file"
+            case let .groupsDiffer(version):
+                return "section \(version) has different groups in the two files"
+            case let .itemCountDiffers(version, kind):
+                return "group \(kind.bothHeadings) of section \(version) has a different number of items in the two files"
             }
         }
     }

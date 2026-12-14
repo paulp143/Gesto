@@ -12,22 +12,27 @@ public enum ReleaseNotesCheck {
         }
     }
 
-    public static let usage = "usage: ReleaseNotesCheck <file> [--version X.Y.Z]"
+    public static let usage = "usage: ReleaseNotesCheck <german-file> <english-file> [--version X.Y.Z]"
 
-    /// 0 ok; 1 unreadable file or problems ("<file>:<line>: <reason>" per problem); 2 usage error or invalid version.
+    /// 0 ok; 1 unreadable file or problems; 2 usage error or invalid version. Problems are printed as
+    /// "<file>:<line>: <reason>" per file (German first, then English), then the differences in structure as
+    /// "<german-file> / <english-file>: <reason>".
     public static func run(arguments: [String], read: (String) -> String?) -> Outcome {
         func usageError(_ extra: [String] = []) -> Outcome {
             Outcome(exitCode: 2, standardOutput: [], standardError: extra + [usage])
         }
 
-        let file: String
+        let germanFile: String
+        let englishFile: String
         var release: ReleaseVersion?
         switch arguments.count {
-        case 1:
-            file = arguments[0]
-        case 3 where arguments[1] == "--version":
-            file = arguments[0]
-            let text = arguments[2]
+        case 2:
+            germanFile = arguments[0]
+            englishFile = arguments[1]
+        case 4 where arguments[2] == "--version":
+            germanFile = arguments[0]
+            englishFile = arguments[1]
+            let text = arguments[3]
             guard !text.hasPrefix("v"), let version = ReleaseVersion(text) else {
                 return usageError(["invalid version \"\(text)\", expected X.Y.Z"])
             }
@@ -35,20 +40,37 @@ public enum ReleaseNotesCheck {
         default:
             return usageError()
         }
-        guard !file.hasPrefix("-") else { return usageError() }
+        guard !germanFile.hasPrefix("-"), !englishFile.hasPrefix("-") else { return usageError() }
 
-        guard let text = read(file) else {
-            return Outcome(exitCode: 1, standardOutput: [], standardError: ["\(file): cannot read the file"])
+        let germanText = read(germanFile)
+        let englishText = read(englishFile)
+        let unreadable = [(germanFile, germanText), (englishFile, englishText)]
+            .filter { $0.1 == nil }
+            .map { "\($0.0): cannot read the file" }
+        guard unreadable.isEmpty, let germanText, let englishText else {
+            return Outcome(exitCode: 1, standardOutput: [], standardError: unreadable)
         }
-        let issues = ReleaseNotesValidation.issues(in: text, release: release)
-        if !issues.isEmpty {
-            let lines = issues.map { issue in
-                issue.line.map { "\(file):\($0): \(issue.reason)" } ?? "\(file): \(issue.reason)"
+
+        let result = ReleaseNotesValidation.issues(german: germanText, english: englishText, release: release)
+        if !result.isEmpty {
+            func lines(_ issues: [ReleaseNotesIssue], file: String) -> [String] {
+                issues.map { issue in
+                    issue.line.map { "\(file):\($0): \(issue.reason)" } ?? "\(file): \(issue.reason)"
+                }
             }
-            return Outcome(exitCode: 1, standardOutput: [], standardError: lines)
+            let parity = result.parity.map { "\(germanFile) / \(englishFile): \($0.reason)" }
+            return Outcome(
+                exitCode: 1,
+                standardOutput: [],
+                standardError: lines(result.german, file: germanFile) + lines(result.english, file: englishFile) + parity
+            )
         }
-        let sections = ReleaseNotesParser.parse(text).notes.sections
+        let sections = ReleaseNotesParser.parse(germanText).notes.sections
         let newest = sections.first?.version.description ?? "none"
-        return Outcome(exitCode: 0, standardOutput: ["ok: \(file) holds \(sections.count) sections; newest \(newest)"], standardError: [])
+        return Outcome(
+            exitCode: 0,
+            standardOutput: ["ok: \(germanFile) and \(englishFile) hold \(sections.count) sections; newest \(newest)"],
+            standardError: []
+        )
     }
 }
