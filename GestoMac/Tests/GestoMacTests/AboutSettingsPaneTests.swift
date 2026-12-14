@@ -20,6 +20,9 @@ struct AboutSettingsPaneTests {
         #expect(counter.count == 1)
         #expect(opened.urls.isEmpty)
         #expect(AboutSettingsPane.releaseNotesTitle == "Neuerungen")
+        Localization.$override.withValue(.english) {
+            #expect(AboutSettingsPane.releaseNotesTitle == "What's New")
+        }
         #expect(AboutSettingsPane.releaseNotesSymbol == "sparkles")
     }
 

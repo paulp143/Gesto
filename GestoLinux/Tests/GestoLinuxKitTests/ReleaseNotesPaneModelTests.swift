@@ -31,4 +31,16 @@ struct ReleaseNotesPaneModelTests {
     func itemText() {
         #expect(ReleaseNotesPaneModel.itemText("x") == "• x")
     }
+
+    @Test("English texts follow the macOS texts too (issue #266)")
+    func englishTexts() {
+        Localization.$override.withValue(.english) {
+            #expect(ReleaseNotesPaneModel.buttonTitle == "What's New")
+            #expect(ReleaseNotesPaneModel.windowTitle == "What's New in Gesto")
+            #expect(ReleaseNotesPaneModel.closeTitle == "Done")
+            #expect(ReleaseNotesPaneModel.emptyText == "No release notes found.")
+            #expect(ReleaseNotesPaneModel.groupTitle(.fixed) == "Fixed")
+            #expect(ReleaseNotesPaneModel.sectionTitle(version("0.1.2")) == "Version 0.1.2")
+        }
+    }
 }

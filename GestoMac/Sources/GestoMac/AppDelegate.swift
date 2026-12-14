@@ -49,7 +49,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// on demand; the notes file is read only when the window opens.
     private lazy var releaseNotes = ReleaseNotesController(
         factory: AppKitReleaseNotesWindowFactory(),
-        loadNotes: { ReleaseNotesBundleFile.load(from: ReleaseNotesBundleFile.bundledURL) }
+        loadNotes: { ReleaseNotesBundleFile.load() }
     )
     /// Gesto's settings window. Lazy so the factory can reference the models and `self`. The
     /// window itself is created only when the user opens it and released when it closes.

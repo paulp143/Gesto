@@ -1,19 +1,20 @@
 import GestoCore
 
-/// Texts of the Linux release notes window and its About button (issue #243). The words are the same as on
-/// macOS (`ReleaseNotesPresentation`); a test checks them.
+/// Texts of the Linux release notes window and its About button (issue #243), in German and English. The words come
+/// from `ReleaseNotesTexts` (GestoCore), the same as on macOS (`ReleaseNotesPresentation`); a test checks them
+/// (issue #266).
 public enum ReleaseNotesPaneModel {
-    public static let buttonTitle = "Neuerungen"
-    public static let windowTitle = "Neuerungen in Gesto"
-    public static let closeTitle = "Fertig"
-    public static let emptyText = "Keine Neuerungen gefunden."
+    public static var buttonTitle: String { ReleaseNotesTexts.buttonTitle }
+    public static var windowTitle: String { ReleaseNotesTexts.windowTitle }
+    public static var closeTitle: String { ReleaseNotesTexts.closeTitle }
+    public static var emptyText: String { ReleaseNotesTexts.emptyText }
 
     public static func sectionTitle(_ version: ReleaseVersion) -> String {
-        "Version \(version)"
+        ReleaseNotesTexts.sectionTitle(version)
     }
 
     public static func groupTitle(_ kind: ReleaseNotesGroupKind) -> String {
-        kind.rawValue
+        ReleaseNotesTexts.groupTitle(kind)
     }
 
     /// One item with a bullet in front.
