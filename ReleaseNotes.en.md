@@ -1,0 +1,79 @@
+# What's New in Gesto
+
+## 0.6.0
+
+### New
+- Custom trigger for gestures: in General › Gestures › Trigger, choose "Custom Trigger …" and press the key you want. You can use a mouse button (including the side buttons), a mouse button with modifier keys, a single key such as F13, or a combination of modifier keys alone (macOS and Linux)
+- Custom triggers warn you when they resemble a system function, such as ⌃ + left click on the Mac or Alt + left click on Linux. You can still choose them
+- On Linux (X11) you can now also use the middle click, ⌥, ⌃ or ⇧ with a left click, and all custom triggers. On Wayland it stays at right-click and drag, and Gesto tells you so
+
+### Improved
+- The tutorial and hints name the trigger you chose
+
+## 0.5.0
+
+### New
+- Profile for Apple Mail with eight gestures, keyboard shortcuts only: ←↑ checks for new messages, →↑ writes a new message, ←↓ and →↓ reply, ↓← forwards, ↑←↓ archives, ↓→↑ moves the message to the Trash without asking (the Trash is not emptied) and ↓←↓ marks as read or unread (macOS only)
+- The trigger for gestures can be chosen in General: right-click and drag (default), middle-click and drag, or ⌥, ⌃ or ⇧ with a left click and drag. A click without a gesture is replayed with the chosen trigger (macOS only)
+
+### Improved
+- Keyboard shortcuts in profiles and custom shortcuts can use ⌘⌫ and ⌃⌫
+
+## 0.4.0
+
+### New
+- Gesto Wrapped: a look back at your gestures over the year, on your Mac only. "Your 2027 Wrapped" appears in the status menu as soon as there is data for the year. Wrapped shows your top gestures, the time you saved, your most used apps, a monthly overview, a title for your gesture style and tips for gestures you have never used. You can save the summary as an image (macOS only)
+- On December 1, a notification reminds you of your Gesto Wrapped. Gesto asks for permission for it once, starting in November (macOS only)
+
+## 0.3.0
+
+### New
+- Gesto now starts without a terminal: through the new "Gesto" entry in the applications menu, or with "Start" under Settings › General, which now also shows whether Gesto is running (Linux only)
+
+## 0.2.0
+
+### New
+- What's new in the app: after an update, Gesto shows the new features once. In the "About Gesto" tab, "What's New" opens the full history (macOS and Linux)
+
+## 0.1.2
+
+### New
+- New "About Gesto" tab with the version, links to report a bug or a security issue and to the project page, and a short privacy note
+
+## 0.1.1
+
+### Fixed
+- After "Install and Restart", Gesto no longer hangs during an update. If you update from v0.0.8 to v0.1.0, choose "Quit" in the status menu once; the new version then starts by itself (macOS only)
+
+## 0.1.0
+
+### New
+- The search menu for selected text is now available on Linux (X11) too
+
+## 0.0.9
+
+### New
+- Search menu for selected text: a gesture opens a menu with search engines, files and Spotlight (macOS only)
+
+### Fixed
+- When in doubt, the search menu does nothing and cancels (macOS only)
+
+## 0.0.8
+
+### New
+- Local statistics for Gesto Wrapped: Gesto counts on your Mac which gesture triggers which action in which app. It stores no times and no addresses, and nothing leaves the Mac. As long as websites are listed under "Blocked", Gesto also counts the domain of the page. Counting is on by default and can be turned off and deleted under General › Statistics (macOS only)
+
+## 0.0.7
+
+### New
+- Gesto checks for new versions on Linux. With an installation in the home folder, the update can be installed right in the settings; the .deb package only shows the hint to update with apt (Linux only)
+
+## 0.0.6
+
+### Fixed
+- The Homebrew installation (cask) is fixed (macOS only)
+
+## 0.0.5
+
+### New
+- Updates can be installed in the app: Gesto downloads the new version only when you press "Install Now" (macOS only)

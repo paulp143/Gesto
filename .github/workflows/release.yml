@@ -13,7 +13,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Runs before the release environment is requested: the tag needs a valid section in ReleaseNotes.md (issue #245).
+  # Runs before the release environment is requested: the tag needs a valid section in ReleaseNotes.md and
+  # ReleaseNotes.en.md (issues #245, #266).
   # No environment and no secrets, so it never asks for an approval.
   release-notes:
     name: Check the release notes
@@ -37,7 +38,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Check that ReleaseNotes.md has a valid section for the tag
+      - name: Check that both release notes files have a valid section for the tag
         shell: bash
         env:
           TAG: ${{ github.ref_name }}

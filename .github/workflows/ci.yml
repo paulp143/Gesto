@@ -53,6 +53,11 @@ jobs:
         working-directory: GestoCore
         run: swift test --enable-code-coverage -Xswiftc -warnings-as-errors
 
+      # Both release notes files must parse and match in structure on every pull request (issue #266).
+      - name: Check both release notes files
+        shell: bash
+        run: scripts/release/check-release-notes.sh
+
       # jq reads the coverage JSON; the swift:6.0 image does not ship it (issue #157).
       - name: Install jq for the coverage report
         env:
