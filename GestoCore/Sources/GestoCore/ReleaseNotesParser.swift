@@ -6,7 +6,8 @@ public struct ReleaseNotesIssue: Equatable, Sendable, CustomStringConvertible {
         case invalidVersionHeading(String)
         /// Also used for a repeated version (the lower or equal one is dropped).
         case versionNotDescending(ReleaseVersion, previous: ReleaseVersion)
-        case unknownGroup(String)
+        /// The heading is not one of the group headings of `expected` (the language the file is read in).
+        case unknownGroup(String, expected: Language)
         /// Also used for a repeated group.
         case groupOutOfOrder(ReleaseNotesGroupKind)
         case groupOutsideSection
@@ -29,10 +30,11 @@ public struct ReleaseNotesIssue: Equatable, Sendable, CustomStringConvertible {
                 return "invalid version heading \"\(text)\", expected ## X.Y.Z"
             case let .versionNotDescending(version, previous):
                 return "version \(version) is not lower than \(previous) above it"
-            case let .unknownGroup(name):
-                return "unknown group \"\(name)\", expected Neu, Verbessert or Behoben"
+            case let .unknownGroup(name, expected):
+                let names = ReleaseNotesGroupKind.allCases.map { $0.heading(in: expected) }
+                return "unknown group \"\(name)\", expected \(names[0]), \(names[1]) or \(names[2])"
             case let .groupOutOfOrder(kind):
-                return "group \(kind.rawValue) is out of order or repeated"
+                return "group \(kind.bothHeadings) is out of order or repeated"
             case .groupOutsideSection:
                 return "group heading before any version section"
             case .itemOutsideGroup:
@@ -40,7 +42,7 @@ public struct ReleaseNotesIssue: Equatable, Sendable, CustomStringConvertible {
             case .emptyItem:
                 return "empty item"
             case let .emptyGroup(kind):
-                return "group \(kind.rawValue) has no items"
+                return "group \(kind.bothHeadings) has no items"
             case let .emptySection(version):
                 return "section \(version) has no groups"
             case .inlineMarkup:
@@ -81,13 +83,14 @@ public struct ReleaseNotesParseResult: Equatable, Sendable {
 
 /// Reads ReleaseNotes.md. Never throws, never traps: it keeps everything valid and reports the rest.
 public enum ReleaseNotesParser {
-    /// Returns the valid sections and all problems, sorted by line (file-level problems first).
-    public static func parse(_ text: String) -> ReleaseNotesParseResult {
+    /// Returns the valid sections and all problems, sorted by line (file-level problems first). The group headings
+    /// are read in `language`: German for `ReleaseNotes.md`, English for `ReleaseNotes.en.md`.
+    public static func parse(_ text: String, language: Language = .german) -> ReleaseNotesParseResult {
         var source = text.unicodeScalars
         if source.first == "\u{FEFF}" {
             source = String.UnicodeScalarView(source.dropFirst())
         }
-        var builder = Builder()
+        var builder = Builder(language: language)
         // `isNewline` matches "\r\n" as one character, so CRLF files split correctly.
         let lines = String(source).split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
         for (index, rawLine) in lines.enumerated() {
@@ -127,6 +130,7 @@ public enum ReleaseNotesParser {
             var items: [String] = []
         }
 
+        let language: Language
         var sawTitle = false
         var sawSection = false
         var previousVersion: ReleaseVersion?
@@ -199,8 +203,8 @@ public enum ReleaseNotesParser {
 
             closeGroup()
             let name = String(line.dropFirst(4))
-            guard let kind = ReleaseNotesGroupKind(rawValue: name) else {
-                report(number, .unknownGroup(name))
+            guard let kind = ReleaseNotesGroupKind(heading: name, in: language) else {
+                report(number, .unknownGroup(name, expected: language))
                 skipItems = true
                 return
             }

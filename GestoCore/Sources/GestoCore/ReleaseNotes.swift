@@ -1,5 +1,6 @@
 /// Group headings of ReleaseNotes.md (issue #240). The raw values are part of the file format and are German,
-/// because the release notes are user-facing text.
+/// because the release notes are user-facing text. `heading(in:)` gives the heading per language: the English file
+/// `ReleaseNotes.en.md` uses New, Improved and Fixed (issue #266).
 public enum ReleaseNotesGroupKind: String, CaseIterable, Sendable {
     case new = "Neu"
     case improved = "Verbessert"

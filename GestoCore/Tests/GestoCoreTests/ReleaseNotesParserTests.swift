@@ -118,7 +118,7 @@ struct ReleaseNotesParserTests {
     @Test("An unknown group is reported and its items skipped")
     func unknownGroup() throws {
         let result = try parse("unknown_group.md")
-        #expect(result.issues == [issue(5, .unknownGroup("Entfernt"))])
+        #expect(result.issues == [issue(5, .unknownGroup("Entfernt", expected: .german))])
         #expect(result.notes.sections == [
             ReleaseNotesSection(version: version("0.1.0"), groups: [
                 ReleaseNotesGroup(kind: .new, items: ["a"]),
