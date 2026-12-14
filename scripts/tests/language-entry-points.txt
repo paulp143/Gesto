@@ -1,0 +1,4 @@
+# Every process with user-visible text must set the UI language first; otherwise users of other languages see
+# German (the default before configuration, which keeps the tests independent of the system).
+# Format: <path relative to the repository root>|<text that the file must contain>, one entry per line.
+# Checked by test-language-entry-points.sh (issues #264, #265). Add every new process with texts here.
