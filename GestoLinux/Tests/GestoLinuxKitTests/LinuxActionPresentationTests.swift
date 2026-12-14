@@ -52,4 +52,14 @@ struct LinuxActionPresentationTests {
         #expect(LinuxActionPresentation.helpBarTitle(appIdentifier: "xterm", hasProfile: false) == "Gesten")
         #expect(LinuxActionPresentation.helpBarTitle(appIdentifier: "firefox", hasProfile: true) == "Gesten · firefox")
     }
+
+    @Test func englishTexts() {
+        Localization.$override.withValue(.english) {
+            #expect(LinuxActionPresentation.title(for: GestureAction.back) == "Back")
+            #expect(LinuxActionPresentation.title(for: SystemFunction.toggleMute) == "Mute On/Off")
+            #expect(LinuxActionPresentation.feedbackLabel(for: .disabled(.undo)) == "Undo (off)")
+            #expect(LinuxActionPresentation.helpBarTitle(appIdentifier: nil, hasProfile: false) == "Gestures")
+            #expect(LinuxActionPresentation.helpBarTitle(appIdentifier: "firefox", hasProfile: true) == "Gestures · firefox")
+        }
+    }
 }

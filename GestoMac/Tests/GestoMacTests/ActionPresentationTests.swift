@@ -144,4 +144,18 @@ struct OwnShortcutHintTests {
     @Test func quitConfirmationPromptText() {
         #expect(ActionPresentation.quitConfirmationPrompt(Gesture(.up, .down, .up, .right)) == "Zum Beenden bestätigen: ↑↓↑→")
     }
+
+    @Test("English titles and texts (issue #263)")
+    func englishTexts() {
+        Localization.$override.withValue(.english) {
+            #expect(ActionPresentation.title(for: GestureAction.back) == "Back")
+            #expect(ActionPresentation.title(for: SystemFunction.volumeUp) == "Volume Up")
+            #expect(ActionPresentation.feedbackLabel(for: .disabled(.copy)) == "Copy (off)")
+            #expect(ActionPresentation.feedbackLabel(for: .confirmationCancelled) == "Quit cancelled")
+            #expect(ActionPresentation.title(for: BoundAction.activateApp(.finder)) == "Activate App: Finder")
+            #expect(ActionPresentation.appUnavailableHint(.finder) == "App not available: Finder")
+            #expect(ActionPresentation.missingShortcutTitle == "Unknown Shortcut")
+            #expect(ActionPresentation.quitConfirmationPrompt(Gesture(.up, .down)) == "Confirm to quit: ↑↓")
+        }
+    }
 }
