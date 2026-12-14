@@ -1,0 +1,5 @@
+# Source files that test-ui-strings-bilingual.sh scans for German UI text that is not a pair of
+# Localization.text(de:en:) (issues #264, #265, #267).
+# One glob per line, relative to the repository root. A line that starts with "!" removes matches again.
+# Empty until a platform's texts are translated: the macOS pull request (#264) and the Linux pull request (#265)
+# each add their own paths.

@@ -756,3 +756,39 @@ struct GestoSettingsTests {
         #expect(settings.gesturesEnabled == false)
     }
 }
+
+@Suite("GestoSettings language preference (issue #262)")
+struct GestoSettingsLanguageTests {
+    private func decode(_ json: String) -> GestoSettings {
+        GestoSettings.decoded(from: Data(json.utf8))
+    }
+
+    @Test("defaults to the system language and is not written then")
+    func defaultsToSystem() throws {
+        #expect(GestoSettings.default.languagePreference == .system)
+        #expect(decode("{}").languagePreference == .system)
+        let json = String(decoding: try GestoSettings.default.encodedData(), as: UTF8.self)
+        #expect(!json.contains("\"language\""))
+    }
+
+    @Test("round-trips every value", arguments: LanguagePreference.allCases)
+    func roundTrips(preference: LanguagePreference) throws {
+        let settings = GestoSettings(languagePreference: preference)
+        #expect(GestoSettings.decoded(from: try settings.encodedData()).languagePreference == preference)
+    }
+
+    @Test("a chosen language is written under \"language\"")
+    func writesTheKey() throws {
+        let json = String(decoding: try GestoSettings(languagePreference: .german).encodedData(), as: UTF8.self)
+        #expect(json.contains(#""language":"de""#))
+    }
+
+    @Test("null, unknown and mistyped values take the default and keep other fields")
+    func invalidValuesTakeTheDefault() {
+        for value in ["null", #""xx""#, "5", "[]"] {
+            let settings = decode(#"{"language":\#(value),"gesturesEnabled":false}"#)
+            #expect(settings.languagePreference == .system)
+            #expect(settings.gesturesEnabled == false)
+        }
+    }
+}

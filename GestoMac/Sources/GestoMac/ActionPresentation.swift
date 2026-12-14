@@ -1,48 +1,23 @@
 import GestoCore
 
-/// German display names of `GestureAction` for the settings window. Exhaustive switch without
-/// `default`, so every new action needs a name. Kept out of GestoCore (UI language).
+/// Display names for the settings window. The names shared with Linux come from `ActionTitles` (GestoCore), in
+/// German and English (issue #263); the texts only the Mac shows are pairs of `Localization.text`.
 enum ActionPresentation {
     static func title(for action: GestureAction) -> String {
-        switch action {
-        case .back: "Zurück"
-        case .forward: "Vorwärts"
-        case .undo: "Rückgängig"
-        case .redo: "Wiederholen"
-        case .closeTab: "Tab schließen"
-        case .reopenTab: "Tab wieder öffnen"
-        case .closeWindow: "Fenster schließen"
-        case .hideApp: "App ausblenden"
-        case .openSettings: "Einstellungen öffnen"
-        case .openAppMenu: "App-Menü öffnen"
-        case .searchMenu: "Such-Menü öffnen"
-        case .quitApp: "App beenden"
-        case .newWindow: "Neues Fenster"
-        case .save: "Speichern"
-        case .saveAs: "Speichern unter"
-        case .newFolder: "Neuer Ordner"
-        case .rename: "Umbenennen"
-        case .selectAll: "Alles auswählen"
-        case .copy: "Kopieren"
-        case .paste: "Einfügen"
-        case .cut: "Ausschneiden"
-        case .italic: "Kursiv"
-        case .toggleSidebar: "Seitenleiste ein/aus"
-        case .openHelp: "Hilfe-Fenster"
-        case .spotlight: "Spotlight"
-        case .find: "Suche in der App"
-        case .switchApp: "App wechseln"
-        case .screenshot: "Screenshot"
-        case .openGestoSettings: "Gesto-Einstellungen öffnen"
-        }
+        ActionTitles.title(for: action)
     }
 
     /// Shown in the bottom HUD when a stroke ends a pending quit confirmation (issue #77).
-    static let quitCancelledTitle = "Beenden abgebrochen"
+    static var quitCancelledTitle: String {
+        Localization.text(de: "Beenden abgebrochen", en: "Quit cancelled")
+    }
 
     /// Persistent HUD hint while a quit waits for confirmation (issue #77).
     static func quitConfirmationPrompt(_ gesture: Gesture) -> String {
-        "Zum Beenden bestätigen: \(gesture.description)"
+        Localization.text(
+            de: "Zum Beenden bestätigen: \(gesture.description)",
+            en: "Confirm to quit: \(gesture.description)"
+        )
     }
 
     /// Name shown in the bottom HUD for a previewed resolution; `nil` if unbound.
@@ -53,7 +28,7 @@ enum ActionPresentation {
         case .enabled(let action):
             title(for: action)
         case .disabled(let action):
-            "\(title(for: action)) (aus)"
+            ActionTitles.disabledTitle(title(for: action))
         case .awaitingConfirmation:
             title(for: GestureAction.quitApp)
         case .confirmationCancelled:
@@ -61,17 +36,9 @@ enum ActionPresentation {
         }
     }
 
-    /// German display names of the system functions (issue #25).
+    /// Display names of the system functions (issue #25).
     static func title(for function: SystemFunction) -> String {
-        switch function {
-        case .volumeUp: "Lautstärke erhöhen"
-        case .volumeDown: "Lautstärke verringern"
-        case .toggleMute: "Ton aus/ein"
-        case .brightnessUp: "Helligkeit erhöhen"
-        case .brightnessDown: "Helligkeit verringern"
-        case .missionControl: "Mission Control"
-        case .playPause: "Play/Pause"
-        }
+        ActionTitles.title(for: function)
     }
 
     /// One hint line of the bottom HUD (issue #27): the arrows, a space, the action title,
@@ -80,23 +47,24 @@ enum ActionPresentation {
         "\(binding.gesture.description) \(title(for: binding.action))"
     }
 
-    static func activateAppTitle(_ app: LauncherApp) -> String { "App aktivieren: \(app.name)" }
-    static func appUnavailableHint(_ app: LauncherApp) -> String { "App nicht verfügbar: \(app.name)" }
-
-    /// Title of a bound action: the German name for built-ins and system functions, the
-    /// profile's title for shortcuts.
-    static func title(for action: BoundAction) -> String {
-        switch action {
-        case .builtIn(let builtIn): title(for: builtIn)
-        case .custom(let custom): custom.title
-        case .system(let function): title(for: function)
-        case .activateApp(let app): activateAppTitle(app)
-        }
+    static func activateAppTitle(_ app: LauncherApp) -> String {
+        ActionTitles.activateAppTitle(app)
     }
 
-    static let missingShortcutTitle = "Unbekanntes Kürzel"
+    static func appUnavailableHint(_ app: LauncherApp) -> String {
+        Localization.text(de: "App nicht verfügbar: \(app.name)", en: "App not available: \(app.name)")
+    }
 
-    /// German title of a reference; a user shortcut shows its own title, an unknown id `missingShortcutTitle`.
+    /// Title of a bound action: the name for built-ins and system functions, the profile's title for shortcuts.
+    static func title(for action: BoundAction) -> String {
+        ActionTitles.title(for: action)
+    }
+
+    static var missingShortcutTitle: String {
+        Localization.text(de: "Unbekanntes Kürzel", en: "Unknown Shortcut")
+    }
+
+    /// Title of a reference; a user shortcut shows its own title, an unknown id `missingShortcutTitle`.
     static func title(for reference: ActionReference, userShortcuts: [UserShortcut]) -> String {
         switch reference {
         case .builtIn(let action):

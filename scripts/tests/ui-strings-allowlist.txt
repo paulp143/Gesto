@@ -1,0 +1,4 @@
+# Lines of the scanned files that may keep a German or German-looking string literal (issues #264, #265, #267).
+# Format: <path relative to the repository root>|<text that occurs in the line>, one entry per line.
+# Put a comment line above every entry that says why it is not UI text (for example a keyboard letter, a log
+# message or an identifier). The list stays as short as possible.

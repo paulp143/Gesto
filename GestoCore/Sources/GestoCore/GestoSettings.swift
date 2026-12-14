@@ -142,6 +142,11 @@ public struct GestoSettings: Codable, Sendable, Equatable {
     /// `null` or non-array value takes the defaults, a broken element is skipped.
     public internal(set) var searchMenuEntries: [SearchMenuEntry]
 
+    /// UI language chosen in the General tab (issue #262). Default `.system`. Stored under "language" as
+    /// "system", "de" or "en", and only when it differs from the default, so unchanged settings stay as they
+    /// were; a missing, `null` or unknown value takes the default. Read at process start only.
+    public var languagePreference: LanguagePreference
+
     public init(
         gesturesEnabled: Bool = true,
         disabledActions: Set<GestureAction> = [],
@@ -164,7 +169,8 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         trailStyle: TrailStyle = .default,
         directionTolerance: Int = DirectionTolerance.defaultPoints,
         gestureTrigger: GestureTrigger = .secondaryButtonDrag,
-        searchMenuEntries: [SearchMenuEntry] = SearchMenuEntry.defaults
+        searchMenuEntries: [SearchMenuEntry] = SearchMenuEntry.defaults,
+        languagePreference: LanguagePreference = .system
     ) {
         self.gesturesEnabled = gesturesEnabled
         self.disabledActions = disabledActions
@@ -189,6 +195,7 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         self.directionTolerance = DirectionTolerance.clamped(directionTolerance)
         self.gestureTrigger = gestureTrigger
         self.searchMenuEntries = SearchMenuEntry.normalized(searchMenuEntries)
+        self.languagePreference = languagePreference
     }
 
     /// Most website entries a settings file can hold. Further entries are dropped on load and refused
@@ -345,6 +352,7 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         case directionTolerance
         case gestureTrigger
         case searchMenuEntries
+        case languagePreference = "language"
     }
 
     public init(from decoder: any Decoder) throws {
@@ -444,6 +452,10 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         } else {
             searchMenuEntries = defaults.searchMenuEntries
         }
+        // Issue #262. Lossy: a missing, `null`, mistyped or unknown value takes the default.
+        languagePreference = ((try? container.decodeIfPresent(String.self, forKey: .languagePreference)) ?? nil)
+            .flatMap(LanguagePreference.init(rawValue:))
+            ?? defaults.languagePreference
         directionTolerance = ((try? container.decodeIfPresent(Int.self, forKey: .directionTolerance)) ?? nil)
             .map(DirectionTolerance.clamped)
             ?? defaults.directionTolerance
@@ -505,6 +517,10 @@ public struct GestoSettings: Codable, Sendable, Equatable {
             searchMenuEntries == SearchMenuEntry.defaults ? nil : searchMenuEntries.map(EncodedSearchMenuEntry.init),
             forKey: .searchMenuEntries
         )
+        // Written only when changed (issue #262), like the trigger.
+        if languagePreference != .system {
+            try container.encode(languagePreference.rawValue, forKey: .languagePreference)
+        }
         // Always true: whatever is saved has passed the one-time close tab carry-over (see `init(from:)`).
         try container.encode(true, forKey: .closeTabSwitchMigrated)
         try container.encode(helpBarDurationSeconds, forKey: .helpBarDurationSeconds)
