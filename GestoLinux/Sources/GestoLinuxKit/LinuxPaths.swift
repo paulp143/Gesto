@@ -88,11 +88,13 @@ public enum LinuxPaths {
         return dataDirectory(environment: [:], executablePath: executablePath) + "/version"
     }
 
-    /// Packaged `ReleaseNotes.md`, next to the version file (`<directory>/../share/gesto/ReleaseNotes.md`), or `nil`
-    /// for an unsafe or relative `executablePath` (issue #243).
-    public static func releaseNotesFile(executablePath: String) -> String? {
+    /// Packaged release notes for `language`, next to the version file (`<directory>/../share/gesto/ReleaseNotes.md`
+    /// for German, `ReleaseNotes.en.md` for English), or `nil` for an unsafe or relative `executablePath`
+    /// (issues #243, #266).
+    public static func releaseNotesFile(executablePath: String, language: Language) -> String? {
         guard isSafeAbsoluteExecutablePath(executablePath) else { return nil }
-        return dataDirectory(environment: [:], executablePath: executablePath) + "/ReleaseNotes.md"
+        return dataDirectory(environment: [:], executablePath: executablePath)
+            + "/" + ReleaseNotesLocalization.fileName(for: language)
     }
 
     /// Last release notes version the user has seen: "release-notes-seen" in the config folder (issue #243).

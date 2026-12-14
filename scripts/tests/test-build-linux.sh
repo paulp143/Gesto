@@ -74,14 +74,20 @@ else
     echo '{}' > "$fake/GestoLinux/Resources/profiles/a.json"
     printf '#!/bin/sh\n' > "$fake/GestoLinux/Resources/setup-permissions.sh"
     printf '# Neuerungen in Gesto\n\n## 1.2.3\n' > "$fake/ReleaseNotes.md"
+    printf "# What's New in Gesto\n\n## 1.2.3\n" > "$fake/ReleaseNotes.en.md"
     staged="$fake/scripts/release/build-linux.sh"
 
     assert_exit 0 bash "$staged" --skip-build --output "$TEST_TMP/stage-no-key" --version 1.2.3
     assert_exit 0 test -f "$TEST_TMP/stage-no-key/share/gesto/version"
     assert_exit 0 cmp "$fake/ReleaseNotes.md" "$TEST_TMP/stage-no-key/share/gesto/ReleaseNotes.md"
+    assert_exit 0 cmp "$fake/ReleaseNotes.en.md" "$TEST_TMP/stage-no-key/share/gesto/ReleaseNotes.en.md"
     rm "$fake/ReleaseNotes.md"
     assert_exit 1 bash "$staged" --skip-build --output "$TEST_TMP/stage-no-notes" --version 1.2.3
     printf '# Neuerungen in Gesto\n\n## 1.2.3\n' > "$fake/ReleaseNotes.md"
+    rm "$fake/ReleaseNotes.en.md"
+    assert_exit 1 bash "$staged" --skip-build --output "$TEST_TMP/stage-no-english-notes" --version 1.2.3
+    assert_output_contains "ReleaseNotes.en.md"
+    printf "# What's New in Gesto\n\n## 1.2.3\n" > "$fake/ReleaseNotes.en.md"
     assert_exit 1 test -e "$TEST_TMP/stage-no-key/share/gesto/update-key.gpg"
 
     printf 'not a real key, only bytes\n' > "$fake/GestoLinux/Resources/update-key.gpg"

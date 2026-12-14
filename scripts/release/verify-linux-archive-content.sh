@@ -40,7 +40,7 @@ work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 tar -xzf "$archive" -C "$work" --no-same-owner
 top="$work/gesto-$version"
-for name in share/gesto/update-key.gpg share/gesto/update-key.fingerprint share/gesto/version share/gesto/ReleaseNotes.md; do
+for name in share/gesto/update-key.gpg share/gesto/update-key.fingerprint share/gesto/version share/gesto/ReleaseNotes.md share/gesto/ReleaseNotes.en.md; do
     [ -f "$top/$name" ] || { echo "error: $name is missing from the archive." >&2; exit 1; }
 done
 
@@ -56,9 +56,12 @@ if [ "$(tr -d '\n' < "$top/share/gesto/version")" != "$version" ]; then
     echo "error: the archive's version file does not hold $version." >&2
     exit 1
 fi
-# The parser accepts trailing spaces and CRLF, so the archive check accepts them too (issue #245).
-if ! grep -qE -- "^## ${version//./\\.}[[:space:]]*\$" "$top/share/gesto/ReleaseNotes.md"; then
-    echo "error: the archive's ReleaseNotes.md has no section for $version." >&2
-    exit 1
-fi
+# The parser accepts trailing spaces and CRLF, so the archive check accepts them too (issue #245). Both languages
+# need the section (issue #266).
+for notes in ReleaseNotes.md ReleaseNotes.en.md; do
+    if ! grep -qE -- "^## ${version//./\\.}[[:space:]]*\$" "$top/share/gesto/$notes"; then
+        echo "error: the archive's $notes has no section for $version." >&2
+        exit 1
+    fi
+done
 echo "ok: the archive carries the key, the fingerprint and version $version of this tag"

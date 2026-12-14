@@ -67,8 +67,9 @@ struct ReleaseNotesPairValidationTests {
         let english = try ReleaseNotesFixtureFiles.text("parity_missing_section.en.md")
         let result = ReleaseNotesValidation.issues(german: german, english: english, release: try version("0.1.1"))
         #expect(result.german.isEmpty)
-        #expect(result.english == [ReleaseNotesIssue(line: nil, reason: .missingReleaseSection(try version("0.1.1")))])
-        #expect(result.parity == [ReleaseNotesIssue(line: nil, reason: .sectionOnlyIn(try version("0.1.1"), .german))])
+        let missing = try version("0.1.1")
+        #expect(result.english == [ReleaseNotesIssue(line: nil, reason: .missingReleaseSection(missing))])
+        #expect(result.parity == [ReleaseNotesIssue(line: nil, reason: .sectionOnlyIn(missing, .german))])
         #expect(!result.isEmpty)
     }
 

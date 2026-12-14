@@ -136,9 +136,12 @@ if [ "$profile_count" -eq 0 ]; then
 fi
 
 install -m 0755 -- "$package_dir/Resources/setup-permissions.sh" "$output/share/gesto/setup-permissions.sh"
-# The release notes (issue #243) ship in the archive and the .deb; gesto-settings reads them from here.
-[ -f "$repo_root/ReleaseNotes.md" ] || { echo "error: missing $repo_root/ReleaseNotes.md" >&2; exit 1; }
-install -m 0644 -- "$repo_root/ReleaseNotes.md" "$output/share/gesto/ReleaseNotes.md"
+# The release notes (issues #243, #266) ship in the archive and the .deb in both languages; gesto-settings reads the
+# one that matches the UI language from here.
+for notes in ReleaseNotes.md ReleaseNotes.en.md; do
+    [ -f "$repo_root/$notes" ] || { echo "error: missing $repo_root/$notes" >&2; exit 1; }
+    install -m 0644 -- "$repo_root/$notes" "$output/share/gesto/$notes"
+done
 # The public key that verifies Linux updates (issue #209) ships only when the maintainer has put it into the repo.
 # Without it the staged install has no key, so it can still be installed and run but never installs an update by
 # itself: the update helper refuses a package that it cannot verify.

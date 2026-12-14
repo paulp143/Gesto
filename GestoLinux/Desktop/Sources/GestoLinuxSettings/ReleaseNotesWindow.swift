@@ -9,7 +9,7 @@ import GestoLinuxKit
 enum ReleaseNotesWindow {
     /// Reads and parses the packaged ReleaseNotes.md. Every problem goes to stderr; `nil` if the file is missing or unreadable.
     static func load(executablePath: String) -> ReleaseNotes? {
-        guard let path = LinuxPaths.releaseNotesFile(executablePath: executablePath) else { return nil }
+        guard let path = LinuxPaths.releaseNotesFile(executablePath: executablePath, language: .german) else { return nil }
         guard let text = try? String(contentsOfFile: path, encoding: .utf8) else {
             FileHandle.standardError.write(Data("gesto-settings: cannot read \(path)\n".utf8))
             return nil

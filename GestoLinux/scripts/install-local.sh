@@ -194,6 +194,7 @@ rm -f "$prefix/share/gesto/version" "$prefix/share/gesto/update-key.gpg"
 cp "$package"/Resources/profiles/*.json "$prefix/share/gesto/profiles/"
 install -m 0755 "$package/Resources/setup-permissions.sh" "$prefix/share/gesto/setup-permissions.sh"
 install -m 0644 "$repo/ReleaseNotes.md" "$prefix/share/gesto/ReleaseNotes.md"
+install -m 0644 "$repo/ReleaseNotes.en.md" "$prefix/share/gesto/ReleaseNotes.en.md"
 echo "installed the profiles and the permission setup script in $prefix/share/gesto"
 
 echo

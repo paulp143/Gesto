@@ -27,8 +27,9 @@ struct ReleaseNotesCheckTests {
 
     @Test("One or three arguments are usage errors")
     func wrongArgumentCount() throws {
-        #expect(run(["de.md"], files: try fixtures()).exitCode == 2)
-        #expect(run(["de.md", "en.md", "--version"], files: try fixtures()).exitCode == 2)
+        let files = try fixtures()
+        #expect(run(["de.md"], files: files).exitCode == 2)
+        #expect(run(["de.md", "en.md", "--version"], files: files).exitCode == 2)
     }
 
     @Test("An unknown option is a usage error")
@@ -40,8 +41,9 @@ struct ReleaseNotesCheckTests {
 
     @Test("A file name starting with a dash is a usage error")
     func dashFileName() throws {
-        #expect(run(["--version", "en.md"], files: try fixtures()).exitCode == 2)
-        #expect(run(["de.md", "--version"], files: try fixtures()).exitCode == 2)
+        let files = try fixtures()
+        #expect(run(["--version", "en.md"], files: files).exitCode == 2)
+        #expect(run(["de.md", "--version"], files: files).exitCode == 2)
     }
 
     @Test("Versions that are not X.Y.Z are rejected, with and without v")
