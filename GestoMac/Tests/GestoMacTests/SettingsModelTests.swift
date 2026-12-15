@@ -850,4 +850,14 @@ struct SettingsModelBlockedEntriesTests {
         let restarted = SettingsModel(store: SettingsStore(storage: storage))
         #expect(restarted.blockedSites == [BlockedSiteEntry(site: example, isPaused: true), BlockedSiteEntry(site: watch)])
     }
+
+    @Test("the language preference persists and mirrors (issue #262)")
+    func languagePreferencePersists() {
+        let storage = InMemorySettingsStorage()
+        let model = SettingsModel(store: SettingsStore(storage: storage))
+        #expect(model.languagePreference == .system)
+        model.languagePreference = .english
+        #expect(model.settings.languagePreference == .english)
+        #expect(GestoSettings.decoded(from: storage.data).languagePreference == .english)
+    }
 }

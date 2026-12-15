@@ -102,6 +102,12 @@ final class SettingsModel {
         set { store.update { $0.setGestureTrigger(newValue) } }
     }
 
+    /// UI language chosen in the General tab (issue #262). Writing persists; it takes effect at the next start.
+    var languagePreference: LanguagePreference {
+        get { settings.languagePreference }
+        set { store.update { $0.languagePreference = newValue } }
+    }
+
     /// Entries of the search menu in list order (issue #229). Reads the mirror, so SwiftUI tracks it.
     var searchMenuEntries: [SearchMenuEntry] { settings.searchMenuEntries }
 

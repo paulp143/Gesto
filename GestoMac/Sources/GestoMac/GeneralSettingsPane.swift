@@ -13,9 +13,12 @@ struct GeneralSettingsPane: View {
     @Bindable var statistics: StatisticsSettingsModel
     /// The trigger section: preset picker and recorder for a custom trigger (issue #281).
     let gestureTrigger: GestureTriggerSettingsModel
+    /// The language section: the choice and the restart it needs (issue #262).
+    let language: LanguageSettingsModel
     /// Opens the onboarding tutorial at step 1 (issue #103). Changes no setting.
     let startTutorial: @MainActor () -> Void
 
+    static let languageSectionSymbol = "globe"
     static let gesturesSectionTitle = "Gesten"
     static let recordTitle = "Aufnehmen"
     static let cancelRecordingTitle = "Abbrechen"
@@ -35,6 +38,30 @@ struct GeneralSettingsPane: View {
 
     var body: some View {
         Form {
+            Section {
+                SettingsRow(
+                    LanguageSettingsTexts.sectionTitle,
+                    subtitle: language.needsRestart ? LanguageSettingsTexts.restartHint : nil
+                ) {
+                    Picker(LanguageSettingsTexts.sectionTitle, selection: languageChoice) {
+                        ForEach(LanguageSettingsModel.options, id: \.self) { option in
+                            Text(verbatim: LanguageSettingsTexts.optionTitle(option)).tag(option)
+                        }
+                    }
+                    .labelsHidden()
+                }
+                if language.needsRestart {
+                    Button(LanguageSettingsTexts.restartButton) { language.restartNow() }
+                }
+                if language.restartFailed {
+                    Text(LanguageSettingsTexts.restartFailed)
+                        .font(.callout)
+                        .foregroundStyle(.red)
+                }
+            } header: {
+                SettingsSectionHeader(title: LanguageSettingsTexts.sectionTitle, systemImage: Self.languageSectionSymbol)
+            }
+
             Section {
                 SettingsRow(
                     Self.gesturesToggleTitle,
@@ -192,6 +219,11 @@ struct GeneralSettingsPane: View {
     /// Resets "Auslöser" to the right-button drag (issue #260).
     private var resetGestureTrigger: @MainActor () -> Void {
         { settings.reset(.gestureTrigger) }
+    }
+
+    /// The language picker's selection, read from and written to the language model (issue #262).
+    private var languageChoice: Binding<LanguagePreference> {
+        Binding(get: { language.preference }, set: { language.select($0) })
     }
 
     /// The picker's selection, read from and written to the trigger model (issue #281).

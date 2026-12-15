@@ -177,6 +177,8 @@ targets:
       - path: Sources/GestoMac/SettingsWindow.swift
       - path: Sources/GestoMac/UserDefaultsSettingsStorage.swift
       - path: Sources/GestoMac/MacLanguage.swift
+      - path: Sources/GestoMac/LanguageSettingsModel.swift
+      - path: Sources/GestoMac/AppRelaunch.swift
       - path: Sources/GestoMac/SettingsModel.swift
       - path: Sources/GestoMac/GestureStatusPresentation.swift
       - path: Sources/GestoMac/DebugMenuBarIcon.swift
