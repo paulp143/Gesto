@@ -100,4 +100,58 @@ struct AppRelaunchTests {
         }
         #expect(try String(contentsOf: folder.appendingPathComponent("opened"), encoding: .utf8) == app.path)
     }
+
+    @Test("An empty tool is refused with status 2")
+    func refusesEmptyArguments() throws {
+        let folder = try makeFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let opener = try makeOpener(in: folder).path
+        #expect(try runScript(pid: "123", app: "/Applications/Gesto.app", open: "") == 2)
+    }
+
+    @Test("A wait limit of 0 gives up at once while Gesto still runs")
+    func zeroLimitGivesUpAtOnce() throws {
+        let folder = try makeFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let opener = try makeOpener(in: folder)
+        let status = try runScript(
+            pid: String(ProcessInfo.processInfo.processIdentifier),
+            app: folder.appendingPathComponent("Gesto.app").path,
+            open: opener.path,
+            limit: "0"
+        )
+        #expect(status == 1)
+        #expect(!FileManager.default.fileExists(atPath: folder.appendingPathComponent("opened").path))
+    }
+
+    @Test("An app path with spaces and a quote reaches the tool unchanged")
+    func quotesThePath() throws {
+        let folder = try makeFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let opener = try makeOpener(in: folder)
+        let app = folder.appendingPathComponent("My App's $HOME.app").path
+        let status = try runScript(pid: String(try endedProcessIdentifier()), app: app, open: opener.path)
+        #expect(status == 0)
+        #expect(try String(contentsOf: folder.appendingPathComponent("opened"), encoding: .utf8) == app)
+    }
+
+    @Test("A tool that does not exist opens nothing and fails")
+    func missingToolFails() throws {
+        let folder = try makeFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let status = try runScript(
+            pid: String(try endedProcessIdentifier()),
+            app: folder.appendingPathComponent("Gesto.app").path,
+            open: folder.appendingPathComponent("missing").path
+        )
+        #expect(status != 0)
+        #expect(!FileManager.default.fileExists(atPath: folder.appendingPathComponent("opened").path))
+    }
+
+    @Test("The arguments default to /usr/bin/open and a 10 second wait")
+    func argumentDefaults() {
+        let arguments = AppRelaunch.Arguments(processIdentifier: 1, appURL: URL(fileURLWithPath: "/Applications/Gesto.app"))
+        #expect(arguments.openTool.path == "/usr/bin/open")
+        #expect(arguments.maximumWaitTenths == 100)
+    }
 }

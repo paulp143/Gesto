@@ -15,11 +15,12 @@ enum OverlaySettingsText {
     static var accentToggleTitle: String { Localization.text(de: "Akzentfarbe verwenden", en: "Use accent color") }
     static var colorTitle: String { Localization.text(de: "Farbe", en: "Color") }
     static var toleranceTitle: String { Localization.text(de: "Toleranz", en: "Tolerance") }
-    static let toleranceSubtitle =
+    static var toleranceSubtitle: String {
         Localization.text(
             de: "Strecke, die die Maus zurücklegen muss, bevor eine neue Richtung zählt. Kürzere Bewegungen gelten als Klick.",
             en: "Distance the mouse has to travel before a new direction counts. Shorter movements count as a click."
         )
+    }
     /// Colour a custom line starts with when the user turns "Akzentfarbe verwenden" off.
     static let customColorStart: UInt32 = 0x3584E4
 

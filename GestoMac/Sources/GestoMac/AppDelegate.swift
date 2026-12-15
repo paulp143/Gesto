@@ -41,13 +41,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }()
     /// The menu entry of the Wrapped. Owned here so the menu can observe it from launch (issue #217).
     let wrappedMenu = WrappedMenuModel()
-    /// Delivers the Wrapped notifications and their clicks (issue #219).
     /// The language preference this run started with. The language section shows a restart hint when the stored
     /// choice differs from it (issue #262).
     private let launchLanguagePreference = MacLanguage.storedPreference()
     /// The write end of the relaunch helper's pipe. Kept open until Gesto ends, so the helper sees the end of file
     /// only then (issue #262).
     private var relaunchLifeline: FileHandle?
+    /// Delivers the Wrapped notifications and their clicks (issue #219).
     private let wrappedNotifier = UserNotificationCenterAdapter()
     /// Created together with the usage tracking; `nil` when the statistics folder is unavailable.
     private var wrappedCoordinator: WrappedCoordinator?
