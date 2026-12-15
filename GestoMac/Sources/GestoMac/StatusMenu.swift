@@ -60,7 +60,7 @@ struct StatusMenuContent: View {
     var body: some View {
         Text(AppVersion.menuTitle(for: Bundle.main.infoDictionary))
         Text(GestureStatusPresentation.text(for: model.status))
-        Toggle("Gesten erkennen", isOn: $settings.gesturesEnabled)
+        Toggle(GeneralSettingsPane.gesturesToggleTitle, isOn: $settings.gesturesEnabled)
         Divider()
         Button(BlockedSettingsModel.statusMenuItemTitle, action: disableCurrentSite)
         if let release = updateCheck.availableUpdate {
@@ -69,9 +69,9 @@ struct StatusMenuContent: View {
         }
         if model.status == .permissionMissing {
             Divider()
-            Text("Gesto braucht Zugriff auf die Bedienungshilfen:")
-            Text("Systemeinstellungen → Datenschutz & Sicherheit → Bedienungshilfen")
-            Button("Bedienungshilfen öffnen …", action: openAccessibilitySettings)
+            Text(verbatim: GestureStatusPresentation.permissionIntro)
+            Text(verbatim: GestureStatusPresentation.permissionPath)
+            Button(GestureStatusPresentation.openAccessibilityTitle, action: openAccessibilitySettings)
         }
         #if DEBUG
         Divider()
@@ -89,9 +89,9 @@ struct StatusMenuContent: View {
             Button(WrappedPresentation.menuTitle(year: year)) { openWrapped(year) }
         }
         Divider()
-        Button("Einstellungen …", action: showSettingsWindow)
+        Button(GestureStatusPresentation.settingsTitle, action: showSettingsWindow)
             .keyboardShortcut(",")
-        Button("Beenden") { NSApplication.shared.terminate(nil) }
+        Button(GestureStatusPresentation.quitTitle) { NSApplication.shared.terminate(nil) }
             .keyboardShortcut("q")
     }
 

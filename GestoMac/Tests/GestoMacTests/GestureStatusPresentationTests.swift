@@ -27,4 +27,14 @@ struct GestureStatusPresentationTests {
         #expect(paused != GestureStatusPresentation.symbolName(for: .permissionMissing))
         #expect(paused != GestureStatusPresentation.symbolName(for: .running))
     }
+
+    @Test("English texts")
+    func englishTexts() {
+        Localization.$override.withValue(.english) {
+            #expect(GestureStatusPresentation.text(for: .running) == "Gestures active")
+            #expect(GestureStatusPresentation.text(for: .permissionMissing) == "Permission missing")
+            #expect(GestureStatusPresentation.quitTitle == "Quit Gesto")
+            #expect(GestureStatusPresentation.permissionPath == "System Settings → Privacy & Security → Accessibility")
+        }
+    }
 }

@@ -195,6 +195,14 @@ struct GestureCaptureControllerTests {
         #expect(source.isCapturing)
         #expect(source.cancelCount == 0)
     }
+
+    @Test("English texts")
+    func englishTexts() {
+        Localization.$override.withValue(.english) {
+            #expect(GestureCaptureController.hudLabel == "Recording")
+            #expect(GestureCaptureController.tutorialHUDLabel == "Practice")
+        }
+    }
 }
 
 /// Lets deferred main-actor completions run.

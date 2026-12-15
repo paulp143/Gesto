@@ -40,9 +40,9 @@ enum GestureCaptureOwner: Sendable, Equatable {
 @MainActor
 final class GestureCaptureController {
     /// Name shown in the HUD while a capture waits for its stroke.
-    static let hudLabel = "Aufnahme"
+    static var hudLabel: String { Localization.text(de: "Aufnahme", en: "Recording") }
     /// Name shown in the HUD while a tutorial exercise waits for its stroke (issue #99).
-    static let tutorialHUDLabel = "Übung"
+    static var tutorialHUDLabel: String { Localization.text(de: "Übung", en: "Practice") }
 
     /// The armed capture: who armed it, a token against late tap callbacks, and its completion.
     private struct PendingCapture {
