@@ -308,4 +308,15 @@ struct UpdateInstallModelTests {
         // Gesto is a menu-bar app; activating it is only a request, so the dialog must not stay behind.
         #expect(alert.window.level == .floating)
     }
+
+    @MainActor
+    @Test("English texts")
+    func englishTexts() {
+        Localization.$override.withValue(.english) {
+            #expect(UpdateInstallModel.installTitle == "Install Now")
+            #expect(UpdateInstallModel.confirmButton == "Install and Restart")
+            #expect(UpdateInstallModel.confirmMessage == "Gesto will quit and restart.")
+            #expect(UpdateInstallModel.statusText(for: .verifying) == "Verifying the update …")
+        }
+    }
 }
