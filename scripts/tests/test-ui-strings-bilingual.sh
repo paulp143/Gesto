@@ -80,10 +80,10 @@ while IFS= read -r pattern || [ -n "$pattern" ]; do
     case $pattern in ''|'#'*) continue ;; esac
     if [ "${pattern#!}" != "$pattern" ]; then
         # shellcheck disable=SC2086
-        for path in $repo_root/${pattern#!}; do [ -f "$path" ] && echo "$path" >> "$exclude"; done
+        for path in "$repo_root"/${pattern#!}; do [ -f "$path" ] && echo "$path" >> "$exclude"; done
     else
         # shellcheck disable=SC2086
-        for path in $repo_root/$pattern; do [ -f "$path" ] && echo "$path" >> "$include"; done
+        for path in "$repo_root"/$pattern; do [ -f "$path" ] && echo "$path" >> "$include"; done
     fi
 done < "$files_list"
 sort -u "$include" -o "$include"

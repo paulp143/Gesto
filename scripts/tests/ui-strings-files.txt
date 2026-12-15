@@ -3,3 +3,5 @@
 # One glob per line, relative to the repository root. A line that starts with "!" removes matches again.
 # Empty until a platform's texts are translated: the macOS pull request (#264) and the Linux pull request (#265)
 # each add their own paths.
+GestoMac/Sources/GestoMac/*.swift
+!GestoMac/Sources/GestoMac/Wrapped*.swift
