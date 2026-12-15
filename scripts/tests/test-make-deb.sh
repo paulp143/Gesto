@@ -76,6 +76,15 @@ if [ "$(uname -s)" = "Linux" ] && command -v dpkg-deb >/dev/null 2>&1; then
     sleep 1
     assert_exit 0 "$make_deb" --stage "$stage" --version 9.9.9 --output "$out2" --epoch 1700000000
 
+    # A stage that lacks one of the two release notes files is refused (issues #243, #266).
+    for notes in ReleaseNotes.md ReleaseNotes.en.md; do
+        incomplete="$TEST_TMP/stage-without-${notes//./_}"
+        cp -R "$stage" "$incomplete"
+        rm "$incomplete/share/gesto/$notes"
+        assert_exit 1 "$make_deb" --stage "$incomplete" --version 9.9.9 --output "$TEST_TMP/dist-without-${notes//./_}" --epoch 1700000000
+        assert_output_contains "$notes"
+    done
+
     deb1="$out1/gesto_9.9.9_amd64.deb"
     deb2="$out2/gesto_9.9.9_amd64.deb"
     if [ ! -f "$deb1" ] || [ ! -f "$deb2" ]; then

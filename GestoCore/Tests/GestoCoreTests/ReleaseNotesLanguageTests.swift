@@ -46,6 +46,38 @@ struct ReleaseNotesLanguageTests {
         #expect(result.issues.first?.description == #"line 5: unknown group "Neu", expected New, Improved or Fixed"#)
     }
 
+    @Test("English headings with trailing spaces, CRLF and a byte order mark are read")
+    func englishEdgeCases() {
+        let text = "\u{FEFF}# What's New in Gesto  \r\n\r\n## 0.1.0  \r\n\r\n### New   \r\n- One  \r\n"
+        let result = ReleaseNotesParser.parse(text, language: .english)
+        #expect(result.issues.isEmpty)
+        #expect(result.notes.sections.first?.groups.first?.kind == .new)
+        #expect(result.notes.sections.first?.groups.first?.items == ["One"])
+    }
+
+    @Test("The title line is not checked per language")
+    func titleLineIsNotChecked() {
+        // Documents the rule: only the headings of the groups depend on the language, the title is any `# ` line.
+        let germanTitleInEnglishFile = "# Neuerungen in Gesto\n\n## 0.1.0\n\n### New\n- One\n"
+        #expect(ReleaseNotesParser.parse(germanTitleInEnglishFile, language: .english).issues.isEmpty)
+    }
+
+    @Test("A partly broken preferred file still wins with its valid sections")
+    func partlyBrokenFileWins() throws {
+        let broken = "# What's New in Gesto\n\n## 0.2.0\n\n### New\n- Kept\n\n## 0.1.0\n\n### Neu\n- Dropped\n"
+        let english = ReleaseNotesParser.parse(broken, language: .english)
+        #expect(english.issues.contains { if case .unknownGroup = $0.reason { true } else { false } })
+        let german = try #require(ReleaseNotesParser.parse(
+            "# Neuerungen in Gesto\n\n## 0.2.0\n\n### Neu\n- Behalten\n", language: .german
+        ).notes.sections.first)
+        let chosen = ReleaseNotesLocalization.choose(preferred: .english) { language in
+            language == .english ? english.notes : ReleaseNotes(sections: [german])
+        }
+        // The release check is the guard against a broken file; the app shows what is valid.
+        #expect(chosen?.sections.map(\.version.description) == ["0.2.0"])
+        #expect(chosen?.sections.first?.groups.first?.items == ["Kept"])
+    }
+
     @Test func germanDescriptionIsUnchanged() {
         let reason = ReleaseNotesIssue.Reason.unknownGroup("Entfernt", expected: .german)
         #expect(reason.description == #"unknown group "Entfernt", expected Neu, Verbessert or Behoben"#)

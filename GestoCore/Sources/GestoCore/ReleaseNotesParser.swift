@@ -1,4 +1,5 @@
-/// A problem found while reading ReleaseNotes.md. `line` is 1-based; nil for problems of the whole file.
+/// A problem found while reading a release notes file (`ReleaseNotes.md` or `ReleaseNotes.en.md`). `line` is 1-based;
+/// nil for problems of the whole file.
 public struct ReleaseNotesIssue: Equatable, Sendable, CustomStringConvertible {
     public enum Reason: Equatable, Sendable, CustomStringConvertible {
         case missingTitle
@@ -83,7 +84,7 @@ public struct ReleaseNotesIssue: Equatable, Sendable, CustomStringConvertible {
     }
 }
 
-/// The valid parts of ReleaseNotes.md and every problem found in it.
+/// The valid parts of a release notes file and every problem found in it.
 public struct ReleaseNotesParseResult: Equatable, Sendable {
     public let notes: ReleaseNotes
     public let issues: [ReleaseNotesIssue]
@@ -94,7 +95,7 @@ public struct ReleaseNotesParseResult: Equatable, Sendable {
     }
 }
 
-/// Reads ReleaseNotes.md. Never throws, never traps: it keeps everything valid and reports the rest.
+/// Reads a release notes file. Never throws, never traps: it keeps everything valid and reports the rest.
 public enum ReleaseNotesParser {
     /// Returns the valid sections and all problems, sorted by line (file-level problems first). The group headings
     /// are read in `language`: German for `ReleaseNotes.md`, English for `ReleaseNotes.en.md`.

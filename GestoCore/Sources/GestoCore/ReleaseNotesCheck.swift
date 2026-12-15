@@ -41,6 +41,9 @@ public enum ReleaseNotesCheck {
             return usageError()
         }
         guard !germanFile.hasPrefix("-"), !englishFile.hasPrefix("-") else { return usageError() }
+        guard germanFile != englishFile else {
+            return usageError(["the German and the English file must be two different files"])
+        }
 
         let germanText = read(germanFile)
         let englishText = read(englishFile)

@@ -22,6 +22,8 @@ public enum ReleaseNotesValidation {
     }
 
     /// Both files: each checked in its language (with `release`), then the structure of their valid sections.
+    /// The comparison sees only the valid sections, so a section that a parse problem dropped from one file is also
+    /// reported as a difference. The parse problem itself comes first in every report.
     public static func issues(german: String, english: String, release: ReleaseVersion?) -> PairResult {
         let germanResult = validate(german, language: .german, release: release)
         let englishResult = validate(english, language: .english, release: release)

@@ -37,7 +37,7 @@ public enum ReleaseNotesSelection: Equatable, Sendable {
     case only(ReleaseVersion)
 }
 
-/// The valid sections of ReleaseNotes.md, newest first.
+/// The valid sections of one release notes file, newest first.
 public struct ReleaseNotes: Equatable, Sendable {
     /// Newest first, strictly descending.
     public let sections: [ReleaseNotesSection]

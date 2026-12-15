@@ -32,6 +32,35 @@ struct ReleaseNotesCheckTests {
         #expect(run(["de.md", "en.md", "--version"], files: files).exitCode == 2)
     }
 
+    @Test("The same file twice is a usage error")
+    func sameFileTwice() throws {
+        let outcome = run(["de.md", "de.md"], files: try fixtures())
+        #expect(outcome.exitCode == 2)
+        #expect(outcome.standardError == [
+            "the German and the English file must be two different files",
+            ReleaseNotesCheck.usage,
+        ])
+    }
+
+    @Test("An empty English file reports every German version as missing in English")
+    func emptyEnglishFile() throws {
+        var files = try fixtures()
+        files["en.md"] = ""
+        let outcome = run(["de.md", "en.md"], files: files)
+        #expect(outcome.exitCode == 1)
+        #expect(outcome.standardError.contains("en.md: missing title line \"# …\""))
+        #expect(outcome.standardError.contains("en.md: no version sections"))
+        for version in ["0.1.2", "0.1.1", "0.0.5"] {
+            #expect(outcome.standardError.contains("de.md / en.md: section \(version) exists only in the German file"))
+        }
+    }
+
+    @Test("Both files lack the release section: each message names its file")
+    func releaseMissingInBothFiles() throws {
+        let outcome = run(["de.md", "en.md", "--version", "9.9.9"], files: try fixtures())
+        #expect(outcome.standardError == ["de.md: no section ## 9.9.9", "en.md: no section ## 9.9.9"])
+    }
+
     @Test("An unknown option is a usage error")
     func unknownOption() throws {
         let outcome = run(["de.md", "en.md", "--foo", "1.0.0"], files: try fixtures())
