@@ -1,5 +1,12 @@
 # What's New in Gesto
 
+## 0.7.0
+
+### New
+- Gesto is now available in English. By default the language follows the system: German if the system language is German, otherwise English. Under General › Language you can set it to "Deutsch" or "English". The change takes effect after Gesto restarts, and a button restarts it right away (macOS and Linux)
+- What's new appears in the language of the interface (macOS and Linux)
+- Gesto Wrapped stays in English in both languages (macOS only)
+
 ## 0.6.0
 
 ### New

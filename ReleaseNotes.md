@@ -1,5 +1,12 @@
 # Neuerungen in Gesto
 
+## 0.7.0
+
+### Neu
+- Gesto gibt es jetzt auf Englisch. Standardmäßig folgt die Sprache dem System: Deutsch bei deutscher Systemsprache, sonst Englisch. Unter Allgemein › Sprache lässt sie sich auf „Deutsch“ oder „English“ festlegen. Die Änderung gilt nach einem Neustart von Gesto, ein Knopf startet es gleich neu (macOS und Linux)
+- Die Neuerungen erscheinen in der Sprache der Oberfläche (macOS und Linux)
+- Gesto Wrapped bleibt in beiden Sprachen englisch (nur macOS)
+
 ## 0.6.0
 
 ### Neu
