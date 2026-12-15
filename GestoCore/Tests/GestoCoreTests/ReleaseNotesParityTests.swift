@@ -89,4 +89,14 @@ struct ReleaseNotesParityTests {
         #expect(ReleaseNotesIssue.Reason.itemCountDiffers(v, .improved).description
             == "group Verbessert/Improved of section 0.2.0 has a different number of items in the two files")
     }
+
+    /// `ReleaseNotes(sections:)` is public, so a caller can build a value with a repeated version although the parser never
+    /// does. The comparison must not trap on it: the first section of a version counts.
+    @Test func repeatedVersionsDoNotTrap() {
+        let first = section("0.2.0", [(.new, 1)])
+        let repeated = section("0.2.0", [(.fixed, 5)])
+        let german = ReleaseNotes(sections: [first])
+        let english = ReleaseNotes(sections: [first, repeated])
+        #expect(ReleaseNotesParity.issues(german: german, english: english).isEmpty)
+    }
 }

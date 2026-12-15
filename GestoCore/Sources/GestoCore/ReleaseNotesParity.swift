@@ -9,7 +9,9 @@ public enum ReleaseNotesParity {
             issues.append(ReleaseNotesIssue(line: nil, reason: reason))
         }
 
-        let englishByVersion = Dictionary(uniqueKeysWithValues: english.sections.map { ($0.version, $0) })
+        // The parser never repeats a version, but `ReleaseNotes(sections:)` is public: the first section of a version
+        // counts, and a repeated one must not trap.
+        let englishByVersion = Dictionary(english.sections.map { ($0.version, $0) }, uniquingKeysWith: { first, _ in first })
         for section in german.sections {
             guard let counterpart = englishByVersion[section.version] else {
                 report(.sectionOnlyIn(section.version, .german))
