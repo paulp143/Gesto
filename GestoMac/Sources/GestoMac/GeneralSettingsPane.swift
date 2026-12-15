@@ -13,28 +13,71 @@ struct GeneralSettingsPane: View {
     @Bindable var statistics: StatisticsSettingsModel
     /// The trigger section: preset picker and recorder for a custom trigger (issue #281).
     let gestureTrigger: GestureTriggerSettingsModel
+    /// The language section: the choice and the restart it needs (issue #262).
+    let language: LanguageSettingsModel
     /// Opens the onboarding tutorial at step 1 (issue #103). Changes no setting.
     let startTutorial: @MainActor () -> Void
 
-    static let gesturesSectionTitle = "Gesten"
-    static let recordTitle = "Aufnehmen"
-    static let cancelRecordingTitle = "Abbrechen"
+    static let languageSectionSymbol = "globe"
+    static var gesturesSectionTitle: String { Localization.text(de: "Gesten", en: "Gestures") }
+    static var recordTitle: String { Localization.text(de: "Aufnehmen", en: "Record") }
+    static var cancelRecordingTitle: String { Localization.text(de: "Abbrechen", en: "Cancel") }
     static let gesturesSectionSymbol = "hand.draw"
-    static let gesturesToggleTitle = "Gesten erkennen"
-    static let gesturesHint = "Ausgeschaltet erkennt Gesto keine Gesten, und die Maustasten verhalten sich wie ohne Gesto."
-    static let gestureTriggerTitle = "Auslöser"
-    static let loginSectionTitle = "Anmeldung"
+    static var gesturesToggleTitle: String { Localization.text(de: "Gesten erkennen", en: "Recognize gestures") }
+    static var gesturesHint: String {
+        Localization.text(
+            de: "Ausgeschaltet erkennt Gesto keine Gesten, und die Maustasten verhalten sich wie ohne Gesto.",
+            en: "When off, Gesto recognizes no gestures and the mouse buttons behave as they do without Gesto."
+        )
+    }
+    static var gestureTriggerTitle: String { Localization.text(de: "Auslöser", en: "Trigger") }
+    static var loginSectionTitle: String { Localization.text(de: "Anmeldung", en: "Login") }
     static let loginSectionSymbol = "power"
-    static let launchAtLoginTitle = "Bei Anmeldung starten"
-    static let approvalHint = "Der Anmeldestart muss in den Systemeinstellungen unter Allgemein → Anmeldeobjekte erlaubt werden."
-    static let tutorialSectionTitle = "Einführung"
+    static var launchAtLoginTitle: String { Localization.text(de: "Bei Anmeldung starten", en: "Launch at login") }
+    static var approvalHint: String {
+        Localization.text(
+            de: "Der Anmeldestart muss in den Systemeinstellungen unter Allgemein → Anmeldeobjekte erlaubt werden.",
+            en: "Launching at login must be allowed in System Settings under General → Login Items."
+        )
+    }
+    static var openLoginItemsTitle: String { Localization.text(de: "Anmeldeobjekte öffnen …", en: "Open Login Items …") }
+    static var tutorialSectionTitle: String { Localization.text(de: "Einführung", en: "Introduction") }
     static let tutorialSectionSymbol = "graduationcap"
-    static let restartTutorialTitle = "Tutorial erneut starten"
-    static let restartTutorialHint = "Zeigt die Einführung mit Grundgesten, App-Menü und Einstellungen noch einmal. Das Starten ändert nichts. Änderungen im Schritt App-Menü gelten wirklich."
-    static let restartTutorialButton = "Starten"
+    static var restartTutorialTitle: String { Localization.text(de: "Tutorial erneut starten", en: "Restart Tutorial") }
+    static var restartTutorialHint: String {
+        Localization.text(
+            de: "Zeigt die Einführung mit Grundgesten, App-Menü und Einstellungen noch einmal. Das Starten ändert nichts. Änderungen im Schritt App-Menü gelten wirklich.",
+            en: "Shows the introduction to basic gestures, the app menu and Settings again. Starting it changes nothing. Changes you make in the app menu step do apply."
+        )
+    }
+    static var restartTutorialButton: String { Localization.text(de: "Starten", en: "Start") }
 
     var body: some View {
         Form {
+            Section {
+                SettingsRow(
+                    LanguageSettingsTexts.sectionTitle,
+                    subtitle: language.needsRestart ? LanguageSettingsTexts.restartHint : nil
+                ) {
+                    Picker(LanguageSettingsTexts.sectionTitle, selection: languageChoice) {
+                        ForEach(LanguageSettingsModel.options, id: \.self) { option in
+                            Text(verbatim: LanguageSettingsTexts.optionTitle(option)).tag(option)
+                        }
+                    }
+                    .labelsHidden()
+                }
+                if language.needsRestart {
+                    Button(LanguageSettingsTexts.restartButton) { language.restartNow() }
+                }
+                if language.restartFailed {
+                    Text(LanguageSettingsTexts.restartFailed)
+                        .font(.callout)
+                        .foregroundStyle(.red)
+                }
+            } header: {
+                SettingsSectionHeader(title: LanguageSettingsTexts.sectionTitle, systemImage: Self.languageSectionSymbol)
+            }
+
             Section {
                 SettingsRow(
                     Self.gesturesToggleTitle,
@@ -92,7 +135,7 @@ struct GeneralSettingsPane: View {
                     Text(Self.approvalHint)
                         .font(.callout)
                         .foregroundStyle(.secondary)
-                    Button("Anmeldeobjekte öffnen …") { launchAtLogin.openSystemSettings() }
+                    Button(Self.openLoginItemsTitle) { launchAtLogin.openSystemSettings() }
                 }
                 if let message = launchAtLogin.errorMessage {
                     Text(message)
@@ -192,6 +235,11 @@ struct GeneralSettingsPane: View {
     /// Resets "Auslöser" to the right-button drag (issue #260).
     private var resetGestureTrigger: @MainActor () -> Void {
         { settings.reset(.gestureTrigger) }
+    }
+
+    /// The language picker's selection, read from and written to the language model (issue #262).
+    private var languageChoice: Binding<LanguagePreference> {
+        Binding(get: { language.preference }, set: { language.select($0) })
     }
 
     /// The picker's selection, read from and written to the trigger model (issue #281).

@@ -33,7 +33,7 @@ struct ActionPickerFooterAction: Identifiable {
 /// Builds the sections of the action picker. Pure, so order and selection are testable.
 @MainActor
 enum ActionPickerLayout {
-    static let currentSectionTitle = "Aktuell"
+    static var currentSectionTitle: String { Localization.text(de: "Aktuell", en: "Current") }
     static let statusSectionTitle = "Status"
 
     /// One section per choice group, in the same order and with the same order of choices inside.

@@ -33,41 +33,84 @@ final class SearchMenuSettingsModel {
 
     // MARK: Texts
 
-    static let addTitle = "Suchmaschine hinzufügen"
-    static let editTitle = "Suchmaschine bearbeiten"
+    static var addTitle: String { Localization.text(de: "Suchmaschine hinzufügen", en: "Add Search Engine") }
+    static var editTitle: String { Localization.text(de: "Suchmaschine bearbeiten", en: "Edit Search Engine") }
     static let urlPlaceholder = "https://example.com/search?q=%s"
-    static let resetTitle = "Standard wiederherstellen"
-    static let resetMessage = "Eigene Suchmaschinen werden entfernt."
-    static let disabledHint = "„Such-Menü öffnen“ ist unter „Gesten“ deaktiviert."
-    static let unboundHint = "Dem Such-Menü ist keine Geste zugeordnet. Lege sie unter „Gesten“ fest."
-    static let footer = """
-        Gesto liest die Markierung über die Bedienungshilfen und nutzt nie die Zwischenablage. \
-        Gespeichert werden nur diese Einträge, nie der gesuchte Text. \
-        Für Spotlight muss ⌘Leertaste, für Finder ⌥⌘Leertaste in den Systemeinstellungen aktiv sein.
-        """
+    static var resetTitle: String { Localization.text(de: "Standard wiederherstellen", en: "Restore Default") }
+    static var resetMessage: String {
+        Localization.text(
+            de: "Eigene Suchmaschinen werden entfernt.",
+            en: "Custom search engines will be removed."
+        )
+    }
+    static var disabledHint: String {
+        Localization.text(
+            de: "„Such-Menü öffnen“ ist unter „Gesten“ deaktiviert.",
+            en: "“Open Search Menu” is disabled under “Gestures”."
+        )
+    }
+    static var unboundHint: String {
+        Localization.text(
+            de: "Dem Such-Menü ist keine Geste zugeordnet. Lege sie unter „Gesten“ fest.",
+            en: "No gesture is assigned to the search menu. Set one under “Gestures”."
+        )
+    }
+    static var footer: String {
+        Localization.text(
+            de: """
+                Gesto liest die Markierung über die Bedienungshilfen und nutzt nie die Zwischenablage. \
+                Gespeichert werden nur diese Einträge, nie der gesuchte Text. \
+                Für Spotlight muss ⌘Leertaste, für Finder ⌥⌘Leertaste in den Systemeinstellungen aktiv sein.
+                """,
+            en: """
+                Gesto reads the selection through Accessibility and never uses the clipboard. \
+                Only these entries are stored, never the searched text. \
+                For Spotlight, ⌘Space must be enabled in System Settings; for Finder, ⌥⌘Space.
+                """
+        )
+    }
+    static let nameLabel = "Name"
+    static var cancelTitle: String { Localization.text(de: "Abbrechen", en: "Cancel") }
+    static var saveTitle: String { Localization.text(de: "Sichern", en: "Save") }
+    static var removeSelectedTitle: String {
+        Localization.text(de: "Ausgewählte Suchmaschine entfernen", en: "Remove selected search engine")
+    }
+    static var editSelectedTitle: String {
+        Localization.text(de: "Ausgewählte Suchmaschine bearbeiten", en: "Edit selected search engine")
+    }
+    static var moveUpTitle: String { Localization.text(de: "Nach oben", en: "Move up") }
+    static var moveDownTitle: String { Localization.text(de: "Nach unten", en: "Move down") }
+    static func inMenuLabel(_ title: String) -> String {
+        Localization.text(de: "\(title) im Such-Menü", en: "\(title) in the search menu")
+    }
 
     /// The introduction: the gesture that opens the menu, or why it cannot be used.
     static func intro(gestures: [Gesture], enabled: Bool) -> String {
         guard enabled else { return disabledHint }
         guard !gestures.isEmpty else { return unboundHint }
-        let list = gestures.map(\.description).joined(separator: " oder ")
-        return "Zeichne \(list), während Text markiert ist, und wähle eine Suche."
+        let list = gestures.map(\.description).joined(separator: Localization.text(de: " oder ", en: " or "))
+        return Localization.text(de: "Zeichne \(list), während Text markiert ist, und wähle eine Suche.", en: "Draw \(list) while text is selected, and choose a search.")
     }
 
     /// The message shown under the editor for a refused input.
     static func message(for error: SearchEngineInputError) -> String {
         switch error {
-        case .emptyName: "Bitte einen Namen eingeben."
-        case .nameTooLong: "Der Name darf höchstens \(SearchWebEngine.maximumNameLength) Zeichen lang sein."
-        case .emptyURL: "Bitte eine Adresse eingeben."
-        case .urlTooLong: "Die Adresse ist zu lang."
-        case .missingPlaceholder: "Die Adresse braucht %s an der Stelle des Suchbegriffs."
-        case .invalidURL: "Die Adresse ist ungültig."
-        case .unsupportedScheme: "Nur http- und https-Adressen sind erlaubt."
+        case .emptyName: Localization.text(de: "Bitte einen Namen eingeben.", en: "Please enter a name.")
+        case .nameTooLong: Localization.text(de: "Der Name darf höchstens \(SearchWebEngine.maximumNameLength) Zeichen lang sein.", en: "The name can be at most \(SearchWebEngine.maximumNameLength) characters long.")
+        case .emptyURL: Localization.text(de: "Bitte eine Adresse eingeben.", en: "Please enter an address.")
+        case .urlTooLong: Localization.text(de: "Die Adresse ist zu lang.", en: "The address is too long.")
+        case .missingPlaceholder: Localization.text(de: "Die Adresse braucht %s an der Stelle des Suchbegriffs.", en: "The address needs %s where the search term goes.")
+        case .invalidURL: Localization.text(de: "Die Adresse ist ungültig.", en: "The address is invalid.")
+        case .unsupportedScheme: Localization.text(de: "Nur http- und https-Adressen sind erlaubt.", en: "Only http and https addresses are allowed.")
         }
     }
 
-    static let listFullMessage = "Es sind höchstens \(SearchMenuEntry.maximumCount) Einträge möglich."
+    static var listFullMessage: String {
+        Localization.text(
+            de: "Es sind höchstens \(SearchMenuEntry.maximumCount) Einträge möglich.",
+            en: "At most \(SearchMenuEntry.maximumCount) entries are possible."
+        )
+    }
 
     // MARK: State
 
@@ -178,7 +221,7 @@ final class SearchMenuSettingsModel {
         case .listFull:
             editorError = Self.listFullMessage
         case .notFound:
-            editorError = "Der Eintrag ist nicht mehr vorhanden."
+            editorError = Localization.text(de: "Der Eintrag ist nicht mehr vorhanden.", en: "The entry no longer exists.")
         }
         return false
     }

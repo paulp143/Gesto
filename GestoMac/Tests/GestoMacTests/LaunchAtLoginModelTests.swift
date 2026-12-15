@@ -1,3 +1,4 @@
+import GestoCore
 import ServiceManagement
 import Testing
 
@@ -186,5 +187,12 @@ struct LaunchAtLoginModelTests {
     ])
     func mapsSMAppServiceStatus(_ system: SMAppService.Status, _ expected: LoginItemStatus) {
         #expect(SMAppServiceLoginItem.status(for: system) == expected)
+    }
+
+    @Test("English texts")
+    func englishTexts() {
+        Localization.$override.withValue(.english) {
+            #expect(LaunchAtLoginModel.failureMessage == "Launching at login could not be changed.")
+        }
     }
 }

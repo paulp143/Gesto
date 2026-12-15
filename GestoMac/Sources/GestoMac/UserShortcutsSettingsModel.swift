@@ -35,49 +35,90 @@ final class UserShortcutsSettingsModel {
     }
 
     // German UI strings
-    static let sectionTitle = "Eigene Tastenkürzel"
-    static let footer = "Lege ein Kürzel an, indem du die Tasten drückst, und gib ihm einen Namen. Der Name erscheint in der Hilfeleiste. Wähle das Kürzel danach bei einer Geste unter „Eigene Kürzel“ aus."
-    static let emptyText = "Noch keine eigenen Kürzel."
+    static var sectionTitle: String { Localization.text(de: "Eigene Tastenkürzel", en: "Custom Keyboard Shortcuts") }
+    static var footer: String {
+        Localization.text(
+            de: "Lege ein Kürzel an, indem du die Tasten drückst, und gib ihm einen Namen. Der Name erscheint in der Hilfeleiste. Wähle das Kürzel danach bei einer Geste unter „Eigene Kürzel“ aus.",
+            en: "Create a shortcut by pressing its keys and give it a name. The name appears in the help bar. Then choose the shortcut for a gesture under “Custom Shortcuts”."
+        )
+    }
+    static var emptyText: String { Localization.text(de: "Noch keine eigenen Kürzel.", en: "No custom shortcuts yet.") }
     static let namePlaceholder = "Name"
-    static let recordTitle = "Kürzel aufnehmen"
-    static let recordingTitle = "Tasten drücken …"
-    static let recordingPrompt = "Drücke jetzt die Tastenkombination. Escape bricht ab."
-    static let recordingUnavailable = "Die Aufnahme konnte nicht starten."
-    static let addTitle = "Hinzufügen"
-    static let deleteTitle = "Löschen"
-    static let cancelTitle = "Abbrechen"
-    static let missingModifierHint = "Ein Kürzel braucht ⌘ oder ⌃ (bei Buchstaben, Ziffern, Satzzeichen, Leertaste und Tab). Halte eine davon gedrückt."
-    static let unsupportedKeyHint = "Diese Taste geht nicht. Erlaubt sind Buchstaben, Ziffern, Satzzeichen, Pfeiltasten, Tab, Leertaste, Esc, Bild auf/ab, Pos1 und Ende."
-    static let emptyNameHint = "Gib dem Kürzel einen Namen."
+    static var recordTitle: String { Localization.text(de: "Kürzel aufnehmen", en: "Record Shortcut") }
+    static var recordingTitle: String { Localization.text(de: "Tasten drücken …", en: "Press keys …") }
+    static var recordingPrompt: String {
+        Localization.text(
+            de: "Drücke jetzt die Tastenkombination. Escape bricht ab.",
+            en: "Now press the key combination. Escape cancels."
+        )
+    }
+    static var recordingUnavailable: String {
+        Localization.text(
+            de: "Die Aufnahme konnte nicht starten.",
+            en: "Recording could not start."
+        )
+    }
+    static var addTitle: String { Localization.text(de: "Hinzufügen", en: "Add") }
+    static var deleteTitle: String { Localization.text(de: "Löschen", en: "Delete") }
+    static var cancelTitle: String { Localization.text(de: "Abbrechen", en: "Cancel") }
+    static var missingModifierHint: String {
+        Localization.text(
+            de: "Ein Kürzel braucht ⌘ oder ⌃ (bei Buchstaben, Ziffern, Satzzeichen, Leertaste und Tab). Halte eine davon gedrückt.",
+            en: "A shortcut needs ⌘ or ⌃ (for letters, digits, punctuation, Space and Tab). Hold one of them."
+        )
+    }
+    static var unsupportedKeyHint: String {
+        Localization.text(
+            de: "Diese Taste geht nicht. Erlaubt sind Buchstaben, Ziffern, Satzzeichen, Pfeiltasten, Tab, Leertaste, Esc, Bild auf/ab, Pos1 und Ende.",
+            en: "This key is not supported. Allowed are letters, digits, punctuation, arrow keys, Tab, Space, Esc, Page Up/Down, Home and End."
+        )
+    }
+    static var emptyNameHint: String {
+        Localization.text(
+            de: "Gib dem Kürzel einen Namen.",
+            en: "Give the shortcut a name."
+        )
+    }
 
     static func reservedHint(_ keysText: String) -> String {
-        "\(keysText) ist ein Systemkürzel von macOS. Wähle eine andere Kombination."
+        Localization.text(
+            de: "\(keysText) ist ein Systemkürzel von macOS. Wähle eine andere Kombination.",
+            en: "\(keysText) is a macOS system shortcut. Choose a different combination."
+        )
     }
 
     static func savedHint(title: String, keysText: String) -> String {
-        "Gespeichert: „\(title)“ auf \(keysText)."
+        Localization.text(de: "Gespeichert: „\(title)“ auf \(keysText).", en: "Saved: “\(title)” on \(keysText).")
     }
 
     static func usageText(_ count: Int) -> String? {
         switch count {
         case 0: nil
-        case 1: "Auf 1 Geste"
-        default: "Auf \(count) Gesten"
+        case 1: Localization.text(de: "Auf 1 Geste", en: "On 1 gesture")
+        default: Localization.text(de: "Auf \(count) Gesten", en: "On \(count) gestures")
         }
     }
 
     static func rerecordLabel(_ title: String) -> String {
-        "Tasten von „\(title)“ neu aufnehmen"
+        Localization.text(de: "Tasten von „\(title)“ neu aufnehmen", en: "Record the keys of “\(title)” again")
     }
 
     static func deletionTitle(_ title: String) -> String {
-        "Kürzel „\(title)“ löschen?"
+        Localization.text(de: "Kürzel „\(title)“ löschen?", en: "Delete shortcut “\(title)”?")
     }
 
     static func deletionMessage(_ pending: PendingDeletion) -> String {
-        let place = pending.usageCount == 1 ? "einer Geste" : "\(pending.usageCount) Gesten"
-        let what = pending.usageCount == 1 ? "wird diese Belegung" : "werden diese Belegungen"
-        return "„\(pending.title)“ liegt auf \(place). Beim Löschen \(what) entfernt. Standardgesten bekommen wieder ihre Standardaktion."
+        let single = pending.usageCount == 1
+        let place = single
+            ? Localization.text(de: "einer Geste", en: "one gesture")
+            : Localization.text(de: "\(pending.usageCount) Gesten", en: "\(pending.usageCount) gestures")
+        let what = single
+            ? Localization.text(de: "wird diese Belegung", en: "this assignment is")
+            : Localization.text(de: "werden diese Belegungen", en: "these assignments are")
+        return Localization.text(
+            de: "„\(pending.title)“ liegt auf \(place). Beim Löschen \(what) entfernt. Standardgesten bekommen wieder ihre Standardaktion.",
+            en: "“\(pending.title)” is on \(place). Deleting it removes \(what). Default gestures get their default action back."
+        )
     }
 
     private(set) var recordingTarget: Target?

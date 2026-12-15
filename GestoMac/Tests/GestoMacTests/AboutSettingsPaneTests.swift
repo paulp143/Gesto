@@ -137,4 +137,16 @@ struct AboutSettingsPaneTests {
 @MainActor
 final class ReleaseNotesActionCounter {
     var count = 0
+
+    @Test("English texts")
+    func englishTexts() {
+        Localization.$override.withValue(.english) {
+            #expect(AboutSettingsPane.reportBugTitle == "Report a Bug")
+            #expect(AboutSettingsPane.privacySectionTitle == "Privacy")
+            #expect(AboutSettingsPane.valueText(nil) == "unknown")
+            #expect(AboutSettingsPane.versionLine(AppVersionDetails(name: "Gesto", version: nil, build: nil)) == "Version unknown")
+            #expect(AboutSettingsPane.updateExceptionText.contains("General › Updates"))
+            #expect(AboutSettingsPane.statisticsText.contains("under General › Statistics"))
+        }
+    }
 }

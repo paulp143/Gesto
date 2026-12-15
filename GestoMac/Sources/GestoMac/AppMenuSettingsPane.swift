@@ -13,7 +13,12 @@ final class AppMenuSettingsModel {
     @ObservationIgnored private let settings: SettingsModel
     @ObservationIgnored private let picker: any ApplicationPicker
 
-    static let invalidAppMessage = "Diese App hat keine Bundle-ID und kann nicht verwendet werden."
+    static var invalidAppMessage: String {
+        Localization.text(
+            de: "Diese App hat keine Bundle-ID und kann nicht verwendet werden.",
+            en: "This app has no bundle ID and cannot be used."
+        )
+    }
 
     init(settings: SettingsModel, picker: any ApplicationPicker) {
         self.settings = settings
@@ -54,29 +59,50 @@ struct AppMenuSettingsPane: View {
     /// Kept in `@State`: the model must survive re-evaluations of the parent while a dialog is open.
     @State private var model: AppMenuSettingsModel
 
-    static let intro = "Das App-Menü öffnet sich mit der Geste ↓ am Mauszeiger. Klicke eine App an, um sie zu starten."
-    static let unboundIntro = "Dem App-Menü ist keine Geste zugeordnet. Lege sie unter „Gesten“ fest."
-    static let disabledHint = "„App-Menü öffnen“ ist unter „Gesten“ deaktiviert. Das Menü öffnet sich erst wieder, wenn die Aktion dort wieder gewählt ist."
-    static let emptySlot = "Leer"
-    static let notFound = "nicht gefunden"
-    static let chooseButton = "Auswählen…"
-    static let clearButton = "Entfernen"
+    static var intro: String {
+        Localization.text(
+            de: "Das App-Menü öffnet sich mit der Geste ↓ am Mauszeiger. Klicke eine App an, um sie zu starten.",
+            en: "The app menu opens at the pointer with the gesture ↓. Click an app to launch it."
+        )
+    }
+    static var unboundIntro: String {
+        Localization.text(
+            de: "Dem App-Menü ist keine Geste zugeordnet. Lege sie unter „Gesten“ fest.",
+            en: "No gesture is assigned to the app menu. Set one under “Gestures”."
+        )
+    }
+    static var disabledHint: String {
+        Localization.text(
+            de: "„App-Menü öffnen“ ist unter „Gesten“ deaktiviert. Das Menü öffnet sich erst wieder, wenn die Aktion dort wieder gewählt ist.",
+            en: "“Open App Menu” is disabled under “Gestures”. The menu only opens again once the action is chosen there again."
+        )
+    }
+    static var emptySlot: String { Localization.text(de: "Leer", en: "Empty") }
+    static var notFound: String { Localization.text(de: "nicht gefunden", en: "not found") }
+    static var chooseButton: String { Localization.text(de: "Auswählen…", en: "Choose…") }
+    static var clearButton: String { Localization.text(de: "Entfernen", en: "Remove") }
 
     /// VoiceOver label of the choose button, e.g. "Oben: App auswählen".
     static func chooseAccessibilityLabel(_ direction: MenuDirection) -> String {
-        "\(directionTitle(direction)): App auswählen"
+        Localization.text(
+            de: "\(directionTitle(direction)): App auswählen",
+            en: "\(directionTitle(direction)): Choose app"
+        )
     }
 
     /// VoiceOver label of the clear button, e.g. "Unten links: App entfernen".
     static func clearAccessibilityLabel(_ direction: MenuDirection) -> String {
-        "\(directionTitle(direction)): App entfernen"
+        Localization.text(
+            de: "\(directionTitle(direction)): App entfernen",
+            en: "\(directionTitle(direction)): Remove app"
+        )
     }
 
     /// "↓", "↓ oder ←↓", or the unbound text. Gestures in hint order.
     static func intro(gestures: [GestoGesture]) -> String {
         guard !gestures.isEmpty else { return unboundIntro }
-        let list = gestures.map(\.description).joined(separator: " oder ")
-        return "Das App-Menü öffnet sich mit der Geste \(list) am Mauszeiger. Klicke eine App an, um sie zu starten."
+        let list = gestures.map(\.description).joined(separator: Localization.text(de: " oder ", en: " or "))
+        return Localization.text(de: "Das App-Menü öffnet sich mit der Geste \(list) am Mauszeiger. Klicke eine App an, um sie zu starten.", en: "The app menu opens at the pointer with the gesture \(list). Click an app to launch it.")
     }
 
     init(settings: SettingsModel, icons: LauncherIconCache, picker: any ApplicationPicker, defaults: ActionMap) {
@@ -94,14 +120,14 @@ struct AppMenuSettingsPane: View {
     /// German name of a direction for the row title and VoiceOver.
     static func directionTitle(_ direction: MenuDirection) -> String {
         switch direction {
-        case .up: "Oben"
-        case .upRight: "Oben rechts"
-        case .right: "Rechts"
-        case .downRight: "Unten rechts"
-        case .down: "Unten"
-        case .downLeft: "Unten links"
-        case .left: "Links"
-        case .upLeft: "Oben links"
+        case .up: Localization.text(de: "Oben", en: "Top")
+        case .upRight: Localization.text(de: "Oben rechts", en: "Top Right")
+        case .right: Localization.text(de: "Rechts", en: "Right")
+        case .downRight: Localization.text(de: "Unten rechts", en: "Bottom Right")
+        case .down: Localization.text(de: "Unten", en: "Bottom")
+        case .downLeft: Localization.text(de: "Unten links", en: "Bottom Left")
+        case .left: Localization.text(de: "Links", en: "Left")
+        case .upLeft: Localization.text(de: "Oben links", en: "Top Left")
         }
     }
 

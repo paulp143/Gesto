@@ -159,4 +159,17 @@ struct SearchMenuSettingsModelTests {
         let text = SearchMenuSettingsModel.intro(gestures: [Gesture(.down, .right)], enabled: false)
         #expect(text == SearchMenuSettingsModel.disabledHint)
     }
+
+    @MainActor
+    @Test("English texts")
+    func englishTexts() {
+        Localization.$override.withValue(.english) {
+            #expect(SearchMenuSettingsModel.addTitle == "Add Search Engine")
+            #expect(SearchMenuSettingsModel.cancelTitle == "Cancel")
+            #expect(SearchMenuSettingsModel.footer.contains("never uses the clipboard"))
+            #expect(SearchMenuSettingsModel.message(for: .emptyName) == "Please enter a name.")
+            #expect(SearchMenuSettingsModel.inMenuLabel("Google") == "Google in the search menu")
+            #expect(SearchMenuSettingsModel.intro(gestures: [.empty], enabled: false) == SearchMenuSettingsModel.disabledHint)
+        }
+    }
 }

@@ -3,8 +3,8 @@ import SwiftUI
 
 /// Sheet opened from a gesture's action menu (issue #75): records the keys and a name, adds the
 /// shortcut and binds it to `gesture` in one step. Recording logic lives in `UserShortcutsSettingsModel`.
-/// Title of the sheet; a file-level constant because generic types cannot store static properties.
-private let newUserShortcutSheetTitle = "Eigenes Tastenkürzel aufnehmen"
+/// Title of the sheet; a file-level property because generic types cannot store static properties.
+private var newUserShortcutSheetTitle: String { Localization.text(de: "Eigenes Tastenkürzel aufnehmen", en: "Record Custom Keyboard Shortcut") }
 
 struct NewUserShortcutSheet<Model: BindingListModel>: View {
     let gesture: GestoGesture
@@ -26,7 +26,7 @@ struct NewUserShortcutSheet<Model: BindingListModel>: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(newUserShortcutSheetTitle)
                 .font(.headline)
-            Text("Geste \(gesture.description)")
+            Text(Localization.text(de: "Geste \(gesture.description)", en: "Gesture \(gesture.description)"))
                 .foregroundStyle(.secondary)
 
             TextField(UserShortcutsSettingsModel.namePlaceholder, text: Bindable(shortcuts).draftTitle)

@@ -22,7 +22,7 @@ final class GestureFeedbackController: GestureFeedbackPresenter {
     static let lingerDuration: Duration = .milliseconds(600)
     /// How long a short hint stays (issue #80: app not available).
     static let transientTextDuration: Duration = .seconds(2)
-    static let overflowText = "Zu viele Richtungen"
+    static var overflowText: String { Localization.text(de: "Zu viele Richtungen", en: "Too many directions") }
     /// Most hint lines shown below the arrows (issue #27).
     static let maximumHints = 3
 

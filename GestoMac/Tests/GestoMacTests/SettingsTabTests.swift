@@ -1,4 +1,5 @@
 import AppKit
+import GestoCore
 import Testing
 
 @Suite("SettingsTab")
@@ -21,6 +22,23 @@ struct SettingsTabTests {
     ])
     func germanTitles(_ tab: SettingsTab, _ title: String) {
         #expect(tab.title == title)
+    }
+
+    @Test("English titles (issue #264)", arguments: [
+        (SettingsTab.general, "General"),
+        (SettingsTab.appearance, "Appearance"),
+        (SettingsTab.gestures, "Gestures"),
+        (SettingsTab.apps, "Apps"),
+        (SettingsTab.blocked, "Blocked"),
+        (SettingsTab.appMenu, "App Menu"),
+        (SettingsTab.searchMenu, "Search Menu"),
+        (SettingsTab.permissions, "Permissions"),
+        (SettingsTab.about, "About Gesto"),
+    ])
+    func englishTitles(_ tab: SettingsTab, _ title: String) {
+        Localization.$override.withValue(.english) {
+            #expect(tab.title == title)
+        }
     }
 
     @Test("every symbol exists in SF Symbols", arguments: SettingsTab.allCases)

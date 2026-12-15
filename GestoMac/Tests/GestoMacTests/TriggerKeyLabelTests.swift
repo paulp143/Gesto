@@ -27,4 +27,12 @@ struct TriggerKeyLabelTests {
         #expect(!TriggerKeyLabel.isTypingKey(UInt16(kVK_F13)))
         #expect(!TriggerKeyLabel.isTypingKey(UInt16(kVK_Escape)))
     }
+
+    @Test("English texts")
+    func englishTexts() {
+        Localization.$override.withValue(.english) {
+            #expect(TriggerKeyLabel.label(keyCode: UInt16(kVK_Space), character: nil) == "Space")
+            #expect(TriggerKeyLabel.label(keyCode: 999, character: nil) == "Key 999")
+        }
+    }
 }

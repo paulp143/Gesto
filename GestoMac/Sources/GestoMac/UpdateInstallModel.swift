@@ -162,15 +162,25 @@ final class UpdateInstallModel {
 
     // MARK: Texts
 
-    static let installTitle = "Jetzt installieren"
-    static let cancelTitle = "Abbrechen"
+    static var installTitle: String { Localization.text(de: "Jetzt installieren", en: "Install Now") }
+    static var cancelTitle: String { Localization.text(de: "Abbrechen", en: "Cancel") }
     static let progressRowTitle = "Update"
-    static let menuCancelTitle = "Update abbrechen"
-    static let confirmMessage = "Gesto wird beendet und neu gestartet."
-    static let confirmButton = "Installieren und neu starten"
+    static var menuCancelTitle: String { Localization.text(de: "Update abbrechen", en: "Cancel Update") }
+    static var confirmMessage: String {
+        Localization.text(
+            de: "Gesto wird beendet und neu gestartet.",
+            en: "Gesto will quit and restart."
+        )
+    }
+    static var confirmButton: String {
+        Localization.text(
+            de: "Installieren und neu starten",
+            en: "Install and Restart"
+        )
+    }
 
     static func confirmTitle(for version: ReleaseVersion) -> String {
-        "Gesto \(version) installieren?"
+        Localization.text(de: "Gesto \(version) installieren?", en: "Install Gesto \(version)?")
     }
 
     /// One short status line for the settings pane; nil while nothing is going on.
@@ -179,31 +189,31 @@ final class UpdateInstallModel {
         case .idle:
             return nil
         case .downloading(let progress):
-            return "Lädt das Update … \(percent(of: progress)) %"
+            return Localization.text(de: "Lädt das Update … \(percent(of: progress)) %", en: "Downloading the update … \(percent(of: progress)) %")
         case .verifying:
-            return "Prüft das Update …"
+            return Localization.text(de: "Prüft das Update …", en: "Verifying the update …")
         case .awaitingConfirmation:
-            return "Update geprüft, wartet auf Bestätigung."
+            return Localization.text(de: "Update geprüft, wartet auf Bestätigung.", en: "Update verified, waiting for confirmation.")
         case .installing:
-            return "Installiert das Update …"
+            return Localization.text(de: "Installiert das Update …", en: "Installing the update …")
         case .failed(let failure):
             switch failure {
             case .network:
-                return "Das Update konnte nicht geladen werden. Später erneut versuchen."
+                return Localization.text(de: "Das Update konnte nicht geladen werden. Später erneut versuchen.", en: "The update could not be downloaded. Try again later.")
             case .unexpectedResponse:
-                return "GitHub hat das Update nicht wie erwartet geliefert."
+                return Localization.text(de: "GitHub hat das Update nicht wie erwartet geliefert.", en: "GitHub did not deliver the update as expected.")
             case .tooLarge:
-                return "Das Update ist größer als angekündigt und wurde verworfen."
+                return Localization.text(de: "Das Update ist größer als angekündigt und wurde verworfen.", en: "The update is larger than announced and was discarded.")
             case .invalidArchive:
-                return "Das Update-Paket ist beschädigt und wurde verworfen."
+                return Localization.text(de: "Das Update-Paket ist beschädigt und wurde verworfen.", en: "The update package is damaged and was discarded.")
             case .signatureInvalid:
-                return "Die Signatur des Updates passt nicht zu Gesto. Es wurde nicht installiert."
+                return Localization.text(de: "Die Signatur des Updates passt nicht zu Gesto. Es wurde nicht installiert.", en: "The signature of the update does not match Gesto. It was not installed.")
             case .versionMismatch:
-                return "Die Version im Update passt nicht. Es wurde nicht installiert."
+                return Localization.text(de: "Die Version im Update passt nicht. Es wurde nicht installiert.", en: "The version in the update does not match. It was not installed.")
             case .installFailed:
-                return "Gesto konnte nicht ersetzt werden. Die bisherige Version bleibt."
+                return Localization.text(de: "Gesto konnte nicht ersetzt werden. Die bisherige Version bleibt.", en: "Gesto could not be replaced. The current version stays.")
             case .storageFailed:
-                return "Das Update konnte nicht gespeichert werden. Ist genug Speicherplatz frei?"
+                return Localization.text(de: "Das Update konnte nicht gespeichert werden. Ist genug Speicherplatz frei?", en: "The update could not be saved. Is there enough free space?")
             }
         }
     }
@@ -216,20 +226,23 @@ final class UpdateInstallModel {
 
     /// Status menu entry for an update that can be installed.
     static func menuInstallTitle(for release: ReleaseInfo) -> String {
-        "Update installieren: Gesto \(release.version) …"
+        Localization.text(
+            de: "Update installieren: Gesto \(release.version) …",
+            en: "Install Update: Gesto \(release.version) …"
+        )
     }
 
     /// The disabled status line in the menu while an install is running; nil when none is.
     static func menuProgressTitle(for state: UpdateInstallState) -> String? {
         switch state {
         case .downloading(let progress):
-            return "Update wird geladen … \(percent(of: progress)) %"
+            return Localization.text(de: "Update wird geladen … \(percent(of: progress)) %", en: "Downloading update … \(percent(of: progress)) %")
         case .verifying:
-            return "Update wird geprüft …"
+            return Localization.text(de: "Update wird geprüft …", en: "Verifying update …")
         case .awaitingConfirmation:
-            return "Update wartet auf Bestätigung"
+            return Localization.text(de: "Update wartet auf Bestätigung", en: "Update waiting for confirmation")
         case .installing:
-            return "Update wird installiert …"
+            return Localization.text(de: "Update wird installiert …", en: "Installing update …")
         case .idle, .failed:
             return nil
         }

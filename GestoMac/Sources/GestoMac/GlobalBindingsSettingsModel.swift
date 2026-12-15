@@ -95,70 +95,134 @@ final class GlobalBindingsSettingsModel {
         self.appPicker = appPicker
     }
 
-    // MARK: - German texts
+    // MARK: - Texts
 
     static let title = "Global"
-    static let addLabel = "Neue Geste für"
-    static let recordButton = "Aufnehmen"
-    static let cancelButton = "Abbrechen"
-    static let removeButton = "Entfernen"
-    static let resetButton = "Auf Standard zurücksetzen"
-    static let restoreButton = "Wiederherstellen"
-    static let activateTemplateButton = "Aktivieren"
-    static let moreButton = "Mehr"
-    static let resetAllButton = "Alle Gesten auf Standard zurücksetzen …"
-    static let resetAllConfirmTitle = "Alle Gesten auf Standard zurücksetzen?"
-    static let resetAllConfirmMessage = "Alle geänderten, hinzugefügten und entfernten Gesten gehen verloren. Die Schalter bleiben."
-    static let resetAllConfirmButton = "Zurücksetzen"
+    static var addLabel: String { Localization.text(de: "Neue Geste für", en: "New gesture for") }
+    static var recordButton: String { Localization.text(de: "Aufnehmen", en: "Record") }
+    static var cancelButton: String { Localization.text(de: "Abbrechen", en: "Cancel") }
+    static var removeButton: String { Localization.text(de: "Entfernen", en: "Remove") }
+    static var resetButton: String { Localization.text(de: "Auf Standard zurücksetzen", en: "Reset to Default") }
+    static var restoreButton: String { Localization.text(de: "Wiederherstellen", en: "Restore") }
+    static var activateTemplateButton: String { Localization.text(de: "Aktivieren", en: "Activate") }
+    static var moreButton: String { Localization.text(de: "Mehr", en: "More") }
+    static var resetAllButton: String {
+        Localization.text(
+            de: "Alle Gesten auf Standard zurücksetzen …",
+            en: "Reset All Gestures to Default …"
+        )
+    }
+    static var resetAllConfirmTitle: String {
+        Localization.text(
+            de: "Alle Gesten auf Standard zurücksetzen?",
+            en: "Reset all gestures to default?"
+        )
+    }
+    static var resetAllConfirmMessage: String {
+        Localization.text(
+            de: "Alle geänderten, hinzugefügten und entfernten Gesten gehen verloren. Die Schalter bleiben.",
+            en: "All changed, added and removed gestures will be lost. The switches stay as they are."
+        )
+    }
+    static var resetAllConfirmButton: String { Localization.text(de: "Zurücksetzen", en: "Reset") }
 
     /// Shown while a binding's gesture is recorded; names the trigger the user chose (issue #279).
     static func recordingHint(for trigger: GestureTrigger) -> String {
-        "Zeichne jetzt die Geste: \(trigger.howTo) Escape bricht ab."
+        Localization.text(
+            de: "Zeichne jetzt die Geste: \(trigger.howTo) Escape bricht ab.",
+            en: "Now draw the gesture: \(trigger.howTo) Escape cancels."
+        )
     }
 
     /// Shown when the recorded stroke had no gesture; names the trigger the user chose (issue #279).
     static func noGestureHint(for trigger: GestureTrigger) -> String {
-        "Keine Geste erkannt. \(trigger.howTo)"
+        Localization.text(de: "Keine Geste erkannt. \(trigger.howTo)", en: "No gesture recognized. \(trigger.howTo)")
     }
 
     /// The recording hint for the trigger in use (issue #279).
     var recordingPrompt: String { Self.recordingHint(for: settings.gestureTrigger) }
-    static let tooManyHint = "Zu viele Richtungen (höchstens 8)."
-    static let interruptedHint = "Aufnahme abgebrochen, weil die Gestenerkennung gestoppt wurde."
-    static let unavailableHint = "Aufnehmen geht nur, während Gesten erkannt werden (Allgemein) und die Berechtigung erteilt ist."
+    static var tooManyHint: String {
+        Localization.text(
+            de: "Zu viele Richtungen (höchstens 8).",
+            en: "Too many directions (at most 8)."
+        )
+    }
+    static var interruptedHint: String {
+        Localization.text(
+            de: "Aufnahme abgebrochen, weil die Gestenerkennung gestoppt wurde.",
+            en: "Recording cancelled because gesture recognition was stopped."
+        )
+    }
+    static var unavailableHint: String {
+        Localization.text(
+            de: "Aufnehmen geht nur, während Gesten erkannt werden (Allgemein) und die Berechtigung erteilt ist.",
+            en: "Recording only works while gestures are recognized (General) and the permission is granted."
+        )
+    }
 
-    static let quitConfirmationTitle = "Bestätigungsgeste"
-    static let quitConfirmationCaption = "Nach „App beenden“ beendet erst diese Geste die App. Jeder andere Strich, ein Klick ohne Strich oder ein App-Wechsel bricht ab."
-    static let quitConfirmationRecordButton = "Neu aufnehmen"
+    static var quitConfirmationTitle: String { Localization.text(de: "Bestätigungsgeste", en: "Confirmation Gesture") }
+    static var quitConfirmationCaption: String {
+        Localization.text(
+            de: "Nach „App beenden“ beendet erst diese Geste die App. Jeder andere Strich, ein Klick ohne Strich oder ein App-Wechsel bricht ab.",
+            en: "After “Quit App”, only this gesture quits the app. Any other stroke, a click without a stroke or switching apps cancels."
+        )
+    }
+    static var quitConfirmationRecordButton: String { Localization.text(de: "Neu aufnehmen", en: "Record Again") }
 
     static func quitConfirmationSameAsQuitHint(gesture: String) -> String {
-        "\(gesture) beendet schon die App. Wähle eine andere Bestätigungsgeste."
+        Localization.text(
+            de: "\(gesture) beendet schon die App. Wähle eine andere Bestätigungsgeste.",
+            en: "\(gesture) already quits the app. Choose a different confirmation gesture."
+        )
     }
 
     static func quitGestureSameAsConfirmationHint(gesture: String) -> String {
-        "\(gesture) ist als Bestätigungsgeste für „App beenden“ festgelegt."
+        Localization.text(
+            de: "\(gesture) ist als Bestätigungsgeste für „App beenden“ festgelegt.",
+            en: "\(gesture) is set as the confirmation gesture for “Quit App”."
+        )
     }
 
     static func quitConfirmationMovedHint(gesture: String) -> String {
-        "Bestätigungsgeste ist jetzt \(gesture), weil „App beenden“ ihre Geste zurückbekommen hat."
+        Localization.text(
+            de: "Bestätigungsgeste ist jetzt \(gesture), weil „App beenden“ ihre Geste zurückbekommen hat.",
+            en: "The confirmation gesture is now \(gesture) because “Quit App” got its gesture back."
+        )
     }
 
-    static let quitConfirmationDisabledHint = "Bestätigung ist ausgeschaltet, weil ihre Geste jetzt auch „App beenden“ auslöst."
+    static var quitConfirmationDisabledHint: String {
+        Localization.text(
+            de: "Bestätigung ist ausgeschaltet, weil ihre Geste jetzt auch „App beenden“ auslöst.",
+            en: "Confirmation is off because its gesture now also triggers “Quit App”."
+        )
+    }
 
     static func quitConfirmationSavedHint(gesture: String) -> String {
-        "Gespeichert: \(gesture) bestätigt „App beenden“."
+        Localization.text(
+            de: "Gespeichert: \(gesture) bestätigt „App beenden“.",
+            en: "Saved: \(gesture) confirms “Quit App”."
+        )
     }
 
     static func quitConfirmationAccessibilityLabel(gesture: GestoGesture, isEnabled: Bool) -> String {
-        "Bestätigungsgeste \(GesturePresentation.accessibilityLabel(for: gesture)), \(isEnabled ? "an" : "aus")"
+        Localization.text(
+            de: "Bestätigungsgeste \(GesturePresentation.accessibilityLabel(for: gesture)), \(isEnabled ? "an" : "aus")",
+            en: "Confirmation gesture \(GesturePresentation.accessibilityLabel(for: gesture)), \(isEnabled ? "on" : "off")"
+        )
     }
 
     static func conflictHint(gesture: String, actionTitle: String) -> String {
-        "\(gesture) ist bereits belegt mit „\(actionTitle)“. Nichts wurde geändert."
+        Localization.text(
+            de: "\(gesture) ist bereits belegt mit „\(actionTitle)“. Nichts wurde geändert.",
+            en: "\(gesture) is already assigned to “\(actionTitle)”. Nothing was changed."
+        )
     }
 
     static func sameActionHint(gesture: String, actionTitle: String) -> String {
-        "\(gesture) löst „\(actionTitle)“ schon aus. Nichts wurde geändert."
+        Localization.text(
+            de: "\(gesture) löst „\(actionTitle)“ schon aus. Nichts wurde geändert.",
+            en: "\(gesture) already triggers “\(actionTitle)”. Nothing was changed."
+        )
     }
 
     /// The hint for a refused or interrupted assignment; `nil` for `.accepted`. Shared by the global
@@ -179,50 +243,89 @@ final class GlobalBindingsSettingsModel {
     }
 
     static func savedHint(gesture: String, actionTitle: String) -> String {
-        "Gespeichert: \(gesture) für „\(actionTitle)“."
+        Localization.text(
+            de: "Gespeichert: \(gesture) für „\(actionTitle)“.",
+            en: "Saved: \(gesture) for “\(actionTitle)”."
+        )
     }
 
     static func recordAccessibilityLabel(gesture: GestoGesture) -> String {
-        "Geste \(GesturePresentation.accessibilityLabel(for: gesture)) neu aufnehmen"
+        Localization.text(
+            de: "Geste \(GesturePresentation.accessibilityLabel(for: gesture)) neu aufnehmen",
+            en: "Record gesture \(GesturePresentation.accessibilityLabel(for: gesture)) again"
+        )
     }
 
-    static let cancelRecordingAccessibilityLabel = "Aufnahme abbrechen"
+    static var cancelRecordingAccessibilityLabel: String {
+        Localization.text(
+            de: "Aufnahme abbrechen",
+            en: "Cancel recording"
+        )
+    }
 
     static func duplicateTitle(actionTitle: String) -> String {
-        "„\(actionTitle)“ hat schon eine Geste"
+        Localization.text(de: "„\(actionTitle)“ hat schon eine Geste", en: "“\(actionTitle)” already has a gesture")
     }
 
     static func duplicateMessage(gesture: String, otherGestures: String) -> String {
-        "Die Aktion liegt schon auf \(otherGestures). Zusätzlich auf \(gesture) legen? Dann lösen alle diese Gesten sie aus."
+        Localization.text(
+            de: "Die Aktion liegt schon auf \(otherGestures). Zusätzlich auf \(gesture) legen? Dann lösen alle diese Gesten sie aus.",
+            en: "The action is already on \(otherGestures). Also assign it to \(gesture)? Then all of these gestures trigger it."
+        )
     }
 
-    static let duplicateConfirmButton = "Zusätzlich belegen"
-    static let duplicateCancelledHint = "Nichts wurde geändert."
+    static var duplicateConfirmButton: String { Localization.text(de: "Zusätzlich belegen", en: "Assign Additionally") }
+    static var duplicateCancelledHint: String {
+        Localization.text(
+            de: "Nichts wurde geändert.",
+            en: "Nothing was changed."
+        )
+    }
 
     static func changedCaption(defaultTitle: String) -> String {
-        "geändert – Standard: \(defaultTitle)"
+        Localization.text(de: "geändert – Standard: \(defaultTitle)", en: "changed – default: \(defaultTitle)")
     }
-    static let addedCaption = "hinzugefügt"
+    static var addedCaption: String { Localization.text(de: "hinzugefügt", en: "added") }
     static func removedCaption(defaultTitle: String) -> String {
-        "entfernt – Standard: \(defaultTitle)"
+        Localization.text(de: "entfernt – Standard: \(defaultTitle)", en: "removed – default: \(defaultTitle)")
     }
     static func templateCaption(title: String) -> String {
-        "Vorlage: \(title) (aus)"
+        Localization.text(de: "Vorlage: \(title) (aus)", en: "Template: \(title) (off)")
     }
-    static let missingShortcutCaption = "Kürzel nicht gefunden"
+    static var missingShortcutCaption: String {
+        Localization.text(
+            de: "Kürzel nicht gefunden",
+            en: "Shortcut not found"
+        )
+    }
 
-    static let footer = "Wähle für jede Geste eine Aktion oder zeichne sie mit „Aufnehmen“ neu. Eine bereits belegte Geste wird abgelehnt. In Apps mit eigenem Profil (z. B. VS Code, Finder) gilt dort die Geste des Profils."
+    static var footer: String {
+        Localization.text(
+            de: "Wähle für jede Geste eine Aktion oder zeichne sie mit „Aufnehmen“ neu. Eine bereits belegte Geste wird abgelehnt. In Apps mit eigenem Profil (z. B. VS Code, Finder) gilt dort die Geste des Profils.",
+            en: "Choose an action for each gesture or draw it again with “Record”. A gesture that is already assigned is rejected. In apps with their own profile (e.g. VS Code, Finder), the profile’s gesture applies there."
+        )
+    }
 
-    static let groupActions = "Aktionen"
-    static let groupAppMenu = "App-Menü"
-    static let groupSystem = "Systemfunktionen"
-    static let groupUserShortcuts = "Eigene Kürzel"
+    static var groupActions: String { Localization.text(de: "Aktionen", en: "Actions") }
+    static var groupAppMenu: String { Localization.text(de: "App-Menü", en: "App Menu") }
+    static var groupSystem: String { Localization.text(de: "Systemfunktionen", en: "System Functions") }
+    static var groupUserShortcuts: String { Localization.text(de: "Eigene Kürzel", en: "Custom Shortcuts") }
     /// Action-menu entry that records a new shortcut and binds it to the gesture (issue #75).
-    static let newUserShortcutTitle = "Eigenes Tastenkürzel aufnehmen…"
+    static var newUserShortcutTitle: String {
+        Localization.text(
+            de: "Eigenes Tastenkürzel aufnehmen…",
+            en: "Record Custom Shortcut…"
+        )
+    }
     /// Action-menu entry that opens a file dialog to choose an app to activate (issue #80).
-    static let activateAppMenuTitle = "App aktivieren…"
+    static var activateAppMenuTitle: String { Localization.text(de: "App aktivieren…", en: "Activate App…") }
     /// Prompt shown in the open panel when choosing an app to activate (issue #80).
-    static let activateAppPickerMessage = "App zum Aktivieren auswählen"
+    static var activateAppPickerMessage: String {
+        Localization.text(
+            de: "App zum Aktivieren auswählen",
+            en: "Choose an app to activate"
+        )
+    }
 
     // MARK: - Reading
 
@@ -286,9 +389,12 @@ final class GlobalBindingsSettingsModel {
                 switchableAction = nil
             }
 
-            var label = "\(actionTitle), Geste \(GesturePresentation.accessibilityLabel(for: g))"
+            var label = Localization.text(
+                de: "\(actionTitle), Geste \(GesturePresentation.accessibilityLabel(for: g))",
+                en: "\(actionTitle), gesture \(GesturePresentation.accessibilityLabel(for: g))"
+            )
             if let shortcutText {
-                label += ", Kürzel \(shortcutText)"
+                label += Localization.text(de: ", Kürzel \(shortcutText)", en: ", shortcut \(shortcutText)")
             }
             if let caption {
                 label += ", \(caption)"
@@ -335,34 +441,34 @@ final class GlobalBindingsSettingsModel {
         var id: String { row.id }
     }
 
-    static let disabledMenuTitle = "Deaktiviert"
-    static let reRecordMenuTitle = "Geste neu aufnehmen"
-    static let newCardTitle = "Neue Geste"
+    static var disabledMenuTitle: String { Localization.text(de: "Deaktiviert", en: "Disabled") }
+    static var reRecordMenuTitle: String { Localization.text(de: "Geste neu aufnehmen", en: "Record Gesture Again") }
+    static var newCardTitle: String { Localization.text(de: "Neue Geste", en: "New Gesture") }
     static let newCardSymbol = "plus"
     static let gridSectionSymbol = "hand.draw"
     static let quitConfirmationSectionSymbol = "checkmark.shield"
 
     /// "Aktion (deaktiviert)"
     static func disabledMenuLabel(actionTitle: String) -> String {
-        "\(actionTitle) (deaktiviert)"
+        Localization.text(de: "\(actionTitle) (deaktiviert)", en: "\(actionTitle) (disabled)")
     }
 
     /// "Hoch auf Standard zurücksetzen"
     static func resetCardAccessibilityLabel(gestureName: String) -> String {
-        "\(gestureName) auf Standard zurücksetzen"
+        Localization.text(de: "\(gestureName) auf Standard zurücksetzen", en: "Reset \(gestureName) to default")
     }
 
     /// "Geste Hoch entfernen"
     static func removeCardAccessibilityLabel(gestureName: String) -> String {
-        "Geste \(gestureName) entfernen"
+        Localization.text(de: "Geste \(gestureName) entfernen", en: "Remove gesture \(gestureName)")
     }
 
     /// "Hoch: Zurück, Kürzel ⌘[, deaktiviert"
     static func cardAccessibilityLabel(gestureName: String, row: Row, isDisabled: Bool) -> String {
         var label = "\(gestureName): \(row.actionTitle)"
-        if let shortcut = row.shortcutText { label += ", Kürzel \(shortcut)" }
+        if let shortcut = row.shortcutText { label += Localization.text(de: ", Kürzel \(shortcut)", en: ", shortcut \(shortcut)") }
         if let caption = row.caption { label += ", \(caption)" }
-        if isDisabled { label += ", deaktiviert" }
+        if isDisabled { label += Localization.text(de: ", deaktiviert", en: ", disabled") }
         return label
     }
 
@@ -380,14 +486,34 @@ final class GlobalBindingsSettingsModel {
         }
     }
 
-    static let cardRemoveConfirmTitle = "Geste entfernen?"
-    static let cardResetConfirmTitle = "Auf Standard zurücksetzen?"
-    static let cardResetConfirmButton = "Zurücksetzen"
-    static let removedCardLabel = "entfernt"
-    static let removeCardHelpText = "Geste entfernen"
-    static let cardResetConfirmMessage = "Die eigene Belegung dieser Geste geht verloren."
-    static let cardAddedRemoveConfirmMessage = "Die Geste verschwindet und muss danach neu aufgenommen werden."
-    static let cardStandardRemoveConfirmMessage = "Die Geste hat danach keine Aktion mehr. Mit ↺ auf der Karte lässt sie sich wiederherstellen."
+    static var cardRemoveConfirmTitle: String { Localization.text(de: "Geste entfernen?", en: "Remove gesture?") }
+    static var cardResetConfirmTitle: String {
+        Localization.text(
+            de: "Auf Standard zurücksetzen?",
+            en: "Reset to default?"
+        )
+    }
+    static var cardResetConfirmButton: String { Localization.text(de: "Zurücksetzen", en: "Reset") }
+    static var removedCardLabel: String { Localization.text(de: "entfernt", en: "removed") }
+    static var removeCardHelpText: String { Localization.text(de: "Geste entfernen", en: "Remove Gesture") }
+    static var cardResetConfirmMessage: String {
+        Localization.text(
+            de: "Die eigene Belegung dieser Geste geht verloren.",
+            en: "The custom assignment of this gesture will be lost."
+        )
+    }
+    static var cardAddedRemoveConfirmMessage: String {
+        Localization.text(
+            de: "Die Geste verschwindet und muss danach neu aufgenommen werden.",
+            en: "The gesture disappears and has to be recorded again afterwards."
+        )
+    }
+    static var cardStandardRemoveConfirmMessage: String {
+        Localization.text(
+            de: "Die Geste hat danach keine Aktion mehr. Mit ↺ auf der Karte lässt sie sich wiederherstellen.",
+            en: "The gesture will then have no action. You can restore it with ↺ on the card."
+        )
+    }
 
     /// `cards` without those that `query` rules out, in the same order (issue #177). An empty query keeps
     /// every card. Runs when the search text changes and when the grid renders, never per pointer event.

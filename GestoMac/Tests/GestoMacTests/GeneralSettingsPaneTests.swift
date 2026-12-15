@@ -58,6 +58,7 @@ struct GeneralSettingsPaneTests {
             updateCheck: dependencies.updateCheck,
             statistics: dependencies.statistics,
             gestureTrigger: dependencies.gestureTrigger,
+            language: dependencies.language,
             startTutorial: {}
         ))
         #expect(host.view.fittingSize.height > 0)
@@ -94,6 +95,7 @@ struct GeneralSettingsPaneTests {
             updateCheck: updateCheck,
             statistics: dependencies.statistics,
             gestureTrigger: dependencies.gestureTrigger,
+            language: dependencies.language,
             startTutorial: {}
         ))
         #expect(host.view.fittingSize.height > 0)
@@ -120,7 +122,9 @@ struct GeneralSettingsPaneTests {
         let dependencies = makeTestSettingsDependencies()
         return GeneralSettingsPane(
             settings: settings, launchAtLogin: dependencies.launchAtLogin, updateCheck: updateCheck, statistics: dependencies.statistics,
-            gestureTrigger: dependencies.gestureTrigger, startTutorial: {}
+            gestureTrigger: dependencies.gestureTrigger,
+            language: dependencies.language,
+            startTutorial: {}
         )
     }
 
@@ -165,5 +169,16 @@ struct GeneralSettingsPaneTests {
         await install.install(installable)
         #expect(install.state == .failed(.network))
         #expect(laidOutHeight(pane) > 0)
+    }
+
+    @Test("English texts")
+    func englishTexts() {
+        Localization.$override.withValue(.english) {
+            #expect(GeneralSettingsPane.gesturesToggleTitle == "Recognize gestures")
+            #expect(GeneralSettingsPane.loginSectionTitle == "Login")
+            #expect(GeneralSettingsPane.launchAtLoginTitle == "Launch at login")
+            #expect(GeneralSettingsPane.openLoginItemsTitle == "Open Login Items …")
+            #expect(GeneralSettingsPane.restartTutorialButton == "Start")
+        }
     }
 }

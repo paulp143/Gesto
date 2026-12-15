@@ -89,10 +89,15 @@ final class UpdateCheckModel {
 
     static let sectionTitle = "Updates"
     static let sectionSymbol = "arrow.down.circle"
-    static let toggleTitle = "Nach Updates suchen"
-    static let toggleHint = "Beim Start und auf Knopfdruck fragt Gesto per HTTPS bei GitHub nach der neuesten Version. GitHub sieht dabei deine IP-Adresse. Sonst wird nichts gesendet. Ein Update lädt Gesto nur, wenn du „Jetzt installieren“ drückst."
-    static let checkNowTitle = "Jetzt prüfen"
-    static let openPageTitle = "Download-Seite öffnen"
+    static var toggleTitle: String { Localization.text(de: "Nach Updates suchen", en: "Check for Updates") }
+    static var toggleHint: String {
+        Localization.text(
+            de: "Beim Start und auf Knopfdruck fragt Gesto per HTTPS bei GitHub nach der neuesten Version. GitHub sieht dabei deine IP-Adresse. Sonst wird nichts gesendet. Ein Update lädt Gesto nur, wenn du „Jetzt installieren“ drückst.",
+            en: "On launch and when you press the button, Gesto asks GitHub over HTTPS for the latest version. GitHub sees your IP address. Nothing else is sent. Gesto downloads an update only when you press “Install Now”."
+        )
+    }
+    static var checkNowTitle: String { Localization.text(de: "Jetzt prüfen", en: "Check Now") }
+    static var openPageTitle: String { Localization.text(de: "Download-Seite öffnen", en: "Open Download Page") }
 
     /// `true` if "Jetzt prüfen" must be disabled: the setting is off, a check is already running, or an install
     /// is busy (a new check would only replace the release that is being installed).
@@ -106,29 +111,32 @@ final class UpdateCheckModel {
         case .idle:
             return nil
         case .checking:
-            return "Suche nach Updates …"
+            return Localization.text(de: "Suche nach Updates …", en: "Checking for updates …")
         case .finished(let outcome):
             switch outcome {
             case .updateAvailable(let release):
-                return "Gesto \(release.version) ist verfügbar."
+                return Localization.text(de: "Gesto \(release.version) ist verfügbar.", en: "Gesto \(release.version) is available.")
             case .upToDate(let version):
-                return "Gesto ist aktuell (\(version))."
+                return Localization.text(de: "Gesto ist aktuell (\(version)).", en: "Gesto is up to date (\(version)).")
             case .noPublishedRelease:
-                return "Noch keine veröffentlichte Version gefunden."
+                return Localization.text(de: "Noch keine veröffentlichte Version gefunden.", en: "No published version found yet.")
             case .failed(.network):
-                return "Keine Verbindung zu GitHub. Später erneut versuchen."
+                return Localization.text(de: "Keine Verbindung zu GitHub. Später erneut versuchen.", en: "No connection to GitHub. Try again later.")
             case .failed(.rateLimited):
-                return "GitHub begrenzt gerade die Anfragen. Später erneut versuchen."
+                return Localization.text(de: "GitHub begrenzt gerade die Anfragen. Später erneut versuchen.", en: "GitHub is currently limiting requests. Try again later.")
             case .failed(.unexpectedResponse):
-                return "Die Antwort von GitHub war unerwartet."
+                return Localization.text(de: "Die Antwort von GitHub war unerwartet.", en: "The response from GitHub was unexpected.")
             case .failed(.unknownCurrentVersion):
-                return "Die eigene Version ist unbekannt."
+                return Localization.text(de: "Die eigene Version ist unbekannt.", en: "The version of this app is unknown.")
             }
         }
     }
 
     /// Status menu entry for an available update.
     static func menuTitle(for release: ReleaseInfo) -> String {
-        "Update verfügbar: Gesto \(release.version) …"
+        Localization.text(
+            de: "Update verfügbar: Gesto \(release.version) …",
+            en: "Update available: Gesto \(release.version) …"
+        )
     }
 }

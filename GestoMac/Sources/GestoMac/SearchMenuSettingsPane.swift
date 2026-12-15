@@ -46,7 +46,7 @@ struct SearchMenuSettingsPane: View {
             Section {
                 HStack {
                     Spacer()
-                    Button("Standard wiederherstellen") { isConfirmingReset = true }
+                    Button(SearchMenuSettingsModel.resetTitle) { isConfirmingReset = true }
                         .disabled(!model.isModified)
                 }
             }
@@ -110,7 +110,7 @@ struct SearchMenuSettingsPane: View {
             .toggleStyle(.switch)
             .labelsHidden()
             .controlSize(.small)
-            .accessibilityLabel("\(row.title) im Such-Menü")
+            .accessibilityLabel(SearchMenuSettingsModel.inMenuLabel(row.title))
         }
     }
 
@@ -121,21 +121,21 @@ struct SearchMenuSettingsPane: View {
             } label: {
                 Image(systemName: "plus")
             }
-            .accessibilityLabel("Suchmaschine hinzufügen")
+            .accessibilityLabel(SearchMenuSettingsModel.addTitle)
             Button {
                 model.removeSelected()
             } label: {
                 Image(systemName: "minus")
             }
             .disabled(!model.canRemove)
-            .accessibilityLabel("Ausgewählte Suchmaschine entfernen")
+            .accessibilityLabel(SearchMenuSettingsModel.removeSelectedTitle)
             Button {
                 model.beginEdit()
             } label: {
                 Image(systemName: "pencil")
             }
             .disabled(!model.canEdit)
-            .accessibilityLabel("Ausgewählte Suchmaschine bearbeiten")
+            .accessibilityLabel(SearchMenuSettingsModel.editSelectedTitle)
             Spacer()
             Button {
                 model.moveSelectedUp()
@@ -143,14 +143,14 @@ struct SearchMenuSettingsPane: View {
                 Image(systemName: "chevron.up")
             }
             .disabled(!model.canMoveUp)
-            .accessibilityLabel("Nach oben")
+            .accessibilityLabel(SearchMenuSettingsModel.moveUpTitle)
             Button {
                 model.moveSelectedDown()
             } label: {
                 Image(systemName: "chevron.down")
             }
             .disabled(!model.canMoveDown)
-            .accessibilityLabel("Nach unten")
+            .accessibilityLabel(SearchMenuSettingsModel.moveDownTitle)
         }
         .buttonStyle(.borderless)
     }
@@ -161,7 +161,7 @@ struct SearchMenuSettingsPane: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(model.editingID == nil ? SearchMenuSettingsModel.addTitle : SearchMenuSettingsModel.editTitle)
                 .font(.headline)
-            TextField("Name", text: Binding(
+            TextField(SearchMenuSettingsModel.nameLabel, text: Binding(
                 get: { model.editorName },
                 set: { model.editorName = $0 }
             ))
@@ -176,9 +176,9 @@ struct SearchMenuSettingsPane: View {
             }
             HStack {
                 Spacer()
-                Button("Abbrechen") { model.isEditorPresented = false }
+                Button(SearchMenuSettingsModel.cancelTitle) { model.isEditorPresented = false }
                     .keyboardShortcut(.cancelAction)
-                Button("Sichern") { model.submitEditor() }
+                Button(SearchMenuSettingsModel.saveTitle) { model.submitEditor() }
                     .keyboardShortcut(.defaultAction)
             }
         }

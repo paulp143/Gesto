@@ -37,4 +37,13 @@ struct GesturePresentationTests {
         #expect(GesturePresentation.readableName(for: Gesture(.down, .right, .up)) == "Runter, dann rechts, dann hoch")
         #expect(GesturePresentation.readableName(for: .empty) == "Keine Geste")
     }
+
+    @Test("English texts")
+    func englishTexts() {
+        Localization.$override.withValue(.english) {
+            #expect(GesturePresentation.word(for: .up) == "up")
+            #expect(GesturePresentation.emptyGestureName == "No gesture")
+            #expect(GesturePresentation.accessibilityLabel(for: .empty) == "no gesture")
+        }
+    }
 }

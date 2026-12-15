@@ -342,4 +342,15 @@ struct UpdateCheckModelTests {
         rig.model.cancel()
         await task.value
     }
+
+    @MainActor
+    @Test("English texts")
+    func englishTexts() {
+        Localization.$override.withValue(.english) {
+            #expect(UpdateCheckModel.toggleTitle == "Check for Updates")
+            #expect(UpdateCheckModel.checkNowTitle == "Check Now")
+            #expect(UpdateCheckModel.statusText(for: .checking) == "Checking for updates …")
+            #expect(UpdateCheckModel.statusText(for: .finished(.failed(.network))) == "No connection to GitHub. Try again later.")
+        }
+    }
 }

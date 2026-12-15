@@ -6,44 +6,48 @@ import SwiftUI
 enum OverlaySettingsText {
     static let hudSectionTitle = "HUD"
     static let hudSectionSymbol = "rectangle.on.rectangle"
-    static let trailSectionTitle = "Linie"
+    static var trailSectionTitle: String { Localization.text(de: "Linie", en: "Line") }
     static let trailSectionSymbol = "scribble"
-    static let recognitionSectionTitle = "Erkennung"
+    static var recognitionSectionTitle: String { Localization.text(de: "Erkennung", en: "Recognition") }
     static let recognitionSectionSymbol = "ruler"
     static let positionTitle = "Position"
-    static let customPositionTitle = "Eigene Position"
-    static let accentToggleTitle = "Akzentfarbe verwenden"
-    static let colorTitle = "Farbe"
-    static let toleranceTitle = "Toleranz"
-    static let toleranceSubtitle =
-        "Strecke, die die Maus zurücklegen muss, bevor eine neue Richtung zählt. Kürzere Bewegungen gelten als Klick."
+    static var customPositionTitle: String { Localization.text(de: "Eigene Position", en: "Custom Position") }
+    static var accentToggleTitle: String { Localization.text(de: "Akzentfarbe verwenden", en: "Use accent color") }
+    static var colorTitle: String { Localization.text(de: "Farbe", en: "Color") }
+    static var toleranceTitle: String { Localization.text(de: "Toleranz", en: "Tolerance") }
+    static var toleranceSubtitle: String {
+        Localization.text(
+            de: "Strecke, die die Maus zurücklegen muss, bevor eine neue Richtung zählt. Kürzere Bewegungen gelten als Klick.",
+            en: "Distance the mouse has to travel before a new direction counts. Shorter movements count as a click."
+        )
+    }
     /// Colour a custom line starts with when the user turns "Akzentfarbe verwenden" off.
     static let customColorStart: UInt32 = 0x3584E4
 
     static func presetTitle(_ preset: OverlayPreset) -> String {
         switch preset {
-        case .bottomCenter: "Unten Mitte"
-        case .center: "Mitte"
-        case .topCenter: "Oben Mitte"
-        case .topLeft: "Oben links"
-        case .topRight: "Oben rechts"
-        case .bottomLeft: "Unten links"
-        case .bottomRight: "Unten rechts"
-        case .pointer: "Am Zeiger"
+        case .bottomCenter: Localization.text(de: "Unten Mitte", en: "Bottom Center")
+        case .center: Localization.text(de: "Mitte", en: "Center")
+        case .topCenter: Localization.text(de: "Oben Mitte", en: "Top Center")
+        case .topLeft: Localization.text(de: "Oben links", en: "Top Left")
+        case .topRight: Localization.text(de: "Oben rechts", en: "Top Right")
+        case .bottomLeft: Localization.text(de: "Unten links", en: "Bottom Left")
+        case .bottomRight: Localization.text(de: "Unten rechts", en: "Bottom Right")
+        case .pointer: Localization.text(de: "Am Zeiger", en: "At Pointer")
         }
     }
 
     static func stepTitle(_ step: DirectionTolerance.Step) -> String {
         switch step {
-        case .low: "niedrig"
-        case .medium: "mittel"
-        case .high: "hoch"
+        case .low: Localization.text(de: "niedrig", en: "low")
+        case .medium: Localization.text(de: "mittel", en: "medium")
+        case .high: Localization.text(de: "hoch", en: "high")
         }
     }
 
     /// "Linienbreite: 4 px".
     static func trailWidthText(_ width: Int) -> String {
-        "Linienbreite: \(width) px"
+        Localization.text(de: "Linienbreite: \(width) px", en: "Line width: \(width) px")
     }
 
     /// "20 px (mittel)" for a named step, "25 px" otherwise.

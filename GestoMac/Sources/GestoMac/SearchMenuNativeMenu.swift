@@ -11,7 +11,7 @@ enum SearchMenuNativeMenu {
         for content: SearchMenuContent,
         choose: @escaping @MainActor (SearchMenuSelection) -> Void
     ) -> NSMenu {
-        let menu = NSMenu(title: "Such-Menü")
+        let menu = NSMenu(title: Localization.text(de: "Such-Menü", en: "Search Menu"))
         menu.autoenablesItems = false
         for entry in content.entries {
             let target = SearchMenuItemTarget(

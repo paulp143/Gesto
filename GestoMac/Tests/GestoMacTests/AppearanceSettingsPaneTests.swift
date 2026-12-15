@@ -150,4 +150,35 @@ struct AppearanceSettingsPaneTests {
         #expect(dependencies.settings.directionTolerance == 33)
         #expect(dependencies.settings.trailColor == .rgb(0xFF8800))
     }
+
+    @MainActor
+    @Test("English texts")
+    func englishTexts() {
+        Localization.$override.withValue(.english) {
+            #expect(AppearanceSettingsPane.liquidGlassTitle == "Use Liquid Glass")
+            #expect(AppearanceSettingsPane.durationText(seconds: 1) == "Help bar: 1 second")
+            #expect(AppearanceSettingsPane.durationText(seconds: 4) == "Help bar: 4 seconds")
+            #expect(OverlaySettingsText.presetTitle(.bottomCenter) == "Bottom Center")
+            #expect(OverlaySettingsText.trailWidthText(4) == "Line width: 4 px")
+            #expect(OverlaySettingsText.trailSectionTitle == "Line")
+            #expect(OverlaySettingsText.recognitionSectionTitle == "Recognition")
+            #expect(OverlaySettingsText.customPositionTitle == "Custom Position")
+            #expect(OverlaySettingsText.accentToggleTitle == "Use accent color")
+            #expect(OverlaySettingsText.colorTitle == "Color")
+            #expect(OverlaySettingsText.toleranceTitle == "Tolerance")
+            #expect(OverlaySettingsText.toleranceSubtitle.hasPrefix("Distance the mouse has to travel"))
+            #expect(OverlaySettingsText.presetTitle(.center) == "Center")
+            #expect(OverlaySettingsText.presetTitle(.topCenter) == "Top Center")
+            #expect(OverlaySettingsText.presetTitle(.topLeft) == "Top Left")
+            #expect(OverlaySettingsText.presetTitle(.topRight) == "Top Right")
+            #expect(OverlaySettingsText.presetTitle(.bottomLeft) == "Bottom Left")
+            #expect(OverlaySettingsText.presetTitle(.bottomRight) == "Bottom Right")
+            #expect(OverlaySettingsText.presetTitle(.pointer) == "At Pointer")
+            #expect(OverlaySettingsText.stepTitle(.low) == "low")
+            #expect(OverlaySettingsText.stepTitle(.medium) == "medium")
+            #expect(OverlaySettingsText.stepTitle(.high) == "high")
+            #expect(OverlaySettingsText.toleranceText(points: 20) == "20 px (medium)")
+            #expect(OverlaySettingsText.toleranceText(points: 25) == "25 px")
+        }
+    }
 }

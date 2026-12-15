@@ -5,6 +5,12 @@ import Testing
 @MainActor
 @Suite("Overlay position preview (issue #177)")
 struct OverlayPositionPreviewTests {
+    @Test func hintInEnglish() {
+        Localization.$override.withValue(.english) {
+            #expect(OverlayPositionPreview.hint == "Drag the area to the position you want.")
+        }
+    }
+
     @Test func hintIsTheSharedGermanText() {
         #expect(OverlayPositionPreview.hint == "Ziehe die Fläche an die gewünschte Stelle.")
     }

@@ -9,6 +9,8 @@ struct SettingsDependencies {
     let settings: SettingsModel
     /// The trigger section of the General tab: preset picker and recorder (issue #281).
     let gestureTrigger: GestureTriggerSettingsModel
+    /// The language section of the General tab (issue #262).
+    let language: LanguageSettingsModel
     let launchAtLogin: LaunchAtLoginModel
     /// Default global bindings; the user's changes come from the settings.
     let actionMap: ActionMap
@@ -197,6 +199,7 @@ struct SettingsPaneHost: View, Equatable {
                 updateCheck: dependencies.updateCheck,
                 statistics: dependencies.statistics,
                 gestureTrigger: dependencies.gestureTrigger,
+                language: dependencies.language,
                 startTutorial: dependencies.startTutorial
             )
         case .appearance:

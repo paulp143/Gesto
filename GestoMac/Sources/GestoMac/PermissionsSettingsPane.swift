@@ -1,3 +1,4 @@
+import GestoCore
 import SwiftUI
 
 /// "Berechtigungen" tab: Accessibility status and the way to grant it (issue #51).
@@ -6,13 +7,23 @@ struct PermissionsSettingsPane: View {
     let status: GestureStatusModel
     let openAccessibilitySettings: @MainActor () -> Void
 
-    static let explanation = "Gesto braucht Zugriff auf die Bedienungshilfen, um Gesten in allen Apps zu erkennen und Tastenkürzel zu senden."
-    static let settingsPath = "Systemeinstellungen → Datenschutz & Sicherheit → Bedienungshilfen"
-    static let sectionTitle = "Bedienungshilfen"
+    static var explanation: String {
+        Localization.text(
+            de: "Gesto braucht Zugriff auf die Bedienungshilfen, um Gesten in allen Apps zu erkennen und Tastenkürzel zu senden.",
+            en: "Gesto needs access to Accessibility to recognize gestures in all apps and to send keyboard shortcuts."
+        )
+    }
+    static var settingsPath: String {
+        Localization.text(
+            de: "Systemeinstellungen → Datenschutz & Sicherheit → Bedienungshilfen",
+            en: "System Settings → Privacy & Security → Accessibility"
+        )
+    }
+    static var sectionTitle: String { Localization.text(de: "Bedienungshilfen", en: "Accessibility") }
     static let sectionSymbol = "lock.shield"
 
     static func statusText(isGranted: Bool) -> String {
-        isGranted ? "Zugriff auf die Bedienungshilfen ist erteilt." : "Zugriff auf die Bedienungshilfen fehlt."
+        isGranted ? Localization.text(de: "Zugriff auf die Bedienungshilfen ist erteilt.", en: "Access to Accessibility is granted.") : Localization.text(de: "Zugriff auf die Bedienungshilfen fehlt.", en: "Access to Accessibility is missing.")
     }
 
     static func symbolName(isGranted: Bool) -> String {
@@ -34,7 +45,7 @@ struct PermissionsSettingsPane: View {
                 Text(Self.settingsPath)
                     .font(.callout)
                     .foregroundStyle(.secondary)
-                Button("Bedienungshilfen öffnen …") { openAccessibilitySettings() }
+                Button(GestureStatusPresentation.openAccessibilityTitle) { openAccessibilitySettings() }
             } header: {
                 SettingsSectionHeader(title: Self.sectionTitle, systemImage: Self.sectionSymbol)
             }

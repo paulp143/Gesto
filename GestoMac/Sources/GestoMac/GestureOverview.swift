@@ -48,10 +48,25 @@ enum GestureOverview {
     static let globalSectionID = "global"
     static let plannedSectionID = "planned"
     static let globalTitle = "Global"
-    static let plannedTitle = "Geplant"
-    static let plannedCaption = "Geplant – noch keine Geste"
-    static let plannedFooter = "Diese Aktionen folgen in einer späteren Version und haben noch keine Geste."
-    static let emptyGlobalText = "Keine Gesten zugeordnet."
+    static var plannedTitle: String { Localization.text(de: "Geplant", en: "Planned") }
+    static var plannedCaption: String {
+        Localization.text(
+            de: "Geplant – noch keine Geste",
+            en: "Planned – no gesture yet"
+        )
+    }
+    static var plannedFooter: String {
+        Localization.text(
+            de: "Diese Aktionen folgen in einer späteren Version und haben noch keine Geste.",
+            en: "These actions follow in a later version and have no gesture yet."
+        )
+    }
+    static var emptyGlobalText: String {
+        Localization.text(
+            de: "Keine Gesten zugeordnet.",
+            en: "No gestures assigned."
+        )
+    }
 
     /// "Geplant", or `nil` if `planned` is empty. Same section `sections(global:planned:)` appends.
     static func plannedSection(_ planned: [PlannedAction]) -> GestureOverviewSection? {
@@ -95,9 +110,9 @@ enum GestureOverview {
         return sorted.map { gesture, action in
             let title = ActionPresentation.title(for: action)
             let shortcut = ActionShortcut.shortcut(for: action)?.displayText
-            var label = "\(title), Geste \(GesturePresentation.accessibilityLabel(for: gesture))"
+            var label = Localization.text(de: "\(title), Geste \(GesturePresentation.accessibilityLabel(for: gesture))", en: "\(title), gesture \(GesturePresentation.accessibilityLabel(for: gesture))")
             if let shortcut {
-                label += ", Kürzel \(shortcut)"
+                label += Localization.text(de: ", Kürzel \(shortcut)", en: ", shortcut \(shortcut)")
             }
             return GestureOverviewRow(
                 id: "\(sectionID).\(gesture.directions.map(\.rawValue).joined(separator: "-"))",
@@ -117,7 +132,7 @@ enum GestureOverview {
         if let shortcut = planned.shortcutText {
             label += ", \(shortcut)"
         }
-        label += ", geplant, noch keine Geste"
+        label += Localization.text(de: ", geplant, noch keine Geste", en: ", planned, no gesture yet")
         return GestureOverviewRow(
             id: "\(plannedSectionID).\(planned.id)",
             kind: .planned,

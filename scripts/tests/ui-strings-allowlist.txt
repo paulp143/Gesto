@@ -2,3 +2,13 @@
 # Format: <path relative to the repository root>|<text that occurs in the line>, one entry per line.
 # Put a comment line above every entry that says why it is not UI text (for example a keyboard letter, a log
 # message or an identifier). The list stays as short as possible.
+# Key characters of the German keyboard layout (the shortcut types the key at this position), not UI text.
+GestoMac/Sources/GestoMac/ActionShortcut.swift|"[ö"
+GestoMac/Sources/GestoMac/ActionShortcut.swift|"]ä"
+GestoMac/Sources/GestoMac/ActionShortcut.swift|"ß/"
+# Debug-only menu entries and alerts for manual test #114 and the stroke recorder (compiled out of Release builds).
+GestoMac/Sources/GestoMac/SiteDetectionDiagnostics.swift|Messwerte zurücksetzen
+GestoMac/Sources/GestoMac/SiteDetectionDiagnostics.swift|keine Messung
+GestoMac/Sources/GestoMac/StrokeRecordingController.swift|"Speichern"
+GestoMac/Sources/GestoMac/StrokeRecordingController.swift|aufgezeichnete Mausbahnen
+GestoMac/Sources/GestoMac/StrokeRecordingController.swift|Mausbahnen konnten nicht gespeichert werden

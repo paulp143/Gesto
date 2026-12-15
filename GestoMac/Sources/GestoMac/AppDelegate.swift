@@ -41,6 +41,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }()
     /// The menu entry of the Wrapped. Owned here so the menu can observe it from launch (issue #217).
     let wrappedMenu = WrappedMenuModel()
+    /// The language preference this run started with. The language section shows a restart hint when the stored
+    /// choice differs from it (issue #262).
+    private let launchLanguagePreference = MacLanguage.storedPreference()
+    /// The write end of the relaunch helper's pipe. Kept open until Gesto ends, so the helper sees the end of file
+    /// only then (issue #262).
+    private var relaunchLifeline: FileHandle?
     /// Delivers the Wrapped notifications and their clicks (issue #219).
     private let wrappedNotifier = UserNotificationCenterAdapter()
     /// Created together with the usage tracking; `nil` when the statistics folder is unavailable.
@@ -58,6 +64,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             status: statusModel,
             settings: settingsModel,
             gestureTrigger: gestureTriggerModel,
+            language: languageSettings,
             launchAtLogin: launchAtLogin,
             actionMap: actionMap,
             openAccessibilitySettings: { [weak self] in self?.openAccessibilitySettings() },
@@ -77,6 +84,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             showReleaseNotes: { [weak self] in self?.showReleaseNotes() }
         )
     ))
+    /// The language section of the General tab (issue #262).
+    private lazy var languageSettings = LanguageSettingsModel(
+        settings: settingsModel,
+        launchPreference: launchLanguagePreference,
+        restart: { [weak self] in try self?.restartForLanguage() }
+    )
+
+    /// Starts the relaunch helper, then quits; the helper opens Gesto again once it has ended (issue #262).
+    func restartForLanguage() throws {
+        relaunchLifeline = try AppRelaunch.launch(AppRelaunch.Arguments(
+            processIdentifier: ProcessInfo.processInfo.processIdentifier,
+            appURL: Bundle.main.bundleURL
+        ))
+        AppTermination.terminateFromMainRunLoop()
+    }
+
     /// Delete action and status of the statistics section (issue #215). Deleting before any tracking
     /// has started only confirms; there is nothing to remove then.
     private lazy var statisticsSettings = StatisticsSettingsModel(

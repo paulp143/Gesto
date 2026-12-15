@@ -29,4 +29,18 @@ struct TriggerHintTextTests {
         #expect(!BlockedSettingsModel.appsFooter.contains("Rechts-Ziehen"))
         #expect(BlockedSettingsModel.appsFooter.contains("erreicht der Auslöser immer die App selbst"))
     }
+
+    @Test("English texts")
+    func englishTexts() throws {
+        let side = try #require(GestureTrigger(button: .other(3)))
+        let key = GestureTrigger(key: try #require(TriggerKey(code: 105, label: "F13")))
+        Localization.$override.withValue(.english) {
+            #expect(GestureTrigger.secondaryButtonDrag.displayName == "Right-click and drag")
+            #expect(GestureTrigger.customChoiceTitle == "Custom Trigger …")
+            #expect(key.displayName == "Hold F13")
+            #expect(side.noStrokeHint == "Only clicked. Hold mouse button 4, drag, release.")
+            #expect(key.noStrokeHint == "Did not move. Hold F13, move the mouse, release.")
+            #expect(TriggerRejection.unsupportedKey.message == "Gesto cannot replay this key.")
+        }
+    }
 }

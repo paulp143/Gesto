@@ -31,4 +31,11 @@ struct PlannedActionTests {
     func titlesAreNonEmpty() {
         #expect(PlannedAction.catalog.allSatisfy { !$0.title.isEmpty })
     }
+
+    @Test("English texts")
+    func englishTexts() {
+        Localization.$override.withValue(.english) {
+            #expect(PlannedAction.catalog.map(\.title) == ["Toggle Full Screen", "Lock Screen", "Next Track"])
+        }
+    }
 }

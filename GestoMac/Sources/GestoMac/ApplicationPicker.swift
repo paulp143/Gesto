@@ -44,7 +44,7 @@ final class OpenPanelApplicationPicker: ApplicationPicker {
     /// Shown at the top of the open panel, e.g. for the app menu or an app profile (issue #73).
     let message: String
 
-    init(message: String = "App für das App-Menü auswählen") {
+    init(message: String = Localization.text(de: "App für das App-Menü auswählen", en: "Choose an app for the app menu")) {
         self.message = message
     }
 
@@ -55,7 +55,7 @@ final class OpenPanelApplicationPicker: ApplicationPicker {
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = false
         panel.directoryURL = URL(fileURLWithPath: "/Applications", isDirectory: true)
-        panel.prompt = "Auswählen"
+        panel.prompt = Localization.text(de: "Auswählen", en: "Choose")
         panel.message = message
         panel.begin { response in
             guard response == .OK, let url = panel.url else {

@@ -392,4 +392,16 @@ struct UserShortcutsSettingsModelTests {
         list.setAction(.userShortcut(id: added.id), for: Gesture(.up, .down, .up))
         #expect(f.settings.settings.globalReference(for: Gesture(.up, .down, .up), defaults: .globalDefaults) == .userShortcut(id: "s1"))
     }
+
+    @MainActor
+    @Test("English texts")
+    func englishTexts() {
+        Localization.$override.withValue(.english) {
+            #expect(UserShortcutsSettingsModel.sectionTitle == "Custom Keyboard Shortcuts")
+            #expect(UserShortcutsSettingsModel.emptyNameHint == "Give the shortcut a name.")
+            #expect(UserShortcutsSettingsModel.usageText(1) == "On 1 gesture")
+            #expect(UserShortcutsSettingsModel.usageText(3) == "On 3 gestures")
+            #expect(UserShortcutsSettingsModel.deletionTitle("Mute") == "Delete shortcut “Mute”?")
+        }
+    }
 }

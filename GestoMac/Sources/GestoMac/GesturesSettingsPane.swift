@@ -15,14 +15,24 @@ struct GesturesSettingsPane: View {
     @State private var userShortcuts: UserShortcutsSettingsModel
 
     /// Placeholder of the search field and the text for an empty result (issue #177). Equal to Linux.
-    static let searchPrompt = "Gesten suchen (z. B. ↓→, rechts, Zurück)"
-    static let noResultsText = "Keine passenden Gesten"
-    static let clearSearchLabel = "Suche löschen"
+    static var searchPrompt: String {
+        Localization.text(
+            de: "Gesten suchen (z. B. ↓→, rechts, Zurück)",
+            en: "Search gestures (e.g. ↓→, right, Back)"
+        )
+    }
+    static var noResultsText: String { Localization.text(de: "Keine passenden Gesten", en: "No matching gestures") }
+    static var clearSearchLabel: String { Localization.text(de: "Suche löschen", en: "Clear search") }
 
     /// Text of the search field. Local to the pane: a search ends with the window.
     @State private var searchText = ""
 
-    static let pausedHint = "Gesten sind unter „Allgemein“ ausgeschaltet. Die Einstellungen hier gelten, sobald Gesten wieder erkannt werden."
+    static var pausedHint: String {
+        Localization.text(
+            de: "Gesten sind unter „Allgemein“ ausgeschaltet. Die Einstellungen hier gelten, sobald Gesten wieder erkannt werden.",
+            en: "Gestures are turned off under “General”. The settings here apply as soon as gestures are recognized again."
+        )
+    }
 
     init(
         settings: SettingsModel,

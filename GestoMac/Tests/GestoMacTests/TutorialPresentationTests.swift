@@ -136,4 +136,18 @@ struct TutorialPresentationTests {
         #expect(TutorialPresentation.explanation(for: .basicGestures)
             == "Rechte Maustaste halten, ziehen, loslassen. Auf dem Trackpad: mit zwei Fingern klicken und ziehen.")
     }
+
+    @MainActor
+    @Test("English texts")
+    func englishTexts() {
+        Localization.$override.withValue(.english) {
+            #expect(TutorialPresentation.windowTitle == "Gesto Introduction")
+            #expect(TutorialPresentation.progressText(stepNumber: 2, stepCount: 3) == "Step 2 of 3")
+            #expect(TutorialPresentation.title(for: .basicGestures) == "Basic Gestures")
+            #expect(TutorialPresentation.checklistTitle(for: .direction(.right)) == "Right →")
+            #expect(TutorialPresentation.instruction(for: .direction(.right)) == "Draw a stroke right: →")
+            #expect(TutorialPresentation.settingsTour.count == 3)
+            #expect(TutorialPresentation.settingsTour[0].text.hasPrefix("Choose which gesture"))
+        }
+    }
 }

@@ -653,4 +653,16 @@ struct BlockedSettingsModelEntriesTests {
     func toggleLabel() {
         #expect(BlockedSettingsModel.toggleAccessibilityLabel("Finder") == "Finder sperren")
     }
+
+    @MainActor
+    @Test("English texts")
+    func englishTexts() {
+        Localization.$override.withValue(.english) {
+            #expect(BlockedSettingsModel.emptyAppsText == "No blocked apps.")
+            #expect(BlockedSettingsModel.currentSiteTitle == "Current Page")
+            #expect(BlockedSettingsModel.toggleAccessibilityLabel("Safari") == "Block Safari")
+            #expect(BlockedSettingsModel.siteAddedMessage("example.com") == "Gestures disabled on example.com.")
+            #expect(BlockedSettingsModel.hudText(for: .added(host: "example.com")) == "Gestures disabled on example.com")
+        }
+    }
 }
