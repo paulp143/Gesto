@@ -24,6 +24,9 @@ targets:
         buildPhase: resources
       - path: ../ReleaseNotes.en.md
         buildPhase: resources
+      # Folders de.lproj and en.lproj: macOS then knows that Gesto has these two localizations (issue #264).
+      - path: Resources
+        buildPhase: resources
     dependencies:
       - package: GestoCore
     info:
@@ -35,6 +38,7 @@ targets:
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         LSMinimumSystemVersion: "14.0"
         LSUIElement: true
+        CFBundleLocalizations: [de, en]
     # Signing defaults live in Signing.xcconfig, which optionally includes the git-ignored
     # Signing.local.xcconfig. They are not set in `settings` because explicit target settings
     # would override the local file.
@@ -172,6 +176,7 @@ targets:
       - path: Sources/GestoMac/SettingsView.swift
       - path: Sources/GestoMac/SettingsWindow.swift
       - path: Sources/GestoMac/UserDefaultsSettingsStorage.swift
+      - path: Sources/GestoMac/MacLanguage.swift
       - path: Sources/GestoMac/SettingsModel.swift
       - path: Sources/GestoMac/GestureStatusPresentation.swift
       - path: Sources/GestoMac/DebugMenuBarIcon.swift

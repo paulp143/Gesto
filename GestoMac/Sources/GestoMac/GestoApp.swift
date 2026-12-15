@@ -1,6 +1,6 @@
 import SwiftUI
 
-@main
+/// Started by `GestoLaunch`, which sets the UI language first (issue #264).
 struct GestoApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 

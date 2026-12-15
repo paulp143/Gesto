@@ -1,6 +1,7 @@
+import GestoCore
 import Observation
 
-/// Sections of the settings window, in sidebar order. Titles are German UI strings.
+/// Sections of the settings window, in sidebar order. Titles are German or English, see `Localization`.
 enum SettingsTab: String, CaseIterable, Identifiable, Sendable {
     case general
     case appearance
@@ -17,15 +18,15 @@ enum SettingsTab: String, CaseIterable, Identifiable, Sendable {
     /// Tab title shown in the sidebar and read by VoiceOver.
     var title: String {
         switch self {
-        case .general: "Allgemein"
-        case .appearance: "Darstellung"
-        case .gestures: "Gesten"
-        case .apps: "Apps"
-        case .appMenu: "App-Menü"
-        case .searchMenu: "Such-Menü"
-        case .blocked: "Gesperrt"
-        case .permissions: "Berechtigungen"
-        case .about: "Über Gesto"
+        case .general: Localization.text(de: "Allgemein", en: "General")
+        case .appearance: Localization.text(de: "Darstellung", en: "Appearance")
+        case .gestures: Localization.text(de: "Gesten", en: "Gestures")
+        case .apps: Localization.text(de: "Apps", en: "Apps")
+        case .appMenu: Localization.text(de: "App-Menü", en: "App Menu")
+        case .searchMenu: Localization.text(de: "Such-Menü", en: "Search Menu")
+        case .blocked: Localization.text(de: "Gesperrt", en: "Blocked")
+        case .permissions: Localization.text(de: "Berechtigungen", en: "Permissions")
+        case .about: Localization.text(de: "Über Gesto", en: "About Gesto")
         }
     }
 
