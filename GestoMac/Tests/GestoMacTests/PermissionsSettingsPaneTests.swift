@@ -1,3 +1,4 @@
+import GestoCore
 import AppKit
 import Testing
 
@@ -33,5 +34,14 @@ struct PermissionsSettingsPaneTests {
         let pane = PermissionsSettingsPane(status: GestureStatusModel()) { counter.count += 1 }
         pane.openAccessibilitySettings()
         #expect(counter.count == 1)
+    }
+
+    @Test("English texts")
+    func englishTexts() {
+        Localization.$override.withValue(.english) {
+            #expect(PermissionsSettingsPane.sectionTitle == "Accessibility")
+            #expect(PermissionsSettingsPane.statusText(isGranted: true) == "Access to Accessibility is granted.")
+            #expect(PermissionsSettingsPane.statusText(isGranted: false) == "Access to Accessibility is missing.")
+        }
     }
 }
