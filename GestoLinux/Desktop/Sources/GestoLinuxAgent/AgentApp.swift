@@ -4,11 +4,13 @@ import Foundation
 import Glibc
 import GestoAgentProtocol
 import GestoLinuxKit
+import GestoLinuxSystem
 
 /// Entry point of `gesto-agent`. Called from the top-level code, which is isolated to the main actor in
 /// Swift 6; everything below is plain synchronous code on the GTK main thread.
 enum AgentMain {
     static func run(arguments: [String]) -> Never {
+        LinuxLanguage.configure(environment: ProcessInfo.processInfo.environment)
         let app = AgentApp()
         app.start()
         gesto_main_loop_run()

@@ -36,11 +36,21 @@ final class GeneralPane {
     private let startButton: Widget
     private let daemonHint: Widget
     private var isStartingDaemon = false
+    /// The language section (issue #262): the choice, the restart hint, the button and the failure text.
+    private var languageModel: LanguagePaneModel
+    private let languageDropdown: Widget
+    private let languageHint: Widget
+    private let languageRestartButton: Widget
+    private let languageFailedLabel: Widget
     /// Set while the widgets are updated from the settings, so their signals do not write the values back.
     private var isApplying = false
 
-    init(controller: SettingsController, environment: [String: String], executablePath: String) {
+    init(
+        controller: SettingsController, environment: [String: String], executablePath: String,
+        launchLanguage: LanguagePreference
+    ) {
         self.controller = controller
+        languageModel = LanguagePaneModel(launchPreference: launchLanguage, preference: controller.settings.languagePreference)
         self.executablePath = executablePath
         let daemon = LinuxPaths.sibling("gesto", ofExecutable: executablePath)
         daemonExecutable = daemon
@@ -51,6 +61,17 @@ final class GeneralPane {
 
         root = gesto_box_new(1, 12)
         gesto_widget_set_margins(root, 16)
+
+        gesto_box_append(root, heading(LanguageSettingsTexts.sectionTitle))
+        languageDropdown = Self.makeLanguageDropdown(languageModel.optionTitles)
+        gesto_box_append(root, languageDropdown)
+        languageHint = hint(LanguageSettingsTexts.restartHint)
+        gesto_box_append(root, languageHint)
+        languageRestartButton = gesto_button_new(LanguageSettingsTexts.restartButton)
+        gesto_box_append(root, languageRestartButton)
+        languageFailedLabel = hint(LanguageSettingsTexts.restartFailed)
+        gesto_box_append(root, languageFailedLabel)
+        gesto_widget_set_visible(languageFailedLabel, 0)
 
         gesto_box_append(root, heading("Gesten"))
         gesturesSwitch = gesto_switch_new()
@@ -108,6 +129,7 @@ final class GeneralPane {
 
         connectSignals()
         apply(controller.settings)
+        showLanguageState()
         controller.onChange { [unowned self] settings in self.apply(settings) }
         refreshAccess()
         refreshDaemonStatus()
@@ -148,6 +170,50 @@ final class GeneralPane {
         }
         onClicked(setupButton) { [unowned self] in runSetup() }
         onClicked(startButton) { [unowned self] in startDaemon() }
+        onDropdownSelected(languageDropdown) { [unowned self] index in
+            guard !isApplying, let preference = LanguagePaneModel.preference(at: index) else { return }
+            controller.change { $0.languagePreference = preference }
+            languageModel.preference = preference
+            showLanguageState()
+        }
+        onClicked(languageRestartButton) { [unowned self] in restartForLanguage() }
+    }
+
+    // MARK: Language (issue #262)
+
+    /// The drop-down texts are copied by GTK, so the copies are freed here.
+    private static func makeLanguageDropdown(_ titles: [String]) -> Widget {
+        let copies: [UnsafeMutablePointer<CChar>?] = titles.map { strdup($0) }
+        defer { copies.forEach { free($0) } }
+        let pointers: [UnsafePointer<CChar>?] = copies.map { $0.map { UnsafePointer($0) } }
+        return gesto_dropdown_new(pointers, Int32(pointers.count))!
+    }
+
+    /// Selects the stored choice and shows the restart hint and button only when the choice differs from this run.
+    private func showLanguageState() {
+        isApplying = true
+        gesto_dropdown_set_selected(languageDropdown, Int32(languageModel.selectedIndex))
+        isApplying = false
+        gesto_widget_set_visible(languageHint, languageModel.needsRestart ? 1 : 0)
+        gesto_widget_set_visible(languageRestartButton, languageModel.needsRestart ? 1 : 0)
+        if !languageModel.needsRestart { gesto_widget_set_visible(languageFailedLabel, 0) }
+    }
+
+    /// Ends the running daemon and starts it again, then restarts this window. Without a lock file path there is
+    /// nothing to look for, so only the window restarts. The daemon is signalled only after /proc/<pid>/exe
+    /// proved that the pid from /proc/locks is this install's `gesto`.
+    private func restartForLanguage() {
+        gesto_widget_set_visible(languageFailedLabel, 0)
+        if let daemonLockFile {
+            let outcome = LanguageRestart.restartDaemon(lockFile: daemonLockFile, daemonExecutable: daemonExecutable)
+            if outcome == .failed {
+                gesto_widget_set_visible(languageFailedLabel, 1)
+                return
+            }
+        }
+        // Only returns when the window could not be started again.
+        LanguageRestart.reexecSettings(executablePath: executablePath)
+        gesto_widget_set_visible(languageFailedLabel, 1)
     }
 
     // MARK: Daemon status (issue #252)

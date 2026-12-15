@@ -2,12 +2,15 @@
 import CGestoGtk
 import Foundation
 import Glibc
+import GestoCore
 import GestoLinuxKit
+import GestoLinuxSystem
 
 /// Entry point of `gesto-settings`. Called from the top-level code, which is isolated to the main actor
 /// in Swift 6; everything below is plain synchronous code on the GTK main thread.
 enum SettingsMain {
     static func run() -> Never {
+        LinuxLanguage.configure(environment: ProcessInfo.processInfo.environment)
         switch LinuxReleaseNotesLaunch.mode(arguments: Array(CommandLine.arguments.dropFirst())) {
         case let .releaseNotes(selection):
             ReleaseNotesApp(selection: selection, executablePath: executablePath()).run()
@@ -42,6 +45,8 @@ enum SettingsMain {
 final class SettingsApp {
     private let directory: String
     private let environment: [String: String]
+    /// The language preference this run started with, read before the user can change it (issue #262).
+    private let launchLanguage: LanguagePreference
     private var application: Widget?
     private var window: Widget?
     private var controller: SettingsController?
@@ -55,6 +60,9 @@ final class SettingsApp {
     init(directory: String, environment: [String: String]) {
         self.directory = directory
         self.environment = environment
+        launchLanguage = LanguagePreference.stored(
+            inSettingsData: LinuxLanguage.settingsFile(environment: environment).flatMap { FileManager.default.contents(atPath: $0) }
+        )
     }
 
     func run() -> Never {
@@ -89,7 +97,10 @@ final class SettingsApp {
         }
         let controller = SettingsController(directory: directory)
         self.controller = controller
-        let general = GeneralPane(controller: controller, environment: environment, executablePath: SettingsMain.executablePath())
+        let general = GeneralPane(
+            controller: controller, environment: environment, executablePath: SettingsMain.executablePath(),
+            launchLanguage: launchLanguage
+        )
         generalPane = general
         let appearance = AppearancePane(controller: controller, isWayland: LinuxSession(environment: environment) == .wayland)
         appearancePane = appearance
