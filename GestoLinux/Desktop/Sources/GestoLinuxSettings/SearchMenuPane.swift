@@ -129,10 +129,10 @@ final class SearchMenuPane {
         gesto_box_append(box, down)
 
         if !row.isFixed, let subtitle = row.subtitle {
-            let edit = gesto_button_new("Bearbeiten…")!
+            let edit = gesto_button_new(Localization.text(de: "Bearbeiten…", en: "Edit…"))!
             onClicked(edit) { [unowned self] in editEngine(id: row.id, name: row.title, urlTemplate: subtitle) }
             gesto_box_append(box, edit)
-            let remove = gesto_button_new("Entfernen")!
+            let remove = gesto_button_new(Localization.text(de: "Entfernen", en: "Remove"))!
             onClicked(remove) { [unowned self] in
                 controller.change { $0.removeSearchMenuEntry(id: row.id) }
             }

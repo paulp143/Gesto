@@ -4,6 +4,8 @@ import Glibc
 import GestoLinuxKit
 import GestoLinuxSystem
 
+LinuxLanguage.configure(environment: ProcessInfo.processInfo.environment)
+
 let options: DaemonOptions
 do {
     options = try DaemonOptions(arguments: Array(CommandLine.arguments.dropFirst()))

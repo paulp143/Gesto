@@ -26,6 +26,12 @@ public struct LockFileIdentity: Equatable, Sendable {
 public enum ProcLocks {
     /// `true` if `text` holds a granted `FLOCK` `WRITE` lock on `file`. Waiter lines (`->`) never count.
     public static func hasExclusiveFlock(in text: String, on file: LockFileIdentity) -> Bool {
+        exclusiveFlockHolder(in: text, on: file) != nil
+    }
+
+    /// The process id of the granted `FLOCK` `WRITE` lock on `file` (field 5 of the line), or nil. Waiter lines never
+    /// count.
+    public static func exclusiveFlockHolder(in text: String, on file: LockFileIdentity) -> Int32? {
         for line in text.split(separator: "\n") {
             let fields = line.split(whereSeparator: { $0 == " " || $0 == "\t" })
             guard fields.count >= 6, fields[1] == "FLOCK", fields[3] == "WRITE" else { continue }
@@ -33,11 +39,12 @@ public enum ProcLocks {
             guard parts.count == 3,
                   let major = UInt32(parts[0], radix: 16),
                   let minor = UInt32(parts[1], radix: 16),
-                  let inode = UInt64(parts[2], radix: 10) else { continue }
+                  let inode = UInt64(parts[2], radix: 10),
+                  let pid = Int32(fields[4]) else { continue }
             if LockFileIdentity(major: major, minor: minor, inode: inode) == file {
-                return true
+                return pid
             }
         }
-        return false
+        return nil
     }
 }

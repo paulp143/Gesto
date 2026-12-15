@@ -100,11 +100,35 @@ static const char *status_text(void) {
     return attention != NULL ? "NeedsAttention" : "Active";
 }
 
+/* Texts of the tray icon and its menu (issue #265). The shim holds no UI text of its own: Swift passes them once at
+   start (gesto_tray_set_texts). They live as long as the process, so they are never freed. */
+static char *text_settings, *text_pause, *text_resume, *text_quit, *text_tooltip_active, *text_tooltip_paused;
+
+static const char *or_empty(const char *text) {
+    return text != NULL ? text : "";
+}
+
+void gesto_tray_set_texts(const char *settings, const char *pause, const char *resume, const char *quit,
+                          const char *tooltip_active, const char *tooltip_paused) {
+    g_free(text_settings);
+    text_settings = g_strdup(settings);
+    g_free(text_pause);
+    text_pause = g_strdup(pause);
+    g_free(text_resume);
+    text_resume = g_strdup(resume);
+    g_free(text_quit);
+    text_quit = g_strdup(quit);
+    g_free(text_tooltip_active);
+    text_tooltip_active = g_strdup(tooltip_active);
+    g_free(text_tooltip_paused);
+    text_tooltip_paused = g_strdup(tooltip_paused);
+}
+
 static const char *tooltip_text(void) {
     if (attention != NULL) {
         return attention;
     }
-    return is_paused ? "Gesten pausiert" : "Gesten aktiv";
+    return is_paused ? or_empty(text_tooltip_paused) : or_empty(text_tooltip_active);
 }
 
 static GVariant *empty_pixmaps(void) {
@@ -165,17 +189,17 @@ static GVariant *item_properties(int id) {
         g_variant_builder_add(&properties, "{sv}", "children-display", g_variant_new_string("submenu"));
         break;
     case MENU_SETTINGS:
-        g_variant_builder_add(&properties, "{sv}", "label", g_variant_new_string("Einstellungen\xE2\x80\xA6"));
+        g_variant_builder_add(&properties, "{sv}", "label", g_variant_new_string(or_empty(text_settings)));
         break;
     case MENU_PAUSE:
         g_variant_builder_add(&properties, "{sv}", "label",
-                              g_variant_new_string(is_paused ? "Gesten fortsetzen" : "Gesten pausieren"));
+                              g_variant_new_string(is_paused ? or_empty(text_resume) : or_empty(text_pause)));
         break;
     case MENU_SEPARATOR:
         g_variant_builder_add(&properties, "{sv}", "type", g_variant_new_string("separator"));
         break;
     case MENU_QUIT:
-        g_variant_builder_add(&properties, "{sv}", "label", g_variant_new_string("Gesto beenden"));
+        g_variant_builder_add(&properties, "{sv}", "label", g_variant_new_string(or_empty(text_quit)));
         break;
     case MENU_UPDATE:
         g_variant_builder_add(&properties, "{sv}", "label", g_variant_new_string(update_label != NULL ? update_label : ""));

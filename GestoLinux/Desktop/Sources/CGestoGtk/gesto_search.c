@@ -461,13 +461,14 @@ int gesto_open_web_uri(const char *uri, gesto_cb failed, void *ctx, gesto_releas
     return 1;
 }
 
-int gesto_open_files_window(void) {
+/* display_name is the application name of the startup notification ("Files" or "Dateien"); it is not shown. */
+int gesto_open_files_window(const char *display_name) {
     GdkAppLaunchContext *context = launch_context_new();
     if (context == NULL) {
         return 0;
     }
     GError *error = NULL;
-    GAppInfo *info = g_app_info_create_from_commandline("nautilus --new-window", "Dateien",
+    GAppInfo *info = g_app_info_create_from_commandline("nautilus --new-window", display_name != NULL ? display_name : "Files",
                                                         G_APP_INFO_CREATE_SUPPORTS_STARTUP_NOTIFICATION, &error);
     gboolean started = FALSE;
     if (info != NULL) {

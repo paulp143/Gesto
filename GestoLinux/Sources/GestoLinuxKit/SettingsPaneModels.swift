@@ -18,8 +18,18 @@ public struct GestureRow: Equatable, Sendable {
 /// The rows of the "Gesten" tab.
 public enum GesturesPaneModel {
     /// Placeholder of the search field and the text for an empty result (issue #177). Equal to macOS.
-    public static let searchPlaceholder = "Gesten suchen (z. B. ↓→, rechts, Zurück)"
-    public static let noResultsText = "Keine passenden Gesten"
+    public static var searchPlaceholder: String {
+        Localization.text(
+            de: "Gesten suchen (z. B. ↓→, rechts, Zurück)",
+            en: "Search gestures (e.g. ↓→, right, Back)"
+        )
+    }
+    public static var noResultsText: String {
+        Localization.text(
+            de: "Keine passenden Gesten",
+            en: "No matching gestures"
+        )
+    }
 
     /// `rows(_:defaults:)` without the rows `query` rules out, in the same order (issue #177). An empty query
     /// keeps every row.

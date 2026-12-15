@@ -41,18 +41,26 @@ public enum LinuxAccessState: Equatable, Sendable, Hashable {
         let command = LinuxAccessSetup.terminalCommand(executablePath: executablePath)
         switch self {
         case .granted:
-            return "Zugriff eingerichtet."
+            return Localization.text(de: "Zugriff eingerichtet.", en: "Access set up.")
         case .setupNeeded:
-            return """
-                Gesto braucht einmalig Zugriff auf Mäuse und /dev/uinput. Klicke auf „Einrichten…“ oder führe im \
-                Terminal \(command) aus. Tastaturen bleiben unzugänglich; über /dev/uinput \
-                sendet Gesto Tastenkürzel. Hinweis: Dieser Zugriff gilt für die ganze Sitzung, jedes Programm \
-                unter deinem Benutzerkonto kann darüber Tasten senden, nicht nur Gesto.
-                """
+            return Localization.text(
+                de: """
+                    Gesto braucht einmalig Zugriff auf Mäuse und /dev/uinput. Klicke auf „Einrichten…“ oder führe im \
+                    Terminal \(command) aus. Tastaturen bleiben unzugänglich; über /dev/uinput \
+                    sendet Gesto Tastenkürzel. Hinweis: Dieser Zugriff gilt für die ganze Sitzung, jedes Programm \
+                    unter deinem Benutzerkonto kann darüber Tasten senden, nicht nur Gesto.
+                    """,
+                en: """
+                    Gesto needs one-time access to mice and /dev/uinput. Click “Set Up…” or run \
+                    \(command) in a terminal. Keyboards stay inaccessible; Gesto sends keyboard \
+                    shortcuts through /dev/uinput. Note: this access applies to the whole session, and any program \
+                    under your user account can send keys through it, not only Gesto.
+                    """
+            )
         case .uinputMissing:
-            return "Das Kernelmodul uinput fehlt. Die Einrichtung lädt es: \(command)"
+            return Localization.text(de: "Das Kernelmodul uinput fehlt. Die Einrichtung lädt es: \(command)", en: "The kernel module uinput is missing. The setup loads it: \(command)")
         case .reloginNeeded:
-            return "Die Regel ist installiert. Melde dich einmal ab und wieder an."
+            return Localization.text(de: "Die Regel ist installiert. Melde dich einmal ab und wieder an.", en: "The rule is installed. Log out and back in once.")
         }
     }
 }

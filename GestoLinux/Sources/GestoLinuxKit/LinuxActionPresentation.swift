@@ -32,7 +32,7 @@ public enum LinuxActionPresentation {
 
     /// "Gesten" / "Gestures" for no app or an app without a profile, else "Gesten · <identifier>" / "Gestures · <identifier>".
     public static func helpBarTitle(appIdentifier: String?, hasProfile: Bool) -> String {
-        guard let appIdentifier, hasProfile else { return Localization.text(de: "Gesten", en: "Gestures") }
+        guard let appIdentifier, hasProfile else { return Localization.text(de: Localization.text(de: "Gesten", en: "Gestures"), en: "Gestures") }
         return Localization.text(de: "Gesten · \(appIdentifier)", en: "Gestures · \(appIdentifier)")
     }
 }

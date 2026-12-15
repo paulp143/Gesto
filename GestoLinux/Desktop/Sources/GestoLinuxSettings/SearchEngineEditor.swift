@@ -46,8 +46,8 @@ final class SearchEngineEditor {
         gesto_box_append(content, message)
 
         let actions = gesto_box_new(0, 6)!
-        let cancel = gesto_button_new("Abbrechen")!
-        let save = gesto_button_new("Sichern")!
+        let cancel = gesto_button_new(Localization.text(de: "Abbrechen", en: "Cancel"))!
+        let save = gesto_button_new(Localization.text(de: "Sichern", en: "Save"))!
         onClicked(cancel) { [self] in gesto_window_close(window) }
         onClicked(save) { [self] in
             if let text = self.apply(Self.text(nameEntry), Self.text(urlEntry)) {

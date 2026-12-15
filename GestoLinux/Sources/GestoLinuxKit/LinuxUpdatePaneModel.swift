@@ -1,4 +1,5 @@
 import GestoAgentProtocol
+import GestoCore
 
 /// What the settings window knows about the update hub of the agent (issue #208).
 public enum LinuxUpdateConnection: Equatable, Sendable {
@@ -51,22 +52,42 @@ public struct LinuxUpdatePanePresentation: Equatable, Sendable {
     }
 }
 
-/// The German texts and the decisions of the "Updates" section of `gesto-settings` (issue #208). The wording
+/// The texts (German and English) and the decisions of the "Updates" section of `gesto-settings` (issue #208). The wording
 /// of the check and install messages is the same as in the macOS app.
 public enum LinuxUpdatePaneModel {
     public static let sectionTitle = "Updates"
-    public static let toggleTitle = "Nach Updates suchen"
-    public static let toggleHint = "Beim Start und auf Knopfdruck fragt Gesto per HTTPS bei GitHub nach der neuesten Version. GitHub sieht dabei deine IP-Adresse. Sonst wird nichts gesendet. Es wird nichts automatisch geladen."
-    public static let checkNowTitle = "Jetzt prüfen"
-    public static let installTitle = "Jetzt installieren"
-    public static let cancelTitle = "Abbrechen"
-    public static let openPageTitle = "Release-Seite öffnen"
-    public static let confirmButton = "Installieren und neu starten"
-    public static let confirmMessage = "Gesto wird beendet und neu gestartet."
-    public static let unavailableText = "Update-Prüfung nicht erreichbar. Läuft Gesto?"
+    public static var toggleTitle: String { Localization.text(de: "Nach Updates suchen", en: "Check for Updates") }
+    public static var toggleHint: String {
+        Localization.text(
+            de: "Beim Start und auf Knopfdruck fragt Gesto per HTTPS bei GitHub nach der neuesten Version. GitHub sieht dabei deine IP-Adresse. Sonst wird nichts gesendet. Es wird nichts automatisch geladen.",
+            en: "On launch and when you press the button, Gesto asks GitHub over HTTPS for the latest version. GitHub sees your IP address. Nothing else is sent. Nothing is downloaded automatically."
+        )
+    }
+    public static var checkNowTitle: String { Localization.text(de: "Jetzt prüfen", en: "Check Now") }
+    public static var installTitle: String { Localization.text(de: "Jetzt installieren", en: "Install Now") }
+    public static var cancelTitle: String { Localization.text(de: "Abbrechen", en: "Cancel") }
+    public static var openPageTitle: String { Localization.text(de: "Release-Seite öffnen", en: "Open Release Page") }
+    public static var confirmButton: String {
+        Localization.text(
+            de: "Installieren und neu starten",
+            en: "Install and Restart"
+        )
+    }
+    public static var confirmMessage: String {
+        Localization.text(
+            de: "Gesto wird beendet und neu gestartet.",
+            en: "Gesto will quit and restart."
+        )
+    }
+    public static var unavailableText: String {
+        Localization.text(
+            de: "Update-Prüfung nicht erreichbar. Läuft Gesto?",
+            en: "Update check not reachable. Is Gesto running?"
+        )
+    }
 
     public static func confirmTitle(version: String) -> String {
-        "Gesto \(version) installieren?"
+        Localization.text(de: "Gesto \(version) installieren?", en: "Install Gesto \(version)?")
     }
 
     /// The command that installs the downloaded package of `version`.
@@ -81,17 +102,19 @@ public enum LinuxUpdatePaneModel {
             return nil
         case .systemManaged:
             return isDebianPackage
-                ? "Gesto ist als Paket installiert. Neue Version von der Release-Seite laden und installieren mit:"
-                : "Gesto liegt außerhalb deines Benutzerordners und kann sich nicht selbst aktualisieren."
+                ? Localization.text(de: "Gesto ist als Paket installiert. Neue Version von der Release-Seite laden und installieren mit:", en: "Gesto is installed as a package. Download the new version from the release page and install it with:")
+                : Localization.text(de: "Gesto liegt außerhalb deines Benutzerordners und kann sich nicht selbst aktualisieren.", en: "Gesto is outside your home folder and cannot update itself.")
         case .notReleaseSigned:
-            return "Diese Gesto-Version ist nicht signiert und kann sich nicht selbst aktualisieren."
+            return Localization.text(de: "Diese Gesto-Version ist nicht signiert und kann sich nicht selbst aktualisieren.", en: "This version of Gesto is not signed and cannot update itself.")
         case .readOnlyVolume:
-            return "Gesto liegt auf einem schreibgeschützten Datenträger und kann sich nicht selbst aktualisieren."
+            return Localization.text(de: "Gesto liegt auf einem schreibgeschützten Datenträger und kann sich nicht selbst aktualisieren.", en: "Gesto is on a read-only volume and cannot update itself.")
         case .folderNotWritable:
-            return "Der Ordner von Gesto ist nicht beschreibbar. Gesto kann sich nicht selbst aktualisieren."
+            return Localization.text(de: "Der Ordner von Gesto ist nicht beschreibbar. Gesto kann sich nicht selbst aktualisieren.", en: "The Gesto folder is not writable. Gesto cannot update itself.")
         case .notDedicatedFolder:
-            return "Der Ordner von Gesto heißt nicht „gesto“ oder enthält andere Dateien als bin/ und share/. "
-                + "Gesto kann sich nicht selbst aktualisieren."
+            return Localization.text(
+                de: "Der Ordner von Gesto heißt nicht „gesto“ oder enthält andere Dateien als bin/ und share/. Gesto kann sich nicht selbst aktualisieren.",
+                en: "The Gesto folder is not named “gesto” or contains files other than bin/ and share/. Gesto cannot update itself."
+            )
         }
     }
 
@@ -156,20 +179,20 @@ public enum LinuxUpdatePaneModel {
         case .idle:
             return nil
         case .checking:
-            return "Suche nach Updates …"
+            return Localization.text(de: "Suche nach Updates …", en: "Checking for updates …")
         case .available(let version, _):
-            return "Gesto \(version) ist verfügbar."
+            return Localization.text(de: "Gesto \(version) ist verfügbar.", en: "Gesto \(version) is available.")
         case .upToDate(let version):
-            return "Gesto ist aktuell (\(version))."
+            return Localization.text(de: "Gesto ist aktuell (\(version)).", en: "Gesto is up to date (\(version)).")
         case .noPublishedRelease:
-            return "Noch keine veröffentlichte Version gefunden."
+            return Localization.text(de: "Noch keine veröffentlichte Version gefunden.", en: "No published version found yet.")
         case .failed(let failure):
             switch failure {
-            case .network: return "Keine Verbindung zu GitHub. Später erneut versuchen."
-            case .rateLimited: return "GitHub begrenzt gerade die Anfragen. Später erneut versuchen."
-            case .unexpectedResponse: return "Die Antwort von GitHub war unerwartet."
-            case .unknownCurrentVersion: return "Die eigene Version ist unbekannt."
-            case .helperUnavailable: return "Die Update-Prüfung konnte nicht gestartet werden."
+            case .network: return Localization.text(de: "Keine Verbindung zu GitHub. Später erneut versuchen.", en: "No connection to GitHub. Try again later.")
+            case .rateLimited: return Localization.text(de: "GitHub begrenzt gerade die Anfragen. Später erneut versuchen.", en: "GitHub is currently limiting requests. Try again later.")
+            case .unexpectedResponse: return Localization.text(de: "Die Antwort von GitHub war unerwartet.", en: "The response from GitHub was unexpected.")
+            case .unknownCurrentVersion: return Localization.text(de: "Die eigene Version ist unbekannt.", en: "The version of this app is unknown.")
+            case .helperUnavailable: return Localization.text(de: "Die Update-Prüfung konnte nicht gestartet werden.", en: "The update check could not be started.")
             }
         }
     }
@@ -179,23 +202,23 @@ public enum LinuxUpdatePaneModel {
         case .idle:
             return nil
         case .downloading(let received, let total):
-            return "Lädt das Update … \(percent(received: received, total: total)) %"
+            return Localization.text(de: "Lädt das Update … \(percent(received: received, total: total)) %", en: "Downloading the update … \(percent(received: received, total: total)) %")
         case .verifying:
-            return "Prüft das Update …"
+            return Localization.text(de: "Prüft das Update …", en: "Verifying the update …")
         case .awaitingConfirmation:
-            return "Update geprüft, wartet auf Bestätigung."
+            return Localization.text(de: "Update geprüft, wartet auf Bestätigung.", en: "Update verified, waiting for confirmation.")
         case .installing:
-            return "Installiert das Update …"
+            return Localization.text(de: "Installiert das Update …", en: "Installing the update …")
         case .failed(let failure):
             switch failure {
-            case .network: return "Das Update konnte nicht geladen werden. Später erneut versuchen."
-            case .unexpectedResponse: return "GitHub hat das Update nicht wie erwartet geliefert."
-            case .tooLarge: return "Das Update ist größer als angekündigt und wurde verworfen."
-            case .invalidArchive: return "Das Update-Paket ist beschädigt und wurde verworfen."
-            case .signatureInvalid: return "Die Signatur des Updates passt nicht zu Gesto. Es wurde nicht installiert."
-            case .versionMismatch: return "Die Version im Update passt nicht. Es wurde nicht installiert."
-            case .installFailed: return "Gesto konnte nicht ersetzt werden. Die bisherige Version bleibt."
-            case .storageFailed: return "Das Update konnte nicht gespeichert werden. Ist genug Speicherplatz frei?"
+            case .network: return Localization.text(de: "Das Update konnte nicht geladen werden. Später erneut versuchen.", en: "The update could not be downloaded. Try again later.")
+            case .unexpectedResponse: return Localization.text(de: "GitHub hat das Update nicht wie erwartet geliefert.", en: "GitHub did not deliver the update as expected.")
+            case .tooLarge: return Localization.text(de: "Das Update ist größer als angekündigt und wurde verworfen.", en: "The update is larger than announced and was discarded.")
+            case .invalidArchive: return Localization.text(de: "Das Update-Paket ist beschädigt und wurde verworfen.", en: "The update package is damaged and was discarded.")
+            case .signatureInvalid: return Localization.text(de: "Die Signatur des Updates passt nicht zu Gesto. Es wurde nicht installiert.", en: "The signature of the update does not match Gesto. It was not installed.")
+            case .versionMismatch: return Localization.text(de: "Die Version im Update passt nicht. Es wurde nicht installiert.", en: "The version in the update does not match. It was not installed.")
+            case .installFailed: return Localization.text(de: "Gesto konnte nicht ersetzt werden. Die bisherige Version bleibt.", en: "Gesto could not be replaced. The current version stays.")
+            case .storageFailed: return Localization.text(de: "Das Update konnte nicht gespeichert werden. Ist genug Speicherplatz frei?", en: "The update could not be saved. Is there enough free space?")
             }
         }
     }

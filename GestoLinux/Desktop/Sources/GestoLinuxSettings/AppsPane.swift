@@ -30,14 +30,14 @@ final class AppsPane {
         root = gesto_box_new(1, 8)
         gesto_widget_set_margins(root, 16)
         gesto_box_append(root, heading("Apps"))
-        gesto_box_append(root, hint("Diese Apps haben eigene Gesten. Die Kennung ist der Fensterklassenname der App."))
+        gesto_box_append(root, hint(Localization.text(de: "Diese Apps haben eigene Gesten. Die Kennung ist der Fensterklassenname der App.", en: "These apps have their own gestures. The identifier is the window class name of the app.")))
         list = gesto_box_new(1, 10)
         gesto_box_append(root, gesto_scrolled_new(list))
         let folder = userProfilesDirectory ?? "~/.config/gesto/profiles"
-        gesto_box_append(root, hint(
-            "Eigene Profile: JSON-Dateien in \(folder). Die Kennung einer App zeigt `gesto --print-active-app`. "
-                + "Dateien werden beim Start von Gesto gelesen."
-        ))
+        gesto_box_append(root, hint(Localization.text(
+            de: "Eigene Profile: JSON-Dateien in \(folder). Die Kennung einer App zeigt `gesto --print-active-app`. Dateien werden beim Start von Gesto gelesen.",
+            en: "Custom profiles: JSON files in \(folder). `gesto --print-active-app` shows the identifier of an app. Files are read when Gesto starts."
+        )))
 
         rebuild()
         controller.onChange { [unowned self] settings in self.settingsChanged(settings) }
@@ -80,7 +80,7 @@ final class AppsPane {
         gesto_box_remove_all(list)
         switches = [:]
         if rows.isEmpty {
-            gesto_box_append(list, hint("Es wurden keine Profile gefunden."))
+            gesto_box_append(list, hint(Localization.text(de: "Es wurden keine Profile gefunden.", en: "No profiles were found.")))
         }
         for row in rows {
             gesto_box_append(list, makeRow(row))

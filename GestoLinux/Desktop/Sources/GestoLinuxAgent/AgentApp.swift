@@ -4,11 +4,13 @@ import Foundation
 import Glibc
 import GestoAgentProtocol
 import GestoLinuxKit
+import GestoLinuxSystem
 
 /// Entry point of `gesto-agent`. Called from the top-level code, which is isolated to the main actor in
 /// Swift 6; everything below is plain synchronous code on the GTK main thread.
 enum AgentMain {
     static func run(arguments: [String]) -> Never {
+        LinuxLanguage.configure(environment: ProcessInfo.processInfo.environment)
         let app = AgentApp()
         app.start()
         gesto_main_loop_run()
@@ -118,6 +120,10 @@ final class AgentApp {
             guard let context else { return }
             Unmanaged<AgentApp>.fromOpaque(context).takeUnretainedValue().send(.quit)
         }
+        gesto_tray_set_texts(
+            TrayTexts.settings, TrayTexts.pauseGestures, TrayTexts.resumeGestures, TrayTexts.quit,
+            TrayTexts.tooltipActive, TrayTexts.tooltipPaused
+        )
         if gesto_tray_start(&callbacks) == 0 {
             // The icon still appears once a host starts; until then the notifications are all there is.
             Self.say("gesto-agent: no tray host yet; on GNOME enable the AppIndicator extension")

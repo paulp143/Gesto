@@ -24,14 +24,14 @@ final class GestureEditor {
     private init(parent: Widget, actionTitle: String, apply: @escaping (Gesture) -> Bool) {
         // Every stored property first: the click handlers below capture `self`.
         self.apply = apply
-        window = gesto_dialog_window_new(parent, "Geste ändern", 380, 280)
+        window = gesto_dialog_window_new(parent, Localization.text(de: "Geste ändern", en: "Change Gesture"), 380, 280)
         preview = gesto_label_new("–")
         message = hint("")
-        applyButton = gesto_button_new("Übernehmen")
+        applyButton = gesto_button_new(Localization.text(de: "Übernehmen", en: "Apply"))
 
         let content = gesto_box_new(1, 12)!
         gesto_widget_set_margins(content, 16)
-        gesto_box_append(content, heading("Neue Geste für „\(actionTitle)“"))
+        gesto_box_append(content, heading(Localization.text(de: "Neue Geste für „\(actionTitle)“", en: "New gesture for “\(actionTitle)”")))
         gesto_widget_add_class(preview, "title-1")
         gesto_box_append(content, preview)
 
@@ -44,7 +44,7 @@ final class GestureEditor {
             }
             gesto_box_append(directions, button)
         }
-        let back = gesto_button_new("Letzte entfernen")!
+        let back = gesto_button_new(Localization.text(de: "Letzte entfernen", en: "Remove Last"))!
         onClicked(back) { [self] in
             gesture = GestureEntry.removingLast(from: gesture)
             refresh()
@@ -56,13 +56,13 @@ final class GestureEditor {
         gesto_box_append(content, message)
 
         let actions = gesto_box_new(0, 6)!
-        let cancel = gesto_button_new("Abbrechen")!
+        let cancel = gesto_button_new(Localization.text(de: "Abbrechen", en: "Cancel"))!
         onClicked(cancel) { [self] in gesto_window_close(window) }
         onClicked(applyButton) { [self] in
             if self.apply(gesture) {
                 gesto_window_close(window)
             } else {
-                gesto_label_set_text(message, "Diese Geste ist schon belegt oder ungültig.")
+                gesto_label_set_text(message, Localization.text(de: "Diese Geste ist schon belegt oder ungültig.", en: "This gesture is already taken or invalid."))
                 gesto_widget_set_visible(message, 1)
             }
         }

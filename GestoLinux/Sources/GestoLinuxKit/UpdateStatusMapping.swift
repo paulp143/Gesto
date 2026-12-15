@@ -25,10 +25,10 @@ public enum UpdateStatusMapping {
     /// The text of the tray entry that points at an update; `nil` when there is nothing to point at.
     public static func trayLabel(for status: UpdateStatusMessage) -> String? {
         if case .awaitingConfirmation(let version) = status.install {
-            return "Update bereit: Gesto \(version) …"
+            return Localization.text(de: "Update bereit: Gesto \(version) …", en: "Update ready: Gesto \(version) …")
         }
         if case .available(let version, _) = status.check {
-            return "Update verfügbar: Gesto \(version) …"
+            return Localization.text(de: "Update verfügbar: Gesto \(version) …", en: "Update available: Gesto \(version) …")
         }
         return nil
     }

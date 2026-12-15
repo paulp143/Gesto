@@ -36,11 +36,21 @@ final class GeneralPane {
     private let startButton: Widget
     private let daemonHint: Widget
     private var isStartingDaemon = false
+    /// The language section (issue #262): the choice, the restart hint, the button and the failure text.
+    private var languageModel: LanguagePaneModel
+    private let languageDropdown: Widget
+    private let languageHint: Widget
+    private let languageRestartButton: Widget
+    private let languageFailedLabel: Widget
     /// Set while the widgets are updated from the settings, so their signals do not write the values back.
     private var isApplying = false
 
-    init(controller: SettingsController, environment: [String: String], executablePath: String) {
+    init(
+        controller: SettingsController, environment: [String: String], executablePath: String,
+        launchLanguage: LanguagePreference
+    ) {
         self.controller = controller
+        languageModel = LanguagePaneModel(launchPreference: launchLanguage, preference: controller.settings.languagePreference)
         self.executablePath = executablePath
         let daemon = LinuxPaths.sibling("gesto", ofExecutable: executablePath)
         daemonExecutable = daemon
@@ -52,20 +62,31 @@ final class GeneralPane {
         root = gesto_box_new(1, 12)
         gesto_widget_set_margins(root, 16)
 
-        gesto_box_append(root, heading("Gesten"))
+        gesto_box_append(root, heading(LanguageSettingsTexts.sectionTitle))
+        languageDropdown = Self.makeLanguageDropdown(languageModel.optionTitles)
+        gesto_box_append(root, languageDropdown)
+        languageHint = hint(LanguageSettingsTexts.restartHint)
+        gesto_box_append(root, languageHint)
+        languageRestartButton = gesto_button_new(LanguageSettingsTexts.restartButton)
+        gesto_box_append(root, languageRestartButton)
+        languageFailedLabel = hint(LanguageSettingsTexts.restartFailed)
+        gesto_box_append(root, languageFailedLabel)
+        gesto_widget_set_visible(languageFailedLabel, 0)
+
+        gesto_box_append(root, heading(Localization.text(de: "Gesten", en: "Gestures")))
         gesturesSwitch = gesto_switch_new()
-        gesto_box_append(root, settingsRow("Gesten aktiv", control: gesturesSwitch))
+        gesto_box_append(root, settingsRow(Localization.text(de: "Gesten aktiv", en: "Gestures active"), control: gesturesSwitch))
         triggerSection = TriggerSection(controller: controller, surface: root, environment: environment)
         gesto_box_append(root, triggerSection.root)
 
-        gesto_box_append(root, heading("Hilfeleiste"))
+        gesto_box_append(root, heading(Localization.text(de: "Hilfeleiste", en: "Help Bar")))
         helpBarSwitch = gesto_switch_new()
-        gesto_box_append(root, settingsRow("Beim App-Wechsel anzeigen", control: helpBarSwitch))
+        gesto_box_append(root, settingsRow(Localization.text(de: "Beim App-Wechsel anzeigen", en: "Show when switching apps"), control: helpBarSwitch))
         helpBarDuration = gesto_spin_new(
             Int32(GestoSettings.helpBarDurationRange.lowerBound),
             Int32(GestoSettings.helpBarDurationRange.upperBound)
         )
-        gesto_box_append(root, settingsRow("Dauer in Sekunden", control: helpBarDuration))
+        gesto_box_append(root, settingsRow(Localization.text(de: "Dauer in Sekunden", en: "Duration in seconds"), control: helpBarDuration))
 
         gesto_box_append(root, heading("Start"))
         daemonStatusLabel = gesto_label_new("")
@@ -78,16 +99,16 @@ final class GeneralPane {
         gesto_widget_set_visible(daemonHint, 0)
         gesto_box_append(root, daemonHint)
         autostartSwitch = gesto_switch_new()
-        gesto_box_append(root, settingsRow("Beim Anmelden starten", control: autostartSwitch))
+        gesto_box_append(root, settingsRow(Localization.text(de: "Beim Anmelden starten", en: "Start at login"), control: autostartSwitch))
 
         updateSection = UpdateSection(controller: controller, socketPath: LinuxPaths.updateSocket(environment: environment))
         gesto_box_append(root, updateSection.root)
 
-        gesto_box_append(root, heading("Zugriff"))
+        gesto_box_append(root, heading(Localization.text(de: "Zugriff", en: "Access")))
         accessLabel = gesto_label_new("")
         gesto_label_set_wrap(accessLabel, 1)
         gesto_box_append(root, accessLabel)
-        setupButton = gesto_button_new("Einrichten…")
+        setupButton = gesto_button_new(Localization.text(de: "Einrichten…", en: "Set Up…"))
         gesto_box_append(root, setupButton)
         setupHint = hint("")
         gesto_widget_set_visible(setupHint, 0)
@@ -95,19 +116,23 @@ final class GeneralPane {
         terminalCommand = gesto_label_new(LinuxAccessSetup.terminalCommand(executablePath: executablePath))
         gesto_label_set_selectable(terminalCommand, 1)
         gesto_label_set_wrap(terminalCommand, 1)
-        terminalHint = hint("Oder im Terminal:")
+        terminalHint = hint(Localization.text(de: "Oder im Terminal:", en: "Or in a terminal:"))
         gesto_box_append(root, terminalHint)
         gesto_box_append(root, terminalCommand)
 
         if LinuxSession(environment: environment) == .wayland {
-            gesto_box_append(root, heading("Sitzung"))
+            gesto_box_append(root, heading(Localization.text(de: "Sitzung", en: "Session")))
             gesto_box_append(root, hint(
-                "Wayland: Gesten wirken in allen Apps gleich. App-Profile, HUD und Hilfeleiste gibt es nur unter X11."
+                Localization.text(
+                    de: "Wayland: Gesten wirken in allen Apps gleich. App-Profile, HUD und Hilfeleiste gibt es nur unter X11.",
+                    en: "Wayland: gestures work the same in all apps. App profiles, HUD and help bar exist only under X11."
+                )
             ))
         }
 
         connectSignals()
         apply(controller.settings)
+        showLanguageState()
         controller.onChange { [unowned self] settings in self.apply(settings) }
         refreshAccess()
         refreshDaemonStatus()
@@ -142,12 +167,56 @@ final class GeneralPane {
             guard !isApplying, let autostart else { return }
             if !autostart.setEnabled(isOn) {
                 // Not written (a foreign file is in the way, or the folder is read-only): show the truth.
-                showSetupHint("Der Autostart konnte nicht geändert werden.")
+                showSetupHint(Localization.text(de: "Der Autostart konnte nicht geändert werden.", en: "Autostart could not be changed."))
                 setSwitch(autostartSwitch, autostart.isEnabled)
             }
         }
         onClicked(setupButton) { [unowned self] in runSetup() }
         onClicked(startButton) { [unowned self] in startDaemon() }
+        onDropdownSelected(languageDropdown) { [unowned self] index in
+            guard !isApplying, let preference = LanguagePaneModel.preference(at: index) else { return }
+            controller.change { $0.languagePreference = preference }
+            languageModel.preference = preference
+            showLanguageState()
+        }
+        onClicked(languageRestartButton) { [unowned self] in restartForLanguage() }
+    }
+
+    // MARK: Language (issue #262)
+
+    /// The drop-down texts are copied by GTK, so the copies are freed here.
+    private static func makeLanguageDropdown(_ titles: [String]) -> Widget {
+        let copies: [UnsafeMutablePointer<CChar>?] = titles.map { strdup($0) }
+        defer { copies.forEach { free($0) } }
+        let pointers: [UnsafePointer<CChar>?] = copies.map { $0.map { UnsafePointer($0) } }
+        return gesto_dropdown_new(pointers, Int32(pointers.count))!
+    }
+
+    /// Selects the stored choice and shows the restart hint and button only when the choice differs from this run.
+    private func showLanguageState() {
+        isApplying = true
+        gesto_dropdown_set_selected(languageDropdown, Int32(languageModel.selectedIndex))
+        isApplying = false
+        gesto_widget_set_visible(languageHint, languageModel.needsRestart ? 1 : 0)
+        gesto_widget_set_visible(languageRestartButton, languageModel.needsRestart ? 1 : 0)
+        if !languageModel.needsRestart { gesto_widget_set_visible(languageFailedLabel, 0) }
+    }
+
+    /// Ends the running daemon and starts it again, then restarts this window. Without a lock file path there is
+    /// nothing to look for, so only the window restarts. The daemon is signalled only after /proc/<pid>/exe
+    /// proved that the pid from /proc/locks is this install's `gesto`.
+    private func restartForLanguage() {
+        gesto_widget_set_visible(languageFailedLabel, 0)
+        if let daemonLockFile {
+            let outcome = LanguageRestart.restartDaemon(lockFile: daemonLockFile, daemonExecutable: daemonExecutable)
+            if outcome == .failed {
+                gesto_widget_set_visible(languageFailedLabel, 1)
+                return
+            }
+        }
+        // Only returns when the window could not be started again.
+        LanguageRestart.reexecSettings(executablePath: executablePath)
+        gesto_widget_set_visible(languageFailedLabel, 1)
     }
 
     // MARK: Daemon status (issue #252)
@@ -237,12 +306,12 @@ final class GeneralPane {
     /// Runs the setup script as root through pkexec, which asks for the password itself.
     private func runSetup() {
         guard let script = LinuxAccessSetup.scriptPath(executablePath: executablePath) else {
-            showSetupHint("Der Programmpfad konnte nicht bestimmt werden. Nutze den Befehl unten im Terminal.")
+            showSetupHint(Localization.text(de: "Der Programmpfad konnte nicht bestimmt werden. Nutze den Befehl unten im Terminal.", en: "The program path could not be determined. Use the command below in a terminal."))
             return
         }
         // pkexec runs the script as root, so only a script that root alone can change qualifies.
         guard let trustedScript = Self.rootOwnedScript(script) else {
-            showSetupHint("Das Einrichtungsskript liegt in einem Ordner, den dein Konto ändern kann. Gesto startet es deshalb nicht mit Administratorrechten. Prüfe den Befehl unten und führe ihn im Terminal aus.")
+            showSetupHint(Localization.text(de: "Das Einrichtungsskript liegt in einem Ordner, den dein Konto ändern kann. Gesto startet es deshalb nicht mit Administratorrechten. Prüfe den Befehl unten und führe ihn im Terminal aus.", en: "The setup script is in a folder that your account can change, so Gesto does not start it with administrator rights. Check the command below and run it in a terminal."))
             return
         }
         gesto_widget_set_sensitive(setupButton, 0)
@@ -256,14 +325,14 @@ final class GeneralPane {
                 refreshAccess()
             case 126, 127:
                 // 126: the user cancelled the password dialog; 127: pkexec is not installed.
-                showSetupHint("Die Einrichtung wurde abgebrochen oder pkexec fehlt. Der Befehl unten geht im Terminal.")
+                showSetupHint(Localization.text(de: "Die Einrichtung wurde abgebrochen oder pkexec fehlt. Der Befehl unten geht im Terminal.", en: "The setup was cancelled or pkexec is missing. The command below works in a terminal."))
             default:
-                showSetupHint("Die Einrichtung ist fehlgeschlagen (Code \(code)). Der Befehl unten zeigt die Meldung im Terminal.")
+                showSetupHint(Localization.text(de: "Die Einrichtung ist fehlgeschlagen (Code \(code)). Der Befehl unten zeigt die Meldung im Terminal.", en: "The setup failed (code \(code)). The command below shows the message in a terminal."))
             }
         }
         if !started {
             gesto_widget_set_sensitive(setupButton, 1)
-            showSetupHint("pkexec konnte nicht gestartet werden. Nutze den Befehl unten im Terminal.")
+            showSetupHint(Localization.text(de: "pkexec konnte nicht gestartet werden. Nutze den Befehl unten im Terminal.", en: "pkexec could not be started. Use the command below in a terminal."))
         }
     }
 

@@ -72,4 +72,17 @@ struct ProcLocksTests {
         #expect(LockFileIdentity(device: 45, inode: 1) == LockFileIdentity(major: 0, minor: 45, inode: 1))
         #expect(LockFileIdentity(device: 0x10303, inode: 1) == LockFileIdentity(major: 259, minor: 3, inode: 1))
     }
+
+    @Test func readsTheHolderPid() {
+        let text = "1: FLOCK  ADVISORY  WRITE 4242 00:2d:1234 0 EOF"
+        #expect(ProcLocks.exclusiveFlockHolder(in: text, on: Self.file) == 4242)
+    }
+
+    @Test func holderIgnoresWaitersAndOtherFiles() {
+        #expect(ProcLocks.exclusiveFlockHolder(in: "1: -> FLOCK  ADVISORY  WRITE 4242 00:2d:1234 0 EOF", on: Self.file) == nil)
+        #expect(ProcLocks.exclusiveFlockHolder(in: "1: FLOCK  ADVISORY  WRITE 4242 00:2d:1235 0 EOF", on: Self.file) == nil)
+        #expect(ProcLocks.exclusiveFlockHolder(in: "1: FLOCK  ADVISORY  READ 4242 00:2d:1234 0 EOF", on: Self.file) == nil)
+        #expect(ProcLocks.exclusiveFlockHolder(in: "1: FLOCK  ADVISORY  WRITE abc 00:2d:1234 0 EOF", on: Self.file) == nil)
+        #expect(ProcLocks.exclusiveFlockHolder(in: "", on: Self.file) == nil)
+    }
 }

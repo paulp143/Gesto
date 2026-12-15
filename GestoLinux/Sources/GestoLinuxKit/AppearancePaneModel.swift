@@ -4,20 +4,38 @@ import GestoCore
 /// so the tab is tested without GTK. The texts equal the macOS pane's `OverlaySettingsText` literally.
 public enum AppearancePaneModel {
     public static let hudSectionTitle = "HUD"
-    public static let trailSectionTitle = "Linie"
-    public static let helpBarSectionTitle = "Hilfeleiste"
-    public static let recognitionSectionTitle = "Erkennung"
+    public static var trailSectionTitle: String { Localization.text(de: "Linie", en: "Line") }
+    public static var helpBarSectionTitle: String { Localization.text(de: "Hilfeleiste", en: "Help Bar") }
+    public static var recognitionSectionTitle: String { Localization.text(de: "Erkennung", en: "Recognition") }
     public static let positionTitle = "Position"
-    public static let previewHint = "Ziehe die Fläche an die gewünschte Stelle."
-    public static let customPositionTitle = "Eigene Position"
-    public static let accentToggleTitle = "Akzentfarbe verwenden"
-    public static let colorTitle = "Farbe"
-    public static let toleranceTitle = "Toleranz"
-    public static let toleranceSubtitle =
-        "Strecke, die die Maus zurücklegen muss, bevor eine neue Richtung zählt. Kürzere Bewegungen gelten als Klick."
+    public static var previewHint: String {
+        Localization.text(
+            de: "Ziehe die Fläche an die gewünschte Stelle.",
+            en: "Drag the area to the position you want."
+        )
+    }
+    public static var customPositionTitle: String { Localization.text(de: "Eigene Position", en: "Custom Position") }
+    public static var accentToggleTitle: String {
+        Localization.text(
+            de: "Akzentfarbe verwenden",
+            en: "Use accent color"
+        )
+    }
+    public static var colorTitle: String { Localization.text(de: "Farbe", en: "Color") }
+    public static var toleranceTitle: String { Localization.text(de: "Toleranz", en: "Tolerance") }
+    public static var toleranceSubtitle: String {
+            Localization.text(
+                de: "Strecke, die die Maus zurücklegen muss, bevor eine neue Richtung zählt. Kürzere Bewegungen gelten als Klick.",
+                en: "Distance the mouse has to travel before a new direction counts. Shorter movements count as a click."
+            )
+    }
     /// Shown above the greyed-out sections: no HUD, trail or help bar exists under Wayland.
-    public static let waylandHint =
-        "Unter Wayland erscheinen kein HUD, keine Linie und keine Hilfeleiste. Diese Einstellungen wirken nur unter X11."
+    public static var waylandHint: String {
+            Localization.text(
+                de: "Unter Wayland erscheinen kein HUD, keine Linie und keine Hilfeleiste. Diese Einstellungen wirken nur unter X11.",
+                en: "Under Wayland there is no HUD, no line and no help bar. These settings only take effect under X11."
+            )
+    }
 
     /// Size of the preview in pixels; shared with macOS through GestoCore.
     public static let previewWidth = Int(OverlayPreviewGeometry.width)
@@ -28,14 +46,14 @@ public enum AppearancePaneModel {
 
     private static func presetTitle(_ preset: OverlayPreset) -> String {
         switch preset {
-        case .bottomCenter: "Unten Mitte"
-        case .center: "Mitte"
-        case .topCenter: "Oben Mitte"
-        case .topLeft: "Oben links"
-        case .topRight: "Oben rechts"
-        case .bottomLeft: "Unten links"
-        case .bottomRight: "Unten rechts"
-        case .pointer: "Am Zeiger"
+        case .bottomCenter: Localization.text(de: "Unten Mitte", en: "Bottom Center")
+        case .center: Localization.text(de: "Mitte", en: "Center")
+        case .topCenter: Localization.text(de: "Oben Mitte", en: "Top Center")
+        case .topLeft: Localization.text(de: "Oben links", en: "Top Left")
+        case .topRight: Localization.text(de: "Oben rechts", en: "Top Right")
+        case .bottomLeft: Localization.text(de: "Unten links", en: "Bottom Left")
+        case .bottomRight: Localization.text(de: "Unten rechts", en: "Bottom Right")
+        case .pointer: Localization.text(de: "Am Zeiger", en: "At Pointer")
         }
     }
 
@@ -54,15 +72,15 @@ public enum AppearancePaneModel {
 
     public static func stepTitle(_ step: DirectionTolerance.Step) -> String {
         switch step {
-        case .low: "niedrig"
-        case .medium: "mittel"
-        case .high: "hoch"
+        case .low: Localization.text(de: "niedrig", en: "low")
+        case .medium: Localization.text(de: "mittel", en: "medium")
+        case .high: Localization.text(de: "hoch", en: "high")
         }
     }
 
     /// "Linienbreite: 4 px".
     public static func trailWidthText(_ width: Int) -> String {
-        "Linienbreite: \(width) px"
+        Localization.text(de: "Linienbreite: \(width) px", en: "Line width: \(width) px")
     }
 
     /// "20 px (mittel)" for a named step, "25 px" otherwise.

@@ -3,3 +3,6 @@
 # Format: <path relative to the repository root>|<text that the file must contain>, one entry per line.
 # Checked by test-language-entry-points.sh (issues #264, #265). Add every new process with texts here.
 GestoMac/Sources/GestoMac/GestoLaunch.swift|Localization.configure(MacLanguage.launchLanguage())
+GestoLinux/Sources/GestoLinuxDaemon/main.swift|LinuxLanguage.configure(environment:
+GestoLinux/Desktop/Sources/GestoLinuxAgent/AgentApp.swift|LinuxLanguage.configure(environment:
+GestoLinux/Desktop/Sources/GestoLinuxSettings/SettingsApp.swift|LinuxLanguage.configure(environment:

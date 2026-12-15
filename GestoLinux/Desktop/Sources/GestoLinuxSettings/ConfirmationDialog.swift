@@ -1,5 +1,6 @@
 #if os(Linux)
 import CGestoGtk
+import GestoCore
 import GestoLinuxKit
 
 /// The question before a downloaded update replaces Gesto (issue #208): the texts are those of the macOS app. The
