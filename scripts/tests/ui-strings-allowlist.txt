@@ -12,3 +12,11 @@ GestoMac/Sources/GestoMac/SiteDetectionDiagnostics.swift|keine Messung
 GestoMac/Sources/GestoMac/StrokeRecordingController.swift|"Speichern"
 GestoMac/Sources/GestoMac/StrokeRecordingController.swift|aufgezeichnete Mausbahnen
 GestoMac/Sources/GestoMac/StrokeRecordingController.swift|Mausbahnen konnten nicht gespeichert werden
+# Letters of the German keyboard layout that the Linux text typing maps to key codes (the character is the key, not UI text).
+GestoLinux/Sources/GestoLinuxKit/LinuxTextTyping.swift|case "ß"
+GestoLinux/Sources/GestoLinuxKit/LinuxTextTyping.swift|case "ü"
+GestoLinux/Sources/GestoLinuxKit/LinuxTextTyping.swift|case "Ü"
+GestoLinux/Sources/GestoLinuxKit/LinuxTextTyping.swift|case "ö"
+GestoLinux/Sources/GestoLinuxKit/LinuxTextTyping.swift|case "Ö"
+GestoLinux/Sources/GestoLinuxKit/LinuxTextTyping.swift|case "ä"
+GestoLinux/Sources/GestoLinuxKit/LinuxTextTyping.swift|case "Ä"

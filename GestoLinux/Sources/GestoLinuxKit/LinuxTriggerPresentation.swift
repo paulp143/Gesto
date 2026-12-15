@@ -3,9 +3,19 @@ import GestoCore
 /// German texts of the gesture triggers on Linux (issue #282). Modifiers are named Strg, Alt, Umschalt and Super,
 /// joined with "+" in that order, so a combination reads "Strg+Alt + Mittelklick ziehen".
 public enum LinuxTriggerPresentation {
-    public static let customChoiceTitle = "Eigener Auslöser …"
-    public static let recordingPrompt = "Drücke jetzt eine Maustaste, eine Taste oder halte Zusatztasten und lass sie los. Escape bricht ab."
-    public static let waylandHint = "Unter Wayland gelten nur Maustasten ohne Zusatztasten."
+    public static var customChoiceTitle: String { Localization.text(de: "Eigener Auslöser …", en: "Custom Trigger …") }
+    public static var recordingPrompt: String {
+        Localization.text(
+            de: "Drücke jetzt eine Maustaste, eine Taste oder halte Zusatztasten und lass sie los. Escape bricht ab.",
+            en: "Now press a mouse button, press a key, or hold modifier keys and release them. Escape cancels."
+        )
+    }
+    public static var waylandHint: String {
+        Localization.text(
+            de: "Unter Wayland gelten nur Maustasten ohne Zusatztasten.",
+            en: "Under Wayland only mouse buttons without modifier keys work."
+        )
+    }
 
     /// Name of the trigger in the dropdown and in the summary.
     public static func displayName(_ trigger: GestureTrigger) -> String {
@@ -13,11 +23,11 @@ public enum LinuxTriggerPresentation {
         switch trigger.input {
         case .button(let button):
             let target = buttonTarget(button)
-            return names.isEmpty ? "\(target) ziehen" : "\(names) + \(target) ziehen"
+            return names.isEmpty ? Localization.text(de: "\(target) ziehen", en: "\(target) and drag") : Localization.text(de: "\(names) + \(target) ziehen", en: "\(names) + \(target) and drag")
         case .key(let key):
-            return names.isEmpty ? "\(key.label) halten" : "\(names) + \(key.label) halten"
+            return names.isEmpty ? Localization.text(de: "\(key.label) halten", en: "Hold \(key.label)") : Localization.text(de: "\(names) + \(key.label) halten", en: "Hold \(names) + \(key.label)")
         case .modifiers:
-            return "\(names) halten"
+            return Localization.text(de: "\(names) halten", en: "Hold \(names)")
         }
     }
 
@@ -29,31 +39,43 @@ public enum LinuxTriggerPresentation {
             return buttonHowTo(button, names: names)
         case .key(let key):
             let phrase = names.isEmpty ? key.label : "\(names) + \(key.label)"
-            return "\(phrase) halten, die Maus bewegen, loslassen."
+            return Localization.text(de: "\(phrase) halten, die Maus bewegen, loslassen.", en: "Hold \(phrase), move the mouse, release.")
         case .modifiers:
-            return "\(names) halten, die Maus bewegen, loslassen."
+            return Localization.text(de: "\(names) halten, die Maus bewegen, loslassen.", en: "Hold \(names), move the mouse, release.")
         }
     }
 
     /// Hint above the gesture list: how to draw the gestures with the trigger in use.
     public static func gesturesHint(_ trigger: GestureTrigger) -> String {
-        "Halte den Auslöser („\(displayName(trigger))“) und ziehe in die Richtungen, die die Pfeile zeigen."
+        Localization.text(
+            de: "Halte den Auslöser („\(displayName(trigger))“) und ziehe in die Richtungen, die die Pfeile zeigen.",
+            en: "Hold the trigger (“\(displayName(trigger))”) and drag in the directions the arrows show."
+        )
     }
 
     /// Shown when the user performed the trigger without a stroke.
     public static func noStrokeHint(_ trigger: GestureTrigger) -> String {
-        (trigger.isKeyTrigger ? "Nicht bewegt. " : "Nur geklickt. ") + howTo(trigger)
+        (trigger.isKeyTrigger ? Localization.text(de: "Nicht bewegt. ", en: "Not moved. ") : Localization.text(de: "Nur geklickt. ", en: "Only clicked. ")) + howTo(trigger)
     }
 
     /// Description under the dropdown.
     public static func detail(_ trigger: GestureTrigger) -> String {
         switch trigger.input {
         case .button:
-            "Ein Klick ohne Strich wird nachgespielt."
+            Localization.text(
+                de: "Ein Klick ohne Strich wird nachgespielt.",
+                en: "A click without a stroke is replayed."
+            )
         case .key:
-            "Halte die Taste und bewege die Maus. Ohne Bewegung wird der Tastendruck beim Loslassen nachgespielt; ein Klick oder eine andere Taste bricht ab."
+            Localization.text(
+                de: "Halte die Taste und bewege die Maus. Ohne Bewegung wird der Tastendruck beim Loslassen nachgespielt; ein Klick oder eine andere Taste bricht ab.",
+                en: "Hold the key and move the mouse. Without movement the key press is replayed on release; a click or another key cancels."
+            )
         case .modifiers:
-            "Halte die Tasten und bewege die Maus. Die Geste gilt beim Loslassen der letzten Taste; ein Klick oder eine andere Taste bricht ab."
+            Localization.text(
+                de: "Halte die Tasten und bewege die Maus. Die Geste gilt beim Loslassen der letzten Taste; ein Klick oder eine andere Taste bricht ab.",
+                en: "Hold the keys and move the mouse. The gesture counts when the last key is released; a click or another key cancels."
+            )
         }
     }
 
@@ -65,9 +87,12 @@ public enum LinuxTriggerPresentation {
     public static func message(_ rejection: TriggerRejection) -> String {
         switch rejection {
         case .plainPrimaryButton:
-            "Linksklick ohne Zusatztaste geht nicht: Jeder normale Klick würde verzögert."
+            Localization.text(
+                de: "Linksklick ohne Zusatztaste geht nicht: Jeder normale Klick würde verzögert.",
+                en: "A left click without a modifier key is not possible: every normal click would be delayed."
+            )
         case .unsupportedKey:
-            "Diese Taste kann Gesto nicht nachspielen."
+            Localization.text(de: "Diese Taste kann Gesto nicht nachspielen.", en: "Gesto cannot replay this key.")
         }
     }
 
@@ -75,15 +100,30 @@ public enum LinuxTriggerPresentation {
     public static func message(_ conflict: TriggerConflict) -> String {
         switch conflict {
         case .windowManagerDrag:
-            "Alt oder Super mit Linksklick ziehen verschiebt bei vielen Desktops Fenster. Das geht dann nicht mehr."
+            Localization.text(
+                de: "Alt oder Super mit Linksklick ziehen verschiebt bei vielen Desktops Fenster. Das geht dann nicht mehr.",
+                en: "Dragging with Alt or Super and the left button moves windows on many desktops. That would stop working."
+            )
         case .desktopOverviewKey:
-            "Super allein öffnet bei GNOME die Aktivitäten-Übersicht."
+            Localization.text(
+                de: "Super allein öffnet bei GNOME die Aktivitäten-Übersicht.",
+                en: "Super alone opens the Activities overview in GNOME."
+            )
         case .selectionModifier:
-            "Mit Umschalt oder Strg wählen viele Apps beim Klicken aus. Ziehen wählt dann nicht mehr aus."
+            Localization.text(
+                de: "Mit Umschalt oder Strg wählen viele Apps beim Klicken aus. Ziehen wählt dann nicht mehr aus.",
+                en: "With Shift or Ctrl many apps select when you click. Dragging would then no longer select."
+            )
         case .typingKey:
-            "Diese Taste brauchst du beim Tippen. Sie wird erst beim Loslassen nachgespielt, Wiederholung beim Halten geht verloren."
+            Localization.text(
+                de: "Diese Taste brauchst du beim Tippen. Sie wird erst beim Loslassen nachgespielt, Wiederholung beim Halten geht verloren.",
+                en: "You need this key for typing. It is only replayed on release, and key repeat while holding is lost."
+            )
         case .singleModifier:
-            "Eine einzelne Zusatztaste wird beim Tippen oft gedrückt. Die Geste kann ungewollt starten."
+            Localization.text(
+                de: "Eine einzelne Zusatztaste wird beim Tippen oft gedrückt. Die Geste kann ungewollt starten.",
+                en: "A single modifier key is often pressed while typing. The gesture can start unintentionally."
+            )
         case .controlClickIsSecondaryClick:
             ""
         }
@@ -92,38 +132,59 @@ public enum LinuxTriggerPresentation {
     /// Modifier names in the order Strg, Alt, Umschalt, Super, joined with "+".
     static func modifierNames(_ modifiers: PointerModifiers) -> String {
         var names: [String] = []
-        if modifiers.contains(.control) { names.append("Strg") }
+        if modifiers.contains(.control) { names.append(Localization.text(de: "Strg", en: "Ctrl")) }
         if modifiers.contains(.option) { names.append("Alt") }
-        if modifiers.contains(.shift) { names.append("Umschalt") }
+        if modifiers.contains(.shift) { names.append(Localization.text(de: "Umschalt", en: "Shift")) }
         if modifiers.contains(.command) { names.append("Super") }
         return names.joined(separator: "+")
     }
 
     private static func buttonTarget(_ button: PointerButton) -> String {
         switch button {
-        case .primary: "Linksklick"
-        case .secondary: "Rechtsklick"
-        case .middle: "Mittelklick"
-        case .other(let number): "Maustaste \(number + 1)"
+        case .primary: Localization.text(de: "Linksklick", en: "Left-click")
+        case .secondary: Localization.text(de: "Rechtsklick", en: "Right-click")
+        case .middle: Localization.text(de: "Mittelklick", en: "Middle-click")
+        case .other(let number): Localization.text(de: "Maustaste \(number + 1)", en: "Mouse Button \(number + 1)")
         }
     }
 
     private static func buttonHowTo(_ button: PointerButton, names: String) -> String {
         switch button {
         case .secondary where names.isEmpty:
-            "Rechte Maustaste halten, ziehen, loslassen."
+            Localization.text(
+                de: "Rechte Maustaste halten, ziehen, loslassen.",
+                en: "Hold the right mouse button, drag, release."
+            )
         case .middle where names.isEmpty:
-            "Mitteltaste halten, ziehen, loslassen."
+            Localization.text(
+                de: "Mitteltaste halten, ziehen, loslassen.",
+                en: "Hold the middle mouse button, drag, release."
+            )
         case .primary:
-            "\(names) halten, mit der linken Maustaste klicken und ziehen, loslassen."
+            Localization.text(
+                de: "\(names) halten, mit der linken Maustaste klicken und ziehen, loslassen.",
+                en: "Hold \(names), click and drag with the left mouse button, release."
+            )
         case .secondary:
-            "\(names) halten, mit der rechten Maustaste klicken und ziehen, loslassen."
+            Localization.text(
+                de: "\(names) halten, mit der rechten Maustaste klicken und ziehen, loslassen.",
+                en: "Hold \(names), click and drag with the right mouse button, release."
+            )
         case .middle:
-            "\(names) halten, mit der Mitteltaste klicken und ziehen, loslassen."
+            Localization.text(
+                de: "\(names) halten, mit der Mitteltaste klicken und ziehen, loslassen.",
+                en: "Hold \(names), click and drag with the middle mouse button, release."
+            )
         case .other(let number) where names.isEmpty:
-            "Maustaste \(number + 1) halten, ziehen, loslassen."
+            Localization.text(
+                de: "Maustaste \(number + 1) halten, ziehen, loslassen.",
+                en: "Hold mouse button \(number + 1), drag, release."
+            )
         case .other(let number):
-            "\(names) halten, Maustaste \(number + 1) drücken und ziehen, loslassen."
+            Localization.text(
+                de: "\(names) halten, Maustaste \(number + 1) drücken und ziehen, loslassen.",
+                en: "Hold \(names), press mouse button \(number + 1) and drag, release."
+            )
         }
     }
 }

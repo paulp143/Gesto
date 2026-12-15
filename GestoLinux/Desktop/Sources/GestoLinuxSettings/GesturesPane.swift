@@ -28,7 +28,7 @@ final class GesturesPane {
         self.controller = controller
         root = gesto_box_new(1, 8)
         gesto_widget_set_margins(root, 16)
-        gesto_box_append(root, heading("Gesten"))
+        gesto_box_append(root, heading(Localization.text(de: "Gesten", en: "Gestures")))
         triggerHint = hint(LinuxTriggerPresentation.gesturesHint(controller.settings.gestureTrigger))
         gesto_box_append(root, triggerHint)
         let search = gesto_search_entry_new(GesturesPaneModel.searchPlaceholder)!
@@ -38,7 +38,7 @@ final class GesturesPane {
         gesto_box_append(root, noResults)
         list = gesto_box_new(1, 6)
         gesto_box_append(root, gesto_scrolled_new(list))
-        let resetAll = gesto_button_new("Alle Gesten zurücksetzen")!
+        let resetAll = gesto_button_new(Localization.text(de: "Alle Gesten zurücksetzen", en: "Reset All Gestures"))!
         onClicked(resetAll) { [unowned self] in
             self.controller.change { $0.resetAllGlobalBindings() }
         }
@@ -119,7 +119,7 @@ final class GesturesPane {
             gesto_box_append(box, toggle)
         }
 
-        let change = gesto_button_new("Ändern…")!
+        let change = gesto_button_new(Localization.text(de: "Ändern…", en: "Change…"))!
         onClicked(change) { [unowned self] in
             guard let parent = parentWindow else { return }
             GestureEditor.present(parent: parent, actionTitle: row.title) { [unowned self] newGesture in

@@ -46,14 +46,14 @@ final class TriggerSection {
         self.controller = controller
         self.surface = surface
         root = gesto_box_new(1, 6)
-        gesto_box_append(root, heading("Auslöser"))
+        gesto_box_append(root, heading(Localization.text(de: "Auslöser", en: "Trigger")))
         dropdown = Self.makeDropdown()
-        gesto_box_append(root, settingsRow("Auslöser", control: dropdown))
+        gesto_box_append(root, settingsRow(Localization.text(de: "Auslöser", en: "Trigger"), control: dropdown))
         summaryLabel = gesto_label_new("")!
         gesto_label_set_wrap(summaryLabel, 1)
         gesto_box_append(root, summaryLabel)
         recordButton = gesto_button_new(GeneralPaneTitles.recordLabel)!
-        gesto_box_append(root, settingsRow("Eigener Auslöser", control: recordButton))
+        gesto_box_append(root, settingsRow(Localization.text(de: "Eigener Auslöser", en: "Custom Trigger"), control: recordButton))
         hintLabel = gesto_label_new("")!
         gesto_label_set_wrap(hintLabel, 1)
         gesto_widget_add_class(hintLabel, "dim-label")
@@ -166,7 +166,7 @@ final class TriggerSection {
 
 /// Button texts of the recorder; kept apart so the general pane can show the same words.
 enum GeneralPaneTitles {
-    static let recordLabel = "Aufnehmen"
-    static let cancelLabel = "Abbrechen"
+    static var recordLabel: String { Localization.text(de: "Aufnehmen", en: "Record") }
+    static var cancelLabel: String { Localization.text(de: "Abbrechen", en: "Cancel") }
 }
 #endif

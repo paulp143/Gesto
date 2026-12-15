@@ -228,7 +228,7 @@ void gesto_search_menu_close(void);
    `release` runs once in every case. */
 int gesto_open_web_uri(const char *uri, gesto_cb failed, void *ctx, gesto_release release);
 /* Starts a new Files (Nautilus) window with startup notification; 1 if it was started, else 0. */
-int gesto_open_files_window(void);
+int gesto_open_files_window(const char *display_name);
 
 /*
  * Tray icon and notifications over D-Bus on the session bus (GDBus, which ships with GLib).
@@ -244,6 +244,10 @@ typedef struct {
 /* Publishes the icon and registers it with the StatusNotifierWatcher, now and whenever a watcher appears
    later. Returns 1 if a watcher exists right now, 0 if not (the icon shows up once one starts). */
 int gesto_tray_start(const gesto_tray_callbacks *callbacks);
+/* Texts of the tray icon and its menu (issue #265). Copies every string; call once before gesto_tray_start.
+   The shim holds no UI text of its own: until this is called, the labels are empty. */
+void gesto_tray_set_texts(const char *settings, const char *pause, const char *resume, const char *quit,
+                          const char *tooltip_active, const char *tooltip_paused);
 /* `attention` NULL = none; otherwise the icon asks for attention and the tooltip says why. */
 void gesto_tray_set_state(int paused, const char *attention);
 /* The tray entry that points at an update (opens the settings window); NULL hides it. */

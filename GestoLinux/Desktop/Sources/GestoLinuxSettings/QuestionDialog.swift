@@ -1,5 +1,6 @@
 #if os(Linux)
 import CGestoGtk
+import GestoCore
 
 /// A modal question with two answers (issue #230): the action and "Abbrechen". Closing the window cancels, so
 /// nothing happens unless the user presses the action button.
@@ -22,7 +23,7 @@ final class QuestionDialog {
         gesto_box_append(content, text)
 
         let actions = gesto_box_new(0, 6)!
-        let cancel = gesto_button_new("Abbrechen")!
+        let cancel = gesto_button_new(Localization.text(de: "Abbrechen", en: "Cancel"))!
         let confirm = gesto_button_new(actionTitle)!
         onClicked(cancel) { [self] in gesto_window_close(window) }
         onClicked(confirm) { [self] in

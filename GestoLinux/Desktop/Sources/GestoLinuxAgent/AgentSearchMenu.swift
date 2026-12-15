@@ -57,7 +57,7 @@ final class AgentSearchMenu {
 
     /// Opens a new Files window; a failure goes back to the daemon, which is waiting for the window.
     func launchFiles() {
-        if gesto_open_files_window() != 1 {
+        if gesto_open_files_window(LinuxSearchMenu.filesTitle) != 1 {
             send(.filesLaunchFailed)
             hint(LinuxSearchMenu.openFailedHint)
         }

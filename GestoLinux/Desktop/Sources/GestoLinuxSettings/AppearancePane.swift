@@ -145,7 +145,7 @@ final class AppearancePane {
         onDropdownSelected(hudDropdown) { [unowned self] index in
             guard !isApplying else { return }
             guard let position = AppearancePaneModel.position(forIndex: index) else {
-                apply(controller.settings) // "Eigene Position" cannot be chosen: show the truth again.
+                apply(controller.settings) // Localization.text(de: "Eigene Position", en: "Custom Position") cannot be chosen: show the truth again.
                 return
             }
             controller.change { $0.hudPosition = position }

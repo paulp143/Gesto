@@ -5,3 +5,8 @@
 # each add their own paths.
 GestoMac/Sources/GestoMac/*.swift
 !GestoMac/Sources/GestoMac/Wrapped*.swift
+GestoLinux/Sources/GestoLinuxKit/*.swift
+GestoLinux/Sources/GestoLinuxSystem/*.swift
+GestoLinux/Desktop/Sources/GestoLinuxSettings/*.swift
+GestoLinux/Desktop/Sources/GestoLinuxAgent/*.swift
+GestoLinux/Desktop/Sources/CGestoGtk/*.c

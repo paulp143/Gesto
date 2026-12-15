@@ -122,15 +122,15 @@ final class SettingsApp {
 
         // Tabs in this order; the window opens on "Allgemein" while the input rights are missing.
         let notebook = gesto_notebook_new()!
-        gesto_notebook_insert(notebook, gestures.root, "Gesten", -1)
+        gesto_notebook_insert(notebook, gestures.root, Localization.text(de: "Gesten", en: "Gestures"), -1)
         gesto_notebook_insert(notebook, apps.root, "Apps", -1)
         gesto_notebook_insert(notebook, searchMenu.root, SearchMenuPaneModel.tabTitle, -1)
-        gesto_notebook_insert(notebook, appearance.root, "Darstellung", -1)
+        gesto_notebook_insert(notebook, appearance.root, Localization.text(de: "Darstellung", en: "Appearance"), -1)
         let generalIndex: Int32 = 4
-        gesto_notebook_insert(notebook, general.root, "Allgemein", -1)
+        gesto_notebook_insert(notebook, general.root, Localization.text(de: "Allgemein", en: "General"), -1)
         // Last, so generalIndex stays 4.
         gesto_notebook_insert(notebook, about.root, AboutPaneModel.tabTitle, -1)
-        let window = gesto_window_new(application, "Gesto Einstellungen", 600, 680)!
+        let window = gesto_window_new(application, Localization.text(de: "Gesto Einstellungen", en: "Gesto Settings"), 600, 680)!
         gesto_window_set_child(window, notebook)
         gestures.parentWindow = window
         searchMenu.parentWindow = window

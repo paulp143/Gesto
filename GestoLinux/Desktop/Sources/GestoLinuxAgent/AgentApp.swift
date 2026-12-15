@@ -120,6 +120,10 @@ final class AgentApp {
             guard let context else { return }
             Unmanaged<AgentApp>.fromOpaque(context).takeUnretainedValue().send(.quit)
         }
+        gesto_tray_set_texts(
+            TrayTexts.settings, TrayTexts.pauseGestures, TrayTexts.resumeGestures, TrayTexts.quit,
+            TrayTexts.tooltipActive, TrayTexts.tooltipPaused
+        )
         if gesto_tray_start(&callbacks) == 0 {
             // The icon still appears once a host starts; until then the notifications are all there is.
             Self.say("gesto-agent: no tray host yet; on GNOME enable the AppIndicator extension")

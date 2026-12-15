@@ -1,3 +1,4 @@
+import GestoCore
 /// Problems the user must see (issue #168). Titles and bodies are German UI text.
 public enum LinuxProblem: Hashable, Sendable {
     /// Gesto cannot read mice or write `/dev/uinput`; the state says why.
@@ -13,11 +14,11 @@ public enum LinuxProblem: Hashable, Sendable {
 
     public var title: String {
         switch self {
-        case .inputAccessMissing: "Gesto hat keinen Zugriff auf die Maus"
-        case .keyboardUnavailable: "Gesto kann keine Tastenkürzel senden"
-        case .keyboardWriteFailed: "Ein Tastenkürzel ging verloren"
-        case .readerStopped: "Gesten sind ausgefallen"
-        case .triggerUnavailable: "Der Auslöser funktioniert nicht"
+        case .inputAccessMissing: Localization.text(de: "Gesto hat keinen Zugriff auf die Maus", en: "Gesto has no access to the mouse")
+        case .keyboardUnavailable: Localization.text(de: "Gesto kann keine Tastenkürzel senden", en: "Gesto cannot send keyboard shortcuts")
+        case .keyboardWriteFailed: Localization.text(de: "Ein Tastenkürzel ging verloren", en: "A keyboard shortcut was lost")
+        case .readerStopped: Localization.text(de: "Gesten sind ausgefallen", en: "Gestures stopped working")
+        case .triggerUnavailable: Localization.text(de: "Der Auslöser funktioniert nicht", en: "The trigger does not work")
         }
     }
 
@@ -26,13 +27,25 @@ public enum LinuxProblem: Hashable, Sendable {
         case .inputAccessMissing(let state):
             state.explanation(executablePath: executablePath)
         case .keyboardUnavailable:
-            "Die virtuelle Tastatur fehlt. Prüfe den Zugriff in den Gesto-Einstellungen."
+            Localization.text(
+                de: "Die virtuelle Tastatur fehlt. Prüfe den Zugriff in den Gesto-Einstellungen.",
+                en: "The virtual keyboard is missing. Check the access in the Gesto settings."
+            )
         case .keyboardWriteFailed:
-            "Gesto konnte das Kürzel nicht senden. Prüfe den Zugriff in den Gesto-Einstellungen."
+            Localization.text(
+                de: "Gesto konnte das Kürzel nicht senden. Prüfe den Zugriff in den Gesto-Einstellungen.",
+                en: "Gesto could not send the shortcut. Check the access in the Gesto settings."
+            )
         case .readerStopped:
-            "Gesto liest die Maus nicht mehr. Starte Gesto neu."
+            Localization.text(
+                de: "Gesto liest die Maus nicht mehr. Starte Gesto neu.",
+                en: "Gesto no longer reads the mouse. Restart Gesto."
+            )
         case .triggerUnavailable:
-            "Die gewählte Taste ist von einem anderen Programm belegt, XInput2 fehlt oder die Sitzung ist kein X11. Bis dahin gilt Rechtsklick ziehen."
+            Localization.text(
+                de: "Die gewählte Taste ist von einem anderen Programm belegt, XInput2 fehlt oder die Sitzung ist kein X11. Bis dahin gilt Rechtsklick ziehen.",
+                en: "The chosen key is taken by another program, XInput2 is missing, or the session is not X11. Until then, right-click and drag applies."
+            )
         }
     }
 }
