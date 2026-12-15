@@ -152,10 +152,11 @@ Available now:
 - Shortcut help bar (bottom center by default, position adjustable): shown whenever another app is activated and hidden when Gesto itself is activated (can be switched off in the General tab; duration 1–15 s, default 4 s)
 - First-launch tutorial: practise the trigger (right-button drag by default), the four directions, back and undo; pick the apps of the app menu; a short tour of the settings; shown once per installation, skippable, restartable from the General tab
 - Gesto Wrapped (macOS, English interface): a yearly review of your gestures, with top gestures, time saved, your most used apps, a month-by-month table, a gesture title, tips for gestures you never used, and a 1080×1920 PNG to share. It runs on your Mac only and is ready on 1 December; the first full year is 2027.
+- English and German interface (macOS and Linux): follows the system language and shows English for any other language. Settings › General › Language switches it (System Language, Deutsch, English) and takes effect after a restart. Gesto Wrapped always stays English
 - Low resource usage as a top priority
 
 See [`gesto_features.md`](gesto_features.md) (German) for the full scope and the planned order of work.
-- **What’s new:** after an update, Gesto shows the new features once (macOS and Linux). Settings › About › “Neuerungen” shows the full history; the notes are in German for now.
+- **What’s new:** after an update, Gesto shows the new features once (macOS and Linux). Settings › About › “What’s New” (“Neuerungen” in German) shows the full history; the notes follow the language of the interface (German or English).
 
 ## Usage
 

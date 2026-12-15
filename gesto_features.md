@@ -149,7 +149,7 @@ Systemweite Mausgesten-App für macOS und Linux (X11). Zeichne eine Geste mit de
 
 ## Phase 12: Gesto Wrapped (#213, #214–#222)
 
-Lokaler Jahresrückblick auf die Gestennutzung, nur macOS, englische Oberfläche. Alle Daten bleiben auf dem Mac.
+Lokaler Jahresrückblick auf die Gestennutzung, nur macOS, englische Oberfläche (bleibt auch bei deutscher Systemsprache englisch, Phase 16). Alle Daten bleiben auf dem Mac.
 
 - **12a Tracking (umgesetzt):** Zählung je Tag, Geste, Aktion, App und – solange in „Gesperrt“ etwas steht, also wo Gesto die Domain ohnehin liest – Domain. Eine Datei pro Jahr. Schalter „Statistik erfassen“ (Standard an) und „Statistik löschen …“ im Tab „Allgemein“.
 - **12b Wrapped (umgesetzt, Ausslieferung mit dem nächsten regulären Release):** Auswertung, Fenster, PNG 1080×1920, Benachrichtigung am 1. Dezember, Titel und Tipps. Nur ein Jahres-Wrapped (1. Januar bis 30. November), Monatsansichten darin. Die echte Mitteilung ist erst am 1. Dezember 2027 prüfbar.
@@ -187,6 +187,19 @@ Nach einem Update zeigt Gesto beim ersten Start der neuen Version einmal ein Fen
 - **Menüeintrag „Gesto“:** Im Anwendungsmenü startet „Gesto“ den Daemon ohne Terminal. Das gilt für das .deb, die Installation im Home-Ordner und die lokale Installation. Ein zweiter Start beendet sich leise, weil der Daemon schon läuft.
 - **Home-Ordner-Installationen nach einem Update:** Das Update über die App ergänzt den Menüeintrag nicht. Ein einmaliges `install-user.sh` aus dem neuen Archiv bei beendetem Gesto holt ihn nach.
 - **Statuszeile in Allgemein:** Unter „Start“ zeigt die Zeile „Gesto läuft“ oder „Gesto läuft nicht“. Bei „Gesto läuft nicht“ startet der Knopf „Starten“ den Daemon. Der Stand wird über `/proc/locks` gelesen, ohne die Sperrdatei zu berühren, und beim Aktivieren des Fensters sowie nach einem Start aktualisiert. Es gibt kein Polling. Wird Gesto beendet, während das Fenster aktiv ist, zeigt die Zeile den neuen Stand erst beim nächsten Aktivieren des Fensters.
+
+## Phase 16: Englische Oberfläche (#261, #262–#268)
+
+Gesto zeigt die Oberfläche auf Deutsch oder Englisch, auf macOS und Linux. Mechanismus, Muster und Glossar stehen in [dev-docs/localization.md](dev-docs/localization.md).
+
+- **Mechanismus (#262, #263):** Jeder UI-Text ist ein Paar `Localization.text(de:en:)` an seiner Stelle; gemeinsame Texte (Aktionsnamen, Neuerungen-Fenster, Spracheinstellung) liegen als Tabellen in GestoCore. Die Sprache wird einmal beim Prozessstart gesetzt, ohne Timer und ohne Beobachten. Keine String Catalogs, kein gettext.
+- **Auflösung:** macOS über das Bundle (berücksichtigt die Sprache pro App), Linux über `LANGUAGE`, `LC_ALL`, `LC_MESSAGES`, `LANG`. Rückfall Englisch.
+- **Spracheinstellung:** Abschnitt „Sprache“ ganz oben im Tab Allgemein (macOS und Linux): Systemsprache (Standard), Deutsch, English. Wirkt nach einem Neustart, mit Hinweis und Knopf „Jetzt neu starten“. Gespeichert in `GestoSettings` unter `"language"`.
+- **Wrapped** bleibt englisch.
+- **Release-Notes (#266):** `ReleaseNotes.en.md` neben `ReleaseNotes.md`, gleiche Versionen, Gruppen und Anzahl Punkte (Prüfung in CI und Release-Workflow).
+- **macOS (#264), Linux (#265):** alle Tabs, Statusmenü beziehungsweise Tray, HUD, Hilfeleiste, Tutorial, Berechtigungen, Updates und Dialoge.
+- **Tests und Doku (#267):** englische Tests je Textquelle, zwei Prüfskripte (UI-Texte, Einstiegspunkte), Smoke-Test in beiden Sprachen.
+- **Nicht im Umfang:** weitere Sprachen, englische Standard-Sucheinträge.
 
 ## Offene Entscheidungen
 

@@ -48,6 +48,7 @@ ReleaseNotes.en.md Dieselben Neuerungen auf Englisch (#266), gleiche Versionen, 
 - Einrückung: 4 Leerzeichen (siehe `.vscode/settings.json`).
 - **Alle Quelldateien, Tests, Skripte, Konfigurationsdateien (z. B. Workflows, JSON-Profile und -Fixtures) sowie alle Kommentare, Docstrings und Bezeichner sind auf Englisch.**
 - **Ausnahme: `ReleaseNotes.md` und `ReleaseNotes.en.md`** sind Nutzertext: die erste deutsch, die zweite derselbe Text auf Englisch (#266). Die Gruppenüberschriften `Neu`/`Verbessert`/`Behoben` bzw. `New`/`Improved`/`Fixed` und die Titel `# Neuerungen in Gesto` bzw. `# What's New in Gesto` sind Teil des Formats und dürfen auch in Fixtures stehen.
+- **UI-Texte sind zweisprachig (Phase 16):** jeder nutzersichtbare Text als `Localization.text(de:en:)`, gemeinsame Texte in GestoCore (`ActionTitles`, `ReleaseNotesTexts`). Englisch nach dem Glossar in `dev-docs/localization.md`. Wrapped bleibt englisch. Neue Quellordner mit UI-Text kommen in `scripts/tests/ui-strings-files.txt`, neue Programme mit Texten in `scripts/tests/language-entry-points.txt`.
 - Interne Doku wie diese `CLAUDE.md`, `gesto_features.md` und `dev-docs/` bleibt auf Deutsch. Die öffentliche Nutzer-Doku `README.md`, `INSTALLING.md` und `docs/` ist englisch.
 - Keine Abkürzungen durch Unterdrücken: keine Tests überspringen, keine Warnungen oder Fehler per Compiler-Direktive ausblenden. Ursachen beheben.
 - Bestehende Kommentare, Docstrings und Tests nicht ohne Grund löschen oder kürzen.
