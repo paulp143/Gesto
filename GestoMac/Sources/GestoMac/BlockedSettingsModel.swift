@@ -31,41 +31,111 @@ final class BlockedSettingsModel {
         let isBlocked: Bool
     }
 
-    static let intro = "In gesperrten Apps und auf gesperrten Websites erkennt Gesto keine Gesten. Der Auslöser geht dort direkt an die App oder die Seite."
+    static var intro: String {
+        Localization.text(
+            de: "In gesperrten Apps und auf gesperrten Websites erkennt Gesto keine Gesten. Der Auslöser geht dort direkt an die App oder die Seite.",
+            en: "In blocked apps and on blocked websites, Gesto recognizes no gestures. The trigger goes straight to the app or the page there."
+        )
+    }
     static let appsHeader = "Apps"
-    static let emptyAppsText = "Keine gesperrten Apps."
-    static let addAppTitle = "App hinzufügen …"
-    static let pickerMessage = "App auswählen, in der Gesten aus sein sollen"
-    static let appsFooter = "In diesen Apps erreicht der Auslöser immer die App selbst. Die Hilfeleiste erscheint dort nicht. Ausgeschaltete Einträge bleiben in der Liste, sperren aber nichts."
-    static let ownAppMessage = "Gesto selbst kann nicht gesperrt werden."
+    static var emptyAppsText: String { Localization.text(de: "Keine gesperrten Apps.", en: "No blocked apps.") }
+    static var addAppTitle: String { Localization.text(de: "App hinzufügen …", en: "Add App …") }
+    static var pickerMessage: String {
+        Localization.text(
+            de: "App auswählen, in der Gesten aus sein sollen",
+            en: "Choose an app in which gestures should be off"
+        )
+    }
+    static var appsFooter: String {
+        Localization.text(
+            de: "In diesen Apps erreicht der Auslöser immer die App selbst. Die Hilfeleiste erscheint dort nicht. Ausgeschaltete Einträge bleiben in der Liste, sperren aber nichts.",
+            en: "In these apps the trigger always reaches the app itself. The help bar does not appear there. Entries that are turned off stay in the list but block nothing."
+        )
+    }
+    static var ownAppMessage: String {
+        Localization.text(
+            de: "Gesto selbst kann nicht gesperrt werden.",
+            en: "Gesto itself cannot be blocked."
+        )
+    }
     static let sitesHeader = "Websites"
-    static let emptySitesText = "Keine gesperrten Websites."
-    static let sitesFooter = "Eine Domain sperrt die Website mit allen Subdomains, ein Link nur diese Seite und die Seiten darunter. Gespeichert wird nur, was du hier einträgst; „Aktuelle Seite“ speichert nur den Domain-Namen. Gesto merkt sich nie, welche Seiten du besuchst. Erkannt werden Safari, Chrome und Brave. Ausgeschaltete Einträge bleiben in der Liste, sperren aber nichts."
-    static let siteLimitMessage = "Die Liste ist voll. Es sind höchstens \(GestoSettings.maximumBlockedSites) Websites möglich."
-    static let noSiteMessage = "Keine Website erkannt. Öffne die Seite in Safari, Chrome oder Brave und versuche es erneut."
-    static let statusMenuItemTitle = "Gesten auf dieser Seite deaktivieren"
-    static let removeAppTitle = "Ausgewählte App entfernen"
-    static let removeSiteTitle = "Ausgewählte Website entfernen"
-    static let addSiteTitle = "Website hinzufügen"
-    static let enterSiteTitle = "Website eingeben …"
-    static let currentSiteTitle = "Aktuelle Seite"
-    static let siteSheetTitle = "Website sperren"
-    static let siteSheetMessage = "Gib eine Domain wie example.com ein oder füge einen Link ein. Mit Pfad wird nur diese Seite mit den Seiten darunter gesperrt."
-    static let siteInputPlaceholder = "example.com oder https://…"
-    static let cancelTitle = "Abbrechen"
-    static let addTitle = "Hinzufügen"
-    static let unsupportedSchemeMessage = "Nur Adressen mit http:// oder https:// sind möglich."
-    static let invalidAddressMessage = "Das ist keine gültige Domain oder Adresse."
-    static let tooLongMessage = "Der Link ist zu lang."
+    static var emptySitesText: String {
+        Localization.text(
+            de: "Keine gesperrten Websites.",
+            en: "No blocked websites."
+        )
+    }
+    static var sitesFooter: String {
+        Localization.text(
+            de: "Eine Domain sperrt die Website mit allen Subdomains, ein Link nur diese Seite und die Seiten darunter. Gespeichert wird nur, was du hier einträgst; „Aktuelle Seite“ speichert nur den Domain-Namen. Gesto merkt sich nie, welche Seiten du besuchst. Erkannt werden Safari, Chrome und Brave. Ausgeschaltete Einträge bleiben in der Liste, sperren aber nichts.",
+            en: "A domain blocks the website with all its subdomains; a link blocks only that page and the pages below it. Only what you enter here is stored; “Current Page” stores only the domain name. Gesto never remembers which pages you visit. Safari, Chrome and Brave are detected. Entries that are turned off stay in the list but block nothing."
+        )
+    }
+    static var siteLimitMessage: String {
+        Localization.text(
+            de: "Die Liste ist voll. Es sind höchstens \(GestoSettings.maximumBlockedSites) Websites möglich.",
+            en: "The list is full. At most \(GestoSettings.maximumBlockedSites) websites are possible."
+        )
+    }
+    static var noSiteMessage: String {
+        Localization.text(
+            de: "Keine Website erkannt. Öffne die Seite in Safari, Chrome oder Brave und versuche es erneut.",
+            en: "No website detected. Open the page in Safari, Chrome or Brave and try again."
+        )
+    }
+    static var statusMenuItemTitle: String {
+        Localization.text(
+            de: "Gesten auf dieser Seite deaktivieren",
+            en: "Disable Gestures on This Page"
+        )
+    }
+    static var removeAppTitle: String { Localization.text(de: "Ausgewählte App entfernen", en: "Remove selected app") }
+    static var removeSiteTitle: String {
+        Localization.text(
+            de: "Ausgewählte Website entfernen",
+            en: "Remove selected website"
+        )
+    }
+    static var addSiteTitle: String { Localization.text(de: "Website hinzufügen", en: "Add Website") }
+    static var enterSiteTitle: String { Localization.text(de: "Website eingeben …", en: "Enter Website …") }
+    static var currentSiteTitle: String { Localization.text(de: "Aktuelle Seite", en: "Current Page") }
+    static var siteSheetTitle: String { Localization.text(de: "Website sperren", en: "Block Website") }
+    static var siteSheetMessage: String {
+        Localization.text(
+            de: "Gib eine Domain wie example.com ein oder füge einen Link ein. Mit Pfad wird nur diese Seite mit den Seiten darunter gesperrt.",
+            en: "Enter a domain such as example.com or paste a link. With a path, only that page and the pages below it are blocked."
+        )
+    }
+    static var siteInputPlaceholder: String {
+        Localization.text(
+            de: "example.com oder https://…",
+            en: "example.com or https://…"
+        )
+    }
+    static var cancelTitle: String { Localization.text(de: "Abbrechen", en: "Cancel") }
+    static var addTitle: String { Localization.text(de: "Hinzufügen", en: "Add") }
+    static var unsupportedSchemeMessage: String {
+        Localization.text(
+            de: "Nur Adressen mit http:// oder https:// sind möglich.",
+            en: "Only addresses with http:// or https:// are possible."
+        )
+    }
+    static var invalidAddressMessage: String {
+        Localization.text(
+            de: "Das ist keine gültige Domain oder Adresse.",
+            en: "This is not a valid domain or address."
+        )
+    }
+    static var tooLongMessage: String { Localization.text(de: "Der Link ist zu lang.", en: "The link is too long.") }
 
-    static func toggleAccessibilityLabel(_ name: String) -> String { "\(name) sperren" }
-    static func domainPreview(_ host: String) -> String { "Domain \(host) mit allen Subdomains" }
-    static func linkPreview(_ title: String) -> String { "Link \(title) und die Seiten darunter" }
-    static func alreadyBlockedMessage(name: String) -> String { "\(name) ist bereits gesperrt." }
-    static func siteAddedMessage(_ host: String) -> String { "Gesten auf \(host) deaktiviert." }
-    static func siteAlreadyMessage(_ host: String) -> String { "Gesten auf \(host) sind bereits deaktiviert." }
-    static func siteResumedMessage(_ title: String) -> String { "Gesten auf \(title) wieder deaktiviert." }
-    static func appResumedMessage(name: String) -> String { "\(name) ist wieder gesperrt." }
+    static func toggleAccessibilityLabel(_ name: String) -> String { Localization.text(de: "\(name) sperren", en: "Block \(name)") }
+    static func domainPreview(_ host: String) -> String { Localization.text(de: "Domain \(host) mit allen Subdomains", en: "Domain \(host) with all subdomains") }
+    static func linkPreview(_ title: String) -> String { Localization.text(de: "Link \(title) und die Seiten darunter", en: "Link \(title) and the pages below it") }
+    static func alreadyBlockedMessage(name: String) -> String { Localization.text(de: "\(name) ist bereits gesperrt.", en: "\(name) is already blocked.") }
+    static func siteAddedMessage(_ host: String) -> String { Localization.text(de: "Gesten auf \(host) deaktiviert.", en: "Gestures disabled on \(host).") }
+    static func siteAlreadyMessage(_ host: String) -> String { Localization.text(de: "Gesten auf \(host) sind bereits deaktiviert.", en: "Gestures are already disabled on \(host).") }
+    static func siteResumedMessage(_ title: String) -> String { Localization.text(de: "Gesten auf \(title) wieder deaktiviert.", en: "Gestures disabled on \(title) again.") }
+    static func appResumedMessage(name: String) -> String { Localization.text(de: "\(name) ist wieder gesperrt.", en: "\(name) is blocked again.") }
 
     private(set) var appMessage: Message?
     private(set) var siteMessage: Message?
@@ -250,11 +320,11 @@ final class BlockedSettingsModel {
     /// HUD text for the status menu item.
     static func hudText(for outcome: SiteDisableOutcome) -> String {
         switch outcome {
-        case .added(let host): "Gesten auf \(host) deaktiviert"
-        case .alreadyCovered(let host): "Gesten auf \(host) bereits deaktiviert"
-        case .resumed(let host): "Gesten auf \(host) wieder deaktiviert"
-        case .unreadable: "Keine Website erkannt"
-        case .limitReached: "Liste der gesperrten Websites ist voll"
+        case .added(let host): Localization.text(de: "Gesten auf \(host) deaktiviert", en: "Gestures disabled on \(host)")
+        case .alreadyCovered(let host): Localization.text(de: "Gesten auf \(host) bereits deaktiviert", en: "Gestures already disabled on \(host)")
+        case .resumed(let host): Localization.text(de: "Gesten auf \(host) wieder deaktiviert", en: "Gestures disabled on \(host) again")
+        case .unreadable: Localization.text(de: "Keine Website erkannt", en: "No website detected")
+        case .limitReached: Localization.text(de: "Liste der gesperrten Websites ist voll", en: "The list of blocked websites is full")
         }
     }
 

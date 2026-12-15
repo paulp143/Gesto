@@ -8,18 +8,43 @@ struct AppearanceSettingsPane: View {
     /// `false` before macOS 26: the Liquid Glass switch stays visible but disabled (issue #38).
     var isLiquidGlassSupported: Bool = OverlayMaterial.isLiquidGlassSupported
 
-    static let helpBarOnActivationTitle = "Hilfeleiste beim App-Wechsel zeigen"
-    static let helpBarHint = "So lange bleibt die Hilfeleiste stehen. Ein Klick schließt sie früher."
-    static let liquidGlassTitle = "Liquid Glass verwenden"
-    static let liquidGlassHint = "Gilt für die Hilfeleiste und das App-Menü."
-    static let liquidGlassUnsupportedHint = "Erfordert macOS 26 oder neuer"
+    static var helpBarOnActivationTitle: String {
+        Localization.text(
+            de: "Hilfeleiste beim App-Wechsel zeigen",
+            en: "Show help bar when switching apps"
+        )
+    }
+    static var helpBarHint: String {
+        Localization.text(
+            de: "So lange bleibt die Hilfeleiste stehen. Ein Klick schließt sie früher.",
+            en: "How long the help bar stays. A click closes it sooner."
+        )
+    }
+    static var liquidGlassTitle: String { Localization.text(de: "Liquid Glass verwenden", en: "Use Liquid Glass") }
+    static var liquidGlassHint: String {
+        Localization.text(
+            de: "Gilt für die Hilfeleiste und das App-Menü.",
+            en: "Applies to the help bar and the app menu."
+        )
+    }
+    static var liquidGlassUnsupportedHint: String {
+        Localization.text(
+            de: "Erfordert macOS 26 oder neuer",
+            en: "Requires macOS 26 or later"
+        )
+    }
 
-    static let helpBarSectionTitle = "Hilfeleiste"
+    static var helpBarSectionTitle: String { Localization.text(de: "Hilfeleiste", en: "Help Bar") }
     static let helpBarSectionSymbol = "rectangle.bottomthird.inset.filled"
     static let materialSectionTitle = "Material"
     static let materialSectionSymbol = "drop"
-    static let helpBarOnActivationSubtitle = "Zeigt nach jedem App-Wechsel die Gesten der aktiven App."
-    static let durationTitle = "Anzeigedauer"
+    static var helpBarOnActivationSubtitle: String {
+        Localization.text(
+            de: "Zeigt nach jedem App-Wechsel die Gesten der aktiven App.",
+            en: "Shows the gestures of the active app after every app switch."
+        )
+    }
+    static var durationTitle: String { Localization.text(de: "Anzeigedauer", en: "Display Duration") }
 
     /// Hint below the Liquid Glass switch.
     static func liquidGlassHint(isSupported: Bool) -> String {
@@ -28,7 +53,7 @@ struct AppearanceSettingsPane: View {
 
     /// "Hilfeleiste: 1 Sekunde", "Hilfeleiste: 4 Sekunden".
     static func durationText(seconds: Int) -> String {
-        seconds == 1 ? "Hilfeleiste: 1 Sekunde" : "Hilfeleiste: \(seconds) Sekunden"
+        seconds == 1 ? Localization.text(de: "Hilfeleiste: 1 Sekunde", en: "Help bar: 1 second") : Localization.text(de: "Hilfeleiste: \(seconds) Sekunden", en: "Help bar: \(seconds) seconds")
     }
 
     /// ↺ for Liquid Glass only where the switch is usable.

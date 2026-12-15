@@ -150,4 +150,16 @@ struct AppearanceSettingsPaneTests {
         #expect(dependencies.settings.directionTolerance == 33)
         #expect(dependencies.settings.trailColor == .rgb(0xFF8800))
     }
+
+    @MainActor
+    @Test("English texts")
+    func englishTexts() {
+        Localization.$override.withValue(.english) {
+            #expect(AppearanceSettingsPane.liquidGlassTitle == "Use Liquid Glass")
+            #expect(AppearanceSettingsPane.durationText(seconds: 1) == "Help bar: 1 second")
+            #expect(AppearanceSettingsPane.durationText(seconds: 4) == "Help bar: 4 seconds")
+            #expect(OverlaySettingsText.presetTitle(.bottomCenter) == "Bottom Center")
+            #expect(OverlaySettingsText.trailWidthText(4) == "Line width: 4 px")
+        }
+    }
 }

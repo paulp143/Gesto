@@ -15,7 +15,12 @@ struct OverlayPositionPreview: View {
     /// Called once when a drag ends, with the new position in per mille.
     let onCommit: @MainActor (RelativePoint) -> Void
 
-    static let hint = "Ziehe die Fläche an die gewünschte Stelle."
+    static var hint: String {
+        Localization.text(
+            de: "Ziehe die Fläche an die gewünschte Stelle.",
+            en: "Drag the area to the position you want."
+        )
+    }
 
     /// Drag translation while the placeholder is moving; only local state, nothing is stored until it ends.
     @State private var dragOffset: CGSize = .zero

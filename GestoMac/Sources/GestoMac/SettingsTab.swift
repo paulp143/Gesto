@@ -21,7 +21,7 @@ enum SettingsTab: String, CaseIterable, Identifiable, Sendable {
         case .general: Localization.text(de: "Allgemein", en: "General")
         case .appearance: Localization.text(de: "Darstellung", en: "Appearance")
         case .gestures: Localization.text(de: "Gesten", en: "Gestures")
-        case .apps: Localization.text(de: "Apps", en: "Apps")
+        case .apps: "Apps"
         case .appMenu: Localization.text(de: "App-Menü", en: "App Menu")
         case .searchMenu: Localization.text(de: "Such-Menü", en: "Search Menu")
         case .blocked: Localization.text(de: "Gesperrt", en: "Blocked")
