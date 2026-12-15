@@ -1,4 +1,5 @@
 import Foundation
+import GestoCore
 import Observation
 import os
 
@@ -8,7 +9,9 @@ import os
 @MainActor
 @Observable
 final class LaunchAtLoginModel {
-    static let failureMessage = "Der Anmeldestart konnte nicht geändert werden."
+    static var failureMessage: String {
+        Localization.text(de: "Der Anmeldestart konnte nicht geändert werden.", en: "Launching at login could not be changed.")
+    }
     private static let logger = Logger(subsystem: "com.gesto.app", category: "loginItem")
 
     private(set) var status: LoginItemStatus = .disabled

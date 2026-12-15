@@ -1,4 +1,5 @@
 import Carbon.HIToolbox
+import GestoCore
 
 /// Names of keys in the trigger recorder and the settings (issue #281). A label is for display only; the key
 /// code is what a trigger matches.
@@ -10,10 +11,13 @@ enum TriggerKeyLabel {
         kVK_F20: "F20",
     ]
 
-    private static let specialKeys: [Int: String] = [
-        kVK_Return: "Return", kVK_Tab: "Tab", kVK_Space: "Leertaste", kVK_Delete: "Löschen",
-        kVK_Escape: "Esc", kVK_LeftArrow: "←", kVK_RightArrow: "→", kVK_UpArrow: "↑", kVK_DownArrow: "↓",
-    ]
+    private static var specialKeys: [Int: String] {
+        [
+            kVK_Return: "Return", kVK_Tab: "Tab", kVK_Space: Localization.text(de: "Leertaste", en: "Space"),
+            kVK_Delete: Localization.text(de: "Löschen", en: "Delete"),
+            kVK_Escape: "Esc", kVK_LeftArrow: "←", kVK_RightArrow: "→", kVK_UpArrow: "↑", kVK_DownArrow: "↓",
+        ]
+    }
 
     /// Keys that type a character on the ANSI layout, plus Return, Tab, Space and Delete. A trigger on one of
     /// them is warned about, because the key is needed for typing.
@@ -30,7 +34,7 @@ enum TriggerKeyLabel {
     ]
 
     /// Display name: function and special keys by name, other keys by their layout character in upper case,
-    /// anything else as `Taste <code>`.
+    /// anything else as `Taste <code>` (`Key <code>` in English). The label is stored with the trigger, so it keeps the language it was recorded in.
     static func label(keyCode: UInt16, character: Character?) -> String {
         let code = Int(keyCode)
         if let name = functionKeys[code] ?? specialKeys[code] {
@@ -39,7 +43,7 @@ enum TriggerKeyLabel {
         if let character {
             return String(character).uppercased()
         }
-        return "Taste \(keyCode)"
+        return Localization.text(de: "Taste \(keyCode)", en: "Key \(keyCode)")
     }
 
     static func isTypingKey(_ code: UInt16) -> Bool {

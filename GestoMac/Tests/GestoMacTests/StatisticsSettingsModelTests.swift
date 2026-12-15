@@ -119,4 +119,15 @@ struct StatisticsSettingsModelTests {
             #expect(!text.isEmpty)
         }
     }
+
+    @Test("English texts")
+    func englishTexts() {
+        Localization.$override.withValue(.english) {
+            #expect(StatisticsSettingsModel.sectionTitle == "Statistics")
+            #expect(StatisticsSettingsModel.toggleTitle == "Collect statistics")
+            #expect(StatisticsSettingsModel.deleteConfirmButton == "Delete")
+            #expect(StatisticsSettingsModel.statusText(for: .deleted) == "Statistics deleted.")
+            #expect(StatisticsSettingsModel.statusText(for: .failed) == "The statistics could not be deleted.")
+        }
+    }
 }

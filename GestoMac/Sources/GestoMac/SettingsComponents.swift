@@ -1,3 +1,4 @@
+import GestoCore
 import SwiftUI
 
 /// Accent-colored SF Symbol and title as a `Section` header (issue #95).
@@ -97,11 +98,11 @@ struct SettingsResetButton: View {
     let action: @MainActor () -> Void
 
     static let systemImage = "arrow.counterclockwise"
-    static let helpText = "Auf Standard zurücksetzen"
+    static var helpText: String { Localization.text(de: "Auf Standard zurücksetzen", en: "Reset to Default") }
 
     /// "Liquid Glass verwenden auf Standard zurücksetzen"
     static func accessibilityLabel(settingTitle: String) -> String {
-        "\(settingTitle) auf Standard zurücksetzen"
+        Localization.text(de: "\(settingTitle) auf Standard zurücksetzen", en: "Reset \(settingTitle) to default")
     }
 
     var body: some View {

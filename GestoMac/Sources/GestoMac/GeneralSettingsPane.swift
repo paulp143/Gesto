@@ -19,22 +19,38 @@ struct GeneralSettingsPane: View {
     let startTutorial: @MainActor () -> Void
 
     static let languageSectionSymbol = "globe"
-    static let gesturesSectionTitle = "Gesten"
-    static let recordTitle = "Aufnehmen"
-    static let cancelRecordingTitle = "Abbrechen"
+    static var gesturesSectionTitle: String { Localization.text(de: "Gesten", en: "Gestures") }
+    static var recordTitle: String { Localization.text(de: "Aufnehmen", en: "Record") }
+    static var cancelRecordingTitle: String { Localization.text(de: "Abbrechen", en: "Cancel") }
     static let gesturesSectionSymbol = "hand.draw"
-    static let gesturesToggleTitle = "Gesten erkennen"
-    static let gesturesHint = "Ausgeschaltet erkennt Gesto keine Gesten, und die Maustasten verhalten sich wie ohne Gesto."
-    static let gestureTriggerTitle = "Auslöser"
-    static let loginSectionTitle = "Anmeldung"
+    static var gesturesToggleTitle: String { Localization.text(de: "Gesten erkennen", en: "Recognize gestures") }
+    static var gesturesHint: String {
+        Localization.text(
+            de: "Ausgeschaltet erkennt Gesto keine Gesten, und die Maustasten verhalten sich wie ohne Gesto.",
+            en: "When off, Gesto recognizes no gestures and the mouse buttons behave as they do without Gesto."
+        )
+    }
+    static var gestureTriggerTitle: String { Localization.text(de: "Auslöser", en: "Trigger") }
+    static var loginSectionTitle: String { Localization.text(de: "Anmeldung", en: "Login") }
     static let loginSectionSymbol = "power"
-    static let launchAtLoginTitle = "Bei Anmeldung starten"
-    static let approvalHint = "Der Anmeldestart muss in den Systemeinstellungen unter Allgemein → Anmeldeobjekte erlaubt werden."
-    static let tutorialSectionTitle = "Einführung"
+    static var launchAtLoginTitle: String { Localization.text(de: "Bei Anmeldung starten", en: "Launch at login") }
+    static var approvalHint: String {
+        Localization.text(
+            de: "Der Anmeldestart muss in den Systemeinstellungen unter Allgemein → Anmeldeobjekte erlaubt werden.",
+            en: "Launching at login must be allowed in System Settings under General → Login Items."
+        )
+    }
+    static var openLoginItemsTitle: String { Localization.text(de: "Anmeldeobjekte öffnen …", en: "Open Login Items …") }
+    static var tutorialSectionTitle: String { Localization.text(de: "Einführung", en: "Introduction") }
     static let tutorialSectionSymbol = "graduationcap"
-    static let restartTutorialTitle = "Tutorial erneut starten"
-    static let restartTutorialHint = "Zeigt die Einführung mit Grundgesten, App-Menü und Einstellungen noch einmal. Das Starten ändert nichts. Änderungen im Schritt App-Menü gelten wirklich."
-    static let restartTutorialButton = "Starten"
+    static var restartTutorialTitle: String { Localization.text(de: "Tutorial erneut starten", en: "Restart Tutorial") }
+    static var restartTutorialHint: String {
+        Localization.text(
+            de: "Zeigt die Einführung mit Grundgesten, App-Menü und Einstellungen noch einmal. Das Starten ändert nichts. Änderungen im Schritt App-Menü gelten wirklich.",
+            en: "Shows the introduction to basic gestures, the app menu and Settings again. Starting it changes nothing. Changes you make in the app menu step do apply."
+        )
+    }
+    static var restartTutorialButton: String { Localization.text(de: "Starten", en: "Start") }
 
     var body: some View {
         Form {
@@ -119,7 +135,7 @@ struct GeneralSettingsPane: View {
                     Text(Self.approvalHint)
                         .font(.callout)
                         .foregroundStyle(.secondary)
-                    Button("Anmeldeobjekte öffnen …") { launchAtLogin.openSystemSettings() }
+                    Button(Self.openLoginItemsTitle) { launchAtLogin.openSystemSettings() }
                 }
                 if let message = launchAtLogin.errorMessage {
                     Text(message)

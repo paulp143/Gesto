@@ -170,4 +170,15 @@ struct GeneralSettingsPaneTests {
         #expect(install.state == .failed(.network))
         #expect(laidOutHeight(pane) > 0)
     }
+
+    @Test("English texts")
+    func englishTexts() {
+        Localization.$override.withValue(.english) {
+            #expect(GeneralSettingsPane.gesturesToggleTitle == "Recognize gestures")
+            #expect(GeneralSettingsPane.loginSectionTitle == "Login")
+            #expect(GeneralSettingsPane.launchAtLoginTitle == "Launch at login")
+            #expect(GeneralSettingsPane.openLoginItemsTitle == "Open Login Items …")
+            #expect(GeneralSettingsPane.restartTutorialButton == "Start")
+        }
+    }
 }

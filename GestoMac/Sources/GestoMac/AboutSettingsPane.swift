@@ -14,29 +14,45 @@ struct AboutSettingsPane: View {
     /// The exceptions stay folded until the user opens them.
     @State private var showsDetails = false
 
-    static let unknownValue = "unbekannt"
-    static let reportBugTitle = "Fehler melden"
+    static var unknownValue: String { Localization.text(de: "unbekannt", en: "unknown") }
+    static var reportBugTitle: String { Localization.text(de: "Fehler melden", en: "Report a Bug") }
     static let reportBugSymbol = "ladybug"
-    static let reportSecurityTitle = "Sicherheitsproblem melden"
+    static var reportSecurityTitle: String { Localization.text(de: "Sicherheitsproblem melden", en: "Report a Security Issue") }
     static let reportSecuritySymbol = "lock.shield"
     static let starTitle = "Star on GitHub"
     static let starSymbol = "star"
     static var releaseNotesTitle: String { ReleaseNotesPresentation.buttonTitle }
     static let releaseNotesSymbol = ReleaseNotesPresentation.buttonSymbol
-    static let privacySectionTitle = "Datenschutz"
+    static var privacySectionTitle: String { Localization.text(de: "Datenschutz", en: "Privacy") }
     static let privacySectionSymbol = "hand.raised"
     /// Not "erhebt keine Daten": on the Mac Gesto counts a local statistic (on by default), so the sentence says
     /// what is true: nothing is sent, and the statistic stays on the Mac. Linux has no statistic and says "erhebt keine".
-    static let privacyText = "Gesto sendet keine Daten an einen Online-Dienst. Die Statistik bleibt auf dem Mac."
-    static let detailsTitle = "Ausnahmen und Details"
+    static var privacyText: String {
+        Localization.text(
+            de: "Gesto sendet keine Daten an einen Online-Dienst. Die Statistik bleibt auf dem Mac.",
+            en: "Gesto sends no data to any online service. The statistics stay on the Mac."
+        )
+    }
+    static var detailsTitle: String { Localization.text(de: "Ausnahmen und Details", en: "Exceptions and Details") }
     /// Names the update check by the titles of the tab and section it lives in, so the text cannot drift from them.
     static var updateExceptionText: String {
-        "Einzige Ausnahme ist die Update-Prüfung unter \(SettingsTab.general.title) › \(UpdateCheckModel.sectionTitle). Sie ist standardmäßig aus und fragt eingeschaltet nur \(GitHubUpdateEndpoints.apiHost) nach der neuesten Version. Ein Update lädt Gesto nur, wenn du „Jetzt installieren“ drückst."
+        Localization.text(
+            de: "Einzige Ausnahme ist die Update-Prüfung unter \(SettingsTab.general.title) › \(UpdateCheckModel.sectionTitle). Sie ist standardmäßig aus und fragt eingeschaltet nur \(GitHubUpdateEndpoints.apiHost) nach der neuesten Version. Ein Update lädt Gesto nur, wenn du „Jetzt installieren“ drückst.",
+            en: "The only exception is the update check under \(SettingsTab.general.title) › \(UpdateCheckModel.sectionTitle). It is off by default and, when on, only asks \(GitHubUpdateEndpoints.apiHost) for the latest version. Gesto downloads an update only when you press “Install Now”."
+        )
     }
-    static let searchMenuText = "Das Such-Menü gibt markierten Text erst nach deinem Klick auf einen Web-Eintrag an den Standardbrowser weiter. Gesto selbst stellt dabei keine Anfrage."
+    static var searchMenuText: String {
+        Localization.text(
+            de: "Das Such-Menü gibt markierten Text erst nach deinem Klick auf einen Web-Eintrag an den Standardbrowser weiter. Gesto selbst stellt dabei keine Anfrage.",
+            en: "The search menu passes selected text to the default browser only after you click a web entry. Gesto itself makes no request."
+        )
+    }
     /// Names the statistics switch by the titles of the tab and section it lives in, so the text cannot drift from them.
     static var statisticsText: String {
-        "Die Statistik für Gesto Wrapped bleibt lokal und verlässt den Mac nie. Unter \(SettingsTab.general.title) › \(StatisticsSettingsModel.sectionTitle) lässt sie sich abschalten und löschen."
+        Localization.text(
+            de: "Die Statistik für Gesto Wrapped bleibt lokal und verlässt den Mac nie. Unter \(SettingsTab.general.title) › \(StatisticsSettingsModel.sectionTitle) lässt sie sich abschalten und löschen.",
+            en: "The statistics for Gesto Wrapped stay local and never leave the Mac. You can turn them off and delete them under \(SettingsTab.general.title) › \(StatisticsSettingsModel.sectionTitle)."
+        )
     }
 
     /// The value, or "unbekannt".

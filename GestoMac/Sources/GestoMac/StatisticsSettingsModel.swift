@@ -1,3 +1,4 @@
+import GestoCore
 import Observation
 
 /// The "Statistik" section of the general pane (issues #214, #215). The switch lives in `SettingsModel`;
@@ -12,16 +13,28 @@ final class StatisticsSettingsModel {
         case failed
     }
 
-    static let sectionTitle = "Statistik"
+    static var sectionTitle: String { Localization.text(de: "Statistik", en: "Statistics") }
     static let sectionSymbol = "chart.bar"
-    static let toggleTitle = "Statistik erfassen"
-    static let toggleHint = "Zählt auf diesem Mac pro Tag, welche Geste welche Aktion in welcher App auslöst, auch gestartete Apps. Solange in „Gesperrt“ etwas eingetragen ist, zählt Gesto auch die Domain der Seite, auf der du die Geste nutzt, soweit sie lesbar ist, auch in privaten Fenstern. Keine Uhrzeiten, keine Adressen, nichts verlässt den Mac. Grundlage für dein Gesto Wrapped."
-    static let deleteTitle = "Statistik löschen …"
-    static let deleteConfirmTitle = "Statistik löschen?"
-    static let deleteConfirmMessage = "Alle gespeicherten Zählungen werden gelöscht. Das lässt sich nicht rückgängig machen."
-    static let deleteConfirmButton = "Löschen"
-    static let deletedText = "Statistik gelöscht."
-    static let failedText = "Die Statistik konnte nicht gelöscht werden."
+    static var toggleTitle: String { Localization.text(de: "Statistik erfassen", en: "Collect statistics") }
+    static var toggleHint: String {
+        Localization.text(
+            de: "Zählt auf diesem Mac pro Tag, welche Geste welche Aktion in welcher App auslöst, auch gestartete Apps. Solange in „Gesperrt“ etwas eingetragen ist, zählt Gesto auch die Domain der Seite, auf der du die Geste nutzt, soweit sie lesbar ist, auch in privaten Fenstern. Keine Uhrzeiten, keine Adressen, nichts verlässt den Mac. Grundlage für dein Gesto Wrapped.",
+            en: "Counts per day on this Mac which gesture triggers which action in which app, including launched apps. As long as anything is listed under Blocked, Gesto also counts the domain of the page where you use the gesture, where it can be read, including in private windows. No times, no addresses, nothing leaves the Mac. The basis for your Gesto Wrapped."
+        )
+    }
+    static var deleteTitle: String { Localization.text(de: "Statistik löschen …", en: "Delete Statistics …") }
+    static var deleteConfirmTitle: String { Localization.text(de: "Statistik löschen?", en: "Delete statistics?") }
+    static var deleteConfirmMessage: String {
+        Localization.text(
+            de: "Alle gespeicherten Zählungen werden gelöscht. Das lässt sich nicht rückgängig machen.",
+            en: "All stored counts will be deleted. This cannot be undone."
+        )
+    }
+    static var deleteConfirmButton: String { Localization.text(de: "Löschen", en: "Delete") }
+    static var deletedText: String { Localization.text(de: "Statistik gelöscht.", en: "Statistics deleted.") }
+    static var failedText: String {
+        Localization.text(de: "Die Statistik konnte nicht gelöscht werden.", en: "The statistics could not be deleted.")
+    }
 
     private(set) var deleteState: DeleteState = .idle
     private let delete: @MainActor () async throws -> Void

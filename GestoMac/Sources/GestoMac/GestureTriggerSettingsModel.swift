@@ -13,7 +13,12 @@ final class GestureTriggerSettingsModel {
     }
 
     /// Shown under the recorder while it waits for the user's press.
-    static let recordingPrompt = "Drücke jetzt eine Maustaste, eine Taste oder halte Zusatztasten und lass sie los. Escape bricht ab."
+    static var recordingPrompt: String {
+        Localization.text(
+            de: "Drücke jetzt eine Maustaste, eine Taste oder halte Zusatztasten und lass sie los. Escape bricht ab.",
+            en: "Now press a mouse button or a key, or hold modifier keys and release them. Escape cancels."
+        )
+    }
 
     @ObservationIgnored private let settings: SettingsModel
     @ObservationIgnored private let driver: TriggerRecorderDriver

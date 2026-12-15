@@ -1,3 +1,4 @@
+import GestoCore
 import AppKit
 import SwiftUI
 import Testing
@@ -49,6 +50,14 @@ struct SettingsComponentsTests {
     func remainingPaneSymbolsExist() {
         for name in ["lock.shield", "app.badge", "globe"] {
             #expect(NSImage(systemSymbolName: name, accessibilityDescription: nil) != nil)
+        }
+    }
+
+    @Test("English texts")
+    func englishTexts() {
+        Localization.$override.withValue(.english) {
+            #expect(SettingsResetButton.helpText == "Reset to Default")
+            #expect(SettingsResetButton.accessibilityLabel(settingTitle: "Trigger") == "Reset Trigger to default")
         }
     }
 }
