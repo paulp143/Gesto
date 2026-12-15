@@ -81,7 +81,7 @@ Unit-Tests erreichen den Event-Tap, die Bedienungshilfen-Berechtigung und echte 
 36. [Agent] Den Speicher mit geöffnetem und geschlossenem Einstellungsfenster messen: `ps -o rss= -p "$(pgrep -x Gesto)"` und `footprint Gesto`. — **Erwartet:** Die Werte sind im Release-Issue notiert und im Verhältnis zu früheren Läufen unauffällig.
 
 - [ ] **[Nutzer]** Einstellungen → Über Gesto öffnen (#235). — **Erwartet:** Version und Build stimmen mit dem Statusmenü überein. „Star on GitHub“ öffnet das Repo im Browser. „Sicherheitsproblem melden“ öffnet die private Meldung (nichts absenden). „Fehler melden“ öffnet das Bug-Formular auf GitHub, **nach dem Merge prüfen**: Solange `bug.yml` nicht auf `main` liegt, zeigt GitHub ein leeres Formular oder eine 404-Seite. Ebenfalls nach dem Merge: Unter Issues → New issue steht neben den Vorlagen der Eintrag „Report a security vulnerability“, und das Bug-Formular nennt den privaten Link. Gesto selbst stellt beim Klick keine Anfrage (`lsof -i -a -p "$(pgrep -x Gesto)"` ohne Ausgabe).
-- [ ] **[Nutzer]** Neuerungen (#240): Die `.dmg` aus Schritt 1 über eine ältere installierte Version installieren und Gesto starten, danach beenden und erneut starten; anschließend Einstellungen → Über Gesto → „Neuerungen“ klicken. — **Erwartet:** Beim ersten Start erscheint einmal das Fenster „Neuerungen in Gesto“ mit allen Abschnitten seit der älteren Version, beim zweiten Start nicht mehr. Der Knopf zeigt alle Versionen bis zurück zu 0.0.5. Gesten funktionieren, während das Fenster offen ist. Gesto stellt dabei keine Anfrage (`lsof -i -a -p "$(pgrep -x Gesto)"` ohne Ausgabe).
+- [ ] **[Nutzer]** Neuerungen (#240): Die `.dmg` aus Schritt 1 über eine ältere installierte Version installieren und Gesto starten, danach beenden und erneut starten; anschließend Einstellungen → Über Gesto → „Neuerungen“ klicken. — **Erwartet:** Beim ersten Start erscheint einmal das Fenster „Neuerungen in Gesto“ mit allen Abschnitten seit der älteren Version, beim zweiten Start nicht mehr. Der Knopf zeigt alle Versionen bis zurück zu 0.0.5. Die Prüfung gilt in beiden Sprachen: Deutsch zeigt `ReleaseNotes.md`, Englisch `ReleaseNotes.en.md` („What's New in Gesto“), siehe den Abschnitt „Sprache (Phase 16)“. Gesten funktionieren, während das Fenster offen ist. Gesto stellt dabei keine Anfrage (`lsof -i -a -p "$(pgrep -x Gesto)"` ohne Ausgabe).
 
 ## Erweiterte Prüfung
 
@@ -209,6 +209,27 @@ Auf dem Laptop unter X11, mit einer Maus mit Seitentaste. Vorher `echo $XDG_SESS
 76. [Nutzer] Eine USB-Tastatur einstecken, während Gesto läuft, dann F9 halten und bewegen. — **Erwartet:** Der Grab sitzt auch auf der neuen Tastatur, die Geste wirkt.
 77. [Nutzer] Unter Wayland anmelden, Auslöser Alt + Linksklick wählen. — **Erwartet:** Hinweis „Unter Wayland gelten nur Maustasten ohne Zusatztasten.“ Der Daemon fällt auf den Rechtsklick zurück, und „Der Auslöser funktioniert nicht“ erscheint.
 78. [Nutzer] Latenz messen: `GestoLinux/scripts/measure-daemon.sh --help` ausführen und danach mit Alt + Linksklick ziehen. — **Erwartet:** p99 unter 1 ms. Den Wert im Issue #282 eintragen.
+
+## Sprache (Phase 16, #261)
+
+Prüft die zweisprachige Oberfläche und die Spracheinstellung. macOS auf dem Mac, Linux auf dem Laptop unter X11 (`echo $XDG_SESSION_TYPE` muss `x11` ausgeben).
+
+**macOS**
+
+- [ ] **[Nutzer]** Deutsch prüfen: Statusmenü, alle Tabs der Einstellungen, HUD bei einer Geste, Hilfeleiste, Tutorial (Allgemein › „Tutorial erneut starten“), Über Gesto › „Neuerungen“. — **Erwartet:** alles deutsch, kein englischer Rest außer Wrapped.
+- [ ] **[Nutzer]** Englisch über die Sprache pro App: Systemeinstellungen › Apps › Gesto › Sprache › English, Gesto neu starten, dieselben Stellen prüfen. — **Erwartet:** alles englisch, kein abgeschnittener Text, kein deutscher Rest außer Profiltiteln. „What's New“ zeigt die englischen Notes.
+- [ ] **[Nutzer]** Rückfall: dieselbe Einstellung auf Français. — **Erwartet:** Englisch.
+- [ ] **[Nutzer]** Spracheinstellung in Gesto: Allgemein › Sprache › „English“. — **Erwartet:** Hinweis „Wird nach dem Neustart von Gesto übernommen.“ und der Knopf „Jetzt neu starten“. Der Knopf startet Gesto neu, danach ist die Oberfläche englisch. Zurück über „System Language“ und „Restart Now“ ergibt wieder die Systemsprache.
+- [ ] **[Nutzer]** Die Sprache pro App wieder auf die Standardeinstellung stellen. — **Erwartet:** Ausgangszustand.
+
+**Linux (Laptop, Daemon im Terminal gestartet)**
+
+- [ ] **[Nutzer]** `pkill -x gesto; LANG=de_DE.UTF-8 LANGUAGE= gesto`, dann Tray-Menü und Tooltip, HUD, Hilfeleiste, alle Tabs der Einstellungen, Such-Menü („Dateien“) und Über › Neuerungen prüfen; beenden mit `Ctrl+C`. — **Erwartet:** alles deutsch.
+- [ ] **[Nutzer]** `pkill -x gesto; LANG=en_US.UTF-8 LANGUAGE= gesto`, dieselben Stellen. — **Erwartet:** alles englisch, Such-Menü „Files“, „What's New“ englisch, kein abgeschnittener Text.
+- [ ] **[Nutzer]** `pkill -x gesto; LANG=C LANGUAGE= gesto`, danach `pkill -x gesto; LANG=de_DE.UTF-8 LANGUAGE=en gesto`. — **Erwartet:** beide Male Englisch (Rückfall, und `LANGUAGE` hat Vorrang).
+- [ ] **[Nutzer]** Daemon im Hintergrund (`pkill -x gesto; LANG=de_DE.UTF-8 LANGUAGE= setsid gesto </dev/null >/dev/null 2>&1 &`), Einstellungen › Allgemein › Sprache › „English“, „Jetzt neu starten“. — **Erwartet:** Das Fenster öffnet nach 1–2 Sekunden englisch, Tray, HUD und Hilfeleiste sind englisch. **[Agent]** `pgrep -x gesto | wc -l` — **Erwartet:** `1`.
+- [ ] **[Nutzer]** `pkill -x gesto; LANG=de_DE.UTF-8 gesto-settings`, Sprache „English“, „Jetzt neu starten“. — **Erwartet:** Nur das Fenster startet englisch neu. **[Agent]** `pgrep -x gesto || echo "läuft nicht"` — **Erwartet:** `läuft nicht`.
+- [ ] **[Nutzer]** Zurück auf „System Language“ stellen und `pkill -x gesto`; Gesto danach normal über das Menü starten.
 
 ## Betriebssysteme
 
