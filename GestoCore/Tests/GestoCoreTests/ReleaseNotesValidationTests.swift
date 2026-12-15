@@ -46,3 +46,45 @@ struct ReleaseNotesValidationTests {
         ])
     }
 }
+
+@Suite("Release notes validation of both files (issue #266)")
+struct ReleaseNotesPairValidationTests {
+    private func version(_ string: String) throws -> ReleaseVersion {
+        try #require(ReleaseVersion(string))
+    }
+
+    @Test("A matching pair has no problems")
+    func matchingPair() throws {
+        let german = try ReleaseNotesFixtureFiles.text("valid_three_versions.md")
+        let english = try ReleaseNotesFixtureFiles.text("valid_three_versions.en.md")
+        let result = ReleaseNotesValidation.issues(german: german, english: english, release: try version("0.1.2"))
+        #expect(result.isEmpty)
+    }
+
+    @Test("A release section that only the German file lacks is reported for that file and as a difference")
+    func releaseMissingInOneFile() throws {
+        let german = try ReleaseNotesFixtureFiles.text("valid_three_versions.md")
+        let english = try ReleaseNotesFixtureFiles.text("parity_missing_section.en.md")
+        let result = ReleaseNotesValidation.issues(german: german, english: english, release: try version("0.1.1"))
+        #expect(result.german.isEmpty)
+        let missing = try version("0.1.1")
+        #expect(result.english == [ReleaseNotesIssue(line: nil, reason: .missingReleaseSection(missing))])
+        #expect(result.parity == [ReleaseNotesIssue(line: nil, reason: .sectionOnlyIn(missing, .german))])
+        #expect(!result.isEmpty)
+    }
+
+    @Test("German headings in the English file are reported in English terms")
+    func germanHeadingInEnglishFile() throws {
+        let german = try ReleaseNotesFixtureFiles.text("valid_three_versions.md")
+        let english = try ReleaseNotesFixtureFiles.text("unknown_group.en.md")
+        let result = ReleaseNotesValidation.issues(german: german, english: english, release: nil)
+        #expect(result.english.contains(ReleaseNotesIssue(line: 5, reason: .unknownGroup("Neu", expected: .english))))
+    }
+
+    @Test("One file in a given language")
+    func singleFileInLanguage() throws {
+        let english = try ReleaseNotesFixtureFiles.text("valid_three_versions.en.md")
+        #expect(ReleaseNotesValidation.issues(in: english, language: .english, release: nil).isEmpty)
+        #expect(!ReleaseNotesValidation.issues(in: english, language: .german, release: nil).isEmpty)
+    }
+}

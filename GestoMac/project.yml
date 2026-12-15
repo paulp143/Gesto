@@ -22,6 +22,8 @@ targets:
         buildPhase: resources
       - path: ../ReleaseNotes.md
         buildPhase: resources
+      - path: ../ReleaseNotes.en.md
+        buildPhase: resources
     dependencies:
       - package: GestoCore
     info:
@@ -69,7 +71,7 @@ targets:
       - name: Verify bundled data
         basedOnDependencyAnalysis: false
         script: |
-          for path in Profiles ReleaseNotes.md; do
+          for path in Profiles ReleaseNotes.md ReleaseNotes.en.md; do
             test -e "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/$path" || { echo "error: $path is missing from the app bundle"; exit 1; }
           done
     scheme:

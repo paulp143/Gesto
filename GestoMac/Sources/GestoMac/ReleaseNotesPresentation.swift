@@ -1,18 +1,19 @@
 import GestoCore
 
-/// Texts of the release notes window and its About button (issue #242). German, like the other UI texts.
+/// Texts of the release notes window and its About button (issue #242), in German and English: the words come from
+/// `ReleaseNotesTexts` (GestoCore), which Linux uses too (issue #266).
 enum ReleaseNotesPresentation {
-    static let buttonTitle = "Neuerungen"
+    static var buttonTitle: String { ReleaseNotesTexts.buttonTitle }
     static let buttonSymbol = "sparkles"
-    static let windowTitle = "Neuerungen in Gesto"
-    static let closeTitle = "Fertig"
-    static let emptyText = "Keine Neuerungen gefunden."
+    static var windowTitle: String { ReleaseNotesTexts.windowTitle }
+    static var closeTitle: String { ReleaseNotesTexts.closeTitle }
+    static var emptyText: String { ReleaseNotesTexts.emptyText }
 
     static func sectionTitle(_ version: ReleaseVersion) -> String {
-        "Version \(version)"
+        ReleaseNotesTexts.sectionTitle(version)
     }
 
     static func groupTitle(_ kind: ReleaseNotesGroupKind) -> String {
-        kind.rawValue
+        ReleaseNotesTexts.groupTitle(kind)
     }
 }

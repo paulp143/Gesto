@@ -21,7 +21,7 @@ struct AboutSettingsPane: View {
     static let reportSecuritySymbol = "lock.shield"
     static let starTitle = "Star on GitHub"
     static let starSymbol = "star"
-    static let releaseNotesTitle = ReleaseNotesPresentation.buttonTitle
+    static var releaseNotesTitle: String { ReleaseNotesPresentation.buttonTitle }
     static let releaseNotesSymbol = ReleaseNotesPresentation.buttonSymbol
     static let privacySectionTitle = "Datenschutz"
     static let privacySectionSymbol = "hand.raised"

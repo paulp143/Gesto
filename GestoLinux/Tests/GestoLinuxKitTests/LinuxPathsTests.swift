@@ -1,3 +1,4 @@
+import GestoCore
 import Testing
 @testable import GestoLinuxKit
 
@@ -150,13 +151,19 @@ struct LinuxPathsTests {
 @Suite("Release notes paths (issue #243)")
 struct LinuxReleaseNotesPathsTests {
     @Test func releaseNotesFileNextToTheVersionFile() {
-        #expect(LinuxPaths.releaseNotesFile(executablePath: "/x/bin/gesto") == "/x/bin/../share/gesto/ReleaseNotes.md")
-        #expect(LinuxPaths.releaseNotesFile(executablePath: "/x/bin/gesto") == LinuxPaths.versionFile(executablePath: "/x/bin/gesto").map { String($0.dropLast("version".count)) + "ReleaseNotes.md" })
+        #expect(LinuxPaths.releaseNotesFile(executablePath: "/x/bin/gesto", language: .german) == "/x/bin/../share/gesto/ReleaseNotes.md")
+        #expect(LinuxPaths.releaseNotesFile(executablePath: "/x/bin/gesto", language: .german) == LinuxPaths.versionFile(executablePath: "/x/bin/gesto").map { String($0.dropLast("version".count)) + "ReleaseNotes.md" })
+    }
+
+    @Test func englishReleaseNotesFileHasItsOwnName() {
+        #expect(LinuxPaths.releaseNotesFile(executablePath: "/x/bin/gesto", language: .english) == "/x/bin/../share/gesto/ReleaseNotes.en.md")
     }
 
     @Test func unsafeOrRelativeExecutableGivesNoFile() {
-        #expect(LinuxPaths.releaseNotesFile(executablePath: "bin/gesto") == nil)
-        #expect(LinuxPaths.releaseNotesFile(executablePath: "/x/\u{202E}gesto") == nil)
+        for language in Language.allCases {
+            #expect(LinuxPaths.releaseNotesFile(executablePath: "bin/gesto", language: language) == nil)
+            #expect(LinuxPaths.releaseNotesFile(executablePath: "/x/\u{202E}gesto", language: language) == nil)
+        }
     }
 
     @Test func stateFileUnderConfigDirectory() {

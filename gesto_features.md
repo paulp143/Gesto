@@ -174,13 +174,13 @@ Lokaler Jahresrückblick auf die Gestennutzung, nur macOS, englische Oberfläche
 
 ## Neuerungen (Phase 14, Issues #240–#247)
 
-Nach einem Update zeigt Gesto beim ersten Start der neuen Version einmal ein Fenster mit allen Neuerungen seit der zuletzt gesehenen Version (macOS und Linux). Quelle ist die kumulative `ReleaseNotes.md`, die der Agent pro Release schreibt und die im Build landet. Im Tab „Über Gesto“ öffnet „Neuerungen“ dasselbe Fenster mit dem gesamten Verlauf.
+Nach einem Update zeigt Gesto beim ersten Start der neuen Version einmal ein Fenster mit allen Neuerungen seit der zuletzt gesehenen Version (macOS und Linux). Quellen sind die kumulative `ReleaseNotes.md` (deutsch) und `ReleaseNotes.en.md` (englisch, Phase 16, #266), die der Agent pro Release schreibt und die im Build landen. Gezeigt wird die Datei, die zur Sprache der Oberfläche passt. Im Tab „Über Gesto“ öffnet „Neuerungen“ dasselbe Fenster mit dem gesamten Verlauf.
 
-- Inhalt nutzerorientiert, gegliedert in Neu, Verbessert, Behoben; vorerst nur Deutsch (Englisch später als eigenes Issue).
-- Eine Datei, ein Abschnitt pro Version, neueste oben. Bei Sprung über mehrere Versionen werden alle neueren Abschnitte gezeigt.
+- Inhalt nutzerorientiert, gegliedert in Neu, Verbessert, Behoben (englisch New, Improved, Fixed); deutsch und englisch (#266).
+- Zwei Dateien (je Sprache) mit denselben Versionen, Gruppen und derselben Anzahl Punkte, ein Abschnitt pro Version, neueste oben. Fehlt die Datei der Sprache oder hat sie keinen gültigen Abschnitt, zeigt Gesto die andere. Bei Sprung über mehrere Versionen werden alle neueren Abschnitte gezeigt.
 - Erstinstallation: kein Fenster, die Version wird still gemerkt. Ein Update von einer Version ohne Notes zeigt nur den Abschnitt der aktuellen Version.
 - Einmal, ohne Einstellung zum Abschalten. Keine Netzwerkzugriffe, keine Timer, kein Polling.
-- Der Release-Workflow prüft vor dem Tag, dass `ReleaseNotes.md` einen gültigen Abschnitt für die Version hat.
+- Der Release-Workflow prüft vor dem Tag, dass beide Dateien einen gültigen Abschnitt für die Version haben und dieselbe Struktur. Die CI prüft die Übereinstimmung bei jedem Pull Request.
 
 ## Linux: Start ohne Terminal (Issue #252)
 

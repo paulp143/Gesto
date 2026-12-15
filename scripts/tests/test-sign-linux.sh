@@ -109,6 +109,7 @@ make_content_archive() {
     cp "$tag_fingerprint" "$dir/gesto-1.2.3/share/gesto/update-key.fingerprint"
     echo "${2:-1.2.3}" > "$dir/gesto-1.2.3/share/gesto/version"
     printf '# Neuerungen in Gesto\n\n## %s\n' "${2:-1.2.3}" > "$dir/gesto-1.2.3/share/gesto/ReleaseNotes.md"
+    printf "# What's New in Gesto\n\n## %s\n" "${2:-1.2.3}" > "$dir/gesto-1.2.3/share/gesto/ReleaseNotes.en.md"
     tar -czf "$dir/archive.tar.gz" -C "$dir" gesto-1.2.3
     echo "$dir/archive.tar.gz"
 }
@@ -147,9 +148,33 @@ cp "$tag_key" "$nosection/gesto-1.2.3/share/gesto/update-key.gpg"
 cp "$tag_fingerprint" "$nosection/gesto-1.2.3/share/gesto/update-key.fingerprint"
 echo "1.2.3" > "$nosection/gesto-1.2.3/share/gesto/version"
 printf '# Neuerungen in Gesto\n\n## 1.2.2\n' > "$nosection/gesto-1.2.3/share/gesto/ReleaseNotes.md"
+printf "# What's New in Gesto\n\n## 1.2.3\n" > "$nosection/gesto-1.2.3/share/gesto/ReleaseNotes.en.md"
 tar -czf "$nosection/archive.tar.gz" -C "$nosection" gesto-1.2.3
 assert_exit 1 "$check" --archive "$nosection/archive.tar.gz" --version 1.2.3 --key "$tag_key" --fingerprint-file "$tag_fingerprint"
 assert_output_contains "ReleaseNotes.md has no section for 1.2.3"
+
+# The English release notes need the section too (issue #266).
+noenglish="$TEST_TMP/content/noenglish"
+mkdir -p "$noenglish/gesto-1.2.3/share/gesto"
+cp "$tag_key" "$noenglish/gesto-1.2.3/share/gesto/update-key.gpg"
+cp "$tag_fingerprint" "$noenglish/gesto-1.2.3/share/gesto/update-key.fingerprint"
+echo "1.2.3" > "$noenglish/gesto-1.2.3/share/gesto/version"
+printf '# Neuerungen in Gesto\n\n## 1.2.3\n' > "$noenglish/gesto-1.2.3/share/gesto/ReleaseNotes.md"
+printf "# What's New in Gesto\n\n## 1.2.2\n" > "$noenglish/gesto-1.2.3/share/gesto/ReleaseNotes.en.md"
+tar -czf "$noenglish/archive.tar.gz" -C "$noenglish" gesto-1.2.3
+assert_exit 1 "$check" --archive "$noenglish/archive.tar.gz" --version 1.2.3 --key "$tag_key" --fingerprint-file "$tag_fingerprint"
+assert_output_contains "ReleaseNotes.en.md has no section for 1.2.3"
+
+# An archive without the English file is refused.
+nofile="$TEST_TMP/content/nofile"
+mkdir -p "$nofile/gesto-1.2.3/share/gesto"
+cp "$tag_key" "$nofile/gesto-1.2.3/share/gesto/update-key.gpg"
+cp "$tag_fingerprint" "$nofile/gesto-1.2.3/share/gesto/update-key.fingerprint"
+echo "1.2.3" > "$nofile/gesto-1.2.3/share/gesto/version"
+printf '# Neuerungen in Gesto\n\n## 1.2.3\n' > "$nofile/gesto-1.2.3/share/gesto/ReleaseNotes.md"
+tar -czf "$nofile/archive.tar.gz" -C "$nofile" gesto-1.2.3
+assert_exit 1 "$check" --archive "$nofile/archive.tar.gz" --version 1.2.3 --key "$tag_key" --fingerprint-file "$tag_fingerprint"
+assert_output_contains "share/gesto/ReleaseNotes.en.md is missing from the archive"
 
 # The parser accepts trailing spaces and CRLF, so an archive with such a heading passes the archive check too.
 trailing="$TEST_TMP/content/trailing"
@@ -158,6 +183,7 @@ cp "$tag_key" "$trailing/gesto-1.2.3/share/gesto/update-key.gpg"
 cp "$tag_fingerprint" "$trailing/gesto-1.2.3/share/gesto/update-key.fingerprint"
 echo "1.2.3" > "$trailing/gesto-1.2.3/share/gesto/version"
 printf '# Neuerungen in Gesto\r\n\r\n## 1.2.3  \r\n' > "$trailing/gesto-1.2.3/share/gesto/ReleaseNotes.md"
+printf "# What's New in Gesto\r\n\r\n## 1.2.3  \r\n" > "$trailing/gesto-1.2.3/share/gesto/ReleaseNotes.en.md"
 tar -czf "$trailing/archive.tar.gz" -C "$trailing" gesto-1.2.3
 assert_exit 0 "$check" --archive "$trailing/archive.tar.gz" --version 1.2.3 --key "$tag_key" --fingerprint-file "$tag_fingerprint"
 
@@ -169,6 +195,7 @@ for heading in "1.2.30" "1.2.3-rc" "1x2y3"; do
     cp "$tag_fingerprint" "$wrong/gesto-1.2.3/share/gesto/update-key.fingerprint"
     echo "1.2.3" > "$wrong/gesto-1.2.3/share/gesto/version"
     printf '# Neuerungen in Gesto\n\n## %s\n' "$heading" > "$wrong/gesto-1.2.3/share/gesto/ReleaseNotes.md"
+    printf "# What's New in Gesto\n\n## 1.2.3\n" > "$wrong/gesto-1.2.3/share/gesto/ReleaseNotes.en.md"
     tar -czf "$wrong/archive.tar.gz" -C "$wrong" gesto-1.2.3
     assert_exit 1 "$check" --archive "$wrong/archive.tar.gz" --version 1.2.3 --key "$tag_key" --fingerprint-file "$tag_fingerprint"
     assert_output_contains "ReleaseNotes.md has no section for 1.2.3"

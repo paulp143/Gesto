@@ -5,23 +5,27 @@ import GestoCore
 import GestoLinuxKit
 
 /// The release notes window in GTK (issue #243): sections as plain labels (no markup) in a scrolled list, with a
-/// "Fertig" button. Standalone for `gesto-settings --release-notes`, as a dialog from the About tab.
+/// "Fertig"/"Done" button. Standalone for `gesto-settings --release-notes`, as a dialog from the About tab.
 enum ReleaseNotesWindow {
-    /// Reads and parses the packaged ReleaseNotes.md. Every problem goes to stderr; `nil` if the file is missing or unreadable.
-    static func load(executablePath: String) -> ReleaseNotes? {
-        guard let path = LinuxPaths.releaseNotesFile(executablePath: executablePath) else { return nil }
-        guard let text = try? String(contentsOfFile: path, encoding: .utf8) else {
-            FileHandle.standardError.write(Data("gesto-settings: cannot read \(path)\n".utf8))
-            return nil
+    /// Reads and parses the packaged release notes in `language`, else those of the other language (issue #266).
+    /// Every problem goes to stderr; `nil` if neither file is there or readable.
+    static func load(executablePath: String, language: Language = Localization.language) -> ReleaseNotes? {
+        ReleaseNotesLocalization.choose(preferred: language) { language in
+            let name = ReleaseNotesLocalization.fileName(for: language)
+            guard let path = LinuxPaths.releaseNotesFile(executablePath: executablePath, language: language) else { return nil }
+            guard let text = try? String(contentsOfFile: path, encoding: .utf8) else {
+                FileHandle.standardError.write(Data("gesto-settings: cannot read \(path)\n".utf8))
+                return nil
+            }
+            let result = ReleaseNotesParser.parse(text, language: language)
+            for issue in result.issues {
+                FileHandle.standardError.write(Data("gesto-settings: \(name) \(issue)\n".utf8))
+            }
+            return result.notes
         }
-        let result = ReleaseNotesParser.parse(text)
-        for issue in result.issues {
-            FileHandle.standardError.write(Data("gesto-settings: ReleaseNotes.md \(issue)\n".utf8))
-        }
-        return result.notes
     }
 
-    /// The sections, each with its groups and items, in a scrolled list; "Fertig" calls `close`.
+    /// The sections, each with its groups and items, in a scrolled list; the close button calls `close`.
     static func content(sections: [ReleaseNotesSection], close: @escaping () -> Void) -> Widget {
         let list = gesto_box_new(1, 12)!
         gesto_widget_set_margins(list, 20)

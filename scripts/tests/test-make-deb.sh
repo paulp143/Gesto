@@ -68,12 +68,22 @@ if [ "$(uname -s)" = "Linux" ] && command -v dpkg-deb >/dev/null 2>&1; then
     printf '#!/bin/sh\nexit 0\n' > "$stage/share/gesto/setup-permissions.sh"
     chmod 0755 "$stage/share/gesto/setup-permissions.sh"
     printf '# Neuerungen in Gesto\n\n## 9.9.9\n' > "$stage/share/gesto/ReleaseNotes.md"
+    printf "# What's New in Gesto\n\n## 9.9.9\n" > "$stage/share/gesto/ReleaseNotes.en.md"
 
     out1="$TEST_TMP/dist1"
     out2="$TEST_TMP/dist2"
     assert_exit 0 "$make_deb" --stage "$stage" --version 9.9.9 --output "$out1" --epoch 1700000000
     sleep 1
     assert_exit 0 "$make_deb" --stage "$stage" --version 9.9.9 --output "$out2" --epoch 1700000000
+
+    # A stage that lacks one of the two release notes files is refused (issues #243, #266).
+    for notes in ReleaseNotes.md ReleaseNotes.en.md; do
+        incomplete="$TEST_TMP/stage-without-${notes//./_}"
+        cp -R "$stage" "$incomplete"
+        rm "$incomplete/share/gesto/$notes"
+        assert_exit 1 "$make_deb" --stage "$incomplete" --version 9.9.9 --output "$TEST_TMP/dist-without-${notes//./_}" --epoch 1700000000
+        assert_output_contains "$notes"
+    done
 
     deb1="$out1/gesto_9.9.9_amd64.deb"
     deb2="$out2/gesto_9.9.9_amd64.deb"
@@ -106,10 +116,12 @@ if [ "$(uname -s)" = "Linux" ] && command -v dpkg-deb >/dev/null 2>&1; then
         done
 
         # The release notes ship in the package (issue #243).
-        if ! dpkg-deb -c "$deb1" | grep -q './usr/share/gesto/ReleaseNotes.md$'; then
-            echo "FAIL: the .deb does not contain usr/share/gesto/ReleaseNotes.md"
-            failures=$((failures + 1))
-        fi
+        for notes in ReleaseNotes.md ReleaseNotes.en.md; do
+            if ! dpkg-deb -c "$deb1" | grep -q "./usr/share/gesto/${notes//./\\.}\$"; then
+                echo "FAIL: the .deb does not contain usr/share/gesto/$notes"
+                failures=$((failures + 1))
+            fi
+        done
 
         # Control archive must contain only ./ and ./control (no root maintainer scripts).
         ctrl_entries=$(dpkg-deb --ctrl-tarfile "$deb1" | tar -tf - | sort | tr '\n' ' ')

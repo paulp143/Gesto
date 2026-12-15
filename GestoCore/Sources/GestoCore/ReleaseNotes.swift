@@ -1,5 +1,6 @@
 /// Group headings of ReleaseNotes.md (issue #240). The raw values are part of the file format and are German,
-/// because the release notes are user-facing text.
+/// because the release notes are user-facing text. `heading(in:)` gives the heading per language: the English file
+/// `ReleaseNotes.en.md` uses New, Improved and Fixed (issue #266).
 public enum ReleaseNotesGroupKind: String, CaseIterable, Sendable {
     case new = "Neu"
     case improved = "Verbessert"
@@ -36,7 +37,7 @@ public enum ReleaseNotesSelection: Equatable, Sendable {
     case only(ReleaseVersion)
 }
 
-/// The valid sections of ReleaseNotes.md, newest first.
+/// The valid sections of one release notes file, newest first.
 public struct ReleaseNotes: Equatable, Sendable {
     /// Newest first, strictly descending.
     public let sections: [ReleaseNotesSection]

@@ -29,9 +29,12 @@ struct ReleaseArchiveIntegrationTests {
         try (version + "\n").write(to: stage.appendingPathComponent("share/gesto/version"), atomically: true, encoding: .utf8)
         try "key".write(to: stage.appendingPathComponent("share/gesto/update-key.gpg"), atomically: true, encoding: .utf8)
         try (fingerprint + "\n").write(to: stage.appendingPathComponent("share/gesto/update-key.fingerprint"), atomically: true, encoding: .utf8)
-        // make-linux-archive.sh requires the release notes and checks their section for the version (issue #243).
+        // make-linux-archive.sh requires the release notes in both languages (issues #243, #266).
         try "# Neuerungen in Gesto\n\n## \(version)\n".write(
             to: stage.appendingPathComponent("share/gesto/ReleaseNotes.md"), atomically: true, encoding: .utf8
+        )
+        try "# What's New in Gesto\n\n## \(version)\n".write(
+            to: stage.appendingPathComponent("share/gesto/ReleaseNotes.en.md"), atomically: true, encoding: .utf8
         )
         return stage
     }
@@ -81,6 +84,7 @@ struct ReleaseArchiveIntegrationTests {
         #expect(FileManager.default.isExecutableFile(atPath: installer.path))
         #expect(FileManager.default.fileExists(atPath: update.appURL.appendingPathComponent("share/gesto/profiles/a.json").path))
         #expect(FileManager.default.fileExists(atPath: update.appURL.appendingPathComponent("share/gesto/ReleaseNotes.md").path))
+        #expect(FileManager.default.fileExists(atPath: update.appURL.appendingPathComponent("share/gesto/ReleaseNotes.en.md").path))
     }
 }
 #endif

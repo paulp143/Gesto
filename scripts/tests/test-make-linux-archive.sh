@@ -34,6 +34,7 @@ make_stage() {
     echo "key bytes" > "$dir/share/gesto/update-key.gpg"
     echo "0123456789ABCDEF0123456789ABCDEF01234567" > "$dir/share/gesto/update-key.fingerprint"
     printf '# Neuerungen in Gesto\n\n## 1.2.3\n' > "$dir/share/gesto/ReleaseNotes.md"
+    printf "# What's New in Gesto\n\n## 1.2.3\n" > "$dir/share/gesto/ReleaseNotes.en.md"
 }
 stage="$TEST_TMP/stage"
 make_stage "$stage"
@@ -47,6 +48,12 @@ make_stage "$no_notes"
 rm "$no_notes/share/gesto/ReleaseNotes.md"
 assert_exit 1 "$make_archive" --stage "$no_notes" --version 1.2.3 --output "$TEST_TMP/out-no-notes" --epoch 1700000000
 assert_output_contains "ReleaseNotes.md"
+# A stage without the English release notes is refused too (issue #266).
+no_english="$TEST_TMP/stage-no-english"
+make_stage "$no_english"
+rm "$no_english/share/gesto/ReleaseNotes.en.md"
+assert_exit 1 "$make_archive" --stage "$no_english" --version 1.2.3 --output "$TEST_TMP/out-no-english" --epoch 1700000000
+assert_output_contains "ReleaseNotes.en.md"
 
 # Reproducible: the same input gives the same bytes, also from another directory and after touching the stage.
 touch "$stage/bin/gesto"
