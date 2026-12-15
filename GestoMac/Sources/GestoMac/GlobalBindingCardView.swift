@@ -22,7 +22,7 @@ struct GlobalBindingCardView: View {
 
     /// Shortcut and origin, shown as tooltip.
     private var detailText: String? {
-        let parts = [row.shortcutText.map { "Kürzel \($0)" }, row.caption].compactMap { $0 }
+        let parts = [row.shortcutText.map { Localization.text(de: "Kürzel \($0)", en: "Shortcut \($0)") }, row.caption].compactMap { $0 }
         return parts.isEmpty ? nil : parts.joined(separator: ", ")
     }
 

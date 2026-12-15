@@ -53,37 +53,78 @@ final class AppProfilesSettingsModel: BindingListModel {
     nonisolated private static let logger = Logger(subsystem: "com.gesto.app", category: "gesture")
 
     static let title = "Apps"
-    static let addButton = "App hinzufügen …"
-    static let deleteButton = "Profil löschen …"
-    static func deleteConfirmTitle(name: String) -> String { "Profil „\(name)“ löschen?" }
+    static var addButton: String { Localization.text(de: "App hinzufügen …", en: "Add App …") }
+    static var deleteButton: String { Localization.text(de: "Profil löschen …", en: "Delete Profile …") }
+    static func deleteConfirmTitle(name: String) -> String { Localization.text(de: "Profil „\(name)“ löschen?", en: "Delete profile “\(name)”?") }
     static func deleteConfirmMessage(name: String) -> String {
-        "Die Gesten dieses Profils gehen verloren. In \(name) gelten danach wieder die globalen Gesten."
+        Localization.text(
+            de: "Die Gesten dieses Profils gehen verloren. In \(name) gelten danach wieder die globalen Gesten.",
+            en: "The gestures of this profile will be lost. In \(name), the global gestures apply again afterwards."
+        )
     }
-    static let deleteConfirmButton = "Löschen"
+    static var deleteConfirmButton: String { Localization.text(de: "Löschen", en: "Delete") }
     static let nameLabel = "Name"
-    static let emptyNameHint = "Der Name darf nicht leer sein und keine Steuerzeichen enthalten."
-    static let addGestureButton = "Geste hinzufügen"
-    static let chooseActionButton = "Aktion wählen"
-    static let discardButton = "Verwerfen"
-    static func overridesCaption(globalTitle: String) -> String { "ersetzt global: \(globalTitle)" }
-    static func existingProfileMessage(name: String) -> String {
-        "Für \(name) gibt es schon ein Profil. Es ist ausgewählt."
+    static var emptyNameHint: String {
+        Localization.text(
+            de: "Der Name darf nicht leer sein und keine Steuerzeichen enthalten.",
+            en: "The name must not be empty or contain control characters."
+        )
     }
-    static let bundledCaption = "mitgeliefert"
-    static let bundledChangedCaption = "mitgeliefert, geändert"
-    static let bundledOffCaption = "mitgeliefert, aus"
-    static let emptyListMessage = "Noch keine eigenen Profile. Füge eine App hinzu."
-    static let footer = "Die Gesten eines Profils gelten nur in dieser App und ersetzen dort die globale Geste mit denselben Richtungen. Alle anderen globalen Gesten wirken weiter."
-    static let pickerMessage = "App für ein App-Profil auswählen"
+    static var addGestureButton: String { Localization.text(de: "Geste hinzufügen", en: "Add Gesture") }
+    static var chooseActionButton: String { Localization.text(de: "Aktion wählen", en: "Choose Action") }
+    static var discardButton: String { Localization.text(de: "Verwerfen", en: "Discard") }
+    static func overridesCaption(globalTitle: String) -> String { Localization.text(de: "ersetzt global: \(globalTitle)", en: "replaces global: \(globalTitle)") }
+    static func existingProfileMessage(name: String) -> String {
+        Localization.text(
+            de: "Für \(name) gibt es schon ein Profil. Es ist ausgewählt.",
+            en: "There is already a profile for \(name). It is selected."
+        )
+    }
+    static var bundledCaption: String { Localization.text(de: "mitgeliefert", en: "bundled") }
+    static var bundledChangedCaption: String { Localization.text(de: "mitgeliefert, geändert", en: "bundled, changed") }
+    static var bundledOffCaption: String { Localization.text(de: "mitgeliefert, aus", en: "bundled, off") }
+    static var emptyListMessage: String {
+        Localization.text(
+            de: "Noch keine eigenen Profile. Füge eine App hinzu.",
+            en: "No custom profiles yet. Add an app."
+        )
+    }
+    static var footer: String {
+        Localization.text(
+            de: "Die Gesten eines Profils gelten nur in dieser App und ersetzen dort die globale Geste mit denselben Richtungen. Alle anderen globalen Gesten wirken weiter.",
+            en: "The gestures of a profile apply only in this app and replace the global gesture with the same directions there. All other global gestures keep working."
+        )
+    }
+    static var pickerMessage: String {
+        Localization.text(
+            de: "App für ein App-Profil auswählen",
+            en: "Choose an app for an app profile"
+        )
+    }
 
-    static let enabledToggle = "Profil aktiv"
-    static func disabledNote(name: String) -> String { "Profil aus: In \(name) gelten nur die globalen Gesten." }
-    static let factoryResetButton = "Auf Werkseinstellung zurücksetzen …"
-    static func factoryResetConfirmTitle(name: String) -> String { "Profil „\(name)“ auf Werkseinstellung zurücksetzen?" }
-    static let factoryResetConfirmMessage = "Alle geänderten, hinzugefügten und entfernten Gesten dieses Profils gehen verloren. Das Profil wird wieder eingeschaltet."
-    static let factoryResetConfirmButton = "Zurücksetzen"
-    static let groupProfileShortcuts = "Kürzel des Profils"
-    static let bundledFooter = "Änderungen an mitgelieferten Profilen bleiben bei Updates erhalten. Neue Gesten eines Updates erscheinen automatisch."
+    static var enabledToggle: String { Localization.text(de: "Profil aktiv", en: "Profile enabled") }
+    static func disabledNote(name: String) -> String { Localization.text(de: "Profil aus: In \(name) gelten nur die globalen Gesten.", en: "Profile off: In \(name) only the global gestures apply.") }
+    static var factoryResetButton: String {
+        Localization.text(
+            de: "Auf Werkseinstellung zurücksetzen …",
+            en: "Reset to Factory Settings …"
+        )
+    }
+    static func factoryResetConfirmTitle(name: String) -> String { Localization.text(de: "Profil „\(name)“ auf Werkseinstellung zurücksetzen?", en: "Reset profile “\(name)” to factory settings?") }
+    static var factoryResetConfirmMessage: String {
+        Localization.text(
+            de: "Alle geänderten, hinzugefügten und entfernten Gesten dieses Profils gehen verloren. Das Profil wird wieder eingeschaltet.",
+            en: "All changed, added and removed gestures of this profile will be lost. The profile is turned on again."
+        )
+    }
+    static var factoryResetConfirmButton: String { Localization.text(de: "Zurücksetzen", en: "Reset") }
+    static var groupProfileShortcuts: String { Localization.text(de: "Kürzel des Profils", en: "Profile Shortcuts") }
+    static var bundledFooter: String {
+        Localization.text(
+            de: "Änderungen an mitgelieferten Profilen bleiben bei Updates erhalten. Neue Gesten eines Updates erscheinen automatisch.",
+            en: "Changes to bundled profiles are kept across updates. New gestures from an update appear automatically."
+        )
+    }
 
     init(
         settings: SettingsModel,
@@ -241,9 +282,9 @@ final class AppProfilesSettingsModel: BindingListModel {
             } else {
                 caption = globals.action(for: gesture).map { Self.overridesCaption(globalTitle: ActionPresentation.title(for: $0)) }
             }
-            var label = "\(actionTitle), Geste \(GesturePresentation.accessibilityLabel(for: gesture))"
+            var label = Localization.text(de: "\(actionTitle), Geste \(GesturePresentation.accessibilityLabel(for: gesture))", en: "\(actionTitle), gesture \(GesturePresentation.accessibilityLabel(for: gesture))")
             if let shortcutText {
-                label += ", Kürzel \(shortcutText)"
+                label += Localization.text(de: ", Kürzel \(shortcutText)", en: ", shortcut \(shortcutText)")
             }
             if let caption {
                 label += ", \(caption)"
@@ -316,9 +357,9 @@ final class AppProfilesSettingsModel: BindingListModel {
 
             let shortcutText = boundAction.flatMap(ActionPresentation.shortcutText(for:))
 
-            var label = "\(actionTitle), Geste \(GesturePresentation.accessibilityLabel(for: g))"
+            var label = Localization.text(de: "\(actionTitle), Geste \(GesturePresentation.accessibilityLabel(for: g))", en: "\(actionTitle), gesture \(GesturePresentation.accessibilityLabel(for: g))")
             if let shortcutText {
-                label += ", Kürzel \(shortcutText)"
+                label += Localization.text(de: ", Kürzel \(shortcutText)", en: ", shortcut \(shortcutText)")
             }
             if let caption {
                 label += ", \(caption)"

@@ -357,4 +357,15 @@ private final class DeferredApplicationPicker: ApplicationPicker {
         completion?(result)
         completion = nil
     }
+
+    @MainActor
+    @Test("English texts")
+    func englishTexts() {
+        Localization.$override.withValue(.english) {
+            #expect(AppProfilesSettingsModel.addButton == "Add App …")
+            #expect(AppProfilesSettingsModel.bundledOffCaption == "bundled, off")
+            #expect(AppProfilesSettingsModel.deleteConfirmTitle(name: "Safari") == "Delete profile “Safari”?")
+            #expect(AppProfilesSettingsModel.disabledNote(name: "Safari") == "Profile off: In Safari only the global gestures apply.")
+        }
+    }
 }

@@ -544,4 +544,17 @@ struct GlobalChoiceGroupsTests {
         let model = makeModel([shortcut])
         #expect(GlobalBindingsSettingsModel.choiceGroups(userShortcuts: [shortcut]) == model.choiceGroups)
     }
+
+    @MainActor
+    @Test("English texts")
+    func englishTexts() {
+        Localization.$override.withValue(.english) {
+            #expect(GlobalBindingsSettingsModel.recordButton == "Record")
+            #expect(GlobalBindingsSettingsModel.groupAppMenu == "App Menu")
+            #expect(GlobalBindingsSettingsModel.savedHint(gesture: "↓", actionTitle: "Back") == "Saved: ↓ for “Back”.")
+            #expect(GlobalBindingsSettingsModel.conflictHint(gesture: "↓", actionTitle: "Back")
+                == "↓ is already assigned to “Back”. Nothing was changed.")
+            #expect(GlobalBindingsSettingsModel.changedCaption(defaultTitle: "Back") == "changed – default: Back")
+        }
+    }
 }

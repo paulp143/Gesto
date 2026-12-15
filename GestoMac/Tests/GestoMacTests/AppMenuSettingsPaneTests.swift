@@ -179,4 +179,14 @@ struct AppMenuSettingsPaneTests {
             #expect(!text.contains("Schalter"))
         }
     }
+
+    @MainActor
+    @Test("English texts")
+    func englishTexts() {
+        Localization.$override.withValue(.english) {
+            #expect(AppMenuSettingsPane.emptySlot == "Empty")
+            #expect(AppMenuSettingsPane.chooseButton == "Choose…")
+            #expect(AppMenuSettingsPane.directionTitle(.upRight) == "Top Right")
+        }
+    }
 }
