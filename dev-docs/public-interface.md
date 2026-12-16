@@ -154,11 +154,65 @@ Die Standard-Einträge des Such-Menüs sind Inhalt und kein Teil der Schnittstel
 
 ## 4. Linux-Socket-Vertrag
 
-Folgt mit #273.
+Gelockt durch `GestoLinux/Tests/GestoAgentProtocolTests/WireContractTests.swift` (jede Nachrichtenart als Literal-Zeile) und `LinuxUpdateContractTests.swift`.
+
+**Agent-Socket.** Der Daemon startet den Agenten mit einem `socketpair`; der Agent bekommt sein Ende als fd 0. Eine Nachricht ist eine Zeile, Felder sind durch Tab getrennt, Textfelder escaped (`\` → `\\`, Tab → `\t`, Zeilenumbruch → `\n`). Längste Zeile 16 384 Byte ohne Zeilenumbruch, längere werden bis zum Zeilenumbruch verworfen.
+
+| Richtung | Art | Felder nach der Art |
+|---|---|---|
+| Daemon → Agent | `hud-show`, `hud-hide`, `help-bar-hide`, `stroke-begin`, `trail-point`, `search-menu-close`, `launch-files` | keine |
+| | `hud-update` | Pfeile, Beschriftung |
+| | `hud-text` | Text, Millisekunden |
+| | `help-bar` | Titel, Sekunden, dann Paare Pfeile und Beschriftung |
+| | `tray` | `running` oder `paused` oder `attention` plus Text |
+| | `problem` | Titel, Text |
+| | `overlay-style` | 8 Felder: HUD-Anker (3), Hilfeleisten-Anker (3), Linienbreite, Farbe (`RRGGBB` oder `accent`) |
+| | `update-setting` | `1` oder `0` |
+| | `search-menu-open` | Dreiergruppen `web` oder `files`, Titel, Vorlage (leer bei `files`) |
+| Agent → Daemon | `open-settings`, `toggle-pause`, `quit`, `files-launch-failed` | keine |
+| | `ready` | `hud`, `trail` (je `1`/`0`) |
+| | `search-files` | Suchtext |
+
+**Update-Socket.** `$XDG_RUNTIME_DIR/gesto-update.sock` (kein Rückfall auf einen anderen Ordner). Agent → Hilfsprogramm: `update-cmd` mit `set-enabled <1|0>`, `check-at-launch`, `check-now`, `install`, `confirm`, `cancel`. Hilfsprogramm → Agent: `update-restart` und `update-status` mit immer 8 Feldern (Prüfung: Art und zwei Argumente, Installation: Art und zwei Argumente, Blocker, Debian-Flag).
+
+**Regeln:**
+- Unbekannte Zeilen und falsche Feldzahlen werden auf beiden Seiten verworfen, nie geraten.
+- Eine bestehende Art behält Feldzahl, Reihenfolge und Bedeutung.
+- Neue Information kommt als neue Art. Alternativ akzeptiert der Decoder die alte und die neue Feldzahl (Beispiel `ready`: das alte `ready\t1` mit einem Feld gilt als `trail: 0`; es stammt aus der Zeit vor dem ersten Release, der Decoder liest es weiter).
+- Beim Selbst-Update können Daemon und Agent kurz in verschiedenen Versionen laufen; deshalb gilt die Verträglichkeit in beide Richtungen.
+- Neue Art oder neuer Enum-Wert: MINOR, mit neuer Zeile in `WireContractTests`. Eine bestehende Zeile ändern: MAJOR.
 
 ## 5. Release-Dateien und Update-Format
 
-Folgt mit #273.
+Gelockt durch `ReleaseContractTests.swift` (mit der echten Antwort von 0.7.0 als Fixture `release-feed/github-release-v0.7.0.json`), `LinuxUpdateContractTests.swift` und `scripts/tests/test-release-file-names.sh`.
+
+**Dateinamen je Release** (Version ohne `v`; der Tag heißt `vX.Y.Z`):
+
+| Datei | Zweck |
+|---|---|
+| `Gesto-X.Y.Z.dmg`, `Gesto-X.Y.Z.dmg.sha256` | macOS-Installation, Cask des Homebrew-Taps |
+| `Gesto-X.Y.Z.zip`, `Gesto-X.Y.Z.zip.sha256` | macOS-Selbst-Update |
+| `gesto_X.Y.Z_amd64.deb`, `.sha256` | Linux-Paket (Updates über `apt`) |
+| `gesto-X.Y.Z-linux-amd64.tar.gz`, `.sha256`, `.sig` | Linux-Selbst-Update mit abgetrennter Signatur |
+
+`.sha256` hat das Format von `shasum -a 256`: `<64 Hex>  <Dateiname>`.
+
+**GitHub-Felder, die ältere Versionen lesen:** `tag_name` (mit `v`), `draft`, `prerelease`, je Asset `name`, `id`, `size`, `state` (muss `uploaded` sein). Die Download-URL wird aus der Asset-ID gebaut, `html_url` wird nie benutzt. Weitere Felder werden ignoriert.
+
+**Grenzen:** Antwort 1 MiB, Verschachtelung 64 Ebenen, ZIP 50 MiB (52 428 800), Linux-Archiv 128 MiB (134 217 728, 0.7.0: 90 346 586 Byte), Signatur 8 KiB. Antworten von `api.github.com`, genau eine Weiterleitung auf `release-assets.githubusercontent.com` oder `objects.githubusercontent.com`.
+
+**macOS-ZIP:** enthält genau `Gesto.app`, keine symbolischen Links, gleiches Zertifikat und gleiche Bundle-ID wie die laufende App, Version der App = Tag.
+
+**Linux-Archiv:** ein Ordner `gesto-X.Y.Z` mit den Dateien aus `LinuxUpdateLayout.requiredFiles` (4 Programme, `share/gesto/version`, `update-key.gpg`, `update-key.fingerprint`, `setup-permissions.sh`, `install-user.sh`), höchstens 4096 Einträge, Datei 256 MiB, gesamt 512 MiB. Schlüsseldatei und Fingerabdruck sind unveränderlich; die Signatur wird mit `gpgv` gegen den Schlüssel der laufenden Installation geprüft. `scripts/release/verify-linux-archive-content.sh` lehnt Archive über der Grenze ab.
+
+**Cask:** `https://github.com/paulp143/Gesto/releases/download/v#{version}/Gesto-#{version}.dmg`.
+
+**Kommandozeile:** `gesto --print-active-app` ist stabil. Weitere Optionen von `gesto` sind es nicht.
+
+**Regeln:**
+- Namen und Grenzen ändern = MAJOR, weil ältere Versionen das Update sonst nicht finden oder ablehnen.
+- Eine Grenze darf nur steigen, wenn das Archiv trotzdem unter der alten Grenze bleibt (ältere Versionen kennen die neue nicht).
+- Eine neue Datei neben den bestehenden = MINOR.
 
 ## 6. Änderungsregeln
 

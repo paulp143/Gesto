@@ -119,6 +119,11 @@ assert_exit 2 "$check" --archive "$good" --version 1.2 --key "$tag_key" --finger
 assert_exit 0 "$check" --archive "$good" --version 1.2.3 --key "$tag_key" --fingerprint-file "$tag_fingerprint"
 assert_output_contains "carries the key, the fingerprint and version 1.2.3"
 
+# The size cap equals ReleaseFeed.maximumLinuxArchiveBytes: an archive that older clients would reject is not signed.
+assert_exit 1 "$check" --archive "$good" --version 1.2.3 --key "$tag_key" --fingerprint-file "$tag_fingerprint" --max-bytes 10
+assert_output_contains "accept at most 10"
+assert_exit 2 "$check" --archive "$good" --version 1.2.3 --key "$tag_key" --fingerprint-file "$tag_fingerprint" --max-bytes many
+
 other_key="$TEST_TMP/content/other.gpg"
 printf 'another key\n' > "$other_key"
 assert_exit 1 "$check" --archive "$good" --version 1.2.3 --key "$other_key" --fingerprint-file "$tag_fingerprint"
