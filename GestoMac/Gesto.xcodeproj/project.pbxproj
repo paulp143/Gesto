@@ -383,6 +383,7 @@
 		DBD49CAAC1546140A67F5947 /* SettlingWriterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1FD7CCB869EAF9614FC5D483 /* SettlingWriterTests.swift */; };
 		DC80D0FCA345EB64DCCC5596 /* GlobalBindingsSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF1F622D26181EB9FD48E2E2 /* GlobalBindingsSection.swift */; };
 		DD4E6A1D602E35E3A045B654 /* UpdateCheckModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F97B5880D3E72922C0940B6D /* UpdateCheckModel.swift */; };
+		DDC8F80B61F70048584AE58E /* UserDefaultsContractTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 176616ACECA3BB73ABDE2A7B /* UserDefaultsContractTests.swift */; };
 		DE2C98C5EE429526177E2F0E /* SearchMenuController.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDA9B630E0896D0B6E2BC873 /* SearchMenuController.swift */; };
 		DF1A70EF7D9E2B67DBFB18F0 /* ReleaseNotesWindowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7DEE387F57AD8DBD321EF14C /* ReleaseNotesWindowTests.swift */; };
 		DFA34B3E7F2361C9D0353817 /* SearchMenuNativeMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10910D08CD31017AEA84819 /* SearchMenuNativeMenu.swift */; };
@@ -471,6 +472,7 @@
 		15A42C402616586183E676F9 /* OverlayPositionPreviewTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverlayPositionPreviewTests.swift; sourceTree = "<group>"; };
 		16A0CC0E1B7EC4989E83F70B /* RunningAppSigning.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunningAppSigning.swift; sourceTree = "<group>"; };
 		16A576765641D0AD756E3323 /* GlobalBindingsReRecordingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlobalBindingsReRecordingTests.swift; sourceTree = "<group>"; };
+		176616ACECA3BB73ABDE2A7B /* UserDefaultsContractTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserDefaultsContractTests.swift; sourceTree = "<group>"; };
 		17BC06F0520622B0FEB130A7 /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
 		17DD15F63EB4FF7309D08244 /* AppProfilesBundledRecordingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppProfilesBundledRecordingTests.swift; sourceTree = "<group>"; };
 		186CA08B2431E0D5BE196B6E /* WrappedViewsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WrappedViewsTests.swift; sourceTree = "<group>"; };
@@ -946,6 +948,7 @@
 				4E044A2725BB6C8FB8C03797 /* UpdateWiringTests.swift */,
 				1511F24B3EA1477538D91F35 /* UsageTrackingControllerTests.swift */,
 				84DAE37D529C6D2CB0CB0CA7 /* USANSIKeyCodeTests.swift */,
+				176616ACECA3BB73ABDE2A7B /* UserDefaultsContractTests.swift */,
 				C69A6D0C758D59B5E17EA02F /* UserDefaultsSettingsStorageTests.swift */,
 				6F9CA4179C3C2A94FFAE6C4B /* UserShortcutsSettingsModelTests.swift */,
 				65A85C2238C1636E66A90ACB /* VSCodeProfileBehaviorTests.swift */,
@@ -1527,6 +1530,7 @@
 				ACAE006B1E5E1669D5B6798A /* UpdateWiringTests.swift in Sources */,
 				878FB6F7C82CA03F0621C206 /* UsageTrackingController.swift in Sources */,
 				3528C08D247AE0262047B11F /* UsageTrackingControllerTests.swift in Sources */,
+				DDC8F80B61F70048584AE58E /* UserDefaultsContractTests.swift in Sources */,
 				29BE4D4A0C27202D9320164B /* UserDefaultsSettingsStorage.swift in Sources */,
 				87E711971F68F8A8B6A0BE97 /* UserDefaultsSettingsStorageTests.swift in Sources */,
 				970C6DCE0AD0F93684A645BC /* UserShortcutsSection.swift in Sources */,
