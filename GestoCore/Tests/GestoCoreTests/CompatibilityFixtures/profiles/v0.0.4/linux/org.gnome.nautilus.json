@@ -1,0 +1,10 @@
+{
+  "formatVersion": 1,
+  "bundleIdentifier": "org.gnome.nautilus",
+  "comment": "bundleIdentifier is the WM_CLASS class of the window (case does not matter); find it with gesto --print-active-app. Files (Nautilus), the file manager of GNOME and Zorin OS.",
+  "bindings": [
+    { "gesture": ["down", "up"], "title": "Properties", "shortcut": { "key": "i", "modifiers": ["control"] } },
+    { "gesture": ["left", "down"], "title": "Copy", "shortcut": { "key": "c", "modifiers": ["control"] } },
+    { "gesture": ["right", "down"], "title": "Paste", "shortcut": { "key": "v", "modifiers": ["control"] } }
+  ]
+}
