@@ -1,0 +1,9 @@
+{
+  "formatVersion": 1,
+  "bundleIdentifier": "com.example.editor",
+  "bindings": [
+    { "gesture": ["down"], "action": "undo" },
+    { "gesture": ["down", "up"], "title": "Reload Window",
+      "shortcut": { "key": "r", "modifiers": ["control", "option", "command"] } }
+  ]
+}

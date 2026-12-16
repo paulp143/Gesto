@@ -1,0 +1,83 @@
+# Frozen interpretation of historical profiles (issue #270). Never edit; see dev-docs/public-interface.md.
+
+[profiles/v0.0.4/macos/com.apple.finder.json]
+down up	shortcut	Get Info	command+i
+left down	shortcut	Copy	command+c
+right down	shortcut	Move Item Here	command+option+v
+
+[profiles/v0.0.4/macos/com.brave.Browser.json]
+up left	shortcut	Previous Tab	command+option+leftArrow
+up right	shortcut	Next Tab	command+option+rightArrow
+left up	shortcut	Reload	command+r
+right up	shortcut	New Tab	command+t
+right left	shortcut	Reopen Closed Tab	command+shift+t
+down left	template	shortcut	Stop Loading	escape
+left down	template	shortcut	Close All Tabs	command+option+w
+right down left up	template	shortcut	Brave Settings	command+,
+
+[profiles/v0.0.4/macos/com.microsoft.VSCode.json]
+left	shortcut	Go Back	control+-
+right	shortcut	Go Forward	shift+control+-
+down up	shortcut	Reload Window	command+option+control+r
+left down	shortcut	New File	command+option+control+n
+right up	shortcut	Duplicate Workspace	command+option+control+d
+right down	shortcut	Run in Terminal	command+option+control+t
+
+[profiles/v0.0.4/linux/brave-browser.json]
+up left	shortcut	Previous Tab	control+pageUp
+up right	shortcut	Next Tab	control+pageDown
+left up	shortcut	Reload	control+r
+right up	shortcut	New Tab	control+t
+down left	template	shortcut	Stop Loading	escape
+
+[profiles/v0.0.4/linux/chromium-browser.json]
+up left	shortcut	Previous Tab	control+pageUp
+up right	shortcut	Next Tab	control+pageDown
+left up	shortcut	Reload	control+r
+right up	shortcut	New Tab	control+t
+down left	template	shortcut	Stop Loading	escape
+
+[profiles/v0.0.4/linux/chromium.json]
+up left	shortcut	Previous Tab	control+pageUp
+up right	shortcut	Next Tab	control+pageDown
+left up	shortcut	Reload	control+r
+right up	shortcut	New Tab	control+t
+down left	template	shortcut	Stop Loading	escape
+
+[profiles/v0.0.4/linux/code.json]
+left	shortcut	Go Back	option+control+-
+right	shortcut	Go Forward	shift+control+-
+down up	shortcut	Command Palette	shift+control+p
+left down	shortcut	New File	control+n
+
+[profiles/v0.0.4/linux/com.microsoft.VSCode.json]
+left	shortcut	Go Back	option+control+-
+right	shortcut	Go Forward	shift+control+-
+down up	shortcut	Command Palette	shift+control+p
+left down	shortcut	New File	control+n
+
+[profiles/v0.0.4/linux/firefox.json]
+up left	shortcut	Previous Tab	control+pageUp
+up right	shortcut	Next Tab	control+pageDown
+left up	shortcut	Reload	control+r
+right up	shortcut	New Tab	control+t
+down left	template	shortcut	Stop Loading	escape
+
+[profiles/v0.0.4/linux/org.gnome.nautilus.json]
+down up	shortcut	Properties	control+i
+left down	shortcut	Copy	control+c
+right down	shortcut	Paste	control+v
+
+[profiles/v0.0.4/user/com.example.editor.json]
+down	action	undo
+down up	shortcut	Reload Window	command+option+control+r
+
+[profiles/v0.5.0/macos/com.apple.mail.json]
+down left	shortcut	Forward	command+shift+f
+left up	shortcut	Get New Mail	command+shift+n
+left down	shortcut	Reply	command+r
+right up	shortcut	New Message	command+n
+right down	shortcut	Reply All	command+shift+r
+up left down	shortcut	Archive	command+control+a
+down left down	shortcut	Mark as Read or Unread	command+shift+u
+down right up	shortcut	Move to Trash	command+backspace

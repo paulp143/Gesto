@@ -1,0 +1,12 @@
+{
+  "formatVersion": 1,
+  "bundleIdentifier": "brave-browser",
+  "comment": "bundleIdentifier is the WM_CLASS class of the window (case does not matter); find it with gesto --print-active-app. Brave on Linux reports Brave-browser, recorded on Zorin OS. Same keys as the Chromium profile: up-left and up-right switch tabs instead of undo and redo, as in the macOS Brave profile. Back, Forward, Close Tab and Reopen Closed Tab stay global. Entries with \"enabled\": false are templates.",
+  "bindings": [
+    { "gesture": ["up", "left"], "title": "Previous Tab", "shortcut": { "key": "pageUp", "modifiers": ["control"] } },
+    { "gesture": ["up", "right"], "title": "Next Tab", "shortcut": { "key": "pageDown", "modifiers": ["control"] } },
+    { "gesture": ["left", "up"], "title": "Reload", "shortcut": { "key": "r", "modifiers": ["control"] } },
+    { "gesture": ["right", "up"], "title": "New Tab", "shortcut": { "key": "t", "modifiers": ["control"] } },
+    { "gesture": ["down", "left"], "title": "Stop Loading", "shortcut": { "key": "escape", "modifiers": [] }, "enabled": false }
+  ]
+}
