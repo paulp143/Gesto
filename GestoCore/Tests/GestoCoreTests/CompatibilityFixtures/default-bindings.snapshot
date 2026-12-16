@@ -1,0 +1,107 @@
+# Default bindings since 1.0 (issue #272). Change only on purpose, with the SemVer step from dev-docs/public-interface.md §3.
+[global]
+down	action	openAppMenu
+left	action	back
+right	action	forward
+up down	action	openSettings
+up left	action	undo
+up right	action	redo
+down up	action	screenshot
+down left	action	newFolder
+down right	action	searchMenu
+left up	action	rename
+left right	action	closeTab
+right left	action	reopenTab
+up down right	action	newWindow
+up right up	action	paste
+up right down	action	saveAs
+up right left	action	switchApp
+down up down	action	find
+down left up	action	save
+down left right	action	selectAll
+left up down	action	copy
+left up right	action	italic
+left down up	system	playPause
+left right up	app	com.apple.finder	Finder
+left right down	action	toggleSidebar
+right up left	action	cut
+right left up	action	openHelp
+right left down	action	spotlight
+up down up left	action	quitApp
+up right down left	system	volumeUp
+down left up right	system	volumeDown
+down right left up	system	brightnessDown
+left up right down	system	brightnessUp
+right down left up	action	openGestoSettings
+right left up down	system	toggleMute
+[quitConfirmation]
+up down up right
+[trigger]
+secondaryButtonDrag
+[profile macos com.apple.finder.json]
+down up	shortcut	Get Info	command+i
+left down	shortcut	Copy	command+c
+right down	shortcut	Move Item Here	command+option+v
+[profile macos com.apple.mail.json]
+down left	shortcut	Forward	command+shift+f
+left up	shortcut	Get New Mail	command+shift+n
+left down	shortcut	Reply	command+r
+right up	shortcut	New Message	command+n
+right down	shortcut	Reply All	command+shift+r
+up left down	shortcut	Archive	command+control+a
+down left down	shortcut	Mark as Read or Unread	command+shift+u
+down right up	shortcut	Move to Trash	command+backspace
+[profile macos com.brave.Browser.json]
+up left	shortcut	Previous Tab	command+option+leftArrow
+up right	shortcut	Next Tab	command+option+rightArrow
+left up	shortcut	Reload	command+r
+right up	shortcut	New Tab	command+t
+right left	shortcut	Reopen Closed Tab	command+shift+t
+down left	template	shortcut	Stop Loading	escape
+left down	template	shortcut	Close All Tabs	command+option+w
+right down left up	template	shortcut	Brave Settings	command+,
+[profile macos com.microsoft.VSCode.json]
+left	shortcut	Go Back	control+-
+right	shortcut	Go Forward	shift+control+-
+down up	shortcut	Reload Window	command+option+control+r
+left down	shortcut	New File	command+option+control+n
+right up	shortcut	Duplicate Workspace	command+option+control+d
+right down	shortcut	Run in Terminal	command+option+control+t
+[profile linux brave-browser.json]
+up left	shortcut	Previous Tab	control+pageUp
+up right	shortcut	Next Tab	control+pageDown
+left up	shortcut	Reload	control+r
+right up	shortcut	New Tab	control+t
+down left	template	shortcut	Stop Loading	escape
+[profile linux chromium-browser.json]
+up left	shortcut	Previous Tab	control+pageUp
+up right	shortcut	Next Tab	control+pageDown
+left up	shortcut	Reload	control+r
+right up	shortcut	New Tab	control+t
+down left	template	shortcut	Stop Loading	escape
+[profile linux chromium.json]
+up left	shortcut	Previous Tab	control+pageUp
+up right	shortcut	Next Tab	control+pageDown
+left up	shortcut	Reload	control+r
+right up	shortcut	New Tab	control+t
+down left	template	shortcut	Stop Loading	escape
+[profile linux code.json]
+left	shortcut	Go Back	option+control+-
+right	shortcut	Go Forward	shift+control+-
+down up	shortcut	Command Palette	shift+control+p
+left down	shortcut	New File	control+n
+[profile linux com.microsoft.VSCode.json]
+left	shortcut	Go Back	option+control+-
+right	shortcut	Go Forward	shift+control+-
+down up	shortcut	Command Palette	shift+control+p
+left down	shortcut	New File	control+n
+[profile linux firefox.json]
+up left	shortcut	Previous Tab	control+pageUp
+up right	shortcut	Next Tab	control+pageDown
+left up	shortcut	Reload	control+r
+right up	shortcut	New Tab	control+t
+down left	template	shortcut	Stop Loading	escape
+[profile linux org.gnome.nautilus.json]
+down up	shortcut	Properties	control+i
+left down	shortcut	Copy	control+c
+right down	shortcut	Paste	control+v
