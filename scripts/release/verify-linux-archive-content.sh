@@ -2,11 +2,11 @@
 # Checks what a Linux update archive carries before it is signed (issue #209): the update key and its fingerprint
 # are the ones of the checked-out repository, and the version file holds the version of the tag. The build job runs in
 # a container image the signing job does not control, so the signing job does not trust the archive's contents.
-# Usage: verify-linux-archive-content.sh --archive <file> --version <X.Y.Z> --key <file> --fingerprint-file <file>
+# Usage: verify-linux-archive-content.sh --archive <file> --version <X.Y.Z> --key <file> --fingerprint-file <file> [--max-bytes N]
 set -euo pipefail
 
 usage() {
-    echo "usage: verify-linux-archive-content.sh --archive <file> --version <X.Y.Z> --key <file> --fingerprint-file <file>" >&2
+    echo "usage: verify-linux-archive-content.sh --archive <file> --version <X.Y.Z> --key <file> --fingerprint-file <file> [--max-bytes N]" >&2
     exit 2
 }
 
@@ -14,12 +14,15 @@ archive=""
 version=""
 key=""
 fingerprint_file=""
+# Must equal ReleaseFeed.maximumLinuxArchiveBytes; older clients reject larger archives.
+max_bytes=134217728
 while [ $# -gt 0 ]; do
     case "$1" in
         --archive) [ $# -ge 2 ] || usage; archive=$2; shift 2 ;;
         --version) [ $# -ge 2 ] || usage; version=$2; shift 2 ;;
         --key) [ $# -ge 2 ] || usage; key=$2; shift 2 ;;
         --fingerprint-file) [ $# -ge 2 ] || usage; fingerprint_file=$2; shift 2 ;;
+        --max-bytes) [ $# -ge 2 ] || usage; max_bytes=$2; shift 2 ;;
         *) usage ;;
     esac
 done
@@ -29,6 +32,13 @@ done
 for file in "$archive" "$key" "$fingerprint_file"; do
     [ -f "$file" ] || { echo "error: $file not found" >&2; exit 2; }
 done
+
+[[ "$max_bytes" =~ ^[0-9]+$ ]] || { echo "error: --max-bytes must be a number" >&2; exit 2; }
+size=$(wc -c < "$archive" | tr -d '[:space:]')
+if [ "$size" -gt "$max_bytes" ]; then
+    echo "error: $archive has $size bytes; older Gesto versions accept at most $max_bytes" >&2
+    exit 1
+fi
 
 expected=$(tr -d '[:space:]' < "$fingerprint_file")
 if [[ ! "$expected" =~ ^[0-9A-F]{40}$ ]]; then
