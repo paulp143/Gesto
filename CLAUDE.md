@@ -23,7 +23,7 @@ GestoLinux/    Linux-Schicht (X11, amd64): Daemon (evdev/uinput), Profile, GTK-4
 .vscode/       Tasks für Build und Tests
 scripts/          Build-, Test-, Release- und CI-Skripte (scripts/ci/test-linux.sh, scripts/release/, scripts/tests/)
 dev-docs/         Interne Doku: Release-Ablauf (releasing.md), Smoke-Test, Coverage
-docs/             Website (statisches HTML, englisch, GitHub Pages bleibt aus)
+docs/             Website (statisches HTML, englisch, GitHub Pages ist an: https://paulp143.github.io/Gesto/)
 gesto_features.md  Produktumfang, Gesten-Liste, Reihenfolge
 INSTALLING.md      Installation und Update unter Linux (englisch)
 ReleaseNotes.md    Neuerungen je Version (deutsch, Nutzertext), wird in App, Archiv und .deb gebündelt
@@ -132,4 +132,4 @@ Diese Punkte sind noch nicht entschieden. Vor der Umsetzung nachfragen, nicht se
 
 ## Repo-Sichtbarkeit
 
-Das Repo ist **öffentlich** (seit 30.11.2026), ursprünglich damit CI kostenlos läuft. Seit 01.12.2026 gibt es veröffentlichte Releases (erstes: `v0.0.4`, aktuell: `v1.0.0`, Liste im Second Brain unter „Gesto – Veröffentlichung und Repo“). Alles im Repo, in Issues, PRs, Kommentaren und Commit-Nachrichten ist öffentlich: keine Geheimnisse und keine persönlichen Daten (private E-Mail-Adresse, absolute Pfade wie `/Users/…`, Hostnamen, Geräte-IDs). Persönliche Abläufe stehen in `CLAUDE.local.md`, nicht in dieser Datei. Releases laufen nach `dev-docs/releasing.md`; der Homebrew-Tap `paulp143/homebrew-gesto` wird mit jedem veröffentlichten Release direkt danach aktualisiert, ohne weitere Rückfrage (Ablauf dort). Die Website (GitHub Pages) bleibt vorerst aus.
+Das Repo ist **öffentlich** (seit 30.11.2026), ursprünglich damit CI kostenlos läuft. Seit 01.12.2026 gibt es veröffentlichte Releases (erstes: `v0.0.4`, aktuell: `v1.0.0`, Liste im Second Brain unter „Gesto – Veröffentlichung und Repo“). Alles im Repo, in Issues, PRs, Kommentaren und Commit-Nachrichten ist öffentlich: keine Geheimnisse und keine persönlichen Daten (private E-Mail-Adresse, absolute Pfade wie `/Users/…`, Hostnamen, Geräte-IDs). Persönliche Abläufe stehen in `CLAUDE.local.md`, nicht in dieser Datei. Releases laufen nach `dev-docs/releasing.md`; der Homebrew-Tap `paulp143/homebrew-gesto` wird mit jedem veröffentlichten Release direkt danach aktualisiert, ohne weitere Rückfrage (Ablauf dort). Die Website (GitHub Pages, Quelle `main` im Ordner `docs/`) ist an unter https://paulp143.github.io/Gesto/ und wird mit jedem Merge nach `main` ausgeliefert, der `docs/` ändert.

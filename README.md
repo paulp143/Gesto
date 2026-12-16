@@ -9,7 +9,7 @@
 
 System-wide mouse gestures for macOS and Linux (X11). Draw a gesture with your mouse and trigger an action in any app, without the keyboard.
 
-Website: not available yet (GitHub Pages is off).
+Website: <https://paulp143.github.io/Gesto/>
 
 ## Status
 
