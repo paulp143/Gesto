@@ -4,8 +4,8 @@
 
 # Gesto
 
-> [!WARNING]
-> **Personal project, not optimized for other devices.** Gesto is in early development and has only been built and tested on the author's own machines (one Mac16,1 with macOS 27.2.1, and one Zorin OS 17 laptop with X11). It is **not optimized or intended to run on other devices**: builds, scripts and settings assume the author's setup, and macOS 14, 15 and 26 are untested. There is no support and no warranty. This repository is public only so that its CI runs for free. If you try it anyway, you do so at your own risk: Gesto needs far-reaching permissions (Accessibility on macOS, input devices via evdev/uinput on Linux).
+> [!NOTE]
+> Gesto is not notarized by Apple: notarization needs a paid Apple Developer account, which this free project does not have. See [Why is Gesto not notarized?](#why-is-gesto-not-notarized).
 
 System-wide mouse gestures for macOS and Linux (X11). Draw a gesture with your mouse and trigger an action in any app, without the keyboard.
 
@@ -13,7 +13,9 @@ Website: not available yet (GitHub Pages is off).
 
 ## Status
 
-> **Status:** Early development (see the note above). Releases are on the [releases page](https://github.com/paulp143/Gesto/releases/latest). Draw gestures with the right mouse button to trigger actions in any app: global core actions, an app menu, a shortcut help bar and app profiles for VS Code, Finder, Brave and Apple Mail ship with the app. Expect rough edges; this is a personal project, so issues may not get a response.
+Releases are on the [releases page](https://github.com/paulp143/Gesto/releases/latest). Draw gestures with the right mouse button to trigger actions in any app: global core actions, an app menu, a shortcut help bar and app profiles ship with the app. It is a personal project, so issues may not get a response.
+
+Since 1.0, Gesto follows [Semantic Versioning](https://semver.org): profiles, stored settings and the default gestures only change incompatibly with a new major version. Details (German): [dev-docs/public-interface.md](dev-docs/public-interface.md). Installing an older version over a newer one is not supported; settings added later may be lost.
 
 ## Download and installation
 
@@ -122,7 +124,7 @@ With the update check on (Settings › General), Gesto shows a hint when a new v
 
 After an update, Gesto shows the new features once, at the first start of the new version (see Features).
 
-If Gesto cannot replace itself (for example when it runs from the disk image or from a folder you cannot write to), it opens the download page instead: download the new `.dmg`, quit Gesto and replace the app in Applications. If you ran an early development build with another bundle identifier, remove its old Accessibility entry and enable the new one once.
+If Gesto cannot replace itself (for example when it runs from the disk image or from a folder you cannot write to), it opens the download page instead: download the new `.dmg`, quit Gesto and replace the app in Applications. If you ran an older build with another bundle identifier, remove its old Accessibility entry and enable the new one once.
 
 With Homebrew, `brew upgrade --cask gesto` works as before. The cask is marked `auto_updates`, so Homebrew leaves an app that updated itself alone.
 

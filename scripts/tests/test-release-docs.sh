@@ -8,6 +8,7 @@ smoke="$root/dev-docs/smoke-test.md"
 releasing="$root/dev-docs/releasing.md"
 template="$root/.github/ISSUE_TEMPLATE/release.md"
 contributing="$root/CONTRIBUTING.md"
+interface="$root/dev-docs/public-interface.md"
 
 # check <description> <command...>: runs the command; it passes when the command succeeds.
 check() {
@@ -79,7 +80,15 @@ check "releasing.md names both release notes files" grep -q 'ReleaseNotes.en.md'
 check "releasing.md has the checklist section" grep -q '^## Release-Checkliste$' "$releasing"
 check "releasing.md records the approval decision" grep -q '^## Freigabe-Hürde in release.yml' "$releasing"
 check "releasing.md names the issue template" grep -q 'ISSUE_TEMPLATE/release.md' "$releasing"
-check "the checklist updates the Homebrew tap after publishing" grep -q '^7\. Nach dem Veröffentlichen sofort den Homebrew-Tap aktualisieren' "$releasing"
+check "the checklist updates the Homebrew tap after publishing" grep -q '^8\. Nach dem Veröffentlichen sofort den Homebrew-Tap aktualisieren' "$releasing"
 check "the release issue template has the Homebrew tap step" grep -q '^- \[ \] Homebrew tap updated' "$template"
+
+check "public-interface.md exists" test -f "$interface"
+for heading in '## 1. Profilformat' '## 2. Einstellungen und Bindungen' '## 3. Standardbelegung' '## 4. Linux-Socket-Vertrag' '## 5. Release-Dateien und Update-Format' '## 6. Änderungsregeln'; do
+    check "public-interface.md has the heading '$heading'" grep -q -F -x -- "$heading" "$interface"
+done
+check "releasing.md links public-interface.md" grep -q 'public-interface.md' "$releasing"
+check "releasing.md keeps the rules up to 0.7.0 as history" grep -q -F -x '### Verlauf: Regeln bis 0.7.0' "$releasing"
+check "the release issue template asks for the interface review" grep -q 'CompatibilityFixtures' "$template"
 
 finish

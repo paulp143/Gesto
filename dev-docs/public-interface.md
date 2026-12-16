@@ -216,7 +216,23 @@ Gelockt durch `ReleaseContractTests.swift` (mit der echten Antwort von 0.7.0 als
 
 ## 6. Änderungsregeln
 
-Folgt mit #274.
+Ab 1.0 gilt SemVer für alle Flächen dieses Dokuments. Die höchste passende Zeile gewinnt. Die Entscheidung für MAJOR trifft der Nutzer ([releasing.md](releasing.md)).
+
+| Fläche | Änderung | Stelle |
+|---|---|---|
+| Profilformat (§ 1) | Schlüssel, Aktion oder optionales Feld hinzufügen; ältere Versionen überspringen es | MINOR |
+| | `formatVersion` 2 einführen; Schlüssel oder Aktion umbenennen oder entfernen; Bedeutung ändern | MAJOR |
+| Einstellungen (§ 2) | neuer Schlüssel, der in älteren Versionen auf den Standard zurückfällt | MINOR |
+| | Schlüssel umbenennen, Typ oder Bedeutung ändern, gespeicherte Werte anders deuten | MAJOR |
+| | Wertform ändern, die ältere Versionen zum Verwerfen der Datei bringt | MAJOR |
+| Standardbelegung (§ 3) | Standardgeste, Quit-Geste, Standard-Auslöser, Geste oder Titel eines mitgelieferten Profils ändern oder entfernen | MAJOR |
+| | neue Standardgeste auf freier Geste; neues mitgeliefertes App-Profil | MINOR |
+| | Tasten eines Profil-Kürzels für denselben Befehl korrigieren | PATCH |
+| Linux-Socket (§ 4) | neue Nachrichtenart oder neuer Wert, den ältere Seiten verwerfen können | MINOR |
+| | bestehende Art ändern (Feldzahl, Reihenfolge, Bedeutung) oder entfernen | MAJOR |
+| Release-Dateien (§ 5) | neue Datei neben den bestehenden | MINOR |
+| | Dateinamen, Grenzen, Archivaufbau, Schlüsseldateien oder gelesene GitHub-Felder ändern | MAJOR |
+| nichts davon | Fehlerbehebung, Oberfläche, Texte, interne APIs, Build-Skripte | PATCH oder MINOR nach [releasing.md](releasing.md) |
 
 ## Fixtures und Snapshots
 

@@ -9,6 +9,7 @@ Follow the [release checklist](https://github.com/paulp143/Gesto/blob/main/dev-d
 ## Pre-flight
 
 - [ ] CI on `main` is green, including macos-latest and macos-15
+- [ ] Interface tests are green; changes to `CompatibilityFixtures/`, snapshots or `dev-docs/public-interface.md` since the last release are reviewed and the version step is chosen accordingly
 - [ ] ReleaseNotes.md and ReleaseNotes.en.md have the approved section ## X.Y.Z (scripts/release/check-release-notes.sh --version X.Y.Z)
 - [ ] Coverage at or above `scripts/ci/coverage-threshold.txt` in the `core-linux` and `app-macos` job summaries
 - [ ] Tag pushed and the `release` environment approved

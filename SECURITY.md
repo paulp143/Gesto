@@ -2,7 +2,7 @@
 
 ## Supported Versions
 
-Gesto is a personal project in early development. Security fixes are applied to the latest release only. Reports about the `main` branch are welcome too.
+Gesto is a personal project. Security fixes are applied to the latest release only. Reports about the `main` branch are welcome too.
 
 | Version | Supported                    |
 | ------- | ---------------------------- |

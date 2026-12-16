@@ -12,16 +12,7 @@ Gesto folgt [Semantic Versioning 2.0.0](https://semver.org/lang/de/) (`MAJOR.MIN
 - Beim Erhöhen einer Stelle werden alle Stellen rechts davon auf `0` gesetzt (`0.1.2` → `0.2.0`).
 - Keine führenden Nullen (`0.1.2`, nicht `0.01.2`).
 
-**Solange `MAJOR` = 0 ist (Stand jetzt: Initialentwicklung nach SemVer 4):** Alles darf sich jederzeit ändern, die öffentliche Schnittstelle gilt nicht als stabil. Wir nutzen die Stellen so:
-
-| Änderung seit dem letzten Release | Erhöhen | Beispiel |
-| --- | --- | --- |
-| Nur Fehlerbehebungen, Dokumentation, Tests, interne Umbauten, neue Profile oder Standard-Gesten-Anpassungen ohne neues Verhalten | `PATCH` | `0.1.2` → `0.1.3` |
-| Neue Funktion oder neues Verhalten für Nutzer (z. B. neuer Einstellungsbereich, neue Plattform-Funktion, neue Aktionsart) | `MINOR` | `0.1.2` → `0.2.0` |
-| Inkompatible Änderung an der öffentlichen Schnittstelle (siehe unten) | `MINOR` | `0.1.2` → `0.2.0` |
-| `MAJOR` | bleibt `0` | |
-
-**Ab `1.0.0`** gelten die Regeln von SemVer vollständig:
+**Regeln (ab `1.0.0`, `MAJOR` ≥ 1):** Die Schnittstelle ist stabil, SemVer gilt vollständig:
 
 | Änderung | Erhöhen |
 | --- | --- |
@@ -29,7 +20,7 @@ Gesto folgt [Semantic Versioning 2.0.0](https://semver.org/lang/de/) (`MAJOR.MIN
 | Neue, abwärtskompatible Funktion; Teile der Schnittstelle als veraltet markiert | `MINOR` (`1.4.2` → `1.5.0`) |
 | Abwärtskompatible Fehlerbehebung ohne neues Verhalten | `PATCH` (`1.4.2` → `1.4.3`) |
 
-**Öffentliche Schnittstelle von Gesto** (nur Änderungen hier können inkompatibel sein):
+**Öffentliche Schnittstelle von Gesto** (nur Änderungen hier können inkompatibel sein). Verbindliche Referenz ist [public-interface.md](public-interface.md) mit den Regeln je Fläche; diese Liste ist die Kurzfassung:
 
 - Das Profil-Format (JSON-Schlüssel, Aktionsnamen, Bundle-ID-/`WM_CLASS`-Zuordnung) und das Format der Nutzer-Einstellungen und -Bindungen auf der Platte, soweit eine ältere Datei nach dem Update nicht mehr gelesen oder anders gedeutet wird.
 - Die Standardbelegung der Gesten, wenn sie bestehende Nutzer-Gewohnheiten bricht (eine Geste löst eine andere Aktion aus oder fällt weg).
@@ -42,9 +33,20 @@ Nicht dazu gehören: Oberfläche, Texte, interne Swift-APIs von `GestoCore`, Bui
 1. Letztes veröffentlichtes Release bestimmen: `gh release list --exclude-drafts --limit 1` (nicht `git tag`, dort stehen auch Testtags).
 2. Änderungen seitdem durchsehen: `git log --oneline vLETZTE..main`. Die **höchste** passende Zeile der Tabelle gewinnt (eine neue Funktion plus drei Fehlerbehebungen ergibt `MINOR`).
 3. Die neue Version im Release-Issue nennen, bevor das Tag gesetzt wird.
-4. `MAJOR` auf `1` setzen ist eine Entscheidung des Nutzers (Zusage, die Schnittstelle stabil zu halten); nie selbst festlegen, sondern nachfragen.
+4. `MAJOR` erhöhen (inkompatible Änderung) ist eine Entscheidung des Nutzers; nie selbst festlegen, sondern nachfragen.
 
 **Vorabversionen und Testreleases:** Eine Vorabversion hängt einen Bindestrich und Bezeichner an die geplante Version (`v0.2.0-rc.1`). Sie sortiert vor `v0.2.0`. Für Testläufe der Pipeline gilt weiter der Abschnitt „Testreleases“; Testtags bleiben Entwürfe und werden gelöscht, damit sie keine Version „verbrauchen“, die später echt veröffentlicht wird. Build-Metadaten (`+…`) werden nicht verwendet.
+
+### Verlauf: Regeln bis 0.7.0
+
+**Solange `MAJOR` = 0 ist (Stand jetzt: Initialentwicklung nach SemVer 4):** Alles darf sich jederzeit ändern, die öffentliche Schnittstelle gilt nicht als stabil. Wir nutzen die Stellen so:
+
+| Änderung seit dem letzten Release | Erhöhen | Beispiel |
+| --- | --- | --- |
+| Nur Fehlerbehebungen, Dokumentation, Tests, interne Umbauten, neue Profile oder Standard-Gesten-Anpassungen ohne neues Verhalten | `PATCH` | `0.1.2` → `0.1.3` |
+| Neue Funktion oder neues Verhalten für Nutzer (z. B. neuer Einstellungsbereich, neue Plattform-Funktion, neue Aktionsart) | `MINOR` | `0.1.2` → `0.2.0` |
+| Inkompatible Änderung an der öffentlichen Schnittstelle (siehe unten) | `MINOR` | `0.1.2` → `0.2.0` |
+| `MAJOR` | bleibt `0` | |
 
 ## Neuerungen schreiben (ReleaseNotes.md)
 
@@ -127,11 +129,12 @@ Diese Liste ist die einzige Stelle; die Issue-Vorlage `.github/ISSUE_TEMPLATE/re
 
 1. Release-Issue aus der Vorlage „Release“ angelegt.
 2. CI auf `main` ist grün, auch die macOS-Matrix (macos-latest und macos-15), und `ReleaseNotes.md` und `ReleaseNotes.en.md` haben den freigegebenen Abschnitt `## X.Y.Z`.
-3. Coverage geprüft: Die Job-Zusammenfassungen von `core-linux` und `app-macos` liegen auf oder über `scripts/ci/coverage-threshold.txt`, und jede neue Logikdatei unter 60 % ist begründet (siehe [coverage-baseline.md](coverage-baseline.md)).
-4. Tag gepusht und das Environment `release` freigegeben.
-5. Smoke-Test nach [smoke-test.md](smoke-test.md) mit der `.dmg` aus dem Entwurf durchgeführt: der Standardlauf immer, die Erweiterte Prüfung vor öffentlichen Releases und bei Änderungen an Onboarding, Berechtigung, Anmeldestart oder Einstellungen. Ergebnis im Release-Issue festgehalten (Version, Datum, macOS-Version, Befund).
-6. Erst danach den Entwurf veröffentlichen. Testreleases bleiben Entwürfe und werden gelöscht (siehe „Testreleases“).
-7. Nach dem Veröffentlichen sofort den Homebrew-Tap aktualisieren (siehe „Homebrew-Tap aktualisieren“), dann das Release-Issue schließen. Entfällt bei Testreleases.
+3. Schnittstellen-Tests grün; Änderungen an `CompatibilityFixtures/`, Snapshots oder `public-interface.md` seit dem letzten Release gesichtet und die Versionsstelle danach gewählt.
+4. Coverage geprüft: Die Job-Zusammenfassungen von `core-linux` und `app-macos` liegen auf oder über `scripts/ci/coverage-threshold.txt`, und jede neue Logikdatei unter 60 % ist begründet (siehe [coverage-baseline.md](coverage-baseline.md)).
+5. Tag gepusht und das Environment `release` freigegeben.
+6. Smoke-Test nach [smoke-test.md](smoke-test.md) mit der `.dmg` aus dem Entwurf durchgeführt: der Standardlauf immer, die Erweiterte Prüfung vor öffentlichen Releases und bei Änderungen an Onboarding, Berechtigung, Anmeldestart oder Einstellungen. Ergebnis im Release-Issue festgehalten (Version, Datum, macOS-Version, Befund).
+7. Erst danach den Entwurf veröffentlichen. Testreleases bleiben Entwürfe und werden gelöscht (siehe „Testreleases“).
+8. Nach dem Veröffentlichen sofort den Homebrew-Tap aktualisieren (siehe „Homebrew-Tap aktualisieren“), dann das Release-Issue schließen. Entfällt bei Testreleases.
 
 ## Freigabe-Hürde in release.yml (#160)
 
