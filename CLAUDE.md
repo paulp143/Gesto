@@ -2,7 +2,7 @@
 
 Systemweite Mausgesten-App für macOS und Linux (X11). Eine Geste mit der Maus zeichnen, in jeder App eine Aktion auslösen, ohne Tastatur.
 
-**Status:** Veröffentlicht. Aktuelles Release ist `v0.3.0` (12.12.2026) für macOS und Linux (X11). Die App ist für den Autor nutzbar, aber nicht für andere Geräte optimiert (siehe `README.md`). Die Gestenerkennung im Kern, die Oberflächen und die Veröffentlichung sind umgesetzt; der Umfang steht in `gesto_features.md`.
+**Status:** Veröffentlicht. Aktuelles Release ist `v0.7.0` (15.12.2026) für macOS und Linux (X11). Nicht notarisiert (kein bezahlter Apple-Developer-Account). Die Gestenerkennung im Kern, die Oberflächen und die Veröffentlichung sind umgesetzt; der Umfang steht in `gesto_features.md`.
 
 Vollständiger Umfang und Reihenfolge stehen in [gesto_features.md](gesto_features.md). Diese Datei ist die Quelle für Gesten, Profile und offene Entscheidungen.
 
@@ -39,6 +39,7 @@ ReleaseNotes.en.md Dieselben Neuerungen auf Englisch (#266), gleiche Versionen, 
 - **Profile sind reine Daten.** Eine JSON-Datei pro App mit Bundle-ID und Zuordnung Geste → Aktion. Neue Apps brauchen keine Code-Änderung.
 - **Aktionen bevorzugt über Tastenkürzel** an die aktive App senden. Eigener Code nur, wenn ein Kürzel nicht reicht.
 - **Gestenerkennung ist mit aufgezeichneten Mausbahnen testbar.** Neue Erkennungslogik bekommt Tests mit solchen Fixtures.
+- **Öffentliche Schnittstelle stabil ab 1.0** (`dev-docs/public-interface.md`): Fixtures in `GestoCore/Tests/GestoCoreTests/CompatibilityFixtures/` nie ändern, nur ergänzen; Snapshots (`default-bindings.snapshot`, `linux-global-defaults.snapshot`, `profiles/expected.snapshot`) und goldene Tabellen (`WireContractTests`) nur bewusst ändern, mit SemVer-Einstufung im PR.
 - **Keine komplexen Befehlsketten** in der ersten Version. Keine Aktionen, die Dateien löschen oder Daten ändern, ohne Bestätigung.
 
 ## Swift und Code-Stil
@@ -125,10 +126,10 @@ Entwicklungsaufgaben laufen über die Skills `/plan` → `/build auto` → `/rev
 
 Diese Punkte sind noch nicht entschieden. Vor der Umsetzung nachfragen, nicht selbst festlegen:
 
-- **Auslöser (entschieden, Issues #260, #279–#284):** Standard Rechtsklick ziehen (Trackpad: Zwei-Finger-Klick und ziehen). Auf macOS umgesetzt: Mittelklick, Zusatztasten, ⌥/⌃/⇧ mit Linksklick, eigene Kombination aus Zusatztaste und Maustaste, Taste allein und reine Zusatztasten-Kombinationen. Linux (X11) folgt mit dem zweiten PR. Linksklick ohne Zusatztaste ist ausgeschlossen.
+- **Auslöser (entschieden, Issues #260, #279–#284):** Standard Rechtsklick ziehen (Trackpad: Zwei-Finger-Klick und ziehen). Auf macOS umgesetzt: Mittelklick, Zusatztasten, ⌥/⌃/⇧ mit Linksklick, eigene Kombination aus Zusatztaste und Maustaste, Taste allein und reine Zusatztasten-Kombinationen. Linux (X11) seit v0.6.0. Linksklick ohne Zusatztaste ist ausgeschlossen.
 - **„App schließen“ (⌘Q)** als globale Aktion: ob und wie. Entschieden sind die Kernaktionen (⌘[, ⌘Z, ⌘⇧Z, ⌘W, ⌘,); Neuladen ist nicht global, sondern kommt über App-Profile.
 - **KI-App-Profile**: ob und wann sie kommen. Liquid Glass ist entschieden (Issues #38, #39).
 
 ## Repo-Sichtbarkeit
 
-Das Repo ist **öffentlich** (seit 30.11.2026), ursprünglich damit CI kostenlos läuft. Seit 01.12.2026 gibt es veröffentlichte Releases (erstes: `v0.0.4`, aktuell: `v0.3.0`, Liste im Second Brain unter „Gesto – Veröffentlichung und Repo“), die App ist aber weiterhin nicht für andere Geräte optimiert (siehe Hinweis in der `README.md`). Alles im Repo, in Issues, PRs, Kommentaren und Commit-Nachrichten ist öffentlich: keine Geheimnisse und keine persönlichen Daten (private E-Mail-Adresse, absolute Pfade wie `/Users/…`, Hostnamen, Geräte-IDs). Persönliche Abläufe stehen in `CLAUDE.local.md`, nicht in dieser Datei. Releases laufen nach `dev-docs/releasing.md`; der Homebrew-Tap `paulp143/homebrew-gesto` wird mit jedem veröffentlichten Release direkt danach aktualisiert, ohne weitere Rückfrage (Ablauf dort). Die Website (GitHub Pages) bleibt vorerst aus.
+Das Repo ist **öffentlich** (seit 30.11.2026), ursprünglich damit CI kostenlos läuft. Seit 01.12.2026 gibt es veröffentlichte Releases (erstes: `v0.0.4`, aktuell: `v0.7.0`, Liste im Second Brain unter „Gesto – Veröffentlichung und Repo“). Alles im Repo, in Issues, PRs, Kommentaren und Commit-Nachrichten ist öffentlich: keine Geheimnisse und keine persönlichen Daten (private E-Mail-Adresse, absolute Pfade wie `/Users/…`, Hostnamen, Geräte-IDs). Persönliche Abläufe stehen in `CLAUDE.local.md`, nicht in dieser Datei. Releases laufen nach `dev-docs/releasing.md`; der Homebrew-Tap `paulp143/homebrew-gesto` wird mit jedem veröffentlichten Release direkt danach aktualisiert, ohne weitere Rückfrage (Ablauf dort). Die Website (GitHub Pages) bleibt vorerst aus.
