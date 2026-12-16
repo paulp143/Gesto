@@ -201,6 +201,173 @@ Gesto zeigt die Oberfläche auf Deutsch oder Englisch, auf macOS und Linux. Mech
 - **Tests und Doku (#267):** englische Tests je Textquelle, zwei Prüfskripte (UI-Texte, Einstiegspunkte), Smoke-Test in beiden Sprachen.
 - **Nicht im Umfang:** weitere Sprachen, englische Standard-Sucheinträge.
 
+## Phase 17: Stabile Schnittstelle (#269, #270–#276)
+
+Ab 1.0 sind Dateiformate, Einstellungen, Standardbelegung, Linux-Socket und Release-Dateien eine stabile Schnittstelle. Die Regeln stehen in [dev-docs/public-interface.md](dev-docs/public-interface.md).
+
+### Endgültige Standardbelegung (ab 1.0)
+
+Die ältere Liste unter „Globale Gesten“ ist der Planungsstand. Verbindlich sind diese Tabellen und `GestoCore/Tests/GestoCoreTests/CompatibilityFixtures/default-bindings.snapshot` (Linux zusätzlich `GestoLinux/Tests/GestoLinuxKitTests/Fixtures/linux-global-defaults.snapshot`). Ab 1.0 ist jede Änderung an diesen Zeilen MAJOR.
+
+#### Globale Gesten
+
+| Geste | Aktion | macOS | Linux |
+|---|---|---|---|
+| ↓ | App-Menü öffnen | ✓ | – |
+| ← | Zurück | ✓ | ✓ |
+| → | Vorwärts | ✓ | ✓ |
+| ↑↓ | Einstellungen öffnen | ✓ | – |
+| ↑← | Rückgängig | ✓ | ✓ |
+| ↑→ | Wiederholen | ✓ | ✓ |
+| ↓↑ | Screenshot | ✓ | – |
+| ↓← | Neuer Ordner | ✓ | ✓ |
+| ↓→ | Such-Menü öffnen | ✓ | ✓ |
+| ←↑ | Umbenennen | ✓ | – |
+| ←→ | Tab schließen | ✓ | ✓ |
+| →← | Tab wieder öffnen | ✓ | ✓ |
+| ↑↓→ | Neues Fenster | ✓ | ✓ |
+| ↑→↑ | Einfügen | ✓ | ✓ |
+| ↑→↓ | Speichern unter | ✓ | ✓ |
+| ↑→← | App wechseln | ✓ | – |
+| ↓↑↓ | Suche in der App | ✓ | ✓ |
+| ↓←↑ | Speichern | ✓ | ✓ |
+| ↓←→ | Alles auswählen | ✓ | ✓ |
+| ←↑↓ | Kopieren | ✓ | ✓ |
+| ←↑→ | Kursiv | ✓ | ✓ |
+| ←↓↑ | Play/Pause | ✓ | ✓ |
+| ←→↑ | App öffnen: Finder | ✓ | – |
+| ←→↓ | Seitenleiste ein/aus | ✓ | – |
+| →↑← | Ausschneiden | ✓ | ✓ |
+| →←↑ | Hilfe-Fenster | ✓ | – |
+| →←↓ | Spotlight | ✓ | – |
+| ↑↓↑← | App beenden | ✓ | – |
+| ↑→↓← | Lautstärke erhöhen | ✓ | ✓ |
+| ↓←↑→ | Lautstärke verringern | ✓ | ✓ |
+| ↓→←↑ | Helligkeit verringern | ✓ | ✓ |
+| ←↑→↓ | Helligkeit erhöhen | ✓ | ✓ |
+| →↓←↑ | Gesto-Einstellungen öffnen | ✓ | ✓ |
+| →←↑↓ | Ton aus/ein | ✓ | ✓ |
+
+#### Quit-Bestätigung und Auslöser
+
+- Geste, die „App beenden“ (↑↓↑←) bestätigt: ↑↓↑→
+- Standard-Auslöser: Rechtsklick ziehen (Trackpad: Zwei-Finger-Klick und ziehen)
+
+#### Mitgelieferte App-Profile
+
+Gesten wie oben; „Vorlage“ heißt: nur über die Einstellungen aktivierbar, nicht aktiv.
+
+**macOS: com.apple.finder.json**
+
+| Geste | Titel / Aktion | Tasten | Status |
+|---|---|---|---|
+| ↓↑ | Get Info | command + i | aktiv |
+| ←↓ | Copy | command + c | aktiv |
+| →↓ | Move Item Here | command + option + v | aktiv |
+
+**macOS: com.apple.mail.json**
+
+| Geste | Titel / Aktion | Tasten | Status |
+|---|---|---|---|
+| ↓← | Forward | command + shift + f | aktiv |
+| ←↑ | Get New Mail | command + shift + n | aktiv |
+| ←↓ | Reply | command + r | aktiv |
+| →↑ | New Message | command + n | aktiv |
+| →↓ | Reply All | command + shift + r | aktiv |
+| ↑←↓ | Archive | command + control + a | aktiv |
+| ↓←↓ | Mark as Read or Unread | command + shift + u | aktiv |
+| ↓→↑ | Move to Trash | command + backspace | aktiv |
+
+**macOS: com.brave.Browser.json**
+
+| Geste | Titel / Aktion | Tasten | Status |
+|---|---|---|---|
+| ↑← | Previous Tab | command + option + leftArrow | aktiv |
+| ↑→ | Next Tab | command + option + rightArrow | aktiv |
+| ←↑ | Reload | command + r | aktiv |
+| →↑ | New Tab | command + t | aktiv |
+| →← | Reopen Closed Tab | command + shift + t | aktiv |
+| ↓← | Stop Loading | escape | Vorlage |
+| ←↓ | Close All Tabs | command + option + w | Vorlage |
+| →↓←↑ | Brave Settings | command + , | Vorlage |
+
+**macOS: com.microsoft.VSCode.json**
+
+| Geste | Titel / Aktion | Tasten | Status |
+|---|---|---|---|
+| ← | Go Back | control + - | aktiv |
+| → | Go Forward | shift + control + - | aktiv |
+| ↓↑ | Reload Window | command + option + control + r | aktiv |
+| ←↓ | New File | command + option + control + n | aktiv |
+| →↑ | Duplicate Workspace | command + option + control + d | aktiv |
+| →↓ | Run in Terminal | command + option + control + t | aktiv |
+
+**Linux: brave-browser.json**
+
+| Geste | Titel / Aktion | Tasten | Status |
+|---|---|---|---|
+| ↑← | Previous Tab | control + pageUp | aktiv |
+| ↑→ | Next Tab | control + pageDown | aktiv |
+| ←↑ | Reload | control + r | aktiv |
+| →↑ | New Tab | control + t | aktiv |
+| ↓← | Stop Loading | escape | Vorlage |
+
+**Linux: chromium-browser.json**
+
+| Geste | Titel / Aktion | Tasten | Status |
+|---|---|---|---|
+| ↑← | Previous Tab | control + pageUp | aktiv |
+| ↑→ | Next Tab | control + pageDown | aktiv |
+| ←↑ | Reload | control + r | aktiv |
+| →↑ | New Tab | control + t | aktiv |
+| ↓← | Stop Loading | escape | Vorlage |
+
+**Linux: chromium.json**
+
+| Geste | Titel / Aktion | Tasten | Status |
+|---|---|---|---|
+| ↑← | Previous Tab | control + pageUp | aktiv |
+| ↑→ | Next Tab | control + pageDown | aktiv |
+| ←↑ | Reload | control + r | aktiv |
+| →↑ | New Tab | control + t | aktiv |
+| ↓← | Stop Loading | escape | Vorlage |
+
+**Linux: code.json**
+
+| Geste | Titel / Aktion | Tasten | Status |
+|---|---|---|---|
+| ← | Go Back | option + control + - | aktiv |
+| → | Go Forward | shift + control + - | aktiv |
+| ↓↑ | Command Palette | shift + control + p | aktiv |
+| ←↓ | New File | control + n | aktiv |
+
+**Linux: com.microsoft.VSCode.json**
+
+| Geste | Titel / Aktion | Tasten | Status |
+|---|---|---|---|
+| ← | Go Back | option + control + - | aktiv |
+| → | Go Forward | shift + control + - | aktiv |
+| ↓↑ | Command Palette | shift + control + p | aktiv |
+| ←↓ | New File | control + n | aktiv |
+
+**Linux: firefox.json**
+
+| Geste | Titel / Aktion | Tasten | Status |
+|---|---|---|---|
+| ↑← | Previous Tab | control + pageUp | aktiv |
+| ↑→ | Next Tab | control + pageDown | aktiv |
+| ←↑ | Reload | control + r | aktiv |
+| →↑ | New Tab | control + t | aktiv |
+| ↓← | Stop Loading | escape | Vorlage |
+
+**Linux: org.gnome.nautilus.json**
+
+| Geste | Titel / Aktion | Tasten | Status |
+|---|---|---|---|
+| ↓↑ | Properties | control + i | aktiv |
+| ←↓ | Copy | control + c | aktiv |
+| →↓ | Paste | control + v | aktiv |
+
 ## Offene Entscheidungen
 
 - **Auslöser (entschieden und umgesetzt, Issues #260, #279–#284):** Standard Rechtsklick ziehen (Trackpad: Zwei-Finger-Klick und ziehen). Wählbar in Allgemein auf macOS und Linux (X11): Mittelklick ziehen, ⌥, ⌃ oder ⇧ mit Linksklick ziehen, eigene Kombinationen aus Zusatztaste und Maustaste (auch Seitentasten), eine Taste allein wie F13 und reine Zusatztasten-Kombinationen. Linksklick ohne Zusatztaste ist ausgeschlossen. Unter Wayland oder ohne XInput 2.2 gilt Rechtsklick ziehen, und Gesto sagt das. Ein reiner Klick ohne Geste wird mit dem gewählten Auslöser nachgespielt, damit Kontextmenü, ⌥-Klick, ⌃-Klick und ⇧-Klick wie ohne Gesto funktionieren. Ein Modifier zählt nur beim Drücken; loslassen während des Strichs bricht ihn nicht ab. Unter Linux sind Mitteltaste, Modifier-Auslöser und Tastenauslöser umgesetzt (PR #287). Nicht umgesetzt: Maus-Zusatztasten als Nachspiel (Treiber belegen sie oft mit Zurück/Vorwärts; das Nachspielen bräuchte die Tastennummer im Kern, Folge-Issue). Mehrfingergesten nur als optionales späteres Feature.

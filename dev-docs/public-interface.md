@@ -137,7 +137,20 @@ Beispiele der verschachtelten Formen stehen in den Fixtures `settings-v0.7.0.jso
 
 ## 3. Standardbelegung
 
-Folgt mit #272.
+Die Belegung ab 1.0 steht lesbar in `gesto_features.md` (Abschnitt „Endgültige Standardbelegung“) und wird von Snapshots abgesichert:
+
+- `ActionMap.globalDefaults` und die Profile in `Profiles/` und `GestoLinux/Resources/profiles/`: `GestoCore/Tests/GestoCoreTests/CompatibilityFixtures/default-bindings.snapshot` (zusammen mit `QuitConfirmation.defaultGesture` und dem Standard-Auslöser `secondaryButtonDrag`).
+- `LinuxActionMap.defaults` (wirksame globale Belegung unter Linux): `GestoLinux/Tests/GestoLinuxKitTests/Fixtures/linux-global-defaults.snapshot`.
+
+| Änderung | SemVer |
+|---|---|
+| Standardgeste ändern oder entfernen, Quit-Geste, Standard-Auslöser | MAJOR |
+| Geste oder **Titel** eines mitgelieferten Profils ändern oder entfernen | MAJOR |
+| Neue Standardgeste auf einer bisher freien Geste | MINOR |
+| Neues mitgeliefertes App-Profil (in den Release-Notes nennen) | MINOR |
+| Tasten eines Profil-Kürzels für denselben Befehl korrigieren | PATCH |
+
+Die Standard-Einträge des Such-Menüs sind Inhalt und kein Teil der Schnittstelle. Ein Snapshot ändert sich nur bewusst, mit der SemVer-Einstufung im Pull Request.
 
 ## 4. Linux-Socket-Vertrag
 
