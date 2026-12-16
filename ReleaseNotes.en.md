@@ -1,5 +1,10 @@
 # What's New in Gesto
 
+## 1.0.0
+
+### Improved
+- Gesto 1.0: profiles, settings and the default gestures are now stable. A change that breaks existing bindings only comes with a new major version
+
 ## 0.7.0
 
 ### New

@@ -1,5 +1,10 @@
 # Neuerungen in Gesto
 
+## 1.0.0
+
+### Verbessert
+- Gesto 1.0: Profile, Einstellungen und die Standardgesten gelten ab jetzt als stabil. Eine Änderung, die bestehende Belegungen bricht, kommt nur noch mit einer neuen Hauptversion
+
 ## 0.7.0
 
 ### Neu
