@@ -46,6 +46,25 @@ struct ProfileCompatibilityTests {
         #expect(loaded.catalog.profiles.count == files.count)
     }
 
+    /// Frozen interpretation: every historical entry keeps its gesture, action or shortcut, and its keys.
+    @Test(arguments: versionDirectories)
+    func everyHistoricalProfileKeepsItsMeaning(_ directory: String) throws {
+        let expected = try CompatibilityFixtureFiles.text("profiles/expected.snapshot")
+        for file in try CompatibilityFixtureFiles.profileFiles(in: directory) {
+            let path = "\(directory)/\(file.name)"
+            let section = try #require(CompatibilityFixtureFiles.snapshotSection(path, in: expected), "no section [\(path)]")
+            let result = ProfileDecoder.decode(try #require(file.data), source: file.name)
+            let actual = BindingsSnapshot.lines(for: try #require(result.profile))
+            #expect(actual == section, Comment(rawValue: "\n[\(path)]\n" + actual.joined(separator: "\n")))
+        }
+    }
+
+    @Test func snapshotCoversEveryFixture() throws {
+        let expected = try CompatibilityFixtureFiles.text("profiles/expected.snapshot")
+        let sections = expected.split(separator: "\n").filter { $0.hasPrefix("[") }
+        #expect(sections.count == 12)
+    }
+
     @Test func formatVersionIsOne() {
         #expect(ProfileDecoder.formatVersion == 1)
     }
