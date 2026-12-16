@@ -8,6 +8,10 @@ import PackageDescription
 // Known, accepted warning on Linux: SwiftPM 6.0 reports "prohibited flag(s): -pthread" because the GLib
 // pkg-config files list -pthread, which SwiftPM's flag allowlist rejects. SwiftPM drops the flag itself,
 // and since glibc 2.34 it has no effect (threads live in libc), so nothing is lost.
+// Seven .pc files in the gtk4-x11 dependency closure list -pthread (glib-2.0, gmodule-no-export-2.0,
+// graphene-1.0, gthread-2.0, liblzma, wayland-client, wayland-server). On amd64 the warning also names
+// -mfpmath=sse, -msse and -msse2, which SwiftPM rejects for the same reason; the compiler's amd64 default
+// already enables SSE2, so dropping them changes nothing.
 let package = Package(
     name: "GestoLinuxDesktop",
     platforms: [.macOS(.v14)], // must match GestoLinux and GestoCore
