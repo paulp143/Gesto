@@ -1,7 +1,8 @@
 /// Platform-independent action triggered by a gesture.
 ///
 /// The platform layer (e.g. GestoMac) maps each action to a concrete implementation such as a
-/// keyboard shortcut. Raw values are stable identifiers for future JSON profiles.
+/// keyboard shortcut. Raw values are the public action names of profiles, stable since 1.0
+/// (dev-docs/public-interface.md).
 public enum GestureAction: String, Sendable, Codable, CaseIterable {
     case back
     case forward

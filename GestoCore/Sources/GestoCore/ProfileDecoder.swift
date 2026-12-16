@@ -8,6 +8,7 @@ public struct ProfileDecodingResult: Sendable, Equatable {
 }
 
 /// Decodes profile JSON (format version 1). No file access; never throws (issue #11).
+/// The format reference and the formatVersion rule are in dev-docs/public-interface.md.
 /// Each entry in `bindings` may include an optional boolean `enabled` field (default `true`;
 /// `false` decodes the entry as an inactive template in `ActionProfile.templates`).
 public enum ProfileDecoder {

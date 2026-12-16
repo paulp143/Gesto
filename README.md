@@ -244,7 +244,7 @@ How to create a profile for an AI app (shortcut-based, no API key or login in Ge
 
 - **Matching:** by bundle identifier, case-insensitive.
 - **Overlay:** a profile entry replaces only its own gesture. All other global gestures keep working.
-- **Actions:** either a known action name (`back`, `forward`, `undo`, `redo`, `closeTab`, `reopenTab`, `closeWindow`, `hideApp`, `openSettings`, `openAppMenu`) or a custom shortcut with a title. Custom shortcuts need a key from `a–z`, `0–9` or one of `- = [ ] \ ; ' , . /` or a backtick (`` ` ``), plus `command` or `control` as a modifier. Special keys are `leftArrow`, `rightArrow`, `upArrow`, `downArrow`, `tab`, `space`, `escape`, `pageUp`, `pageDown`, `home` and `end`. Arrows, `escape`, `pageUp`, `pageDown`, `home` and `end` need no modifier; `tab` and `space` need `command` or `control`, like printable keys. Example: `{ "key": "leftArrow", "modifiers": ["command", "option"] }`.
+- **Actions:** either a known action name (`back`, `forward`, `undo`, `redo`, `closeTab`, `reopenTab`, `closeWindow`, `hideApp`, `openSettings`, `openAppMenu`, `quitApp`, `newWindow`, `save`, `saveAs`, `newFolder`, `rename`, `selectAll`, `copy`, `paste`, `cut`, `italic`, `toggleSidebar`, `openHelp`, `spotlight`, `find`, `switchApp`, `screenshot`, `openGestoSettings`, `searchMenu`) or a custom shortcut with a title. Custom shortcuts need a key from `a–z`, `0–9` or one of `- = [ ] \ ; ' , . /` or a backtick (`` ` ``), plus `command` or `control` as a modifier. Special keys are `leftArrow`, `rightArrow`, `upArrow`, `downArrow`, `tab`, `space`, `escape`, `pageUp`, `pageDown`, `home` and `end`. Arrows, `escape`, `pageUp`, `pageDown`, `home` and `end` need no modifier; `tab` and `space` need `command` or `control`, like printable keys. Example: `{ "key": "leftArrow", "modifiers": ["command", "option"] }`.
 - **Errors:** a broken entry is skipped, a broken file is ignored. Both are logged under the category `profile` in Console.app (subsystem `com.gesto.app`). The app keeps running.
 - **Duplicates:** if two files name the same bundle identifier, the first file in name order wins.
 - **Templates:** an entry with `"enabled": false` is loaded as an inactive template. It does not apply at runtime until you activate it in the **Apps** tab.
@@ -261,7 +261,7 @@ How to create a profile for an AI app (shortcut-based, no API key or login in Ge
 }
 ```
 
-Gestures are lists of `up`, `down`, `left`, `right` without two equal neighbors, at most 8 directions. The format is documented in `GestoCore/Sources/GestoCore/ProfileDecoder.swift`.
+Gestures are lists of `up`, `down`, `left`, `right` without two equal neighbors, at most 8 directions. The format is stable since 1.0 (`formatVersion` 1). The full reference (German) is in [dev-docs/public-interface.md](dev-docs/public-interface.md).
 
 ### VS Code
 
