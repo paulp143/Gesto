@@ -1,0 +1,25 @@
+# Default bindings since 1.0 (issue #272). Change only on purpose, with the SemVer step from dev-docs/public-interface.md §3.
+left	action	back
+right	action	forward
+up left	action	undo
+up right	action	redo
+down left	action	newFolder
+down right	action	searchMenu
+left right	action	closeTab
+right left	action	reopenTab
+up down right	action	newWindow
+up right up	action	paste
+up right down	action	saveAs
+down up down	action	find
+down left up	action	save
+down left right	action	selectAll
+left up down	action	copy
+left up right	action	italic
+left down up	system	playPause
+right up left	action	cut
+up right down left	system	volumeUp
+down left up right	system	volumeDown
+down right left up	system	brightnessDown
+left up right down	system	brightnessUp
+right down left up	action	openGestoSettings
+right left up down	system	toggleMute
