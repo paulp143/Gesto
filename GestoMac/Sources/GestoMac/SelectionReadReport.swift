@@ -63,4 +63,11 @@ enum SelectionReadLog {
     static func write(_ report: SelectionReadReport) {
         logger.debug("Selection read failed: \(report.message, privacy: .public)")
     }
+
+    /// A rejected `AXManualAccessibility` on app activation and the `AXEnhancedUserInterface` result (issue #307):
+    /// bundle ID and AX codes only.
+    static func writeActivation(bundleIdentifier: String?, result: AccessibilityWakeUpResult) {
+        let enhanced = result.enhanced.map { String($0.rawValue) } ?? "skipped"
+        logger.debug("Accessibility wake-up on activation: app=\(bundleIdentifier ?? "unknown", privacy: .public) manual=\(result.manual.rawValue, privacy: .public) enhanced=\(enhanced, privacy: .public)")
+    }
 }

@@ -193,7 +193,7 @@ final class BrowserSiteReader<AX: BrowserAccessibility>: ActiveSiteSource {
 /// The forced casts below (`as!`) each follow an exact `CFGetTypeID` check. Do not replace them with
 /// `as?`: for Core Foundation types it always succeeds and would hide a wrong type.
 @MainActor
-final class MacBrowserAccessibility: SelectionAccessibility {
+final class MacBrowserAccessibility: SelectionAccessibility, AccessibilityWakeUp {
     typealias Element = AXUIElement
     typealias TextMarkerRange = CFTypeRef
 
@@ -202,6 +202,9 @@ final class MacBrowserAccessibility: SelectionAccessibility {
     static let messagingTimeout: Float = 0.02
     /// Undocumented Chromium attribute that turns on its Accessibility tree.
     private static let manualAccessibilityAttribute = "AXManualAccessibility"
+    /// Attribute that makes Chromium browsers build their Accessibility tree when they reject
+    /// `AXManualAccessibility` (issue #307). Brave reports -25208 yet builds the tree about 2–3 s later.
+    private static let enhancedUserInterfaceAttribute = "AXEnhancedUserInterface"
     /// Text-marker attributes of WebKit and Chromium web content (no SDK constant before macOS 26).
     private static let selectedTextMarkerRangeAttribute = "AXSelectedTextMarkerRange"
     private static let stringForTextMarkerRangeAttribute = "AXStringForTextMarkerRange"
@@ -253,6 +256,11 @@ final class MacBrowserAccessibility: SelectionAccessibility {
 
     func enableManualAccessibility(on application: AXUIElement) -> AXError {
         lastError = AXUIElementSetAttributeValue(application, Self.manualAccessibilityAttribute as CFString, kCFBooleanTrue)
+        return lastError
+    }
+
+    func enableEnhancedUserInterface(on application: AXUIElement) -> AXError {
+        lastError = AXUIElementSetAttributeValue(application, Self.enhancedUserInterfaceAttribute as CFString, kCFBooleanTrue)
         return lastError
     }
 
