@@ -19,7 +19,8 @@ struct AccessibilityWakeUpResult: Sendable, Equatable {
 /// first search gesture (issue #307). Electron accepts `AXManualAccessibility`. Chromium browsers (Brave,
 /// Chrome) reject it but build their tree about 2–3 s after `AXEnhancedUserInterface`, even though they report
 /// an error (measured 17.12.2026). One attempt per PID, whatever the result: activations are frequent, and an
-/// app must not pay calls each time. Runs only while the search menu can be used. Event-driven, no polling,
+/// app must not pay calls each time. Only a transient failure (permission missing, app not answering yet) is
+/// tried again on the next activation. Runs only while the search menu can be used. Event-driven, no polling,
 /// no timer.
 @MainActor
 final class ManualAccessibilityActivator<AX: AccessibilityWakeUp> {
@@ -57,20 +58,23 @@ final class ManualAccessibilityActivator<AX: AccessibilityWakeUp> {
     func appDidActivate(bundleIdentifier: String?, pid: pid_t) -> AccessibilityWakeUpResult? {
         guard pid > 0, pid != ownPID, !attemptedPIDs.contains(pid), isActive(),
               enablesManualAccessibility(bundleIdentifier, pid) else { return nil }
-        if attemptedPIDs.count >= Self.maximumRememberedPIDs {
-            attemptedPIDs.removeAll()
-        }
-        attemptedPIDs.insert(pid)
         let application = accessibility.applicationElement(pid: pid)
         let manual = accessibility.enableManualAccessibility(on: application)
-        guard manual != .success else {
-            return AccessibilityWakeUpResult(manual: manual, enhanced: nil)
+        let result = manual == .success
+            ? AccessibilityWakeUpResult(manual: manual, enhanced: nil)
+            : AccessibilityWakeUpResult(manual: manual, enhanced: accessibility.enableEnhancedUserInterface(on: application))
+        // Permission not yet granted, or an app that does not answer yet (just launched): the next
+        // activation tries again. Every other result counts as the one attempt.
+        let isTransient = [result.manual, result.enhanced].contains { $0 == .apiDisabled || $0 == .cannotComplete }
+        if !isTransient {
+            if attemptedPIDs.count >= Self.maximumRememberedPIDs {
+                attemptedPIDs.removeAll()
+            }
+            attemptedPIDs.insert(pid)
         }
-        let result = AccessibilityWakeUpResult(
-            manual: manual,
-            enhanced: accessibility.enableEnhancedUserInterface(on: application)
-        )
-        report(bundleIdentifier, result)
+        if manual != .success {
+            report(bundleIdentifier, result)
+        }
         return result
     }
 }

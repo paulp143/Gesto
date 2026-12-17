@@ -335,17 +335,35 @@ struct FocusedSelectionReaderTests {
         #expect(!String(describing: report).contains("secret"))
     }
 
-    @Test func secureFieldReportHasNoText() {
+    /// A password field is not even reported: the log must not say that the user was in one (#307 review).
+    @Test func secureFieldIsNotReported() {
         let fake = FakeSelectionAccessibility()
         fieldWithSelection(fake, "secret")
         fake.strings[11]?[subrole] = "AXSecureTextField"
         let box = ReportBox()
         #expect(makeReader(fake, reports: box).selectedText() == nil)
+        #expect(box.reports.isEmpty)
+    }
+
+    /// A subrole that cannot be read (e.g. a timeout) might hide a password field: nothing is read (#307 review).
+    @Test func unreadableSubroleStopsTheRead() {
+        let fake = FakeSelectionAccessibility()
+        fieldWithSelection(fake, "secret")
+        fake.errors["\(subrole)@11"] = .cannotComplete
+        let box = ReportBox()
+        #expect(makeReader(fake, reports: box).selectedText() == nil)
+        #expect(!fake.calls.contains { $0.hasPrefix(selected) || $0.hasPrefix("AXSelectedTextMarkerRange") || $0.hasPrefix("AXParent") })
         #expect(box.reports.count == 1)
-        guard let report = box.reports.first else { return }
-        #expect(report.attempts.first?.step == .secureField)
-        #expect(!report.message.contains("secret"))
-        #expect(!String(describing: report).contains("secret"))
+        #expect(box.reports.first?.attempts.contains(SelectionReadAttempt(step: .secureField, error: .cannotComplete, isRetry: false)) == true)
+        #expect(!String(describing: box.reports).contains("secret"))
+    }
+
+    /// A missing subrole (no such attribute) is the normal case of a plain text field and still reads.
+    @Test func missingSubroleStillReads() {
+        let fake = FakeSelectionAccessibility()
+        fieldWithSelection(fake, "plain")
+        fake.errors["\(subrole)@11"] = .attributeUnsupported
+        #expect(makeReader(fake).selectedText() == "plain")
     }
 
     @Test func ownAppIsNotReported() {

@@ -27,8 +27,8 @@ protocol SelectionAccessibility: BrowserAccessibility {
 ///
 /// Reads are bounded by `budget`. Secure text fields are never read. Chromium and Electron apps get
 /// `AXManualAccessibility` once per process, when a read fails, then the read is retried once; the PID is
-/// remembered only when the app accepted the attribute. A failed
-/// read is reported without its text (`SelectionReadReport`).
+/// remembered only when the app accepted the attribute. A failed read is reported without its text
+/// (`SelectionReadReport`); a password field is not reported at all.
 @MainActor
 final class FocusedSelectionReader<AX: SelectionAccessibility>: SelectedTextSource {
     /// Time budget of one `selectedText()` call. One accessibility call can overrun it by at most
@@ -41,6 +41,8 @@ final class FocusedSelectionReader<AX: SelectionAccessibility>: SelectedTextSour
     private static var webAreaRole: String { "AXWebArea" }
     private static var secureSubrole: String { "AXSecureTextField" }
     private static var stopRoles: Set<String> { ["AXWindow", "AXApplication"] }
+    /// Results of a subrole read that mean "the element has no subrole", not "the read failed".
+    private static var missingSubroleErrors: [AXError] { [.success, .noValue, .attributeUnsupported] }
 
     /// Result of reading the focused element.
     private enum Outcome {
@@ -87,7 +89,7 @@ final class FocusedSelectionReader<AX: SelectionAccessibility>: SelectedTextSour
         case .text(let text):
             return text
         case .secure:
-            finish(&readReport, deadline: deadline)
+            // Not even reported: the log must not say that the user was in a password field.
             return nil
         case .none:
             break
@@ -135,9 +137,14 @@ final class FocusedSelectionReader<AX: SelectionAccessibility>: SelectedTextSour
         }
         guard now() < deadline else { return .none }
         // Password fields never leave this type, not even their selection, and stop every further read.
-        if accessibility.string(kAXSubroleAttribute as String, of: focused) == Self.secureSubrole {
-            readReport.record(.secureField, .success, isRetry: isRetry)
+        let subrole = accessibility.string(kAXSubroleAttribute as String, of: focused)
+        if subrole == Self.secureSubrole {
             return .secure
+        }
+        // A subrole that could not be read (e.g. a timeout) might hide a password field: fail closed.
+        if subrole == nil, !Self.missingSubroleErrors.contains(accessibility.lastError) {
+            readReport.record(.secureField, accessibility.lastError, isRetry: isRetry)
+            return .none
         }
         if let text = selection(of: focused, inWebArea: false, deadline: deadline, isRetry: isRetry, report: &readReport) {
             return .text(text)

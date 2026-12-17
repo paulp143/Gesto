@@ -160,4 +160,17 @@ struct ManualAccessibilityActivatorTests {
         #expect(fake.calls.count == 40)
         #expect(activator.attemptedPIDs.count == 8)
     }
+
+    /// Permission not yet granted or an app that does not answer yet: the next activation tries again (#307 review).
+    @Test(arguments: [AXError.apiDisabled, AXError.cannotComplete])
+    func transientFailureIsRetriedOnNextActivation(_ error: AXError) {
+        let fake = FakeWakeUpAccessibility()
+        fake.manualResult = error
+        fake.enhancedResult = error
+        let activator = makeActivator(fake: fake)
+        activator.appDidActivate(bundleIdentifier: "com.brave.Browser", pid: 10)
+        activator.appDidActivate(bundleIdentifier: "com.brave.Browser", pid: 10)
+        #expect(fake.calls == ["manual@10", "enhanced@10", "manual@10", "enhanced@10"])
+        #expect(activator.attemptedPIDs.isEmpty)
+    }
 }

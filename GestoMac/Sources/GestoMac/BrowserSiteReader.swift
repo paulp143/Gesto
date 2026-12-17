@@ -136,7 +136,8 @@ final class BrowserSiteReader<AX: BrowserAccessibility>: ActiveSiteSource {
             if manualAccessibilityPIDs.count >= Self.maximumRememberedPIDs {
                 manualAccessibilityPIDs.removeAll()
             }
-            // The PID is marked whatever the result: this runs on every trigger press, and a browser that rejects the attribute must not pay a set call and a second search each time (#307).
+            // The PID is marked whatever the result: this runs on every trigger press, and a browser that
+            // rejects the attribute must not pay a set call and a second search each time (#307).
             _ = accessibility.enableManualAccessibility(on: application)
             manualAccessibilityPIDs.insert(front.pid)
             value = readValue(application: application, deadline: deadline, extract: extract)
