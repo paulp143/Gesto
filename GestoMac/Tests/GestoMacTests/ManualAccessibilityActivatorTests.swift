@@ -48,6 +48,12 @@ private final class WakeUpReportBox {
     var reports: [(bundleIdentifier: String?, result: AccessibilityWakeUpResult)] = []
 }
 
+/// Mutable flag for a search menu that is switched off after an activation.
+@MainActor
+private final class ActiveBox {
+    var value = true
+}
+
 /// Collects the arguments the enabling rule was called with.
 @MainActor
 private final class RuleCallBox {
@@ -61,13 +67,15 @@ struct ManualAccessibilityActivatorTests {
         fake: FakeWakeUpAccessibility,
         isActive: @escaping @MainActor () -> Bool = { true },
         rule: @escaping @MainActor (String?, pid_t) -> Bool = { _, _ in true },
-        reports: WakeUpReportBox = WakeUpReportBox()
+        reports: WakeUpReportBox = WakeUpReportBox(),
+        timer: ManualOneShotTimer = ManualOneShotTimer()
     ) -> ManualAccessibilityActivator<FakeWakeUpAccessibility> {
         ManualAccessibilityActivator(
             accessibility: fake,
             ownPID: 999,
             isActive: isActive,
             enablesManualAccessibility: rule,
+            timer: timer,
             report: { bundleIdentifier, result in
                 reports.reports.append((bundleIdentifier: bundleIdentifier, result: result))
             }
@@ -161,16 +169,100 @@ struct ManualAccessibilityActivatorTests {
         #expect(activator.attemptedPIDs.count == 8)
     }
 
-    /// Permission not yet granted or an app that does not answer yet: the next activation tries again (#307 review).
+    /// Permission not yet granted or an app that does not answer yet: no `AXEnhancedUserInterface` (that is only
+    /// for a real rejection), the PID is not remembered, and the next activation tries again (#307).
     @Test(arguments: [AXError.apiDisabled, AXError.cannotComplete])
     func transientFailureIsRetriedOnNextActivation(_ error: AXError) {
         let fake = FakeWakeUpAccessibility()
         fake.manualResult = error
-        fake.enhancedResult = error
+        let activator = makeActivator(fake: fake)
+        activator.appDidActivate(bundleIdentifier: "org.example.app", pid: 10)
+        activator.appDidActivate(bundleIdentifier: "org.example.app", pid: 10)
+        #expect(fake.calls == ["manual@10", "manual@10"])
+        #expect(activator.attemptedPIDs.isEmpty)
+    }
+
+    @Test func otherErrorsDoNotGetEnhancedUserInterface() {
+        let fake = FakeWakeUpAccessibility()
+        fake.manualResult = .failure
+        let activator = makeActivator(fake: fake)
+        #expect(activator.appDidActivate(bundleIdentifier: "org.example.app", pid: 10)
+            == AccessibilityWakeUpResult(manual: .failure, enhanced: nil))
+        #expect(fake.calls == ["manual@10"])
+        #expect(activator.attemptedPIDs == [10])
+    }
+
+    @Test func transientEnhancedFailureIsNotRemembered() {
+        let fake = FakeWakeUpAccessibility()
+        fake.manualResult = .attributeUnsupported
+        fake.enhancedResult = .cannotComplete
         let activator = makeActivator(fake: fake)
         activator.appDidActivate(bundleIdentifier: "com.brave.Browser", pid: 10)
-        activator.appDidActivate(bundleIdentifier: "com.brave.Browser", pid: 10)
-        #expect(fake.calls == ["manual@10", "enhanced@10", "manual@10", "enhanced@10"])
+        #expect(fake.calls == ["manual@10", "enhanced@10"])
         #expect(activator.attemptedPIDs.isEmpty)
+    }
+
+    /// An app that does not answer right after its launch gets one delayed retry, without polling (#307).
+    @Test func transientFailureSchedulesOneDelayedRetry() {
+        let fake = FakeWakeUpAccessibility()
+        fake.manualResult = .cannotComplete
+        let timer = ManualOneShotTimer()
+        let activator = makeActivator(fake: fake, timer: timer)
+        activator.appDidActivate(bundleIdentifier: "org.example.app", pid: 10)
+        #expect(timer.pendingDelay == ManualAccessibilityActivator<FakeWakeUpAccessibility>.retryDelay)
+        fake.manualResult = .success
+        timer.fire()
+        #expect(fake.calls == ["manual@10", "manual@10"])
+        #expect(activator.attemptedPIDs == [10])
+        #expect(timer.pendingDelay == nil)
+    }
+
+    @Test func delayedRetryRunsOnlyOncePerPID() {
+        let fake = FakeWakeUpAccessibility()
+        fake.manualResult = .cannotComplete
+        let timer = ManualOneShotTimer()
+        let activator = makeActivator(fake: fake, timer: timer)
+        activator.appDidActivate(bundleIdentifier: "org.example.app", pid: 10)
+        timer.fire()
+        // The retry failed too: no second retry is scheduled, neither by it nor by a later activation.
+        #expect(timer.pendingDelay == nil)
+        activator.appDidActivate(bundleIdentifier: "org.example.app", pid: 10)
+        #expect(timer.pendingDelay == nil)
+        #expect(fake.calls == ["manual@10", "manual@10", "manual@10"])
+    }
+
+    @Test func delayedRetryIsSkippedWhenTheActivationAlreadySucceeded() {
+        let fake = FakeWakeUpAccessibility()
+        fake.manualResult = .cannotComplete
+        let timer = ManualOneShotTimer()
+        let activator = makeActivator(fake: fake, timer: timer)
+        activator.appDidActivate(bundleIdentifier: "org.example.app", pid: 10)
+        fake.manualResult = .success
+        activator.appDidActivate(bundleIdentifier: "org.example.app", pid: 10)
+        timer.fire()
+        #expect(fake.calls == ["manual@10", "manual@10"])
+    }
+
+    @Test func delayedRetryIsSkippedWhenTheSearchMenuWasSwitchedOff() {
+        let fake = FakeWakeUpAccessibility()
+        fake.manualResult = .cannotComplete
+        let timer = ManualOneShotTimer()
+        let active = ActiveBox()
+        let activator = makeActivator(fake: fake, isActive: { active.value }, timer: timer)
+        activator.appDidActivate(bundleIdentifier: "org.example.app", pid: 10)
+        active.value = false
+        timer.fire()
+        #expect(fake.calls == ["manual@10"])
+    }
+
+    @Test func successAndRealRejectionScheduleNoRetry() {
+        let fake = FakeWakeUpAccessibility()
+        let timer = ManualOneShotTimer()
+        let activator = makeActivator(fake: fake, timer: timer)
+        activator.appDidActivate(bundleIdentifier: "org.example.app", pid: 10)
+        #expect(timer.pendingDelay == nil)
+        fake.manualResult = .attributeUnsupported
+        activator.appDidActivate(bundleIdentifier: "com.brave.Browser", pid: 11)
+        #expect(timer.pendingDelay == nil)
     }
 }
