@@ -1,5 +1,12 @@
 # What's New in Gesto
 
+## 1.0.1
+
+### Fixed
+- The Search Menu now reads selected text in Brave and other Chromium browsers, and in Electron apps such as Obsidian, Claude and VS Code. To do this, Gesto turns on the accessibility support of these apps as soon as you open them, as long as the Search Menu can be used. This lasts until the app quits (macOS only)
+- Side effects of this change: VS Code may show "Screen Reader Optimized". You can turn it off in the VS Code settings by setting "editor.accessibilitySupport" to "off". Window managers may move and resize Brave and Chrome windows more slowly or without animation (macOS only)
+- If Gesto cannot clearly identify an input field, it treats the field like a password field and does not read the selection. Password fields still never appear in the log (macOS only)
+
 ## 1.0.0
 
 ### Improved

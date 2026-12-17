@@ -1,5 +1,12 @@
 # Neuerungen in Gesto
 
+## 1.0.1
+
+### Behoben
+- Das Such-Menü liest markierten Text jetzt auch in Brave und anderen Chromium-Browsern sowie in Electron-Apps wie Obsidian, Claude und VS Code. Dafür schaltet Gesto die Bedienungshilfen dieser Apps ein, sobald Sie sie öffnen, solange das Such-Menü benutzbar ist. Das gilt bis zum Beenden der App (nur macOS)
+- Nebenwirkungen dieser Umstellung: VS Code kann „Screen Reader Optimized“ anzeigen. Das lässt sich in den VS-Code-Einstellungen abschalten, indem Sie „editor.accessibilitySupport“ auf „off“ setzen. Fenster-Manager verschieben und skalieren Fenster von Brave und Chrome möglicherweise langsamer oder ohne Animation (nur macOS)
+- Kann Gesto ein Eingabefeld nicht eindeutig einordnen, behandelt es das Feld wie ein Passwortfeld und liest die Markierung nicht. Passwortfelder erscheinen weiterhin nirgends im Protokoll (nur macOS)
+
 ## 1.0.0
 
 ### Verbessert
