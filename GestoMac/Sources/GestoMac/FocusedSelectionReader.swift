@@ -26,7 +26,8 @@ protocol SelectionAccessibility: BrowserAccessibility {
 /// state kept is the set of PIDs that got `AXManualAccessibility`.
 ///
 /// Reads are bounded by `budget`. Secure text fields are never read. Chromium and Electron apps get
-/// `AXManualAccessibility` once per process, when a read fails, then the read is retried once. A failed
+/// `AXManualAccessibility` once per process, when a read fails, then the read is retried once; the PID is
+/// remembered only when the app accepted the attribute. A failed
 /// read is reported without its text (`SelectionReadReport`).
 @MainActor
 final class FocusedSelectionReader<AX: SelectionAccessibility>: SelectedTextSource {
@@ -54,7 +55,7 @@ final class FocusedSelectionReader<AX: SelectionAccessibility>: SelectedTextSour
     private let enablesManualAccessibility: @MainActor (_ bundleIdentifier: String?, _ pid: pid_t) -> Bool
     private let report: @MainActor (SelectionReadReport) -> Void
     private let now: @MainActor () -> ContinuousClock.Instant
-    /// PIDs on which `AXManualAccessibility` was set. Read by tests.
+    /// PIDs that accepted `AXManualAccessibility`. Read by tests.
     private(set) var manualAccessibilityPIDs: Set<pid_t> = []
 
     init(
@@ -92,16 +93,19 @@ final class FocusedSelectionReader<AX: SelectionAccessibility>: SelectedTextSour
             break
         }
         // Chromium and Electron build their tree only on request. Skipped when the budget is spent, so
-        // the set call cannot overrun it. (Task 4 keeps the old rule: the PID is marked whatever the
-        // result. Task 5 changes this block.)
+        // the set call cannot overrun it. The PID is remembered only when the app accepted the attribute.
         if now() < deadline,
            !manualAccessibilityPIDs.contains(front.pid),
            enablesManualAccessibility(front.bundleIdentifier, front.pid) {
-            if manualAccessibilityPIDs.count >= Self.maximumRememberedPIDs {
-                manualAccessibilityPIDs.removeAll()
+            let result = accessibility.enableManualAccessibility(on: application)
+            readReport.manualAccessibility = result
+            if result == .success {
+                if manualAccessibilityPIDs.count >= Self.maximumRememberedPIDs {
+                    manualAccessibilityPIDs.removeAll()
+                }
+                manualAccessibilityPIDs.insert(front.pid)
             }
-            _ = accessibility.enableManualAccessibility(on: application)
-            manualAccessibilityPIDs.insert(front.pid)
+            // Retried whatever the result: Chromium may build its tree even when it reports an error.
             if case .text(let text) = readSelection(application: application, deadline: deadline, isRetry: true, report: &readReport) {
                 return text
             }

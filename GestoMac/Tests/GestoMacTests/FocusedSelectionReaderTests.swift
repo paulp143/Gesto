@@ -15,6 +15,18 @@ private final class ReportBox {
     var reports: [SelectionReadReport] = []
 }
 
+/// One call of the `AXManualAccessibility` rule: the bundle ID and PID it was asked for.
+struct RuleCall: Equatable {
+    let bundleIdentifier: String?
+    let pid: pid_t
+}
+
+/// Collects the calls of the `AXManualAccessibility` rule under test.
+@MainActor
+private final class RuleBox {
+    var calls: [RuleCall] = []
+}
+
 /// Accessibility stand-in: elements are plain ids, the application element of a pid is the pid.
 /// Every read is logged and advances the fake clock by `stepPerCall`.
 @MainActor
@@ -343,5 +355,89 @@ struct FocusedSelectionReaderTests {
         let reader = makeReader(fake, front: { (bundleIdentifier: "com.gesto.app", pid: 999) }, reports: box)
         #expect(reader.selectedText() == nil)
         #expect(box.reports.isEmpty)
+    }
+
+    @Test func ruleGetsBundleIdentifierAndPID() {
+        let fake = FakeSelectionAccessibility()
+        let rule = RuleBox()
+        let reader = makeReader(
+            fake,
+            front: { (bundleIdentifier: "org.example.app", pid: 10) },
+            manual: { bundleIdentifier, pid in
+                rule.calls.append(RuleCall(bundleIdentifier: bundleIdentifier, pid: pid))
+                return false
+            }
+        )
+        #expect(reader.selectedText() == nil)
+        #expect(rule.calls == [RuleCall(bundleIdentifier: "org.example.app", pid: 10)])
+    }
+
+    @Test func electronAppGetsManualAccessibilityByRule() {
+        let fake = FakeSelectionAccessibility()
+        fake.onEnableManualAccessibility = { [fake] in fieldWithSelection(fake, "electron text") }
+        let reader = makeReader(fake, front: { (bundleIdentifier: "org.example.app", pid: 10) }, manual: { _, _ in true })
+        #expect(reader.selectedText() == "electron text")
+        #expect(fake.manualAccessibilityCalls == [10])
+        #expect(reader.manualAccessibilityPIDs == [10])
+    }
+
+    @Test func rejectedManualAccessibilityIsNotRemembered() {
+        let fake = FakeSelectionAccessibility()
+        fake.manualAccessibilityResult = .attributeUnsupported
+        let reader = makeReader(fake, front: { (bundleIdentifier: "org.example.app", pid: 10) }, manual: { _, _ in true })
+        #expect(reader.selectedText() == nil)
+        #expect(reader.selectedText() == nil)
+        #expect(fake.manualAccessibilityCalls == [10, 10])
+        #expect(reader.manualAccessibilityPIDs.isEmpty)
+    }
+
+    @Test func retryRunsEvenWhenSettingFails() {
+        let fake = FakeSelectionAccessibility()
+        fake.manualAccessibilityResult = .attributeUnsupported
+        // The app reports an error, yet its tree appears: the retry must still read it.
+        fake.onEnableManualAccessibility = { [fake] in fieldWithSelection(fake, "retry text") }
+        let reader = makeReader(fake, front: { (bundleIdentifier: "org.example.app", pid: 10) }, manual: { _, _ in true })
+        #expect(reader.selectedText() == "retry text")
+    }
+
+    @Test func rememberedPIDSkipsRuleAndSetting() {
+        let fake = FakeSelectionAccessibility()
+        let rule = RuleBox()
+        fake.onEnableManualAccessibility = { [fake] in fieldWithSelection(fake, "remembered text") }
+        let reader = makeReader(
+            fake,
+            front: { (bundleIdentifier: "org.example.app", pid: 10) },
+            manual: { bundleIdentifier, pid in
+                rule.calls.append(RuleCall(bundleIdentifier: bundleIdentifier, pid: pid))
+                return true
+            }
+        )
+        #expect(reader.selectedText() == "remembered text")
+        fake.elements[10] = nil
+        #expect(reader.selectedText() == nil)
+        #expect(rule.calls.count == 1)
+        #expect(fake.manualAccessibilityCalls == [10])
+    }
+
+    @Test func failureReportCarriesTheManualAccessibilityResult() {
+        let fake = FakeSelectionAccessibility()
+        fake.manualAccessibilityResult = .attributeUnsupported
+        let box = ReportBox()
+        let reader = makeReader(fake, front: { (bundleIdentifier: "org.example.app", pid: 10) }, manual: { _, _ in true }, reports: box)
+        #expect(reader.selectedText() == nil)
+        #expect(box.reports.count == 1)
+        guard let report = box.reports.first else { return }
+        #expect(report.manualAccessibility == .attributeUnsupported)
+        #expect(report.message.contains("manual=-25205"))
+        #expect(report.attempts.contains { $0.isRetry && $0.step == .focusedElement })
+    }
+
+    @Test func secureFieldNeverTriggersManualAccessibility() {
+        let fake = FakeSelectionAccessibility()
+        fieldWithSelection(fake, "secret")
+        fake.strings[11]?[subrole] = "AXSecureTextField"
+        let reader = makeReader(fake, front: { (bundleIdentifier: "com.google.Chrome", pid: 10) })
+        #expect(reader.selectedText() == nil)
+        #expect(fake.manualAccessibilityCalls.isEmpty)
     }
 }
