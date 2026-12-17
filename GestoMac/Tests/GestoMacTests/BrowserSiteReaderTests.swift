@@ -1,3 +1,4 @@
+import ApplicationServices
 import Foundation
 import GestoCore
 import Testing
@@ -75,6 +76,7 @@ private final class FakeBrowserAccessibility: BrowserAccessibility {
     private(set) var calls: [String] = []
     private(set) var manualAccessibilityCalls: [Int] = []
     var onEnableManualAccessibility: (() -> Void)?
+    var manualAccessibilityResult: AXError = .success
     var elapsed: Duration = .zero
     var stepPerCall: Duration = .zero
 
@@ -107,9 +109,10 @@ private final class FakeBrowserAccessibility: BrowserAccessibility {
         return Array((childMap[element] ?? []).prefix(limit))
     }
 
-    func enableManualAccessibility(on application: Int) {
+    func enableManualAccessibility(on application: Int) -> AXError {
         manualAccessibilityCalls.append(application)
         onEnableManualAccessibility?()
+        return manualAccessibilityResult
     }
 }
 
@@ -420,6 +423,17 @@ struct BrowserSiteReaderCurrentHostTests {
         fake.onEnableManualAccessibility = { addWebTree(fake, webAreaURL: url) }
         let reader = makeReader(fake, front: { (bundleIdentifier: "com.google.Chrome", pid: 10) })
         #expect(reader.currentHost() == "example.com")
+    }
+
+    /// The gate path runs on every trigger press: a browser that rejects the attribute is still marked (#307).
+    @Test func rejectedManualAccessibilityIsStillMarkedOnTheGatePath() {
+        let fake = FakeBrowserAccessibility()
+        fake.manualAccessibilityResult = .attributeUnsupported
+        let reader = makeReader(fake, front: { (bundleIdentifier: "com.brave.Browser", pid: 10) })
+        #expect(reader.currentHost() == nil)
+        #expect(reader.currentHost() == nil)
+        #expect(fake.manualAccessibilityCalls == [10])
+        #expect(reader.manualAccessibilityPIDs == [10])
     }
 
     @Test("a readable Chrome window never gets manual accessibility")

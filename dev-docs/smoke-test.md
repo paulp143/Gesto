@@ -43,6 +43,12 @@ Unit-Tests erreichen den Event-Tap, die Bedienungshilfen-Berechtigung und echte 
 - Zusatz zu Schritt 16: In TextEdit einen Satz markieren, ↓→ zeichnen und „Spotlight“ wählen. — **Erwartet:** Spotlight öffnet sich und zeigt den Satz im Suchfeld. TextEdit bleibt unverändert.
 - Zusatz zu Schritt 16: Im Finder einen Dateinamen im Umbenennen-Modus markieren, ↓→ zeichnen und „Finder“ wählen. — **Erwartet:** Das Finder-Suchfenster zeigt den Text. Der Dateiname bleibt unverändert.
 - Zusatz zu Schritt 16: Unter „Gesten“ ⌘H (App ausblenden) einer anderen Geste zuweisen und ausprobieren. — **Erwartet:** Die Zuweisung wirkt.
+- Zusatz zu Schritt 16 (#307): Brave, Obsidian, Claude und VS Code mit ⌘Q beenden und neu starten, etwa 3 s warten, Text im Web-Inhalt markieren (in Brave auch mit ⌘A) und ↓→ zeichnen. — **Erwartet:** Das Such-Menü erscheint mit dem Text schon bei der ersten Geste. Klappt erst die zweite, ist das eine Abweichung (eigenes Issue).
+- Zusatz zu Schritt 16 (#307): VS Code nach vorne holen, wenn das Such-Menü eingeschaltet ist. — **Erwartet:** Ergebnis im Release-Issue notieren, ob unten rechts „Screen Reader Optimized“ erscheint oder ein Hinweis zum Bildschirmleser kommt. Ausweg für Nutzer: `"editor.accessibilitySupport": "off"`.
+- Zusatz zu Schritt 16 (#307): Brave nach vorne holen und das Fenster verschieben und in der Größe ändern (auch mit einem Fenster-Manager, falls installiert). — **Erwartet:** Ergebnis im Release-Issue notieren; Gesto setzt bei Brave `AXEnhancedUserInterface`, das kann Fenster-Animationen verlangsamen.
+- Zusatz zu Schritt 16 (#307): In Brave und Safari auf einer Anmeldeseite das Passwortfeld fokussieren, Inhalt markieren und ↓→ zeichnen. — **Erwartet:** Kein Such-Menü, und im Log keine Zeile „Selection read failed“ (Passwortfelder werden nicht einmal gemeldet).
+- Zusatz zu Schritt 16 (#307): Das Such-Menü in den Einstellungen ausschalten, Brave neu starten und nach vorne holen. — **Erwartet:** Im Log keine Zeile „Accessibility wake-up on activation“; Gesto setzt dann nichts auf anderen Apps.
+- Zusatz zu Schritt 16 (#307), Diagnose: Klappt das Such-Menü nicht, in einem Terminal `log stream --level debug --predicate 'subsystem == "com.gesto.app" AND category == "searchMenu"'` starten und die Geste wiederholen. — **Erwartet:** Eine Zeile „Selection read failed: app=… steps=…“ oder „Accessibility wake-up on activation: app=…“, ohne markierten Text. `-25211` weist auf die Berechtigung, `-25212` oder `-25205` auf den Accessibility-Baum der App.
 
 ## 6. Beenden mit Bestätigung (Kern) (1 min)
 

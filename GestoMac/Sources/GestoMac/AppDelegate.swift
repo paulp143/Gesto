@@ -117,6 +117,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return { $0.enablesManualAccessibility }
         #endif
     }
+    /// Decides which apps get `AXManualAccessibility` from the selection reader (issue #307).
+    private let chromiumAppDetector = ChromiumAppDetector()
+    /// Rule for the selection reader: Chromium and Electron apps, and in Debug builds the switch of manual test #114.
+    private var selectionManualAccessibilityRule: @MainActor (String?, pid_t) -> Bool {
+        let detector = chromiumAppDetector
+        #if DEBUG
+        let diagnostics = siteDiagnostics
+        return { bundleIdentifier, pid in
+            diagnostics.isManualAccessibilityEnabled
+                && detector.usesChromiumAccessibility(bundleIdentifier: bundleIdentifier, pid: pid)
+        }
+        #else
+        return { bundleIdentifier, pid in detector.usesChromiumAccessibility(bundleIdentifier: bundleIdentifier, pid: pid) }
+        #endif
+    }
+    /// Sets `AXManualAccessibility` on activated Chromium and Electron apps while the search menu can be used (issue #307).
+    private lazy var manualAccessibilityActivator = ManualAccessibilityActivator(
+        accessibility: MacBrowserAccessibility(),
+        isActive: { [weak self] in
+            guard let settings = self?.settingsModel.settings else { return false }
+            return settings.isActionEnabled(.searchMenu) && !settings.enabledSearchMenuEntries.isEmpty
+        },
+        enablesManualAccessibility: selectionManualAccessibilityRule
+    )
+
+    /// Hands the frontmost app to the activator. Deferred by the caller, so app activation never waits on it.
+    private func activateManualAccessibility() {
+        guard let app = NSWorkspace.shared.frontmostApplication else { return }
+        manualAccessibilityActivator.appDidActivate(bundleIdentifier: app.bundleIdentifier, pid: app.processIdentifier)
+    }
     /// Reads the page of the last app other than Gesto for the manual "Aktuelle Seite deaktivieren"
     /// (issue #113). A separate reader: the gate reader follows the frontmost app, which is Gesto
     /// while its settings window is open.
@@ -182,7 +212,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var searchMenuController = SearchMenuController(
         selectedText: FocusedSelectionReader(
             accessibility: MacBrowserAccessibility(),
-            enablesManualAccessibility: manualAccessibilityRule
+            enablesManualAccessibility: selectionManualAccessibilityRule
         ),
         entries: { [weak self] in self?.settingsModel.settings.enabledSearchMenuEntries ?? [] },
         open: { [weak self] content, anchor, gesture, choose in
@@ -575,6 +605,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         foregroundApps.recordActivation(bundleIdentifier: bundleIdentifier)
         applyGestureBlockState(settingsModel.settings)
         activationCoordinator.handleAppActivation(bundleIdentifier: bundleIdentifier)
+        // At most one Accessibility call, deferred so block state and profile switch are not delayed (#307).
+        Task { @MainActor [weak self] in self?.activateManualAccessibility() }
     }
 
     /// Hands changed global bindings (defaults plus the user's changes, issue #72), changed user
@@ -606,6 +638,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         workspaceActivationObserver = WorkspaceActivationObserver { [weak self] bundleIdentifier in
             self?.handleWorkspaceActivation(bundleIdentifier)
         }
+        // At most one Accessibility call, deferred so block state and profile switch are not delayed (#307).
+        Task { @MainActor [weak self] in self?.activateManualAccessibility() }
     }
 
     /// Switches to the profile of the newly activated app, if it changed.

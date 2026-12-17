@@ -47,11 +47,11 @@ struct SiteReadStatistics: Equatable, Sendable {
 @Observable
 final class SiteDetectionDiagnostics {
     static let headerTitle = "Seitenerkennung (Test #114)"
-    static let manualAccessibilityToggleTitle = "AXManualAccessibility setzen (Chrome, Brave)"
+    static let manualAccessibilityToggleTitle = "AXManualAccessibility setzen (Chromium, Electron)"
     static let resetTitle = "Messwerte zurücksetzen"
 
-    /// Off: no reader sets `AXManualAccessibility`. A browser that already got it keeps its
-    /// Accessibility tree until it is restarted.
+    /// Off: no reader sets `AXManualAccessibility`, neither the site readers nor the selection reader (#307).
+    /// A browser that already got it keeps its Accessibility tree until it is restarted.
     var isManualAccessibilityEnabled = true
     private(set) var statistics: [SupportedBrowser: SiteReadStatistics]
 

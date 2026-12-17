@@ -155,6 +155,9 @@ targets:
       - path: Sources/GestoMac/GestureFeedbackController.swift
       - path: Sources/GestoMac/OverlayGeometry.swift
       - path: Sources/GestoMac/FocusedSelectionReader.swift
+      - path: Sources/GestoMac/SelectionReadReport.swift
+      - path: Sources/GestoMac/ChromiumAppDetector.swift
+      - path: Sources/GestoMac/ManualAccessibilityActivator.swift
       - path: Sources/GestoMac/TextTyper.swift
       - path: Sources/GestoMac/FocusedFieldInspector.swift
       - path: Sources/GestoMac/MacSearchLauncher.swift
