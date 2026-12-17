@@ -193,14 +193,20 @@ final class BrowserSiteReader<AX: BrowserAccessibility>: ActiveSiteSource {
 /// The forced casts below (`as!`) each follow an exact `CFGetTypeID` check. Do not replace them with
 /// `as?`: for Core Foundation types it always succeeds and would hide a wrong type.
 @MainActor
-final class MacBrowserAccessibility: BrowserAccessibility {
+final class MacBrowserAccessibility: SelectionAccessibility {
     typealias Element = AXUIElement
+    typealias TextMarkerRange = CFTypeRef
 
     /// Per-message timeout in seconds (`AXUIElementSetMessagingTimeout`). One call can overrun
     /// `BrowserSiteReader.budget` by at most this much.
     static let messagingTimeout: Float = 0.02
     /// Undocumented Chromium attribute that turns on its Accessibility tree.
     private static let manualAccessibilityAttribute = "AXManualAccessibility"
+    /// Text-marker attributes of WebKit and Chromium web content (no SDK constant before macOS 26).
+    private static let selectedTextMarkerRangeAttribute = "AXSelectedTextMarkerRange"
+    private static let stringForTextMarkerRangeAttribute = "AXStringForTextMarkerRange"
+    /// Result of the most recent Accessibility call made by this object, for the diagnostic log (#307).
+    private(set) var lastError: AXError = .success
 
     func applicationElement(pid: pid_t) -> AXUIElement {
         let element = AXUIElementCreateApplication(pid)
@@ -235,8 +241,8 @@ final class MacBrowserAccessibility: BrowserAccessibility {
 
     func children(of element: AXUIElement, limit: Int) -> [AXUIElement] {
         var values: CFArray?
-        guard AXUIElementCopyAttributeValues(element, kAXChildrenAttribute as CFString, 0, limit, &values) == .success,
-              let array = values as? [AnyObject] else { return [] }
+        lastError = AXUIElementCopyAttributeValues(element, kAXChildrenAttribute as CFString, 0, limit, &values)
+        guard lastError == .success, let array = values as? [AnyObject] else { return [] }
         return array.compactMap { item in
             guard CFGetTypeID(item) == AXUIElementGetTypeID() else { return nil }
             let child = item as! AXUIElement
@@ -246,12 +252,29 @@ final class MacBrowserAccessibility: BrowserAccessibility {
     }
 
     func enableManualAccessibility(on application: AXUIElement) -> AXError {
-        AXUIElementSetAttributeValue(application, Self.manualAccessibilityAttribute as CFString, kCFBooleanTrue)
+        lastError = AXUIElementSetAttributeValue(application, Self.manualAccessibilityAttribute as CFString, kCFBooleanTrue)
+        return lastError
+    }
+
+    func selectedTextMarkerRange(of element: AXUIElement) -> CFTypeRef? {
+        guard let value = copyValue(Self.selectedTextMarkerRangeAttribute, of: element),
+              CFGetTypeID(value) == AXTextMarkerRangeGetTypeID() else { return nil }
+        return value
+    }
+
+    func string(for range: CFTypeRef, in element: AXUIElement) -> String? {
+        var value: CFTypeRef?
+        lastError = AXUIElementCopyParameterizedAttributeValue(
+            element, Self.stringForTextMarkerRangeAttribute as CFString, range, &value
+        )
+        guard lastError == .success, let value, CFGetTypeID(value) == CFStringGetTypeID() else { return nil }
+        return (value as! CFString) as String
     }
 
     private func copyValue(_ attribute: String, of element: AXUIElement) -> CFTypeRef? {
         var value: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success else { return nil }
+        lastError = AXUIElementCopyAttributeValue(element, attribute as CFString, &value)
+        guard lastError == .success else { return nil }
         return value
     }
 }

@@ -182,7 +182,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var searchMenuController = SearchMenuController(
         selectedText: FocusedSelectionReader(
             accessibility: MacBrowserAccessibility(),
-            enablesManualAccessibility: manualAccessibilityRule
+            enablesManualAccessibility: { [rule = manualAccessibilityRule] bundleIdentifier, _ in
+                bundleIdentifier.flatMap(SupportedBrowser.init(rawValue:)).map(rule) ?? false
+            }
         ),
         entries: { [weak self] in self?.settingsModel.settings.enabledSearchMenuEntries ?? [] },
         open: { [weak self] content, anchor, gesture, choose in
