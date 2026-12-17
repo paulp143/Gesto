@@ -265,4 +265,30 @@ struct ManualAccessibilityActivatorTests {
         activator.appDidActivate(bundleIdentifier: "com.brave.Browser", pid: 11)
         #expect(timer.pendingDelay == nil)
     }
+
+    /// The timer holds one action: two apps that fail transiently within the delay must both get their retry.
+    @Test func twoQuickTransientActivationsBothGetTheirRetry() {
+        let fake = FakeWakeUpAccessibility()
+        fake.manualResult = .cannotComplete
+        let timer = ManualOneShotTimer()
+        let activator = makeActivator(fake: fake, timer: timer)
+        activator.appDidActivate(bundleIdentifier: "org.example.one", pid: 10)
+        activator.appDidActivate(bundleIdentifier: "org.example.two", pid: 11)
+        fake.manualResult = .success
+        timer.fire()
+        #expect(fake.calls == ["manual@10", "manual@11", "manual@10", "manual@11"])
+        #expect(activator.attemptedPIDs == [10, 11])
+        #expect(timer.pendingDelay == nil)
+    }
+
+    @Test func samePIDIsQueuedOnlyOnce() {
+        let fake = FakeWakeUpAccessibility()
+        fake.manualResult = .cannotComplete
+        let timer = ManualOneShotTimer()
+        let activator = makeActivator(fake: fake, timer: timer)
+        activator.appDidActivate(bundleIdentifier: "org.example.one", pid: 10)
+        activator.appDidActivate(bundleIdentifier: "org.example.one", pid: 10)
+        timer.fire()
+        #expect(fake.calls == ["manual@10", "manual@10", "manual@10"])
+    }
 }

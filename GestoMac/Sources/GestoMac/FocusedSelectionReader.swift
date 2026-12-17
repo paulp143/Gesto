@@ -108,8 +108,14 @@ final class FocusedSelectionReader<AX: SelectionAccessibility>: SelectedTextSour
                 manualAccessibilityPIDs.insert(front.pid)
             }
             // Retried whatever the result: Chromium may build its tree even when it reports an error.
-            if case .text(let text) = readSelection(application: application, deadline: deadline, isRetry: true, report: &readReport) {
+            switch readSelection(application: application, deadline: deadline, isRetry: true, report: &readReport) {
+            case .text(let text):
                 return text
+            case .secure:
+                // Not even reported, like a password field found on the first pass.
+                return nil
+            case .none:
+                break
             }
         }
         finish(&readReport, deadline: deadline)

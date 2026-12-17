@@ -36,6 +36,8 @@ final class ManualAccessibilityActivator<AX: AccessibilityWakeUp> {
     private(set) var attemptedPIDs: Set<pid_t> = []
     /// PIDs that already got their one delayed retry.
     private var retriedPIDs: Set<pid_t> = []
+    /// Apps waiting for the one timer shot.
+    private var pendingRetries: [(bundleIdentifier: String?, pid: pid_t)] = []
 
     private let accessibility: AX
     private let ownPID: pid_t
@@ -62,14 +64,10 @@ final class ManualAccessibilityActivator<AX: AccessibilityWakeUp> {
         self.report = report
     }
 
-    /// One app activation. Returns what was set, or `nil` when no call was made. Reports only when
-    /// `AXManualAccessibility` was not accepted.
+    /// One app activation. Returns what was set, or `nil` when no call was made. Reports when
+    /// `AXManualAccessibility` was not accepted, so a transient failure is logged again by its retry.
     @discardableResult
     func appDidActivate(bundleIdentifier: String?, pid: pid_t) -> AccessibilityWakeUpResult? {
-        attempt(bundleIdentifier: bundleIdentifier, pid: pid)
-    }
-
-    private func attempt(bundleIdentifier: String?, pid: pid_t) -> AccessibilityWakeUpResult? {
         guard pid > 0, pid != ownPID, !attemptedPIDs.contains(pid), isActive(),
               enablesManualAccessibility(bundleIdentifier, pid) else { return nil }
         let application = accessibility.applicationElement(pid: pid)
@@ -95,15 +93,27 @@ final class ManualAccessibilityActivator<AX: AccessibilityWakeUp> {
         error == .apiDisabled || error == .cannotComplete
     }
 
-    /// One delayed retry per PID. The timer holds one action, so the retry of the app activated last wins.
+    /// Queues one delayed retry per PID. The timer holds one action and is armed by the first queued entry only;
+    /// when it fires, every queued app is retried, so two apps that fail within the delay both get their retry.
     private func scheduleRetry(bundleIdentifier: String?, pid: pid_t) {
-        guard !retriedPIDs.contains(pid) else { return }
-        if retriedPIDs.count >= Self.maximumRememberedPIDs {
-            retriedPIDs.removeAll()
-        }
-        retriedPIDs.insert(pid)
+        guard !retriedPIDs.contains(pid), !pendingRetries.contains(where: { $0.pid == pid }) else { return }
+        pendingRetries.append((bundleIdentifier: bundleIdentifier, pid: pid))
+        guard pendingRetries.count == 1 else { return }
         timer.schedule(after: Self.retryDelay) { [weak self] in
-            _ = self?.attempt(bundleIdentifier: bundleIdentifier, pid: pid)
+            self?.runPendingRetries()
+        }
+    }
+
+    private func runPendingRetries() {
+        let retries = pendingRetries
+        pendingRetries.removeAll()
+        for retry in retries {
+            // Counted when it runs, so a retry that was queued but not yet run is never lost.
+            if retriedPIDs.count >= Self.maximumRememberedPIDs {
+                retriedPIDs.removeAll()
+            }
+            retriedPIDs.insert(retry.pid)
+            _ = appDidActivate(bundleIdentifier: retry.bundleIdentifier, pid: retry.pid)
         }
     }
 }
