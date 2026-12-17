@@ -60,7 +60,7 @@ final class FocusedSelectionReader<AX: BrowserAccessibility>: SelectedTextSource
         if manualAccessibilityPIDs.count >= Self.maximumRememberedPIDs {
             manualAccessibilityPIDs.removeAll()
         }
-        accessibility.enableManualAccessibility(on: application)
+        _ = accessibility.enableManualAccessibility(on: application)
         manualAccessibilityPIDs.insert(front.pid)
         return readSelection(application: application, deadline: deadline)
     }

@@ -51,8 +51,8 @@ protocol BrowserAccessibility: AnyObject {
     func url(_ attribute: String, of element: Element) -> URL?
     /// Up to `limit` children, in Accessibility order.
     func children(of element: Element, limit: Int) -> [Element]
-    /// Sets `AXManualAccessibility = true` on an application element. Errors are ignored.
-    func enableManualAccessibility(on application: Element)
+    /// Sets `AXManualAccessibility = true` on an application element and returns the AX result.
+    func enableManualAccessibility(on application: Element) -> AXError
 }
 
 /// macOS `ActiveSiteSource`: reads the host of the frontmost Safari, Chrome or Brave window via
@@ -136,7 +136,8 @@ final class BrowserSiteReader<AX: BrowserAccessibility>: ActiveSiteSource {
             if manualAccessibilityPIDs.count >= Self.maximumRememberedPIDs {
                 manualAccessibilityPIDs.removeAll()
             }
-            accessibility.enableManualAccessibility(on: application)
+            // The PID is marked whatever the result: this runs on every trigger press, and a browser that rejects the attribute must not pay a set call and a second search each time (#307).
+            _ = accessibility.enableManualAccessibility(on: application)
             manualAccessibilityPIDs.insert(front.pid)
             value = readValue(application: application, deadline: deadline, extract: extract)
         }
@@ -244,8 +245,8 @@ final class MacBrowserAccessibility: BrowserAccessibility {
         }
     }
 
-    func enableManualAccessibility(on application: AXUIElement) {
-        _ = AXUIElementSetAttributeValue(application, Self.manualAccessibilityAttribute as CFString, kCFBooleanTrue)
+    func enableManualAccessibility(on application: AXUIElement) -> AXError {
+        AXUIElementSetAttributeValue(application, Self.manualAccessibilityAttribute as CFString, kCFBooleanTrue)
     }
 
     private func copyValue(_ attribute: String, of element: AXUIElement) -> CFTypeRef? {

@@ -20,6 +20,7 @@ private final class FakeSelectionAccessibility: BrowserAccessibility {
     private(set) var calls: [String] = []
     private(set) var manualAccessibilityCalls: [Int] = []
     var onEnableManualAccessibility: (() -> Void)?
+    var manualAccessibilityResult: AXError = .success
     var elapsed: Duration = .zero
     var stepPerCall: Duration = .zero
 
@@ -52,9 +53,10 @@ private final class FakeSelectionAccessibility: BrowserAccessibility {
         return []
     }
 
-    func enableManualAccessibility(on application: Int) {
+    func enableManualAccessibility(on application: Int) -> AXError {
         manualAccessibilityCalls.append(application)
         onEnableManualAccessibility?()
+        return manualAccessibilityResult
     }
 }
 
