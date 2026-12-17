@@ -48,10 +48,13 @@ private final class FakeSelectionAccessibility: SelectionAccessibility {
     var manualAccessibilityResult: AXError = .success
     var elapsed: Duration = .zero
     var stepPerCall: Duration = .zero
+    /// The fake clock jumps past any budget right after this many calls (nil: never).
+    var jumpAfterCalls: Int?
 
     private func record(_ call: String) {
         calls.append(call)
         elapsed += stepPerCall
+        if calls.count == jumpAfterCalls { elapsed += .seconds(1) }
     }
 
     /// Sets `lastError` from the outcome of one call: `.success` on a value, else its entry in `errors`.
@@ -343,6 +346,67 @@ struct FocusedSelectionReaderTests {
         let box = ReportBox()
         #expect(makeReader(fake, reports: box).selectedText() == nil)
         #expect(box.reports.isEmpty)
+    }
+
+    /// A password field that only appears after the wake-up (retry pass) is not reported either.
+    @Test func secureFieldFoundOnRetryIsNotReported() {
+        let fake = FakeSelectionAccessibility()
+        fake.onEnableManualAccessibility = { [fake] in
+            fieldWithSelection(fake, "secret")
+            fake.strings[11]?[kAXSubroleAttribute as String] = "AXSecureTextField"
+        }
+        let box = ReportBox()
+        let reader = makeReader(fake, front: { (bundleIdentifier: "com.google.Chrome", pid: 10) }, reports: box)
+        #expect(reader.selectedText() == nil)
+        #expect(box.reports.isEmpty)
+    }
+
+    /// Every Accessibility call is preceded by a deadline check: whichever call spends the budget, no call follows.
+    @Test(arguments: 1...9)
+    func budgetIsCheckedBeforeEveryCall(_ spentAfter: Int) {
+        let fake = FakeSelectionAccessibility()
+        fake.elements[10] = [focused: 11]
+        chain(fake, from: 11, roles: Array(repeating: "AXGroup", count: 40))
+        fake.jumpAfterCalls = spentAfter
+        let box = ReportBox()
+        #expect(makeReader(fake, reports: box).selectedText() == nil)
+        #expect(fake.calls.count == spentAfter)
+        #expect(box.reports.first?.budgetExhausted == true)
+    }
+
+    /// The set call and the retry read also respect the budget.
+    @Test func spentBudgetSkipsTheSetCallAndTheRetry() {
+        let fake = FakeSelectionAccessibility()
+        fake.elements[10] = [focused: 11]
+        fake.jumpAfterCalls = 3
+        let reader = makeReader(fake, front: { (bundleIdentifier: "com.google.Chrome", pid: 10) }, manual: { _, _ in true })
+        #expect(reader.selectedText() == nil)
+        #expect(fake.calls.count == 3)
+        #expect(fake.manualAccessibilityCalls.isEmpty)
+    }
+
+    /// Each failed step of a web-area read is reported with its own step name and AX code.
+    @Test func failedWebAreaReadReportsEachStepWithItsCode() {
+        let fake = FakeSelectionAccessibility()
+        fake.elements[10] = [focused: 11]
+        chain(fake, from: 11, roles: ["AXGroup", "AXWebArea"])
+        fake.errors["AXSelectedText@13"] = .noValue
+        fake.errors["AXSelectedTextMarkerRange@13"] = .attributeUnsupported
+        let box = ReportBox()
+        let reader = makeReader(fake, front: { (bundleIdentifier: "com.brave.Browser", pid: 10) }, manual: { _, _ in false }, reports: box)
+        #expect(reader.selectedText() == nil)
+        #expect(box.reports.first?.message == "app=com.brave.Browser webArea=2 manual=skipped budgetExhausted=false "
+            + "steps=selectedText:-25212,markerRange:-25212,webAreaSelectedText:-25212,webAreaMarkerRange:-25205 retry=none")
+    }
+
+    /// An unreadable subrole of any kind other than "no subrole" stops the read.
+    @Test(arguments: [AXError.apiDisabled, AXError.cannotComplete, AXError.invalidUIElement])
+    func unreadableSubroleOfAnyKindStopsTheRead(_ error: AXError) {
+        let fake = FakeSelectionAccessibility()
+        fieldWithSelection(fake, "secret")
+        fake.errors["\(subrole)@11"] = error
+        #expect(makeReader(fake).selectedText() == nil)
+        #expect(!fake.calls.contains { $0.hasPrefix(selected) })
     }
 
     /// A subrole that cannot be read (e.g. a timeout) might hide a password field: nothing is read (#307 review).
