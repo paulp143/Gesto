@@ -1,5 +1,15 @@
 # Neuerungen in Gesto
 
+## 1.1.0
+
+### Neu
+- Die Spur zeigt an ihrer Spitze einen Pfeil in der Linienfarbe, der der Bewegung folgt. So sehen Sie schon beim Zeichnen, in welche Richtung die Geste geht (nur macOS)
+- Die Spur leuchtet mit einem weichen Schein (nur macOS)
+- Unter Darstellung › Linie › Erweitert lassen sich Leuchten und Pfeil ein- und ausschalten und die Pfeilgröße einstellen (nur macOS)
+
+### Verbessert
+- Die Anzeige während einer Geste zeigt kurze Gesten als Symbol mit dem Aktionsnamen daneben. „Erst hoch, dann links“ liest sich damit nicht mehr wie „links und hoch“ (nur macOS)
+
 ## 1.0.1
 
 ### Behoben

@@ -1,5 +1,15 @@
 # What's New in Gesto
 
+## 1.1.0
+
+### New
+- The trail shows an arrow at its tip in the line color that follows your movement, so you see the direction of the gesture while you draw it (macOS only)
+- The trail glows softly (macOS only)
+- In Appearance › Line › Advanced you can turn the glow and the arrow on and off and set the arrow size (macOS only)
+
+### Improved
+- While you draw a gesture, short gestures appear as a symbol with the action name next to it, so "up, then left" no longer reads like "left and up" (macOS only)
+
 ## 1.0.1
 
 ### Fixed
