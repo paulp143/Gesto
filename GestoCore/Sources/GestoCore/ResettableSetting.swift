@@ -22,6 +22,8 @@ public enum ResettableSetting: CaseIterable, Hashable, Sendable {
     case searchMenu
     /// `GestoSettings.gestureTrigger` (issue #260).
     case gestureTrigger
+    /// `GestoSettings.trailEffects`: glow, arrow and arrow size as one group (issue #306).
+    case trailEffects
 
     /// `true` if any field of this setting differs from `GestoSettings.default`.
     public func isModified(in settings: GestoSettings) -> Bool {
@@ -50,6 +52,8 @@ public enum ResettableSetting: CaseIterable, Hashable, Sendable {
             return settings.searchMenuEntries != defaults.searchMenuEntries
         case .gestureTrigger:
             return settings.gestureTrigger != defaults.gestureTrigger
+        case .trailEffects:
+            return settings.trailEffects != defaults.trailEffects
         }
     }
 
@@ -81,6 +85,8 @@ public enum ResettableSetting: CaseIterable, Hashable, Sendable {
             settings.searchMenuEntries = defaults.searchMenuEntries
         case .gestureTrigger:
             settings.setGestureTrigger(defaults.gestureTrigger)
+        case .trailEffects:
+            settings.trailEffects = defaults.trailEffects
         }
     }
 }

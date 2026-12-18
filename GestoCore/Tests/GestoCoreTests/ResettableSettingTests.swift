@@ -117,10 +117,11 @@ struct ResettableSettingTests {
     @Test("all cases in display order")
     func allCasesOrder() {
         // Issue #177 appended the overlay settings; issue #214 added statistics after the update check;
-        // issue #229 appended the search menu; issue #260 appended the gesture trigger.
+        // issue #229 appended the search menu; issue #260 appended the gesture trigger; issue #306 the trail effects.
         #expect(ResettableSetting.allCases == [
             .gesturesEnabled, .helpBar, .liquidGlass, .updateCheck, .statistics,
             .hudPosition, .helpBarPosition, .trail, .directionTolerance, .searchMenu, .gestureTrigger,
+            .trailEffects,
         ])
     }
 
@@ -223,5 +224,17 @@ struct ResettableSettingTests {
             setting.reset(in: &settings)
             #expect(settings == once, "\(setting)")
         }
+    }
+
+    @Test("trail effects reset touches only the effects")
+    func trailEffectsResetTouchesOnlyEffects() {
+        var settings = GestoSettings.default
+        settings.trailEffects = TrailEffects(showsArrow: false)
+        settings.setTrailWidth(9)
+        #expect(ResettableSetting.trailEffects.isModified(in: settings))
+        ResettableSetting.trailEffects.reset(in: &settings)
+        #expect(settings.trailEffects == .default)
+        #expect(settings.trailStyle.width == 9)
+        #expect(!ResettableSetting.trailEffects.isModified(in: settings))
     }
 }
