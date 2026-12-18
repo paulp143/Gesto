@@ -110,7 +110,7 @@ Eine Aktion, die Gesto nicht kennt, ist ein Fehler dieses Eintrags. Systemfunkti
 | `hudPosition` | `{"mode":"pointer"}` oder `{"mode":"screen","x","y"}` (Tausendstel) | Bildschirmmitte unten, `500/1000` | 0.0.4 |
 | `helpBarPosition` | wie `hudPosition` | `500/1000` | 0.0.4 |
 | `trailStyle` | `{"color": "accent" oder "#RRGGBB", "width"}` | `accent`, `4` | 0.0.4 |
-| `trailEffects` | `{"glow"?, "arrow"?: Wahrheitswert, "arrowSize"?: Ganzzahl 50–200 (Prozent)}`, Schlüssel und jedes Feld nur geschrieben, wenn abweichend; nur macOS nutzt ihn | Leuchten an, Pfeil an, `100` | 1.1.0 |
+| `trailEffects` | `{"glow"?, "arrow"?: Wahrheitswert, "arrowSize"?: Ganzzahl 50–200 (Prozent)}`, Schlüssel und jedes Feld nur geschrieben, wenn abweichend; nur macOS nutzt ihn | Leuchten aus, Pfeil an, `100` | 1.1.0 |
 | `directionTolerance` | Ganzzahl, begrenzt auf den zulässigen Bereich | `20` | 0.0.4 |
 | `gestureTrigger` | 0.5.0: Vorgabename als Text (z. B. `"middleButtonDrag"`); ab 0.6.0: Objekt, für eine Taste `{"key", "label", "modifiers"}` (Beispiel in `settings-v0.6.0.json`) | Rechtsklick ziehen | 0.5.0 |
 | `searchMenuEntries` | Liste `{"id", "kind": "web"/"spotlight"/"finder", "name", "url"?, "enabled"}`, nur geschrieben, wenn abweichend | Standardliste | 0.0.9 |

@@ -414,8 +414,11 @@ struct AppKitGestureFeedbackSurfaceTests {
             surface.hideTrail()
             surface.hideHUD()
         }
+        // Glow is off by default (issue #304), so it is turned on explicitly here.
+        surface.appearance = effects()
         surface.beginStroke(at: center)
         surface.setTrail(rightwardTrail(from: center, length: 40))
+        #expect(surface.glowLayer?.isHidden == false)
         #expect(surface.glowLayer?.shadowPath != nil)
         #expect(surface.arrowLayer?.path != nil)
         #expect(surface.glowLayer?.shadowRadius == 8)

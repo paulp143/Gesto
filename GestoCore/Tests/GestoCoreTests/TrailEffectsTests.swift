@@ -5,7 +5,7 @@ import Testing
 @Suite("Trail effects (issue #306)")
 struct TrailEffectsTests {
     @Test func defaultsAreGlowArrowMedium() {
-        #expect(TrailEffects.default == TrailEffects(showsGlow: true, showsArrow: true, arrowScalePercent: 100))
+        #expect(TrailEffects.default == TrailEffects(showsGlow: false, showsArrow: true, arrowScalePercent: 100))
         #expect(GestoSettings.default.trailEffects == .default)
         #expect(TrailEffects.default.arrowScale == 1)
     }

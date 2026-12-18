@@ -3,8 +3,9 @@
 /// only when it differs from the default, so unchanged settings follow the defaults of future versions.
 /// Linux reads and keeps the value but does not use it.
 public struct TrailEffects: Hashable, Sendable {
-    /// Set from the performance measurement in issue #304.
-    public static let defaultShowsGlow = true
+    /// Off: the measurement in issue #304 (18.12.2026) exceeded the threshold, about +2.4 percentage points
+    /// CPU in Gesto and +6.2 in WindowServer while drawing. The user can turn it on in Appearance › Line › Advanced.
+    public static let defaultShowsGlow = false
     public static let defaultShowsArrow = true
     /// Arrow size in percent of the base length (`TrailArrowHead.length(lineWidth:scale:)`).
     public static let arrowScaleRange: ClosedRange<Int> = 50...200

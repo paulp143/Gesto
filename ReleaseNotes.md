@@ -4,7 +4,7 @@
 
 ### Neu
 - Die Spur zeigt an ihrer Spitze einen Pfeil in der Linienfarbe, der der Bewegung folgt. So sehen Sie schon beim Zeichnen, in welche Richtung die Geste geht (nur macOS)
-- Die Spur leuchtet mit einem weichen Schein (nur macOS)
+- Die Spur kann mit einem weichen Schein leuchten; einschalten unter Darstellung › Linie › Erweitert (nur macOS)
 - Unter Darstellung › Linie › Erweitert lassen sich Leuchten und Pfeil ein- und ausschalten und die Pfeilgröße einstellen (nur macOS)
 
 ### Verbessert

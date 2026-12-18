@@ -377,9 +377,17 @@ Die Spur zeigt während des Zeichnens an ihrer Spitze die Richtung (Pfeil) und k
 - **Leuchten (#304, Entscheidung 3):** Echter Weichzeichner über den Schatten einer eigenen Ebene unter der Linie, mit `shadowPath` als Kontur der ganzen Spur. Ein einziger Durchgang über die Spur, keine bildschirmgroße Ebene. Der Preis ist eine Konturberechnung je angenommenem Spurpunkt (höchstens 512) auf dem Hauptthread.
 - **Symbol im HUD (#305, Entscheidung 4):** Für 1–2 Richtungen ein gezeichnetes Symbol, weil die Unicode-Eckpfeile in der HUD-Schrift fehlen. Ab 3 Richtungen bleibt der Pfeiltext. Der Aktionsname steht rechts daneben.
 - **Pfeilgröße (#306, Entscheidung 5 und 6):** Darstellung › Linie › Erweitert mit Schaltern für Leuchten und Pfeil und einem Schieberegler für die Pfeilgröße (50–200 %, Standard 100 %). Der Regler schreibt erst, wenn er ruht. Zurücksetzen mit ↺.
-- **Standard (Entscheidungen 8 und 9):** Leuchten und Pfeil sind standardmäßig an. Leuchten ist nur an, wenn die Messung unten innerhalb der Schwelle bleibt: Gesto-CPU höchstens +1,0 Prozentpunkte, WindowServer-CPU höchstens +3,0 Prozentpunkte, Speicher (`footprint`) höchstens +1 MB, Leerlauf weiter 0,0 %. Sonst gilt `defaultShowsGlow = false`.
+- **Standard (Entscheidungen 8 und 9):** Der Pfeil ist standardmäßig an, das Leuchten nach der Messung aus. Leuchten wäre nur an gewesen, wenn die Messung unten innerhalb der Schwelle bleibt: Gesto-CPU höchstens +1,0 Prozentpunkte, WindowServer-CPU höchstens +3,0 Prozentpunkte, Speicher (`footprint`) höchstens +1 MB, Leerlauf weiter 0,0 %. Sonst gilt `defaultShowsGlow = false`.
 - **Performance (Regel „Performance vor Features"):** keine Timer, keine Animationen, kein Polling. Pro Spurpunkt höchstens ein Pfadaufbau und eine Zuweisung. Symbole im HUD entstehen höchstens einmal je Geste und Prozess.
-- **Messung (#304):** folgt
+- **Messung (#304, 18.12.2026):** Debug-Build auf dem MacBook Pro M4, Linienbreite 4, je 20 s Kreise mit Rechtsklick, `top` je Sekunde, Mittel aus 20 Stichproben.
+
+  | Variante | Gesto CPU | WindowServer CPU | Speicher Gesto |
+  |---|---|---|---|
+  | Leuchten aus, Pfeil aus | 2,10 % | 22,80 % | 24 MB |
+  | Leuchten an, Pfeil an | 4,54 % | 29,00 % | 25 MB |
+  | Unterschied | +2,4 Prozentpunkte | +6,2 Prozentpunkte | +1 MB |
+
+  Beide CPU-Werte liegen etwa beim Doppelten der Schwelle, deshalb ist `defaultShowsGlow = false`. Je Variante gab es nur einen auswertbaren Lauf; die Läufe „nur Leuchten“, „nur Pfeil“ und der Leerlauf fehlen. Der Pfeil kostet pro Ereignis höchstens 32 Rechenschritte, die Last kommt also fast sicher vom Leuchten (Konturberechnung in Gesto, Blur im WindowServer). Der Abstand zur Schwelle ist groß genug, dass die unbekannte Streuung das Ergebnis nicht ändert.
 
 ## Offene Entscheidungen
 

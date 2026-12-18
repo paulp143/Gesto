@@ -4,7 +4,7 @@
 
 ### New
 - The trail shows an arrow at its tip in the line color that follows your movement, so you see the direction of the gesture while you draw it (macOS only)
-- The trail glows softly (macOS only)
+- The trail can glow softly; turn it on in Appearance › Line › Advanced (macOS only)
 - In Appearance › Line › Advanced you can turn the glow and the arrow on and off and set the arrow size (macOS only)
 
 ### Improved
