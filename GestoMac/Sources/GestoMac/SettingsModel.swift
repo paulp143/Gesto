@@ -88,6 +88,25 @@ final class SettingsModel {
         set { store.update { $0.setTrailColor(newValue) } }
     }
 
+    /// Binding target for the trail glow (issue #304). Writing persists; the overlay follows without a restart.
+    var trailShowsGlow: Bool {
+        get { settings.trailEffects.showsGlow }
+        set { store.update { $0.trailEffects.showsGlow = newValue } }
+    }
+
+    /// Binding target for the arrow at the tip of the trail (issue #303). Writing persists.
+    var trailShowsArrow: Bool {
+        get { settings.trailEffects.showsArrow }
+        set { store.update { $0.trailEffects.showsArrow = newValue } }
+    }
+
+    /// Binding target for the arrow size in percent (issue #306). Writing clamps to `TrailEffects.arrowScaleRange`
+    /// and persists; the slider writes only once it rests.
+    var trailArrowScalePercent: Int {
+        get { settings.trailEffects.arrowScalePercent }
+        set { store.update { $0.trailEffects.setArrowScalePercent(newValue) } }
+    }
+
     /// Binding target for the minimum stroke segment in points (issue #177). Writing clamps to
     /// `DirectionTolerance.range` and persists; the app delegate hands it to the event tap.
     var directionTolerance: Int {

@@ -2,17 +2,19 @@ import AppKit
 import GestoCore
 import SwiftUI
 
-/// HUD position and trail look, derived once per settings change (issue #177). The overlay surfaces read
-/// this value, never `GestoSettings`, so nothing is decoded or computed while a stroke is drawn.
+/// HUD position and trail look, derived once per settings change (issue #177, glow and arrow #306). The overlay
+/// surfaces read this value, never `GestoSettings`, so nothing is decoded or computed while a stroke is drawn.
 struct FeedbackAppearance: Equatable {
     let hudPosition: OverlayPosition
     let trailWidth: CGFloat
     let trailColor: TrailColor
+    let trailEffects: TrailEffects
 
     init(_ settings: GestoSettings) {
         hudPosition = settings.hudPosition
         trailWidth = CGFloat(settings.trailStyle.width)
         trailColor = settings.trailStyle.color
+        trailEffects = settings.trailEffects
     }
 
     static let `default` = FeedbackAppearance(.default)
