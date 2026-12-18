@@ -342,4 +342,47 @@ struct HUDLayoutTests {
         #expect(result.titleFrame == CGRect(x: 16, y: 32, width: 88, height: 34))
         #expect(result.hintFrames == [CGRect(x: 40, y: 10, width: 40, height: 18)])
     }
+
+    // MARK: - HUD gesture row (issue #305)
+
+    @Test func rowSizeWithoutName() {
+        let size = OverlayGeometry.hudGestureRowSize(leadingSize: CGSize(width: 34, height: 34), nameSize: nil, spacing: 10)
+        #expect(size == CGSize(width: 34, height: 34))
+    }
+
+    @Test func rowSizeWithName() {
+        let size = OverlayGeometry.hudGestureRowSize(
+            leadingSize: CGSize(width: 34, height: 34),
+            nameSize: CGSize(width: 80.2, height: 26.4),
+            spacing: 10
+        )
+        #expect(size == CGSize(width: 125, height: 34))
+    }
+
+    @Test func rowFramesCentreVertically() {
+        let row = CGRect(x: 16, y: 10, width: 125, height: 34)
+        let frames = OverlayGeometry.hudGestureRowFrames(
+            in: row,
+            leadingSize: CGSize(width: 34, height: 34),
+            nameSize: CGSize(width: 80.2, height: 26.4),
+            spacing: 10
+        )
+        #expect(frames.leading == CGRect(x: 16, y: 10, width: 34, height: 34))
+        // Name height 27 (26.4 rounded up), centred on midY 27: 27 - 13.5 = 13.5, rounded down to 13.
+        #expect(frames.name == CGRect(x: 60, y: 13, width: 81, height: 27))
+    }
+
+    @Test func nameWidthClampsInANarrowRow() throws {
+        let row = CGRect(x: 0, y: 0, width: 60, height: 34)
+        let frames = OverlayGeometry.hudGestureRowFrames(
+            in: row,
+            leadingSize: CGSize(width: 34, height: 34),
+            nameSize: CGSize(width: 80.2, height: 26.4),
+            spacing: 10
+        )
+        // Name starts at 0 + 34 + 10 = 44; the row ends at 60, so the name is 60 - 44 = 16 wide.
+        let name = try #require(frames.name)
+        #expect(name.minX == 44)
+        #expect(name.width == 16)
+    }
 }
