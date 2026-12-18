@@ -123,6 +123,10 @@ public struct GestoSettings: Codable, Sendable, Equatable {
     /// Change it through `setTrailWidth(_:)` and `setTrailColor(_:)`.
     public private(set) var trailStyle: TrailStyle
 
+    /// Glow, arrow and arrow size of the macOS trail (issues #303, #304, #306). Default: `TrailEffects.default`.
+    /// Stored under "trailEffects", written only when it differs from the default; see `TrailEffects`.
+    public var trailEffects: TrailEffects
+
     /// Minimum stroke segment in points (macOS) or pixels (Linux), clamped to `DirectionTolerance.range`
     /// (issue #177). Default: 20. Stored under "directionTolerance" as an integer; a missing, `null` or
     /// non-integer value takes the default, an out-of-range value is clamped. Change it through
@@ -167,6 +171,7 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         hudPosition: OverlayPosition = .bottomCenter,
         helpBarPosition: OverlayPosition = .bottomCenter,
         trailStyle: TrailStyle = .default,
+        trailEffects: TrailEffects = .default,
         directionTolerance: Int = DirectionTolerance.defaultPoints,
         gestureTrigger: GestureTrigger = .secondaryButtonDrag,
         searchMenuEntries: [SearchMenuEntry] = SearchMenuEntry.defaults,
@@ -192,6 +197,7 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         self.hudPosition = hudPosition
         self.helpBarPosition = helpBarPosition
         self.trailStyle = trailStyle
+        self.trailEffects = trailEffects
         self.directionTolerance = DirectionTolerance.clamped(directionTolerance)
         self.gestureTrigger = gestureTrigger
         self.searchMenuEntries = SearchMenuEntry.normalized(searchMenuEntries)
@@ -349,6 +355,7 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         case hudPosition
         case helpBarPosition
         case trailStyle
+        case trailEffects
         case directionTolerance
         case gestureTrigger
         case searchMenuEntries
@@ -446,6 +453,9 @@ public struct GestoSettings: Codable, Sendable, Equatable {
             ?? defaults.helpBarPosition
         trailStyle = ((try? container.decodeIfPresent(LossyTrailStyle.self, forKey: .trailStyle)) ?? nil)?.value
             ?? defaults.trailStyle
+        // Issue #306. Lossy like the trail style; a `null` or missing value takes the default.
+        trailEffects = ((try? container.decodeIfPresent(LossyTrailEffects.self, forKey: .trailEffects)) ?? nil)?.value
+            ?? defaults.trailEffects
         // Issue #229. Lossy: a `null`, missing or non-array value takes the defaults; broken elements are skipped.
         if let entries = try? container.decodeIfPresent([LossySearchMenuEntry].self, forKey: .searchMenuEntries) {
             searchMenuEntries = SearchMenuEntry.normalized(entries.compactMap(\.entry))
@@ -507,6 +517,10 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         try container.encode(EncodedOverlayPosition(hudPosition), forKey: .hudPosition)
         try container.encode(EncodedOverlayPosition(helpBarPosition), forKey: .helpBarPosition)
         try container.encode(EncodedTrailStyle(trailStyle), forKey: .trailStyle)
+        // Written only when changed (issue #306); inside, only the changed fields.
+        if trailEffects != .default {
+            try container.encode(EncodedTrailEffects(trailEffects), forKey: .trailEffects)
+        }
         try container.encode(directionTolerance, forKey: .directionTolerance)
         // Written only when changed (issue #260), so unchanged settings keep the defaults of future versions.
         if gestureTrigger != .secondaryButtonDrag {
