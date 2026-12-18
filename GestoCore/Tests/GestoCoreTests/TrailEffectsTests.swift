@@ -66,6 +66,11 @@ struct TrailEffectsTests {
         #expect(settings.trailEffects == .default)
     }
 
+    @Test func validFieldsSurviveInvalidNeighbours() {
+        let settings = GestoSettings.decoded(from: Data(#"{"trailEffects":{"glow":true,"arrow":"x","arrowSize":150}}"#.utf8))
+        #expect(settings.trailEffects == TrailEffects(showsGlow: true, showsArrow: TrailEffects.defaultShowsArrow, arrowScalePercent: 150))
+    }
+
     @Test func missingKeyTakesDefault() {
         #expect(GestoSettings.decoded(from: Data("{}".utf8)).trailEffects == .default)
     }

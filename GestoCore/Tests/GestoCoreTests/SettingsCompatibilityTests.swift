@@ -117,8 +117,10 @@ struct SettingsCompatibilityTests {
             hudPosition: .pointer,
             helpBarPosition: .screen(RelativePoint(x: 250, y: 100)),
             trailStyle: TrailStyle(width: 7, color: .rgb(0x3584E4)),
-            // Glow is not in the fixture: its default depends on the measurement (issue #304, Task 13).
-            trailEffects: generation.isAtLeast(.v1_1_0) ? TrailEffects(showsArrow: false, arrowScalePercent: 150) : .default,
+            // Every field differs from its default (glow is off by default since issue #304), so all three are written.
+            trailEffects: generation.isAtLeast(.v1_1_0)
+                ? TrailEffects(showsGlow: true, showsArrow: false, arrowScalePercent: 150)
+                : .default,
             directionTolerance: 35,
             gestureTrigger: trigger,
             searchMenuEntries: searchEntries,

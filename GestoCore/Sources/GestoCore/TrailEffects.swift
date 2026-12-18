@@ -59,6 +59,7 @@ struct LossyTrailEffects: Decodable {
         if case .bool(let arrow)? = fields["arrow"] {
             effects.showsArrow = arrow
         }
+        // Limited before `Int(_:)`, which traps for values outside the Int range (e.g. 1e300).
         if case .number(let number)? = fields["arrowSize"], number.isFinite {
             effects.setArrowScalePercent(Int(min(max(number.rounded(), -1_000_000), 1_000_000)))
         }
