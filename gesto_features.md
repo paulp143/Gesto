@@ -368,6 +368,19 @@ Gesten wie oben; „Vorlage“ heißt: nur über die Einstellungen aktivierbar, 
 | ←↓ | Copy | control + c | aktiv |
 | →↓ | Paste | control + v | aktiv |
 
+## Phase 18: Pfeil, Leuchten und Symbol der macOS-Spur (#302, #303–#306)
+
+Die Spur zeigt während des Zeichnens an ihrer Spitze die Richtung (Pfeil) und kann leuchten. Nur macOS; Linux bleibt unverändert.
+
+- **Daten (#302, Entscheidung 1):** Neuer Schlüssel `trailEffects` mit `glow`, `arrow` und `arrowSize` (Pfeilgröße in Prozent, 50–200, ganzzahlig). Geschrieben wird nur, was vom Standard abweicht; `trailStyle` und die Linux-Nachricht `overlay-style` bleiben unverändert. Fixture `settings-v1.1.0.json`.
+- **Pfeil (#303, Entscheidung 2):** Spitze am Zeiger, Richtung aus einer Sehne von mindestens 16 pt (höchstens 32 pt zurück). Gefüllt in Linienfarbe, die Linie endet an der Pfeilbasis. Geometrie in GestoCore (`TrailArrowHead`), mit aufgezeichneten Bahnen getestet.
+- **Leuchten (#304, Entscheidung 3):** Echter Weichzeichner über den Schatten einer eigenen Ebene unter der Linie, mit `shadowPath` als Kontur der ganzen Spur. Ein einziger Durchgang über die Spur, keine bildschirmgroße Ebene. Der Preis ist eine Konturberechnung je angenommenem Spurpunkt (höchstens 512) auf dem Hauptthread.
+- **Symbol im HUD (#305, Entscheidung 4):** Für 1–2 Richtungen ein gezeichnetes Symbol, weil die Unicode-Eckpfeile in der HUD-Schrift fehlen. Ab 3 Richtungen bleibt der Pfeiltext. Der Aktionsname steht rechts daneben.
+- **Pfeilgröße (#306, Entscheidung 5 und 6):** Darstellung › Linie › Erweitert mit Schaltern für Leuchten und Pfeil und einem Schieberegler für die Pfeilgröße (50–200 %, Standard 100 %). Der Regler schreibt erst, wenn er ruht. Zurücksetzen mit ↺.
+- **Standard (Entscheidungen 8 und 9):** Leuchten und Pfeil sind standardmäßig an. Leuchten ist nur an, wenn die Messung unten innerhalb der Schwelle bleibt: Gesto-CPU höchstens +1,0 Prozentpunkte, WindowServer-CPU höchstens +3,0 Prozentpunkte, Speicher (`footprint`) höchstens +1 MB, Leerlauf weiter 0,0 %. Sonst gilt `defaultShowsGlow = false`.
+- **Performance (Regel „Performance vor Features"):** keine Timer, keine Animationen, kein Polling. Pro Spurpunkt höchstens ein Pfadaufbau und eine Zuweisung. Symbole im HUD entstehen höchstens einmal je Geste und Prozess.
+- **Messung (#304):** folgt
+
 ## Offene Entscheidungen
 
 - **Auslöser (entschieden und umgesetzt, Issues #260, #279–#284):** Standard Rechtsklick ziehen (Trackpad: Zwei-Finger-Klick und ziehen). Wählbar in Allgemein auf macOS und Linux (X11): Mittelklick ziehen, ⌥, ⌃ oder ⇧ mit Linksklick ziehen, eigene Kombinationen aus Zusatztaste und Maustaste (auch Seitentasten), eine Taste allein wie F13 und reine Zusatztasten-Kombinationen. Linksklick ohne Zusatztaste ist ausgeschlossen. Unter Wayland oder ohne XInput 2.2 gilt Rechtsklick ziehen, und Gesto sagt das. Ein reiner Klick ohne Geste wird mit dem gewählten Auslöser nachgespielt, damit Kontextmenü, ⌥-Klick, ⌃-Klick und ⇧-Klick wie ohne Gesto funktionieren. Ein Modifier zählt nur beim Drücken; loslassen während des Strichs bricht ihn nicht ab. Unter Linux sind Mitteltaste, Modifier-Auslöser und Tastenauslöser umgesetzt (PR #287). Nicht umgesetzt: Maus-Zusatztasten als Nachspiel (Treiber belegen sie oft mit Zurück/Vorwärts; das Nachspielen bräuchte die Tastennummer im Kern, Folge-Issue). Mehrfingergesten nur als optionales späteres Feature.
