@@ -35,6 +35,8 @@ struct AppKitGestureFeedbackSurfaceTests {
         #expect(surface.hudPanel == nil)
         #expect(surface.trailLayer == nil)
         #expect(surface.hudLabel == nil)
+        #expect(surface.hudSymbolView == nil)
+        #expect(surface.hudNameLabel == nil)
         #expect(surface.hudHintLabels.isEmpty)
     }
 
@@ -42,6 +44,7 @@ struct AppKitGestureFeedbackSurfaceTests {
         let surface = AppKitGestureFeedbackSurface()
         surface.setTrail([offScreen])
         surface.setHUDText("←", hints: ["hint"])
+        surface.setHUDGesture(Gesture(.left), name: nil, hints: [])
         #expect(surface.trailPanel == nil)
         #expect(surface.hudPanel == nil)
     }
@@ -175,6 +178,71 @@ struct AppKitGestureFeedbackSurfaceTests {
         surface.setHUDText(String(repeating: "←", count: 2_000), hints: [])
         let panel = try #require(surface.hudPanel)
         #expect(panel.frame.width <= primary.visibleFrame.width + 1)
+    }
+
+    @Test func twoDirectionsShowTheSymbolAndTheName() throws {
+        let surface = AppKitGestureFeedbackSurface()
+        defer {
+            surface.hideTrail()
+            surface.hideHUD()
+        }
+        guard let origin = primaryCenter() else { return }
+        surface.beginStroke(at: origin)
+        surface.setHUDGesture(Gesture(.up, .left), name: "Undo", hints: [])
+        let symbol = try #require(surface.hudSymbolView)
+        let name = try #require(surface.hudNameLabel)
+        #expect(!symbol.isHidden)
+        #expect(surface.hudLabel?.isHidden == true)
+        #expect(name.stringValue == "Undo")
+        #expect(name.frame.minX > symbol.frame.maxX)
+    }
+
+    @Test func threeDirectionsShowTheArrowText() throws {
+        let surface = AppKitGestureFeedbackSurface()
+        defer {
+            surface.hideTrail()
+            surface.hideHUD()
+        }
+        guard let origin = primaryCenter() else { return }
+        surface.beginStroke(at: origin)
+        surface.setHUDGesture(Gesture(.up, .left, .down), name: nil, hints: [])
+        #expect(surface.hudLabel?.stringValue == "↑←↓")
+        #expect(surface.hudLabel?.isHidden == false)
+        #expect(surface.hudSymbolView?.isHidden == true)
+        #expect(surface.hudNameLabel?.isHidden == true)
+    }
+
+    @Test func plainTextHidesSymbolAndName() throws {
+        let surface = AppKitGestureFeedbackSurface()
+        defer {
+            surface.hideTrail()
+            surface.hideHUD()
+        }
+        guard let origin = primaryCenter() else { return }
+        surface.beginStroke(at: origin)
+        surface.setHUDGesture(Gesture(.right), name: "Forward", hints: [])
+        surface.setHUDText("x", hints: [])
+        #expect(surface.hudSymbolView?.isHidden == true)
+        #expect(surface.hudNameLabel?.isHidden == true)
+        #expect(surface.hudLabel?.isHidden == false)
+        #expect(surface.hudLabel?.stringValue == "x")
+    }
+
+    @Test func hintsStayBelowTheRow() throws {
+        let surface = AppKitGestureFeedbackSurface()
+        defer {
+            surface.hideTrail()
+            surface.hideHUD()
+        }
+        guard let origin = primaryCenter() else { return }
+        surface.beginStroke(at: origin)
+        surface.setHUDGesture(Gesture(.right), name: "Forward", hints: ["a", "b"])
+        let symbol = try #require(surface.hudSymbolView)
+        let hints = surface.hudHintLabels.filter { !$0.isHidden }
+        #expect(hints.count == 2)
+        for hint in hints {
+            #expect(hint.frame.maxY <= symbol.frame.minY)
+        }
     }
 
     @Test func hideTrailClearsThePathAndHidesThePanel() throws {
