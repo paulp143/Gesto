@@ -119,7 +119,8 @@ struct TrailArrowHeadFixtureTests {
     func finalArrowFollowsTheLastDirection(name: String) throws {
         let fixture = try Fixtures.load(name)
         let (trail, heads) = try Self.heads(for: name)
-        let head = try #require(heads.last ?? nil)
+        let lastHead = try #require(heads.last)
+        let head = try #require(lastHead)
         #expect(head.tip == trail.points.last)
 
         let midX = (head.baseLeft.x + head.baseRight.x) / 2
