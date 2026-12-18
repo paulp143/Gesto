@@ -69,6 +69,8 @@ struct TrailEffectsDisclosure: View {
                             .accessibilityValue(TrailEffectsText.percentText(shownPercent))
                             Text(TrailEffectsText.percentText(shownPercent))
                                 .monospacedDigit()
+                                // The slider already announces the value.
+                                .accessibilityHidden(true)
                                 .frame(width: 48, alignment: .trailing)
                         }
                     }
