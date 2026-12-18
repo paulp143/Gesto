@@ -13,10 +13,12 @@ struct FeedbackAppearanceTests {
         var settings = GestoSettings(hudPosition: .pointer)
         settings.setTrailWidth(7)
         settings.setTrailColor(.rgb(0xFF8800))
+        settings.trailEffects = TrailEffects(showsGlow: false, arrowScalePercent: 150)
         let appearance = FeedbackAppearance(settings)
         #expect(appearance.hudPosition == .pointer)
         #expect(appearance.trailWidth == 7)
         #expect(appearance.trailColor == .rgb(0xFF8800))
+        #expect(appearance.trailEffects == TrailEffects(showsGlow: false, arrowScalePercent: 150))
     }
 
     @Test func defaultAppearanceMatchesDefaultSettings() {
@@ -24,6 +26,13 @@ struct FeedbackAppearanceTests {
         #expect(FeedbackAppearance.default.hudPosition == .bottomCenter)
         #expect(FeedbackAppearance.default.trailWidth == 4)
         #expect(FeedbackAppearance.default.trailColor == .accent)
+        #expect(FeedbackAppearance.default.trailEffects == .default)
+    }
+
+    @Test func changedEffectsGiveADifferentAppearance() {
+        var changed = GestoSettings.default
+        changed.trailEffects.showsArrow = false
+        #expect(FeedbackAppearance(.default) != FeedbackAppearance(changed))
     }
 
     @Test func equalSettingsGiveEqualAppearances() {

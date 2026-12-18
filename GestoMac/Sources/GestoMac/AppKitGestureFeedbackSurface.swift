@@ -8,19 +8,42 @@ final class AppKitGestureFeedbackSurface: GestureFeedbackSurface {
     private(set) var trailPanel: OverlayPanel?
     private(set) var hudPanel: OverlayPanel?
     private(set) var trailLayer: CAShapeLayer?
+    /// Blurred glow below the line (issue #304): draws nothing itself, only a shadow of `shadowPath`, the
+    /// outline of the whole trail. One blur pass for the whole trail; hidden while glow is off.
+    private(set) var glowLayer: CAShapeLayer?
+    /// Filled arrow head at the tip (issue #303), above the line. Hidden while the arrow is off.
+    private(set) var arrowLayer: CAShapeLayer?
     /// HUD position and trail look (issue #177). Set by `AppDelegate` when settings change, never read from
     /// `GestoSettings` here, so a stroke costs nothing extra.
     var appearance: FeedbackAppearance = .default {
-        didSet { customTrailColor = TrailColorConversion.cgColor(appearance.trailColor) }
+        didSet {
+            customTrailColor = TrailColorConversion.cgColor(appearance.trailColor)
+            customGlowColor = TrailColorConversion.cgColor(appearance.trailColor, opacity: 1)
+            applyEffectVisibility()
+        }
     }
     /// `appearance.trailColor` converted once; `nil` means the system accent colour (issue #177).
     private var customTrailColor: CGColor?
+    /// Glow colour converted once; `nil` means the system accent colour.
+    private var customGlowColor: CGColor?
+    /// Width of the blurred outline as a multiple of the line width.
+    static let glowOutlineFactor: CGFloat = 1.5
+    /// Blur radius: `max(glowMinimumRadius, glowRadiusFactor · line width)`.
+    static let glowRadiusFactor: CGFloat = 2
+    static let glowMinimumRadius: CGFloat = 4
+    static let glowOpacity: Float = 0.8
     /// Start of the current stroke in AppKit screen coordinates; `nil` outside a stroke. "At the pointer"
     /// positions the HUD here and keeps it there for the whole stroke (issue #177).
     private var strokeOrigin: CGPoint?
     private(set) var hudLabel: NSTextField?
     /// Hint lines below the arrows (issue #27), created once with the HUD panel.
     private(set) var hudHintLabels: [NSTextField] = []
+    /// Gesture symbol of the first HUD row (issue #305) for one or two directions; hidden otherwise.
+    private(set) var hudSymbolView: NSImageView?
+    /// Action name right of the symbol or arrow text (issue #305); hidden for unbound gestures.
+    private(set) var hudNameLabel: NSTextField?
+    /// Symbols already drawn in this process, one per gesture (issue #305).
+    private var symbolImages: [Gesture: NSImage] = [:]
     /// Height of the primary screen, the reference for the y-flip. Set on each stroke.
     private var primaryScreenHeight: CGFloat = 0
     /// Visible frame of the stroke's screen, minus Dock and menu bar. `.zero` before a stroke.
@@ -33,6 +56,11 @@ final class AppKitGestureFeedbackSurface: GestureFeedbackSurface {
     private static let hudCornerRadius: CGFloat = 12
     private static let hudHintFontSize: CGFloat = 15
     private static let hudHintSpacing: CGFloat = 4
+    private static let hudNameFontSize: CGFloat = 22
+    private static let hudSymbolSpacing: CGFloat = 10
+    /// Size proposal for measuring text without a width or height limit. `sizeThatFits` includes the
+    /// cell's horizontal padding, which `intrinsicContentSize` omits (that would clip the tail).
+    private static let unconstrained = CGSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
 
     func beginStroke(at origin: GesturePoint) {
         let screens = NSScreen.screens
@@ -53,66 +81,174 @@ final class AppKitGestureFeedbackSurface: GestureFeedbackSurface {
         if let layer = trailLayer {
             CATransaction.begin()
             CATransaction.setDisableActions(true)
-            layer.frame = CGRect(origin: .zero, size: screen.frame.size)
-            layer.contentsScale = screen.backingScaleFactor
+            let accent = NSColor.controlAccentColor
+            let lineColor = customTrailColor ?? accent.withAlphaComponent(TrailStyle.opacity).cgColor
+            let glowColor = customGlowColor ?? accent.withAlphaComponent(1).cgColor
+            let bounds = CGRect(origin: .zero, size: screen.frame.size)
+            for effectLayer in [glowLayer, layer, arrowLayer].compactMap({ $0 }) {
+                effectLayer.frame = bounds
+                effectLayer.contentsScale = screen.backingScaleFactor
+            }
             layer.lineWidth = appearance.trailWidth
-            layer.strokeColor = customTrailColor
-                ?? NSColor.controlAccentColor.withAlphaComponent(TrailStyle.opacity).cgColor
+            layer.strokeColor = lineColor
+            glowLayer?.shadowColor = glowColor
+            glowLayer?.shadowRadius = max(Self.glowMinimumRadius, appearance.trailWidth * Self.glowRadiusFactor)
+            arrowLayer?.fillColor = lineColor
             CATransaction.commit()
         }
         panel.orderFrontRegardless()
         hudVisibleFrame = screen.visibleFrame
     }
 
-    /// Replaces the trail path. Takes the points by value and keeps no reference to them.
+    /// Replaces the trail path, the glow and the arrow head. Takes the points by value and keeps no reference to them.
     func setTrail(_ points: [GesturePoint]) {
         guard let panel = trailPanel, let layer = trailLayer else { return }
+        let effects = appearance.trailEffects
+        let head = effects.showsArrow
+            ? TrailArrowHead(points: points, lineWidth: Double(appearance.trailWidth), scale: effects.arrowScale)
+            : nil
+        let frame = panel.frame
+        let height = primaryScreenHeight
+        func local(_ point: GesturePoint) -> CGPoint {
+            OverlayGeometry.localPoint(point, primaryScreenHeight: height, in: frame)
+        }
         let path = CGMutablePath()
-        for (index, point) in points.enumerated() {
-            let local = OverlayGeometry.localPoint(point, primaryScreenHeight: primaryScreenHeight, in: panel.frame)
+        let lastIndex = head?.lineEndIndex ?? (points.count - 1)
+        var index = 0
+        while index <= lastIndex {
+            let point = local(points[index])
             if index == 0 {
-                path.move(to: local)
+                path.move(to: point)
             } else {
-                path.addLine(to: local)
+                path.addLine(to: point)
             }
+            index += 1
+        }
+        var arrowPath: CGMutablePath?
+        if let head {
+            path.addLine(to: local(head.lineEnd))
+            let triangle = CGMutablePath()
+            triangle.move(to: local(head.tip))
+            triangle.addLine(to: local(head.baseLeft))
+            triangle.addLine(to: local(head.baseRight))
+            triangle.closeSubpath()
+            arrowPath = triangle
+        }
+        var glowOutline: CGPath?
+        if effects.showsGlow, glowLayer != nil, !path.isEmpty {
+            // One outline for the whole trail; the shadow blurs it once (issue #304). O(n) in the points.
+            let outline = CGMutablePath()
+            outline.addPath(path.copy(
+                strokingWithWidth: appearance.trailWidth * Self.glowOutlineFactor,
+                lineCap: .round,
+                lineJoin: .round,
+                miterLimit: 10
+            ))
+            if let arrowPath { outline.addPath(arrowPath) }
+            glowOutline = outline
         }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         layer.path = path
+        glowLayer?.shadowPath = glowOutline
+        arrowLayer?.path = arrowPath
         CATransaction.commit()
     }
 
     func setHUDText(_ text: String, hints: [String]) {
-        // Nothing is shown before the first stroke has told us which screen to use.
-        guard hudVisibleFrame != .zero else { return }
+        guard let panel = prepareHUDPanel(), let label = hudLabel else { return }
+        hudSymbolView?.isHidden = true
+        hudNameLabel?.isHidden = true
+        label.isHidden = false
+        label.stringValue = text
+        layoutHUD(panel, titleSize: label.sizeThatFits(Self.unconstrained), hints: hints) { label.frame = $0 }
+    }
+
+    func setHUDGesture(_ gesture: Gesture, name: String?, hints: [String]) {
+        guard let panel = prepareHUDPanel(),
+              let label = hudLabel,
+              let symbolView = hudSymbolView,
+              let nameLabel = hudNameLabel else { return }
+        let leadingSize: CGSize
+        let leadingView: NSView
+        if let image = symbolImage(for: gesture) {
+            symbolView.image = image
+            symbolView.isHidden = false
+            label.isHidden = true
+            leadingSize = image.size
+            leadingView = symbolView
+        } else {
+            label.stringValue = gesture.description
+            label.isHidden = false
+            symbolView.isHidden = true
+            leadingSize = label.sizeThatFits(Self.unconstrained)
+            leadingView = label
+        }
+        var nameSize: CGSize?
+        if let name {
+            nameLabel.stringValue = name
+            nameLabel.isHidden = false
+            nameSize = nameLabel.sizeThatFits(Self.unconstrained)
+        } else {
+            nameLabel.isHidden = true
+        }
+        let rowSize = OverlayGeometry.hudGestureRowSize(
+            leadingSize: leadingSize, nameSize: nameSize, spacing: Self.hudSymbolSpacing
+        )
+        layoutHUD(panel, titleSize: rowSize, hints: hints) { rowFrame in
+            let frames = OverlayGeometry.hudGestureRowFrames(
+                in: rowFrame, leadingSize: leadingSize, nameSize: nameSize, spacing: Self.hudSymbolSpacing
+            )
+            leadingView.frame = frames.leading
+            nameLabel.frame = frames.name ?? .zero
+        }
+    }
+
+    /// Cached symbol for gestures with one or two directions; `nil` for longer ones (arrow text).
+    private func symbolImage(for gesture: Gesture) -> NSImage? {
+        guard gesture.directions.count <= GestureGlyph.maximumDirections else { return nil }
+        if let cached = symbolImages[gesture] { return cached }
+        guard let image = HUDGestureSymbol.image(for: gesture) else { return nil }
+        symbolImages[gesture] = image
+        return image
+    }
+
+    /// Positions the HUD on the stroke's screen and returns its panel, or `nil` before the first stroke
+    /// has told us which screen to use. A hint outside a stroke has no stroke origin.
+    private func prepareHUDPanel() -> OverlayPanel? {
+        guard hudVisibleFrame != .zero else { return nil }
         // A hint outside a stroke (issue #77 quit confirmation, #80 "app not available") has no stroke
         // origin: it appears on the screen with the pointer, and at the pointer for "at the pointer".
-        let pointer = strokeOrigin ?? NSEvent.mouseLocation
         if strokeOrigin == nil {
             let screens = NSScreen.screens
-            if let index = OverlayGeometry.indexOfScreen(containing: pointer, in: screens.map(\.frame)) {
+            if let index = OverlayGeometry.indexOfScreen(containing: NSEvent.mouseLocation, in: screens.map(\.frame)) {
                 hudVisibleFrame = screens[index].visibleFrame
             }
         }
-        let panel = hudPanel ?? makeHUDPanel()
-        guard let label = hudLabel else { return }
-        label.stringValue = text
-        // sizeThatFits includes NSTextFieldCell's horizontal padding; intrinsicContentSize omits it
-        // and would make label frames ~4 pt too narrow, causing tail truncation ("…").
-        let unconstrained = CGSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
+        return hudPanel ?? makeHUDPanel()
+    }
+
+    /// Lays out the title row and the hint lines, then places the panel. `placeTitle` gets the title frame.
+    private func layoutHUD(
+        _ panel: OverlayPanel,
+        titleSize: CGSize,
+        hints: [String],
+        placeTitle: (CGRect) -> Void
+    ) {
+        let pointer = strokeOrigin ?? NSEvent.mouseLocation
         var hintSizes: [CGSize] = []
         hintSizes.reserveCapacity(hudHintLabels.count)
         for (index, hintLabel) in hudHintLabels.enumerated() {
             if index < hints.count {
                 hintLabel.stringValue = hints[index]
                 hintLabel.isHidden = false
-                hintSizes.append(hintLabel.sizeThatFits(unconstrained))
+                hintSizes.append(hintLabel.sizeThatFits(Self.unconstrained))
             } else {
                 hintLabel.isHidden = true
             }
         }
         let layout = OverlayGeometry.hudLayout(
-            titleSize: label.sizeThatFits(unconstrained),
+            titleSize: titleSize,
             hintSizes: hintSizes,
             paddingX: Self.hudPaddingX,
             paddingY: Self.hudPaddingY,
@@ -121,7 +257,7 @@ final class AppKitGestureFeedbackSurface: GestureFeedbackSurface {
             // Clamped to the visible screen width so oversized titles/hints truncate with padding.
             maximumWidth: hudVisibleFrame.width
         )
-        label.frame = layout.titleFrame
+        placeTitle(layout.titleFrame)
         for (index, frame) in layout.hintFrames.enumerated() {
             hudHintLabels[index].frame = frame
         }
@@ -144,6 +280,8 @@ final class AppKitGestureFeedbackSurface: GestureFeedbackSurface {
             CATransaction.begin()
             CATransaction.setDisableActions(true)
             layer.path = nil
+            glowLayer?.shadowPath = nil
+            arrowLayer?.path = nil
             CATransaction.commit()
         }
         trailPanel?.orderOut(nil)
@@ -155,8 +293,40 @@ final class AppKitGestureFeedbackSurface: GestureFeedbackSurface {
         strokeOrigin = nil
     }
 
+    /// Shows or hides glow and arrow at once, also in the middle of a stroke (issue #304: no restart).
+    private func applyEffectVisibility() {
+        let effects = appearance.trailEffects
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        if let glowLayer {
+            glowLayer.isHidden = !effects.showsGlow
+            if !effects.showsGlow { glowLayer.shadowPath = nil }
+        }
+        if let arrowLayer {
+            arrowLayer.isHidden = !effects.showsArrow
+            if !effects.showsArrow { arrowLayer.path = nil }
+        }
+        CATransaction.commit()
+    }
+
     private func makeTrailPanel() -> OverlayPanel {
         let panel = OverlayPanel.make(contentRect: .zero)
+        // Glow: only a shadow of `shadowPath`, no fill and no stroke of its own (issue #304).
+        let glow = CAShapeLayer()
+        glow.fillColor = nil
+        glow.strokeColor = nil
+        glow.shadowOffset = .zero
+        glow.shadowOpacity = Self.glowOpacity
+        glow.actions = [
+            "path": NSNull(),
+            "bounds": NSNull(),
+            "position": NSNull(),
+            "contentsScale": NSNull(),
+            "hidden": NSNull(),
+            "shadowPath": NSNull(),
+            "shadowColor": NSNull(),
+            "shadowRadius": NSNull(),
+        ]
         let layer = CAShapeLayer()
         layer.fillColor = nil
         // Initial value only: beginStroke applies `appearance.trailWidth` (issue #177).
@@ -170,10 +340,27 @@ final class AppKitGestureFeedbackSurface: GestureFeedbackSurface {
             "position": NSNull(),
             "strokeColor": NSNull(),
             "contentsScale": NSNull(),
+            "hidden": NSNull(),
         ]
+        // Arrow head above the line (issue #303).
+        let arrow = CAShapeLayer()
+        arrow.strokeColor = nil
+        arrow.actions = [
+            "path": NSNull(),
+            "bounds": NSNull(),
+            "position": NSNull(),
+            "fillColor": NSNull(),
+            "contentsScale": NSNull(),
+            "hidden": NSNull(),
+        ]
+        panel.contentView?.layer?.addSublayer(glow)
         panel.contentView?.layer?.addSublayer(layer)
+        panel.contentView?.layer?.addSublayer(arrow)
         trailPanel = panel
+        glowLayer = glow
         trailLayer = layer
+        arrowLayer = arrow
+        applyEffectVisibility()
         return panel
     }
 
@@ -193,6 +380,21 @@ final class AppKitGestureFeedbackSurface: GestureFeedbackSurface {
         label.setAccessibilityElement(false)
         effect.addSubview(label)
 
+        let symbol = NSImageView()
+        symbol.imageScaling = .scaleNone
+        symbol.contentTintColor = .labelColor
+        symbol.setAccessibilityElement(false)
+        symbol.isHidden = true
+        effect.addSubview(symbol)
+
+        let name = NSTextField(labelWithString: "")
+        name.font = .systemFont(ofSize: Self.hudNameFontSize, weight: .semibold)
+        name.textColor = .labelColor
+        name.lineBreakMode = .byTruncatingTail
+        name.setAccessibilityElement(false)
+        name.isHidden = true
+        effect.addSubview(name)
+
         var hintLabels: [NSTextField] = []
         for _ in 0..<GestureFeedbackController.maximumHints {
             let hint = NSTextField(labelWithString: "")
@@ -208,6 +410,8 @@ final class AppKitGestureFeedbackSurface: GestureFeedbackSurface {
         panel.contentView = effect
         hudPanel = panel
         hudLabel = label
+        hudSymbolView = symbol
+        hudNameLabel = name
         hudHintLabels = hintLabels
         return panel
     }

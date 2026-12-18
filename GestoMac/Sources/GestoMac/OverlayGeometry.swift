@@ -146,6 +146,46 @@ enum OverlayGeometry {
         )
     }
 
+    /// Size of the first HUD row (issue #305): the leading item (symbol or arrow text), then `spacing` and the
+    /// name if there is one. Height is the taller of both. Sizes are rounded up like `hudLayout`.
+    static func hudGestureRowSize(leadingSize: CGSize, nameSize: CGSize?, spacing: CGFloat) -> CGSize {
+        let leadingWidth = leadingSize.width.rounded(.up)
+        let leadingHeight = leadingSize.height.rounded(.up)
+        guard let nameSize else { return CGSize(width: leadingWidth, height: leadingHeight) }
+        return CGSize(
+            width: leadingWidth + spacing.rounded(.up) + nameSize.width.rounded(.up),
+            height: max(leadingHeight, nameSize.height.rounded(.up))
+        )
+    }
+
+    /// Frames inside `rowFrame` (from `hudLayout`'s title frame): the leading item at the left edge, the
+    /// name after it, both centred vertically. The name takes the remaining width and truncates.
+    static func hudGestureRowFrames(
+        in rowFrame: CGRect,
+        leadingSize: CGSize,
+        nameSize: CGSize?,
+        spacing: CGFloat
+    ) -> (leading: CGRect, name: CGRect?) {
+        let leadingWidth = min(leadingSize.width.rounded(.up), rowFrame.width)
+        let leadingHeight = leadingSize.height.rounded(.up)
+        let leading = CGRect(
+            x: rowFrame.minX,
+            y: (rowFrame.midY - leadingHeight / 2).rounded(.down),
+            width: leadingWidth,
+            height: leadingHeight
+        )
+        guard let nameSize else { return (leading, nil) }
+        let nameX = rowFrame.minX + leadingWidth + spacing.rounded(.up)
+        let nameHeight = nameSize.height.rounded(.up)
+        let name = CGRect(
+            x: nameX,
+            y: (rowFrame.midY - nameHeight / 2).rounded(.down),
+            width: max(0, min(nameSize.width.rounded(.up), rowFrame.maxX - nameX)),
+            height: nameHeight
+        )
+        return (leading, name)
+    }
+
     /// Frame of `size` centered on `point`, shifted to lie inside `visibleFrame`. If it is larger
     /// than `visibleFrame` in a dimension, it is pinned to that dimension's lower edge. The origin
     /// is rounded to whole points.

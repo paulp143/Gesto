@@ -37,7 +37,7 @@ struct GestureFeedbackControllerTests {
         #expect(surface.calls == [
             .beginStroke(point0),
             .setTrail([point0, point(20)]),
-            .setHUDText("→"),
+            .setHUDGesture(Gesture(.right), name: nil),
         ])
         #expect(controller.isStrokeVisible)
     }
@@ -55,7 +55,7 @@ struct GestureFeedbackControllerTests {
         controller.present(update(isFirst: true, point: point(20), direction: .right))
         surface.calls.removeAll()
         controller.present(update(point: point(20, 20), direction: .down))
-        #expect(surface.calls.contains(.setHUDText("→↓")))
+        #expect(surface.calls.contains(.setHUDGesture(Gesture(.right, .down), name: nil)))
     }
 
     @Test func overflowShowsTextOnceAndKeepsTrailUpdating() {
@@ -83,7 +83,7 @@ struct GestureFeedbackControllerTests {
         controller.present(update(isFirst: true, point: point(20), direction: .right))
         surface.calls.removeAll()
         controller.present(.end(.recognized(Gesture(.right))))
-        #expect(surface.calls == [.hideTrail, .setHUDText("→")])
+        #expect(surface.calls == [.hideTrail, .setHUDGesture(Gesture(.right), name: nil)])
         #expect(timer.pendingDelay == GestureFeedbackController.lingerDuration)
         #expect(!controller.isStrokeVisible)
 
@@ -117,7 +117,7 @@ struct GestureFeedbackControllerTests {
         surface.calls.removeAll()
         controller.present(update(isFirst: true, point: point(20, 20), direction: .down))
         #expect(timer.pendingDelay == nil)
-        #expect(surface.calls.last == .setHUDText("↓"))
+        #expect(surface.calls.last == .setHUDGesture(Gesture(.down), name: nil))
     }
 
     @Test func endLingerHidesTheLingeringHUD() {
@@ -227,7 +227,7 @@ struct TaskOneShotTimerTests {
             label: { $0 == Gesture(.right) ? "Vorwärts" : nil }
         )
         controller.present(update(isFirst: true, point: point(20), direction: .right))
-        #expect(surface.calls.last == .setHUDText("→ · Vorwärts"))
+        #expect(surface.calls.last == .setHUDGesture(Gesture(.right), name: "Vorwärts"))
     }
 
     @Test func unboundGestureShowsArrowsOnly() {
@@ -239,7 +239,7 @@ struct TaskOneShotTimerTests {
         )
         controller.present(update(isFirst: true, point: point(20), direction: .right))
         controller.present(update(point: point(20, 20), direction: .down))
-        #expect(surface.calls.last == .setHUDText("→↓"))
+        #expect(surface.calls.last == .setHUDGesture(Gesture(.right, .down), name: nil))
     }
 
     @Test func recognizedEndShowsNameOfFinalGesture() {
@@ -252,7 +252,7 @@ struct TaskOneShotTimerTests {
         controller.present(update(isFirst: true, point: point(20), direction: .right))
         surface.calls.removeAll()
         controller.present(.end(.recognized(Gesture(.right))))
-        #expect(surface.calls.contains(.setHUDText("→ · Vorwärts")))
+        #expect(surface.calls.contains(.setHUDGesture(Gesture(.right), name: "Vorwärts")))
     }
 }
 
@@ -285,7 +285,7 @@ struct GestureFeedbackHintTests {
         recorder.lines = ["→↓ A"]
         let (controller, surface) = makeController(recorder)
         controller.present(update(isFirst: true, point: point(20), direction: .right))
-        #expect(surface.calls.last == .setHUDText("→", hints: ["→↓ A"]))
+        #expect(surface.calls.last == .setHUDGesture(Gesture(.right), name: nil, hints: ["→↓ A"]))
     }
 
     @Test func hintsAreCappedAtMaximum() {
@@ -293,7 +293,7 @@ struct GestureFeedbackHintTests {
         recorder.lines = ["a", "b", "c", "d", "e"]
         let (controller, surface) = makeController(recorder)
         controller.present(update(isFirst: true, point: point(20), direction: .right))
-        #expect(surface.calls.last == .setHUDText("→", hints: ["a", "b", "c"]))
+        #expect(surface.calls.last == .setHUDGesture(Gesture(.right), name: nil, hints: ["a", "b", "c"]))
     }
 
     @Test func hintsReceiveMergedGesture() {
@@ -329,7 +329,7 @@ struct GestureFeedbackHintTests {
         controller.present(update(isFirst: true, point: point(20), direction: .right))
         surface.calls.removeAll()
         controller.present(.end(.recognized(Gesture(.right))))
-        #expect(surface.calls == [.hideTrail, .setHUDText("→", hints: [])])
+        #expect(surface.calls == [.hideTrail, .setHUDGesture(Gesture(.right), name: nil, hints: [])])
         #expect(recorder.queried.count == 1)
     }
 
@@ -383,7 +383,7 @@ struct GestureFeedbackHintTests {
         let (controller, surface, _) = makePersistentController()
         controller.showPersistentText("prompt")
         controller.present(update(isFirst: true, point: point(20), direction: .right))
-        #expect(surface.calls.contains(.setHUDText("→")))
+        #expect(surface.calls.contains(.setHUDGesture(Gesture(.right), name: nil)))
     }
 
     @Test func hideWithoutShowIsNoOp() {

@@ -121,7 +121,8 @@ struct HUDSettingsSection: View {
     }
 }
 
-/// Look of the line drawn during a gesture: width and colour (issue #177).
+/// Look of the line drawn during a gesture: width and colour (issue #177), and glow and arrow under
+/// "Erweitert" (issue #306).
 struct TrailSettingsSection: View {
     @Bindable var settings: SettingsModel
     /// The colour wheel reports every step of a drag; the colour is written once it rests.
@@ -167,6 +168,7 @@ struct TrailSettingsSection: View {
                 ColorPicker(OverlaySettingsText.colorTitle, selection: color, supportsOpacity: false)
                     .disabled(settings.trailColor == .accent)
             }
+            TrailEffectsDisclosure(settings: settings)
         } header: {
             SettingsSectionHeader(
                 title: OverlaySettingsText.trailSectionTitle,

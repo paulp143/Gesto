@@ -15,6 +15,7 @@ final class GestureFeedbackControllerPerformanceTests: XCTestCase {
         func beginStroke(at origin: GesturePoint) {}
         func setTrail(_ points: [GesturePoint]) { trailCalls += 1 }
         func setHUDText(_ text: String, hints: [String]) { hudCalls += 1 }
+        func setHUDGesture(_ gesture: Gesture, name: String?, hints: [String]) { hudCalls += 1 }
         func hideTrail() {}
         func hideHUD() {}
     }

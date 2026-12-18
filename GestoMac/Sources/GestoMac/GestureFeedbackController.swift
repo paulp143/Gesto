@@ -11,6 +11,9 @@ protocol GestureFeedbackSurface: AnyObject {
     /// `GestureFeedbackController.maximumHints` hint lines (possible next gestures, issue #27).
     /// `hints == []` shows `text` alone.
     func setHUDText(_ text: String, hints: [String])
+    /// Shows `gesture` in the HUD (issue #305): a symbol for one or two directions, the arrow text for more,
+    /// and `name` (the bound action, `nil` if unbound) to the right of it. Hint lines as in `setHUDText`.
+    func setHUDGesture(_ gesture: Gesture, name: String?, hints: [String])
     func hideTrail()
     func hideHUD()
 }
@@ -28,7 +31,7 @@ final class GestureFeedbackController: GestureFeedbackPresenter {
 
     private let surface: any GestureFeedbackSurface
     private let timer: any OneShotTimer
-    /// Name shown after the arrows, `nil` for an unbound gesture. Called only when a direction is
+    /// Name shown next to the gesture symbol, `nil` for an unbound gesture. Called only when a direction is
     /// added and once at the end of a stroke, never per pointer event.
     private let label: @MainActor (Gesture) -> String?
     /// Lines for the possible next gestures below the arrows (issue #27). Called only when a
@@ -59,12 +62,6 @@ final class GestureFeedbackController: GestureFeedbackPresenter {
         self.trail = trail
         self.directions = []
         self.directions.reserveCapacity(8)
-    }
-
-    /// HUD text for `gesture`: its arrows, then the bound action's name if there is one.
-    private func hudText(for gesture: Gesture) -> String {
-        guard let name = label(gesture) else { return gesture.description }
-        return "\(gesture.description) · \(name)"
     }
 
     func present(_ feedback: StrokeFeedback) {
@@ -100,7 +97,7 @@ final class GestureFeedbackController: GestureFeedbackPresenter {
         } else if let direction = update.addedDirection {
             directions.append(direction)
             let gesture = Gesture(directions)
-            surface.setHUDText(hudText(for: gesture), hints: Array(hints(gesture).prefix(Self.maximumHints)))
+            surface.setHUDGesture(gesture, name: label(gesture), hints: Array(hints(gesture).prefix(Self.maximumHints)))
         }
     }
 
@@ -155,7 +152,7 @@ final class GestureFeedbackController: GestureFeedbackPresenter {
         surface.hideTrail()
         switch end {
         case .recognized(let gesture):
-            surface.setHUDText(hudText(for: gesture), hints: [])
+            surface.setHUDGesture(gesture, name: label(gesture), hints: [])
             isLingering = true
             timer.schedule(after: Self.lingerDuration) { [weak self, surface] in
                 self?.isLingering = false

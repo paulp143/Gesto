@@ -860,4 +860,29 @@ struct SettingsModelBlockedEntriesTests {
         #expect(model.settings.languagePreference == .english)
         #expect(GestoSettings.decoded(from: storage.data).languagePreference == .english)
     }
+
+    @Test("trail effects persist and survive a restart (issues #303, #304, #306)")
+    func trailEffectsPersistAndSurviveARestart() {
+        let storage = InMemorySettingsStorage()
+        let model = SettingsModel(store: SettingsStore(storage: storage))
+        model.trailShowsGlow = false
+        model.trailShowsArrow = false
+        model.trailArrowScalePercent = 60
+        let restarted = SettingsModel(store: SettingsStore(storage: storage))
+        #expect(restarted.trailShowsGlow == false)
+        #expect(restarted.trailShowsArrow == false)
+        #expect(restarted.trailArrowScalePercent == 60)
+        #expect(GestoSettings.decoded(from: storage.data).trailEffects
+            == TrailEffects(showsGlow: false, showsArrow: false, arrowScalePercent: 60))
+        model.trailArrowScalePercent = 500
+        #expect(model.trailArrowScalePercent == 200)
+    }
+
+    @Test("trail effects have their defaults on a fresh install")
+    func trailEffectsDefaults() {
+        let model = SettingsModel(store: SettingsStore(storage: InMemorySettingsStorage()))
+        #expect(model.trailShowsGlow == TrailEffects.defaultShowsGlow)
+        #expect(model.trailShowsArrow == true)
+        #expect(model.trailArrowScalePercent == 100)
+    }
 }

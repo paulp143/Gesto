@@ -154,6 +154,7 @@ targets:
       - path: Sources/GestoMac/OneShotTimer.swift
       - path: Sources/GestoMac/GestureFeedbackController.swift
       - path: Sources/GestoMac/OverlayGeometry.swift
+      - path: Sources/GestoMac/HUDGestureSymbol.swift
       - path: Sources/GestoMac/FocusedSelectionReader.swift
       - path: Sources/GestoMac/SelectionReadReport.swift
       - path: Sources/GestoMac/ChromiumAppDetector.swift
@@ -172,6 +173,7 @@ targets:
       - path: Sources/GestoMac/FeedbackAppearance.swift
       - path: Sources/GestoMac/OverlayPositionPreview.swift
       - path: Sources/GestoMac/OverlaySettingsSections.swift
+      - path: Sources/GestoMac/TrailEffectsSettings.swift
       - path: Sources/GestoMac/SettlingWriter.swift
       - path: Sources/GestoMac/CGEventBridge.swift
       - path: Sources/GestoMac/SettingsTab.swift
