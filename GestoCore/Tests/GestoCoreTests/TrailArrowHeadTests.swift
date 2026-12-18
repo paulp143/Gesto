@@ -73,7 +73,7 @@ struct TrailArrowHeadTests {
     }
 
     @Test func lookbackIsBounded() throws {
-        // A long line, then 40 tiny steps: no point within 32 steps is 16 pt away from the tip.
+        // A long line, then 40 tiny steps: no point within the lookback is 16 pt away from the tip.
         var points = trailLine(from: (0, 0), to: (300, 0), step: 3)
         for index in 1...40 {
             points.append(GesturePoint(x: 300 + Double(index) * 0.1, y: 0, timestamp: Double(points.count)))
@@ -82,7 +82,57 @@ struct TrailArrowHeadTests {
 
         let normal = trailLine(from: (0, 0), to: (300, 0), step: 3)
         let head = try #require(TrailArrowHead(points: normal, lineWidth: 4, scale: 1))
-        #expect(head.lineEndIndex >= normal.count - 1 - TrailArrowHead.maximumLookback)
+        #expect(head.lineEndIndex >= normal.count - 1 - TrailArrowHead.lookback(forChord: 16))
+    }
+
+    @Test func lookbackGrowsWithTheChordAndIsCapped() {
+        #expect(TrailArrowHead.lookback(forChord: 16) == 8)
+        #expect(TrailArrowHead.lookback(forChord: 90) == 45)
+        #expect(TrailArrowHead.lookback(forChord: 1_000) == TrailArrowHead.maximumLookback)
+        #expect(TrailArrowHead.lookback(forChord: .infinity) == TrailArrowHead.maximumLookback)
+        #expect(TrailArrowHead.lookback(forChord: 0) == 1)
+    }
+
+    /// Width 12 at 200 % needs a 90 pt chord. On a curve with 3 pt spacing a fixed 32-point lookback
+    /// (96 pt of path) does not reach it; the arrow must still show (review of PR #311).
+    /// The chord grows with the arrow: width 12 at 200 % needs 90 pt (length 84 + half the width).
+    @Test func chordGrowsWithTheArrowSize() throws {
+        let short = trailLine(from: (0, 0), to: (60, 0), step: 3)
+        #expect(TrailArrowHead(points: short, lineWidth: 12, scale: 2) == nil)
+        #expect(TrailArrowHead(points: short, lineWidth: 12, scale: 1) != nil)
+        let long = trailLine(from: (0, 0), to: (120, 0), step: 3)
+        let head = try #require(TrailArrowHead(points: long, lineWidth: 12, scale: 2))
+        #expect(head.tip.x - long[head.lineEndIndex].x >= 90)
+    }
+
+    /// After `StrokeTrail` thins a full buffer, the arrow is computed from the thinned points and stays valid.
+    @Test func arrowSurvivesTrailCompaction() throws {
+        var trail = StrokeTrail(maximumPoints: 8)
+        for point in trailLine(from: (0, 0), to: (300, 0), step: 3) {
+            trail.append(point)
+        }
+        #expect(trail.points.count <= 8)
+        let head = try #require(TrailArrowHead(points: trail.points, lineWidth: 4, scale: 1))
+        #expect(head.lineEndIndex < trail.points.count - 1)
+        #expect(head.tip == trail.points[trail.points.count - 1])
+        #expect(head.baseLeft.x < head.tip.x)
+    }
+
+    @Test func largeArrowOnATightCurveStillShows() throws {
+        let radius = 60.0
+        var points: [GesturePoint] = []
+        var angle = 0.0
+        while angle <= 3.0 {
+            points.append(GesturePoint(
+                x: 200 + radius * Foundation.cos(angle),
+                y: 200 + radius * Foundation.sin(angle),
+                timestamp: Double(points.count)
+            ))
+            angle += 3.0 / radius
+        }
+        let head = try #require(TrailArrowHead(points: points, lineWidth: 12, scale: 2))
+        #expect(head.tip == points[points.count - 1])
+        #expect(points.count - 1 - head.lineEndIndex > 32)
     }
 
     @Test func lineEndLiesBetweenAnchorAndTip() throws {

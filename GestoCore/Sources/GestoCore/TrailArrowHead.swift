@@ -4,8 +4,18 @@
 public struct TrailArrowHead: Equatable, Sendable {
     /// Shortest chord that gives a direction; a shorter trail shows no arrow.
     public static let minimumChordLength: Double = 16
-    /// Most trail points searched backwards for the chord start. Bounds the work per pointer event.
-    public static let maximumLookback = 32
+    /// Upper bound for the trail points searched backwards for the chord start. Bounds the work per pointer event.
+    public static let maximumLookback = 64
+
+    /// Trail points searched backwards for a chord of `chord` points: 1.5 times the points a straight move at
+    /// `StrokeTrail.defaultMinimumDistance` spacing needs, so a curve or a slow move still finds its anchor,
+    /// at most `maximumLookback`. A large arrow (width 12 at 200 %) needs a 90 pt chord; a fixed 32 points
+    /// at 3 pt spacing would not reach it on a curve and the arrow would flicker off.
+    public static func lookback(forChord chord: Double) -> Int {
+        let steps = (1.5 * chord / StrokeTrail.defaultMinimumDistance).rounded(.up)
+        guard steps.isFinite else { return maximumLookback }
+        return min(maximumLookback, max(1, Int(min(steps, Double(maximumLookback)))))
+    }
     /// Half the base width as a share of the arrow length.
     public static let halfWidthRatio: Double = 0.65
 
@@ -24,7 +34,7 @@ public struct TrailArrowHead: Equatable, Sendable {
     public let baseRight: GesturePoint
 
     /// `nil` for fewer than 2 points, a non-finite or non-positive width or scale, or when no point
-    /// within `maximumLookback` lies at least the chord length away from the tip.
+    /// within `lookback(forChord:)` lies at least the chord length away from the tip.
     public init?(points: [GesturePoint], lineWidth: Double, scale: Double) {
         guard points.count >= 2,
               lineWidth.isFinite, lineWidth > 0,
@@ -34,7 +44,7 @@ public struct TrailArrowHead: Equatable, Sendable {
         let chordSquared = chord * chord
         let last = points.count - 1
         let tip = points[last]
-        let lowest = max(0, last - Self.maximumLookback)
+        let lowest = max(0, last - Self.lookback(forChord: chord))
         var anchorIndex: Int?
         var index = last - 1
         while index >= lowest {
