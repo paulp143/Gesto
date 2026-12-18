@@ -18,6 +18,7 @@ struct LinuxSettingsCompatibilityTests {
         "settings-v0.6.0.json",
         "settings-v0.7.0.json",
         "settings-v0.7.0-defaults.json",
+        "settings-v1.1.0.json",
     ]
 
     /// `GestoLinux/Tests/GestoLinuxSystemTests/<file>` → repository root → `GestoCore/…/settings`.
@@ -49,6 +50,20 @@ struct LinuxSettingsCompatibilityTests {
         // A readable file is never renamed to settings.json.invalid.
         #expect(FileManager.default.fileExists(atPath: settingsPath.path))
         #expect(!FileManager.default.fileExists(atPath: settingsPath.path + ".invalid"))
+    }
+
+    /// A Linux save keeps the macOS-only trail effects (issue #306): Linux decodes and re-encodes all settings.
+    @Test func linuxSaveKeepsTrailEffects() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("gesto-settings-effects-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let file = LinuxSettingsFile(directory: directory.path)
+        #expect(file.save(Data(#"{"trailEffects":{"glow":false}}"#.utf8)))
+        _ = file.update { $0.setTrailWidth(9) }
+        let reloaded = try #require(LinuxSettingsFile.decodeIfValid(file.load()))
+        #expect(reloaded.trailEffects == TrailEffects(showsGlow: false))
+        #expect(reloaded.trailStyle.width == 9)
     }
 
     @Test func configDirectoryEndsInGesto() {
