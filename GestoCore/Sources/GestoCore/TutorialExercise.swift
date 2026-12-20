@@ -23,11 +23,10 @@ public enum TutorialExercise: Hashable, Sendable {
         return gesture == expected
     }
 
-    /// The Grundgesten exercises in order: any gesture, → ← ↑ ↓, then back and undo.
+    /// The Grundgesten exercises in order: → ← ↑ ↓, then back and undo.
     /// A `nil` gesture leaves its exercise out.
     public static func basicGestures(back: Gesture?, undo: Gesture?) -> [TutorialExercise] {
         var exercises: [TutorialExercise] = [
-            .anyGesture,
             .direction(.right),
             .direction(.left),
             .direction(.up),
