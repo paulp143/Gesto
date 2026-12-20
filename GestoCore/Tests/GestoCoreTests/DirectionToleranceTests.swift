@@ -27,6 +27,35 @@ struct DirectionToleranceTests {
         }
     }
 
+    @Test func radiusBoundaryAndSeparation() {
+        #expect(DirectionTolerance.snapRadius == 0.025)
+        let exact = DirectionTolerance.Step.allCases.map { DirectionTolerance.sliderPosition(forPoints: $0.points) }
+        for (a, b) in zip(exact, exact.dropFirst()) {
+            #expect(b - a > 2 * DirectionTolerance.snapRadius)
+        }
+        for (step, position) in zip(DirectionTolerance.Step.allCases, exact) {
+            #expect(DirectionTolerance.snapTarget(forSliderPosition: position + DirectionTolerance.snapRadius - 1e-9) == step)
+            #expect(DirectionTolerance.snapTarget(forSliderPosition: position - DirectionTolerance.snapRadius + 1e-9) == step)
+            #expect(DirectionTolerance.snapTarget(forSliderPosition: position + DirectionTolerance.snapRadius + 1e-9) == nil)
+            #expect(DirectionTolerance.snapTarget(forSliderPosition: position - DirectionTolerance.snapRadius - 1e-9) == nil)
+        }
+    }
+
+    @Test func outOfRangePositionsDoNotSnapAndStayUnchanged() {
+        for position in [-0.5, -0.1, 1.1, 1.5, -Double.infinity] {
+            #expect(DirectionTolerance.snapTarget(forSliderPosition: position) == nil, "\(position)")
+            #expect(DirectionTolerance.snappedPosition(position) == position, "\(position)")
+        }
+        #expect(DirectionTolerance.snappedPosition(.nan).isNaN)
+    }
+
+    @Test func snappingIsIdempotent() {
+        for position in stride(from: 0.0, through: 1.0, by: 0.001) {
+            let once = DirectionTolerance.snappedPosition(position)
+            #expect(DirectionTolerance.snappedPosition(once) == once, "\(position)")
+        }
+    }
+
     @Test func nonFinitePositionsNeverSnap() {
         #expect(DirectionTolerance.snapTarget(forSliderPosition: .nan) == nil)
         #expect(DirectionTolerance.snapTarget(forSliderPosition: .infinity) == nil)

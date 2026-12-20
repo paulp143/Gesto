@@ -189,6 +189,9 @@ struct ToleranceSettingsSection: View {
     @State private var sliderWriter = SettlingWriter<Double>()
     /// The step the thumb is currently snapped to, so the haptic tick fires only when it falls onto one.
     @State private var snappedStep: DirectionTolerance.Step?
+    /// A mouse drag is in progress. Only a drag snaps: keyboard and VoiceOver steps are smaller than the snap
+    /// radius and would otherwise be pulled back onto the step they started on.
+    @State private var isDragging = false
 
     private var shownPoints: Int {
         sliderWriter.pending.map(DirectionTolerance.points(forSliderPosition:)) ?? settings.directionTolerance
@@ -198,6 +201,10 @@ struct ToleranceSettingsSection: View {
         Binding(
             get: { sliderWriter.pending ?? DirectionTolerance.sliderPosition(forPoints: settings.directionTolerance) },
             set: { position in
+                guard isDragging else {
+                    sliderWriter.propose(position) { settings.directionTolerance = DirectionTolerance.points(forSliderPosition: $0) }
+                    return
+                }
                 let target = DirectionTolerance.snapTarget(forSliderPosition: position)
                 // One tick each time the thumb falls onto a step, not on every move while it rests there.
                 if target != nil, target != snappedStep {
@@ -216,6 +223,7 @@ struct ToleranceSettingsSection: View {
         Binding(
             get: { settings.directionTolerance },
             set: { points in
+                snappedStep = nil
                 sliderWriter.cancel()
                 settings.directionTolerance = points
             }
@@ -223,7 +231,11 @@ struct ToleranceSettingsSection: View {
     }
 
     private func finishEditing(_ isEditing: Bool) {
-        if !isEditing { sliderWriter.flush() }
+        isDragging = isEditing
+        if !isEditing {
+            snappedStep = nil
+            sliderWriter.flush()
+        }
     }
 
     var body: some View {
