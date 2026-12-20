@@ -146,6 +146,19 @@ enum TutorialPresentation {
         }
     }
 
+    /// Name of a checklist row without its gesture, e.g. "Nach rechts" or "Zurück". The gesture
+    /// itself is drawn as a glyph next to it; `checklistTitle` stays the accessibility text.
+    static func checklistName(for exercise: TutorialExercise, trigger: GestureTrigger = .secondaryButtonDrag) -> String {
+        switch exercise {
+        case .anyGesture:
+            trigger.displayName
+        case .direction(let direction):
+            capitalized(GesturePresentation.name(for: direction))
+        case .action(let action, _):
+            ActionPresentation.title(for: action)
+        }
+    }
+
     /// What to do now.
     static func instruction(for exercise: TutorialExercise, trigger: GestureTrigger = .secondaryButtonDrag) -> String {
         switch exercise {

@@ -73,6 +73,14 @@ struct TutorialPresentationTests {
         #expect(TutorialPresentation.checklistTitle(for: .action(.undo, Gesture(.up, .left))) == "Rückgängig ↑←")
     }
 
+    @Test("Checklist names leave the gesture to the glyph")
+    func checklistNames() {
+        #expect(TutorialPresentation.checklistName(for: .direction(.right)) == "Nach rechts")
+        #expect(TutorialPresentation.checklistName(for: .action(.back, Gesture(.left))) == "Zurück")
+        #expect(TutorialPresentation.checklistName(for: .action(.undo, Gesture(.up, .left))) == "Rückgängig")
+        #expect(TutorialPresentation.checklistName(for: .anyGesture, trigger: .secondaryButtonDrag) == "Rechtsklick ziehen")
+    }
+
     @Test("Instruction names the action")
     func instructionNamesTheAction() {
         let text = TutorialPresentation.instruction(for: .action(.back, Gesture(.left)))
@@ -154,6 +162,7 @@ struct TutorialPresentationTests {
             #expect(TutorialPresentation.progressText(stepNumber: 2, stepCount: 3) == "Step 2 of 3")
             #expect(TutorialPresentation.title(for: .basicGestures) == "Basic Gestures")
             #expect(TutorialPresentation.checklistTitle(for: .direction(.right)) == "Right →")
+            #expect(TutorialPresentation.checklistName(for: .direction(.right)) == "Right")
             #expect(TutorialPresentation.instruction(for: .direction(.right)) == "Draw a stroke right: →")
             #expect(TutorialPresentation.settingsTour.count == 3)
             #expect(TutorialPresentation.settingsTour[0].text.hasPrefix("Choose which gesture"))

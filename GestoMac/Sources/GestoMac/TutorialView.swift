@@ -178,18 +178,35 @@ struct TutorialView: View {
         let columns = Array(repeating: GridItem(.flexible(), spacing: 8, alignment: .leading), count: 3)
         return LazyVGrid(columns: columns, alignment: .leading, spacing: 4) {
             ForEach(Array(progress.currentExercises.enumerated()), id: \.offset) { index, exercise in
-                let isSolved = index < progress.solvedExerciseCount
-                Label(
-                    TutorialPresentation.checklistTitle(for: exercise, trigger: gestureTrigger),
-                    systemImage: isSolved ? "checkmark.circle.fill" : "circle"
-                )
-                .font(.callout)
-                .lineLimit(1)
-                .minimumScaleFactor(0.85)
-                .foregroundStyle(isSolved ? Color.primary : Color.secondary)
+                checklistRow(exercise, isSolved: index < progress.solvedExerciseCount)
             }
         }
         .frame(height: 68, alignment: .top)
+    }
+
+    /// One checklist row: status icon, name and the gesture as the HUD glyph (text if none).
+    private func checklistRow(_ exercise: TutorialExercise, isSolved: Bool) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: isSolved ? "checkmark.circle.fill" : "circle")
+            if let gesture = exercise.expectedGesture, let glyph = HUDGestureSymbol.image(for: gesture) {
+                Text(TutorialPresentation.checklistName(for: exercise, trigger: gestureTrigger))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+                Image(nsImage: glyph)
+                    .resizable()
+                    .frame(width: 14, height: 14)
+                    .accessibilityHidden(true)
+            } else {
+                // No glyph (more than two directions): the full title keeps the gesture as text.
+                Text(TutorialPresentation.checklistTitle(for: exercise, trigger: gestureTrigger))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+            }
+        }
+        .font(.callout)
+        .foregroundStyle(isSolved ? Color.primary : Color.secondary)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(TutorialPresentation.checklistTitle(for: exercise, trigger: gestureTrigger))
     }
 
     // MARK: Footer
