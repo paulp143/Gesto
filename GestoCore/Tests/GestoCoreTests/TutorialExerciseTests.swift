@@ -46,7 +46,6 @@ struct TutorialExerciseTests {
     func basicGesturesOrder() {
         let exercises = TutorialExercise.basicGestures(back: Gesture(.left), undo: Gesture(.up, .left))
         #expect(exercises == [
-            .anyGesture,
             .direction(.right),
             .direction(.left),
             .direction(.up),
@@ -59,19 +58,26 @@ struct TutorialExerciseTests {
     @Test("Basic gestures omit nil actions")
     func basicGesturesOmitNilActions() {
         let onlyUndo = TutorialExercise.basicGestures(back: nil, undo: Gesture(.up, .left))
-        #expect(onlyUndo.count == 6)
+        #expect(onlyUndo.count == 5)
         #expect(onlyUndo.last == .action(.undo, Gesture(.up, .left)))
 
         let none = TutorialExercise.basicGestures(back: nil, undo: nil)
-        #expect(none.count == 5)
+        #expect(none.count == 4)
+    }
+
+    @Test("Basic gestures start with the right arrow and never contain any gesture")
+    func basicGesturesStartWithRight() {
+        let exercises = TutorialExercise.basicGestures(back: Gesture(.left), undo: Gesture(.up, .left))
+        #expect(exercises.first == .direction(.right))
+        #expect(!exercises.contains(.anyGesture))
     }
 
     @Test("Default settings resolve back and undo")
     func settingsDefaultsResolveBackAndUndo() {
         let exercises = GestoSettings().tutorialBasicExercises(defaults: .globalDefaults)
-        #expect(exercises.count == 7)
-        #expect(exercises[5] == .action(.back, Gesture(.left)))
-        #expect(exercises[6] == .action(.undo, Gesture(.up, .left)))
+        #expect(exercises.count == 6)
+        #expect(exercises[4] == .action(.back, Gesture(.left)))
+        #expect(exercises[5] == .action(.undo, Gesture(.up, .left)))
     }
 
     @Test("Rebound undo uses the user's gesture")
@@ -88,7 +94,7 @@ struct TutorialExerciseTests {
         var settings = GestoSettings()
         settings.setGlobalBinding(nil, for: Gesture(.left), defaults: .globalDefaults)
         let exercises = settings.tutorialBasicExercises(defaults: .globalDefaults)
-        #expect(exercises.count == 6)
+        #expect(exercises.count == 5)
         #expect(!exercises.contains { exercise in
             if case .action(.back, _) = exercise { return true }
             return false
@@ -100,7 +106,7 @@ struct TutorialExerciseTests {
         var settings = GestoSettings()
         settings.setAction(.undo, enabled: false)
         let exercises = settings.tutorialBasicExercises(defaults: .globalDefaults)
-        #expect(exercises.count == 6)
+        #expect(exercises.count == 5)
         #expect(!exercises.contains { exercise in
             if case .action(.undo, _) = exercise { return true }
             return false

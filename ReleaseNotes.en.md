@@ -1,5 +1,11 @@
 # What's New in Gesto
 
+## 1.2.0
+
+### Improved
+- The tutorial starts with the arrow to the right. The "any gesture" exercise is removed (macOS only)
+- In the tutorial, the exercise circle and the checklist show each gesture as a symbol, like the display while you draw a gesture, instead of arrow text (macOS only)
+
 ## 1.1.1
 
 ### Improved

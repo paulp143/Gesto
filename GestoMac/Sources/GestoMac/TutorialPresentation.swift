@@ -100,19 +100,13 @@ enum TutorialPresentation {
         }
     }
 
-    /// SF Symbol of an exercise; `nil` when the gesture has no single arrow (shown as text then).
+    /// SF Symbol of an exercise without a gesture glyph. Gestures use `HUDGestureSymbol` instead;
+    /// `nil` for them and for gestures without a glyph (shown as text then).
     static func systemImage(for exercise: TutorialExercise) -> String? {
         switch exercise {
         case .anyGesture:
             "hand.draw"
-        case .direction(let direction):
-            switch direction {
-            case .up: "arrow.up"
-            case .down: "arrow.down"
-            case .left: "arrow.left"
-            case .right: "arrow.right"
-            }
-        case .action:
+        case .direction, .action:
             nil
         }
     }
@@ -149,6 +143,19 @@ enum TutorialPresentation {
             "\(capitalized(GesturePresentation.name(for: direction))) \(Gesture(direction))"
         case .action(let action, let gesture):
             "\(ActionPresentation.title(for: action)) \(gesture)"
+        }
+    }
+
+    /// Name of a checklist row without its gesture, e.g. "Nach rechts" or "Zurück". The gesture
+    /// itself is drawn as a glyph next to it; `checklistTitle` stays the accessibility text.
+    static func checklistName(for exercise: TutorialExercise, trigger: GestureTrigger = .secondaryButtonDrag) -> String {
+        switch exercise {
+        case .anyGesture:
+            trigger.displayName
+        case .direction(let direction):
+            capitalized(GesturePresentation.name(for: direction))
+        case .action(let action, _):
+            ActionPresentation.title(for: action)
         }
     }
 
