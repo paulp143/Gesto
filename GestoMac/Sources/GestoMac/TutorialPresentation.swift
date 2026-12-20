@@ -100,19 +100,13 @@ enum TutorialPresentation {
         }
     }
 
-    /// SF Symbol of an exercise; `nil` when the gesture has no single arrow (shown as text then).
+    /// SF Symbol of an exercise without a gesture glyph. Gestures use `HUDGestureSymbol` instead;
+    /// `nil` for them and for gestures without a glyph (shown as text then).
     static func systemImage(for exercise: TutorialExercise) -> String? {
         switch exercise {
         case .anyGesture:
             "hand.draw"
-        case .direction(let direction):
-            switch direction {
-            case .up: "arrow.up"
-            case .down: "arrow.down"
-            case .left: "arrow.left"
-            case .right: "arrow.right"
-            }
-        case .action:
+        case .direction, .action:
             nil
         }
     }

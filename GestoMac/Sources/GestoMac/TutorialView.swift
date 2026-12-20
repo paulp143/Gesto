@@ -130,7 +130,11 @@ struct TutorialView: View {
     private func exerciseSymbol(_ exercise: TutorialExercise) -> some View {
         ZStack {
             Circle().fill(Color.accentColor.opacity(0.15))
-            if let name = TutorialPresentation.systemImage(for: exercise) {
+            if let gesture = exercise.expectedGesture, let glyph = HUDGestureSymbol.image(for: gesture) {
+                Image(nsImage: glyph)
+                    .resizable()
+                    .frame(width: 40, height: 40)
+            } else if let name = TutorialPresentation.systemImage(for: exercise) {
                 Image(systemName: name)
                     .font(.system(size: 28, weight: .semibold))
             } else {

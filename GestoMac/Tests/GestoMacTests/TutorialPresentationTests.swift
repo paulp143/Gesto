@@ -27,14 +27,23 @@ struct TutorialPresentationTests {
         #expect(!TutorialPresentation.systemImage(for: step).isEmpty)
     }
 
-    @Test("Exercise symbols: arrows for directions, text for multi-direction gestures")
+    @Test("Exercise symbols: only the any-gesture fallback has a SF Symbol, gestures use the HUD glyph")
     func exerciseSymbols() {
         #expect(TutorialPresentation.systemImage(for: .anyGesture) == "hand.draw")
-        #expect(TutorialPresentation.systemImage(for: .direction(.right)) == "arrow.right")
-        #expect(TutorialPresentation.systemImage(for: .direction(.left)) == "arrow.left")
-        #expect(TutorialPresentation.systemImage(for: .direction(.up)) == "arrow.up")
-        #expect(TutorialPresentation.systemImage(for: .direction(.down)) == "arrow.down")
+        #expect(TutorialPresentation.systemImage(for: .direction(.right)) == nil)
+        #expect(TutorialPresentation.systemImage(for: .direction(.left)) == nil)
+        #expect(TutorialPresentation.systemImage(for: .direction(.up)) == nil)
+        #expect(TutorialPresentation.systemImage(for: .direction(.down)) == nil)
         #expect(TutorialPresentation.systemImage(for: .action(.undo, Gesture(.up, .left))) == nil)
+    }
+
+    @Test("Every basic exercise with a gesture has a HUD glyph")
+    func basicExercisesHaveGlyphs() throws {
+        let exercises = TutorialExercise.basicGestures(back: Gesture(.left), undo: Gesture(.up, .left))
+        for exercise in exercises {
+            let gesture = try #require(exercise.expectedGesture)
+            #expect(HUDGestureSymbol.image(for: gesture) != nil)
+        }
     }
 
     @Test("Explanations are non-empty", arguments: TutorialStep.allCases)
