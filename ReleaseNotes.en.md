@@ -1,5 +1,13 @@
 # What's New in Gesto
 
+## 1.1.1
+
+### Improved
+- The Tolerance slider now snaps gently to "low", "medium" and "high" while you drag it, with a click on the trackpad. This makes the default value 20 easier to hit. Between the steps the slider still moves freely, and the field next to it sets any value (macOS only)
+
+### Fixed
+- In Appearance › Recognition the Tolerance slider sat only in the right half of its row, so "low", "medium" and "high" did not line up below it. The slider now fills the full width (macOS only)
+
 ## 1.1.0
 
 ### New

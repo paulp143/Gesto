@@ -1,5 +1,13 @@
 # Neuerungen in Gesto
 
+## 1.1.1
+
+### Verbessert
+- Der Toleranz-Regler rastet beim Ziehen leicht auf „niedrig“, „mittel“ und „hoch“ ein und gibt dabei auf dem Trackpad einen Klick. So lässt sich der Standardwert 20 leichter treffen. Dazwischen lässt sich der Regler weiter frei ziehen, und das Feld daneben setzt jeden Wert (nur macOS)
+
+### Behoben
+- Unter Darstellung › Erkennung saß der Toleranz-Regler nur in der rechten Hälfte der Zeile, sodass „niedrig“, „mittel“ und „hoch“ nicht darunter passten. Der Regler füllt jetzt die ganze Breite (nur macOS)
+
 ## 1.1.0
 
 ### Neu
