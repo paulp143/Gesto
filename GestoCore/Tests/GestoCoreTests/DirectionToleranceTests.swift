@@ -10,6 +10,36 @@ struct DirectionToleranceTests {
         }
     }
 
+    @Test func snapsOntoTheNamedStepsWithinTheRadius() {
+        for step in DirectionTolerance.Step.allCases {
+            let exact = DirectionTolerance.sliderPosition(forPoints: step.points)
+            for offset in [-0.024, -0.01, 0, 0.01, 0.024] {
+                #expect(DirectionTolerance.snapTarget(forSliderPosition: exact + offset) == step, "\(step) \(offset)")
+                #expect(abs(DirectionTolerance.snappedPosition(exact + offset) - exact) < 1e-12, "\(step) \(offset)")
+            }
+        }
+    }
+
+    @Test func doesNotSnapOutsideTheRadius() {
+        for position in [0, 0.1, 0.25 + 0.026, 0.5 - 0.026, 0.75 + 0.03, 0.9, 1] {
+            #expect(DirectionTolerance.snapTarget(forSliderPosition: position) == nil, "\(position)")
+            #expect(DirectionTolerance.snappedPosition(position) == position, "\(position)")
+        }
+    }
+
+    @Test func nonFinitePositionsNeverSnap() {
+        #expect(DirectionTolerance.snapTarget(forSliderPosition: .nan) == nil)
+        #expect(DirectionTolerance.snapTarget(forSliderPosition: .infinity) == nil)
+        #expect(DirectionTolerance.snappedPosition(.infinity) == .infinity)
+    }
+
+    @Test func snappedPositionsRoundTripToTheNamedPoints() {
+        for step in DirectionTolerance.Step.allCases {
+            let position = DirectionTolerance.snappedPosition(DirectionTolerance.sliderPosition(forPoints: step.points) + 0.02)
+            #expect(DirectionTolerance.points(forSliderPosition: position) == step.points)
+        }
+    }
+
     @Test func sliderPositionClampsItsInput() {
         #expect(DirectionTolerance.sliderPosition(forPoints: 1) == 0)
         #expect(DirectionTolerance.sliderPosition(forPoints: 500) == 1)
