@@ -1,5 +1,11 @@
 # Neuerungen in Gesto
 
+## 1.2.0
+
+### Verbessert
+- Das Tutorial beginnt mit dem Pfeil nach rechts. Die Übung „beliebige Geste“ entfällt (nur macOS)
+- Im Tutorial zeigen der Übungskreis und die Checkliste jede Geste als Symbol, so wie die Anzeige während einer Geste, statt als Pfeiltext (nur macOS)
+
 ## 1.1.1
 
 ### Verbessert
