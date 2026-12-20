@@ -187,6 +187,11 @@ struct ToleranceSettingsSection: View {
     @Bindable var settings: SettingsModel
     /// Slider position not written yet.
     @State private var sliderWriter = SettlingWriter<Double>()
+    /// The step the thumb is currently snapped to, so the haptic tick fires only when it falls onto one.
+    @State private var snappedStep: DirectionTolerance.Step?
+    /// A mouse drag is in progress. Only a drag snaps: keyboard and VoiceOver steps are smaller than the snap
+    /// radius and would otherwise be pulled back onto the step they started on.
+    @State private var isDragging = false
 
     private var shownPoints: Int {
         sliderWriter.pending.map(DirectionTolerance.points(forSliderPosition:)) ?? settings.directionTolerance
@@ -196,7 +201,19 @@ struct ToleranceSettingsSection: View {
         Binding(
             get: { sliderWriter.pending ?? DirectionTolerance.sliderPosition(forPoints: settings.directionTolerance) },
             set: { position in
-                sliderWriter.propose(position) { settings.directionTolerance = DirectionTolerance.points(forSliderPosition: $0) }
+                guard isDragging else {
+                    sliderWriter.propose(position) { settings.directionTolerance = DirectionTolerance.points(forSliderPosition: $0) }
+                    return
+                }
+                let target = DirectionTolerance.snapTarget(forSliderPosition: position)
+                // One tick each time the thumb falls onto a step, not on every move while it rests there.
+                if target != nil, target != snappedStep {
+                    NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+                }
+                snappedStep = target
+                sliderWriter.propose(DirectionTolerance.snappedPosition(position)) {
+                    settings.directionTolerance = DirectionTolerance.points(forSliderPosition: $0)
+                }
             }
         )
     }
@@ -206,6 +223,7 @@ struct ToleranceSettingsSection: View {
         Binding(
             get: { settings.directionTolerance },
             set: { points in
+                snappedStep = nil
                 sliderWriter.cancel()
                 settings.directionTolerance = points
             }
@@ -213,7 +231,11 @@ struct ToleranceSettingsSection: View {
     }
 
     private func finishEditing(_ isEditing: Bool) {
-        if !isEditing { sliderWriter.flush() }
+        isDragging = isEditing
+        if !isEditing {
+            snappedStep = nil
+            sliderWriter.flush()
+        }
     }
 
     var body: some View {
@@ -235,9 +257,15 @@ struct ToleranceSettingsSection: View {
                 }
             }
             VStack(spacing: 2) {
-                Slider(value: slider, in: 0...1, onEditingChanged: finishEditing)
-                    .accessibilityLabel(OverlaySettingsText.toleranceTitle)
-                    .accessibilityValue(OverlaySettingsText.toleranceText(points: shownPoints))
+                // A bare `Slider` directly in a grouped `Form` row is moved into the trailing value column
+                // (the label column stays empty), so it no longer spans the width the step labels below are
+                // positioned against. Wrapping it in a stack keeps it at the full row width.
+                HStack(spacing: 0) {
+                    Slider(value: slider, in: 0...1, onEditingChanged: finishEditing)
+                        .labelsHidden()
+                        .accessibilityLabel(OverlaySettingsText.toleranceTitle)
+                        .accessibilityValue(OverlaySettingsText.toleranceText(points: shownPoints))
+                }
                 GeometryReader { proxy in
                     ForEach(DirectionTolerance.Step.allCases, id: \.self) { step in
                         Text(OverlaySettingsText.stepTitle(step))

@@ -37,6 +37,24 @@ public enum DirectionTolerance {
         return clamped(Int((5 * pow(2, 4 * clampedPosition)).rounded()))
     }
 
+    /// How close to a named step (as a fraction of the slider width) a dragged slider position is pulled onto it.
+    public static let snapRadius = 0.025
+
+    /// The named step a dragged slider position is close enough to snap to (within `snapRadius`), or `nil`.
+    /// A non-finite position never snaps.
+    public static func snapTarget(forSliderPosition position: Double) -> Step? {
+        guard position.isFinite else { return nil }
+        return Step.allCases.first { abs(sliderPosition(forPoints: $0.points) - position) <= snapRadius }
+    }
+
+    /// `position` pulled onto the exact position of a named step when it is within `snapRadius` of one, so the
+    /// steps are easy to hit with a slider. Elsewhere the position is returned unchanged, so the slider stays
+    /// free between the steps.
+    public static func snappedPosition(_ position: Double) -> Double {
+        guard let step = snapTarget(forSliderPosition: position) else { return position }
+        return sliderPosition(forPoints: step.points)
+    }
+
     /// The step with exactly these points, or `nil`.
     public static func step(forPoints points: Int) -> Step? {
         Step.allCases.first { $0.points == points }
