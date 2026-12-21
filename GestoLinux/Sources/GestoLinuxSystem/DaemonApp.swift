@@ -50,6 +50,8 @@ public final class DaemonApp {
     private var updateSetting: UpdateSettingPresenter?
     /// Opens the search menu and types into the Files window (issue #230).
     private var searchMenu: SearchMenuCoordinator?
+    /// Opens the function menu and sends the chosen shortcut into its source window (issue #318).
+    private var functionMenu: FunctionMenuCoordinator?
     /// Tolerance last handed to the source, to log and send only real changes.
     private var appliedRecognizer: RecognizerConfiguration?
     /// X11 only; follows the active window and the XKB layout (issues #169, #170).
@@ -120,6 +122,14 @@ public final class DaemonApp {
             log: { log($0) }
         )
         self.searchMenu = searchMenu
+        let functionMenu = FunctionMenuCoordinator(
+            send: { [unowned self] in self.agent?.send($0) },
+            activeWindow: { [unowned self] in self.x11Observer?.readActiveWindowNow() },
+            modifiersHeld: { [unowned self] in self.x11Observer?.modifierKeysHeld() ?? true },
+            perform: { performer.perform(.custom($0)) },
+            log: { log($0) }
+        )
+        self.functionMenu = functionMenu
         let settings: @MainActor () -> GestoSettings = { [unowned self] in self.sync?.settings ?? .default }
         let source = LinuxGestureInputSource(
             configuration: LinuxRecognizerSettings.configuration(for: .default, overrideCounts: options.segmentLength),
@@ -130,6 +140,7 @@ public final class DaemonApp {
             onStrokeProgress: { [unowned self] progress in
                 if progress == .pressed {
                     searchMenu.strokePressed()
+                    functionMenu.strokePressed()
                     // A new press runs a waiting action at once (issue #282).
                     self.triggerKeys?.flushPendingRelease()
                 }
@@ -145,6 +156,7 @@ public final class DaemonApp {
                         // Gestures and resolutions only; coordinates never reach the log.
                         log("\(gesture) -> \(resolution)")
                         if resolution.opensSearchMenu { searchMenu.requestOpen(settings()) }
+                        if resolution.opensFunctionMenu { functionMenu.requestOpen(profile: self.switcher?.activeProfile) }
                     }
                 case .replayTriggerKey:
                     self.replayTriggerKey()
@@ -178,6 +190,7 @@ public final class DaemonApp {
                 self.openKeyboard()
             } else {
                 self.searchMenu?.stop()
+                self.functionMenu?.stop()
                 self.closeKeyboard()
             }
             self.sendTrayState()
@@ -281,6 +294,7 @@ public final class DaemonApp {
             hud?.isTrailEnabled = canDrawOverlay && canDrawTrail
             helpBar?.isEnabled = canDrawOverlay
             searchMenu?.isEnabled = canDrawOverlay
+            functionMenu?.isEnabled = canDrawOverlay
             overlayStyle?.isEnabled = canDrawOverlay
             overlayStyle?.agentReady()
             updateSetting?.agentReady()
@@ -297,9 +311,8 @@ public final class DaemonApp {
             shutdown()
         case .searchFiles(let query):
             searchMenu?.filesRequested(query: query)
-        case .functionMenuChoose:
-            // Wired in task 11 (issue #318).
-            break
+        case .functionMenuChoose(let id, let index):
+            functionMenu?.chosen(menuID: id, index: index)
         case .filesLaunchFailed:
             searchMenu?.filesLaunchFailed()
         }
@@ -372,6 +385,7 @@ public final class DaemonApp {
             // The first call carries the active app at start; later calls only actual changes.
             let started = observer.start { [unowned self] identifier in
                 self.searchMenu?.appSwitched()
+                self.functionMenu?.appSwitched()
                 self.dispatcher?.cancelPendingConfirmation()
                 self.switcher?.activate(bundleIdentifier: identifier)
                 if let switcher = self.switcher {

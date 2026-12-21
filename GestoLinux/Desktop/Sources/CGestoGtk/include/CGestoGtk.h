@@ -222,6 +222,11 @@ int gesto_search_menu_init(void);
 int gesto_search_menu_show(const char *const *titles, int count, gesto_int_cb choose, gesto_cb closed, void *ctx, gesto_release release);
 /* Closes the menu if it is open (calls `closed`). */
 void gesto_search_menu_close(void);
+/* Shows the function menu (issue #318): like gesto_search_menu_show, with an optional GTK icon name per row ("" or a
+   name the icon theme lacks shows no icon) and an optional dimmed shortcut label per row ("" for none). It shares the
+   one open menu with the search menu: gesto_search_menu_close closes it, and showing either menu closes the other. */
+int gesto_function_menu_show(const char *const *titles, const char *const *icons, const char *const *labels, int count,
+                             gesto_int_cb choose, gesto_cb closed, void *ctx, gesto_release release);
 /* Opens a web search URL in the default browser, with the X server time so the browser takes the focus. Only
    "https://" and "http://" are accepted; returns 0 for anything else (then `failed` is not called and `release`
    runs at once), 1 if the launch was handed to GIO. GIO reports a failed launch later: then `failed` runs once.
