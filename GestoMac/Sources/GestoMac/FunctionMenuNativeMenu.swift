@@ -3,7 +3,8 @@ import GestoCore
 
 /// Shows the function menu as a native `NSMenu` at the pointer (issue #318). macOS draws the menu, so it follows
 /// the system appearance, including Liquid Glass on macOS 26, and handles the mouse, the keyboard and Escape itself.
-/// Each item shows its SF Symbol and the keyboard shortcut as a hint; the menu never sends a key by itself.
+/// Each item shows its SF Symbol and the keyboard shortcut as a hint. While the menu is open, a key press that matches
+/// an item chooses it, as in any NSMenu; Escape is never a hint, because it closes the menu.
 @MainActor
 enum FunctionMenuNativeMenu {
     /// One item per entry, in the content's order. Choosing an item calls `choose` with that entry.
@@ -16,7 +17,7 @@ enum FunctionMenuNativeMenu {
             let item = NSMenuItem(
                 title: entry.title,
                 action: #selector(FunctionMenuItemTarget.chosen(_:)),
-                keyEquivalent: hint.key
+                keyEquivalent: hint.key == "\u{1b}" ? "" : hint.key
             )
             item.keyEquivalentModifierMask = hint.modifiers
             item.image = entry.icon.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) }

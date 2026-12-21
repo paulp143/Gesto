@@ -115,6 +115,24 @@ struct FunctionMenuControllerTests {
         #expect(recorder.performed == [.custom(Self.entry().action)])
     }
 
+    @Test func choiceDroppedWhenFrontmostAppChanged() async {
+        // The source app must still be in front when the keystroke goes out (security review L2).
+        let recorder = FunctionMenuRecorder()
+        var front: String? = "com.apple.mail"
+        let controller = FunctionMenuController(
+            profile: { Self.profile(menu: [Self.entry()]) },
+            open: recorder.open,
+            perform: recorder.perform,
+            frontmostApp: { front }
+        )
+        controller.requestOpen(for: Self.gesture, at: Self.origin)
+        await settle()
+        recorder.choose(Self.entry())
+        front = "com.apple.finder"
+        await settle()
+        #expect(recorder.performed.isEmpty)
+    }
+
     @Test func profileIsCapturedAtGestureTime() async {
         let recorder = FunctionMenuRecorder()
         var current = Self.profile(menu: [Self.entry("Old")])

@@ -46,7 +46,7 @@ right down	shortcut	Move Item Here	command+option+v
 menu	New Finder Window	macwindow.badge.plus	command+n
 menu	New Folder	folder.badge.plus	command+shift+n
 menu	Get Info	info.circle	command+i
-menu	Duplicate	plus.square.on.square	command+d
+menu	Duplicate	doc.on.doc	command+d
 menu	Quick Look	eye	command+y
 menu	Go to Folder	folder	command+shift+g
 menu	Connect to Server	server.rack	command+k

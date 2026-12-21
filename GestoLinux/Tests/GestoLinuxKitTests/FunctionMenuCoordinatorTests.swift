@@ -163,4 +163,24 @@ struct FunctionMenuCoordinatorTests {
         coordinator.chosen(menuID: openedID(recorder) ?? -1, index: 0)
         #expect(recorder.logs.allSatisfy { !$0.contains("Reply") })
     }
+
+    @Test func unknownSourceWindowOpensNothing() {
+        // Without a window the choice could never be sent, so the menu must not open (review finding).
+        let recorder = FunctionRecorder()
+        recorder.active = nil
+        let coordinator = makeCoordinator(recorder)
+        coordinator.requestOpen(profile: profile([reply]))
+        #expect(recorder.sent.isEmpty)
+        #expect(coordinator.state == .idle)
+    }
+
+    @Test func specialWindowOpensNothing() {
+        // Desktop, dock and dialogs are not normal windows: the shortcut would go to them (security review L3).
+        let recorder = FunctionRecorder()
+        recorder.active = ActiveWindow(id: 10, appIdentifier: "desktop", isNormal: false)
+        let coordinator = makeCoordinator(recorder)
+        coordinator.requestOpen(profile: profile([reply]))
+        #expect(recorder.sent.isEmpty)
+        #expect(coordinator.state == .idle)
+    }
 }

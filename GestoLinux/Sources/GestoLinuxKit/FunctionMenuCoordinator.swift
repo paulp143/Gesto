@@ -50,10 +50,14 @@ public final class FunctionMenuCoordinator {
         guard let content = FunctionMenuContent(profile: profile) else { return }
         let shown = LinuxFunctionMenu.entries(for: content)
         guard !shown.isEmpty else { return }
+        // The choice goes into this window, so it must be a known normal window (review findings).
+        guard let window = activeWindow(), window.isNormal, window.id != 0 else {
+            log("function menu: no normal source window")
+            return
+        }
         nextID &+= 1
-        let source = activeWindow()?.id ?? 0
         entries = shown
-        state = .open(id: nextID, source: source)
+        state = .open(id: nextID, source: window.id)
         send(.functionMenuOpen(id: nextID, items: shown.map(LinuxFunctionMenu.item(for:))))
         log("function menu: \(shown.count) entries")
     }

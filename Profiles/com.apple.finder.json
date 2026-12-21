@@ -23,7 +23,7 @@
     { "title": "New Finder Window", "icon": "macwindow.badge.plus", "shortcut": { "key": "n", "modifiers": ["command"] } },
     { "title": "New Folder", "icon": "folder.badge.plus", "shortcut": { "key": "n", "modifiers": ["shift", "command"] } },
     { "title": "Get Info", "icon": "info.circle", "shortcut": { "key": "i", "modifiers": ["command"] } },
-    { "title": "Duplicate", "icon": "plus.square.on.square", "shortcut": { "key": "d", "modifiers": ["command"] } },
+    { "title": "Duplicate", "icon": "doc.on.doc", "shortcut": { "key": "d", "modifiers": ["command"] } },
     { "title": "Quick Look", "icon": "eye", "shortcut": { "key": "y", "modifiers": ["command"] } },
     { "title": "Go to Folder", "icon": "folder", "shortcut": { "key": "g", "modifiers": ["shift", "command"] } },
     { "title": "Connect to Server", "icon": "server.rack", "shortcut": { "key": "k", "modifiers": ["command"] } },

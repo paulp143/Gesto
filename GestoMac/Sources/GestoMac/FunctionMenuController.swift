@@ -11,17 +11,21 @@ final class FunctionMenuController {
     private let profile: @MainActor () -> ActionProfile?
     private let open: @MainActor (FunctionMenuContent, GesturePoint, Gesture, @escaping @MainActor (FunctionMenuEntry) -> Void) -> Void
     private let perform: @MainActor (BoundAction) -> Void
+    /// Bundle identifier of the frontmost app; compared before a choice is performed (security review L2).
+    private let frontmostApp: @MainActor () -> String?
     /// Incremented by every request and every cancel; an open only happens if it is still current.
     private var generation = 0
 
     init(
         profile: @escaping @MainActor () -> ActionProfile?,
         open: @escaping @MainActor (FunctionMenuContent, GesturePoint, Gesture, @escaping @MainActor (FunctionMenuEntry) -> Void) -> Void,
-        perform: @escaping @MainActor (BoundAction) -> Void
+        perform: @escaping @MainActor (BoundAction) -> Void,
+        frontmostApp: @escaping @MainActor () -> String? = { nil }
     ) {
         self.profile = profile
         self.open = open
         self.perform = perform
+        self.frontmostApp = frontmostApp
     }
 
     /// Called inside the tap callback. Captures the profile now and opens the menu on the next main-actor turn,
@@ -33,17 +37,21 @@ final class FunctionMenuController {
         Task { @MainActor [weak self] in
             guard let self, current == self.generation,
                   let content = FunctionMenuContent(profile: captured) else { return }
+            let source = self.frontmostApp()
             self.open(content, anchor, gesture) { [weak self] entry in
-                self?.choose(entry)
+                self?.choose(entry, source: source)
             }
         }
     }
 
-    /// Performs the chosen shortcut one main-actor turn later, after the menu has closed.
-    private func choose(_ entry: FunctionMenuEntry) {
+    /// Performs the chosen shortcut one main-actor turn later, after the menu has closed, and only if the source app
+    /// is still in front: otherwise the keystroke would reach another app.
+    private func choose(_ entry: FunctionMenuEntry, source: String?) {
         let perform = self.perform
+        let frontmostApp = self.frontmostApp
         let action = BoundAction.custom(entry.action)
         Task { @MainActor in
+            guard frontmostApp() == source else { return }
             perform(action)
         }
     }

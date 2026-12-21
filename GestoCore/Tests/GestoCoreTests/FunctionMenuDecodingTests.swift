@@ -73,7 +73,8 @@ struct FunctionMenuDecodingTests {
 
     @Test func nonStringIconRejectsEntry() {
         let result = decode(profile(menu: "[{ \"title\": \"A\", \"icon\": 3, \"shortcut\": { \"key\": \"a\", \"modifiers\": [\"command\"] } }]"))
-        #expect(result.profile?.menu == [])
+        // Only invalid entries: the menu counts as missing, so the bindings fallback applies (issue #324).
+        #expect(result.profile?.menu == nil)
         #expect(result.errors.first?.entryIndex == 0)
         #expect(result.errors.first?.reason == .wrongType(field: "icon", expected: "a string"))
     }
@@ -174,5 +175,30 @@ struct FunctionMenuDecodingTests {
         let result = decode(json)
         #expect(result.profile == nil)
         #expect(result.errors == [ProfileLoadError(source: "t.json", reason: .missingBindings)])
+    }
+
+    @Test func allEntriesInvalidFallsBackToNilMenu() {
+        // A typo in every shortcut must not switch the menu off silently (issue #324).
+        let result = decode(profile(menu: "[{ \"title\": \"A\", \"shortcut\": { \"key\": \"f13\", \"modifiers\": [\"command\"] } }]"))
+        #expect(result.profile?.menu == nil)
+        #expect(result.errors.count == 1)
+    }
+
+    @Test func titleIsCappedAtMaximumLength() {
+        let long = String(repeating: "W", count: 150)
+        let result = decode(profile(menu: "[{ \"title\": \"\(long)\", \"shortcut\": { \"key\": \"a\", \"modifiers\": [\"command\"] } }]"))
+        #expect(result.profile?.menu?.first?.title.count == FunctionMenuEntry.maximumTitleLength)
+    }
+
+    @Test func controlAndFormatCharactersAreRemovedFromTitle() {
+        // NUL, a bidi override (U+202E) and a tab must not reach the menu or the snapshot lines.
+        let result = decode(profile(menu: "[{ \"title\": \"A\\u0000B\\u202EC\\tD\", \"shortcut\": { \"key\": \"a\", \"modifiers\": [\"command\"] } }]"))
+        #expect(result.profile?.menu?.first?.title == "ABCD")
+    }
+
+    @Test func iconWithSpacesIsDropped() {
+        let result = decode(profile(menu: "[{ \"title\": \"A\", \"icon\": \"my icon\", \"shortcut\": { \"key\": \"a\", \"modifiers\": [\"command\"] } }]"))
+        #expect(result.profile?.menu?.first?.icon == nil)
+        #expect(result.errors.isEmpty)
     }
 }

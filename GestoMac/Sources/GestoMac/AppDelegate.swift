@@ -232,7 +232,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.usageTracking?.functionMenuOpened(by: gesture)
             FunctionMenuNativeMenu.present(content, at: anchor, choose: choose)
         },
-        perform: { [weak self] action in self?.actionPerformer?.perform(action) }
+        perform: { [weak self] action in self?.actionPerformer?.perform(action) },
+        frontmostApp: { NSWorkspace.shared.frontmostApplication?.bundleIdentifier }
     )
 
     /// Window of the help bar (issue #28); its position comes from the settings (issue #177).

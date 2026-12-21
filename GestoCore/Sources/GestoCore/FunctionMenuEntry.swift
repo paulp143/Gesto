@@ -2,6 +2,10 @@
 public struct FunctionMenuEntry: Hashable, Sendable {
     /// Upper bound for one menu; more entries are ignored with an error (issue #319).
     public static let maximumCount = 20
+    /// Longest title in characters; a longer title is cut (issue #322, security review).
+    public static let maximumTitleLength = 100
+    /// Longest icon name in characters.
+    static let maximumIconLength = 64
 
     /// Trimmed, never empty.
     public let title: String

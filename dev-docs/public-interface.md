@@ -33,10 +33,12 @@ Unbekannte oberste Schlüssel werden ignoriert. Die mitgelieferten Profile nutze
 **Abschnitt `menu` (ab 1.3.0, Funktionsmenü der App, Geste ↓→↓)**
 
 - Jeder Eintrag: `title` (Pflicht, nach dem Trimmen nicht leer) und `shortcut` (`{ "key": …, "modifiers": [...] }`, gleiche Regeln wie bei `bindings`).
-- `icon` (optional): Name eines SF Symbols, zum Beispiel `"envelope"`. Ein unbekannter Name zeigt kein Symbol. Unter Linux wird der Name über eine feste Tabelle auf ein GTK-Symbol abgebildet; ein nicht zugeordneter Name zeigt kein Symbol.
+- `title` wird gekürzt auf höchstens 100 Zeichen. Steuerzeichen und Formatzeichen (etwa NUL, Tab, Bidi-Steuerzeichen) werden entfernt.
+- `icon` (optional): Name eines SF Symbols, zum Beispiel `"envelope"`, nur Buchstaben, Ziffern, `.` und `_`, höchstens 64 Zeichen. Ein anderer Wert zeigt kein Symbol. Unter Linux wird der Name über eine feste Tabelle auf ein GTK-Symbol abgebildet; ein nicht zugeordneter Name zeigt kein Symbol.
 - Höchstens 20 Einträge. Weitere werden ignoriert, mit einer Meldung.
 - Ein Menü-Fehler verwirft nur seinen Eintrag oder den Abschnitt. Die Datei wird nie abgelehnt.
 - `menu: []` schaltet das Funktionsmenü für diese App bewusst ab. Es gibt dann keinen Ersatz aus den Bindings.
+- Enthält `menu` Einträge, und ist davon keiner gültig, zählt das wie ein fehlendes `menu`: Es gilt der Ersatz unten. So schaltet ein Tippfehler das Menü nicht still ab.
 - Fehlt `menu`, ist `null` oder keine Liste, zeigt das Menü die eigenen Tastenkürzel-Bindings der App (ohne Symbole), in Hinweis-Reihenfolge, ohne Built-in-Aktionen und Systemfunktionen.
 - Nur Tastenkürzel werden gesendet. Menüeinträge, die Bedienungshilfen anderer Apps drücken, gibt es nicht.
 - Ältere Versionen (vor 1.3.0) ignorieren `menu` vollständig.

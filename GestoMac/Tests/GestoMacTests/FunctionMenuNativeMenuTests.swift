@@ -50,6 +50,13 @@ struct FunctionMenuNativeMenuTests {
         #expect(backspace.key == "\u{8}")
     }
 
+    @Test func escapeEntryHasNoKeyEquivalent() {
+        // Escape closes an NSMenu by itself; a key equivalent would fight with it (review finding).
+        let escape = FunctionMenuEntry(title: "Close", icon: nil, keys: KeyCombination(special: .escape, modifiers: [.command])!)
+        let menu = FunctionMenuNativeMenu.makeMenu(for: Self.content([escape]), choose: { _ in })
+        #expect(menu.items.first?.keyEquivalent == "")
+    }
+
     @Test func choosingItemCallsHandler() {
         var chosen: [FunctionMenuEntry] = []
         let menu = FunctionMenuNativeMenu.makeMenu(
