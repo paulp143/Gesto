@@ -1,6 +1,13 @@
-/// A problem in a profile file. File-level errors (`entryIndex == nil`) reject the whole file;
-/// entry errors skip only that entry. Never thrown; collected and reported (issue #11).
+/// A problem in a profile file. File-level errors in `bindings` (`entryIndex == nil`) reject the whole file;
+/// entry errors skip only that entry. Errors in the optional `menu` section never reject the file (issue #319).
+/// Never thrown; collected and reported (issue #11).
 public struct ProfileLoadError: Error, Sendable, Equatable, CustomStringConvertible {
+    /// The part of the file the error is in.
+    public enum Section: Sendable, Equatable {
+        case bindings
+        case menu
+    }
+
     public enum Reason: Sendable, Equatable, CustomStringConvertible {
         // File level: the whole file is rejected.
         case unreadableFile
@@ -27,6 +34,9 @@ public struct ProfileLoadError: Error, Sendable, Equatable, CustomStringConverti
         case unknownModifier(String)
         case missingCommandModifier
         case duplicateGesture(gesture: Gesture, firstEntryIndex: Int)
+
+        // Menu level: only the menu entry is skipped, or the rest of the menu is ignored (issue #319).
+        case tooManyMenuEntries(maximum: Int)
 
         public var description: String {
             switch self {
@@ -74,6 +84,8 @@ public struct ProfileLoadError: Error, Sendable, Equatable, CustomStringConverti
                 "shortcut needs command or control"
             case .duplicateGesture(let gesture, let firstEntryIndex):
                 "gesture \(gesture.description) is already bound by bindings[\(firstEntryIndex)]"
+            case .tooManyMenuEntries(let maximum):
+                "more than \(maximum) entries; the rest is ignored"
             }
         }
     }
@@ -83,22 +95,31 @@ public struct ProfileLoadError: Error, Sendable, Equatable, CustomStringConverti
     /// 0-based index into "bindings"; `nil` for file-level errors.
     public let entryIndex: Int?
     public let reason: Reason
+    /// Where the error is. `.bindings` unless the error belongs to the `menu` section.
+    public let section: Section
 
-    public init(source: String, entryIndex: Int? = nil, reason: Reason) {
+    public init(source: String, entryIndex: Int? = nil, section: Section = .bindings, reason: Reason) {
         self.source = source
         self.entryIndex = entryIndex
+        self.section = section
         self.reason = reason
     }
 
-    /// `true` if the whole file was rejected.
-    public var isFatal: Bool { entryIndex == nil }
+    /// `true` if the whole file was rejected: a file-level error in `bindings`. Menu errors never are.
+    public var isFatal: Bool { section == .bindings && entryIndex == nil }
 
-    /// "<source>: <reason>" or "<source>: bindings[<i>]: <reason>".
+    /// "<source>: <reason>", "<source>: bindings[<i>]: <reason>", "<source>: menu: <reason>" or
+    /// "<source>: menu[<i>]: <reason>".
     public var description: String {
-        if let entryIndex {
-            "\(source): bindings[\(entryIndex)]: \(reason.description)"
-        } else {
+        switch (section, entryIndex) {
+        case (.bindings, let index?):
+            "\(source): bindings[\(index)]: \(reason.description)"
+        case (.bindings, nil):
             "\(source): \(reason.description)"
+        case (.menu, let index?):
+            "\(source): menu[\(index)]: \(reason.description)"
+        case (.menu, nil):
+            "\(source): menu: \(reason.description)"
         }
     }
 }

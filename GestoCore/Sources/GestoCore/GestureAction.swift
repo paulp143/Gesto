@@ -45,4 +45,13 @@ public enum GestureAction: String, Sendable, Codable, CaseIterable {
     /// Opens the search menu at the pointer when text is selected (issue #229). Handled by the input
     /// source, never by a performer. Default ↓→.
     case searchMenu
+    /// Opens the function menu of the frontmost app at the pointer (issue #318). Handled by the input
+    /// source, never by a performer. Default ↓→↓.
+    case appFunctionMenu
+
+    /// `true` for actions the input source opens itself: app menu, search menu, function menu.
+    /// Internal on purpose: only the core dispatcher needs it; the public enum stays unchanged.
+    var isHandledByInputSource: Bool {
+        self == .openAppMenu || self == .searchMenu || self == .appFunctionMenu
+    }
 }

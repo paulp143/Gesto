@@ -81,3 +81,35 @@ right down	shortcut	Reply All	command+shift+r
 up left down	shortcut	Archive	command+control+a
 down left down	shortcut	Mark as Read or Unread	command+shift+u
 down right up	shortcut	Move to Trash	command+backspace
+
+[profiles/v1.3.0/macos/com.apple.mail.json]
+down left	shortcut	Forward	command+shift+f
+left up	shortcut	Get New Mail	command+shift+n
+left down	shortcut	Reply	command+r
+right up	shortcut	New Message	command+n
+right down	shortcut	Reply All	command+shift+r
+up left down	shortcut	Archive	command+control+a
+down left down	shortcut	Mark as Read or Unread	command+shift+u
+down right up	shortcut	Move to Trash	command+backspace
+menu	New Message	square.and.pencil	command+n
+menu	Get New Mail	envelope	command+shift+n
+menu	Reply	arrowshape.turn.up.left	command+r
+menu	Reply All	arrowshape.turn.up.left.2	command+shift+r
+menu	Forward	arrowshape.turn.up.right	command+shift+f
+menu	Archive	archivebox	command+control+a
+menu	Mark as Read or Unread	envelope.badge	command+shift+u
+menu	Flag	flag	command+shift+l
+menu	Move to Junk	xmark.bin	command+shift+j
+menu	Move to Trash	trash	command+backspace
+
+[profiles/v1.3.0/linux/org.gnome.nautilus.json]
+down up	shortcut	Properties	control+i
+left down	shortcut	Copy	control+c
+right down	shortcut	Paste	control+v
+menu	New Window	macwindow.badge.plus	control+n
+menu	New Tab	plus.square.on.square	control+t
+menu	New Folder	folder.badge.plus	shift+control+n
+menu	Properties	info.circle	control+i
+menu	Show Hidden Files	eye	control+h
+menu	Enter Location	folder	control+l
+menu	Select All	checkmark.circle	control+a

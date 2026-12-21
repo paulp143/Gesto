@@ -12,8 +12,11 @@ extension ProfileCatalog {
         guard limit > 0 else { return [] }
         let resolver = ActionResolver(bindings: bindings(forBundleIdentifier: bundleIdentifier), disabledActions: disabledActions)
         let all = resolver.continuations(of: .empty, limit: .max)
+        // ↓→↓ only helps where a function menu would open (issue #318).
+        let hasFunctionMenu = FunctionMenuContent(profile: profile(forBundleIdentifier: bundleIdentifier)) != nil
+        let shown = hasFunctionMenu ? all : all.filter { $0.action != .builtIn(.appFunctionMenu) }
         let own = profile(forBundleIdentifier: bundleIdentifier)?.bindings.actions ?? [:]
-        let ordered = all.filter { own[$0.gesture] != nil } + all.filter { own[$0.gesture] == nil }
+        let ordered = shown.filter { own[$0.gesture] != nil } + shown.filter { own[$0.gesture] == nil }
         return Array(ordered.prefix(limit))
     }
 }

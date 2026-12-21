@@ -15,7 +15,7 @@ struct ActionGroupTests {
             .closeTab: .tabs, .reopenTab: .tabs, .newWindow: .tabs,
             .closeWindow: .closing, .hideApp: .closing, .quitApp: .closing,
             .undo: .timeTravel, .redo: .timeTravel,
-            .openAppMenu: .launcher, .switchApp: .launcher, .spotlight: .launcher, .searchMenu: .launcher,
+            .openAppMenu: .launcher, .switchApp: .launcher, .spotlight: .launcher, .searchMenu: .launcher, .appFunctionMenu: .launcher,
             .openSettings: .other, .openGestoSettings: .other, .save: .other, .saveAs: .other,
             .newFolder: .other, .rename: .other, .selectAll: .other, .copy: .other, .paste: .other,
             .cut: .other, .italic: .other, .toggleSidebar: .other, .openHelp: .other,

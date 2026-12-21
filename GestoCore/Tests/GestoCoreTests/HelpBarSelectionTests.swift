@@ -124,3 +124,46 @@ struct HelpBarSelectionTests {
         #expect(catalog.helpBarBindings(forBundleIdentifier: nil, disabledActions: [], limit: limit).isEmpty)
     }
 }
+
+/// The help bar shows ↓→↓ only where a function menu would open (issue #318).
+@Suite("Help bar: function menu")
+struct FunctionMenuHelpBarTests {
+    private static let defaults = ActionMap([
+        Gesture(.down): .openAppMenu,
+        Gesture(.down, .right, .down): .appFunctionMenu,
+    ])
+    private static let functionGesture = Gesture(.down, .right, .down)
+
+    private static func profile(menu: [FunctionMenuEntry]?, custom: Bool = false) -> ActionProfile {
+        var bindings: [Gesture: BoundAction] = [:]
+        if custom {
+            bindings[Gesture(.left)] = .custom(CustomAction(title: "Reply", keys: KeyCombination(key: "r", modifiers: [.command])!))
+        }
+        return ActionProfile(bundleIdentifier: "com.example.mail", source: "mail.json", bindings: ActionBindings(bindings), menu: menu)
+    }
+
+    private static func gestures(_ catalog: ProfileCatalog, _ bundleIdentifier: String) -> [Gesture] {
+        catalog.helpBarBindings(forBundleIdentifier: bundleIdentifier, disabledActions: [], limit: 12).map(\.gesture)
+    }
+
+    @Test func functionMenuHiddenForAppWithoutMenu() {
+        let catalog = ProfileCatalog(global: Self.defaults)
+        #expect(!Self.gestures(catalog, "com.unknown.app").contains(Self.functionGesture))
+    }
+
+    @Test func functionMenuShownForProfileWithMenu() {
+        let menu = [FunctionMenuEntry(title: "New Message", icon: nil, keys: KeyCombination(key: "n", modifiers: [.command])!)]
+        let catalog = ProfileCatalog(global: Self.defaults, profiles: [Self.profile(menu: menu)])
+        #expect(Self.gestures(catalog, "com.example.mail").contains(Self.functionGesture))
+    }
+
+    @Test func functionMenuShownForFallbackShortcuts() {
+        let catalog = ProfileCatalog(global: Self.defaults, profiles: [Self.profile(menu: nil, custom: true)])
+        #expect(Self.gestures(catalog, "com.example.mail").contains(Self.functionGesture))
+    }
+
+    @Test func functionMenuHiddenForExplicitEmptyMenu() {
+        let catalog = ProfileCatalog(global: Self.defaults, profiles: [Self.profile(menu: [], custom: true)])
+        #expect(!Self.gestures(catalog, "com.example.mail").contains(Self.functionGesture))
+    }
+}

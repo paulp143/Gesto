@@ -1,7 +1,7 @@
 {
   "formatVersion": 1,
   "bundleIdentifier": "com.brave.Browser",
-  "comment": "Chromium shortcuts, after Gestura. Back (left), Forward (right) and Close Tab (left, right) stay global. Entries with \"enabled\": false are templates: listed in the Apps tab, off until activated. Scrolling and site menus are not included. See README.md (App profiles > Brave).",
+  "comment": "Chromium shortcuts, after Gestura. Back (left), Forward (right) and Close Tab (left, right) stay global. Entries with \"enabled\": false are templates: listed in the Apps tab, off until activated. Scrolling and site menus are not included. See README.md (App profiles > Brave). Function menu (↓→↓) entries: see README.md (App profiles).",
   "bindings": [
     { "gesture": ["up", "left"], "title": "Previous Tab", "shortcut": { "key": "leftArrow", "modifiers": ["option", "command"] } },
     { "gesture": ["up", "right"], "title": "Next Tab", "shortcut": { "key": "rightArrow", "modifiers": ["option", "command"] } },
@@ -11,5 +11,17 @@
     { "gesture": ["left", "down"], "title": "Close All Tabs", "shortcut": { "key": "w", "modifiers": ["option", "command"] }, "enabled": false },
     { "gesture": ["down", "left"], "title": "Stop Loading", "shortcut": { "key": "escape", "modifiers": [] }, "enabled": false },
     { "gesture": ["right", "down", "left", "up"], "title": "Brave Settings", "shortcut": { "key": ",", "modifiers": ["command"] }, "enabled": false }
+  ],
+  "menu": [
+    { "title": "New Tab", "icon": "plus.square.on.square", "shortcut": { "key": "t", "modifiers": ["command"] } },
+    { "title": "New Window", "icon": "macwindow.badge.plus", "shortcut": { "key": "n", "modifiers": ["command"] } },
+    { "title": "New Private Window", "icon": "eye.slash", "shortcut": { "key": "n", "modifiers": ["shift", "command"] } },
+    { "title": "Reopen Closed Tab", "icon": "arrow.uturn.backward", "shortcut": { "key": "t", "modifiers": ["shift", "command"] } },
+    { "title": "Reload", "icon": "arrow.clockwise", "shortcut": { "key": "r", "modifiers": ["command"] } },
+    { "title": "Bookmark This Tab", "icon": "star", "shortcut": { "key": "d", "modifiers": ["command"] } },
+    { "title": "Bookmark Manager", "icon": "book", "shortcut": { "key": "b", "modifiers": ["option", "command"] } },
+    { "title": "History", "icon": "clock", "shortcut": { "key": "y", "modifiers": ["command"] } },
+    { "title": "Downloads", "icon": "arrow.down.circle", "shortcut": { "key": "l", "modifiers": ["option", "command"] } },
+    { "title": "Developer Tools", "icon": "hammer", "shortcut": { "key": "i", "modifiers": ["option", "command"] } }
   ]
 }

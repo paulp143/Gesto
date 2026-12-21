@@ -1,7 +1,7 @@
 {
   "formatVersion": 1,
   "bundleIdentifier": "com.apple.finder",
-  "comment": "Back (left) stays the global gesture. Moving a file takes two gestures: Copy (command C) on the selected items, then Move Item Here (option command V) in the target folder. Gesto keeps no state between them. See README.md (App profiles > Finder).",
+  "comment": "Back (left) stays the global gesture. Moving a file takes two gestures: Copy (command C) on the selected items, then Move Item Here (option command V) in the target folder. Gesto keeps no state between them. See README.md (App profiles > Finder). Function menu (↓→↓) entries: see README.md (App profiles).",
   "bindings": [
     {
       "gesture": ["down", "up"],
@@ -18,5 +18,16 @@
       "title": "Move Item Here",
       "shortcut": { "key": "v", "modifiers": ["option", "command"] }
     }
+  ],
+  "menu": [
+    { "title": "New Finder Window", "icon": "macwindow.badge.plus", "shortcut": { "key": "n", "modifiers": ["command"] } },
+    { "title": "New Folder", "icon": "folder.badge.plus", "shortcut": { "key": "n", "modifiers": ["shift", "command"] } },
+    { "title": "Get Info", "icon": "info.circle", "shortcut": { "key": "i", "modifiers": ["command"] } },
+    { "title": "Duplicate", "icon": "doc.on.doc", "shortcut": { "key": "d", "modifiers": ["command"] } },
+    { "title": "Quick Look", "icon": "eye", "shortcut": { "key": "y", "modifiers": ["command"] } },
+    { "title": "Go to Folder", "icon": "folder", "shortcut": { "key": "g", "modifiers": ["shift", "command"] } },
+    { "title": "Connect to Server", "icon": "server.rack", "shortcut": { "key": "k", "modifiers": ["command"] } },
+    { "title": "Show Hidden Files", "icon": "eye.slash", "shortcut": { "key": ".", "modifiers": ["shift", "command"] } },
+    { "title": "Move to Trash", "icon": "trash", "shortcut": { "key": "backspace", "modifiers": ["command"] } }
   ]
 }

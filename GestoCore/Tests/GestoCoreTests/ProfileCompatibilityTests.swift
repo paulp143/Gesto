@@ -11,6 +11,8 @@ struct ProfileCompatibilityTests {
         "profiles/v0.0.4/linux",
         "profiles/v0.0.4/user",
         "profiles/v0.5.0/macos",
+        "profiles/v1.3.0/macos",
+        "profiles/v1.3.0/linux",
     ]
 
     /// Number of entries in the `bindings` array of a profile file.
@@ -62,7 +64,7 @@ struct ProfileCompatibilityTests {
     @Test func snapshotCoversEveryFixture() throws {
         let expected = try CompatibilityFixtureFiles.text("profiles/expected.snapshot")
         let sections = expected.split(separator: "\n").filter { $0.hasPrefix("[") }
-        #expect(sections.count == 12)
+        #expect(sections.count == 14)
     }
 
     @Test func formatVersionIsOne() {

@@ -1,0 +1,11 @@
+{
+  "formatVersion": 1,
+  "bundleIdentifier": "com.example.menu",
+  "bindings": [
+    { "gesture": ["left", "up"], "title": "Reply", "shortcut": { "key": "r", "modifiers": ["command"] } }
+  ],
+  "menu": [
+    { "title": "New Message", "icon": "square.and.pencil", "shortcut": { "key": "n", "modifiers": ["command"] } },
+    { "title": "Archive", "shortcut": { "key": "a", "modifiers": ["control", "command"] } }
+  ]
+}

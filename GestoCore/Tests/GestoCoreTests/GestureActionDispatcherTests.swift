@@ -21,6 +21,14 @@ struct GestureActionDispatcherTests {
         #expect(performer.performed == [.builtIn(.undo)])
     }
 
+    @Test func functionMenuIsNotPerformedByDispatcher() {
+        let performer = RecordingPerformer()
+        let map = ActionMap([Gesture(.down, .right, .down): .appFunctionMenu])
+        let dispatcher = GestureActionDispatcher(resolver: ActionResolver(map: map), performer: performer)
+        #expect(dispatcher.dispatch(Gesture(.down, .right, .down)) == .enabled(.builtIn(.appFunctionMenu)))
+        #expect(performer.performed.isEmpty)
+    }
+
     @Test func dispatchPerformsActivateApp() {
         let performer = RecordingPerformer()
         let dispatcher = GestureActionDispatcher(resolver: ActionResolver(map: .globalDefaults), performer: performer)

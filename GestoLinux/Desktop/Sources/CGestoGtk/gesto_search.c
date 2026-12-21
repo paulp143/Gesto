@@ -189,7 +189,8 @@ static menu_state *active_menu = NULL;
 static const char *search_css =
     "window.gesto-search-anchor { background: transparent; }"
     "popover.gesto-search-menu contents { padding: 4px; }"
-    "popover.gesto-search-menu button { padding: 6px 12px; }";
+    "popover.gesto-search-menu button { padding: 6px 12px; }"
+    "popover.gesto-search-menu .gesto-menu-accel { opacity: 0.55; margin-left: 24px; }";
 
 static Display *search_display(void) {
     return gdk_x11_display_get_xdisplay(gdk_display_get_default());
@@ -334,7 +335,10 @@ static gboolean search_pointer(int *x, int *y) {
                          &window_y, &mask);
 }
 
-int gesto_search_menu_show(const char *const *titles, int count, gesto_int_cb choose, gesto_cb closed, void *ctx, gesto_release release) {
+/* One popover for both menus (issues #230, #318): `icons` and `labels` may be NULL, and then the rows are the search
+   menu's rows. A row is a button with an optional icon, the title and an optional dimmed shortcut label. */
+static int menu_show(const char *const *titles, const char *const *icons, const char *const *labels, int count,
+                     gesto_int_cb choose, gesto_cb closed, void *ctx, gesto_release release) {
     gesto_search_menu_close();
     int x = 0, y = 0;
     if (anchor_window == NULL || titles == NULL || count <= 0 || !search_pointer(&x, &y)) {
@@ -357,12 +361,27 @@ int gesto_search_menu_show(const char *const *titles, int count, gesto_int_cb ch
     state->chosen = -1;
 
     GtkWidget *content = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+    GdkDisplay *display = gdk_display_get_default();
     for (int index = 0; index < count; index++) {
+        GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+        /* Only an icon the theme has is shown; an unknown name leaves the row without one. */
+        if (icons != NULL && icons[index] != NULL && icons[index][0] != '\0' &&
+            gtk_icon_theme_has_icon(gtk_icon_theme_get_for_display(display), icons[index])) {
+            gtk_box_append(GTK_BOX(row), gtk_image_new_from_icon_name(icons[index]));
+        }
         GtkWidget *label = gtk_label_new(titles[index]);
         gtk_label_set_xalign(GTK_LABEL(label), 0.0f);
         gtk_widget_set_halign(label, GTK_ALIGN_START);
+        gtk_widget_set_hexpand(label, TRUE);
+        gtk_box_append(GTK_BOX(row), label);
+        if (labels != NULL && labels[index] != NULL && labels[index][0] != '\0') {
+            GtkWidget *accel = gtk_label_new(labels[index]);
+            gtk_label_set_xalign(GTK_LABEL(accel), 1.0f);
+            gtk_widget_add_css_class(accel, "gesto-menu-accel");
+            gtk_box_append(GTK_BOX(row), accel);
+        }
         GtkWidget *button = gtk_button_new();
-        gtk_button_set_child(GTK_BUTTON(button), label);
+        gtk_button_set_child(GTK_BUTTON(button), row);
         gtk_button_set_has_frame(GTK_BUTTON(button), FALSE);
         /* No keyboard navigation (as on macOS): a row never takes focus, so Enter or Space cannot choose it. */
         gtk_widget_set_focusable(button, FALSE);
@@ -397,6 +416,15 @@ int gesto_search_menu_show(const char *const *titles, int count, gesto_int_cb ch
     gtk_widget_set_visible(anchor_window, TRUE);
     gtk_popover_popup(GTK_POPOVER(popover));
     return 1;
+}
+
+int gesto_search_menu_show(const char *const *titles, int count, gesto_int_cb choose, gesto_cb closed, void *ctx, gesto_release release) {
+    return menu_show(titles, NULL, NULL, count, choose, closed, ctx, release);
+}
+
+int gesto_function_menu_show(const char *const *titles, const char *const *icons, const char *const *labels, int count,
+                             gesto_int_cb choose, gesto_cb closed, void *ctx, gesto_release release) {
+    return menu_show(titles, icons, labels, count, choose, closed, ctx, release);
 }
 
 /* ---- Opening things ---- */

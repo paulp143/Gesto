@@ -136,6 +136,18 @@ struct UsageTrackingControllerTests {
         }
     }
 
+    @Test("opening the function menu is recorded as appFunctionMenu, under the gesture that opened it (issue #318)")
+    func functionMenuOpenedRecordsFunctionMenu() async throws {
+        try await Self.withTemporaryDirectory { root in
+            let controller = Self.makeController(store: DirectoryUsageStore(directory: root), site: StubSiteSource(), app: AppBox())
+            controller.functionMenuOpened(by: Gesture(.down, .right, .down))
+
+            let keys = Array(try await Self.counts(controller).keys)
+            #expect(keys.first?.action == .builtIn(.appFunctionMenu))
+            #expect(keys.first?.gesture == Gesture(.down, .right, .down))
+        }
+    }
+
     @Test("an app picked in the ring is recorded as a ring launch")
     func ringLaunchedRecordsRingLaunch() async throws {
         try await Self.withTemporaryDirectory { root in

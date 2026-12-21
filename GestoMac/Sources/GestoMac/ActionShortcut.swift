@@ -91,6 +91,9 @@ struct ActionShortcut: Equatable {
         case .searchMenu:
             // Opens Gesto's search menu; no keyboard shortcut.
             nil
+        case .appFunctionMenu:
+            // Opens Gesto's function menu; no keyboard shortcut.
+            nil
         case .quitApp:
             ActionShortcut(characters: Array("q".utf16), fallbackKeyCode: CGKeyCode(kVK_ANSI_Q), modifiers: [.maskCommand])
         case .newWindow:

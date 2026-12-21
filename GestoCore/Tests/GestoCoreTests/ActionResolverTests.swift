@@ -16,6 +16,17 @@ struct ActionResolverTests {
         #expect(!resolution.opensMenu)
     }
 
+    @Test func opensFunctionMenuOnlyWhenEnabled() {
+        let map = ActionMap([Gesture(.down, .right, .down): .appFunctionMenu])
+        let enabled = ActionResolver(map: map).resolve(Gesture(.down, .right, .down))
+        #expect(enabled == .enabled(.builtIn(.appFunctionMenu)))
+        #expect(enabled.opensFunctionMenu)
+        #expect(!enabled.opensSearchMenu)
+        let disabled = ActionResolver(map: map, disabledActions: [.appFunctionMenu]).resolve(Gesture(.down, .right, .down))
+        #expect(disabled == .disabled(.appFunctionMenu))
+        #expect(!disabled.opensFunctionMenu)
+    }
+
     @Test func disabledActionResolvesToDisabled() {
         let resolver = ActionResolver(map: .globalDefaults, disabledActions: [.searchMenu])
         let resolution = resolver.resolve(Gesture(.down, .right))

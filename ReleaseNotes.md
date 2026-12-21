@@ -1,5 +1,11 @@
 # Neuerungen in Gesto
 
+## 1.3.0
+
+### Neu
+- Die Geste ↓→↓ öffnet am Mauszeiger ein Menü mit Funktionen der vordersten App, zum Beispiel „Antworten“ in Mail oder „Neuer Ordner“ im Finder. Abschalten lässt es sich im Tab Gesten
+- Mail, Finder, VS Code und Brave bringen Menüeinträge mit Symbolen mit. Für andere Apps mit Profil zeigt das Menü die Tastenkürzel des Profils
+
 ## 1.2.0
 
 ### Verbessert

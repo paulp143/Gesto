@@ -75,6 +75,25 @@ public struct SearchMenuItem: Equatable, Sendable {
     }
 }
 
+/// One function menu row on the wire (issue #318). Display only: the daemon keeps the shortcut.
+public struct FunctionMenuItem: Equatable, Sendable {
+    /// Most rows a menu holds, as in `FunctionMenuEntry.maximumCount` (checked in GestoLinuxKitTests).
+    public static let maximumCount = 20
+
+    /// GTK icon name; empty for no icon.
+    public let iconName: String
+    /// Never empty.
+    public let title: String
+    /// Shortcut text such as "Ctrl+R"; may be empty.
+    public let shortcutLabel: String
+
+    public init(iconName: String, title: String, shortcutLabel: String) {
+        self.iconName = iconName
+        self.title = title
+        self.shortcutLabel = shortcutLabel
+    }
+}
+
 /// Messages from the daemon to the agent (issue #172): what to draw and report.
 public enum DaemonToAgent: Equatable, Sendable {
     /// The stroke left the click radius: show the HUD at the pointer.
@@ -106,6 +125,10 @@ public enum DaemonToAgent: Equatable, Sendable {
     case searchMenuClose
     /// Open a new Files window now; the daemon waits for it to become active.
     case launchFiles
+    /// Show the function menu at the pointer (issue #318). `id` identifies this menu in the answer.
+    case functionMenuOpen(id: Int, items: [FunctionMenuItem])
+    /// Close the function menu without a choice.
+    case functionMenuClose
 }
 
 /// Messages from the agent to the daemon.
@@ -121,4 +144,6 @@ public enum AgentToDaemon: Equatable, Sendable {
     case searchFiles(query: String)
     /// The Files window could not be started.
     case filesLaunchFailed
+    /// The function menu row `index` of menu `id` was chosen (issue #318). The daemon checks both.
+    case functionMenuChoose(id: Int, index: Int)
 }

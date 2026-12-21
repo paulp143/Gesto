@@ -191,6 +191,7 @@ cd ../GestoMac && xcodebuild -project Gesto.xcodeproj -scheme Gesto -configurati
 | `formatVersion` | Zahl | ja | genau `1`, sonst wird die ganze Datei abgelehnt |
 | `bundleIdentifier` | String | ja | nicht leer (vorn und hinten bereinigt), Groß-/Kleinschreibung egal beim Abgleich |
 | `bindings` | Array | ja | Liste der Einträge, Reihenfolge ohne Bedeutung |
+| `menu` | Array | nein | Funktionsmenü für ↓→↓ (ab 1.3.0): Einträge mit `title`, `shortcut` und optional `icon` (SF-Symbol-Name), höchstens 20; `[]` schaltet das Menü ab. Regeln in [public-interface.md](public-interface.md), Abschnitt `menu` |
 | weitere Felder (z. B. `comment`) | beliebig | nein | werden ignoriert |
 
 Beim Abgleich zählt die Bundle-ID ohne Beachtung der Groß-/Kleinschreibung. Sind zwei Dateien mit derselben Bundle-ID vorhanden, gewinnt die erste in Dateinamen-Reihenfolge, die andere wird ignoriert und im Log gemeldet.
@@ -218,7 +219,7 @@ Regel für Modifier: Zeichentasten, `tab` und `space` brauchen `command` oder `c
 
 ### 4.3 Eingebaute Aktionen (`action`)
 
-`back`, `forward`, `undo`, `redo`, `closeTab`, `reopenTab`, `closeWindow`, `hideApp`, `openSettings`, `openAppMenu`, `searchMenu`, `quitApp`, `newWindow`, `save`, `saveAs`, `newFolder`, `rename`, `selectAll`, `copy`, `paste`, `cut`, `italic`, `toggleSidebar`, `openHelp`, `spotlight`, `find`, `switchApp`, `screenshot`, `openGestoSettings`.
+`back`, `forward`, `undo`, `redo`, `closeTab`, `reopenTab`, `closeWindow`, `hideApp`, `openSettings`, `openAppMenu`, `searchMenu`, `appFunctionMenu`, `quitApp`, `newWindow`, `save`, `saveAs`, `newFolder`, `rename`, `selectAll`, `copy`, `paste`, `cut`, `italic`, `toggleSidebar`, `openHelp`, `spotlight`, `find`, `switchApp`, `screenshot`, `openGestoSettings`.
 
 Groß-/Kleinschreibung ist wichtig (`closeTab`, nicht `closetab`). Die Aktionen senden das übliche macOS-Kürzel (`undo` = ⌘Z usw.). `openAppMenu` und `openGestoSettings` öffnen Gesto selbst. `quitApp` verlangt eine Bestätigungsgeste, `rename` wirkt nur im Finder. Für KI-Apps brauchst du fast immer ein eigenes Kürzel mit `shortcut`.
 

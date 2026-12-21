@@ -118,6 +118,8 @@ Settings › Über Gesto sums this up in a short text and has three buttons: rep
 
 The only exception is the optional update check. It is off by default (General → Updates → “Nach Updates suchen”). When you turn it on, Gesto sends one HTTPS request to `api.github.com` at launch and when you click “Jetzt prüfen”. GitHub sees your IP address. Gesto sends no cookies and no account or device identifier, follows no redirects, and apart from the usual HTTP headers it sends only the app version in the User-Agent. Only when you click “Jetzt installieren” does Gesto download the update: it fetches the release's zip from `api.github.com` and follows exactly one HTTPS redirect to GitHub's download host (`release-assets.githubusercontent.com` or `objects.githubusercontent.com`), with the same headers. The file stays on your Mac and is deleted after the update, on failure or when you cancel. Nothing is downloaded automatically. With the setting off, Gesto makes no network access at all, and turning it off cancels a request or download that is still running.
 
+The function menu (↓→↓) counts only that the menu was opened on macOS, never the entry you chose.
+
 ## Updating
 
 With the update check on (Settings › General), Gesto shows a hint when a new version is published. Click “Jetzt installieren”: Gesto downloads the update, checks that it is signed with the same certificate as the running app, asks once, then quits and restarts as the new version. The Accessibility permission stays in place because every release is signed with the same certificate.
@@ -143,6 +145,7 @@ Available now:
 - Configurable global gestures: map any gesture to built-in actions, the app menu, system functions, or custom shortcuts. Multiple gestures can trigger the same action
 - Global core actions: back, forward, undo, redo, close tab, reopen tab, hide app (no default gesture), open settings, open app menu, search menu (each can be switched off individually); close window has no default gesture but can be bound
 - App menu: opens at the pointer (default: ↓, configurable); click an icon to start or activate that app. You choose the apps in the settings (see below)
+- Function menu: ↓→↓ opens a text menu at the pointer with the functions of the frontmost app (Mail, Finder, VS Code and Brave on macOS, with icons; other apps with a profile show their own shortcuts). You can switch it off under Gestures
 - Live feedback while drawing: a trail follows the pointer, and a small HUD (bottom center by default) shows the recognized directions as arrows plus the bound action, and below it up to three possible next gestures from the active profile (or global gestures)
 - System functions: volume, mute, brightness and Mission Control can be bound to any gesture in the unified global gestures list
 - Blocked apps and websites: gestures stay off in chosen apps and on chosen websites (see below)
@@ -189,7 +192,7 @@ The tutorial appears only once per installation, also across updates. Finishing,
 
 ## Gesture recognition
 
-`GestoCore` turns a stroke of mouse points into a sequence of the directions ↑ ↓ ← → and resolves it to an abstract action (`back`, `forward`, `undo`, `redo`, `closeTab`, `reopenTab`, `hideApp`, `openSettings`, `openAppMenu`, `searchMenu`). Recognition happens when the stroke ends.
+`GestoCore` turns a stroke of mouse points into a sequence of the directions ↑ ↓ ← → and resolves it to an abstract action (`back`, `forward`, `undo`, `redo`, `closeTab`, `reopenTab`, `hideApp`, `openSettings`, `openAppMenu`, `searchMenu`, `appFunctionMenu`). Recognition happens when the stroke ends.
 
 Coordinates use the screen convention: origin top-left, `y` grows downward.
 
@@ -246,7 +249,16 @@ How to create a profile for an AI app (shortcut-based, no API key or login in Ge
 
 - **Matching:** by bundle identifier, case-insensitive.
 - **Overlay:** a profile entry replaces only its own gesture. All other global gestures keep working.
-- **Actions:** either a known action name (`back`, `forward`, `undo`, `redo`, `closeTab`, `reopenTab`, `closeWindow`, `hideApp`, `openSettings`, `openAppMenu`, `quitApp`, `newWindow`, `save`, `saveAs`, `newFolder`, `rename`, `selectAll`, `copy`, `paste`, `cut`, `italic`, `toggleSidebar`, `openHelp`, `spotlight`, `find`, `switchApp`, `screenshot`, `openGestoSettings`, `searchMenu`) or a custom shortcut with a title. Custom shortcuts need a key from `a–z`, `0–9` or one of `- = [ ] \ ; ' , . /` or a backtick (`` ` ``), plus `command` or `control` as a modifier. Special keys are `leftArrow`, `rightArrow`, `upArrow`, `downArrow`, `tab`, `space`, `escape`, `pageUp`, `pageDown`, `home` and `end`. Arrows, `escape`, `pageUp`, `pageDown`, `home` and `end` need no modifier; `tab` and `space` need `command` or `control`, like printable keys. Example: `{ "key": "leftArrow", "modifiers": ["command", "option"] }`.
+
+- **Function menu (`menu`, from 1.3.0):** an optional list of entries that ↓→↓ shows as a menu. Each entry has a `title`, a `shortcut` (same format as above) and an optional `icon`, the name of an SF Symbol such as `"envelope"`. Up to 20 entries; an invalid entry is skipped and reported, the file is still used. `"menu": []` switches the menu off for that app. Without a `menu` key, the menu lists the profile's own shortcuts, without icons. Older versions ignore `menu`. Example:
+
+  ```json
+  "menu": [
+    { "title": "New Message", "icon": "square.and.pencil", "shortcut": { "key": "n", "modifiers": ["command"] } },
+    { "title": "Archive", "icon": "archivebox", "shortcut": { "key": "a", "modifiers": ["control", "command"] } }
+  ]
+  ```
+- **Actions:** either a known action name (`back`, `forward`, `undo`, `redo`, `closeTab`, `reopenTab`, `closeWindow`, `hideApp`, `openSettings`, `openAppMenu`, `quitApp`, `newWindow`, `save`, `saveAs`, `newFolder`, `rename`, `selectAll`, `copy`, `paste`, `cut`, `italic`, `toggleSidebar`, `openHelp`, `spotlight`, `find`, `switchApp`, `screenshot`, `openGestoSettings`, `searchMenu`, `appFunctionMenu`) or a custom shortcut with a title. Custom shortcuts need a key from `a–z`, `0–9` or one of `- = [ ] \ ; ' , . /` or a backtick (`` ` ``), plus `command` or `control` as a modifier. Special keys are `leftArrow`, `rightArrow`, `upArrow`, `downArrow`, `tab`, `space`, `escape`, `pageUp`, `pageDown`, `home` and `end`. Arrows, `escape`, `pageUp`, `pageDown`, `home` and `end` need no modifier; `tab` and `space` need `command` or `control`, like printable keys. Example: `{ "key": "leftArrow", "modifiers": ["command", "option"] }`.
 - **Errors:** a broken entry is skipped, a broken file is ignored. Both are logged under the category `profile` in Console.app (subsystem `com.gesto.app`). The app keeps running.
 - **Duplicates:** if two files name the same bundle identifier, the first file in name order wins.
 - **Templates:** an entry with `"enabled": false` is loaded as an inactive template. It does not apply at runtime until you activate it in the **Apps** tab.
@@ -268,6 +280,8 @@ Gestures are lists of `up`, `down`, `left`, `right` without two equal neighbors,
 ### VS Code
 
 `Profiles/com.microsoft.VSCode.json` adds six gestures in VS Code. ← (Go Back) and → (Go Forward) replace the global ← (Back) and → (Forward). The other global gestures keep working.
+
+- **Function menu (↓→↓):** New Text File, Command Palette, Quick Open, Find in Files, Toggle Panel, Toggle Sidebar, Go to Line, Close Editor.
 
 | Gesture | HUD title | Shortcut | VS Code command |
 |---|---|---|---|
@@ -301,6 +315,8 @@ Gestures are lists of `up`, `down`, `left`, `right` without two equal neighbors,
 
 `Profiles/com.apple.finder.json` adds three gestures in Finder. It replaces no global gesture, so ← (Back), → (Forward) and all other global gestures keep working.
 
+- **Function menu (↓→↓):** New Finder Window, New Folder, Get Info, Duplicate, Quick Look, Go to Folder, Connect to Server, Show Hidden Files, Move to Trash.
+
 | Gesture | HUD title | Shortcut | Finder menu item |
 |---|---|---|---|
 | ↓↑ | Get Info | ⌘I | File > Get Info |
@@ -320,6 +336,8 @@ No setup is needed: all three are Finder's default shortcuts. The gestures act o
 
 `Profiles/com.brave.Browser.json` adds five active Chromium gestures in Brave (following Gestura) and three inactive templates. ← (Back), → (Forward) and ←→ (Close Tab) stay global, and scrolling and site menus are not included.
 
+- **Function menu (↓→↓):** New Tab, New Window, New Private Window, Reopen Closed Tab, Reload, Bookmark This Tab, Bookmark Manager, History, Downloads, Developer Tools.
+
 | Gesture | HUD title | Shortcut | Brave menu item |
 |---|---|---|---|
 | ↑← | Previous Tab | ⌥⌘← | Window > Select Previous Tab |
@@ -336,6 +354,8 @@ No setup is needed: all three are Finder's default shortcuts. The gestures act o
 ### Mail
 
 `Profiles/com.apple.mail.json` adds eight active gestures in Apple Mail (macOS only). ← (Back), → (Forward) and ←→ (Close Tab) stay global. In Mail, ←↑ replaces the global Rename and ↓← replaces the global New Folder.
+
+- **Function menu (↓→↓):** New Message, Get New Mail, Reply, Reply All, Forward, Archive, Mark as Read or Unread, Flag, Move to Junk, Move to Trash.
 
 | Gesture | HUD title | Shortcut | Mail menu item |
 |---|---|---|---|

@@ -75,7 +75,7 @@ struct ActionMapTests {
             "newWindow", "save", "saveAs", "newFolder", "rename",
             "selectAll", "copy", "paste", "cut", "italic",
             "toggleSidebar", "openHelp", "spotlight", "find", "switchApp",
-            "screenshot", "openGestoSettings", "searchMenu",
+            "screenshot", "openGestoSettings", "searchMenu", "appFunctionMenu",
         ])
     }
 

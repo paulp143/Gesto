@@ -15,7 +15,8 @@ public enum WrappedTips {
     public static let maximumCount = 3
 
     /// Never suggested: quitting and closing a window are too easy to trigger by accident.
-    public static let excluded: Set<GestureAction> = [.quitApp, .closeWindow]
+    /// The function menu is only useful in apps with a menu, so Wrapped never suggests it (decision 11).
+    public static let excluded: Set<GestureAction> = [.quitApp, .closeWindow, .appFunctionMenu]
 
     /// Usefulness order. Together with `excluded` this covers every `GestureAction` exactly once.
     public static let ranking: [GestureAction] = [

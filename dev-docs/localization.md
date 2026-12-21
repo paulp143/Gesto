@@ -60,6 +60,7 @@ Schreibregeln:
 | Hilfeleiste | help bar |
 | App-Menü | app menu |
 | Such-Menü | search menu |
+| App-Funktionsmenü | app function menu |
 | Neuerungen | What's New |
 | Bedienungshilfen | Accessibility |
 | Tutorial | tutorial |

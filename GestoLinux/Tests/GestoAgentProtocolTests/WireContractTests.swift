@@ -34,6 +34,9 @@ struct WireContractTests {
          "search-menu-open\tweb\tGoogle\thttps://www.google.com/search?q=%s\tfiles\tFiles\t"),
         (.searchMenuClose, "search-menu-close"),
         (.launchFiles, "launch-files"),
+        // Issue #318: the function menu (1.3.0).
+        (.functionMenuOpen(id: 7, items: [FunctionMenuItem(iconName: "mail-reply-sender-symbolic", title: "Reply", shortcutLabel: "Ctrl+R"), FunctionMenuItem(iconName: "", title: "Archive", shortcutLabel: "")]), "function-menu-open\t7\tmail-reply-sender-symbolic\tReply\tCtrl+R\t\tArchive\t"),
+        (.functionMenuClose, "function-menu-close"),
     ]
 
     static let agentToDaemon: [(AgentToDaemon, String)] = [
@@ -45,6 +48,7 @@ struct WireContractTests {
         (.quit, "quit"),
         (.searchFiles(query: "a\tb"), "search-files\ta\\tb"),
         (.filesLaunchFailed, "files-launch-failed"),
+        (.functionMenuChoose(id: 7, index: 2), "function-menu-choose\t7\t2"),
     ]
 
     static let updateCommands: [(UpdateCommand, String)] = [
@@ -117,6 +121,8 @@ struct WireContractTests {
         case .searchMenuOpen: "searchMenuOpen"
         case .searchMenuClose: "searchMenuClose"
         case .launchFiles: "launchFiles"
+        case .functionMenuOpen: "functionMenuOpen"
+        case .functionMenuClose: "functionMenuClose"
         }
     }
 
@@ -128,6 +134,7 @@ struct WireContractTests {
         case .quit: "quit"
         case .searchFiles: "searchFiles"
         case .filesLaunchFailed: "filesLaunchFailed"
+        case .functionMenuChoose: "functionMenuChoose"
         }
     }
 
@@ -188,9 +195,10 @@ struct WireContractTests {
         #expect(Set(Self.daemonToAgent.map { Self.kind($0.0) }) == [
             "hudShow", "hudUpdate", "hudHide", "hudText", "helpBar", "helpBarHide", "tray", "problem", "strokeBegin",
             "trailPoint", "overlayStyle", "updateSetting", "searchMenuOpen", "searchMenuClose", "launchFiles",
+            "functionMenuOpen", "functionMenuClose",
         ])
         #expect(Set(Self.agentToDaemon.map { Self.kind($0.0) }) == [
-            "ready", "openSettings", "togglePause", "quit", "searchFiles", "filesLaunchFailed",
+            "ready", "openSettings", "togglePause", "quit", "searchFiles", "filesLaunchFailed", "functionMenuChoose",
         ])
         #expect(Set(Self.updateCommands.map { Self.kind($0.0) }) == [
             "setEnabled", "checkAtLaunch", "checkNow", "install", "confirm", "cancel",

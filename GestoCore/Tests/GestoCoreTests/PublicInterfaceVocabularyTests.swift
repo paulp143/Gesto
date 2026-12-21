@@ -12,10 +12,10 @@ struct PublicInterfaceVocabularyTests {
             "back", "forward", "undo", "redo", "closeTab", "reopenTab", "closeWindow", "hideApp",
             "openSettings", "openAppMenu", "quitApp", "newWindow", "save", "saveAs", "newFolder",
             "rename", "selectAll", "copy", "paste", "cut", "italic", "toggleSidebar", "openHelp",
-            "spotlight", "find", "switchApp", "screenshot", "openGestoSettings", "searchMenu",
+            "spotlight", "find", "switchApp", "screenshot", "openGestoSettings", "searchMenu", "appFunctionMenu",
         ]
         #expect(Set(GestureAction.allCases.map(\.rawValue)) == names)
-        #expect(GestureAction.allCases.count == 29)
+        #expect(GestureAction.allCases.count == 30)
     }
 
     @Test func systemFunctionNames() {

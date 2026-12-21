@@ -40,6 +40,8 @@ final class AgentApp {
     private var updateHub: AgentUpdateHub?
     /// The search menu (issue #230); unavailable until `start` knows whether X11 is in use.
     private var searchMenu = AgentSearchMenu(isAvailable: false, send: { _ in }, hint: { _ in })
+    /// The function menu (issue #318); unavailable until `start` knows whether X11 is in use.
+    private var functionMenu = AgentFunctionMenu(isAvailable: false, send: { _ in })
 
     func start() {
         guard gesto_init() == 1 else {
@@ -54,6 +56,7 @@ final class AgentApp {
         if canDrawOverlay, !canShowSearchMenu {
             Self.say("gesto-agent: search menu unavailable: no X11 anchor window")
         }
+        functionMenu = AgentFunctionMenu(isAvailable: canShowSearchMenu, send: { [unowned self] in send($0) })
         searchMenu = AgentSearchMenu(
             isAvailable: canShowSearchMenu,
             send: { [unowned self] in send($0) },
@@ -183,6 +186,10 @@ final class AgentApp {
             searchMenu.close()
         case .launchFiles:
             searchMenu.launchFiles()
+        case .functionMenuOpen(let id, let items):
+            functionMenu.open(id: id, items: items)
+        case .functionMenuClose:
+            functionMenu.close()
         }
     }
 

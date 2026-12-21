@@ -13,18 +13,23 @@ public struct ActionProfile: Sendable, Equatable {
     /// Inactive template bindings of a bundled profile (issue #79): decoded from entries with
     /// `"enabled": false`. Never overlaid at runtime; `BundledProfileBase` exposes them.
     public let templates: ActionBindings
+    /// Function menu of the profile (issue #318). `nil`: no valid `menu` section; the menu then falls back to
+    /// the custom shortcuts in `bindings` (issue #324). `[]`: the profile switches the menu off.
+    public let menu: [FunctionMenuEntry]?
 
     public init(
         bundleIdentifier: String,
         source: String,
         bindings: ActionBindings,
         unbound: Set<Gesture> = [],
-        templates: ActionBindings = ActionBindings()
+        templates: ActionBindings = ActionBindings(),
+        menu: [FunctionMenuEntry]? = nil
     ) {
         self.bundleIdentifier = bundleIdentifier
         self.source = source
         self.bindings = bindings
         self.unbound = unbound
         self.templates = templates
+        self.menu = menu
     }
 }
