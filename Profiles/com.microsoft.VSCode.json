@@ -1,7 +1,7 @@
 {
   "formatVersion": 1,
   "bundleIdentifier": "com.microsoft.VSCode",
-  "comment": "Reload Window, Run in Terminal, Duplicate Workspace and New File need the keybindings.json entries from README.md (App profiles > VS Code).",
+  "comment": "Reload Window, Run in Terminal, Duplicate Workspace and New File need the keybindings.json entries from README.md (App profiles > VS Code). Function menu (↓→↓) entries: see README.md (App profiles).",
   "bindings": [
     {
       "gesture": ["left"],
@@ -33,5 +33,15 @@
       "title": "New File",
       "shortcut": { "key": "n", "modifiers": ["control", "option", "command"] }
     }
+  ],
+  "menu": [
+    { "title": "Command Palette", "icon": "command", "shortcut": { "key": "p", "modifiers": ["shift", "command"] } },
+    { "title": "Quick Open", "icon": "magnifyingglass", "shortcut": { "key": "p", "modifiers": ["command"] } },
+    { "title": "New Text File", "icon": "doc.badge.plus", "shortcut": { "key": "n", "modifiers": ["command"] } },
+    { "title": "Find in Files", "icon": "doc.text.magnifyingglass", "shortcut": { "key": "f", "modifiers": ["shift", "command"] } },
+    { "title": "Toggle Panel", "icon": "rectangle.bottomthird.inset.filled", "shortcut": { "key": "j", "modifiers": ["command"] } },
+    { "title": "Toggle Sidebar", "icon": "sidebar.left", "shortcut": { "key": "b", "modifiers": ["command"] } },
+    { "title": "Go to Line", "icon": "arrow.right.to.line", "shortcut": { "key": "g", "modifiers": ["control"] } },
+    { "title": "Close Editor", "icon": "xmark", "shortcut": { "key": "w", "modifiers": ["command"] } }
   ]
 }

@@ -43,6 +43,15 @@ secondaryButtonDrag
 down up	shortcut	Get Info	command+i
 left down	shortcut	Copy	command+c
 right down	shortcut	Move Item Here	command+option+v
+menu	New Finder Window	macwindow.badge.plus	command+n
+menu	New Folder	folder.badge.plus	command+shift+n
+menu	Get Info	info.circle	command+i
+menu	Duplicate	plus.square.on.square	command+d
+menu	Quick Look	eye	command+y
+menu	Go to Folder	folder	command+shift+g
+menu	Connect to Server	server.rack	command+k
+menu	Show Hidden Files	eye.slash	command+shift+.
+menu	Move to Trash	trash	command+backspace
 [profile macos com.apple.mail.json]
 down left	shortcut	Forward	command+shift+f
 left up	shortcut	Get New Mail	command+shift+n
@@ -52,6 +61,16 @@ right down	shortcut	Reply All	command+shift+r
 up left down	shortcut	Archive	command+control+a
 down left down	shortcut	Mark as Read or Unread	command+shift+u
 down right up	shortcut	Move to Trash	command+backspace
+menu	New Message	square.and.pencil	command+n
+menu	Get New Mail	envelope	command+shift+n
+menu	Reply	arrowshape.turn.up.left	command+r
+menu	Reply All	arrowshape.turn.up.left.2	command+shift+r
+menu	Forward	arrowshape.turn.up.right	command+shift+f
+menu	Archive	archivebox	command+control+a
+menu	Mark as Read or Unread	envelope.badge	command+shift+u
+menu	Flag	flag	command+shift+l
+menu	Move to Junk	xmark.bin	command+shift+j
+menu	Move to Trash	trash	command+backspace
 [profile macos com.brave.Browser.json]
 up left	shortcut	Previous Tab	command+option+leftArrow
 up right	shortcut	Next Tab	command+option+rightArrow
@@ -61,6 +80,16 @@ right left	shortcut	Reopen Closed Tab	command+shift+t
 down left	template	shortcut	Stop Loading	escape
 left down	template	shortcut	Close All Tabs	command+option+w
 right down left up	template	shortcut	Brave Settings	command+,
+menu	New Tab	plus.square.on.square	command+t
+menu	New Window	macwindow.badge.plus	command+n
+menu	New Private Window	eye.slash	command+shift+n
+menu	Reopen Closed Tab	arrow.uturn.backward	command+shift+t
+menu	Reload	arrow.clockwise	command+r
+menu	Bookmark This Tab	star	command+d
+menu	Bookmark Manager	book	command+option+b
+menu	History	clock	command+y
+menu	Downloads	arrow.down.circle	command+option+l
+menu	Developer Tools	hammer	command+option+i
 [profile macos com.microsoft.VSCode.json]
 left	shortcut	Go Back	control+-
 right	shortcut	Go Forward	shift+control+-
@@ -68,6 +97,14 @@ down up	shortcut	Reload Window	command+option+control+r
 left down	shortcut	New File	command+option+control+n
 right up	shortcut	Duplicate Workspace	command+option+control+d
 right down	shortcut	Run in Terminal	command+option+control+t
+menu	Command Palette	command	command+shift+p
+menu	Quick Open	magnifyingglass	command+p
+menu	New Text File	doc.badge.plus	command+n
+menu	Find in Files	doc.text.magnifyingglass	command+shift+f
+menu	Toggle Panel	rectangle.bottomthird.inset.filled	command+j
+menu	Toggle Sidebar	sidebar.left	command+b
+menu	Go to Line	arrow.right.to.line	control+g
+menu	Close Editor	xmark	command+w
 [profile linux brave-browser.json]
 up left	shortcut	Previous Tab	control+pageUp
 up right	shortcut	Next Tab	control+pageDown
