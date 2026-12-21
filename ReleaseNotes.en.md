@@ -1,5 +1,11 @@
 # What's New in Gesto
 
+## 1.3.0
+
+### New
+- The ↓→↓ gesture opens a menu at the pointer with functions of the frontmost app, for example "Reply" in Mail or "New Folder" in Finder. You can switch it off in the Gestures tab
+- Mail, Finder, VS Code and Brave come with menu entries and icons. For other apps with a profile, the menu shows the profile's shortcuts
+
 ## 1.2.0
 
 ### Improved

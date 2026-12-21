@@ -19,6 +19,7 @@ Ein Profil ist eine JSON-Datei pro App. Gesto liest `formatVersion` 1.
 | `formatVersion` | Zahl | Muss `1` sein, sonst wird die ganze Datei abgelehnt. |
 | `bundleIdentifier` | Text | Wird ohne Leerzeichen am Rand übernommen, darf nicht leer sein. |
 | `bindings` | Liste | Die Einträge, siehe unten. |
+| `menu` | Liste (optional) | Funktionsmenü der App (↓→↓), ab 1.3.0, siehe unten. Ältere Versionen ignorieren den Schlüssel. |
 
 Unbekannte oberste Schlüssel werden ignoriert. Die mitgelieferten Profile nutzen `comment` für Hinweise.
 
@@ -29,6 +30,17 @@ Unbekannte oberste Schlüssel werden ignoriert. Die mitgelieferten Profile nutze
 - `enabled` (optional, `true` oder `false`): `false` macht den Eintrag zur inaktiven Vorlage.
 - `title` zusammen mit `action` ist ein Fehler. Unbekannte Schlüssel im Eintrag werden ignoriert.
 
+**Abschnitt `menu` (ab 1.3.0, Funktionsmenü der App, Geste ↓→↓)**
+
+- Jeder Eintrag: `title` (Pflicht, nach dem Trimmen nicht leer) und `shortcut` (`{ "key": …, "modifiers": [...] }`, gleiche Regeln wie bei `bindings`).
+- `icon` (optional): Name eines SF Symbols, zum Beispiel `"envelope"`. Ein unbekannter Name zeigt kein Symbol. Unter Linux wird der Name über eine feste Tabelle auf ein GTK-Symbol abgebildet; ein nicht zugeordneter Name zeigt kein Symbol.
+- Höchstens 20 Einträge. Weitere werden ignoriert, mit einer Meldung.
+- Ein Menü-Fehler verwirft nur seinen Eintrag oder den Abschnitt. Die Datei wird nie abgelehnt.
+- `menu: []` schaltet das Funktionsmenü für diese App bewusst ab. Es gibt dann keinen Ersatz aus den Bindings.
+- Fehlt `menu`, ist `null` oder keine Liste, zeigt das Menü die eigenen Tastenkürzel-Bindings der App (ohne Symbole), in Hinweis-Reihenfolge, ohne Built-in-Aktionen und Systemfunktionen.
+- Nur Tastenkürzel werden gesendet. Menüeinträge, die Bedienungshilfen anderer Apps drücken, gibt es nicht.
+- Ältere Versionen (vor 1.3.0) ignorieren `menu` vollständig.
+
 **Fehlerverhalten:** Ein fehlerhafter Eintrag wird einzeln übersprungen, eine fehlerhafte Datei ganz. Bei doppelter Geste innerhalb einer Datei gewinnt der erste Eintrag. Bei zwei Dateien mit derselben Bundle-ID gewinnt die Datei, die zuerst sortiert wird.
 
 **Tasten**
@@ -38,12 +50,12 @@ Unbekannte oberste Schlüssel werden ignoriert. Die mitgelieferten Profile nutze
 - Sondertasten: `leftArrow`, `rightArrow`, `upArrow`, `downArrow`, `tab`, `space`, `escape`, `pageUp`, `pageDown`, `home`, `end`, `backspace`.
 - `command` oder `control` ist Pflicht für druckbare Tasten, `tab`, `space` und `backspace`. Pfeile, `escape`, `pageUp`, `pageDown`, `home` und `end` gehen auch ohne Modifier.
 
-**Aktionsnamen** (29, Rohwerte in `GestureAction.swift`):
+**Aktionsnamen** (30, Rohwerte in `GestureAction.swift`):
 
 | Gruppe | Namen |
 | --- | --- |
 | Navigation | `back`, `forward`, `undo`, `redo`, `closeTab`, `reopenTab`, `closeWindow`, `hideApp`, `quitApp` |
-| Fenster und Apps | `openSettings`, `openAppMenu`, `newWindow`, `openGestoSettings`, `switchApp`, `spotlight`, `searchMenu` |
+| Fenster und Apps | `openSettings`, `openAppMenu`, `newWindow`, `openGestoSettings`, `switchApp`, `spotlight`, `searchMenu`, `appFunctionMenu` |
 | Bearbeiten | `save`, `saveAs`, `newFolder`, `rename`, `selectAll`, `copy`, `paste`, `cut`, `italic`, `find` |
 | Ansicht und Hilfe | `toggleSidebar`, `openHelp`, `screenshot` |
 
@@ -142,6 +154,7 @@ Die Belegung ab 1.0 steht lesbar in `gesto_features.md` (Abschnitt „Endgültig
 
 - `ActionMap.globalDefaults` und die Profile in `Profiles/` und `GestoLinux/Resources/profiles/`: `GestoCore/Tests/GestoCoreTests/CompatibilityFixtures/default-bindings.snapshot` (zusammen mit `QuitConfirmation.defaultGesture` und dem Standard-Auslöser `secondaryButtonDrag`).
 - `LinuxActionMap.defaults` (wirksame globale Belegung unter Linux): `GestoLinux/Tests/GestoLinuxKitTests/Fixtures/linux-global-defaults.snapshot`.
+- Die Menüeinträge der mitgelieferten Profile stehen als Zeilen `menu\t…` in denselben Snapshots. Sie sind Inhalt: Eine Änderung eines Eintrags ist PATCH (Tasten korrigieren) oder MINOR (neuer Eintrag), eine Änderung des Titels eines Eintrags wie bei Profil-Titeln MAJOR.
 
 | Änderung | SemVer |
 |---|---|
@@ -170,9 +183,12 @@ Gelockt durch `GestoLinux/Tests/GestoAgentProtocolTests/WireContractTests.swift`
 | | `overlay-style` | 8 Felder: HUD-Anker (3), Hilfeleisten-Anker (3), Linienbreite, Farbe (`RRGGBB` oder `accent`) |
 | | `update-setting` | `1` oder `0` |
 | | `search-menu-open` | Dreiergruppen `web` oder `files`, Titel, Vorlage (leer bei `files`) |
+| | `function-menu-open` (ab 1.3.0) | Menü-Nummer, dann Vierergruppen: GTK-Symbolname (leer für keins), Titel, Kürzel-Text |
+| | `function-menu-close` (ab 1.3.0) | keine |
 | Agent → Daemon | `open-settings`, `toggle-pause`, `quit`, `files-launch-failed` | keine |
 | | `ready` | `hud`, `trail` (je `1`/`0`) |
 | | `search-files` | Suchtext |
+| | `function-menu-choose` (ab 1.3.0) | Menü-Nummer, Index des gewählten Eintrags |
 
 **Update-Socket.** `$XDG_RUNTIME_DIR/gesto-update.sock` (kein Rückfall auf einen anderen Ordner). Agent → Hilfsprogramm: `update-cmd` mit `set-enabled <1|0>`, `check-at-launch`, `check-now`, `install`, `confirm`, `cancel`. Hilfsprogramm → Agent: `update-restart` und `update-status` mit immer 8 Feldern (Prüfung: Art und zwei Argumente, Installation: Art und zwei Argumente, Blocker, Debian-Flag).
 

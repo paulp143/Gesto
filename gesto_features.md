@@ -222,6 +222,7 @@ Die ältere Liste unter „Globale Gesten“ ist der Planungsstand. Verbindlich 
 | ↓↑ | Screenshot | ✓ | – |
 | ↓← | Neuer Ordner | ✓ | ✓ |
 | ↓→ | Such-Menü öffnen | ✓ | ✓ |
+| ↓→↓ | App-Funktionsmenü öffnen | ✓ | ✓ |
 | ←↑ | Umbenennen | ✓ | – |
 | ←→ | Tab schließen | ✓ | ✓ |
 | →← | Tab wieder öffnen | ✓ | ✓ |
@@ -413,3 +414,16 @@ Die Spur zeigt während des Zeichnens an ihrer Spitze die Richtung (Pfeil) und k
 - **Einführungs-Tutorial (entschieden, Issues #96–#103):** Startet beim ersten Start mit Accessibility-Berechtigung oder sofort, wenn sie in der laufenden Sitzung erteilt wird, und danach nie wieder, auch nicht nach Updates (lokales Flag `tutorialFinished` in UserDefaults). Abschließen, „Überspringen“ und Schließen des Fensters beenden es. Schritte: Grundgesten (beliebige Geste, → ← ↑ ↓, Zurück und Rückgängig mit den aktuellen Gesten des Nutzers; abgeschaltete oder entfernte Aktionen entfallen), App-Menü (3×3-Raster wie das echte Menü; Feld anklicken wählt eine App, × leert es; gespeichert wie im Tab „App-Menü“; „Weiter“ auch ohne App) und Einstellungen (je eine Zeile zu den Tabs Gesten, App-Menü und Allgemein; „Einstellungen öffnen“ öffnet nur das Fenster im Tab „Gesten“). Solange das Tutorial-Fenster aktiv ist, zählt jede Geste, auch außerhalb des Fensters, und löst keine Aktion aus. Fehlversuche zeigen einen Hinweis und brechen den Schritt nicht ab. Im Tab „Allgemein“ startet „Tutorial erneut starten“ es jederzeit bei Schritt 1; das Einmal-Flag bleibt unverändert.
 - **Gesperrte Apps und Websites (entschieden und umgesetzt, Issues #106–#115):** In gesperrten Apps und auf gesperrten Websites erkennt Gesto keine Gesten; der gewählte Auslöser geht direkt an die App oder Seite. Apps und Websites stehen im Tab „Gesperrt“ in zwei Listen im Stil der Systemeinstellungen: Jeder Eintrag hat einen Schalter (aus = pausiert, der Eintrag bleibt in der Liste), unter der Liste stehen + und −, und − entfernt die markierte Zeile. Das + bei Apps öffnet den Auswahldialog; Gesto selbst lässt sich nicht sperren. Das + bei Websites öffnet ein Menü mit „Website eingeben …“ (Fenster mit Textfeld) und „Aktuelle Seite“. Die Eingabe erkennt Domain und Link am Pfad: Eine Domain (`example.com`, auch eine Adresse ohne Pfad) sperrt die Website mit allen Subdomains. Ein Link mit Pfad (`youtube.com/watch`) sperrt genau diesen Host (ohne Subdomains) und die Seiten unter diesem Pfad auf Segmentgrenzen (`/watch/x`, nicht `/watchlist`); Schema, Port, `www.`, Query und Fragment zählen nicht, Groß- und Kleinschreibung im Pfad schon. Erkannt werden Safari, Chrome und Brave über die Bedienungshilfen. Der Pfad wird nur gelesen, solange ein aktiver Link existiert; gespeichert wird nur, was der Nutzer einträgt (bei „Aktuelle Seite“ nur die Domain), nie eine besuchte Seite. Ist die Seite nicht lesbar, bleiben Gesten erlaubt (fail-open). „Aktuelle Seite“ liest die zuletzt aktive Nicht-Gesto-App; zusätzlich gibt es den Statusmenü-Eintrag „Gesten auf dieser Seite deaktivieren“ mit HUD-Rückmeldung. In gesperrten Apps erscheint die Hilfeleiste nicht. Änderungen wirken beim nächsten Rechts-Druck, ohne Neustart. Ergebnis des Manuelltests (#114): Die Latenz liegt in Safari und Brave unter den Grenzen (Median höchstens 10 ms, Maximum höchstens 60 ms); Safari lieferte aber nur in 14 von 17 Lesevorgängen eine Adresse, Chrome wurde nicht gemessen.
 - **Liquid Glass (entschieden, Issues #38, #39):** Kommt für Hilfeleiste und App-Menü, standardmäßig an, abschaltbar im Tab „Allgemein“; vor macOS 26 ausgegraut mit Hinweis.
+
+## Phase 19: App-Funktionsmenü (#318, Release 1.3.0)
+
+- **Geste:** ↓→↓ öffnet ein Textmenü am Mauszeiger mit den Funktionen der vordersten App. Standard auf macOS und Linux, abschaltbar im Tab „Gesten“ wie jede Aktion. Nutzer- und Profilbelegungen auf ↓→↓ haben Vorrang.
+- **Profilformat:** optionaler Abschnitt `menu` (Titel, optionales SF-Symbol als `icon`, Tastenkürzel), höchstens 20 Einträge. `formatVersion` bleibt 1; ältere Versionen ignorieren `menu`.
+- **Fallback (#324):** Fehlt `menu`, zeigt das Menü die eigenen Tastenkürzel-Bindings des Profils, ohne Symbole. `"menu": []` schaltet das Menü bewusst ab, ohne Ersatz.
+- **Icons:** macOS zeigt SF Symbols. Linux bildet die Namen auf GTK-Symbolic-Icons ab; nicht zugeordnete Namen zeigen kein Symbol.
+- **Nur Tastenkürzel:** Das Menü sendet Kürzel an die vorderste App. Es drückt keine Menüleisteneinträge über die Bedienungshilfen.
+- **Mitgeliefert:** Mail, Finder, VS Code und Brave (macOS), VS Code, Brave, Chromium und Nautilus (Linux). Firefox hat kein `menu` und nutzt den Fallback.
+- **Statistik:** macOS zählt nur das Öffnen des Menüs, nie den gewählten Eintrag. Linux hat keine Statistik.
+- **Hilfeleiste:** ↓→↓ erscheint nur, wenn für die App ein Menü entsteht.
+- **Wrapped:** ↓→↓ wird nie als Tipp vorgeschlagen.
+
