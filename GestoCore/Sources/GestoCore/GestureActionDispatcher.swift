@@ -77,8 +77,8 @@ public final class GestureActionDispatcher {
         } else {
             pendingConfirmation = nil
         }
-        // The input source opens both menus itself; the performer has no access to them.
-        if let action = resolution.actionToPerform, action != .builtIn(.openAppMenu), action != .builtIn(.searchMenu) {
+        // The input source opens the app, search and function menus itself; the performer has no access to them.
+        if let action = resolution.actionToPerform, !Self.isHandledByInputSource(action) {
             // A confirmed quit is counted under the quit gesture that started it (issue #214).
             let counted = action == .builtIn(.quitApp) ? (startedQuit ?? gesture) : gesture
             onPerform?(counted, action)
@@ -91,5 +91,13 @@ public final class GestureActionDispatcher {
     /// paused input). Idempotent.
     public func cancelPendingConfirmation() {
         pendingConfirmation = nil
+    }
+}
+
+private extension GestureActionDispatcher {
+    /// `true` for a built-in action that the input source opens itself, so the performer never sees it.
+    static func isHandledByInputSource(_ action: BoundAction) -> Bool {
+        if case .builtIn(let builtIn) = action { return builtIn.isHandledByInputSource }
+        return false
     }
 }

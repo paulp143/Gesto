@@ -14,6 +14,7 @@ public enum ActionTitles {
         case .openSettings: text(de: "Einstellungen öffnen", en: "Open Settings", in: language)
         case .openAppMenu: text(de: "App-Menü öffnen", en: "Open App Menu", in: language)
         case .searchMenu: text(de: "Such-Menü öffnen", en: "Open Search Menu", in: language)
+        case .appFunctionMenu: text(de: "App-Funktionsmenü öffnen", en: "Open App Function Menu", in: language)
         case .quitApp: text(de: "App beenden", en: "Quit App", in: language)
         case .newWindow: text(de: "Neues Fenster", en: "New Window", in: language)
         case .save: text(de: "Speichern", en: "Save", in: language)

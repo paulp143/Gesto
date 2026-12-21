@@ -32,6 +32,8 @@ public enum LinuxActionShortcut {
         case .openSettings, .openAppMenu, .openGestoSettings: nil
         // Search menu: handled by Gesto itself (#230), no key.
         case .searchMenu: nil
+        // Function menu: handled by Gesto itself (#318), no key.
+        case .appFunctionMenu: nil
         // No equivalent key in `SpecialKey`, or the desktop environment defines it.
         case .rename, .toggleSidebar, .openHelp, .spotlight, .switchApp, .screenshot: nil
         }
@@ -74,6 +76,7 @@ public enum LinuxActionMap {
         switch action {
         case .builtIn(.openGestoSettings): true
         case .builtIn(.searchMenu): true
+        case .builtIn(.appFunctionMenu): true
         case .builtIn(let builtIn): LinuxActionShortcut.keys(for: builtIn) != nil
         case .system(let function): LinuxSystemFunctionKey.code(for: function) != nil
         case .custom(let custom): LinuxKeyStroke(custom.keys) != nil

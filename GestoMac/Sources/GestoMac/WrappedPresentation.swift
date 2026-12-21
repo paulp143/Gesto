@@ -71,6 +71,7 @@ enum WrappedPresentation {
         case .screenshot: "Screenshot"
         case .openGestoSettings: "Gesto Settings"
         case .searchMenu: "Search Menu"
+        case .appFunctionMenu: "Function Menu"
         }
     }
 

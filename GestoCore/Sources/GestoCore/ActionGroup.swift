@@ -19,7 +19,7 @@ public enum ActionGroup: String, CaseIterable, Sendable {
             .closing
         case .undo, .redo:
             .timeTravel
-        case .openAppMenu, .switchApp, .spotlight, .searchMenu:
+        case .openAppMenu, .switchApp, .spotlight, .searchMenu, .appFunctionMenu:
             .launcher
         case .openSettings, .openGestoSettings, .save, .saveAs, .newFolder, .rename, .selectAll, .copy,
              .paste, .cut, .italic, .toggleSidebar, .openHelp, .find, .screenshot:
