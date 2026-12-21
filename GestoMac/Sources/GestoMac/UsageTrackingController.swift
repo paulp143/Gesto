@@ -84,6 +84,11 @@ final class UsageTrackingController {
         recorder.record(gesture: gesture, action: .builtIn(.searchMenu))
     }
 
+    /// The function menu opened with `gesture` (issue #318). The chosen entry is never counted.
+    func functionMenuOpened(by gesture: Gesture) {
+        recorder.record(gesture: gesture, action: .builtIn(.appFunctionMenu))
+    }
+
     /// An app was picked in the ring.
     func ringLaunched(_ app: LauncherApp) {
         recorder.recordRingLaunch(app)
