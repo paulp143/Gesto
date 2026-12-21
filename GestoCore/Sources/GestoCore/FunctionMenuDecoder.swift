@@ -48,7 +48,7 @@ enum FunctionMenuDecoder {
         case nil:
             return .failure(.missingField("title"))
         case .string(let raw)?:
-            title = sanitizedTitle(raw)
+            title = FunctionMenuEntry.sanitizedTitle(raw)
         default:
             return .failure(.wrongType(field: "title", expected: "a string"))
         }
@@ -73,18 +73,9 @@ enum FunctionMenuDecoder {
         }
     }
 
-    /// The title without control and format characters (NUL, tabs, bidi overrides, line separators), trimmed and cut to
-    /// `FunctionMenuEntry.maximumTitleLength`. The title is shown in menus and written into snapshot lines.
-    private static func sanitizedTitle(_ raw: String) -> String {
-        let removed: Set<Unicode.GeneralCategory> = [.control, .format, .lineSeparator, .paragraphSeparator]
-        let kept = raw.unicodeScalars.filter { !removed.contains($0.properties.generalCategory) }
-        let text = String(String.UnicodeScalarView(kept)).trimmingCharacters(in: .whitespacesAndNewlines)
-        return String(text.prefix(FunctionMenuEntry.maximumTitleLength))
-    }
-
     /// A symbol name: letters, digits, "." and "_" only, so an icon can never carry spaces or markup.
     private static func isSymbolName(_ name: String) -> Bool {
         !name.isEmpty && name.count <= FunctionMenuEntry.maximumIconLength
-            && name.allSatisfy { $0.isLetter || $0.isNumber || $0 == "." || $0 == "_" }
+            && name.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "." || $0 == "_") }
     }
 }

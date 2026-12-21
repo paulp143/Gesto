@@ -191,9 +191,21 @@ struct FunctionMenuDecodingTests {
     }
 
     @Test func controlAndFormatCharactersAreRemovedFromTitle() {
-        // NUL, a bidi override (U+202E) and a tab must not reach the menu or the snapshot lines.
+        // NUL and a bidi override (U+202E) are removed; a tab becomes a space, so words stay apart.
         let result = decode(profile(menu: "[{ \"title\": \"A\\u0000B\\u202EC\\tD\", \"shortcut\": { \"key\": \"a\", \"modifiers\": [\"command\"] } }]"))
-        #expect(result.profile?.menu?.first?.title == "ABCD")
+        #expect(result.profile?.menu?.first?.title == "ABC D")
+    }
+
+    @Test func zeroWidthJoinerInEmojiSequenceIsKept() {
+        // A family emoji is joined with U+200D; removing it would split the sequence.
+        let family = "👨\u{200D}👩\u{200D}👧"
+        let result = decode(profile(menu: "[{ \"title\": \"\(family)\", \"shortcut\": { \"key\": \"a\", \"modifiers\": [\"command\"] } }]"))
+        #expect(result.profile?.menu?.first?.title.unicodeScalars.contains("\u{200D}") == true)
+    }
+
+    @Test func iconWithNonASCIILettersIsDropped() {
+        let result = decode(profile(menu: "[{ \"title\": \"A\", \"icon\": \"é.star\", \"shortcut\": { \"key\": \"a\", \"modifiers\": [\"command\"] } }]"))
+        #expect(result.profile?.menu?.first?.icon == nil)
     }
 
     @Test func iconWithSpacesIsDropped() {

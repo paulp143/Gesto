@@ -19,7 +19,9 @@ public struct FunctionMenuContent: Sendable, Equatable {
         var fallback: [FunctionMenuEntry] = []
         for pair in profile.bindings.actions.sorted(by: { Gesture.precedesInHints($0.key, $1.key) }) {
             guard case .custom(let custom) = pair.value else { continue }
-            let entry = FunctionMenuEntry(title: custom.title, icon: nil, keys: custom.keys)
+            let title = FunctionMenuEntry.sanitizedTitle(custom.title)
+            guard !title.isEmpty else { continue }
+            let entry = FunctionMenuEntry(title: title, icon: nil, keys: custom.keys)
             guard seen.insert(entry).inserted else { continue }
             fallback.append(entry)
             if fallback.count == FunctionMenuEntry.maximumCount { break }

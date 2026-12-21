@@ -74,6 +74,14 @@ struct FunctionMenuContentTests {
         #expect(content.entries.map { $0.keys.key } == [ShortcutKey.character("s"), ShortcutKey.character("r")])
     }
 
+    @Test func fallbackTitlesAreSanitized() throws {
+        // The fallback takes titles from the bindings: the same cleaning applies as for menu entries (security review M1).
+        let content = try #require(FunctionMenuContent(profile: profile(bindings: [
+            Gesture(.left): custom("A\u{202E}B\tC", "r"),
+        ])))
+        #expect(content.entries.map(\.title) == ["AB C"])
+    }
+
     @Test func fallbackHasNoIcons() throws {
         let content = try #require(FunctionMenuContent(profile: profile(bindings: [Gesture(.left): custom("Reload", "r")])))
         #expect(content.entries.allSatisfy { $0.icon == nil })

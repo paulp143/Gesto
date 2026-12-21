@@ -33,11 +33,12 @@ final class FunctionMenuController {
     func requestOpen(for gesture: Gesture, at anchor: GesturePoint) {
         generation += 1
         let current = generation
+        // Profile and source app are both captured now, at the gesture, so they describe the same moment (review L-a).
         let captured = profile()
+        let source = frontmostApp()
         Task { @MainActor [weak self] in
             guard let self, current == self.generation,
                   let content = FunctionMenuContent(profile: captured) else { return }
-            let source = self.frontmostApp()
             self.open(content, anchor, gesture) { [weak self] entry in
                 self?.choose(entry, source: source)
             }
@@ -51,7 +52,7 @@ final class FunctionMenuController {
         let frontmostApp = self.frontmostApp
         let action = BoundAction.custom(entry.action)
         Task { @MainActor in
-            guard frontmostApp() == source else { return }
+            guard let source, frontmostApp() == source else { return }
             perform(action)
         }
     }

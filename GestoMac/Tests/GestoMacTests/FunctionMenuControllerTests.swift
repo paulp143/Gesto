@@ -104,7 +104,8 @@ struct FunctionMenuControllerTests {
         let controller = FunctionMenuController(
             profile: { Self.profile(menu: [Self.entry()]) },
             open: recorder.open,
-            perform: recorder.perform
+            perform: recorder.perform,
+            frontmostApp: { "com.apple.mail" }
         )
         controller.requestOpen(for: Self.gesture, at: Self.origin)
         await settle()
@@ -113,6 +114,22 @@ struct FunctionMenuControllerTests {
         #expect(recorder.performed.isEmpty)
         await settle()
         #expect(recorder.performed == [.custom(Self.entry().action)])
+    }
+
+    @Test func choiceDroppedWithoutSourceApp() async {
+        // Without a bundle identifier at open nothing can be checked, so nothing is sent (review finding, fail-open).
+        let recorder = FunctionMenuRecorder()
+        let controller = FunctionMenuController(
+            profile: { Self.profile(menu: [Self.entry()]) },
+            open: recorder.open,
+            perform: recorder.perform,
+            frontmostApp: { nil }
+        )
+        controller.requestOpen(for: Self.gesture, at: Self.origin)
+        await settle()
+        recorder.choose(Self.entry())
+        await settle()
+        #expect(recorder.performed.isEmpty)
     }
 
     @Test func choiceDroppedWhenFrontmostAppChanged() async {
