@@ -14,6 +14,7 @@ struct WrappedPresentationTests {
             #expect(!WrappedPresentation.title(for: action).isEmpty, "\(action)")
         }
         #expect(WrappedPresentation.title(for: GestureAction.searchMenu) == "Search Menu")
+        #expect(WrappedPresentation.title(for: GestureAction.appFunctionMenu) == "Function Menu")
         #expect(WrappedPresentation.title(for: GestureAction.closeTab) == "Close Tab")
         #expect(WrappedPresentation.title(for: GestureAction.reopenTab) == "Reopen Tab")
     }

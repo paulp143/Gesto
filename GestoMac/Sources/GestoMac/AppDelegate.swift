@@ -223,6 +223,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         sourceElement: { [weak self] in self?.focusInspector.focusedElement() }
     )
 
+    /// The performer of the gestures. The function menu sends its chosen shortcut through it (issue #318).
+    private var actionPerformer: (any GestureActionPerformer)?
+    /// Connects the function menu gesture (↓→↓) to the profile, the native menu and the performer (issue #318).
+    private lazy var functionMenuController = FunctionMenuController(
+        profile: { [weak self] in self?.profileSwitcher?.activeProfile },
+        open: { [weak self] content, anchor, gesture, choose in
+            self?.usageTracking?.functionMenuOpened(by: gesture)
+            FunctionMenuNativeMenu.present(content, at: anchor, choose: choose)
+        },
+        perform: { [weak self] action in self?.actionPerformer?.perform(action) }
+    )
+
     /// Window of the help bar (issue #28); its position comes from the settings (issue #177).
     private lazy var helpBarSurface = AppKitHelpBarSurface(
         material: { [weak self] in self?.overlayMaterial ?? .visualEffect }
@@ -301,6 +313,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         dismissMenu: { [weak self] in
             self?.eventTap?.dismissMenu()
             self?.searchMenuController.cancelPendingOpen()
+            self?.functionMenuController.cancelPendingOpen()
         },
         activateProfile: { [weak self] bundleIdentifier in self?.activateProfile(for: bundleIdentifier) },
         catalog: { [weak self] in self?.profileSwitcher?.catalog },
@@ -340,6 +353,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             activateApp: { [weak self] app in self?.actionAppLauncher.launch(app) },
             openGestoSettings: { [weak self] in self?.presentSettingsWindow(tab: nil) }
         )
+        actionPerformer = performer
         let dispatcher = GestureActionDispatcher(
             resolver: ActionResolver(bindings: settingsModel.settings.globalBindings(defaults: actionMap)),
             performer: performer
@@ -406,6 +420,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Local references for the escaping closures below (issue #229).
         let searchController = searchMenuController
         let searchLaunch = searchLauncher
+        let functionController = functionMenuController
         let source = MacGestureEventTap(
             trigger: settingsModel.settings.gestureTrigger,
             configuration: settingsModel.settings.recognizerConfiguration,
@@ -428,6 +443,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // The search menu uses the same resolver as every gesture, so its switch and profile overrides apply.
             opensSearchMenu: { gesture in dispatcher.preview(gesture).opensSearchMenu },
             onSearchMenuRequest: { gesture, point in searchController.requestOpen(for: gesture, at: point) },
+            // The function menu uses the same resolver, so its switch and profile overrides apply (issue #318).
+            opensFunctionMenu: { gesture in dispatcher.preview(gesture).opensFunctionMenu },
+            onFunctionMenuRequest: { gesture, point in functionController.requestOpen(for: gesture, at: point) },
             siteSource: gateSource,
             blockState: gestureBlockState(for: settingsModel.settings),
             // Any press of the gesture trigger (gesture, capture, app menu, context menu) closes the help bar (issue #260).
@@ -435,6 +453,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 // A new press starts a new gesture: the host of the previous page must not leak into it.
                 tracking?.triggerPressed()
                 searchController.cancelPendingOpen()
+                functionController.cancelPendingOpen()
                 searchLaunch.cancelPendingTyping()
                 self?.helpBar.hide()
             },
@@ -462,6 +481,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self?.actionDispatcher?.cancelPendingConfirmation()
             }
             self?.searchMenuController.cancelPendingOpen()
+            self?.functionMenuController.cancelPendingOpen()
             self?.searchLauncher.cancelPendingTyping()
             self?.tutorial.inputStatusDidChange()
             Self.logger.info("Gesture input status: \(String(describing: status), privacy: .public)")

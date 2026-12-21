@@ -30,6 +30,10 @@ final class MacGestureEventTap: GestureInputSource {
     /// The search menu gesture was recognized at the given point. The caller reads the selection and
     /// opens the native menu later, never inside this callback.
     private let onSearchMenuRequest: @MainActor (Gesture, GesturePoint) -> Void
+    /// `true` if `gesture` must open the function menu instead of being delivered to `onGesture` (issue #318).
+    private let opensFunctionMenu: @MainActor (Gesture) -> Bool
+    /// The function menu gesture was recognized at the given point. The menu opens later, never inside this callback.
+    private let onFunctionMenuRequest: @MainActor (Gesture, GesturePoint) -> Void
     /// Auxiliary tap for Escape, left and other buttons. It exists only while the menu is engaged,
     /// so an idle Gesto never sees keystrokes or left clicks.
     private let menuTapDriver: MenuTapDriver?
@@ -166,6 +170,8 @@ final class MacGestureEventTap: GestureInputSource {
         onMenuOpen: @escaping @MainActor (Gesture) -> Void = { _ in },
         opensSearchMenu: @escaping @MainActor (Gesture) -> Bool = { _ in false },
         onSearchMenuRequest: @escaping @MainActor (Gesture, GesturePoint) -> Void = { _, _ in },
+        opensFunctionMenu: @escaping @MainActor (Gesture) -> Bool = { _ in false },
+        onFunctionMenuRequest: @escaping @MainActor (Gesture, GesturePoint) -> Void = { _, _ in },
         siteSource: (any ActiveSiteSource)? = nil,
         blockState: GestureBlockState = .unblocked,
         onTriggerPress: @escaping @MainActor () -> Void = {},
@@ -181,6 +187,8 @@ final class MacGestureEventTap: GestureInputSource {
         self.onMenuOpen = onMenuOpen
         self.opensSearchMenu = opensSearchMenu
         self.onSearchMenuRequest = onSearchMenuRequest
+        self.opensFunctionMenu = opensFunctionMenu
+        self.onFunctionMenuRequest = onFunctionMenuRequest
         self.menuCenter = menuCenter
         self.menuTapDriver = menuTapDriver
         self.onMenuSelection = onMenuSelection
@@ -415,6 +423,10 @@ final class MacGestureEventTap: GestureInputSource {
             } else if opensSearchMenu(gesture) {
                 // The menu opens later, once the selection has been read. The stroke reports no gesture now.
                 onSearchMenuRequest(gesture, point)
+                onStrokeWithoutGesture()
+            } else if opensFunctionMenu(gesture) {
+                // The menu opens on a later main-actor turn. The stroke reports no gesture now.
+                onFunctionMenuRequest(gesture, point)
                 onStrokeWithoutGesture()
             } else {
                 onGesture(gesture)
