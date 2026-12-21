@@ -1,12 +1,24 @@
 {
   "formatVersion": 1,
   "bundleIdentifier": "chromium-browser",
-  "comment": "bundleIdentifier is the WM_CLASS class of the window (case does not matter); find it with gesto --print-active-app. Up-left and up-right switch tabs instead of undo and redo, as in the macOS Brave profile. Back, Forward, Close Tab and Reopen Closed Tab stay global. Entries with \"enabled\": false are templates. Ubuntu's deb package names the window chromium-browser.",
+  "comment": "bundleIdentifier is the WM_CLASS class of the window (case does not matter); find it with gesto --print-active-app. Up-left and up-right switch tabs instead of undo and redo, as in the macOS Brave profile. Back, Forward, Close Tab and Reopen Closed Tab stay global. Entries with \"enabled\": false are templates. Ubuntu's deb package names the window chromium-browser. Function menu (↓→↓) entries: see README.md (App profiles).",
   "bindings": [
     { "gesture": ["up", "left"], "title": "Previous Tab", "shortcut": { "key": "pageUp", "modifiers": ["control"] } },
     { "gesture": ["up", "right"], "title": "Next Tab", "shortcut": { "key": "pageDown", "modifiers": ["control"] } },
     { "gesture": ["left", "up"], "title": "Reload", "shortcut": { "key": "r", "modifiers": ["control"] } },
     { "gesture": ["right", "up"], "title": "New Tab", "shortcut": { "key": "t", "modifiers": ["control"] } },
     { "gesture": ["down", "left"], "title": "Stop Loading", "shortcut": { "key": "escape", "modifiers": [] }, "enabled": false }
+  ],
+  "menu": [
+    { "title": "New Tab", "icon": "plus.square.on.square", "shortcut": { "key": "t", "modifiers": ["control"] } },
+    { "title": "New Window", "icon": "macwindow.badge.plus", "shortcut": { "key": "n", "modifiers": ["control"] } },
+    { "title": "New Private Window", "icon": "eye.slash", "shortcut": { "key": "n", "modifiers": ["control", "shift"] } },
+    { "title": "Reopen Closed Tab", "icon": "arrow.uturn.backward", "shortcut": { "key": "t", "modifiers": ["control", "shift"] } },
+    { "title": "Reload", "icon": "arrow.clockwise", "shortcut": { "key": "r", "modifiers": ["control"] } },
+    { "title": "Bookmark This Tab", "icon": "star", "shortcut": { "key": "d", "modifiers": ["control"] } },
+    { "title": "Bookmark Manager", "icon": "book", "shortcut": { "key": "o", "modifiers": ["control", "shift"] } },
+    { "title": "History", "icon": "clock", "shortcut": { "key": "h", "modifiers": ["control"] } },
+    { "title": "Downloads", "icon": "arrow.down.circle", "shortcut": { "key": "j", "modifiers": ["control"] } },
+    { "title": "Developer Tools", "icon": "hammer", "shortcut": { "key": "i", "modifiers": ["control", "shift"] } }
   ]
 }

@@ -111,28 +111,74 @@ up right	shortcut	Next Tab	control+pageDown
 left up	shortcut	Reload	control+r
 right up	shortcut	New Tab	control+t
 down left	template	shortcut	Stop Loading	escape
+menu	New Tab	plus.square.on.square	control+t
+menu	New Window	macwindow.badge.plus	control+n
+menu	New Private Window	eye.slash	shift+control+n
+menu	Reopen Closed Tab	arrow.uturn.backward	shift+control+t
+menu	Reload	arrow.clockwise	control+r
+menu	Bookmark This Tab	star	control+d
+menu	Bookmark Manager	book	shift+control+o
+menu	History	clock	control+h
+menu	Downloads	arrow.down.circle	control+j
+menu	Developer Tools	hammer	shift+control+i
 [profile linux chromium-browser.json]
 up left	shortcut	Previous Tab	control+pageUp
 up right	shortcut	Next Tab	control+pageDown
 left up	shortcut	Reload	control+r
 right up	shortcut	New Tab	control+t
 down left	template	shortcut	Stop Loading	escape
+menu	New Tab	plus.square.on.square	control+t
+menu	New Window	macwindow.badge.plus	control+n
+menu	New Private Window	eye.slash	shift+control+n
+menu	Reopen Closed Tab	arrow.uturn.backward	shift+control+t
+menu	Reload	arrow.clockwise	control+r
+menu	Bookmark This Tab	star	control+d
+menu	Bookmark Manager	book	shift+control+o
+menu	History	clock	control+h
+menu	Downloads	arrow.down.circle	control+j
+menu	Developer Tools	hammer	shift+control+i
 [profile linux chromium.json]
 up left	shortcut	Previous Tab	control+pageUp
 up right	shortcut	Next Tab	control+pageDown
 left up	shortcut	Reload	control+r
 right up	shortcut	New Tab	control+t
 down left	template	shortcut	Stop Loading	escape
+menu	New Tab	plus.square.on.square	control+t
+menu	New Window	macwindow.badge.plus	control+n
+menu	New Private Window	eye.slash	shift+control+n
+menu	Reopen Closed Tab	arrow.uturn.backward	shift+control+t
+menu	Reload	arrow.clockwise	control+r
+menu	Bookmark This Tab	star	control+d
+menu	Bookmark Manager	book	shift+control+o
+menu	History	clock	control+h
+menu	Downloads	arrow.down.circle	control+j
+menu	Developer Tools	hammer	shift+control+i
 [profile linux code.json]
 left	shortcut	Go Back	option+control+-
 right	shortcut	Go Forward	shift+control+-
 down up	shortcut	Command Palette	shift+control+p
 left down	shortcut	New File	control+n
+menu	Command Palette	command	shift+control+p
+menu	Quick Open	magnifyingglass	control+p
+menu	New Text File	doc.badge.plus	control+n
+menu	Find in Files	doc.text.magnifyingglass	shift+control+f
+menu	Toggle Panel	rectangle.bottomthird.inset.filled	control+j
+menu	Toggle Sidebar	sidebar.left	control+b
+menu	Go to Line	arrow.right.to.line	control+g
+menu	Close Editor	xmark	control+w
 [profile linux com.microsoft.VSCode.json]
 left	shortcut	Go Back	option+control+-
 right	shortcut	Go Forward	shift+control+-
 down up	shortcut	Command Palette	shift+control+p
 left down	shortcut	New File	control+n
+menu	Command Palette	command	shift+control+p
+menu	Quick Open	magnifyingglass	control+p
+menu	New Text File	doc.badge.plus	control+n
+menu	Find in Files	doc.text.magnifyingglass	shift+control+f
+menu	Toggle Panel	rectangle.bottomthird.inset.filled	control+j
+menu	Toggle Sidebar	sidebar.left	control+b
+menu	Go to Line	arrow.right.to.line	control+g
+menu	Close Editor	xmark	control+w
 [profile linux firefox.json]
 up left	shortcut	Previous Tab	control+pageUp
 up right	shortcut	Next Tab	control+pageDown
@@ -143,3 +189,10 @@ down left	template	shortcut	Stop Loading	escape
 down up	shortcut	Properties	control+i
 left down	shortcut	Copy	control+c
 right down	shortcut	Paste	control+v
+menu	New Window	macwindow.badge.plus	control+n
+menu	New Tab	plus.square.on.square	control+t
+menu	New Folder	folder.badge.plus	shift+control+n
+menu	Properties	info.circle	control+i
+menu	Show Hidden Files	eye	control+h
+menu	Enter Location	folder	control+l
+menu	Select All	checkmark.circle	control+a

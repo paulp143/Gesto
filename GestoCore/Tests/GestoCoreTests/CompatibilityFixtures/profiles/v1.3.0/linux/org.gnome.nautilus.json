@@ -1,0 +1,19 @@
+{
+  "formatVersion": 1,
+  "bundleIdentifier": "org.gnome.nautilus",
+  "comment": "bundleIdentifier is the WM_CLASS class of the window (case does not matter); find it with gesto --print-active-app. Files (Nautilus), the file manager of GNOME and Zorin OS. Function menu (↓→↓) entries: see README.md (App profiles).",
+  "bindings": [
+    { "gesture": ["down", "up"], "title": "Properties", "shortcut": { "key": "i", "modifiers": ["control"] } },
+    { "gesture": ["left", "down"], "title": "Copy", "shortcut": { "key": "c", "modifiers": ["control"] } },
+    { "gesture": ["right", "down"], "title": "Paste", "shortcut": { "key": "v", "modifiers": ["control"] } }
+  ],
+  "menu": [
+    { "title": "New Window", "icon": "macwindow.badge.plus", "shortcut": { "key": "n", "modifiers": ["control"] } },
+    { "title": "New Tab", "icon": "plus.square.on.square", "shortcut": { "key": "t", "modifiers": ["control"] } },
+    { "title": "New Folder", "icon": "folder.badge.plus", "shortcut": { "key": "n", "modifiers": ["control", "shift"] } },
+    { "title": "Properties", "icon": "info.circle", "shortcut": { "key": "i", "modifiers": ["control"] } },
+    { "title": "Show Hidden Files", "icon": "eye", "shortcut": { "key": "h", "modifiers": ["control"] } },
+    { "title": "Enter Location", "icon": "folder", "shortcut": { "key": "l", "modifiers": ["control"] } },
+    { "title": "Select All", "icon": "checkmark.circle", "shortcut": { "key": "a", "modifiers": ["control"] } }
+  ]
+}

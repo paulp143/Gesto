@@ -1,11 +1,21 @@
 {
   "formatVersion": 1,
   "bundleIdentifier": "code",
-  "comment": "bundleIdentifier is the WM_CLASS class of the window (case does not matter); find it with gesto --print-active-app. Visual Studio Code on Linux: Go Back is Ctrl+Alt+-, Go Forward is Ctrl+Shift+-.",
+  "comment": "bundleIdentifier is the WM_CLASS class of the window (case does not matter); find it with gesto --print-active-app. Visual Studio Code on Linux: Go Back is Ctrl+Alt+-, Go Forward is Ctrl+Shift+-. Function menu (↓→↓) entries: see README.md (App profiles).",
   "bindings": [
     { "gesture": ["left"], "title": "Go Back", "shortcut": { "key": "-", "modifiers": ["control", "option"] } },
     { "gesture": ["right"], "title": "Go Forward", "shortcut": { "key": "-", "modifiers": ["control", "shift"] } },
     { "gesture": ["left", "down"], "title": "New File", "shortcut": { "key": "n", "modifiers": ["control"] } },
     { "gesture": ["down", "up"], "title": "Command Palette", "shortcut": { "key": "p", "modifiers": ["control", "shift"] } }
+  ],
+  "menu": [
+    { "title": "Command Palette", "icon": "command", "shortcut": { "key": "p", "modifiers": ["control", "shift"] } },
+    { "title": "Quick Open", "icon": "magnifyingglass", "shortcut": { "key": "p", "modifiers": ["control"] } },
+    { "title": "New Text File", "icon": "doc.badge.plus", "shortcut": { "key": "n", "modifiers": ["control"] } },
+    { "title": "Find in Files", "icon": "doc.text.magnifyingglass", "shortcut": { "key": "f", "modifiers": ["control", "shift"] } },
+    { "title": "Toggle Panel", "icon": "rectangle.bottomthird.inset.filled", "shortcut": { "key": "j", "modifiers": ["control"] } },
+    { "title": "Toggle Sidebar", "icon": "sidebar.left", "shortcut": { "key": "b", "modifiers": ["control"] } },
+    { "title": "Go to Line", "icon": "arrow.right.to.line", "shortcut": { "key": "g", "modifiers": ["control"] } },
+    { "title": "Close Editor", "icon": "xmark", "shortcut": { "key": "w", "modifiers": ["control"] } }
   ]
 }

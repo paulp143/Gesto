@@ -47,6 +47,9 @@ struct LinuxProfilesTests {
             for shortcut in Self.shortcuts(profile) {
                 #expect(!shortcut.keys.modifiers.contains(.command), "\(profile.source): \(shortcut.title)")
             }
+            for entry in profile.menu ?? [] {
+                #expect(!entry.keys.modifiers.contains(.command), "\(profile.source): menu \(entry.title)")
+            }
         }
     }
 
@@ -57,6 +60,9 @@ struct LinuxProfilesTests {
             #expect(!shortcuts.isEmpty)
             for shortcut in shortcuts {
                 #expect(LinuxKeyStroke(shortcut.keys, layout: layout) != nil, "\(profile.source): \(shortcut.title)")
+            }
+            for entry in profile.menu ?? [] {
+                #expect(LinuxKeyStroke(entry.keys, layout: layout) != nil, "\(profile.source): menu \(entry.title)")
             }
         }
     }
@@ -75,6 +81,10 @@ struct LinuxProfilesTests {
             let variant = try #require(profiles.first { $0.bundleIdentifier == name })
             #expect(chromium.bindings == variant.bindings, "\(name)")
             #expect(chromium.templates == variant.templates, "\(name)")
+            // Firefox has no menu section on purpose: it uses the bindings fallback (issue #324).
+            if name != "firefox" {
+                #expect(chromium.menu == variant.menu, "\(name)")
+            }
         }
     }
 
@@ -83,6 +93,17 @@ struct LinuxProfilesTests {
         let deb = try #require(profiles.first { $0.bundleIdentifier == "code" })
         let flatpak = try #require(profiles.first { $0.bundleIdentifier == "com.microsoft.VSCode" })
         #expect(deb.bindings == flatpak.bindings)
+        #expect(deb.menu == flatpak.menu)
+    }
+
+    /// Every icon of a shipped menu has a GTK name, so no entry silently loses its icon (issue #322).
+    @Test func everyMenuIconMapsToGtk() throws {
+        for profile in try Self.profiles() {
+            for entry in profile.menu ?? [] {
+                let icon = try #require(entry.icon, "\(profile.source): menu \(entry.title) has no icon")
+                #expect(LinuxFunctionMenuIcons.gtkIconName(forSymbol: icon) != nil, "\(profile.source): \(icon)")
+            }
+        }
     }
 
     /// The recorded Zorin classes select their profile through the catalog (case-insensitive).

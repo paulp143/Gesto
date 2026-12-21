@@ -101,3 +101,15 @@ menu	Mark as Read or Unread	envelope.badge	command+shift+u
 menu	Flag	flag	command+shift+l
 menu	Move to Junk	xmark.bin	command+shift+j
 menu	Move to Trash	trash	command+backspace
+
+[profiles/v1.3.0/linux/org.gnome.nautilus.json]
+down up	shortcut	Properties	control+i
+left down	shortcut	Copy	control+c
+right down	shortcut	Paste	control+v
+menu	New Window	macwindow.badge.plus	control+n
+menu	New Tab	plus.square.on.square	control+t
+menu	New Folder	folder.badge.plus	shift+control+n
+menu	Properties	info.circle	control+i
+menu	Show Hidden Files	eye	control+h
+menu	Enter Location	folder	control+l
+menu	Select All	checkmark.circle	control+a
