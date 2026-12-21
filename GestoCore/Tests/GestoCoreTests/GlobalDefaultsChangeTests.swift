@@ -118,3 +118,37 @@ struct GlobalDefaultsChangeTests {
         #expect(settings.globalReference(for: Gesture(.right, .left, .up), defaults: .globalDefaults) == .builtIn(.openHelp))
     }
 }
+
+/// ↓→↓ opens the function menu by default; stored user and profile bindings keep precedence (issue #320).
+@Suite("Global defaults: function menu")
+struct FunctionMenuDefaultsTests {
+    private static let downRightDown = Gesture(.down, .right, .down)
+
+    private static func settings(_ json: String) -> GestoSettings {
+        GestoSettings.decoded(from: Data(json.utf8))
+    }
+
+    @Test func untouchedSettingsGetFunctionMenuOnDownRightDown() {
+        let settings = Self.settings(#"{"globalBindingOverrides":[]}"#)
+        #expect(settings.globalReference(for: Self.downRightDown, defaults: .globalDefaults) == .builtIn(.appFunctionMenu))
+    }
+
+    @Test func userBindingOnDownRightDownWins() {
+        let settings = Self.settings(#"{"globalBindingOverrides":[{"gesture":["down","right","down"],"action":"copy"}]}"#)
+        #expect(settings.globalBindings(defaults: .globalDefaults).action(for: Self.downRightDown) == .builtIn(.copy))
+        let entry = settings.globalBindingEntries(defaults: .globalDefaults).first { $0.gesture == Self.downRightDown }
+        #expect(entry?.origin == .changed(default: .builtIn(.appFunctionMenu)))
+    }
+
+    @Test func removedDownRightDownStaysRemoved() {
+        let settings = Self.settings(#"{"globalBindingOverrides":[{"gesture":["down","right","down"],"removed":true}]}"#)
+        #expect(settings.globalReference(for: Self.downRightDown, defaults: .globalDefaults) == nil)
+    }
+
+    @Test func disabledFunctionMenuSurvivesRoundTrip() throws {
+        let settings = Self.settings(#"{"disabledActions":["appFunctionMenu"]}"#)
+        #expect(settings.isActionEnabled(.appFunctionMenu) == false)
+        let decoded = GestoSettings.decoded(from: try settings.encodedData())
+        #expect(decoded.isActionEnabled(.appFunctionMenu) == false)
+    }
+}

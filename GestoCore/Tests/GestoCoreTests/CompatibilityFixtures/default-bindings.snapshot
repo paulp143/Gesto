@@ -19,6 +19,7 @@ up right left	action	switchApp
 down up down	action	find
 down left up	action	save
 down left right	action	selectAll
+down right down	action	appFunctionMenu
 left up down	action	copy
 left up right	action	italic
 left down up	system	playPause
