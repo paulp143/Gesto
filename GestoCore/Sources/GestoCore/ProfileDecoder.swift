@@ -11,6 +11,7 @@ public struct ProfileDecodingResult: Sendable, Equatable {
 /// The format reference and the formatVersion rule are in dev-docs/public-interface.md.
 /// Each entry in `bindings` may include an optional boolean `enabled` field (default `true`;
 /// `false` decodes the entry as an inactive template in `ActionProfile.templates`).
+/// The optional `menu` section is decoded by `FunctionMenuDecoder` (issue #319); its errors never reject the file.
 public enum ProfileDecoder {
     public static let formatVersion = 1
 
@@ -66,11 +67,14 @@ public enum ProfileDecoder {
                 }
             }
         }
+        let menuSection = FunctionMenuDecoder.decode(top["menu"], source: source)
+        errors.append(contentsOf: menuSection.errors)
         let profile = ActionProfile(
             bundleIdentifier: identifier,
             source: source,
             bindings: ActionBindings(accepted),
-            templates: ActionBindings(templates)
+            templates: ActionBindings(templates),
+            menu: menuSection.menu
         )
         return ProfileDecodingResult(profile: profile, errors: errors)
     }
