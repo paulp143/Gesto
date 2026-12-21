@@ -43,7 +43,9 @@ public enum BindingsSnapshot {
     }
 
     /// Active bindings "<gesture>\t<actionText>", then templates "<gesture>\ttemplate\t<actionText>",
-    /// then unbound gestures "<gesture>\tunbound"; each group in hint order.
+    /// then unbound gestures "<gesture>\tunbound"; each group in hint order. Then the function menu
+    /// "menu\t<title>\t<icon or ->\t<keysText>" per entry, or "menu\tempty" for an explicit empty menu (issue #319).
+    /// A profile without a menu section adds no line.
     public static func lines(for profile: ActionProfile) -> [String] {
         let active = profile.bindings.actions
             .sorted { Gesture.precedesInHints($0.key, $1.key) }
@@ -54,6 +56,14 @@ public enum BindingsSnapshot {
         let unbound = profile.unbound
             .sorted(by: Gesture.precedesInHints)
             .map { "\(gestureText($0))\tunbound" }
-        return active + templates + unbound
+        let menu: [String]
+        if let entries = profile.menu {
+            menu = entries.isEmpty
+                ? ["menu\tempty"]
+                : entries.map { "menu\t\($0.title)\t\($0.icon ?? "-")\t\(keysText($0.keys))" }
+        } else {
+            menu = []
+        }
+        return active + templates + unbound + menu
     }
 }

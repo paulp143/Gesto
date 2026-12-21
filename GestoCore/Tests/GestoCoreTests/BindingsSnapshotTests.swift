@@ -58,4 +58,39 @@ struct BindingsSnapshotTests {
             "left\tunbound",
         ])
     }
+
+    private static func menuProfile(menu: [FunctionMenuEntry]?) -> ActionProfile {
+        ActionProfile(
+            bundleIdentifier: "com.apple.mail",
+            source: "com.apple.mail.json",
+            bindings: ActionBindings([Gesture(.left): .custom(shortcut("r", [.command], title: "Reply"))]),
+            unbound: [Gesture(.up)],
+            menu: menu
+        )
+    }
+
+    @Test func menuLinesFollowUnbound() {
+        let menu = [
+            FunctionMenuEntry(title: "New Message", icon: "square.and.pencil", keys: KeyCombination(key: "n", modifiers: [.command])!),
+            FunctionMenuEntry(title: "Archive", icon: nil, keys: KeyCombination(key: "a", modifiers: [.control, .command])!),
+        ]
+        #expect(BindingsSnapshot.lines(for: Self.menuProfile(menu: menu)) == [
+            "left\tshortcut\tReply\tcommand+r",
+            "up\tunbound",
+            "menu\tNew Message\tsquare.and.pencil\tcommand+n",
+            "menu\tArchive\t-\tcommand+control+a",   // modifiers in knownNames order: command, shift, option, control
+        ])
+    }
+
+    @Test func emptyMenuRendersEmptyLine() {
+        #expect(BindingsSnapshot.lines(for: Self.menuProfile(menu: [])).last == "menu\tempty")
+    }
+
+    @Test func profileWithoutMenuRendersUnchanged() {
+        let lines = BindingsSnapshot.lines(for: Self.menuProfile(menu: nil))
+        #expect(lines == [
+            "left\tshortcut\tReply\tcommand+r",
+            "up\tunbound",
+        ])
+    }
 }
