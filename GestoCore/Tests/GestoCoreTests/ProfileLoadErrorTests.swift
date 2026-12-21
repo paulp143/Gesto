@@ -42,4 +42,28 @@ struct ProfileLoadErrorTests {
         #expect(error.description == "a.json: bindings[2]: a shortcut needs a non-empty title")
         #expect(!error.isFatal)
     }
+
+    @Test func menuEntryErrorDescribesMenuIndex() {
+        let error = ProfileLoadError(source: "a.json", entryIndex: 2, section: .menu, reason: .missingTitle)
+        #expect(error.description == "a.json: menu[2]: " + ProfileLoadError.Reason.missingTitle.description)
+    }
+
+    @Test func menuSectionErrorIsNotFatal() {
+        let withIndex = ProfileLoadError(source: "a.json", entryIndex: 0, section: .menu, reason: .invalidEntry)
+        let withoutIndex = ProfileLoadError(source: "a.json", section: .menu, reason: .wrongType(field: "menu", expected: "an array of objects"))
+        #expect(!withIndex.isFatal)
+        #expect(!withoutIndex.isFatal)
+        #expect(withoutIndex.description == "a.json: menu: " + ProfileLoadError.Reason.wrongType(field: "menu", expected: "an array of objects").description)
+    }
+
+    @Test func bindingFileErrorStaysFatal() {
+        let error = ProfileLoadError(source: "a.json", reason: .invalidJSON)
+        #expect(error.section == .bindings)
+        #expect(error.isFatal)
+    }
+
+    @Test func tooManyMenuEntriesDescription() {
+        let error = ProfileLoadError(source: "a.json", entryIndex: 20, section: .menu, reason: .tooManyMenuEntries(maximum: 20))
+        #expect(error.description == "a.json: menu[20]: more than 20 entries; the rest is ignored")
+    }
 }
