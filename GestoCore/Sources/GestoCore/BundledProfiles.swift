@@ -122,7 +122,8 @@ extension GestoSettings {
             bundleIdentifier: base.bundleIdentifier,
             source: base.profile.source,
             bindings: bundledProfileBindings(base),
-            unbound: unbound
+            unbound: unbound,
+            menu: base.profile.menu
         )
     }
 
