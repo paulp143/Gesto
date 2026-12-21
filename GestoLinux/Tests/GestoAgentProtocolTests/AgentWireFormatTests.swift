@@ -33,11 +33,16 @@ struct AgentWireFormatTests {
         .searchMenuOpen((0..<SearchMenuItem.maximumCount).map { SearchMenuItem(title: "Eintrag \($0)", kind: .web(urlTemplate: "https://a.example/" + String(repeating: "x", count: 100) + "?q=%s")) }),
         .searchMenuClose,
         .launchFiles,
+        // Issue #318: the function menu (1.3.0).
+        .functionMenuOpen(id: 1, items: [FunctionMenuItem(iconName: "", title: "A\tB", shortcutLabel: "Strg+R")]),
+        .functionMenuOpen(id: 2, items: (0..<FunctionMenuItem.maximumCount).map { FunctionMenuItem(iconName: "x-symbolic", title: "Eintrag \($0)", shortcutLabel: "") }),
+        .functionMenuClose,
     ]
 
     static let agentMessages: [AgentToDaemon] = [
         .ready(hud: true, trail: true), .ready(hud: true, trail: false), .ready(hud: false, trail: false), .openSettings, .togglePause, .quit,
         .searchFiles(query: "Straße ü"), .filesLaunchFailed,
+        .functionMenuChoose(id: 3, index: 0),
     ]
 
     private static func line(_ encoded: String) -> Substring {
@@ -263,5 +268,35 @@ struct AgentWireFormatTests {
             let message = AgentToDaemon.searchFiles(query: query)
             #expect(AgentWireFormat.decodeAgentMessage(Self.line(AgentWireFormat.encode(message))) == message)
         }
+    }
+
+    // MARK: Function menu (issue #318, 1.3.0)
+
+    @Test func functionMenuOpenRejectsEmptyTitle() {
+        #expect(AgentWireFormat.decodeDaemonMessage("function-menu-open\t1\ticon\t\tx") == nil)
+    }
+
+    @Test func functionMenuOpenRejectsWrongFieldCount() {
+        #expect(AgentWireFormat.decodeDaemonMessage("function-menu-open\t1\ticon\tTitle") == nil)
+    }
+
+    @Test func functionMenuOpenRejectsTooManyRows() {
+        let rows = (0...FunctionMenuItem.maximumCount).map { "\tx\tRow \($0)\t" }.joined()
+        #expect(AgentWireFormat.decodeDaemonMessage(Substring("function-menu-open\t1" + rows)) == nil)
+    }
+
+    @Test func functionMenuOpenRejectsBadID() {
+        #expect(AgentWireFormat.decodeDaemonMessage("function-menu-open\tx\ticon\tTitle\tlabel") == nil)
+    }
+
+    @Test func functionMenuChooseRejectsNonNumbers() {
+        #expect(AgentWireFormat.decodeAgentMessage("function-menu-choose\ta\t1") == nil)
+        #expect(AgentWireFormat.decodeAgentMessage("function-menu-choose\t1") == nil)
+    }
+
+    @Test func functionMenuOpenEscapesTitles() {
+        let message = DaemonToAgent.functionMenuOpen(id: 4, items: [FunctionMenuItem(iconName: "", title: "Zeile\neins\tund\\", shortcutLabel: "")])
+        let line = AgentWireFormat.encode(message).dropLast()
+        #expect(AgentWireFormat.decodeDaemonMessage(Substring(line)) == message)
     }
 }

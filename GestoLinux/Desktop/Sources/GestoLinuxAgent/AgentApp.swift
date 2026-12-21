@@ -183,6 +183,9 @@ final class AgentApp {
             searchMenu.close()
         case .launchFiles:
             searchMenu.launchFiles()
+        case .functionMenuOpen, .functionMenuClose:
+            // Wired in task 11 (issue #318).
+            break
         }
     }
 

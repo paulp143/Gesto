@@ -64,6 +64,14 @@ public enum AgentWireFormat {
             return line(["search-menu-close"])
         case .launchFiles:
             return line(["launch-files"])
+        case .functionMenuOpen(let id, let items):
+            var fields = ["function-menu-open", String(id)]
+            for item in items {
+                fields.append(contentsOf: [escaped(item.iconName), escaped(item.title), escaped(item.shortcutLabel)])
+            }
+            return line(fields)
+        case .functionMenuClose:
+            return line(["function-menu-close"])
         }
     }
 
@@ -76,6 +84,7 @@ public enum AgentWireFormat {
         case .quit: line(["quit"])
         case .searchFiles(let query): line(["search-files", escaped(query)])
         case .filesLaunchFailed: line(["files-launch-failed"])
+        case .functionMenuChoose(let id, let index): line(["function-menu-choose", String(id), String(index)])
         }
     }
 
@@ -155,6 +164,11 @@ public enum AgentWireFormat {
             return .searchMenuClose
         case ("launch-files", 0):
             return .launchFiles
+        case ("function-menu-open", 4...):
+            guard let items = functionMenuItems(arguments) else { return nil }
+            return .functionMenuOpen(id: items.id, items: items.rows)
+        case ("function-menu-close", 0):
+            return .functionMenuClose
         default:
             return nil
         }
@@ -183,8 +197,31 @@ public enum AgentWireFormat {
                   query.utf8.count <= maximumQueryBytes else { return nil }
             return .searchFiles(query: query)
         case ("files-launch-failed", 0): return .filesLaunchFailed
+        case ("function-menu-choose", 2):
+            guard let id = number(fields[1]), let index = number(fields[2]) else { return nil }
+            return .functionMenuChoose(id: id, index: index)
         default: return nil
         }
+    }
+
+    /// Fields after `function-menu-open`: the menu id, then one triplet (icon, title, shortcut label) per row.
+    /// Rows must be at least one and at most `FunctionMenuItem.maximumCount`; an empty title is a damaged line.
+    private static func functionMenuItems(_ arguments: ArraySlice<Substring>) -> (id: Int, rows: [FunctionMenuItem])? {
+        guard (arguments.count - 1).isMultiple(of: 3),
+              let id = number(arguments[arguments.startIndex]) else { return nil }
+        let rowCount = (arguments.count - 1) / 3
+        guard rowCount <= FunctionMenuItem.maximumCount else { return nil }
+        var rows: [FunctionMenuItem] = []
+        var index = arguments.startIndex + 1
+        while index < arguments.endIndex {
+            guard let icon = unescaped(arguments[index]),
+                  let title = unescaped(arguments[index + 1]),
+                  let label = unescaped(arguments[index + 2]),
+                  !title.isEmpty else { return nil }
+            rows.append(FunctionMenuItem(iconName: icon, title: title, shortcutLabel: label))
+            index += 3
+        }
+        return (id, rows)
     }
 
     // MARK: Helpers

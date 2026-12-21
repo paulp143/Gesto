@@ -297,6 +297,9 @@ public final class DaemonApp {
             shutdown()
         case .searchFiles(let query):
             searchMenu?.filesRequested(query: query)
+        case .functionMenuChoose:
+            // Wired in task 11 (issue #318).
+            break
         case .filesLaunchFailed:
             searchMenu?.filesLaunchFailed()
         }
