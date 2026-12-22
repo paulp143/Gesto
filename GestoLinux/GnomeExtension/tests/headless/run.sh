@@ -1655,6 +1655,23 @@ site_block_tests() {
     wait_until "the other window is in front and not blocked" grep -qxF "testbed: gestures blocked false" "$daemon_log"
     echo "left up" >"$strokes"
     wait_until "Reload ran again in the window that is not blocked" reload_count_is 2
+
+    # The state ACTIVE can lag behind fast changes; whatever the agent read on the way, the block has to fit the
+    # window that ends up in front. Three changes without a pause end at the blocked window, one more at the other.
+    echo "== two browser windows: fast changes without a pause"
+    local change
+    for change in 1 2 3; do
+        press 56
+        tap 1
+        release 56
+    done
+    sleep 3
+    echo "MEASURED: what the agent and the daemon said after $change fast changes:"
+    grep -F "page-diagnostic" "$daemon_log" | tail -n 16
+    last_verdict_is true || die "the block does not fit the blocked window after fast changes"
+    switch_window
+    sleep 2
+    last_verdict_is false || die "the block does not fit the other window after fast changes"
     stop_daemon
     net_sample
 
