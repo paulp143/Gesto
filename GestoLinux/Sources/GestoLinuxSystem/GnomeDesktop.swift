@@ -47,6 +47,8 @@ final class GnomeDesktop: DesktopBackend {
     private var lastQueryID = 0
     /// An action waiting for the modifiers of its trigger to come up.
     private var release: PendingRelease?
+    /// Actions whose wait was cancelled by a new press, by the id of the question that lets them run.
+    private var settling: [Int: @MainActor () -> Void] = [:]
     /// The trigger the daemon runs, and what the extension was last told to watch for it.
     private var trigger = GestureTrigger.secondaryButtonDrag
     private var watched = ShellTriggerWatch.off
@@ -101,6 +103,8 @@ final class GnomeDesktop: DesktopBackend {
 
     func stop() {
         isConnected = false
+        // The grab of the extension is gone with the connection: waiting actions are dropped, not run.
+        settling.removeAll()
         answerQueries()
         dropRelease()
         watch(.off)
@@ -115,10 +119,16 @@ final class GnomeDesktop: DesktopBackend {
     func keyboardLayout() -> DesktopKeyboardLayout? { layout }
 
     func modifiersHeld(_ completion: @escaping @MainActor (Bool) -> Void) {
-        guard isConnected, let hub else {
+        guard isConnected, hub != nil else {
             completion(true)
             return
         }
+        ask(completion)
+    }
+
+    /// Sends the question "are no modifiers held?" over the main connection, with the time limit of every query.
+    /// The caller has checked that the extension is connected.
+    private func ask(_ completion: @escaping @MainActor (Bool) -> Void) {
         lastQueryID += 1
         let id = lastQueryID
         let timer = makeTimer()
@@ -127,7 +137,7 @@ final class GnomeDesktop: DesktopBackend {
             self?.answer(id, held: true)
         }
         // Over the main connection: the focus reports before the answer are then already applied.
-        hub.send(.modifiersQuery(id: id, mask: 0))
+        hub?.send(.modifiersQuery(id: id, mask: 0))
     }
 
     /// With the extension, mouse buttons with modifiers, keys and modifiers alone. Without a connection, `pending`
@@ -163,17 +173,26 @@ final class GnomeDesktop: DesktopBackend {
         updateWatch()
     }
 
-    /// A new press runs a waiting action at once, as under X11.
+    /// A new press runs a waiting action as soon as the extension let go of its grab, as under X11. The cancel goes
+    /// over the socket and the keys of the action over uinput, so the keys could still meet the grab. A question
+    /// behind the cancel on the same connection tells: the action runs with the answer, whatever it is, or when the
+    /// time limit of every query is over. Without a connection the action is dropped.
     func strokePressed() {
         // The extension closes its menus at a new stroke; the selected text must not stay here either.
         searchMenu.close()
+        runSettling()
         guard let pending = endRelease() else { return }
         hub?.send(.modifiersWaitCancel(id: pending.id))
-        pending.action()
+        guard isConnected, hub != nil else { return }
+        let id = lastQueryID + 1
+        settling[id] = pending.action
+        ask { [weak self] _ in self?.settled(id) }
     }
 
     /// Without a connection the action is dropped: nothing may be sent without knowing that the modifiers are up.
     func whenReleased(_ modifiers: PointerModifiers, _ action: @escaping @MainActor () -> Void) {
+        // The action of the gesture before is older and goes first.
+        runSettling()
         dropRelease()
         guard isConnected, let hub else { return }
         lastQueryID += 1
@@ -264,6 +283,19 @@ final class GnomeDesktop: DesktopBackend {
         hub?.send(.modifiersWaitCancel(id: pending.id))
     }
 
+    /// The question behind a cancel was answered, or its time is over.
+    private func settled(_ id: Int) {
+        settling.removeValue(forKey: id)?()
+    }
+
+    /// Runs the actions that still wait for the answer to their question, oldest first, and drops the questions.
+    private func runSettling() {
+        for id in settling.keys.sorted() {
+            if let query = queries.removeValue(forKey: id) { query.timer.cancel() }
+            settled(id)
+        }
+    }
+
     private func released(_ id: Int) {
         guard release?.id == id else { return }
         endRelease()?.action()
@@ -281,6 +313,8 @@ final class GnomeDesktop: DesktopBackend {
         if !connected {
             // Also a locked screen: nothing of the selection is kept.
             searchMenu.close()
+            // Also the actions that wait for the answer to their question.
+            settling.removeAll()
             answerQueries()
             // The extension is gone and with it its grab; the action is dropped.
             _ = endRelease()

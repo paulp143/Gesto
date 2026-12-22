@@ -374,14 +374,93 @@ struct GnomeDesktopTests {
         setup.desktop.whenReleased([.control, .option]) { released += 1 }
         #expect(await client.receives("modifiers-wait\t1\t6"))
         setup.desktop.strokePressed()
+        // The cancel travels over the socket, the action's keys over uinput: they run only after the answer to a
+        // question behind the cancel on the same connection.
+        #expect(released == 0)
+        #expect(await client.receives("modifiers-wait-cancel\t1"))
+        #expect(await client.receives("modifiers-query\t2\t0"))
+        // A third press does not wait for the answer: the action is older than it.
         setup.desktop.strokePressed()
         #expect(released == 1)
-        #expect(await client.receives("modifiers-wait-cancel\t1"))
+        client.report(.modifiersMatch(id: 2, matches: true))
         client.report(.modifiersReleased(id: 1))
         client.report(.focusNone)
         client.report(window(5, "Code"))
         #expect(await eventually { setup.events.focus.count == 2 })
         #expect(released == 1)
+    }
+
+    /// Yes or no, the action runs: the grab is over either way.
+    @Test(arguments: [true, false])
+    func theActionOfACancelledWaitRunsOnEitherAnswer(matches: Bool) async throws {
+        let setup = try Setup()
+        defer { setup.tearDown() }
+        let client = try await setup.connect()
+        defer { client.disconnect() }
+        var released = 0
+        setup.desktop.whenReleased([.option]) { released += 1 }
+        #expect(await client.receives("modifiers-wait\t1\t4"))
+        setup.desktop.strokePressed()
+        #expect(await client.receives("modifiers-query\t2\t0"))
+        client.report(.modifiersMatch(id: 2, matches: matches))
+        #expect(await eventually { released == 1 })
+        client.report(.modifiersMatch(id: 2, matches: matches))
+        setup.desktop.strokePressed()
+        #expect(released == 1)
+    }
+
+    @Test func theActionOfACancelledWaitRunsWhenTheTimeLimitIsOver() async throws {
+        let setup = try Setup()
+        defer { setup.tearDown() }
+        let client = try await setup.connect()
+        defer { client.disconnect() }
+        var released = 0
+        setup.desktop.whenReleased([.option]) { released += 1 }
+        #expect(await client.receives("modifiers-wait\t1\t4"))
+        setup.desktop.strokePressed()
+        #expect(await client.receives("modifiers-query\t2\t0"))
+        #expect(setup.timers.all.last?.milliseconds == GnomeDesktop.modifierTimeoutMilliseconds)
+        setup.timers.all.last?.fire()
+        #expect(released == 1)
+    }
+
+    @Test(arguments: ["disconnect", "stop"])
+    func theActionOfACancelledWaitIsDroppedWithTheConnection(reason: String) async throws {
+        let setup = try Setup()
+        defer { setup.tearDown() }
+        let client = try await setup.connect()
+        var released = 0
+        setup.desktop.whenReleased([.option]) { released += 1 }
+        #expect(await client.receives("modifiers-wait\t1\t4"))
+        setup.desktop.strokePressed()
+        #expect(await client.receives("modifiers-query\t2\t0"))
+        if reason == "stop" {
+            setup.desktop.stop()
+        } else {
+            client.disconnect()
+            #expect(await eventually { setup.desktop.triggerAvailability == .pending })
+        }
+        #expect(released == 0)
+        setup.timers.all.last?.fire()
+        #expect(released == 0)
+    }
+
+    /// The second gesture's action must not overtake the first one's, which is still waiting for its answer.
+    @Test func aSecondGestureRunsAfterTheFirstActionOfACancelledWait() async throws {
+        let setup = try Setup()
+        defer { setup.tearDown() }
+        let client = try await setup.connect()
+        defer { client.disconnect() }
+        var order: [String] = []
+        setup.desktop.whenReleased([.option]) { order.append("first") }
+        #expect(await client.receives("modifiers-wait\t1\t4"))
+        setup.desktop.strokePressed()
+        #expect(await client.receives("modifiers-query\t2\t0"))
+        setup.desktop.whenReleased([.option]) { order.append("second") }
+        #expect(order == ["first"])
+        #expect(await client.receives("modifiers-wait\t3\t4"))
+        client.report(.modifiersReleased(id: 3))
+        #expect(await eventually { order == ["first", "second"] })
     }
 
     /// Whatever ends the wait, the extension is told to release its grab.
