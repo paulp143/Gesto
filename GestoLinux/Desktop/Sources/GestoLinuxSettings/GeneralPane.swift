@@ -131,8 +131,8 @@ final class GeneralPane {
             gesto_box_append(root, heading(Localization.text(de: "Sitzung", en: "Session")))
             gesto_box_append(root, hint(
                 Localization.text(
-                    de: "Wayland: Gesten wirken in allen Apps gleich. App-Profile, HUD und Hilfeleiste gibt es nur unter X11.",
-                    en: "Wayland: gestures work the same in all apps. App profiles, HUD and help bar exist only under X11."
+                    de: "Wayland: Gesten wirken in allen Apps gleich. App-Profile, HUD und Hilfeleiste gibt es nur unter X11 oder mit GNOME.",
+                    en: "Wayland: gestures work the same in all apps. App profiles, HUD and help bar need X11 or GNOME."
                 )
             ))
         }

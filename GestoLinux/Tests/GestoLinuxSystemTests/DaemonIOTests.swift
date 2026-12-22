@@ -205,7 +205,7 @@ struct DaemonIOTests {
         #expect(arguments.reportsProgress)
     }
 
-    /// The extension draws the HUD and the line, but shows no help bar and no menu yet.
+    /// A drawing target may draw the HUD and the line, but show no help bar and no menu.
     @Test func aShellWithoutMenusGetsTheStrokeAndNoHelpBar() throws {
         let daemon = try Daemon()
         defer { daemon.tearDown() }

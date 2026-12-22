@@ -225,8 +225,8 @@ struct GnomeDesktopTests {
         #expect(missing.desktop.triggerAvailability == .available([]))
     }
 
-    /// Nothing draws in the shell before the drawing of Phase 20 is in the extension.
-    @Test func theShellDrawsHudAndLineWhileItIsConnected() async throws {
+    /// Only a connected extension draws and shows menus.
+    @Test func theShellDrawsAndShowsMenusWhileItIsConnected() async throws {
         let setup = try Setup()
         defer { setup.tearDown() }
         let client = try await setup.connect()
@@ -234,8 +234,7 @@ struct GnomeDesktopTests {
         #expect(await eventually { setup.desktop.triggerAvailability == .pending })
         // Once for the connection and once for its loss.
         #expect(setup.events.readiness.count == 2)
-        // No help bar and no menus yet.
-        #expect(setup.events.readiness == [OverlayRouter.Readiness(hud: true, trail: true, menus: false), OverlayRouter.Readiness()])
+        #expect(setup.events.readiness == [OverlayRouter.Readiness(hud: true, trail: true, menus: true), OverlayRouter.Readiness()])
     }
 
     @Test func theChoiceOfAShellMenuReachesTheDaemonAsTheAgentWouldSendIt() async throws {

@@ -292,9 +292,9 @@ final class GnomeDesktop: DesktopBackend {
             events?.appChanged(nil)
             events?.layoutChanged()
         }
-        // The extension draws the HUD and the line; it has no help bar and no menus yet.
+        // The extension draws everything the agent draws and shows both menus.
         events?.overlayReadinessChanged(connected
-            ? OverlayRouter.Readiness(hud: true, trail: true, menus: false) : OverlayRouter.Readiness())
+            ? OverlayRouter.Readiness(hud: true, trail: true, menus: true) : OverlayRouter.Readiness())
         events?.capabilitiesChanged()
     }
 

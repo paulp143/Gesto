@@ -75,7 +75,7 @@ struct EnglishTextsTests {
             #expect(AppearancePaneModel.toleranceSubtitle
                 == "Distance the mouse has to travel before a new direction counts. Shorter movements count as a click.")
             #expect(AppearancePaneModel.waylandHint
-                == "Under Wayland there is no HUD, no line and no help bar. These settings only take effect under X11.")
+                == "Under Wayland the HUD, line and help bar need GNOME. Here these settings only take effect under X11.")
         }
     }
 

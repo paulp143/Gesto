@@ -29,11 +29,11 @@ public enum AppearancePaneModel {
                 en: "Distance the mouse has to travel before a new direction counts. Shorter movements count as a click."
             )
     }
-    /// Shown above the greyed-out sections: no HUD, trail or help bar exists under Wayland.
+    /// Shown above the greyed-out sections of a Wayland session without GNOME, which has no HUD, trail or help bar.
     public static var waylandHint: String {
             Localization.text(
-                de: "Unter Wayland erscheinen kein HUD, keine Linie und keine Hilfeleiste. Diese Einstellungen wirken nur unter X11.",
-                en: "Under Wayland there is no HUD, no line and no help bar. These settings only take effect under X11."
+                de: "Unter Wayland erscheinen HUD, Linie und Hilfeleiste nur mit GNOME. Hier wirken diese Einstellungen nur unter X11.",
+                en: "Under Wayland the HUD, line and help bar need GNOME. Here these settings only take effect under X11."
             )
     }
 

@@ -194,7 +194,7 @@ struct GnomeSectionModelTests {
             #expect(GnomeSectionModel.sectionTitle == "GNOME Extension")
             #expect(GnomeSectionModel.switchTitle == "Use the GNOME extension")
             #expect(GnomeSectionModel.explanation
-                == "The extension tells Gesto which window is active, so app profiles work. It only talks to Gesto on this computer. HUD, line, help bar and menus are not available under Wayland yet.")
+                == "The extension tells Gesto which window is active, so app profiles work, and shows the HUD, line, help bar and menus. It only talks to Gesto on this computer. It reads selected text only for the search menu.")
             #expect(content(nil).status == "Checking status…")
             #expect(content(facts(installed: false, enabled: false)).status == "Off. Gestures work the same in all apps.")
             #expect(content(facts(answer: nil)).status == "Log out and back in once so GNOME loads the extension.")
@@ -210,8 +210,8 @@ struct GnomeSectionModelTests {
             #expect(content(facts(), failure: .settingFailed).notice == "The GNOME setting could not be changed.")
             #expect(content(facts(), failure: .removeFailed).notice
                 == "The extension is off, but its files could not be deleted.")
-            #expect(GnomeSectionModel.appearanceHint(session: .gnomeWayland, state: .active)
-                == "With GNOME under Wayland there is no HUD, no line and no help bar yet. These settings only take effect under X11.")
+            #expect(GnomeSectionModel.appearanceHint(session: .gnomeWayland, state: .off)
+                == "HUD, line and help bar need the GNOME extension to be active (General tab).")
         }
     }
 
@@ -229,14 +229,20 @@ struct GnomeSectionModelTests {
         #expect(GnomeSectionModel.showsWaylandTriggerHint(session: .wayland, state: nil))
     }
 
-    /// The extension does not draw yet, so an active one unlocks nothing here; the other triggers work while it is
-    /// active.
+    /// The extension draws and takes the other triggers while it is active.
     @Test(arguments: [GnomeExtensionState.off, .needsRelogin, .active, .failed])
-    func underGnomeNothingIsDrawnYet(state: GnomeExtensionState) {
-        #expect(!GnomeSectionModel.drawingSettingsAreEditable(session: .gnomeWayland, state: state))
-        #expect(GnomeSectionModel.appearanceHint(session: .gnomeWayland, state: state)
-            == "Mit GNOME unter Wayland erscheinen noch kein HUD, keine Linie und keine Hilfeleiste. Diese Einstellungen wirken nur unter X11.")
+    func underGnomeAnActiveExtensionUnlocksDrawing(state: GnomeExtensionState) {
+        #expect(GnomeSectionModel.drawingSettingsAreEditable(session: .gnomeWayland, state: state) == (state == .active))
+        #expect(GnomeSectionModel.appearanceHint(session: .gnomeWayland, state: state) == (state == .active
+            ? nil : "HUD, Linie und Hilfeleiste gibt es erst, wenn die GNOME-Erweiterung aktiv ist (Tab „Allgemein“)."))
         #expect(GnomeSectionModel.showsWaylandTriggerHint(session: .gnomeWayland, state: state) == (state != .active))
+    }
+
+    @Test func anExtensionThatCannotDrawUnlocksNoDrawingSettings() {
+        let abilities = GnomeExtensionAbilities(drawsOverlay: false, offersExtendedTriggers: true)
+        #expect(!GnomeSectionModel.drawingSettingsAreEditable(session: .gnomeWayland, state: .active, abilities: abilities))
+        #expect(GnomeSectionModel.appearanceHint(session: .gnomeWayland, state: .active, abilities: abilities)
+            == "Mit GNOME unter Wayland erscheinen noch kein HUD, keine Linie und keine Hilfeleiste. Diese Einstellungen wirken nur unter X11.")
     }
 
     @Test func theNoteBelowTheTriggerFollowsSessionStateAndTrigger() throws {

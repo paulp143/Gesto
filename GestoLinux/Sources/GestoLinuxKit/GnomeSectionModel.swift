@@ -13,7 +13,7 @@ public struct GnomeExtensionAbilities: Equatable, Sendable {
         self.offersExtendedTriggers = offersExtendedTriggers
     }
 
-    public static let current = GnomeExtensionAbilities(drawsOverlay: false, offersExtendedTriggers: true)
+    public static let current = GnomeExtensionAbilities(drawsOverlay: true, offersExtendedTriggers: true)
 }
 
 /// The "GNOME-Erweiterung" section of the general pane, without GTK: texts, the switch and what a session allows.
@@ -111,8 +111,8 @@ public enum GnomeSectionModel {
     }
     public static var explanation: String {
         Localization.text(
-            de: "Die Erweiterung sagt Gesto, welches Fenster aktiv ist, damit App-Profile wirken. Sie spricht nur mit Gesto auf diesem Rechner. HUD, Linie, Hilfeleiste und Menüs gibt es unter Wayland noch nicht.",
-            en: "The extension tells Gesto which window is active, so app profiles work. It only talks to Gesto on this computer. HUD, line, help bar and menus are not available under Wayland yet."
+            de: "Die Erweiterung sagt Gesto, welches Fenster aktiv ist, damit App-Profile wirken, und zeigt HUD, Linie, Hilfeleiste und Menüs. Sie spricht nur mit Gesto auf diesem Rechner. Markierten Text liest sie nur für das Such-Menü.",
+            en: "The extension tells Gesto which window is active, so app profiles work, and shows the HUD, line, help bar and menus. It only talks to Gesto on this computer. It reads selected text only for the search menu."
         )
     }
 

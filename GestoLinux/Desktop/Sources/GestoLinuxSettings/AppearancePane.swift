@@ -8,8 +8,8 @@ import GestoLinuxKit
 /// the minimum stroke segment. The same options and texts as on macOS; the texts come from
 /// `AppearancePaneModel`, the placement maths from GestoCore.
 ///
-/// Under Wayland nothing is drawn yet, so the HUD, trail and help bar sections are greyed out with a
-/// hint (`GnomeSectionModel` decides). The tolerance stays usable: the recognition runs there as well.
+/// Under Wayland only GNOME with the active extension draws; otherwise the HUD, trail and help bar sections are
+/// greyed out with a hint (`GnomeSectionModel` decides). The tolerance stays usable: the recognition runs anyway.
 final class AppearancePane {
     /// The page: a scrolled window around the sections.
     let root: Widget
