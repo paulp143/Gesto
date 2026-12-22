@@ -114,6 +114,10 @@ final class ScriptedInputSource: DaemonInputSource {
     }
 
     private func play(_ line: String) {
+        if line == "measure" {
+            measureModifierQuestions(1_000)
+            return
+        }
         let words = line.split(separator: " ")
         let directions = words.compactMap { Direction(rawValue: String($0)) }
         guard !directions.isEmpty, directions.count == words.count else {
@@ -128,6 +132,26 @@ final class ScriptedInputSource: DaemonInputSource {
         report(.pressed)
         report(.directions(gesture))
         arguments.onStrokeEnd(.gesture(gesture))
+    }
+
+    /// How long the extension takes to answer the reader's question at a press, over the real probe.
+    private func measureModifierQuestions(_ number: Int) {
+        guard let shellProbe else {
+            arguments.log("testbed: nothing to measure without a probe")
+            return
+        }
+        let probe = ShellModifierProbe(descriptor: shellProbe)
+        var microseconds: [Int] = []
+        var unanswered = 0
+        for _ in 0..<number {
+            let start = DispatchTime.now().uptimeNanoseconds
+            if probe.matches([]) == nil { unanswered += 1 }
+            microseconds.append(Int((DispatchTime.now().uptimeNanoseconds - start) / 1_000))
+        }
+        microseconds.sort()
+        let p99 = microseconds[(number - 1) * 99 / 100]
+        arguments.log("testbed: \(number) questions, p50 \(microseconds[number / 2]) us, p99 \(p99) us, "
+            + "max \(microseconds[number - 1]) us, unanswered \(unanswered)")
     }
 
     /// As the reader: the press where the daemon asks for it, everything else only with something to draw it.

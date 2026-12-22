@@ -6,6 +6,7 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 const INTERFACE = `
 <node>
@@ -13,12 +14,16 @@ const INTERFACE = `
     <method name="Key"><arg type="u" direction="in"/><arg type="b" direction="in"/></method>
     <method name="Button"><arg type="b" direction="in"/></method>
     <method name="Move"><arg type="d" direction="in"/><arg type="d" direction="in"/></method>
+    <method name="Sweep"><arg type="u" direction="in"/><arg type="u" direction="in"/></method>
+    <method name="Menu"><arg type="b" direction="in"/></method>
   </interface>
 </node>`;
 
 export default class GestoTestInput extends Extension {
     enable() {
-        if (!GLib.getenv('GESTO_HEADLESS_ROOT'))
+        // Both must name the folder of one run of run.sh.
+        const root = GLib.getenv('GESTO_HEADLESS_ROOT');
+        if (!root || GLib.getenv('XDG_RUNTIME_DIR') !== `${root}/runtime`)
             return;
         const seat = Clutter.get_default_backend().get_default_seat();
         this._keyboard = seat.create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
@@ -28,6 +33,7 @@ export default class GestoTestInput extends Extension {
     }
 
     disable() {
+        this._stopSweep();
         this._object?.unexport();
         this._object = null;
         this._keyboard = null;
@@ -48,5 +54,34 @@ export default class GestoTestInput extends Extension {
 
     Move(x, y) {
         this._pointer.notify_absolute_motion(GLib.get_monotonic_time(), x, y);
+    }
+
+    /** `steps` pointer movements back and forth, one every `interval` milliseconds; returns at once. */
+    Sweep(steps, interval) {
+        this._stopSweep();
+        let step = 0;
+        this._sweep = GLib.timeout_add(GLib.PRIORITY_DEFAULT, interval, () => {
+            step += 1;
+            this.Move(200 + step % 400, 300);
+            if (step < steps)
+                return GLib.SOURCE_CONTINUE;
+            this._sweep = 0;
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    /** A menu of the shell itself, the one of the clock. */
+    Menu(isOpen) {
+        const {menu} = Main.panel.statusArea.dateMenu;
+        if (isOpen)
+            menu.open();
+        else
+            menu.close();
+    }
+
+    _stopSweep() {
+        if (this._sweep)
+            GLib.source_remove(this._sweep);
+        this._sweep = 0;
     }
 }

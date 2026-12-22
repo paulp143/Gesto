@@ -17,12 +17,16 @@
 # GESTO_HEADLESS_INPUT=1 (needs a testbed) also tests the triggers with input. It is off by default. Then, and only
 # then, the test shell loads a second extension of this folder, input-extension/, which creates a virtual keyboard
 # and a virtual pointer with Clutter inside the headless shell and takes commands over the private session bus. The
-# section presses Alt, Ctrl, Shift, F9, C, T, Left and the left mouse button and moves the pointer in that shell
-# only: the headless shell has its own virtual monitor and seat, so nothing reaches the running desktop, no input
+# section presses Alt, Ctrl, Shift, F9, C, T, Tab, Left and the left mouse button, moves the pointer and opens and
+# closes the clock menu of the shell, in that shell only: the headless shell has its own virtual monitor and seat, so nothing reaches the running desktop, no input
 # device of the machine is opened and no uinput device is created. The test windows then print the keys and clicks
 # they receive into window.log of the temporary folder. It covers: Alt and click (the question and the wait for the
-# release), F9 (press, release, tap, the grab limit, disabling while held), Ctrl+Alt (start after 8 px, release) and
-# what a single modifier and a combination leave to the app.
+# release, two strokes while Alt stays held), F9 (press, release, tap, Alt+Tab during the grab, a held mouse button,
+# an open shell menu, the grab limit, disabling while held), Ctrl+Alt (start after 8 px, release, an open shell menu)
+# and what a single modifier and a combination leave to the app.
+# It also measures and prints, without judging: the time the extension takes to answer 1000 modifier questions of the
+# testbed, and the CPU time of the test shell for 500 pointer movements without and with modifiers alone as the
+# trigger (about 10 s together).
 #
 # What is kept apart from the running session:
 # - the environment is built from nothing, so no display, session bus or desktop variable of the session gets in;
@@ -370,7 +374,7 @@ testbed_tests() {
     daemon_pid=""
 }
 
-# Input of the second extension, evdev codes. Alt 56, Ctrl 29, Shift 42, F9 67, C 46, T 20, Left 105.
+# Input of the second extension, evdev codes. Alt 56, Ctrl 29, Shift 42, F9 67, C 46, T 20, Tab 15, Left 105.
 test_input() {
     gdbus call --session --timeout 5 --dest org.gnome.Shell --object-path /io/github/paulp143/GestoTestInput \
         --method "io.github.paulp143.GestoTestInput.$1" "${@:2}" >/dev/null || die "no test input: $1"
@@ -414,6 +418,29 @@ stop_testbed() {
     stop_daemon
 }
 
+# count_of <file> <fixed line>
+count_of() { grep -cxF -- "$2" "$1" || true; }
+
+# User and system time of the test shell so far, in clock ticks: fields 14 and 15 of its stat file.
+shell_ticks() {
+    local stat
+    stat="$(cat "/proc/$shell_pid/stat")"
+    # shellcheck disable=SC2086  # The fields are split on purpose; they are a letter and numbers.
+    set -- ${stat##*) }
+    echo $((${12} + ${13}))
+}
+
+# measure_motion <label>: what 500 pointer movements cost the test shell.
+measure_motion() {
+    local before after
+    before="$(shell_ticks)"
+    test_input Sweep 500 8
+    sleep 4.5
+    after="$(shell_ticks)"
+    echo "MEASURED: CPU time of the test shell for 500 pointer movements $1:" \
+        "$(((after - before) * 1000 / $(getconf CLK_TCK))) ms"
+}
+
 # The triggers with real input from virtual devices of the test shell. Keyvals: F9 65478, c 99, t 116, Left 65361.
 input_tests() {
     local f9='{"key":67,"label":"F9"}' shortcut="testbed: stroke modifiers=29 key=23"
@@ -435,6 +462,23 @@ input_tests() {
     testbed_logged "$shortcut" 1
     tap 46
     window_got "key 99" 1
+
+    echo "== two strokes while Alt stays held"
+    press 56
+    echo "down up" >"$GESTO_HEADLESS_ROOT/strokes"
+    sleep 0.5
+    lines "$daemon_log" "$shortcut" 1 || die "the shortcut ran while Alt was held"
+    # The second press runs the first action at once; the second one waits.
+    echo "down up" >"$GESTO_HEADLESS_ROOT/strokes"
+    testbed_logged "$shortcut" 2
+    release 56
+    testbed_logged "$shortcut" 3
+
+    echo "== measurements"
+    echo "measure" >"$GESTO_HEADLESS_ROOT/strokes"
+    wait_until "the answers to 1000 questions" grep -qF "testbed: 1000 questions" "$daemon_log"
+    echo "MEASURED: $(grep -F "testbed: 1000 questions" "$daemon_log")"
+    measure_motion "with a mouse button as the trigger"
     stop_testbed
 
     echo "== F9 alone"
@@ -455,9 +499,36 @@ input_tests() {
     testbed_logged "testbed: trigger down" 2
     window_got "key 65478" 2
 
-    echo "== the limit of the grab"
+    echo "== Alt+Tab during the grab"
     press 67
     testbed_logged "testbed: trigger down" 3
+    press 56
+    tap 15
+    # A window switcher above the grab would get the release of F9 instead.
+    release 67
+    testbed_logged "testbed: trigger up" 3
+    release 56
+
+    echo "== F9 while a mouse button is held"
+    move 640 360
+    test_input Button true
+    press 67
+    lines "$daemon_log" "testbed: trigger down" 3 || die "a stroke started with a held mouse button"
+    release 67
+    test_input Button false
+    # Printed, not judged: Mutter may drop the playback of a key that is still held.
+    echo "MEASURED: F9 reached the app $(count_of "$GESTO_HEADLESS_ROOT/window.log" "key 65478") times (3 before)"
+
+    echo "== F9 with a shell menu open"
+    test_input Menu true
+    press 67
+    release 67
+    lines "$daemon_log" "testbed: trigger down" 3 || die "the key started a stroke under a shell menu"
+    test_input Menu false
+
+    echo "== the limit of the grab"
+    press 67
+    testbed_logged "testbed: trigger down" 4
     sleep 11
     testbed_logged "testbed: trigger cancelled" 1
     tap 46
@@ -466,7 +537,7 @@ input_tests() {
 
     echo "== disabling while the key is held"
     press 67
-    testbed_logged "testbed: trigger down" 4
+    testbed_logged "testbed: trigger down" 5
     gnome-extensions disable "$uuid"
     wait_until "the testbed lost the extension" grep -qF "testbed: probe gone" "$daemon_log"
     release 67
@@ -503,6 +574,23 @@ input_tests() {
     release 42
     window_got "key 65361" 1
     lines "$daemon_log" "testbed: trigger down" 1 || die "a stroke started without the keys"
+    measure_motion "with modifiers alone as the trigger"
+
+    echo "== Ctrl+Alt with a shell menu open"
+    test_input Menu true
+    press 29
+    press 56
+    move 600 300
+    move 660 300
+    release 56
+    release 29
+    test_input Menu false
+    sleep 1
+    # Whether a stroke starts above the menu or not: every one has ended and no grab is left.
+    [[ "$(count_of "$daemon_log" "testbed: trigger down")" == "$(count_of "$daemon_log" "testbed: trigger up")" ]] \
+        || die "a stroke did not end under a shell menu"
+    tap 46
+    window_got "key 99" 2
     stop_testbed
 
     echo "== a single modifier"
