@@ -67,12 +67,17 @@ private struct Setup {
     let timers = Timers()
     let logs = LogLines()
 
-    init(profiles: Set<String> = [], dumpsIdentifiers: Bool = false, extensionInstalled: Bool = true) throws {
+    init(
+        profiles: Set<String> = [], dumpsIdentifiers: Bool = false, extensionInstalled: Bool = true,
+        display: String? = nil
+    ) throws {
         compositor = try FakeCompositor()
+        var environment = compositor.environment
+        if let display { environment["WAYLAND_DISPLAY"] = display }
         let timers = timers
         let logs = logs
         desktop = GnomeDesktop(
-            environment: compositor.environment,
+            environment: environment,
             log: { logs.append($0) },
             dumpsIdentifiers: dumpsIdentifiers,
             hasProfile: { profiles.contains($0) },
@@ -213,7 +218,25 @@ struct GnomeDesktopTests {
         let client = try await setup.connect()
         client.disconnect()
         #expect(await eventually { setup.desktop.triggerAvailability == .pending })
+        // Once for the connection and once for its loss.
+        #expect(setup.events.readiness.count == 2)
         #expect(setup.events.readiness.allSatisfy { $0 == OverlayRouter.Readiness() })
+    }
+
+    @Test func aCompositorThatWasNotThereAtTheStartIsTriedAgainWithTheExtension() async throws {
+        let setup = try Setup(display: "late-wayland")
+        defer { setup.tearDown() }
+        let listening = try #require(UnixDomainSocket.listenAtomically(path: setup.compositor.directory + "/late-wayland"))
+        defer { _ = close(listening) }
+        let client = try await setup.connect()
+        defer { client.disconnect() }
+        var accepted: Int32?
+        #expect(await eventually {
+            accepted = accepted ?? UnixDomainSocket.accept(listening: listening)
+            return accepted != nil
+        })
+        _ = close(try #require(accepted))
+        #expect(await eventually { setup.events.all.contains("session ended") })
     }
 
     @Test func modifierQueriesAskOverTheMainConnection() async throws {

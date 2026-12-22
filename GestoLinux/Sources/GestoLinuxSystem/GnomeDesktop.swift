@@ -132,6 +132,10 @@ final class GnomeDesktop: DesktopBackend {
     private func connectionChanged(_ connected: Bool) {
         guard connected != isConnected else { return }
         isConnected = connected
+        // The compositor's socket may not have been there at the start; the extension proves it is now.
+        if connected, sessionWatch == nil, let events {
+            sessionWatch = WaylandSessionWatch(environment: environment, onEnd: events.sessionEnded)
+        }
         if !connected {
             answerQueries()
             window = nil
