@@ -10,6 +10,7 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {TrailPath, monitorAt, overlayOrigin} from './logic/geometry.js';
+import {Retirement} from './logic/retirement.js';
 import {UnredirectGuard} from './logic/unredirect.js';
 
 /** As under X11: GNOME blue for the accent colour, 85 % opacity. */
@@ -46,6 +47,39 @@ export class Overlay {
         this._unredirect = new UnredirectGuard({
             disable: () => Meta.disable_unredirect_for_display(global.display),
             enable: () => Meta.enable_unredirect_for_display(global.display),
+        });
+        // An actor is not destroyed in the loop iteration that built or changed it: the stage would still allocate it
+        // for a layout it asked for, and Clutter and St complain about an actor outside the stage.
+        this._frameHandler = 0;
+        this._retireTimer = 0;
+        this._retirement = new Retirement({
+            hide: actor => actor.hide(),
+            rename: actor => {
+                actor.name = 'gesto-retired';
+            },
+            destroy: actor => actor.destroy(),
+            watchFrame: () => {
+                this._frameHandler = global.stage.connect('after-paint', () => {
+                    this._guard(() => this._retirement.flush());
+                });
+            },
+            stopWatching: () => {
+                if (this._frameHandler !== 0)
+                    global.stage.disconnect(this._frameHandler);
+                this._frameHandler = 0;
+            },
+            startTimer: milliseconds => {
+                this._retireTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, milliseconds, () => {
+                    this._retireTimer = 0;
+                    this._guard(() => this._retirement.flush());
+                    return GLib.SOURCE_REMOVE;
+                });
+            },
+            stopTimer: () => {
+                if (this._retireTimer !== 0)
+                    GLib.source_remove(this._retireTimer);
+                this._retireTimer = 0;
+            },
         });
     }
 
@@ -178,7 +212,7 @@ export class Overlay {
         const helpBar = this._helpBar;
         this._helpBar = null;
         try {
-            helpBar?.destroy();
+            this._retirement.retire(helpBar);
         } finally {
             this._unredirect.set('help', false);
         }
@@ -218,7 +252,7 @@ export class Overlay {
         this._segments = [];
         try {
             // Takes its pieces with it.
-            trail?.destroy();
+            this._retirement.retire(trail);
         } finally {
             this._unredirect.set('trail', false);
         }
@@ -234,8 +268,10 @@ export class Overlay {
             this._hud = null;
             this._arrows = null;
             this._label = null;
-            hud?.destroy();
+            this._retirement.retire(hud);
         } finally {
+            // Nothing of ours may outlive the overlay, not even an actor that waits for its frame.
+            this._retirement.clear();
             // Whatever failed above, the screen is given back to Mutter.
             this._unredirect.reset();
         }
