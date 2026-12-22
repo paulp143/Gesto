@@ -93,8 +93,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install GTK 4, xcb and GnuPG
-        run: apt-get update && apt-get install -y --no-install-recommends libgtk-4-dev libxcb1-dev libxcb-xinput-dev libxext-dev libcairo2-dev pkg-config gnupg gpgv
+      - name: Install GTK 4, xcb, GnuPG and gjs
+        run: apt-get update && apt-get install -y --no-install-recommends libgtk-4-dev libxcb1-dev libxcb-xinput-dev libxext-dev libcairo2-dev pkg-config gnupg gpgv gjs
+
+      # Runs before the Swift steps: it is quick. Without a GNOME Shell, only code without shell modules runs.
+      - name: Test the GNOME Shell extension
+        run: gjs -m GestoLinux/GnomeExtension/tests/run-all.js
 
       - name: Build
         working-directory: GestoLinux

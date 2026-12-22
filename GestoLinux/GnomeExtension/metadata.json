@@ -1,0 +1,7 @@
+{
+    "uuid": "gesto@paulp143.github.io",
+    "name": "Gesto",
+    "description": "Lets Gesto's mouse gestures work in a Wayland session. It talks only to the Gesto daemon on this computer.",
+    "shell-version": ["46"],
+    "url": "https://github.com/paulp143/Gesto"
+}
