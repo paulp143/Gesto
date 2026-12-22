@@ -87,15 +87,21 @@ public final class FunctionMenuCoordinator {
 
     /// The answer is in: look at the window as it is now, then send the shortcut.
     private func performChoice(_ action: CustomAction, into source: UInt32, modifiersHeld: Bool) {
-        guard source != 0, activeWindow()?.id == source else {
+        // Every way a choice is dropped leaves a line in the log, and none carries a title, keys or a window name: a
+        // choice that does nothing must be traceable from the log alone.
+        guard source != 0, let current = activeWindow(), current.id == source else {
+            let reason = source != 0 && activeWindow() == nil ? "no window in focus" : "the window changed"
+            log("function menu: \(reason), nothing sent")
             send(.hudText(LinuxFunctionMenu.windowChangedHint, milliseconds: LinuxFunctionMenu.hintMilliseconds))
             return
         }
         guard !modifiersHeld else {
+            log("function menu: modifiers held, nothing sent")
             send(.hudText(LinuxFunctionMenu.releaseModifiersHint, milliseconds: LinuxFunctionMenu.hintMilliseconds))
             return
         }
         perform(action)
+        log("function menu: shortcut handed to the keyboard")
     }
 
     /// A new stroke began: the agent closes the menu itself, so the daemon only forgets it.

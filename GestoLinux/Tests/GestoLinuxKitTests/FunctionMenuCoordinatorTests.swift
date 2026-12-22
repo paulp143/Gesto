@@ -123,6 +123,8 @@ struct FunctionMenuCoordinatorTests {
         coordinator.chosen(menuID: openedID(recorder) ?? -1, index: 1)
         #expect(recorder.performed == [archive.action])
         #expect(coordinator.state == .idle)
+        // A choice leaves a trace in the log: only numbers, never the title or the keys of the entry.
+        #expect(recorder.logs.last == "function menu: shortcut handed to the keyboard")
     }
 
     @Test func windowChangeShowsHintAndSendsNothing() {
@@ -134,6 +136,19 @@ struct FunctionMenuCoordinatorTests {
         #expect(recorder.performed.isEmpty)
         #expect(recorder.sent.last == .hudText(LinuxFunctionMenu.windowChangedHint, milliseconds: LinuxFunctionMenu.hintMilliseconds))
         #expect(coordinator.state == .idle)
+        #expect(recorder.logs.last == "function menu: the window changed, nothing sent")
+    }
+
+    /// With no window in focus at the moment of the answer (the shell reported "none" while its menu closed) the choice
+    /// is dropped, and the log says that there was no window, which tells that case from a window that changed.
+    @Test func noWindowInFocusAtTheAnswerIsLoggedAsSuch() {
+        let recorder = FunctionRecorder()
+        let coordinator = makeCoordinator(recorder)
+        coordinator.requestOpen(profile: profile([reply]))
+        recorder.active = nil
+        coordinator.chosen(menuID: openedID(recorder) ?? -1, index: 0)
+        #expect(recorder.performed.isEmpty)
+        #expect(recorder.logs.last == "function menu: no window in focus, nothing sent")
     }
 
     @Test func heldModifiersShowHintAndSendNothing() {
@@ -144,6 +159,7 @@ struct FunctionMenuCoordinatorTests {
         coordinator.chosen(menuID: openedID(recorder) ?? -1, index: 0)
         #expect(recorder.performed.isEmpty)
         #expect(recorder.sent.last == .hudText(LinuxFunctionMenu.releaseModifiersHint, milliseconds: LinuxFunctionMenu.hintMilliseconds))
+        #expect(recorder.logs.last == "function menu: modifiers held, nothing sent")
     }
 
     /// Opens the menu and chooses its first row while the modifier query is still unanswered.
