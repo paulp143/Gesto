@@ -197,6 +197,7 @@ struct FunctionMenuCoordinatorTests {
         coordinator.strokePressed()
         recorder.answerModifierQueries()
         #expect(recorder.performed.isEmpty)
+        #expect(recorder.logs.last == "function menu: something newer happened, choice dropped")
     }
 
     @Test func aStopBeforeTheAnswerSendsNothing() {

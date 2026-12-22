@@ -78,7 +78,11 @@ public final class FunctionMenuCoordinator {
         closeWithoutMessage()
         let asked = generation
         modifiersHeld { [weak self] held in
-            guard let self, self.generation == asked else { return }
+            guard let self else { return }
+            guard self.generation == asked else {
+                self.log("function menu: something newer happened, choice dropped")
+                return
+            }
             // A second answer for the same choice must not send the shortcut again.
             self.generation &+= 1
             self.performChoice(entry.action, into: source, modifiersHeld: held)
@@ -89,8 +93,9 @@ public final class FunctionMenuCoordinator {
     private func performChoice(_ action: CustomAction, into source: UInt32, modifiersHeld: Bool) {
         // Every way a choice is dropped leaves a line in the log, and none carries a title, keys or a window name: a
         // choice that does nothing must be traceable from the log alone.
-        guard source != 0, let current = activeWindow(), current.id == source else {
-            let reason = source != 0 && activeWindow() == nil ? "no window in focus" : "the window changed"
+        let current = activeWindow()
+        guard source != 0, let current, current.id == source else {
+            let reason = source != 0 && current == nil ? "no window in focus" : "the window changed"
             log("function menu: \(reason), nothing sent")
             send(.hudText(LinuxFunctionMenu.windowChangedHint, milliseconds: LinuxFunctionMenu.hintMilliseconds))
             return
