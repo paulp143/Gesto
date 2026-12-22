@@ -551,10 +551,33 @@ struct PageWatchStateTests {
         _ = state.finished(first, canConfirm: true, snapshot: kept)
         _ = state.nameEvent()
         #expect(state.timerFired() == [.quickCheck])
-        #expect(state.quickCheckFinished(confirmed: false) == [.verify])
-        #expect(state.verifyFinished(confirmed: true).isEmpty)
+        #expect(state.quickCheckFinished(confirmed: false) == [.query])
+        _ = state.finished(first, snapshot: kept)
         #expect(state.nameEvent() == [.schedule])
         #expect(state.timerFired() == [.verify])
+    }
+
+    /// Only a confirmed check needs no read once more: its own follow-up stands for it. A check that fails on a
+    /// recheck reads, and that read is followed like every answer.
+    @Test func theAnswerOfAFailedRecheckIsReadOnceMoreAndAConfirmedOneIsNot() {
+        var failed = checkable()
+        _ = failed.watch(true, isRecheck: true)
+        _ = failed.verifyFinished(confirmed: false)
+        #expect(failed.finished(second) == [.send(second)])
+        #expect(failed.sendNeedsReread)
+        var confirmed = checkable()
+        _ = confirmed.watch(true, isRecheck: true)
+        _ = confirmed.verifyFinished(confirmed: true)
+        #expect(!confirmed.sendNeedsReread)
+    }
+
+    @Test func aTitleDuringACheckOfTheWayIsAQuickCheckOnlyForAPageThatCanBeConfirmed() {
+        var state = checkable()
+        _ = state.event()
+        _ = state.timerFired()
+        #expect(state.nameEvent().isEmpty)
+        #expect(state.verifyFinished(confirmed: true) == [.schedule])
+        #expect(state.timerFired() == [.verify], "no quick check for a page that cannot be confirmed by one")
     }
 
     @Test func anEventDuringACheckOfTheWayChecksAgainAfterThePause() {

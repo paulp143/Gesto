@@ -49,6 +49,10 @@ public struct PageWatchState: Sendable {
     /// After that many the report is left until the daemon asks again: no read without an end.
     public static let maximumSendRetries = 5
 
+    /// Whether the report just sent wants one more read after the pause (when it answers a question): not after a
+    /// confirmed check, which has its own follow-up.
+    public private(set) var sendNeedsReread = true
+
     /// A report went into the socket.
     public mutating func sent() {
         sendFailures = 0
@@ -90,6 +94,7 @@ public struct PageWatchState: Sendable {
             isAnsweringCheck = false
             mustReport = false
             isVerifyDue = true
+            sendNeedsReread = false
             return [.send(previousPage?.address)] + arm() + scheduleWhatCameDuringTheCheck()
         }
         // Events that change nothing slow the checks down, as they slow the reads.
@@ -98,7 +103,7 @@ public struct PageWatchState: Sendable {
         }
         let again = scheduleWhatCameDuringTheCheck()
         if !again.isEmpty { return again }
-        return isQuickDue ? schedule(full: false) : []
+        return isQuickDue ? schedule(full: !canConfirm) : []
     }
 
     /// The pause before a quick check: its own and short, because a check is cheap, but not shorter than this, so a
@@ -304,16 +309,11 @@ public struct PageWatchState: Sendable {
     public mutating func quickCheckFinished(confirmed: Bool) -> [Action] {
         guard isWatching, phase == .confirming else { return [] }
         if !confirmed || isFullDue {
-            // Under a menu the window is not the active one: the check by the way decides then, and later titles go
-            // by the way at once.
+            // The window of the page may no longer be the one in front, so only a read, which looks for the active
+            // window, can say which page it is now. Under a menu that read ends at the way to the page.
             canConfirm = false
             isQuickDue = false
             changedDuringQuery = false
-            if !isFullDue, pageToCheck != nil {
-                phase = .verifying
-                readCause = .afterCheck
-                return [.verify]
-            }
             isFullDue = false
             isEventDue = false
             phase = .querying
@@ -406,6 +406,7 @@ public struct PageWatchState: Sendable {
             // Not while reports do not go in: the pause grows with every failure.
             if sendFailures == 0 { pauseMilliseconds = Self.settleMilliseconds }
             mustReport = false
+            sendNeedsReread = true
             lastSent = .some(page)
             actions.append(.send(page))
         } else {

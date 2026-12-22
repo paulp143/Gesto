@@ -52,6 +52,10 @@ public final class AtspiPageConfirmation {
         /// Without the window state (a menu may be the active one): the way from the window to the document is
         /// unchanged, the document is shown and the address is the same.
         case path
+        /// As `path`, and the window of the page is the active one: what the state machine may confirm a page with.
+        /// The way alone holds for a window in the background as well, so it only counts inside a read, after the
+        /// scan for the active window.
+        case activePath
     }
 
     public init(backend: any AtspiBackend, snapshot: AtspiPageSnapshot, kind: Kind = .activeWindow) {
@@ -70,10 +74,16 @@ public final class AtspiPageConfirmation {
             backend.state(of: snapshot.window) { result in
                 if case .success(let bits) = result, bits & AtspiState.active != 0 { self.answered(true) } else { self.answered(false) }
             }
-        case .path:
+        case .path, .activePath:
             // Without a way to the document there is nothing to check it by.
             guard !snapshot.path.isEmpty else { return finish(false) }
             waiting = 2 + snapshot.path.count
+            if kind == .activePath {
+                waiting += 1
+                backend.state(of: snapshot.window) { result in
+                    if case .success(let bits) = result, bits & AtspiState.active != 0 { self.answered(true) } else { self.answered(false) }
+                }
+            }
             // Every node on the way still holds the next one, the last one the document. Lists beside the way change
             // (opening a menu changes the number of nodes), so they are not compared; a tab or a part of the page
             // that left its place breaks the way.

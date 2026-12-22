@@ -28,9 +28,7 @@ final class AgentPageWatch {
     private var settleToken = 0
     private var queryToken = 0
     /// The bus name of the app that held the last page; kept only while the watch runs. Only its events count.
-    private var lastPageBus: String? {
-        didSet { if lastPageBus != oldValue { bus?.setEventSender(lastPageBus) } }
-    }
+    private var lastPageBus: String?
     /// The daemon asked and the answer is not sent yet: after it, one more read follows.
     private var isAnswering = false
     private var registrationToken = 0
@@ -47,6 +45,9 @@ final class AgentPageWatch {
     func watch(_ enabled: Bool, number: Int, isRecheck: Bool = false) {
         self.number = number
         isAnswering = enabled
+        // A new question: another window, perhaps of another browser, whose events must not be dropped until a read
+        // has found its page. The app of the last page is still asked first.
+        if enabled && !isRecheck { bus?.setEventSender(nil) }
         perform(state.watch(enabled, isRecheck: isRecheck))
     }
 
@@ -62,10 +63,7 @@ final class AgentPageWatch {
             case .disconnect: disconnect()
             case .query: startQuery()
             case .quickCheck: startQuickCheck()
-            case .verify:
-                // Its own follow-up replaces the read once more of a whole answer.
-                isAnswering = false
-                startVerify()
+            case .verify: startVerify()
             case .registerMissingEvents: bus?.registerMissingEvents()
             case .schedule: scheduleSettle()
             case .send(let page):
@@ -78,10 +76,13 @@ final class AgentPageWatch {
                     if next.isEmpty, page == nil { sendNoneAgainOnce() } else { perform(next) }
                 } else {
                     state.sent()
+                    // A "none" that was still owed is covered by this report.
+                    owedNoneToken += 1
                     if isAnswering {
-                        // Once per answer: the first read can be older than the window change that caused the question.
+                        // Once per answer: the first read can be older than the window change that caused the
+                        // question. A confirmed check has its own follow-up.
                         isAnswering = false
-                        perform(state.rereadOnce())
+                        if state.sendNeedsReread { perform(state.rereadOnce()) }
                     }
                 }
             }
@@ -167,7 +168,11 @@ final class AgentPageWatch {
             // Ends the time limit of this read: a later timer finds another token.
             queryToken += 1
             query = nil
-            if page != nil { lastPageBus = running.successfulBus }
+            if page != nil {
+                lastPageBus = running.successfulBus
+                // Set after every page, because a new question takes the filter off again.
+                self.bus?.setEventSender(lastPageBus)
+            }
             if let outcome = running.outcome {
                 AgentPageDiagnostics.read(
                     outcome, foundPage: page != nil, mayKeep: previous != nil, pauseMilliseconds: state.pauseMilliseconds,
@@ -220,7 +225,7 @@ final class AgentPageWatch {
         }
         queryToken += 1
         let token = queryToken
-        let check = AtspiPageConfirmation(backend: bus, snapshot: kept, kind: .path)
+        let check = AtspiPageConfirmation(backend: bus, snapshot: kept, kind: .activePath)
         confirmation = check
         check.start { [unowned self] confirmed in
             guard token == queryToken else { return }

@@ -842,6 +842,10 @@ struct AtspiPageTests {
         var state = PageWatchState()
         /// The last page told to the daemon.
         var told: PageAddress??
+        /// As the agent keeps them.
+        var lastBus: String?
+        var lastSnapshot: AtspiPageSnapshot?
+        var reads = 0
 
         init(_ backend: FakeBackend) { self.backend = backend }
 
@@ -850,9 +854,12 @@ struct AtspiPageTests {
                 switch action {
                 case .connect: perform(state.connected(true))
                 case .query:
-                    let query = AtspiPageQuery(backend: backend, previous: state.previousPage)
+                    let query = AtspiPageQuery(backend: backend, preferredBus: lastBus, previous: state.previousPage)
                     var page: PageAddress?
                     query.start { page = $0 }
+                    if page != nil { lastBus = query.successfulBus }
+                    lastSnapshot = page == nil ? nil : query.snapshot
+                    reads += 1
                     perform(state.finished(page, canConfirm: query.canBeConfirmed, snapshot: query.snapshot))
                 case .send(let page):
                     told = .some(page)
@@ -862,8 +869,14 @@ struct AtspiPageTests {
                         continue
                     }
                     var confirmed = false
-                    AtspiPageConfirmation(backend: backend, snapshot: kept, kind: .path).start { confirmed = $0 }
+                    AtspiPageConfirmation(backend: backend, snapshot: kept, kind: .activePath).start { confirmed = $0 }
                     perform(state.verifyFinished(confirmed: confirmed))
+                case .quickCheck:
+                    var confirmed = false
+                    if let lastSnapshot {
+                        AtspiPageConfirmation(backend: backend, snapshot: lastSnapshot).start { confirmed = $0 }
+                    }
+                    perform(state.quickCheckFinished(confirmed: confirmed))
                 default: break
                 }
             }
@@ -872,7 +885,7 @@ struct AtspiPageTests {
         /// A question of the daemon, its answer and the read once more after it.
         func ask(isRecheck: Bool = false) {
             perform(state.watch(true, isRecheck: isRecheck))
-            perform(state.rereadOnce())
+            if state.sendNeedsReread { perform(state.rereadOnce()) }
             perform(state.timerFired())
         }
 
@@ -880,6 +893,63 @@ struct AtspiPageTests {
             perform(state.event())
             perform(state.timerFired())
         }
+
+        /// An event that only reports a new title.
+        func title() {
+            perform(state.nameEvent())
+            perform(state.timerFired())
+        }
+    }
+
+    // MARK: ACTIVE that lags behind a change of the window
+
+    /// Window A with the page `/a` and window B of the same browser with `/b`. The daemon saw the change to B while
+    /// the tree still called A active for two reads, so A counts as confirmed; then the tree catches up.
+    private func watchAfterALaggingChange() -> (watch: Watch, b: PageAddress) {
+        let browser = browser()
+        let other = browser.backend.add("frame", under: browser.application)
+        browser.backend.add("document web", under: other, state: Self.shown, uri: "https://example.com/b")
+        let watch = Watch(browser.backend)
+        watch.ask()
+        watch.ask()
+        #expect(watch.told == .some(blocked))
+        browser.backend.entries[browser.window]?.state = 0
+        browser.backend.entries[other]?.state = AtspiState.active
+        return (watch, PageAddress(host: "example.com", path: "/b"))
+    }
+
+    @Test func theEventOfTheWindowThatBecameActiveFindsTheOtherWindow() {
+        let (watch, b) = watchAfterALaggingChange()
+        watch.event()
+        #expect(watch.told == .some(b))
+    }
+
+    @Test func aTitleAfterALaggingChangeFindsTheOtherWindow() {
+        let (watch, b) = watchAfterALaggingChange()
+        watch.title()
+        #expect(watch.told == .some(b))
+    }
+
+    @Test func aRecheckAfterALaggingChangeFindsTheOtherWindow() {
+        let (watch, b) = watchAfterALaggingChange()
+        watch.ask(isRecheck: true)
+        #expect(watch.told == .some(b))
+    }
+
+    /// With the context menu open the check of the active window fails, and the read that follows ends at the way to
+    /// the page: no window is walked.
+    @Test func underAMenuTheReadAfterAFailedCheckWalksNoWindow() {
+        let browser = browser()
+        let watch = Watch(browser.backend)
+        watch.ask()
+        browser.openWindowWithoutDocument()
+        watch.event()
+        for _ in 0..<50 { browser.backend.add("section", under: browser.application) }
+        browser.backend.calls = []
+        watch.event()
+        #expect(watch.told == .some(blocked))
+        #expect(browser.backend.roleReads <= 1, "only the menu is looked into")
+        #expect(!browser.backend.calls.contains { if case .touch = $0 { true } else { false } })
     }
 
     private struct Browser {
@@ -1303,7 +1373,11 @@ struct AtspiPageTests {
         let source = try String(contentsOf: Self.packageRoot.appendingPathComponent("Desktop/Sources/CGestoGtk/gesto_atspi.c"), encoding: .utf8)
         #expect(source.contains("strcmp(sender, atspi->event_sender)"))
         let watch = try String(contentsOf: Self.packageRoot.appendingPathComponent("Desktop/Sources/GestoLinuxAgent/AgentPageWatch.swift"), encoding: .utf8)
-        #expect(watch.contains("bus?.setEventSender(lastPageBus)"))
+        #expect(watch.contains("self.bus?.setEventSender(lastPageBus)"))
+        #expect(watch.contains("if enabled && !isRecheck { bus?.setEventSender(nil) }"), "a new question takes the filter off")
+        #expect(watch.contains("owedNoneToken += 1\n                    if isAnswering"), "a report that went in owes no none")
+        #expect(watch.contains("kind: .activePath"), "the state never confirms a page by the way alone")
+        #expect(watch.contains("if state.sendNeedsReread { perform(state.rereadOnce()) }"))
         #expect(watch.contains("sendNoneAgainOnce()"))
         #expect(watch.contains("retryRegistrationOnce()"))
         #expect(watch.contains("state.timerMilliseconds"))
