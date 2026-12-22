@@ -37,6 +37,24 @@ public enum UnixDomainSocket {
         return descriptor
     }
 
+    /// Like `listen`, but the socket appears at `path` only when it is ready and private: it is set up at
+    /// `path + ".new"` and then renamed. A file monitor that waits for `path` can connect at once. A file at `path`
+    /// that is not a socket of this user stays, and the result is `nil`.
+    public static func listenAtomically(path: String) -> Int32? {
+        var status = stat()
+        if lstat(path, &status) == 0 {
+            guard (status.st_mode & S_IFMT) == S_IFSOCK, status.st_uid == getuid() else { return nil }
+        }
+        let temporary = path + ".new"
+        guard let descriptor = listen(path: temporary) else { return nil }
+        guard rename(temporary, path) == 0 else {
+            unlink(temporary)
+            close(descriptor)
+            return nil
+        }
+        return descriptor
+    }
+
     /// The next waiting client (non-blocking, close-on-exec), or `nil` if none waits.
     public static func accept(listening: Int32) -> Int32? {
         // `accept4` is a GNU extension that Swift's Glibc does not expose; the flags are set right after. The agent

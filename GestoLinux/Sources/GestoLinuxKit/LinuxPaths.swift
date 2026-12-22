@@ -41,6 +41,12 @@ public enum LinuxPaths {
         absolute(environment["XDG_RUNTIME_DIR"]).map { $0 + "/gesto-update.sock" }
     }
 
+    /// Absolute $XDG_RUNTIME_DIR + "/gesto-shell.sock": the socket the GNOME Shell extension connects to. `nil`
+    /// without an absolute runtime directory, for the same reason as `updateSocket`.
+    public static func shellSocket(environment: [String: String]) -> String? {
+        absolute(environment["XDG_RUNTIME_DIR"]).map { $0 + "/gesto-shell.sock" }
+    }
+
     /// Path to the public key of the running install (`<directory>/../share/gesto/update-key.gpg`), or `nil`
     /// for an unsafe path. The environment is deliberately not consulted: a key from elsewhere must not
     /// be able to vouch for an update.

@@ -350,6 +350,8 @@ public enum AgentWireFormat {
 public struct LineSplitter {
     private var pending: [UInt8] = []
     private var isDiscarding = false
+    /// `true` once a line was dropped for its length, for a receiver that ends the connection then.
+    public private(set) var hasDroppedLine = false
 
     public init() {
         pending.reserveCapacity(256)
@@ -368,6 +370,7 @@ public struct LineSplitter {
             } else if !isDiscarding {
                 if pending.count >= AgentWireFormat.maximumLineBytes {
                     isDiscarding = true
+                    hasDroppedLine = true
                     pending.removeAll(keepingCapacity: true)
                 } else {
                     pending.append(byte)

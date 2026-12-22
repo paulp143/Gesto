@@ -74,6 +74,32 @@ struct UnixDomainSocketTests {
         #expect(status.st_uid == getuid())
     }
 
+    @Test func anAtomicSocketIsCompleteWhenItAppears() throws {
+        let directory = try makeDirectory()
+        defer { try? FileManager.default.removeItem(atPath: directory) }
+        let path = directory + "/shell.sock"
+        let stale = try #require(UnixDomainSocket.listen(path: path))
+        close(stale)
+        let server = try #require(UnixDomainSocket.listenAtomically(path: path))
+        defer { close(server) }
+        var status = stat()
+        #expect(lstat(path, &status) == 0)
+        #expect(status.st_mode & 0o777 == 0o600)
+        #expect(!FileManager.default.fileExists(atPath: path + ".new"))
+        let client = try #require(UnixDomainSocket.connect(path: path))
+        close(client)
+    }
+
+    @Test func anAtomicSocketDoesNotReplaceAForeignFile() throws {
+        let directory = try makeDirectory()
+        defer { try? FileManager.default.removeItem(atPath: directory) }
+        let path = directory + "/shell.sock"
+        try Data("precious".utf8).write(to: URL(fileURLWithPath: path))
+        #expect(UnixDomainSocket.listenAtomically(path: path) == nil)
+        #expect(try String(contentsOfFile: path, encoding: .utf8) == "precious")
+        #expect(!FileManager.default.fileExists(atPath: path + ".new"))
+    }
+
     @Test func peerUserIDIsOwnUID() throws {
         let directory = try makeDirectory()
         defer { try? FileManager.default.removeItem(atPath: directory) }
