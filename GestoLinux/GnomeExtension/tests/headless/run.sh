@@ -38,8 +38,9 @@
 # opening, and "Files" starts the Files app of the system (Nautilus), with the folders of this run only. The word must
 # not show up in a log.
 # GESTO_HEADLESS_SCREENSHOTS=<existing folder> (needs GESTO_HEADLESS_INPUT) puts PNG pictures of the virtual monitor
-# with line and HUD there, to be looked at: overlay-stroke.png and overlay-reconnected.png. Nothing else is written
-# outside the temporary folder.
+# with line and HUD, the help bar, the function menu and the search menu there, to be looked at: overlay-stroke.png,
+# overlay-reconnected.png, help-bar.png, function-menu.png, function-menu-corner.png and search-menu.png. Nothing else
+# is written outside the temporary folder.
 #
 # What is kept apart from the running session:
 # - the environment is built from nothing, so no display, session bus or desktop variable of the session gets in;
@@ -438,6 +439,51 @@ stop_testbed() {
     stop_daemon
 }
 
+# end_files_app: ends the Files app (Nautilus) that "Files" of the search menu started, and waits until its name on
+# the private session bus is free. Otherwise a later test window with the same application id only activates the
+# running app and ends: the test would look at the wrong window and close_window would close nothing. The process is
+# found as the owner of the bus name on the private bus, never by its name, and only ended if it belongs to this run.
+end_files_app() {
+    local name="org.gnome.Nautilus" reply pid
+    bus_name_has_owner "$name" || return 0
+    reply="$(gdbus call --session --timeout 5 --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \
+        --method org.freedesktop.DBus.GetConnectionUnixProcessID "$name")" || die "no process for $name"
+    # "(uint32 1234,)"
+    pid="${reply//[!0-9]/}"
+    [[ -n "$pid" ]] || die "cannot read the process of $name from: $reply"
+    is_of_this_run "$pid" || die "the owner of $name does not belong to this run"
+    stop_process_of_run "$pid"
+    wait_until "the name $name is free" bus_name_is_free "$name"
+}
+
+# is_of_this_run <pid>: like belongs_to_run, for the part that runs inside the isolated environment, where the
+# runtime folder is in the environment and `root` is not set.
+is_of_this_run() {
+    [[ -O "/proc/$1" ]] && grep -qzxF -- "XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR" "/proc/$1/environ" 2>/dev/null
+}
+
+bus_name_has_owner() {
+    [[ "$(gdbus call --session --timeout 5 --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \
+        --method org.freedesktop.DBus.NameHasOwner "$1")" == "(true,)" ]]
+}
+
+bus_name_is_free() {
+    ! bus_name_has_owner "$1"
+}
+
+# stop_process_of_run <pid>: like stop_process, for a process that is not a child of this script.
+stop_process_of_run() {
+    local pid="$1" signal
+    for signal in TERM KILL; do
+        is_of_this_run "$pid" || return 0
+        kill "-$signal" "$pid" 2>/dev/null || return 0
+        for _ in $(seq 30); do
+            kill -0 "$pid" 2>/dev/null || return 0
+            sleep 0.1
+        done
+    done
+}
+
 # count_of <file> <fixed line>
 count_of() { grep -cxF -- "$2" "$1" || true; }
 
@@ -683,6 +729,8 @@ search_menu_tests() {
         die "the selected text is in a log"
     fi
     stop_testbed
+    # The Files window stays after the test; the next test window with its application id would only activate it.
+    end_files_app
 }
 
 # The triggers with real input from virtual devices of the test shell. Keyvals: F9 65478, c 99, t 116, Left 65361.
@@ -867,7 +915,8 @@ input_tests() {
     stop_testbed
 
     function_menu_tests
-    # Last: the Files window of the system stays until the end of the run.
+    # Last of these: it starts the Files app of the system, which it ends again at its end (end_files_app), so that
+    # the window with the same application id of the next section is a window of its own.
     search_menu_tests
 }
 
