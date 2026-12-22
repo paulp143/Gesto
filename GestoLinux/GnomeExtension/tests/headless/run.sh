@@ -191,6 +191,10 @@ cleanup() {
     stop_process "$system_bus_pid"
 }
 
+has_ended() {
+    ! kill -0 "$1" 2>/dev/null
+}
+
 # wait_until <description> <command...>
 wait_until() {
     local description="$1"
@@ -339,14 +343,19 @@ testbed_tests() {
         die "the testbed does not see the Wayland session"
     fi
     close_window
-    # The usual way to start an app: from the open overview, which then closes and gives the window the focus.
+    # A window opened under the open overview gets the focus once the overview is closed. When a user starts an app
+    # from the overview, the shell closes it; here the script does.
     wait_until "the overview is open" set_overview true
     open_window com.microsoft.VSCode
     wait_until "the overview is closed again" set_overview false
     wait_until "the profile of a window opened under the overview" \
         grep -qF "profile: com.microsoft.VSCode" "$daemon_log"
     close_window
-    stop_daemon
+    # The end of the session: with the shell gone, the testbed ends by itself.
+    stop_process "$shell_pid"
+    shell_pid=""
+    wait_until "the testbed ends with the session" has_ended "$daemon_pid"
+    daemon_pid=""
 }
 
 # The extension must not have logged anything, and no script error of the shell may come from it.
