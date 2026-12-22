@@ -285,6 +285,35 @@ void gesto_tray_set_update(const char *label);
 /* A desktop notification (org.freedesktop.Notifications), sent asynchronously; failures are ignored. */
 void gesto_notify(const char *summary, const char *body);
 
+/*
+ * The page of a browser over the accessibility bus (AT-SPI), with GDBus (issue #336). Nothing happens before
+ * `gesto_atspi_open`, which the agent calls only while the daemon asks for the page. The `Text` interface is never
+ * used (normal entries return their content through it), and no answer is stored or logged here.
+ */
+enum {
+    GESTO_ATSPI_CHILDREN = 0,     /* strings: bus and path of every child, one after the other; `count` is their number */
+    GESTO_ATSPI_ROLE_NAME = 1,    /* strings[0]: the role name */
+    GESTO_ATSPI_STATE = 2,        /* number: the state bits, bit n = state n of the first 64 */
+    GESTO_ATSPI_DOCUMENT_URI = 3, /* strings[0]: the attribute "URI" of the document, empty if there is none */
+    GESTO_ATSPI_RELATIONS = 4     /* only to wake the tree of an app; no answer data */
+};
+/* `ok` 0: the call failed, timed out or was refused; the other values are then empty. `strings` is valid for the
+   duration of the call only. */
+typedef void (*gesto_atspi_reply_cb)(void *context, int ok, unsigned long long number, unsigned count,
+                                     const char *const *strings);
+/* Connects to the accessibility bus and subscribes to the events that can change the visible page (a tab or a list
+   selection changed, a title changed, a document finished loading). `connected(ctx, 1)` once it is ready,
+   `connected(ctx, 0)` if not. `event(ctx)` for each of those events, on the main loop. Both releases run once. The
+   handle is valid until `gesto_atspi_close`. */
+void *gesto_atspi_open(gesto_int_cb connected, void *connected_ctx, gesto_release connected_release,
+                       gesto_cb event, void *event_ctx, gesto_release event_release);
+/* Cancels every call, ends the subscriptions and the connection. A callback that was not called yet never is. */
+void gesto_atspi_close(void *handle);
+/* One asynchronous call about the object `bus` / `path` (a bus name and an object path of the accessibility bus).
+   `callback` runs at most once, on the main loop; `release(ctx)` runs exactly once. */
+void gesto_atspi_call(void *handle, int kind, const char *bus, const char *path, gesto_atspi_reply_cb callback,
+                      void *ctx, gesto_release release);
+
 #endif
 
 #endif

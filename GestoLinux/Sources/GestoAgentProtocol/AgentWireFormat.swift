@@ -7,6 +7,10 @@ public enum AgentWireFormat {
     /// Longest selected text in UTF-8 bytes that `search-files` carries (issue #230). The core cuts a query to 200
     /// characters, so this only bounds a damaged or hostile line.
     public static let maximumQueryBytes = 1024
+    /// Longest host and longest path that `page` carries (issue #336), in UTF-8 bytes. The agent drops a longer path
+    /// before it sends; these only bound a damaged or hostile line.
+    public static let maximumPageHostBytes = 255
+    public static let maximumPagePathBytes = 8192
 
     // MARK: Encoding
 
@@ -72,6 +76,8 @@ public enum AgentWireFormat {
             return line(fields)
         case .functionMenuClose:
             return line(["function-menu-close"])
+        case .pageWatch(let enabled):
+            return line(["page-watch", enabled ? "1" : "0"])
         }
     }
 
@@ -85,6 +91,8 @@ public enum AgentWireFormat {
         case .searchFiles(let query): line(["search-files", escaped(query)])
         case .filesLaunchFailed: line(["files-launch-failed"])
         case .functionMenuChoose(let id, let index): line(["function-menu-choose", String(id), String(index)])
+        case .page(let host, let path): line(["page", escaped(host), escaped(path)])
+        case .pageNone: line(["page-none"])
         }
     }
 
@@ -169,6 +177,9 @@ public enum AgentWireFormat {
             return .functionMenuOpen(id: items.id, items: items.rows)
         case ("function-menu-close", 0):
             return .functionMenuClose
+        case ("page-watch", 1):
+            guard let enabled = flag(arguments[arguments.startIndex]) else { return nil }
+            return .pageWatch(enabled)
         default:
             return nil
         }
@@ -200,6 +211,12 @@ public enum AgentWireFormat {
         case ("function-menu-choose", 2):
             guard let id = number(fields[1]), let index = number(fields[2]) else { return nil }
             return .functionMenuChoose(id: id, index: index)
+        case ("page", 2):
+            // A page has a host; the path may be empty (the root page). Both are bounded.
+            guard let host = unescaped(fields[1]), !host.isEmpty, host.utf8.count <= maximumPageHostBytes,
+                  let path = unescaped(fields[2]), path.utf8.count <= maximumPagePathBytes else { return nil }
+            return .page(host: host, path: path)
+        case ("page-none", 0): return .pageNone
         default: return nil
         }
     }

@@ -23,12 +23,13 @@ struct OverlayRouterTests {
         .launchFiles,
         .functionMenuOpen(id: 1, items: []),
         .functionMenuClose,
+        .pageWatch(true),
     ]
 
     /// Exhaustive on purpose: a new kind of message does not compile until it has a target here.
     private static func belongsToTheAgent(_ message: DaemonToAgent) -> Bool {
         switch message {
-        case .tray, .problem, .updateSetting:
+        case .tray, .problem, .updateSetting, .pageWatch:
             true
         case .hudShow, .hudUpdate, .hudHide, .hudText, .helpBar, .helpBarHide, .strokeBegin, .trailPoint,
              .overlayStyle, .searchMenuOpen, .searchMenuClose, .launchFiles, .functionMenuOpen, .functionMenuClose:

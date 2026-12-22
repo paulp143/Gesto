@@ -1,0 +1,236 @@
+#if os(Linux)
+import CGestoGtk
+import Foundation
+import GestoAgentProtocol
+import GestoLinuxKit
+
+/// Reads the page of the browser in front for the daemon (issue #336), and only while the daemon asks for it with
+/// `page-watch 1`. Until then this object holds nothing: no connection to the accessibility bus, no subscription, no
+/// call, no timer. `page-watch 0` closes everything again.
+///
+/// What is read, when and for how long is decided in GestoLinuxKit (`PageWatchState`, `AtspiPageQuery`); this file
+/// only connects them to the bus and to GLib timers. A browser that does not answer cannot block the agent: every
+/// call is asynchronous, and a read is cancelled after `AtspiPageQuery.deadlineMilliseconds`. Neither the address nor
+/// the host is stored beyond the report, printed or logged here, and no error text is written.
+///
+/// No Swift concurrency: the callbacks come from the GLib main loop, which runs on the main thread.
+final class AgentPageWatch {
+    private let send: (AgentToDaemon) -> Void
+    private var state = PageWatchState()
+    private var bus: AgentAtspiBus?
+    private var query: AtspiPageQuery?
+    /// Timers cannot be taken back; one that runs after its time has changed (its token differs) does nothing.
+    private var settleToken = 0
+    private var queryToken = 0
+
+    init(send: @escaping (AgentToDaemon) -> Void) {
+        self.send = send
+    }
+
+    /// The daemon's `page-watch`.
+    func watch(_ enabled: Bool) {
+        perform(state.watch(enabled))
+    }
+
+    /// The agent ends: the connection goes with it.
+    func stop() {
+        watch(false)
+    }
+
+    private func perform(_ actions: [PageWatchState.Action]) {
+        for action in actions {
+            switch action {
+            case .connect: connect()
+            case .disconnect: disconnect()
+            case .query: startQuery()
+            case .schedule: scheduleSettle()
+            case .send(let page):
+                send(page.map { .page(host: $0.host, path: $0.path) } ?? .pageNone)
+            }
+        }
+    }
+
+    // MARK: Connection
+
+    private func connect() {
+        let bus = AgentAtspiBus(
+            connected: { [unowned self] isOpen in perform(state.connected(isOpen)) },
+            event: { [unowned self] in perform(state.event()) }
+        )
+        self.bus = bus
+    }
+
+    private func disconnect() {
+        settleToken += 1
+        queryToken += 1
+        let running = query
+        query = nil
+        let closing = bus
+        bus = nil
+        // Cancelled first: its end reports into a state that no longer waits for it.
+        running?.cancel()
+        closing?.close()
+    }
+
+    // MARK: Reading
+
+    private func startQuery() {
+        guard let bus else { return }
+        queryToken += 1
+        let token = queryToken
+        let running = AtspiPageQuery(backend: bus)
+        query = running
+        running.start { [unowned self] page in
+            guard token == queryToken else { return }
+            // Ends the time limit of this read: a later timer finds another token.
+            queryToken += 1
+            query = nil
+            perform(state.finished(page))
+        }
+        // The whole read has a limit; a browser that hangs ends it as "no page" until the next event.
+        guard query === running else { return }
+        after(milliseconds: UInt32(AtspiPageQuery.deadlineMilliseconds)) { [weak self] in
+            guard let self, token == self.queryToken else { return }
+            self.query?.cancel()
+        }
+    }
+
+    private func scheduleSettle() {
+        settleToken += 1
+        let token = settleToken
+        after(milliseconds: UInt32(PageWatchState.settleMilliseconds)) { [weak self] in
+            guard let self, token == self.settleToken else { return }
+            self.perform(self.state.timerFired())
+        }
+    }
+
+    private func after(milliseconds: UInt32, _ action: @escaping () -> Void) {
+        let box = Unmanaged.passRetained(ActionBox(action)).toOpaque()
+        _ = gesto_timeout_once(milliseconds, { context in
+            guard let context else { return }
+            Unmanaged<ActionBox>.fromOpaque(context).takeUnretainedValue().action()
+        }, box, { context in
+            if let context { Unmanaged<ActionBox>.fromOpaque(context).release() }
+        })
+    }
+}
+
+private final class ActionBox {
+    let action: () -> Void
+    init(_ action: @escaping () -> Void) { self.action = action }
+}
+
+/// The accessibility bus as `AtspiBackend`: every call goes through `gesto_atspi_call`. Created only when the daemon
+/// asks for the page, it connects at once; `close` cancels everything that is still under way.
+private final class AgentAtspiBus: AtspiBackend {
+    let root = AtspiNodeRef(bus: "org.a11y.atspi.Registry", path: "/org/a11y/atspi/accessible/root")
+
+    private var handle: UnsafeMutableRawPointer?
+
+    private final class Callbacks {
+        let connected: (Bool) -> Void
+        let event: () -> Void
+        init(connected: @escaping (Bool) -> Void, event: @escaping () -> Void) {
+            self.connected = connected
+            self.event = event
+        }
+    }
+
+    init(connected: @escaping (Bool) -> Void, event: @escaping () -> Void) {
+        let callbacks = Callbacks(connected: connected, event: event)
+        let connectedContext = Unmanaged.passRetained(callbacks).toOpaque()
+        let eventContext = Unmanaged.passRetained(callbacks).toOpaque()
+        handle = gesto_atspi_open({ context, isOpen in
+            guard let context else { return }
+            Unmanaged<Callbacks>.fromOpaque(context).takeUnretainedValue().connected(isOpen != 0)
+        }, connectedContext, { context in
+            if let context { Unmanaged<Callbacks>.fromOpaque(context).release() }
+        }, { context in
+            guard let context else { return }
+            Unmanaged<Callbacks>.fromOpaque(context).takeUnretainedValue().event()
+        }, eventContext, { context in
+            if let context { Unmanaged<Callbacks>.fromOpaque(context).release() }
+        })
+    }
+
+    func close() {
+        guard let handle else { return }
+        self.handle = nil
+        gesto_atspi_close(handle)
+    }
+
+    // MARK: AtspiBackend
+
+    func children(of node: AtspiNodeRef, completion: @escaping (AtspiResult<[AtspiNodeRef]>) -> Void) {
+        call(GESTO_ATSPI_CHILDREN, node) { reply in
+            guard reply.isOK else { return completion(.failure(.unavailable)) }
+            var nodes: [AtspiNodeRef] = []
+            var index = 0
+            while index + 1 < reply.strings.count {
+                nodes.append(AtspiNodeRef(bus: reply.strings[index], path: reply.strings[index + 1]))
+                index += 2
+            }
+            completion(.success(nodes))
+        }
+    }
+
+    func roleName(of node: AtspiNodeRef, completion: @escaping (AtspiResult<String>) -> Void) {
+        call(GESTO_ATSPI_ROLE_NAME, node) { reply in
+            if reply.isOK, let role = reply.strings.first { completion(.success(role)) } else { completion(.failure(.unavailable)) }
+        }
+    }
+
+    func state(of node: AtspiNodeRef, completion: @escaping (AtspiResult<UInt64>) -> Void) {
+        call(GESTO_ATSPI_STATE, node) { reply in
+            if reply.isOK { completion(.success(reply.number)) } else { completion(.failure(.unavailable)) }
+        }
+    }
+
+    func uri(of node: AtspiNodeRef, completion: @escaping (AtspiResult<String?>) -> Void) {
+        call(GESTO_ATSPI_DOCUMENT_URI, node) { reply in
+            guard reply.isOK else { return completion(.failure(.unavailable)) }
+            let uri = reply.strings.first ?? ""
+            completion(.success(uri.isEmpty ? nil : uri))
+        }
+    }
+
+    func touch(_ node: AtspiNodeRef, completion: @escaping (AtspiResult<Void>) -> Void) {
+        call(GESTO_ATSPI_RELATIONS, node) { reply in
+            completion(reply.isOK ? .success(()) : .failure(.unavailable))
+        }
+    }
+
+    // MARK: Calls
+
+    private struct Reply {
+        let isOK: Bool
+        let number: UInt64
+        let strings: [String]
+    }
+
+    private final class ReplyBox {
+        let handler: (Reply) -> Void
+        init(_ handler: @escaping (Reply) -> Void) { self.handler = handler }
+    }
+
+    private func call(_ kind: Int, _ node: AtspiNodeRef, _ handler: @escaping (Reply) -> Void) {
+        guard let handle else {
+            handler(Reply(isOK: false, number: 0, strings: []))
+            return
+        }
+        let box = Unmanaged.passRetained(ReplyBox(handler)).toOpaque()
+        gesto_atspi_call(handle, Int32(kind), node.bus, node.path, { context, ok, number, count, strings in
+            guard let context else { return }
+            var values: [String] = []
+            if ok != 0, let strings {
+                for index in 0..<Int(count) { values.append(String(cString: strings[index]!)) }
+            }
+            Unmanaged<ReplyBox>.fromOpaque(context).takeUnretainedValue().handler(
+                Reply(isOK: ok != 0, number: UInt64(number), strings: values)
+            )
+        }, box, { context in
+            if let context { Unmanaged<ReplyBox>.fromOpaque(context).release() }
+        })
+    }
+}
+#endif

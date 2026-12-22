@@ -37,12 +37,14 @@ struct AgentWireFormatTests {
         .functionMenuOpen(id: 1, items: [FunctionMenuItem(iconName: "", title: "A\tB", shortcutLabel: "Strg+R")]),
         .functionMenuOpen(id: 2, items: (0..<FunctionMenuItem.maximumCount).map { FunctionMenuItem(iconName: "x-symbolic", title: "Eintrag \($0)", shortcutLabel: "") }),
         .functionMenuClose,
+        .pageWatch(true), .pageWatch(false),
     ]
 
     static let agentMessages: [AgentToDaemon] = [
         .ready(hud: true, trail: true), .ready(hud: true, trail: false), .ready(hud: false, trail: false), .openSettings, .togglePause, .quit,
         .searchFiles(query: "Straße ü"), .filesLaunchFailed,
         .functionMenuChoose(id: 3, index: 0),
+        .page(host: "example.com", path: "/a/b"), .page(host: "example.com", path: ""), .pageNone,
     ]
 
     private static func line(_ encoded: String) -> Substring {
@@ -292,6 +294,29 @@ struct AgentWireFormatTests {
     @Test func functionMenuChooseRejectsNonNumbers() {
         #expect(AgentWireFormat.decodeAgentMessage("function-menu-choose\ta\t1") == nil)
         #expect(AgentWireFormat.decodeAgentMessage("function-menu-choose\t1") == nil)
+    }
+
+    @Test(arguments: ["page-watch", "page-watch\t2", "page-watch\t", "page-watch\t1\t1", "page-watch\ttrue"])
+    func pageWatchRejectsBadFlags(line: String) {
+        #expect(AgentWireFormat.decodeDaemonMessage(Substring(line)) == nil)
+    }
+
+    /// A page needs a host; the address is bounded so a damaged line is not taken whole.
+    @Test(arguments: [
+        "page", "page\t", "page\texample.com", "page\t\t/a", "page\texample.com\t/a\textra", "page-none\tx",
+        "page\texample.com\t/bad\\x",
+    ])
+    func pageRejectsDamagedLines(line: String) {
+        #expect(AgentWireFormat.decodeAgentMessage(Substring(line)) == nil)
+    }
+
+    @Test func pageRejectsOverlongHostAndPath() {
+        let host = String(repeating: "a", count: AgentWireFormat.maximumPageHostBytes + 1)
+        #expect(AgentWireFormat.decodeAgentMessage(Substring("page\t\(host)\t/")) == nil)
+        let path = "/" + String(repeating: "a", count: AgentWireFormat.maximumPagePathBytes)
+        #expect(AgentWireFormat.decodeAgentMessage(Substring("page\texample.com\t\(path)")) == nil)
+        let longest = "/" + String(repeating: "a", count: AgentWireFormat.maximumPagePathBytes - 1)
+        #expect(AgentWireFormat.decodeAgentMessage(Substring("page\texample.com\t\(longest)")) != nil)
     }
 
     @Test func functionMenuOpenEscapesTitles() {

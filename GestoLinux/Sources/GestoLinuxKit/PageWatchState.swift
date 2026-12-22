@@ -1,0 +1,134 @@
+/// What the agent does for `page-watch` (issue #336), as a state machine without any bus: when it connects, reads,
+/// reports and lets go. The agent does what `Action` says. Nothing happens, and no connection exists, before the
+/// daemon asks with `page-watch 1`, and `page-watch 0` ends everything again.
+///
+/// Every `page-watch 1` gives a fresh report, also while the watch already runs, because the daemon asks for it at
+/// the moments it needs the page (a new window in front). Events that change the page are bundled into one read
+/// after a short pause, and a page that did not change is not reported again.
+public struct PageWatchState: Sendable {
+    public enum Action: Equatable, Sendable {
+        /// Open the connection to the accessibility bus and its subscriptions; answer with `connected`.
+        case connect
+        /// Close the connection, cancel a running read and the pause timer.
+        case disconnect
+        /// Read the page now (with the time limit of `AtspiPageQuery.deadlineMilliseconds`); answer with `finished`.
+        case query
+        /// Start the pause timer (`settleMilliseconds`); answer with `timerFired`.
+        case schedule
+        /// Tell the daemon: the page, or `nil` for "none".
+        case send(PageAddress?)
+    }
+
+    /// How long events are collected before the page is read: the address is right once the load is complete.
+    public static let settleMilliseconds = 100
+
+    private enum Phase { case idle, connecting, ready, querying }
+
+    private var phase = Phase.idle
+    private var isWatching = false
+    private var isTimerPending = false
+    /// An event came while a read was running: its result may be old.
+    private var changedDuringQuery = false
+    /// The daemon asked while a read was running: that read may be older than the question.
+    private var askedDuringQuery = false
+    /// A report is owed, whether the page changed or not (the daemon asked).
+    private var mustReport = false
+    /// The page last told to the daemon; `.some(nil)` is "none".
+    private var lastSent: PageAddress??
+
+    public init() {}
+
+    /// The daemon's `page-watch`.
+    public mutating func watch(_ enabled: Bool) -> [Action] {
+        guard enabled else {
+            guard isWatching || phase != .idle else { return [] }
+            self = PageWatchState()
+            return [.disconnect]
+        }
+        isWatching = true
+        mustReport = true
+        switch phase {
+        case .idle:
+            phase = .connecting
+            return [.connect]
+        case .connecting:
+            return []
+        case .ready:
+            phase = .querying
+            return [.query]
+        case .querying:
+            askedDuringQuery = true
+            return []
+        }
+    }
+
+    /// The connection is open (`true`), or could not be opened.
+    public mutating func connected(_ isOpen: Bool) -> [Action] {
+        guard isWatching, phase == .connecting else { return [] }
+        guard isOpen else {
+            // Told "none" and given up: the next `page-watch 1` tries again.
+            self = PageWatchState()
+            return [.send(nil), .disconnect]
+        }
+        phase = .querying
+        return [.query]
+    }
+
+    /// The connection is gone while it was wanted (the accessibility bus ended).
+    public mutating func connectionLost() -> [Action] {
+        guard isWatching else { return [] }
+        self = PageWatchState()
+        return [.send(nil), .disconnect]
+    }
+
+    /// One of the events that can change the page.
+    public mutating func event() -> [Action] {
+        guard isWatching, phase == .ready || phase == .querying else { return [] }
+        if phase == .querying {
+            changedDuringQuery = true
+            return []
+        }
+        return schedule()
+    }
+
+    /// The pause timer ran out.
+    public mutating func timerFired() -> [Action] {
+        guard isWatching, isTimerPending else { return [] }
+        isTimerPending = false
+        guard phase == .ready else {
+            if phase == .querying { changedDuringQuery = true }
+            return []
+        }
+        phase = .querying
+        return [.query]
+    }
+
+    /// The read ended, with the page or with `nil` (not found, failed or cancelled at the time limit).
+    public mutating func finished(_ page: PageAddress?) -> [Action] {
+        guard isWatching, phase == .querying else { return [] }
+        phase = .ready
+        if askedDuringQuery {
+            askedDuringQuery = false
+            changedDuringQuery = false
+            phase = .querying
+            return [.query]
+        }
+        if changedDuringQuery {
+            // What was read may be old; the read after the pause says what is true.
+            changedDuringQuery = false
+            return schedule()
+        }
+        if mustReport || lastSent != .some(page) {
+            mustReport = false
+            lastSent = .some(page)
+            return [.send(page)]
+        }
+        return []
+    }
+
+    private mutating func schedule() -> [Action] {
+        guard !isTimerPending else { return [] }
+        isTimerPending = true
+        return [.schedule]
+    }
+}

@@ -43,7 +43,8 @@ public struct OverlayRouter: Sendable {
 
     public func target(for message: DaemonToAgent) -> Target {
         switch message {
-        case .tray, .problem, .updateSetting:
+        // The page is read by the agent in either session; only the drawing may be done by the shell.
+        case .tray, .problem, .updateSetting, .pageWatch:
             .agent
         case .hudShow, .hudUpdate, .hudHide, .hudText, .helpBar, .helpBarHide, .strokeBegin, .trailPoint,
              .overlayStyle, .searchMenuOpen, .searchMenuClose, .launchFiles, .functionMenuOpen, .functionMenuClose:

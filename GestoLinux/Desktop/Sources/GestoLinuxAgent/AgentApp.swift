@@ -42,6 +42,8 @@ final class AgentApp {
     private var searchMenu = AgentSearchMenu(isAvailable: false, send: { _ in }, hint: { _ in })
     /// The function menu (issue #318); unavailable until `start` knows whether X11 is in use.
     private var functionMenu = AgentFunctionMenu(isAvailable: false, send: { _ in })
+    /// The page of the browser (issue #336). Holds nothing, and opens no connection, until the daemon asks.
+    private lazy var pageWatch = AgentPageWatch(send: { [unowned self] in send($0) })
 
     func start() {
         guard gesto_init() == 1 else {
@@ -104,6 +106,7 @@ final class AgentApp {
     /// Ends what the agent started; called when the main loop is over.
     func stop() {
         updateHub?.stop()
+        pageWatch.stop()
     }
 
     /// The icon asks the agent, not the daemon, to react to clicks: they become messages to the daemon.
@@ -190,6 +193,8 @@ final class AgentApp {
             functionMenu.open(id: id, items: items)
         case .functionMenuClose:
             functionMenu.close()
+        case .pageWatch(let enabled):
+            pageWatch.watch(enabled)
         }
     }
 

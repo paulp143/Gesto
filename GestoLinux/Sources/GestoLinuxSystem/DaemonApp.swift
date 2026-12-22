@@ -397,6 +397,9 @@ public final class DaemonApp {
             functionMenu?.chosen(menuID: id, index: index)
         case .filesLaunchFailed:
             searchMenu?.filesLaunchFailed()
+        case .page, .pageNone:
+            // The daemon never asks with `page-watch` yet; the gate that uses the page comes with the next task.
+            break
         }
     }
 

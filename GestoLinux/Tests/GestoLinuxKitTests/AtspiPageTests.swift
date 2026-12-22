@@ -1,0 +1,468 @@
+import Foundation
+import Testing
+@testable import GestoLinuxKit
+
+/// The page reading of the agent (issue #336), without a bus. The two trees come from spike S4 (see
+/// `Tests/Fixtures/atspi/README.md`) and start at the node "document web"; everything around them is built here
+/// because S4 did not record it: the application, the window and the value of `URI`. Those parts are marked
+/// "harness".
+@Suite("AT-SPI page")
+struct AtspiPageTests {
+    // MARK: Harness (not recorded)
+
+    struct RecordedNode: Decodable {
+        let role: String
+        let children: [RecordedNode]?
+    }
+
+    /// An in-memory accessibility bus. Every call is logged. Answers come at once, unless `hangs` is set.
+    final class FakeBackend: AtspiBackend {
+        struct Entry {
+            var role: String
+            var state: UInt64 = 0
+            var children: [AtspiNodeRef] = []
+            var uri: String?
+            var isSilent = false
+        }
+
+        enum Call: Equatable {
+            case children(AtspiNodeRef), role(AtspiNodeRef), state(AtspiNodeRef), uri(AtspiNodeRef), touch(AtspiNodeRef)
+
+            var node: AtspiNodeRef {
+                switch self {
+                case .children(let node), .role(let node), .state(let node), .uri(let node), .touch(let node): node
+                }
+            }
+        }
+
+        let root = AtspiNodeRef(bus: "registry", path: "/root")
+        var entries: [AtspiNodeRef: Entry] = [:]
+        var calls: [Call] = []
+        var hangs = false
+        var failsAll = false
+        /// Answers of a hanging backend, kept until the test lets them through.
+        var pending: [() -> Void] = []
+        /// Children that appear only once the window was touched (the tree is empty at first, as S4 saw it).
+        var appearAfterTouch: [AtspiNodeRef: [AtspiNodeRef]] = [:]
+        private var counter = 0
+
+        init() {
+            entries[root] = Entry(role: "desktop frame")
+        }
+
+        @discardableResult
+        func add(_ role: String, under parent: AtspiNodeRef, state: UInt64 = 0, uri: String? = nil) -> AtspiNodeRef {
+            counter += 1
+            let node = AtspiNodeRef(bus: ":1.\(counter)", path: "/node/\(counter)")
+            entries[node] = Entry(role: role, state: state, uri: uri)
+            entries[parent, default: Entry(role: "?")].children.append(node)
+            return node
+        }
+
+        /// Adds the recorded tree below `parent`; only the document node gets state and URI, which are the harness'.
+        @discardableResult
+        func add(_ recorded: RecordedNode, under parent: AtspiNodeRef, state: UInt64 = 0, uri: String? = nil) -> AtspiNodeRef {
+            let node = add(recorded.role, under: parent, state: state, uri: uri)
+            for child in recorded.children ?? [] { add(child, under: node) }
+            return node
+        }
+
+        /// One application with one window; returns the window.
+        func window(active: Bool = true) -> AtspiNodeRef {
+            let application = add("application", under: root)
+            return add("frame", under: application, state: active ? AtspiState.active : 0)
+        }
+
+        private func answer<Value: Sendable>(_ value: Value, _ completion: @escaping (AtspiResult<Value>) -> Void) {
+            let run = { [self] in completion(failsAll ? .failure(.unavailable) : .success(value)) }
+            if hangs { pending.append(run) } else { run() }
+        }
+
+        func children(of node: AtspiNodeRef, completion: @escaping (AtspiResult<[AtspiNodeRef]>) -> Void) {
+            calls.append(.children(node))
+            guard let entry = entries[node], !entry.isSilent else { return answerFailure(completion) }
+            answer(entry.children, completion)
+        }
+
+        func roleName(of node: AtspiNodeRef, completion: @escaping (AtspiResult<String>) -> Void) {
+            calls.append(.role(node))
+            guard let entry = entries[node] else { return answerFailure(completion) }
+            answer(entry.role, completion)
+        }
+
+        func state(of node: AtspiNodeRef, completion: @escaping (AtspiResult<UInt64>) -> Void) {
+            calls.append(.state(node))
+            guard let entry = entries[node] else { return answerFailure(completion) }
+            answer(entry.state, completion)
+        }
+
+        func uri(of node: AtspiNodeRef, completion: @escaping (AtspiResult<String?>) -> Void) {
+            calls.append(.uri(node))
+            guard let entry = entries[node] else { return answerFailure(completion) }
+            answer(entry.uri, completion)
+        }
+
+        func touch(_ node: AtspiNodeRef, completion: @escaping (AtspiResult<Void>) -> Void) {
+            calls.append(.touch(node))
+            if let later = appearAfterTouch.removeValue(forKey: node) { entries[node]?.children = later }
+            answer((), completion)
+        }
+
+        private func answerFailure<Value: Sendable>(_ completion: @escaping (AtspiResult<Value>) -> Void) {
+            let run = { completion(.failure(.unavailable)) }
+            if hangs { pending.append(run) } else { run() }
+        }
+
+        /// All calls about `node`.
+        func calls(about node: AtspiNodeRef) -> [Call] { calls.filter { $0.node == node } }
+        var roleReads: Int { calls.count { if case .role = $0 { true } else { false } } }
+    }
+
+    static func recorded(_ name: String) throws -> RecordedNode {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("Fixtures/atspi/\(name).json")
+        return try JSONDecoder().decode(RecordedNode.self, from: Data(contentsOf: url))
+    }
+
+    /// Runs one query to its end.
+    static func run(_ backend: FakeBackend) -> (finished: Bool, page: PageAddress?) {
+        var result: (Bool, PageAddress?) = (false, nil)
+        let query = AtspiPageQuery(backend: backend)
+        query.start { result = (true, $0) }
+        return result
+    }
+
+    static let shown = AtspiState.showing
+
+    // MARK: The recorded trees
+
+    @Test(arguments: ["brave-simple", "brave-login"])
+    func readsHostAndPathOfTheRecordedPage(_ name: String) throws {
+        let backend = FakeBackend()
+        let window = backend.window()
+        // Harness: S4 did not record the value of URI; this is a made-up address of a local test page.
+        backend.add(try Self.recorded(name), under: window, state: Self.shown, uri: "http://127.0.0.1:8123/page.html?user=x#top")
+        let result = Self.run(backend)
+        #expect(result.finished)
+        #expect(result.page == PageAddress(host: "127.0.0.1", path: "/page.html"))
+    }
+
+    @Test func nothingBelowTheDocumentIsRead() throws {
+        let backend = FakeBackend()
+        let window = backend.window()
+        let document = backend.add(try Self.recorded("brave-login"), under: window, state: Self.shown, uri: "http://127.0.0.1:8123/login")
+        let inside = Set(backend.entries[document]?.children ?? [])
+        #expect(!inside.isEmpty)
+        _ = Self.run(backend)
+        // Not even the role of anything in the page, so no password field and no entry is ever touched.
+        for call in backend.calls { #expect(!inside.contains(call.node), "\(call) is inside the page") }
+        // And of the document itself only the state and the one attribute.
+        #expect(backend.calls(about: document) == [.role(document), .state(document), .uri(document)])
+    }
+
+    @Test func aDocumentWithoutAnAddressGivesNoPage() throws {
+        let backend = FakeBackend()
+        let window = backend.window()
+        backend.add(try Self.recorded("brave-simple"), under: window, state: Self.shown, uri: nil)
+        let result = Self.run(backend)
+        #expect(result.finished)
+        #expect(result.page == nil)
+    }
+
+    // MARK: Which nodes are opened
+
+    @Test(arguments: ["password text", "entry", "page tab list", "tool bar", "menu bar"])
+    func someNodesAreNeverOpened(_ role: String) {
+        let backend = FakeBackend()
+        let window = backend.window()
+        let closed = backend.add(role, under: window)
+        backend.add("document web", under: closed, state: Self.shown, uri: "https://example.com/")
+        #expect(Self.run(backend).page == nil)
+        #expect(!backend.calls.contains(.children(closed)))
+    }
+
+    @Test func aDocumentThatIsNotShownIsSkipped() {
+        let backend = FakeBackend()
+        let window = backend.window()
+        backend.add("document web", under: window, uri: "https://hidden.example.com/")
+        backend.add("document web", under: window, state: Self.shown, uri: "https://shown.example.com/a")
+        #expect(Self.run(backend).page == PageAddress(host: "shown.example.com", path: "/a"))
+    }
+
+    @Test func aDocumentBelowSeveralLevelsIsFound() {
+        let backend = FakeBackend()
+        var parent = backend.window()
+        for _ in 0..<4 { parent = backend.add("section", under: parent) }
+        backend.add("document web", under: parent, state: Self.shown, uri: "https://example.com/deep")
+        #expect(Self.run(backend).page == PageAddress(host: "example.com", path: "/deep"))
+    }
+
+    // MARK: Which window
+
+    @Test func aWindowThatIsNotActiveIsNotRead() {
+        let backend = FakeBackend()
+        let window = backend.window(active: false)
+        backend.add("document web", under: window, state: Self.shown, uri: "https://example.com/")
+        #expect(Self.run(backend).page == nil)
+        #expect(!backend.calls.contains(.children(window)))
+    }
+
+    @Test func twoActiveWindowsAreADoubt() {
+        let backend = FakeBackend()
+        for _ in 0..<2 {
+            let window = backend.window()
+            backend.add("document web", under: window, state: Self.shown, uri: "https://example.com/")
+        }
+        #expect(Self.run(backend).page == nil)
+    }
+
+    @Test func theActiveWindowOfAnotherAppAmongInactiveOnesIsTheOne() {
+        let backend = FakeBackend()
+        let other = backend.window(active: false)
+        backend.add("document web", under: other, state: Self.shown, uri: "https://other.example.com/")
+        let active = backend.window()
+        backend.add("document web", under: active, state: Self.shown, uri: "https://active.example.com/x")
+        #expect(Self.run(backend).page == PageAddress(host: "active.example.com", path: "/x"))
+    }
+
+    @Test func anApplicationThatDoesNotAnswerIsSkipped() {
+        let backend = FakeBackend()
+        let silent = backend.add("application", under: backend.root)
+        backend.entries[silent]?.isSilent = true
+        let window = backend.window()
+        backend.add("document web", under: window, state: Self.shown, uri: "https://example.com/")
+        #expect(Self.run(backend).page == PageAddress(host: "example.com", path: "/"))
+    }
+
+    // MARK: The tree that is empty at first
+
+    @Test func anEmptyTreeIsReadAgainAfterTheWindowWasTouched() throws {
+        let backend = FakeBackend()
+        let window = backend.window()
+        // Harness: the document appears only after GetRelationSet on the window; S4 saw it once, as a hint. It is
+        // made first on a node of its own and then moved below the window by the fake when the window is touched.
+        let waiting = backend.add("section", under: backend.add("application", under: backend.root))
+        let document = backend.add("document web", under: waiting, state: Self.shown, uri: "https://example.com/a/b?q=1")
+        backend.appearAfterTouch[window] = [document]
+        #expect(Self.run(backend).page == PageAddress(host: "example.com", path: "/a/b"))
+        #expect(backend.calls.filter { $0 == .touch(window) }.count == 1)
+    }
+
+    @Test func aTreeThatStaysEmptyIsTouchedOnceAndGivesNoPage() {
+        let backend = FakeBackend()
+        let window = backend.window()
+        let result = Self.run(backend)
+        #expect(result.finished)
+        #expect(result.page == nil)
+        #expect(backend.calls.filter { $0 == .touch(window) }.count == 1)
+    }
+
+    @Test func aTreeWithADocumentIsNotTouched() {
+        let backend = FakeBackend()
+        let window = backend.window()
+        backend.add("document web", under: window, uri: "https://example.com/")
+        #expect(Self.run(backend).page == nil)
+        #expect(!backend.calls.contains(.touch(window)))
+    }
+
+    // MARK: Limits
+
+    @Test func theWalkStopsAtTheNodeLimit() {
+        let backend = FakeBackend()
+        let window = backend.window()
+        for _ in 0..<(AtspiPageQuery.maximumNodes * 3) { backend.add("section", under: window) }
+        backend.add("document web", under: window, state: Self.shown, uri: "https://example.com/")
+        #expect(Self.run(backend).page == nil)
+        #expect(backend.roleReads == AtspiPageQuery.maximumNodes)
+    }
+
+    @Test func theNodeLimitIsSharedWithTheSecondRead() {
+        let backend = FakeBackend()
+        let window = backend.window()
+        for _ in 0..<(AtspiPageQuery.maximumNodes - 10) { backend.add("section", under: window) }
+        #expect(Self.run(backend).page == nil)
+        // 110 in the first walk and 10 of the second one, then the limit.
+        #expect(backend.roleReads == AtspiPageQuery.maximumNodes)
+    }
+
+    @Test func aDocumentAtTheDepthLimitIsFoundAndOneBelowIsNot() {
+        func page(depth: Int) -> PageAddress? {
+            let backend = FakeBackend()
+            var parent = backend.window()
+            for _ in 1..<depth { parent = backend.add("section", under: parent) }
+            backend.add("document web", under: parent, state: Self.shown, uri: "https://example.com/")
+            return Self.run(backend).page
+        }
+        #expect(page(depth: AtspiPageQuery.maximumDepth) != nil)
+        #expect(page(depth: AtspiPageQuery.maximumDepth + 1) == nil)
+    }
+
+    @Test func manyApplicationsAreOnlyLookedAtUpToTheLimit() {
+        let backend = FakeBackend()
+        for _ in 0..<(AtspiPageQuery.maximumApplications + 20) { _ = backend.window(active: false) }
+        #expect(Self.run(backend).page == nil)
+        let applications = backend.calls.filter { call in
+            if case .children(let node) = call { return node.path.hasPrefix("/node/") } else { return false }
+        }
+        #expect(applications.count == AtspiPageQuery.maximumApplications)
+    }
+
+    // MARK: Failure and a hanging browser
+
+    @Test func aFailingBusGivesNoPage() throws {
+        let backend = FakeBackend()
+        let window = backend.window()
+        backend.add(try Self.recorded("brave-simple"), under: window, state: Self.shown, uri: "https://example.com/")
+        backend.failsAll = true
+        let result = Self.run(backend)
+        #expect(result.finished)
+        #expect(result.page == nil)
+    }
+
+    @Test func cancelEndsAHangingReadOnceAndLateAnswersChangeNothing() throws {
+        let backend = FakeBackend()
+        let window = backend.window()
+        backend.add(try Self.recorded("brave-simple"), under: window, state: Self.shown, uri: "https://example.com/")
+        backend.hangs = true
+        var answers: [PageAddress?] = []
+        let query = AtspiPageQuery(backend: backend)
+        query.start { answers.append($0) }
+        #expect(answers.isEmpty)
+        query.cancel()
+        #expect(answers == [nil])
+        let callsBefore = backend.calls.count
+        let late = backend.pending
+        backend.pending = []
+        backend.hangs = false
+        for answer in late { answer() }
+        query.cancel()
+        #expect(answers == [nil])
+        #expect(backend.calls.count == callsBefore)
+    }
+
+    @Test func nothingIsAskedBeforeStartAndAQueryStartsOnce() {
+        let backend = FakeBackend()
+        let query = AtspiPageQuery(backend: backend)
+        #expect(backend.calls.isEmpty)
+        var finished = 0
+        query.start { _ in finished += 1 }
+        query.start { _ in finished += 1 }
+        #expect(finished == 1)
+    }
+
+    @Test func theTimeLimitIs300Milliseconds() {
+        #expect(AtspiPageQuery.deadlineMilliseconds == 300)
+        #expect(PageWatchState.settleMilliseconds < AtspiPageQuery.deadlineMilliseconds)
+    }
+
+    // MARK: The address
+
+    @Test(arguments: [
+        ("https://example.com/docs/page?q=secret#frag", "example.com", "/docs/page"),
+        ("http://Example.COM", "example.com", ""),
+        ("https://example.com/", "example.com", "/"),
+        ("https://user:pw@example.com:8443/a", "example.com", "/a"),
+        ("HTTPS://EXAMPLE.com/Mixed/Case", "example.com", "/Mixed/Case"),
+        ("https://example.com?q=1", "example.com", ""),
+        ("https://example.com#frag", "example.com", ""),
+        ("http://localhost:3000/app#/route?token=abc", "localhost", "/app"),
+        ("http://[::1]:3000/a", "::1", "/a"),
+        ("https://example.com/a%20b/c", "example.com", "/a%20b/c"),
+    ])
+    func theAddressKeepsOnlyHostAndPath(uri: String, host: String, path: String) {
+        // Harness inputs: made-up addresses.
+        #expect(PageAddress(uri: uri) == PageAddress(host: host, path: path))
+    }
+
+    @Test(arguments: [
+        "", "about:blank", "chrome://settings", "brave://newtab", "file:///etc/passwd", "javascript:alert(1)",
+        "view-source:https://example.com", "https://", "https:///path", "https://:80/a", "example.com", "//example.com/a",
+        "ftp://example.com/", "https://exa mple.com/", "https://example.com/a b", "data:text/html,hi",
+        "https://example.com\\evil.com", "https://[::1/a", "https://exa\tmple.com/", "https://example.com/\u{7F}",
+    ])
+    func otherAddressesGiveNoPage(_ uri: String) {
+        #expect(PageAddress(uri: uri) == nil)
+    }
+
+    @Test func queryAndFragmentNeverReachTheResult() throws {
+        let page = try #require(PageAddress(uri: "https://example.com/a?token=SECRET#SECRET2"))
+        #expect(page == PageAddress(host: "example.com", path: "/a"))
+    }
+
+    @Test func aHugePathIsDroppedButTheHostStays() throws {
+        let page = try #require(PageAddress(uri: "https://example.com/" + String(repeating: "a", count: PageAddress.maximumPathBytes)))
+        #expect(page == PageAddress(host: "example.com", path: ""))
+        let longest = "/" + String(repeating: "a", count: PageAddress.maximumPathBytes - 1)
+        #expect(PageAddress(uri: "https://example.com" + longest)?.path == longest)
+    }
+
+    @Test func anOverlongHostGivesNoPage() {
+        let host = String(repeating: "a", count: PageAddress.maximumHostBytes + 1)
+        #expect(PageAddress(uri: "https://\(host)/") == nil)
+    }
+
+    // MARK: Source rules
+
+    private static let packageRoot = URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+
+    private static let pageReadingFiles = [
+        "Sources/GestoLinuxKit/AtspiPage.swift",
+        "Sources/GestoLinuxKit/ChromiumBrowsers.swift",
+        "Sources/GestoLinuxKit/PageWatchState.swift",
+        "Desktop/Sources/CGestoGtk/gesto_atspi.c",
+        "Desktop/Sources/GestoLinuxAgent/AgentPageWatch.swift",
+    ]
+
+    /// Normal entries return their content as plain text through the Text interface (S4). No code of the page
+    /// reading may use that interface, neither on the bus nor through a library.
+    @Test func noSourceOfThePageReadingUsesTheTextInterface() throws {
+        for file in Self.pageReadingFiles {
+            let text = try String(contentsOf: Self.packageRoot.appendingPathComponent(file), encoding: .utf8)
+            let code = text.split(separator: "\n").filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
+                .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("*") }.joined(separator: "\n")
+            for token in ["atspi.Text", "atspi_text", "GetText", "get_text", "GetSelection", "GetCharacterCount",
+                          "EditableText", "GetStringAtOffset", "GetTextBeforeOffset", "GetTextAfterOffset"] {
+                #expect(!code.contains(token), "\(file) uses \(token)")
+            }
+        }
+        // The interfaces that are used, and no other: Accessible and the Document attribute.
+        let source = try String(contentsOf: Self.packageRoot.appendingPathComponent("Desktop/Sources/CGestoGtk/gesto_atspi.c"), encoding: .utf8)
+        let interfaces = Set(source.components(separatedBy: "\"").filter { $0.hasPrefix("org.a11y.atspi.") && $0.split(separator: ".").count == 4 })
+        #expect(interfaces == ["org.a11y.atspi.Accessible", "org.a11y.atspi.Document", "org.a11y.atspi.Registry"])
+        #expect(source.contains("\"URI\""))
+    }
+
+    /// No address and no host in a log line, an error text or a message to the user.
+    @Test func noSourceOfThePageReadingWritesAnythingOut() throws {
+        for file in Self.pageReadingFiles {
+            let text = try String(contentsOf: Self.packageRoot.appendingPathComponent(file), encoding: .utf8)
+            for token in ["g_message", "g_warning", "g_debug", "g_printerr", "g_print(", "g_log", "g_critical", "printf",
+                          "print(", "NSLog", "standardError", "gesto_notify", "debugPrint(", "dump("] {
+                #expect(!text.contains(token), "\(file) uses \(token)")
+            }
+        }
+    }
+
+    /// Without `page-watch 1` no call, no subscription and no connection to the accessibility bus: only the agent's
+    /// page watch opens one, and only from `connect()`, which only `PageWatchState` asks for.
+    @Test func theBusIsOpenedOnlyByThePageWatchWhenTheDaemonAsks() throws {
+        let desktop = Self.packageRoot.appendingPathComponent("Desktop/Sources")
+        let enumerator = try #require(FileManager.default.enumerator(at: desktop, includingPropertiesForKeys: nil))
+        var users: [String] = []
+        for case let url as URL in enumerator where ["swift", "c", "h"].contains(url.pathExtension) {
+            if try String(contentsOf: url, encoding: .utf8).contains("gesto_atspi_open") { users.append(url.lastPathComponent) }
+        }
+        #expect(users.sorted() == ["AgentPageWatch.swift", "CGestoGtk.h", "gesto_atspi.c"])
+        let watch = try String(contentsOf: desktop.appendingPathComponent("GestoLinuxAgent/AgentPageWatch.swift"), encoding: .utf8)
+        #expect(watch.components(separatedBy: "AgentAtspiBus(").count == 2, "the bus is created in one place")
+        let connect = try #require(watch.range(of: "private func connect()"))
+        let created = try #require(watch.range(of: "AgentAtspiBus("))
+        let disconnect = try #require(watch.range(of: "private func disconnect()"))
+        #expect(connect.lowerBound < created.lowerBound && created.lowerBound < disconnect.lowerBound)
+        // The only call of connect() is the `.connect` action of the state machine.
+        #expect(watch.components(separatedBy: "case .connect: connect()").count == 2)
+    }
+}

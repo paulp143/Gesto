@@ -37,6 +37,9 @@ struct WireContractTests {
         // Issue #318: the function menu (1.3.0).
         (.functionMenuOpen(id: 7, items: [FunctionMenuItem(iconName: "mail-reply-sender-symbolic", title: "Reply", shortcutLabel: "Ctrl+R"), FunctionMenuItem(iconName: "", title: "Archive", shortcutLabel: "")]), "function-menu-open\t7\tmail-reply-sender-symbolic\tReply\tCtrl+R\t\tArchive\t"),
         (.functionMenuClose, "function-menu-close"),
+        // Issue #336: read the page of a Chromium browser, only while the daemon asks for it.
+        (.pageWatch(true), "page-watch\t1"),
+        (.pageWatch(false), "page-watch\t0"),
     ]
 
     static let agentToDaemon: [(AgentToDaemon, String)] = [
@@ -49,6 +52,10 @@ struct WireContractTests {
         (.searchFiles(query: "a\tb"), "search-files\ta\\tb"),
         (.filesLaunchFailed, "files-launch-failed"),
         (.functionMenuChoose(id: 7, index: 2), "function-menu-choose\t7\t2"),
+        // Issue #336: host and path only; the path is empty for the root.
+        (.page(host: "example.com", path: "/docs"), "page\texample.com\t/docs"),
+        (.page(host: "example.com", path: ""), "page\texample.com\t"),
+        (.pageNone, "page-none"),
     ]
 
     static let updateCommands: [(UpdateCommand, String)] = [
@@ -123,6 +130,7 @@ struct WireContractTests {
         case .launchFiles: "launchFiles"
         case .functionMenuOpen: "functionMenuOpen"
         case .functionMenuClose: "functionMenuClose"
+        case .pageWatch: "pageWatch"
         }
     }
 
@@ -135,6 +143,8 @@ struct WireContractTests {
         case .searchFiles: "searchFiles"
         case .filesLaunchFailed: "filesLaunchFailed"
         case .functionMenuChoose: "functionMenuChoose"
+        case .page: "page"
+        case .pageNone: "pageNone"
         }
     }
 
@@ -195,10 +205,11 @@ struct WireContractTests {
         #expect(Set(Self.daemonToAgent.map { Self.kind($0.0) }) == [
             "hudShow", "hudUpdate", "hudHide", "hudText", "helpBar", "helpBarHide", "tray", "problem", "strokeBegin",
             "trailPoint", "overlayStyle", "updateSetting", "searchMenuOpen", "searchMenuClose", "launchFiles",
-            "functionMenuOpen", "functionMenuClose",
+            "functionMenuOpen", "functionMenuClose", "pageWatch",
         ])
         #expect(Set(Self.agentToDaemon.map { Self.kind($0.0) }) == [
             "ready", "openSettings", "togglePause", "quit", "searchFiles", "filesLaunchFailed", "functionMenuChoose",
+            "page", "pageNone",
         ])
         #expect(Set(Self.updateCommands.map { Self.kind($0.0) }) == [
             "setEnabled", "checkAtLaunch", "checkNow", "install", "confirm", "cancel",

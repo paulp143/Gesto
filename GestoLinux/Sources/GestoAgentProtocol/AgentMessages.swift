@@ -129,6 +129,9 @@ public enum DaemonToAgent: Equatable, Sendable {
     case functionMenuOpen(id: Int, items: [FunctionMenuItem])
     /// Close the function menu without a choice.
     case functionMenuClose
+    /// Start (`true`) or stop (`false`) reading the page of a Chromium browser (issue #336). Nothing is read, and no
+    /// connection to the accessibility bus exists, until the daemon asks. Every `true` is answered with a report.
+    case pageWatch(Bool)
 }
 
 /// Messages from the agent to the daemon.
@@ -146,4 +149,9 @@ public enum AgentToDaemon: Equatable, Sendable {
     case filesLaunchFailed
     /// The function menu row `index` of menu `id` was chosen (issue #318). The daemon checks both.
     case functionMenuChoose(id: Int, index: Int)
+    /// The page that the browser shows: its host and path, never the query or the fragment (issue #336). The path is
+    /// `""` for the root page. Only while the daemon asked for it with `pageWatch(true)`.
+    case page(host: String, path: String)
+    /// There is no page to report: not readable, not a web page, or the read failed.
+    case pageNone
 }
