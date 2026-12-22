@@ -1,5 +1,24 @@
 # What's New in Gesto
 
+## 1.4.0
+
+### New
+- Gesto now supports Wayland with GNOME 46, for example on Zorin OS 18. Turn on the included extension in General › GNOME Extension, then log out and back in once (Linux only)
+- With the extension, app profiles, HUD, line, help bar, function menu and Search Menu work under Wayland as they do under X11. Without it, right-click and drag still works, with the same gestures in all apps (Linux only)
+- Custom triggers work under Wayland too: a mouse button with modifier keys, a single key, and modifier keys alone. Triggers with the Super key are not available there yet (Linux only)
+- Under Wayland the Search Menu reads only selected text and never the clipboard. The text stays on your device until you click a web search (Linux only)
+- You can now turn gestures off on individual websites on Linux too: in the new Websites tab, under X11 and under Wayland with GNOME. Chromium browsers are detected; Brave is tested. This is off by default (Linux only)
+- Website blocking needs the accessibility services of the desktop. If they are off, Gesto asks first, and turns them off again when you turn the blocking off. Only the host and path of the page are read, and none of it is stored (Linux only)
+
+### Improved
+- With a key as the trigger, every action runs if you keep the modifier key held and draw several gestures in a row (Linux only)
+
+### Fixed
+- With a key or modifier keys as the trigger, the action only ran at the next mouse movement if the mouse was at rest when you released the key (Linux only)
+- With a key or modifier keys as the trigger, the HUD and the line were missing (Linux only)
+- If Gesto was paused in the middle of a gesture, the HUD and the line stayed on screen (Linux only)
+- The message "The trigger does not work" now names the right cause when the session does not support the trigger (Linux only)
+
 ## 1.3.0
 
 ### New
