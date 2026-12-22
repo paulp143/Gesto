@@ -60,7 +60,7 @@
 # path from the registry through the application and the window to the document, with role and state bits of every
 # node on it, the number of applications and active windows, how long one read takes, and how long the walk took.
 # The same for two tabs (the document of the inactive tab) and for a window with about 15 tabs, with the number of
-# nodes the agent's walk reads there (its limit is 120) and one read of the page.
+# nodes the agent's walk reads there (its limit is 400) and one read of the page.
 # Brave's temporary files go to a short folder of the run (TMPDIR), not to /tmp.
 # With GESTO_HEADLESS_TESTBED and GESTO_HEADLESS_INPUT it also tests the blocking of gestures (Task 17) with the real
 # daemon code and the real agent (GESTO_TESTBED_AGENT): a page of the test server's folder /blocked is the only

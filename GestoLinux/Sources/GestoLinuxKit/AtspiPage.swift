@@ -189,6 +189,10 @@ public final class AtspiPageQuery {
     /// The web pages of the shown documents found so far.
     private var pages: [PageAddress] = []
     private var didTouch = false
+    /// A document is being read (its state or address was asked for and not answered yet).
+    private var documentsOpen = 0
+    /// A document could not be read: the state or the address call failed.
+    private var isDoubtful = false
 
     /// `preferredBus`: the bus name of the app that held the page last time. If its window is the active one, the
     /// other apps are not asked at all.
@@ -378,11 +382,25 @@ public final class AtspiPageQuery {
     /// a tab in the background. What is no web page (devtools://, chrome-extension://, no address) is skipped.
     private func readDocuments(_ documents: [AtspiNodeRef], then done: @escaping () -> Void) {
         forEachConcurrently(documents.count, { index, finished in
+            self.documentsOpen += 1
+            let closeDocument = {
+                self.documentsOpen -= 1
+                finished()
+            }
             self.backend.state(of: documents[index]) { result in
-                guard case .success(let bits) = result, bits & AtspiState.showing != 0 else { return finished() }
+                guard case .success(let bits) = result else {
+                    // Whether it is shown is not known: it could be a second page.
+                    self.isDoubtful = true
+                    return closeDocument()
+                }
+                guard bits & AtspiState.showing != 0 else { return closeDocument() }
                 self.backend.uri(of: documents[index]) { reply in
-                    if case .success(let uri?) = reply, let page = PageAddress(uri: uri) { self.pages.append(page) }
-                    finished()
+                    switch reply {
+                    case .success(let uri?): if let page = PageAddress(uri: uri) { self.pages.append(page) }
+                    case .success(nil): break
+                    case .failure: self.isDoubtful = true
+                    }
+                    closeDocument()
                 }
             }
         }, then: done)
@@ -412,8 +430,11 @@ public final class AtspiPageQuery {
     }
 
     /// Exactly one web page among the shown documents is the page; none or several is a doubt.
+    /// A shown document whose state or address could not be read, or that has not answered by the end of the time,
+    /// is a doubt as well: it could be a second page.
     private func finishWithPages(because reason: String) {
-        finish(pages.count == 1 ? pages[0] : nil, because: reason)
+        let isSure = pages.count == 1 && !isDoubtful && documentsOpen == 0
+        finish(isSure ? pages[0] : nil, because: reason)
     }
 
     /// The walk found no (shown) document. Chromium fills its tree only after something asked for it, so the

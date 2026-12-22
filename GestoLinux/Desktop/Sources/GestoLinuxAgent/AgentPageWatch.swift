@@ -30,6 +30,7 @@ final class AgentPageWatch {
     /// The daemon asked and the answer is not sent yet: after it, one more read follows.
     private var isAnswering = false
     private var registrationToken = 0
+    private var owedNoneToken = 0
 
     init(send: @escaping (AgentToDaemon) -> Bool) {
         self.send = send
@@ -63,7 +64,9 @@ final class AgentPageWatch {
                     ?? .pageNone(number: number)
                 // A line that did not go in whole was not told: it is owed again.
                 if !send(message) {
-                    perform(state.sendFailed())
+                    let next = state.sendFailed()
+                    // The watch is over (the connection was lost) and "none" did not go in: it is owed, once more.
+                    if next.isEmpty, page == nil { sendNoneAgainOnce() } else { perform(next) }
                 } else if isAnswering {
                     // Once per answer: the first read can be older than the window change that caused the question.
                     isAnswering = false
@@ -92,6 +95,18 @@ final class AgentPageWatch {
             }
         )
         self.bus = bus
+    }
+
+    /// "None" that could not be sent after the loss of the connection is sent once more after a second, unless the
+    /// daemon asked again by then (a new question has its own answer). A block must not stand because one line was lost.
+    private func sendNoneAgainOnce() {
+        owedNoneToken += 1
+        let token = owedNoneToken
+        let owedNumber = number
+        after(milliseconds: 1000) { [weak self] in
+            guard let self, token == self.owedNoneToken, owedNumber == self.number else { return }
+            _ = self.send(.pageNone(number: owedNumber))
+        }
     }
 
     /// Events that the registry refused at the start are asked for once more after a second, not at once (it may

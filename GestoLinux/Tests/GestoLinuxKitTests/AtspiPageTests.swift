@@ -27,6 +27,11 @@ struct AtspiPageTests {
             var isFrozen = false
             /// Answers only to a call with the time of a tree call (a browser slow to answer at first).
             var needsLongTimeout = false
+            /// The state or the address of this node cannot be read (the call fails).
+            var failsState = false
+            var failsURI = false
+            /// The address call of this node never answers until the test ends the time (`expire`).
+            var isURIPending = false
         }
 
         enum Call: Equatable {
@@ -111,7 +116,7 @@ struct AtspiPageTests {
         func state(of node: AtspiNodeRef, timeoutMilliseconds: Int, completion: @escaping (AtspiResult<UInt64>) -> Void) {
             calls.append(.state(node))
             timeouts.append(timeoutMilliseconds)
-            guard let entry = entries[node] else { return answerFailure(completion) }
+            guard let entry = entries[node], !entry.failsState else { return answerFailure(completion) }
             if entry.needsLongTimeout && timeoutMilliseconds < AtspiPageQuery.callMilliseconds {
                 return answerFailure(completion)
             }
@@ -120,7 +125,8 @@ struct AtspiPageTests {
 
         func uri(of node: AtspiNodeRef, completion: @escaping (AtspiResult<String?>) -> Void) {
             calls.append(.uri(node))
-            guard let entry = entries[node] else { return answerFailure(completion) }
+            guard let entry = entries[node], !entry.failsURI else { return answerFailure(completion) }
+            if entry.isURIPending { return }
             answer(entry.uri, completion)
         }
 
@@ -457,7 +463,7 @@ struct AtspiPageTests {
         let window = backend.window()
         for _ in 0..<(AtspiPageQuery.maximumNodes - 10) { backend.add("section", under: window) }
         #expect(Self.run(backend).page == nil)
-        // 110 in the first walk and 10 of the second one, then the limit.
+        // The limit minus 10 in the first walk and 10 of the second one, then the limit.
         #expect(backend.roleReads == AtspiPageQuery.maximumNodes)
     }
 
@@ -624,6 +630,58 @@ struct AtspiPageTests {
         backend.add("document web", under: window, state: Self.shown, uri: "https://example.com/")
         #expect(Self.run(backend).page != nil)
         #expect(backend.calls.filter { $0 == .children(silent) }.count == 1)
+    }
+
+    // MARK: A document that could not be read is a doubt
+
+    @Test func aDocumentWhoseStateCannotBeReadMakesThePageADoubt() {
+        let backend = FakeBackend()
+        let window = backend.window()
+        backend.add("document web", under: window, state: Self.shown, uri: "https://example.com/one")
+        let other = backend.add("document web", under: window, state: Self.shown, uri: "https://example.com/two")
+        backend.entries[other]?.failsState = true
+        let (page, outcome) = Self.runWithOutcome(backend)
+        #expect(page == nil, "the second document could be a page too")
+        #expect(outcome?.reason == "walk-ended")
+    }
+
+    @Test func aShownDocumentWhoseAddressCannotBeReadMakesThePageADoubt() {
+        let backend = FakeBackend()
+        let window = backend.window()
+        backend.add("document web", under: window, state: Self.shown, uri: "https://example.com/one")
+        let other = backend.add("document web", under: window, state: Self.shown, uri: "https://example.com/two")
+        backend.entries[other]?.failsURI = true
+        #expect(Self.runWithOutcome(backend).page == nil)
+    }
+
+    @Test func aDocumentWithoutAnAddressIsNoDoubt() {
+        let backend = FakeBackend()
+        let window = backend.window()
+        backend.add("document web", under: window, state: Self.shown, uri: "https://example.com/one")
+        backend.add("document web", under: window, state: Self.shown, uri: nil)
+        #expect(Self.runWithOutcome(backend).page == PageAddress(host: "example.com", path: "/one"))
+    }
+
+    @Test func whenTheTimeIsUpBeforeAnotherShownDocumentAnsweredThereIsNoPage() {
+        let backend = FakeBackend()
+        let window = backend.window()
+        backend.add("document web", under: window, state: Self.shown, uri: "https://example.com/one")
+        let slow = backend.add("document web", under: window, state: Self.shown, uri: "https://example.com/two")
+        backend.entries[slow]?.isURIPending = true
+        var result: PageAddress??
+        let query = AtspiPageQuery(backend: backend)
+        query.start { result = .some($0) }
+        query.expire()
+        #expect(result == .some(nil))
+    }
+
+    /// The node limit without a document that waits for an answer keeps the one page that was found.
+    @Test func theNodeLimitWithAllDocumentsAnsweredKeepsTheOnePage() {
+        let backend = FakeBackend()
+        let window = backend.window()
+        backend.add("document web", under: window, state: Self.shown, uri: "https://example.com/one")
+        for _ in 0..<(AtspiPageQuery.maximumNodes * 2) { backend.add("section", under: window) }
+        #expect(Self.runWithOutcome(backend).page == PageAddress(host: "example.com", path: "/one"))
     }
 
     @Test func aDocumentAtTheDepthLimitIsFoundAndOneBelowIsNot() {
@@ -810,6 +868,18 @@ struct AtspiPageTests {
         #expect(!source.contains("registration_failed"))
         let watch = try String(contentsOf: Self.packageRoot.appendingPathComponent("Desktop/Sources/GestoLinuxAgent/AgentPageWatch.swift"), encoding: .utf8)
         #expect(watch.contains("case .registerMissingEvents: bus?.registerMissingEvents()"))
+    }
+
+    /// Events of other apps are dropped in C, unread, once the browser of the page is known; a "none" that was lost
+    /// with the connection is sent again once; events that were refused are asked for again once.
+    @Test func theAgentKeepsOnlyTheEventsOfTheBrowserAndOwesNoLostAnswer() throws {
+        let source = try String(contentsOf: Self.packageRoot.appendingPathComponent("Desktop/Sources/CGestoGtk/gesto_atspi.c"), encoding: .utf8)
+        #expect(source.contains("strcmp(sender, atspi->event_sender)"))
+        let watch = try String(contentsOf: Self.packageRoot.appendingPathComponent("Desktop/Sources/GestoLinuxAgent/AgentPageWatch.swift"), encoding: .utf8)
+        #expect(watch.contains("bus?.setEventSender(lastPageBus)"))
+        #expect(watch.contains("sendNoneAgainOnce()"))
+        #expect(watch.contains("retryRegistrationOnce()"))
+        #expect(watch.contains("state.pauseMilliseconds"))
     }
 
     /// The diagnostic line exists for the tests of a whole desktop only: without the switch it writes nothing, and its
