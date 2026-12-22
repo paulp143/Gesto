@@ -9,6 +9,7 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Config from 'resource:///org/gnome/shell/misc/config.js';
 
 import {DaemonLink} from './lib/connection.js';
+import {Menus} from './lib/menus.js';
 import {Overlay} from './lib/overlay.js';
 import {Reporter} from './lib/reporter.js';
 import {TriggerControl} from './lib/trigger.js';
@@ -31,14 +32,17 @@ export default class GestoExtension extends Extension {
                 onMessage: (message, reply) => {
                     this._trigger?.handle(message, reply);
                     this._overlay?.handle(message);
+                    this._menus?.handle(message);
                 },
                 onDisconnected: () => {
                     this._trigger?.disconnected();
+                    this._menus?.clear();
                     this._overlay?.clear();
                 },
                 onError: report,
             });
             this._overlay = new Overlay({onError: report});
+            this._menus = new Menus({send: message => this._link?.send(message), onError: report});
             this._reporter = new Reporter({send: message => this._link?.send(message), onError: report});
             this._reporter.enable();
             this._trigger = new TriggerControl({send: message => this._link?.send(message), onError: report});
@@ -60,6 +64,13 @@ export default class GestoExtension extends Extension {
             report(error);
         }
         this._trigger = null;
+        // Then the menus, which hold a grab of the shell.
+        try {
+            this._menus?.clear();
+        } catch (error) {
+            report(error);
+        }
+        this._menus = null;
         try {
             this._overlay?.clear();
         } catch (error) {

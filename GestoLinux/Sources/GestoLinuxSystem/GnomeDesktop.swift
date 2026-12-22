@@ -304,8 +304,10 @@ final class GnomeDesktop: DesktopBackend {
             triggerUp()
         case .triggerUnavailable:
             if watched != .off { events?.triggerUnavailable() }
+        case .functionMenuChoose(let menuID, let row):
+            events?.overlayReply(.functionMenuChoose(id: menuID, index: row))
         default:
-            // Menus and the selection are not used yet; the probe's hello is the hub's business.
+            // The selection and the search menu are not used yet; the probe's hello is the hub's business.
             break
         }
     }

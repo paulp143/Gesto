@@ -13,6 +13,7 @@ private final class Events {
     /// Probe connections handed over; the test owns them.
     var probes: [Int32] = []
     var inputs: [TriggerKeyInput] = []
+    var replies: [AgentToDaemon] = []
     var readiness: [OverlayRouter.Readiness] = []
 
     var handlers: DesktopEvents {
@@ -31,7 +32,10 @@ private final class Events {
             },
             keyStrokeCancelled: { self.all.append("key stroke cancelled") },
             sessionEnded: { self.all.append("session ended") },
-            overlayReply: { _ in self.all.append("overlay reply") },
+            overlayReply: {
+                self.all.append("overlay reply")
+                self.replies.append($0)
+            },
             overlayReadinessChanged: { self.readiness.append($0) }
         )
     }
@@ -232,6 +236,16 @@ struct GnomeDesktopTests {
         #expect(setup.events.readiness.count == 2)
         // No help bar and no menus yet.
         #expect(setup.events.readiness == [OverlayRouter.Readiness(hud: true, trail: true, menus: false), OverlayRouter.Readiness()])
+    }
+
+    @Test func theChoiceOfAShellMenuReachesTheDaemonAsTheAgentWouldSendIt() async throws {
+        let setup = try Setup()
+        defer { setup.tearDown() }
+        let client = try await setup.connect()
+        defer { client.disconnect() }
+        client.report(.functionMenuChoose(menuID: 4, row: 2))
+        #expect(await eventually { !setup.events.replies.isEmpty })
+        #expect(setup.events.replies == [.functionMenuChoose(id: 4, index: 2)])
     }
 
     @Test func aCompositorThatWasNotThereAtTheStartIsTriedAgainWithTheExtension() async throws {

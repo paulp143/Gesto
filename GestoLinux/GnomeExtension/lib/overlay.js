@@ -1,6 +1,6 @@
-// The line and the HUD of a stroke, drawn by the shell because a Wayland window cannot place itself. The daemon says
-// what and when with the same messages the agent gets under X11; the pointer is read here. Nothing is reactive, so
-// every click reaches the window below. Where things go is computed in lib/logic/geometry.js.
+// The line and the HUD of a stroke and the help bar, drawn by the shell because a Wayland window cannot place itself.
+// The daemon says what and when with the same messages the agent gets under X11; the pointer is read here. Nothing is
+// reactive, so every click reaches the window below. Where things go is computed in lib/logic/geometry.js.
 
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
@@ -17,8 +17,12 @@ const TRAIL_OPACITY = 217;
 const HUD_STYLE = 'background-color: rgba(30, 30, 30, 0.88); color: #ffffff; border-radius: 12px; padding: 10px 14px;';
 const ARROWS_STYLE = 'font-size: 22pt; font-weight: bold; text-align: center;';
 const LABEL_STYLE = 'font-size: 11pt; text-align: center;';
-/** Until the daemon sends one: bottom center and a 4 px line in the accent colour. */
-const DEFAULT_STYLE = {hud: {mode: 'screen', x: 500, y: 1000}, width: 4, color: 'accent'};
+const HELP_TITLE_STYLE = 'font-weight: bold; margin-bottom: 6px;';
+const HELP_ARROWS_STYLE = 'font-weight: bold; margin-right: 12px;';
+/** Until the daemon sends one: both at the bottom center and a 4 px line in the accent colour. */
+const DEFAULT_STYLE = {
+    hud: {mode: 'screen', x: 500, y: 1000}, helpBar: {mode: 'screen', x: 500, y: 1000}, width: 4, color: 'accent',
+};
 
 export class Overlay {
     constructor({onError}) {
@@ -33,6 +37,8 @@ export class Overlay {
         this._arrows = null;
         this._label = null;
         this._textTimer = 0;
+        this._helpBar = null;
+        this._helpTimer = 0;
     }
 
     handle(message) {
@@ -51,6 +57,10 @@ export class Overlay {
                 this._endStroke();
             else if (message.type === 'hud-text')
                 this._showText(message.text, message.milliseconds);
+            else if (message.type === 'help-bar')
+                this._showHelpBar(message);
+            else if (message.type === 'help-bar-hide')
+                this._removeHelpBar();
         });
     }
 
@@ -118,11 +128,45 @@ export class Overlay {
         Main.uiGroup.set_child_above_sibling(this._hud, null);
         this._hud.show();
 
-        const [, , width, height] = this._hud.get_preferred_size();
-        const at = pointer ?? this._pointer();
-        const monitor = monitorAt(Main.layoutManager.monitors, ...at);
+        this._place(this._hud, this._style.hud, pointer ?? this._pointer());
+    }
+
+    /** `anchor` is the one of the style; `pointer` decides the monitor and where "at the pointer" is. */
+    _place(actor, anchor, pointer) {
+        const [, , width, height] = actor.get_preferred_size();
+        const monitor = monitorAt(Main.layoutManager.monitors, ...pointer);
         const area = Main.layoutManager.getWorkAreaForMonitor(monitor);
-        this._hud.set_position(...overlayOrigin(this._style.hud, {width, height}, at, area, this._scale()));
+        actor.set_position(...overlayOrigin(anchor, {width, height}, pointer, area, this._scale()));
+    }
+
+    /** What the gestures do in the app just switched to, at the pointer of now; it goes by itself. */
+    _showHelpBar({title, seconds, rows}) {
+        this._removeHelpBar();
+        this._helpBar = new St.BoxLayout({name: 'gesto-help', vertical: true, style: HUD_STYLE});
+        this._helpBar.add_child(new St.Label({text: title, style: HELP_TITLE_STYLE}));
+        const layout = new Clutter.GridLayout({row_spacing: 2});
+        const grid = new St.Widget({layout_manager: layout});
+        rows.forEach(({arrows, label}, index) => {
+            layout.attach(new St.Label({text: arrows, style: HELP_ARROWS_STYLE}), 0, index, 1, 1);
+            layout.attach(new St.Label({text: label}), 1, index, 1, 1);
+        });
+        this._helpBar.add_child(grid);
+        Main.uiGroup.add_child(this._helpBar);
+        this._place(this._helpBar, this._style.helpBar, this._pointer());
+        this._helpTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, seconds * 1000, () => {
+            this._helpTimer = 0;
+            this._guard(() => this._removeHelpBar());
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    _removeHelpBar() {
+        if (this._helpTimer !== 0)
+            GLib.source_remove(this._helpTimer);
+        this._helpTimer = 0;
+        const helpBar = this._helpBar;
+        this._helpBar = null;
+        helpBar?.destroy();
     }
 
     /** A short message outside a stroke, at the pointer of now, which goes by itself. */
@@ -164,6 +208,7 @@ export class Overlay {
         this._start = null;
         this._stopTextTimer();
         this._removeTrail();
+        this._removeHelpBar();
         const hud = this._hud;
         this._hud = null;
         this._arrows = null;

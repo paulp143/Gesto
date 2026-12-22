@@ -69,7 +69,7 @@ struct FunctionMenuCoordinatorTests {
         let coordinator = makeCoordinator(recorder, enabled: false)
         coordinator.requestOpen(profile: profile([reply]))
         #expect(recorder.sent.isEmpty)
-        #expect(recorder.logs == ["function menu needs the X11 overlay"])
+        #expect(recorder.logs == ["function menu needs an overlay"])
         #expect(coordinator.state == .idle)
     }
 

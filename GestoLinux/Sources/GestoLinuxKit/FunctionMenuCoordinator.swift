@@ -15,7 +15,7 @@ public final class FunctionMenuCoordinator {
     }
 
     public private(set) var state: State = .idle
-    /// Set from the agent's `ready` (the X11 overlay can show the menu).
+    /// Set from what the drawing target can show: the agent's X11 overlay, or the Shell extension.
     public var isEnabled = false
 
     private var nextID = 0
@@ -49,7 +49,7 @@ public final class FunctionMenuCoordinator {
     /// ↓→↓ was recognized: open the menu of the frontmost app, if it has entries Linux can send.
     public func requestOpen(profile: ActionProfile?) {
         guard isEnabled else {
-            log("function menu needs the X11 overlay")
+            log("function menu needs an overlay")
             return
         }
         guard let content = FunctionMenuContent(profile: profile) else { return }

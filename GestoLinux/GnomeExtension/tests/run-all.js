@@ -11,6 +11,7 @@ import './focus.test.js';
 import './modifiers.test.js';
 import './trigger-state.test.js';
 import './geometry.test.js';
+import './menu-state.test.js';
 
 const loop = new GLib.MainLoop(null, false);
 let failures = 1;

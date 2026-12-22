@@ -6,11 +6,13 @@ gnome_extension_files=(
     metadata.json
     extension.js
     lib/connection.js
+    lib/menus.js
     lib/overlay.js
     lib/reporter.js
     lib/trigger.js
     lib/logic/focus.js
     lib/logic/geometry.js
+    lib/logic/menu-state.js
     lib/logic/modifiers.js
     lib/logic/trigger-state.js
     lib/logic/wire.js
