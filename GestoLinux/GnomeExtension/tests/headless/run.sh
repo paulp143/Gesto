@@ -14,6 +14,15 @@
 # GESTO_HEADLESS_XWAYLAND=1 lets the shell start XWayland (for tests with X11 apps); without it there is none.
 # Untested: in earlier measurements X11 clients hung until the test shell overrode Main.wm._startX11Services, because
 # there is no systemd on the test bus. No test needs it yet.
+# GESTO_HEADLESS_INPUT=1 (needs a testbed) also tests the triggers with input. It is off by default. Then, and only
+# then, the test shell loads a second extension of this folder, input-extension/, which creates a virtual keyboard
+# and a virtual pointer with Clutter inside the headless shell and takes commands over the private session bus. The
+# section presses Alt, Ctrl, Shift, F9, C, T, Left and the left mouse button and moves the pointer in that shell
+# only: the headless shell has its own virtual monitor and seat, so nothing reaches the running desktop, no input
+# device of the machine is opened and no uinput device is created. The test windows then print the keys and clicks
+# they receive into window.log of the temporary folder. It covers: Alt and click (the question and the wait for the
+# release), F9 (press, release, tap, the grab limit, disabling while held), Ctrl+Alt (start after 8 px, release) and
+# what a single modifier and a combination leave to the app.
 #
 # What is kept apart from the running session:
 # - the environment is built from nothing, so no display, session bus or desktop variable of the session gets in;
@@ -28,6 +37,7 @@
 set -euo pipefail
 
 uuid="gesto@paulp143.github.io"
+input_uuid="gesto-test-input@paulp143.github.io"
 script="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
 extension_source="$(cd "$(dirname "$script")/../.." && pwd)"
 limit_seconds=300
@@ -124,6 +134,7 @@ outer() {
         [[ -f "$testbed" && -x "$testbed" ]] || die "GESTO_HEADLESS_TESTBED is not a program: $testbed"
         testbed="$(cd "$(dirname "$testbed")" && pwd)/$(basename "$testbed")"
     fi
+    [[ -z "${GESTO_HEADLESS_INPUT:-}" || -n "$testbed" ]] || die "GESTO_HEADLESS_INPUT needs GESTO_HEADLESS_TESTBED"
     trap finish EXIT
     trap 'exit 129' HUP
     trap 'exit 130' INT
@@ -143,6 +154,7 @@ outer() {
         DBUS_SYSTEM_BUS_ADDRESS="unix:path=$root/system-bus" \
         GESTO_HEADLESS_ROOT="$root" GESTO_HEADLESS_XWAYLAND="${GESTO_HEADLESS_XWAYLAND:-}" \
         GESTO_HEADLESS_SHOW_LOG="${GESTO_HEADLESS_SHOW_LOG:-}" GESTO_HEADLESS_TESTBED="$testbed" \
+        GESTO_HEADLESS_INPUT="${GESTO_HEADLESS_INPUT:-}" \
         timeout --kill-after=10 "$limit_seconds" dbus-run-session -- "$script" --inside &
     runner_pid=$!
 
@@ -358,6 +370,163 @@ testbed_tests() {
     daemon_pid=""
 }
 
+# Input of the second extension, evdev codes. Alt 56, Ctrl 29, Shift 42, F9 67, C 46, T 20, Left 105.
+test_input() {
+    gdbus call --session --timeout 5 --dest org.gnome.Shell --object-path /io/github/paulp143/GestoTestInput \
+        --method "io.github.paulp143.GestoTestInput.$1" "${@:2}" >/dev/null || die "no test input: $1"
+    sleep 0.3
+}
+press() { test_input Key "$1" true; }
+release() { test_input Key "$1" false; }
+tap() { press "$1"; release "$1"; }
+move() { test_input Move "$1.0" "$2.0"; }
+
+# lines <file> <fixed line> <number>: the file holds that line exactly so often.
+lines() {
+    local found
+    found="$(grep -cxF -- "$2" "$1")" || true
+    [[ "$found" == "$3" ]]
+}
+window_got() { wait_until "the window got $1 ($2)" lines "$GESTO_HEADLESS_ROOT/window.log" "$1" "$2"; }
+window_still_has() { lines "$GESTO_HEADLESS_ROOT/window.log" "$1" "$2" || die "the window should have $2 times $1"; }
+testbed_logged() { wait_until "the testbed logged $1 ($2)" lines "$daemon_log" "$1" "$2"; }
+
+# start_testbed <log name> <gestureTrigger as JSON>: the testbed with that trigger and a fresh, focused window.
+start_testbed() {
+    mkdir -p "$XDG_CONFIG_HOME/gesto"
+    printf '{"gestureTrigger":%s}\n' "$2" >"$XDG_CONFIG_HOME/gesto/settings.json"
+    daemon_log="$GESTO_HEADLESS_ROOT/$1.log"
+    XDG_CURRENT_DESKTOP=GNOME WAYLAND_DISPLAY=wayland-0 GESTO_DATA_DIR="$extension_source/../Resources" \
+        GESTO_TESTBED_STROKES="$GESTO_HEADLESS_ROOT/strokes" \
+        "$GESTO_HEADLESS_TESTBED" --print-active-app --timeout 90 2>"$daemon_log" &
+    daemon_pid=$!
+    wait_until "the testbed runs" grep -qF "status: running" "$daemon_log"
+    wait_until "the probe connection" grep -qF "testbed: probe ready" "$daemon_log"
+    : >"$GESTO_HEADLESS_ROOT/window.log"
+    GESTO_WINDOW_INPUT_LOG=1 open_window org.gnome.Nautilus
+    wait_until "the profile of the focused window" grep -qF "profile: org.gnome.nautilus" "$daemon_log"
+    # The window has to be mapped and the watch has to reach the extension.
+    sleep 1
+}
+
+stop_testbed() {
+    close_window
+    stop_daemon
+}
+
+# The triggers with real input from virtual devices of the test shell. Keyvals: F9 65478, c 99, t 116, Left 65361.
+input_tests() {
+    local f9='{"key":67,"label":"F9"}' shortcut="testbed: stroke modifiers=29 key=23"
+    stop_daemon
+    [[ -p "$GESTO_HEADLESS_ROOT/strokes" ]] || mkfifo "$GESTO_HEADLESS_ROOT/strokes"
+    wait_until "the end of the startup animation" grep -qF "GNOME Shell started at" "$shell_log"
+    wait_until "the overview is closed" set_overview false
+
+    echo "== Alt and click"
+    start_testbed alt-click '"optionPrimaryButtonDrag"'
+    echo "down up" >"$GESTO_HEADLESS_ROOT/strokes"
+    testbed_logged "testbed: press passed through" 1
+    press 56
+    echo "down up" >"$GESTO_HEADLESS_ROOT/strokes"
+    sleep 0.5
+    # The shortcut waits for Alt to come up.
+    lines "$daemon_log" "$shortcut" 0 || die "the shortcut ran while Alt was held"
+    release 56
+    testbed_logged "$shortcut" 1
+    tap 46
+    window_got "key 99" 1
+    stop_testbed
+
+    echo "== F9 alone"
+    start_testbed key "$f9"
+    press 67
+    testbed_logged "testbed: trigger down" 1
+    # Other keys do not reach the app while the trigger is held.
+    tap 46
+    window_still_has "key 99" 0
+    release 67
+    testbed_logged "testbed: trigger up" 1
+    # A tap without a stroke: the app gets the key once, and the grab is gone.
+    window_got "key 65478" 1
+    tap 46
+    window_got "key 99" 1
+    # The binding is back after the replay.
+    tap 67
+    testbed_logged "testbed: trigger down" 2
+    window_got "key 65478" 2
+
+    echo "== the limit of the grab"
+    press 67
+    testbed_logged "testbed: trigger down" 3
+    sleep 11
+    testbed_logged "testbed: trigger cancelled" 1
+    tap 46
+    window_got "key 99" 2
+    release 67
+
+    echo "== disabling while the key is held"
+    press 67
+    testbed_logged "testbed: trigger down" 4
+    gnome-extensions disable "$uuid"
+    wait_until "the testbed lost the extension" grep -qF "testbed: probe gone" "$daemon_log"
+    release 67
+    tap 46
+    window_got "key 99" 3
+    gnome-extensions enable "$uuid"
+    stop_testbed
+
+    echo "== Ctrl+Alt"
+    start_testbed combination '{"modifiers":["control","option"]}'
+    move 600 300
+    press 29
+    press 56
+    # Without movement the app gets its shortcuts.
+    tap 20
+    window_got "key 116" 1
+    move 601 300
+    move 605 300
+    lines "$daemon_log" "testbed: trigger down" 0 || die "a stroke started within 8 px"
+    move 640 300
+    testbed_logged "testbed: trigger down" 1
+    release 56
+    testbed_logged "testbed: trigger up" 1
+    release 29
+    tap 46
+    window_got "key 99" 1
+    # A movement without the keys does not start anything, and Alt alone and Shift stay normal.
+    move 700 300
+    press 56
+    move 760 300
+    release 56
+    press 42
+    tap 105
+    release 42
+    window_got "key 65361" 1
+    lines "$daemon_log" "testbed: trigger down" 1 || die "a stroke started without the keys"
+    stop_testbed
+
+    echo "== a single modifier"
+    start_testbed single '{"modifiers":["control"]}'
+    press 29
+    tap 46
+    window_got "key 99" 1
+    move 601 301
+    move 640 301
+    testbed_logged "testbed: trigger down" 1
+    # As measured (S7c): after the movement the app loses shortcut and click until the key comes up.
+    tap 46
+    test_input Button true
+    test_input Button false
+    window_still_has "key 99" 1
+    window_still_has "click" 0
+    release 29
+    testbed_logged "testbed: trigger up" 1
+    test_input Button true
+    test_input Button false
+    window_got "click" 1
+    stop_testbed
+}
+
 # The extension must not have logged anything, and no script error of the shell may come from it.
 check_shell_log() {
     if grep -F "Gesto: " "$shell_log" >&2; then
@@ -385,7 +554,12 @@ inside() {
     mkdir -p "$installed"
     cp -R "$extension_source/metadata.json" "$extension_source/extension.js" "$extension_source/lib" "$installed/"
     gsettings set org.gnome.shell disable-user-extensions false
-    gsettings set org.gnome.shell enabled-extensions "['$uuid']"
+    local enabled="['$uuid']"
+    if [[ -n "${GESTO_HEADLESS_INPUT:-}" ]]; then
+        cp -R "$(dirname "$script")/input-extension" "$XDG_DATA_HOME/gnome-shell/extensions/$input_uuid"
+        enabled="['$uuid', '$input_uuid']"
+    fi
+    gsettings set org.gnome.shell enabled-extensions "$enabled"
     gsettings set org.gnome.shell disabled-extensions "$(other_extensions)"
     gsettings set org.gnome.shell welcome-dialog-last-shown-version '999'
     # Without this the Control key alone starts the pointer locator, which later tests would trigger.
@@ -423,6 +597,13 @@ this script never uses the real system bus)" extension_is_active
     sleep 1
     hello_count probe 2 || die "the probe connection is opened again and again"
     hello_count main 1 || die "the main connection was opened again"
+
+    if [[ -n "${GESTO_HEADLESS_INPUT:-}" ]]; then
+        input_tests
+        rm -f -- "$GESTO_HEADLESS_ROOT/strokes" "$XDG_CONFIG_HOME/gesto/settings.json"
+    else
+        echo "NOT TESTED: triggers with input (GESTO_HEADLESS_INPUT is not set)"
+    fi
 
     if [[ -n "${GESTO_HEADLESS_TESTBED:-}" ]]; then
         echo "== the testbed"

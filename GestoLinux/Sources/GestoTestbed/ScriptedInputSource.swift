@@ -50,6 +50,7 @@ final class ScriptedInputSource: DaemonInputSource {
     }
 
     private var trigger = GestureTrigger.secondaryButtonDrag
+    private var keyStroke = ScriptedInputSource.engine(.secondaryButtonDrag)
     /// The extension's probe connection; this source owns it, like the real one.
     private var shellProbe: Int32?
 
@@ -59,15 +60,24 @@ final class ScriptedInputSource: DaemonInputSource {
 
     func setTrigger(_ trigger: GestureTrigger) {
         self.trigger = trigger
+        keyStroke = Self.engine(trigger)
     }
 
-    /// What the extension reports for a key or modifier trigger, without the key code.
+    private static func engine(_ trigger: GestureTrigger) -> KeyStrokeEngine {
+        KeyStrokeEngine(tracker: StrokeTracker(trigger: trigger, configuration: RecognizerConfiguration()))
+    }
+
+    /// What the extension reports for a key or modifier trigger, without the key code. A press and release without
+    /// a stroke ends as under X11, so the daemon asks the extension to play the key.
     func sendKeyInput(_ input: TriggerKeyInput) {
         switch input {
         case .keyDown: arguments.log("testbed: trigger down")
         case .keyUp: arguments.log("testbed: trigger up")
         case .modifiersChanged(let held): arguments.log("testbed: trigger \(held.isEmpty ? "up" : "down")")
         }
+        let end = keyStroke.handle(input, timestamp: ProcessInfo.processInfo.systemUptime)
+        if let progress = keyStroke.takeProgress() { arguments.onStrokeProgress(progress) }
+        if let end { arguments.onStrokeEnd(end) }
     }
 
     func setRecognizerConfiguration(_ configuration: RecognizerConfiguration) {}
@@ -80,6 +90,7 @@ final class ScriptedInputSource: DaemonInputSource {
 
     func cancelKeyStroke() {
         arguments.log("testbed: trigger cancelled")
+        if keyStroke.cancelStroke() { arguments.onStrokeEnd(.withoutGesture) }
     }
 
     /// Asks the extension at a scripted press, as the reader does, if the trigger needs modifiers.

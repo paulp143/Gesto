@@ -1,0 +1,6 @@
+{
+    "uuid": "gesto-test-input@paulp143.github.io",
+    "name": "Gesto test input",
+    "description": "Virtual keyboard and pointer for run.sh in its own headless shell. Never shipped.",
+    "shell-version": ["46"]
+}
