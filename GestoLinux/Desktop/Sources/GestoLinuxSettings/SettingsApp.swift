@@ -115,7 +115,7 @@ final class SettingsApp {
         )
         appsPane = apps
         // `SitesPaneModel.isTabVisible` alone decides whether the tab is built and shown (issue #336).
-        let sites = SitesPaneModel.isTabVisible ? SitesPane(controller: controller) : nil
+        let sites = SitesPaneModel.isTabVisible ? SitesPane(controller: controller, environment: environment) : nil
         sitesPane = sites
         let searchMenu = SearchMenuPane(controller: controller)
         searchMenuPane = searchMenu

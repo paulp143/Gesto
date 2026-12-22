@@ -2,17 +2,37 @@
 import CGestoGtk
 import GestoCore
 import GestoLinuxKit
+import GestoLinuxSystem
+
+/// The accessibility services of this account, over the session bus (issue #336). Only `IsEnabled`.
+private struct GtkAccessibilityBus: AccessibilityStatusBus {
+    func isEnabled() -> Bool? {
+        switch gesto_a11y_status_get() {
+        case 1: true
+        case 0: false
+        default: nil
+        }
+    }
+
+    func setEnabled(_ value: Bool) -> Bool {
+        gesto_a11y_status_set(value ? 1 : 0) == 1
+    }
+}
 
 /// The "Websites" tab (issue #336): the blocked websites as one list with a switch per row and a button to
 /// remove it, below it a button to add a website. Layout only: the rows, texts and list changes come from
 /// `SitesPaneModel`, the writes go through `SettingsController` (read-modify-write under the file lock).
-/// `SettingsApp` builds it only while `SitesPaneModel.isTabVisible` is `true`.
+/// `SettingsApp` builds it only while `SitesPaneModel.isTabVisible` is `true`. The switch at the top turns the
+/// detection on: it needs the accessibility services, which the user is asked about first (`AccessibilitySwitch`).
 final class SitesPane {
     let root: Widget
     /// The window the dialog sits on; set once the window exists.
     var parentWindow: Widget?
 
     private let controller: SettingsController
+    private let environment: [String: String]
+    private let detectionSwitch: Widget
+    private let emptyListHint: Widget
     private let list: Widget
     private let message: Widget
     private var rows: [SitesPaneRow] = []
@@ -21,12 +41,20 @@ final class SitesPane {
     private var isApplying = false
     private var isRebuildScheduled = false
 
-    init(controller: SettingsController) {
+    init(controller: SettingsController, environment: [String: String]) {
         self.controller = controller
+        self.environment = environment
         root = gesto_box_new(1, 8)
         gesto_widget_set_margins(root, 16)
         gesto_box_append(root, heading(SitesPaneModel.tabTitle))
         gesto_box_append(root, hint(SitesPaneModel.intro))
+        detectionSwitch = gesto_switch_new()
+        gesto_switch_set_active(detectionSwitch, controller.settings.linuxSiteBlockingEnabled ? 1 : 0)
+        gesto_box_append(root, settingsRow(SitesPaneModel.switchTitle, control: detectionSwitch))
+        gesto_box_append(root, hint(SitesPaneModel.switchHint))
+        gesto_box_append(root, hint(SitesPaneModel.browsersNote))
+        emptyListHint = hint(SitesPaneModel.emptyListHint)
+        gesto_box_append(root, emptyListHint)
         list = gesto_box_new(1, 6)
         gesto_box_append(root, gesto_scrolled_new(list))
         message = hint("")
@@ -37,8 +65,78 @@ final class SitesPane {
         gesto_box_append(root, hint(SitesPaneModel.footer))
 
         onClicked(addButton) { [unowned self] in self.addSite() }
+        onSwitchChanged(detectionSwitch) { [unowned self] isOn in
+            guard !isApplying else { return }
+            show(nil)
+            if isOn { turnDetectionOn() } else { turnDetectionOff() }
+        }
         rebuild()
+        updateEmptyHint(controller.settings)
         controller.onChange { [unowned self] settings in self.settingsChanged(settings) }
+    }
+
+    // MARK: The switch (accessibility services)
+
+    private var statusBus: some AccessibilityStatusBus { GtkAccessibilityBus() }
+    private var stateFile: AccessibilityStateFile {
+        // Without a config folder the file cannot be made, which turns the switch down with a message.
+        AccessibilityStateFile(path: LinuxPaths.accessibilityStateFile(environment: environment) ?? "")
+    }
+
+    /// The switch goes back to what the settings say, without writing anything.
+    private func revertSwitch() {
+        isApplying = true
+        gesto_switch_set_active(detectionSwitch, controller.settings.linuxSiteBlockingEnabled ? 1 : 0)
+        isApplying = false
+    }
+
+    /// Turning on needs the accessibility services. If they are off the user is asked first; only a yes writes the
+    /// state file and then the value, and only then the setting goes on. Until then the switch stays off.
+    private func turnDetectionOn() {
+        switch AccessibilitySwitch.prepare(bus: statusBus) {
+        case .alreadyOn:
+            if !controller.change({ $0.linuxSiteBlockingEnabled = true }) { revertSwitch() }
+        case .unavailable:
+            revertSwitch()
+            show(SitesPaneModel.accessibilityUnavailableMessage)
+        case .needsConfirmation:
+            revertSwitch()
+            guard let parent = parentWindow else { return }
+            QuestionDialog.present(
+                parent: parent,
+                title: SitesPaneModel.confirmationTitle,
+                message: SitesPaneModel.confirmationMessage,
+                actionTitle: SitesPaneModel.confirmationAction
+            ) { [unowned self] in finishTurningOn() }
+        }
+    }
+
+    private func finishTurningOn() {
+        switch AccessibilitySwitch.enable(bus: statusBus, store: stateFile) {
+        case .enabled:
+            if controller.change({ $0.linuxSiteBlockingEnabled = true }) {
+                show(SitesPaneModel.restartBrowserMessage)
+            } else {
+                // The setting could not be saved: the services go back as they were.
+                _ = AccessibilitySwitch.resetIfOurs(bus: statusBus, store: stateFile)
+                revertSwitch()
+            }
+        case .failed:
+            show(SitesPaneModel.enableFailedMessage)
+        }
+    }
+
+    /// Turning off: the setting first, then the services, but only if Gesto switched them on.
+    private func turnDetectionOff() {
+        guard controller.change({ $0.linuxSiteBlockingEnabled = false }) else { return revertSwitch() }
+        if AccessibilitySwitch.resetIfOurs(bus: statusBus, store: stateFile) == .failed {
+            show(SitesPaneModel.resetFailedMessage)
+        }
+    }
+
+    private func updateEmptyHint(_ settings: GestoSettings) {
+        let isEmpty = !settings.blockedSites.contains { !$0.isPaused }
+        gesto_widget_set_visible(emptyListHint, settings.linuxSiteBlockingEnabled && isEmpty ? 1 : 0)
     }
 
     // MARK: Updating
@@ -47,6 +145,10 @@ final class SitesPane {
     /// change of the rows rebuilds the list on the next main loop pass (never inside the signal of a row
     /// that is about to disappear).
     private func settingsChanged(_ settings: GestoSettings) {
+        isApplying = true
+        gesto_switch_set_active(detectionSwitch, settings.linuxSiteBlockingEnabled ? 1 : 0)
+        isApplying = false
+        updateEmptyHint(settings)
         let next = SitesPaneModel.rows(settings)
         guard next != rows else { return }
         if next.map(\.site) == rows.map(\.site) {

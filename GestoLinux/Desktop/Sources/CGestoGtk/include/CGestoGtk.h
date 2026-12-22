@@ -286,6 +286,16 @@ void gesto_tray_set_update(const char *label);
 void gesto_notify(const char *summary, const char *body);
 
 /*
+ * The accessibility services of the account (issue #336): `IsEnabled` of `org.a11y.Status` on the session bus.
+ * Only that value; the one for a screen reader is never touched. Both calls wait up to 3 seconds and are made only on
+ * a click in the settings window.
+ */
+/* 1 on, 0 off, -1 if the bus does not answer. */
+int gesto_a11y_status_get(void);
+/* 1 if the value was set. */
+int gesto_a11y_status_set(int enabled);
+
+/*
  * The page of a browser over the accessibility bus (AT-SPI), with GDBus (issue #336). Nothing happens before
  * `gesto_atspi_open`, which the agent calls only while the daemon asks for the page. The `Text` interface is never
  * used (normal entries return their content through it), and no answer is stored or logged here.

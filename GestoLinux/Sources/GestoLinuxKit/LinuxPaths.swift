@@ -117,6 +117,12 @@ public enum LinuxPaths {
         configDirectory(environment: environment).map { $0 + "/release-notes-seen" }
     }
 
+    /// The file that says that Gesto switched the accessibility services on for the website list (issue #336):
+    /// "accessibility-enabled-by-gesto" in the config folder. Only its existence matters.
+    public static func accessibilityStateFile(environment: [String: String]) -> String? {
+        configDirectory(environment: environment).map { $0 + "/accessibility-enabled-by-gesto" }
+    }
+
     /// Trims `fileText` and returns it if it is a valid `X.Y.Z` release version; otherwise returns `fallback`.
     public static func resolvedVersion(fileText: String?, fallback: String = GestoCore.version) -> String {
         releaseVersion(fileText: fileText).map(\.description) ?? fallback

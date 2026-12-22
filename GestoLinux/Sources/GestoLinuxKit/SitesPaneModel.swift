@@ -23,9 +23,69 @@ public enum SitesPaneAddResult: Equatable, Sendable {
 /// Only websites: blocked apps are not applied under Linux. The messages speak about the list only, never
 /// about gestures being off, because that is true only while the detection is switched on.
 public enum SitesPaneModel {
-    /// The one place that shows or hides the tab. It stays hidden until gestures are really switched off on
-    /// the listed websites.
-    public static let isTabVisible = false
+    /// The one place that shows or hides the tab. It is shown since the page in front is read and gestures are
+    /// really switched off on the listed websites (issue #336).
+    public static let isTabVisible = true
+
+    // MARK: The switch
+
+    public static var switchTitle: String {
+        Localization.text(de: "Gesten auf diesen Websites abschalten", en: "Turn gestures off on these websites")
+    }
+    public static var switchHint: String {
+        Localization.text(
+            de: "Gesto liest dazu die Adresse der Seite im Browser, nur Host und Pfad und nur, solange ein Chromium-Browser vorn ist. Nichts wird gespeichert.",
+            en: "To do this, Gesto reads the address of the page in the browser, host and path only, and only while a Chromium browser is in front. Nothing is stored."
+        )
+    }
+    public static var browsersNote: String {
+        Localization.text(
+            de: "Erkannt werden Chromium-Browser: Brave, Chrome, Chromium, Edge, Vivaldi und Opera. Getestet ist nur Brave, die anderen sind nicht getestet.",
+            en: "Chromium browsers are detected: Brave, Chrome, Chromium, Edge, Vivaldi and Opera. Only Brave is tested; the others are not tested."
+        )
+    }
+    public static var emptyListHint: String {
+        Localization.text(
+            de: "Die Erkennung läuft erst, wenn eine Website in der Liste steht.",
+            en: "Detection runs only once a website is in the list."
+        )
+    }
+    public static var restartBrowserMessage: String {
+        Localization.text(
+            de: "Starte deinen Browser neu, damit die Erkennung wirkt.",
+            en: "Restart your browser so that the detection takes effect."
+        )
+    }
+    public static var confirmationTitle: String {
+        Localization.text(de: "Bedienungshilfen einschalten?", en: "Turn on accessibility?")
+    }
+    public static var confirmationMessage: String {
+        Localization.text(
+            de: "Gesto braucht dafür die Bedienungshilfen des Desktops. Sie werden für alle Apps deines Kontos eingeschaltet, nicht nur für Gesto, und können mehr Speicher und Rechenzeit kosten. Danach musst du den Browser neu starten. Wenn du die Website-Sperre ausschaltest, schaltet Gesto sie wieder aus.",
+            en: "Gesto needs the accessibility services of the desktop for this. They are turned on for all apps of your account, not only for Gesto, and can use more memory and processing time. You have to restart the browser afterwards. When you turn the website blocking off, Gesto turns them off again."
+        )
+    }
+    public static var confirmationAction: String {
+        Localization.text(de: "Einschalten", en: "Turn On")
+    }
+    public static var accessibilityUnavailableMessage: String {
+        Localization.text(
+            de: "Die Bedienungshilfen sind nicht erreichbar. Die Website-Sperre bleibt aus.",
+            en: "The accessibility services cannot be reached. Website blocking stays off."
+        )
+    }
+    public static var enableFailedMessage: String {
+        Localization.text(
+            de: "Die Bedienungshilfen ließen sich nicht einschalten. Die Website-Sperre bleibt aus.",
+            en: "The accessibility services could not be turned on. Website blocking stays off."
+        )
+    }
+    public static var resetFailedMessage: String {
+        Localization.text(
+            de: "Die Bedienungshilfen ließen sich nicht wieder ausschalten. Gesto versucht es beim nächsten Ausschalten noch einmal.",
+            en: "The accessibility services could not be turned off again. Gesto tries again the next time you turn this off."
+        )
+    }
 
     public static var tabTitle: String { Localization.text(de: "Websites", en: "Websites") }
     public static var intro: String {

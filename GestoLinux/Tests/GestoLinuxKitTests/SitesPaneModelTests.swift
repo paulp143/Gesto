@@ -12,8 +12,9 @@ struct SitesPaneModelTests {
         return settings
     }
 
-    @Test func tabStaysHiddenUntilGesturesAreSwitchedOffOnSites() {
-        #expect(SitesPaneModel.isTabVisible == false)
+    /// Shown since the page in front is read (issue #336); the one place that decides it.
+    @Test func theTabIsShown() {
+        #expect(SitesPaneModel.isTabVisible == true)
     }
 
     @Test func detectionIsOffByDefaultAndAddingDoesNotSwitchItOn() {
@@ -95,6 +96,11 @@ struct SitesPaneModelTests {
                 SitesPaneModel.unsupportedSchemeMessage, SitesPaneModel.tooLongMessage, SitesPaneModel.limitMessage,
                 SitesPaneModel.saveFailedMessage, SitesPaneModel.addedMessage("a"), SitesPaneModel.coveredMessage("a"),
                 SitesPaneModel.resumedMessage("a"), SitesPaneModel.blockAccessibilityLabel("a"),
+                SitesPaneModel.switchTitle, SitesPaneModel.switchHint, SitesPaneModel.browsersNote,
+                SitesPaneModel.emptyListHint, SitesPaneModel.restartBrowserMessage, SitesPaneModel.confirmationTitle,
+                SitesPaneModel.confirmationMessage, SitesPaneModel.confirmationAction,
+                SitesPaneModel.accessibilityUnavailableMessage, SitesPaneModel.enableFailedMessage,
+                SitesPaneModel.resetFailedMessage,
             ]
         }
         let german = Localization.$override.withValue(.german) { texts() }
