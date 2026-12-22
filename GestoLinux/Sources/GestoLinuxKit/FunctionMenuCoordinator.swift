@@ -19,18 +19,21 @@ public final class FunctionMenuCoordinator {
     public var isEnabled = false
 
     private var nextID = 0
+    /// Raised by everything that makes a chosen row outdated: a new menu, a new stroke or a stop. A late modifier
+    /// answer for an older generation is dropped.
+    private var generation = 0
     /// The entries of the shown menu, in the order the agent got them.
     private var entries: [FunctionMenuEntry] = []
     private let send: @MainActor (DaemonToAgent) -> Void
     private let activeWindow: @MainActor () -> ActiveWindow?
-    private let modifiersHeld: @MainActor () -> Bool
+    private let modifiersHeld: ModifierQuery
     private let perform: @MainActor (CustomAction) -> Void
     private let log: @MainActor (String) -> Void
 
     public init(
         send: @escaping @MainActor (DaemonToAgent) -> Void,
         activeWindow: @escaping @MainActor () -> ActiveWindow?,
-        modifiersHeld: @escaping @MainActor () -> Bool,
+        modifiersHeld: @escaping ModifierQuery,
         perform: @escaping @MainActor (CustomAction) -> Void,
         log: @escaping @MainActor (String) -> Void
     ) {
@@ -56,6 +59,7 @@ public final class FunctionMenuCoordinator {
             return
         }
         nextID &+= 1
+        generation &+= 1
         entries = shown
         state = .open(id: nextID, source: window.id)
         send(.functionMenuOpen(id: nextID, items: shown.map(LinuxFunctionMenu.item(for:))))
@@ -70,19 +74,29 @@ public final class FunctionMenuCoordinator {
         }
         let entry = entries[index]
         closeWithoutMessage()
+        let asked = generation
+        modifiersHeld { [weak self] held in
+            guard let self, self.generation == asked else { return }
+            self.send(entry.action, into: source, modifiersHeld: held)
+        }
+    }
+
+    /// The answer is in: look at the window as it is now, then send the shortcut.
+    private func send(_ action: CustomAction, into source: UInt32, modifiersHeld: Bool) {
         guard source != 0, activeWindow()?.id == source else {
             send(.hudText(LinuxFunctionMenu.windowChangedHint, milliseconds: LinuxFunctionMenu.hintMilliseconds))
             return
         }
-        guard !modifiersHeld() else {
+        guard !modifiersHeld else {
             send(.hudText(LinuxFunctionMenu.releaseModifiersHint, milliseconds: LinuxFunctionMenu.hintMilliseconds))
             return
         }
-        perform(entry.action)
+        perform(action)
     }
 
     /// A new stroke began: the agent closes the menu itself, so the daemon only forgets it.
     public func strokePressed() {
+        generation &+= 1
         guard case .open = state else { return }
         closeWithoutMessage()
     }
@@ -94,6 +108,7 @@ public final class FunctionMenuCoordinator {
 
     /// Pause or lost permission: close the shown menu.
     public func stop() {
+        generation &+= 1
         closeOpenMenu()
     }
 

@@ -1,0 +1,51 @@
+#if os(Linux)
+import GestoCore
+import GestoLinuxKit
+
+/// Handlers the daemon gives a backend at start. One place instead of many optional closures.
+struct DesktopEvents {
+    /// The app identifier of the active window; `nil` if unknown.
+    let appChanged: @MainActor (String?) -> Void
+    /// The active window changed, even to another window of the same app.
+    let windowChanged: @MainActor (ActiveWindow) -> Void
+    let layoutChanged: @MainActor () -> Void
+    let keyInput: @MainActor (TriggerKeyInput) -> Void
+    /// The triggers the backend can provide changed.
+    let capabilitiesChanged: @MainActor () -> Void
+    /// The trigger in use cannot run, for example because another program holds its key.
+    let triggerUnavailable: @MainActor () -> Void
+    /// The graphical session is over; the daemon must end with it.
+    let sessionEnded: @MainActor () -> Void
+}
+
+struct DesktopKeyboardLayout: Equatable {
+    /// The layouts of the session, the first one active; empty if unknown.
+    let names: [String]
+    /// Variant of the first layout, `""` if it has none, `nil` if unknown.
+    let variant: String?
+}
+
+/// What the daemon needs from the desktop session, beyond the input devices: the active window, the keyboard
+/// layout, the held modifiers and the trigger keys.
+@MainActor
+protocol DesktopBackend: AnyObject {
+    func start(_ events: DesktopEvents)
+    func stop()
+    /// Asked right before something is sent into a window, so it reads the window as it is now.
+    func activeWindow() -> ActiveWindow?
+    func keyboardLayout() -> DesktopKeyboardLayout?
+    /// `true` also when the state is unknown.
+    func modifiersHeld(_ completion: @escaping @MainActor (Bool) -> Void)
+    /// `true` once keys and modified buttons can be triggers.
+    var hasTriggerKeys: Bool { get }
+    func useTrigger(_ trigger: GestureTrigger)
+    func suspendTrigger()
+    func resumeTrigger()
+    /// The trigger was pressed again: an action still waiting for a release runs at once.
+    func strokePressed()
+    /// Runs `action` once `modifiers` are up.
+    func whenReleased(_ modifiers: PointerModifiers, _ action: @escaping @MainActor () -> Void)
+    /// `false`: the daemon replays the key itself through uinput.
+    func replayTriggerKey() -> Bool
+}
+#endif

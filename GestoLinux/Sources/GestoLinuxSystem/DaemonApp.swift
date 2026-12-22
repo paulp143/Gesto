@@ -42,8 +42,6 @@ public final class DaemonApp {
     /// The trigger the user chose, and the one the daemon runs: they differ when X11 cannot provide the chosen one.
     private var wantedTrigger: GestureTrigger = .secondaryButtonDrag
     private var appliedTrigger: GestureTrigger = .secondaryButtonDrag
-    /// Trigger keys under X11 (issue #282). `nil` outside X11 or without XInput 2.2.
-    private var triggerKeys: X11TriggerKeySource?
     /// Sends HUD, help bar and trail settings to the agent (issue #177).
     private var overlayStyle: OverlayStylePresenter?
     /// Passes the "check for updates" setting on to the agent, which owns the update helper (issue #207).
@@ -54,9 +52,8 @@ public final class DaemonApp {
     private var functionMenu: FunctionMenuCoordinator?
     /// Tolerance last handed to the source, to log and send only real changes.
     private var appliedRecognizer: RecognizerConfiguration?
-    /// X11 only; follows the active window and the XKB layout (issues #169, #170).
-    private var x11Observer: X11DesktopObserver?
-    private var activeApp: (any ActiveAppSource)?
+    /// Active window, layout, held modifiers and trigger keys of the session; chosen in `run`.
+    private var desktop: any DesktopBackend = PlainDesktop()
     private var currentLayout: LinuxKeyboardLayout?
     /// Every loaded profile (the user's folder and the bundled one), switchable in the settings (issue #74).
     private var profileBases: [BundledProfileBase] = []
@@ -80,6 +77,7 @@ public final class DaemonApp {
         let log = self.log
         executable = Self.executablePath()
         session = LinuxSession(environment: ProcessInfo.processInfo.environment)
+        desktop = Self.makeDesktop(for: session, log: log, dumpsWMClass: options.printsActiveApp)
         launcher = ProcessLauncher(log: log)
         // A problem goes to the log and, if an agent runs, to a desktop notification and the tray.
         let reporter = ProblemReporter { [unowned self] problem in
@@ -111,21 +109,21 @@ public final class DaemonApp {
         self.updateSetting = UpdateSettingPresenter(send: { [unowned self] in self.agent?.send($0) })
         let searchMenu = SearchMenuCoordinator(
             send: { [unowned self] in self.agent?.send($0) },
-            activeWindow: { [unowned self] in self.x11Observer?.readActiveWindowNow() },
+            activeWindow: { [unowned self] in self.desktop.activeWindow() },
             type: { [unowned self] strokes in
                 guard let keyboard = self.keyboard else { return false }
                 for stroke in strokes where !keyboard.send(stroke) { return false }
                 return true
             },
-            modifiersHeld: { [unowned self] in self.x11Observer?.modifierKeysHeld() ?? true },
+            modifiersHeld: { [unowned self] in self.desktop.modifiersHeld($0) },
             timer: TaskOneShotTimer(),
             log: { log($0) }
         )
         self.searchMenu = searchMenu
         let functionMenu = FunctionMenuCoordinator(
             send: { [unowned self] in self.agent?.send($0) },
-            activeWindow: { [unowned self] in self.x11Observer?.readActiveWindowNow() },
-            modifiersHeld: { [unowned self] in self.x11Observer?.modifierKeysHeld() ?? true },
+            activeWindow: { [unowned self] in self.desktop.activeWindow() },
+            modifiersHeld: { [unowned self] in self.desktop.modifiersHeld($0) },
             perform: { performer.perform(.custom($0)) },
             log: { log($0) }
         )
@@ -142,7 +140,7 @@ public final class DaemonApp {
                     searchMenu.strokePressed()
                     functionMenu.strokePressed()
                     // A new press runs a waiting action at once (issue #282).
-                    self.triggerKeys?.flushPendingRelease()
+                    self.desktop.strokePressed()
                 }
                 hud.handle(progress)
             },
@@ -184,7 +182,7 @@ public final class DaemonApp {
         controller.onStatusChange = { [unowned self] status in
             log("status: \(status)")
             // A pause must give the trigger key back to the apps (issue #282).
-            if status == .running { self.triggerKeys?.resume() } else { self.triggerKeys?.suspend() }
+            if status == .running { self.desktop.resumeTrigger() } else { self.desktop.suspendTrigger() }
             if status == .running {
                 reporter.resolveInputAccess()
                 self.openKeyboard()
@@ -362,6 +360,13 @@ public final class DaemonApp {
 
     // MARK: Active app and layout
 
+    /// The desktop of the session: X11 has an active window and trigger keys, everything else nothing.
+    static func makeDesktop(
+        for session: LinuxSession, log: @escaping @Sendable (String) -> Void, dumpsWMClass: Bool
+    ) -> any DesktopBackend {
+        session.supportsActiveApp ? X11Desktop(log: log, dumpsWMClass: dumpsWMClass) : PlainDesktop()
+    }
+
     /// Follows the active window under X11, so the profile of that app applies. Everywhere else the
     /// global bindings apply for good. Also resolves the keyboard layout for the shortcuts.
     private func startActiveApp() {
@@ -369,68 +374,47 @@ public final class DaemonApp {
         if options.printsActiveApp, !session.supportsActiveApp {
             log("--print-active-app needs an X11 session")
         }
-        activeApp = NoActiveAppSource()
-        if session.supportsActiveApp {
-            let observer = X11DesktopObserver(log: log)
-            observer.dumpsWMClass = options.printsActiveApp
-            observer.onKeyboardLayoutChange = { [unowned self] _ in self.updateKeyboardLayout() }
-            observer.onActiveWindowChange = { [unowned self] in self.searchMenu?.activeWindowChanged($0) }
-            // The X session is over (logout or a crashed server): the agent and the windows are gone, and a
-            // daemon left running would make the next login's autostart report "already running".
-            observer.onConnectionLost = { [unowned self] in
-                self.log("the X session ended; stopping")
-                self.shutdown()
-            }
-            x11Observer = observer
-            // The first call carries the active app at start; later calls only actual changes.
-            let started = observer.start { [unowned self] identifier in
-                self.searchMenu?.appSwitched()
-                self.functionMenu?.appSwitched()
-                self.dispatcher?.cancelPendingConfirmation()
-                self.switcher?.activate(bundleIdentifier: identifier)
-                if let switcher = self.switcher {
-                    self.helpBar?.appActivated(
-                        identifier,
-                        status: self.controller?.status ?? .inactive,
-                        settings: self.sync?.settings ?? .default,
-                        catalog: switcher.catalog
-                    )
-                }
-                if self.options.printsActiveApp {
-                    let profile = self.switcher?.activeProfile?.bundleIdentifier
-                    self.log("profile: \(profile ?? "global bindings")")
-                }
-            }
-            if started {
-                activeApp = observer
-            } else {
-                x11Observer = nil
-                switcher?.activate(bundleIdentifier: nil)
-            }
-        }
-        triggerKeys = nil
-        if session.supportsActiveApp {
-            let keys = X11TriggerKeySource(
-                log: log,
-                onInput: { [unowned self] in self.source?.sendKeyInput($0) },
-                onUnavailable: { [unowned self] in
-                    // A key that another program holds: the right-button drag runs until the setting changes.
-                    self.reporter?.report(.triggerUnavailable)
-                    self.useTrigger(.secondaryButtonDrag)
-                }
-            )
-            if keys.start() { triggerKeys = keys }
-        }
+        desktop.start(DesktopEvents(
+            appChanged: { [unowned self] in self.appChanged($0) },
+            windowChanged: { [unowned self] in self.searchMenu?.activeWindowChanged($0) },
+            layoutChanged: { [unowned self] in self.updateKeyboardLayout() },
+            keyInput: { [unowned self] in self.source?.sendKeyInput($0) },
+            capabilitiesChanged: { [unowned self] in self.applyTrigger(self.wantedTrigger) },
+            triggerUnavailable: { [unowned self] in
+                // A key that another program holds: the right-button drag runs until the setting changes.
+                self.reporter?.report(.triggerUnavailable)
+                self.useTrigger(.secondaryButtonDrag)
+            },
+            sessionEnded: { [unowned self] in self.shutdown() }
+        ))
         applyTrigger(wantedTrigger)
         updateKeyboardLayout()
+    }
+
+    private func appChanged(_ identifier: String?) {
+        searchMenu?.appSwitched()
+        functionMenu?.appSwitched()
+        dispatcher?.cancelPendingConfirmation()
+        switcher?.activate(bundleIdentifier: identifier)
+        if let switcher {
+            helpBar?.appActivated(
+                identifier,
+                status: controller?.status ?? .inactive,
+                settings: sync?.settings ?? .default,
+                catalog: switcher.catalog
+            )
+        }
+        if options.printsActiveApp {
+            let profile = switcher?.activeProfile?.bundleIdentifier
+            log("profile: \(profile ?? "global bindings")")
+        }
     }
 
     /// Chooses the trigger the user set, or the right-button drag when X11 cannot provide it (issue #282).
     private func applyTrigger(_ wanted: GestureTrigger) {
         wantedTrigger = wanted
-        let effective = LinuxTriggerMapping.effective(
-            wanted, hasX11: triggerKeys != nil, hasXInput: triggerKeys?.isAvailable ?? false
-        )
+        let hasKeys = desktop.hasTriggerKeys
+        let effective = LinuxTriggerMapping.effective(wanted, hasX11: hasKeys, hasXInput: hasKeys)
         if effective != wanted {
             reporter?.report(.triggerUnavailable)
         } else {
@@ -443,21 +427,21 @@ public final class DaemonApp {
     private func useTrigger(_ trigger: GestureTrigger) {
         appliedTrigger = trigger
         source?.setTrigger(trigger)
-        triggerKeys?.configure(trigger)
+        desktop.useTrigger(trigger)
     }
 
     /// Runs `action` now, or once the modifiers of the applied trigger are up (issue #282).
     private func runWhenTriggerModifiersReleased(_ action: @escaping @MainActor () -> Void) {
-        guard let triggerKeys, !appliedTrigger.modifiers.isEmpty else {
+        guard !appliedTrigger.modifiers.isEmpty else {
             action()
             return
         }
-        triggerKeys.waitForRelease(of: appliedTrigger.modifiers, then: action)
+        desktop.whenReleased(appliedTrigger.modifiers, action)
     }
 
     /// Plays the trigger key as a press through the virtual keyboard (issue #282). Only a key trigger replays.
     private func replayTriggerKey() {
-        guard case .key(let key) = appliedTrigger.input, let keyboard else { return }
+        guard case .key(let key) = appliedTrigger.input, !desktop.replayTriggerKey(), let keyboard else { return }
         _ = keyboard.send(LinuxKeyStroke(key: key.code, modifiers: Self.strokeModifiers(appliedTrigger.modifiers)))
     }
 
@@ -475,15 +459,15 @@ public final class DaemonApp {
     private func updateKeyboardLayout() {
         let environment = ProcessInfo.processInfo.environment
         let layout: LinuxKeyboardLayout
-        if let observer = x11Observer {
+        if let desktopLayout = desktop.keyboardLayout() {
             searchMenu?.textLayout = XKBLayoutNames.textLayout(
                 override: environment["GESTO_KEYBOARD_LAYOUT"],
-                x11Layouts: observer.keyboardLayoutNames,
-                x11Variant: observer.keyboardVariantName
+                x11Layouts: desktopLayout.names,
+                x11Variant: desktopLayout.variant
             )
             layout = XKBLayoutNames.resolve(
                 override: environment["GESTO_KEYBOARD_LAYOUT"],
-                x11Layout: observer.keyboardLayoutName,
+                x11Layout: desktopLayout.names.first,
                 systemDefault: StaticKeyboardLayout.systemDefaultLayoutName()
             )
         } else {
@@ -572,7 +556,7 @@ public final class DaemonApp {
         controller?.deactivate()
         permissionObserver?.stop()
         agent?.stop()
-        activeApp?.stop()
+        desktop.stop()
         sync?.stop()
         closeKeyboard()
         exit(0)

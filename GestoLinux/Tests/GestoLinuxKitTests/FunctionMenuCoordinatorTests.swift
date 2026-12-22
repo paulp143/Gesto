@@ -11,6 +11,23 @@ private final class FunctionRecorder {
     var logs: [String] = []
     var active: ActiveWindow? = ActiveWindow(id: 10, appIdentifier: "code")
     var modifiersHeld = false
+    /// `true`: the modifier query is only answered by `answerModifierQueries`, as a backend that has to ask does.
+    var delaysModifierAnswer = false
+    private var waiting: [@MainActor (Bool) -> Void] = []
+
+    func queryModifiers(_ completion: @escaping @MainActor (Bool) -> Void) {
+        if delaysModifierAnswer {
+            waiting.append(completion)
+        } else {
+            completion(modifiersHeld)
+        }
+    }
+
+    func answerModifierQueries() {
+        let answers = waiting
+        waiting = []
+        for answer in answers { answer(modifiersHeld) }
+    }
 }
 
 @MainActor
@@ -18,7 +35,7 @@ private func makeCoordinator(_ recorder: FunctionRecorder, enabled: Bool = true)
     let coordinator = FunctionMenuCoordinator(
         send: { recorder.sent.append($0) },
         activeWindow: { recorder.active },
-        modifiersHeld: { recorder.modifiersHeld },
+        modifiersHeld: { recorder.queryModifiers($0) },
         perform: { recorder.performed.append($0) },
         log: { recorder.logs.append($0) }
     )
@@ -127,6 +144,60 @@ struct FunctionMenuCoordinatorTests {
         coordinator.chosen(menuID: openedID(recorder) ?? -1, index: 0)
         #expect(recorder.performed.isEmpty)
         #expect(recorder.sent.last == .hudText(LinuxFunctionMenu.releaseModifiersHint, milliseconds: LinuxFunctionMenu.hintMilliseconds))
+    }
+
+    /// Opens the menu and chooses its first row while the modifier query is still unanswered.
+    private func chooseWithDelayedAnswer(_ recorder: FunctionRecorder) -> FunctionMenuCoordinator {
+        let coordinator = makeCoordinator(recorder)
+        recorder.delaysModifierAnswer = true
+        coordinator.requestOpen(profile: profile([reply]))
+        coordinator.chosen(menuID: openedID(recorder) ?? -1, index: 0)
+        return coordinator
+    }
+
+    @Test func aDelayedAnswerSendsTheShortcutOnceItArrives() {
+        let recorder = FunctionRecorder()
+        let coordinator = chooseWithDelayedAnswer(recorder)
+        #expect(recorder.performed.isEmpty)
+        recorder.answerModifierQueries()
+        #expect(recorder.performed == [reply.action])
+        #expect(coordinator.state == .idle)
+    }
+
+    @Test func aWindowChangeBeforeTheAnswerSendsNothing() {
+        let recorder = FunctionRecorder()
+        // Kept in a variable: the pending answer holds the coordinator only weakly.
+        let coordinator = chooseWithDelayedAnswer(recorder)
+        recorder.active = ActiveWindow(id: 99, appIdentifier: "firefox")
+        recorder.answerModifierQueries()
+        #expect(coordinator.state == .idle)
+        #expect(recorder.performed.isEmpty)
+        #expect(recorder.sent.last == .hudText(LinuxFunctionMenu.windowChangedHint, milliseconds: LinuxFunctionMenu.hintMilliseconds))
+    }
+
+    @Test func aNewStrokeBeforeTheAnswerSendsNothing() {
+        let recorder = FunctionRecorder()
+        let coordinator = chooseWithDelayedAnswer(recorder)
+        coordinator.strokePressed()
+        recorder.answerModifierQueries()
+        #expect(recorder.performed.isEmpty)
+    }
+
+    @Test func aStopBeforeTheAnswerSendsNothing() {
+        let recorder = FunctionRecorder()
+        let coordinator = chooseWithDelayedAnswer(recorder)
+        coordinator.stop()
+        recorder.answerModifierQueries()
+        #expect(recorder.performed.isEmpty)
+    }
+
+    @Test func aNewMenuBeforeTheAnswerDropsTheOldChoice() {
+        let recorder = FunctionRecorder()
+        let coordinator = chooseWithDelayedAnswer(recorder)
+        coordinator.requestOpen(profile: profile([archive]))
+        recorder.answerModifierQueries()
+        #expect(recorder.performed.isEmpty)
+        #expect(coordinator.state != .idle)
     }
 
     @Test func appSwitchClosesOpenMenu() {

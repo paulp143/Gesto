@@ -9,6 +9,10 @@ public protocol LinuxOneShotTimer: AnyObject {
     func cancel()
 }
 
+/// Asks whether a modifier key is held and hands the answer to the completion, at once or later. `true` also if the
+/// state is unknown.
+public typealias ModifierQuery = @MainActor (@escaping @MainActor (Bool) -> Void) -> Void
+
 /// The daemon's part of the search menu (issue #230): decides when the menu opens and, for the „Dateien" row, opens a
 /// Files window and types the query into it. Everything the world does goes through closures, so every transition is
 /// tested without X11, uinput or a clock.
@@ -34,7 +38,11 @@ public final class SearchMenuCoordinator {
     /// How long that window must stay active before the text is typed.
     public static let settleMilliseconds = 250
 
-    public private(set) var state: State = .idle
+    public private(set) var state: State = .idle {
+        didSet { stateChanges &+= 1 }
+    }
+    /// Counts the state changes, so a late modifier answer for an older state is recognized.
+    private var stateChanges = 0
     /// `false` without the X11 overlay (no agent, Wayland): the menu cannot be shown then.
     public var isEnabled = false
     /// The layout to type with; `nil` if it is unknown or unsupported (`XKBLayoutNames.textLayout`).
@@ -43,9 +51,9 @@ public final class SearchMenuCoordinator {
     private let send: @MainActor (DaemonToAgent) -> Void
     private let activeWindow: @MainActor () -> ActiveWindow?
     private let type: @MainActor ([LinuxKeyStroke]) -> Bool
-    /// `true` while Shift, Ctrl, Alt, AltGr or Super is held, or if that is unknown: a held modifier would change what the
-    /// typed keys mean, so the text is typed only when none is held.
-    private let modifiersHeld: @MainActor () -> Bool
+    /// Answers `true` while Shift, Ctrl, Alt, AltGr or Super is held, or if that is unknown: a held modifier would change
+    /// what the typed keys mean, so the text is typed only when none is held. The answer may come later.
+    private let modifiersHeld: ModifierQuery
     private let timer: any LinuxOneShotTimer
     private let log: @MainActor (String) -> Void
     /// The window the menu was opened from; the Files window must be another one.
@@ -56,7 +64,7 @@ public final class SearchMenuCoordinator {
     public init(send: @escaping @MainActor (DaemonToAgent) -> Void,
                 activeWindow: @escaping @MainActor () -> ActiveWindow?,
                 type: @escaping @MainActor ([LinuxKeyStroke]) -> Bool,
-                modifiersHeld: @escaping @MainActor () -> Bool,
+                modifiersHeld: @escaping ModifierQuery,
                 timer: any LinuxOneShotTimer,
                 log: @escaping @MainActor (String) -> Void) {
         self.send = send
@@ -169,14 +177,22 @@ public final class SearchMenuCoordinator {
 
     // MARK: Internals
 
-    /// The Files window stayed active: look once more, then type.
+    /// The Files window stayed active: ask for the held modifiers, then look once more and type.
     private func settle() {
         guard case .settling(let id) = state else { return }
+        let asked = stateChanges
+        modifiersHeld { [weak self] held in
+            guard let self, self.stateChanges == asked else { return }
+            self.typePending(into: id, modifiersHeld: held)
+        }
+    }
+
+    private func typePending(into id: UInt32, modifiersHeld: Bool) {
         guard let window = activeWindow(), window.id == id, FilesWindowRule.accepts(window, source: sourceWindow) else {
             cancel(hint: LinuxSearchMenu.filesNotReadyHint)
             return
         }
-        guard !modifiersHeld() else {
+        guard !modifiersHeld else {
             cancel(hint: LinuxSearchMenu.releaseModifiersHint)
             return
         }
