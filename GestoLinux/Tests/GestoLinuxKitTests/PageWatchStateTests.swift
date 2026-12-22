@@ -204,4 +204,54 @@ struct PageWatchStateTests {
         #expect(state.event().isEmpty)
         #expect(state.watch(true) == [.connect])
     }
+
+    // MARK: Events that the registry did not take
+
+    @Test func aRefusedRegistrationDoesNotEndTheConnectionAndThePageIsStillRead() {
+        var state = PageWatchState()
+        _ = state.watch(true)
+        #expect(state.connected(true, eventsComplete: false) == [.query])
+        #expect(state.finished(first) == [.send(first)])
+    }
+
+    @Test func theNextRequestAsksForTheMissingEventsAgainAndReadsAnyway() {
+        var state = PageWatchState()
+        _ = state.watch(true)
+        _ = state.connected(true, eventsComplete: false)
+        _ = state.finished(first)
+        #expect(state.watch(true) == [.registerMissingEvents, .query])
+        #expect(state.finished(first) == [.send(first)])
+    }
+
+    @Test func aRequestDuringAReadAsksForTheMissingEventsToo() {
+        var state = PageWatchState()
+        _ = state.watch(true)
+        _ = state.connected(true, eventsComplete: false)
+        #expect(state.watch(true) == [.registerMissingEvents])
+    }
+
+    @Test func onceTheEventsAreCompleteNothingIsAskedAgain() {
+        var state = PageWatchState()
+        _ = state.watch(true)
+        _ = state.connected(true, eventsComplete: false)
+        _ = state.finished(first)
+        state.eventsComplete()
+        #expect(state.watch(true) == [.query])
+    }
+
+    @Test func withAllEventsNothingIsAskedAgain() {
+        var state = watching()
+        #expect(state.watch(true) == [.query])
+    }
+
+    @Test func aNewConnectionForgetsWhatWasMissing() {
+        var state = PageWatchState()
+        _ = state.watch(true)
+        _ = state.connected(true, eventsComplete: false)
+        _ = state.watch(false)
+        _ = state.watch(true)
+        _ = state.connected(true)
+        _ = state.finished(first)
+        #expect(state.watch(true) == [.query])
+    }
 }

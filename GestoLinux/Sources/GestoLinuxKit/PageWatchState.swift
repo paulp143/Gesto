@@ -17,6 +17,8 @@ public struct PageWatchState: Sendable {
         case schedule
         /// Tell the daemon: the page, or `nil` for "none".
         case send(PageAddress?)
+        /// Ask the registry again for the events whose registration failed; the answer is `eventsComplete`.
+        case registerMissingEvents
     }
 
     /// How long events are collected before the page is read: the address is right once the load is complete.
@@ -35,6 +37,11 @@ public struct PageWatchState: Sendable {
     private var mustReport = false
     /// The page last told to the daemon; `.some(nil)` is "none".
     private var lastSent: PageAddress??
+    /// The registry refused or failed to register some events. The page is read on request all the same; what is
+    /// missing is only the notice of a change. A page that is told stays right until the daemon asks again, which it
+    /// does at every focus change and at every press that is passed through on a blocked page, so an old block ends
+    /// at the next press, and a page that changed to a blocked one unnoticed counts as allowed, the safe side.
+    private var isMissingEvents = false
 
     public init() {}
 
@@ -55,23 +62,30 @@ public struct PageWatchState: Sendable {
             return []
         case .ready:
             phase = .querying
-            return [.query]
+            return (isMissingEvents ? [.registerMissingEvents] : []) + [.query]
         case .querying:
             askedDuringQuery = true
-            return []
+            return isMissingEvents ? [.registerMissingEvents] : []
         }
     }
 
-    /// The connection is open (`true`), or could not be opened.
-    public mutating func connected(_ isOpen: Bool) -> [Action] {
+    /// The connection is open (`true`), or could not be opened. `eventsComplete` is `false` if the registry did not
+    /// take all the events: the page is read all the same, and the next `page-watch 1` tries the events again.
+    public mutating func connected(_ isOpen: Bool, eventsComplete: Bool = true) -> [Action] {
         guard isWatching, phase == .connecting else { return [] }
         guard isOpen else {
             // Told "none" and given up: the next `page-watch 1` tries again.
             self = PageWatchState()
             return [.send(nil), .disconnect]
         }
+        isMissingEvents = !eventsComplete
         phase = .querying
         return [.query]
+    }
+
+    /// A later try got the missing events registered.
+    public mutating func eventsComplete() {
+        isMissingEvents = false
     }
 
     /// The connection is gone while it was wanted (the accessibility bus ended).

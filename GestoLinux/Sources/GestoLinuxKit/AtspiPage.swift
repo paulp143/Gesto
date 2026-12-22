@@ -126,15 +126,20 @@ extension AtspiBackend {
 }
 
 /// One read of the page in the active window: the active window among the applications, then the document in it.
-/// Every failure, every limit and every doubt ends as "no page", so a failed read never takes gestures away.
+/// Every failure and every doubt ends as "no page", so a failed read never takes gestures away. A limit or the
+/// deadline ends the read with the page found so far if it is exactly one web page, and with "no page" otherwise.
 ///
 /// What is read: the children of the registry and of the applications, the state of the windows, the role name of
 /// the nodes below the active window up to the document, the state of that document and its attribute `URI`.
 /// Nothing is opened below a document (so nothing of a page is read), nor below an entry, a password field or the
 /// bars of the browser, and no node is ever asked for its text.
 public final class AtspiPageQuery {
-    public static let maximumNodes = 120
+    /// Nodes whose role is read, over all walks of one query. The tree of a browser window has about 100 nodes down to
+    /// the document, and more with many tabs, so the limit is generous; the deadline is the real bound.
+    public static let maximumNodes = 400
     public static let maximumDepth = 10
+    /// Calls to the tree of the window that are under way at the same time.
+    public static let maximumConcurrentCalls = 16
     /// Of the applications and windows of other apps, which are only looked at for being active.
     public static let maximumApplications = 64
     public static let maximumWindows = 128
@@ -164,9 +169,21 @@ public final class AtspiPageQuery {
     public private(set) var successfulBus: String?
     private var activeWindows: [AtspiNodeRef] = []
 
+    /// Why a read ended, with counts and nothing else: no address, no name, no text. Only for the diagnostic line
+    /// that the test switch of the agent prints, and for the tests.
+    public struct Outcome: Equatable, Sendable {
+        /// `registry`, `no-active-window`, `several-active-windows`, `no-document`, `walk-ended`, `node-limit`,
+        /// `deadline` or `cancelled`.
+        public let reason: String
+        public let activeWindows: Int
+        public let nodesRead: Int
+        public let webPages: Int
+    }
+
+    /// `nil` until the read has ended.
+    public private(set) var outcome: Outcome?
+
     private var window: AtspiNodeRef?
-    private var queue: [(node: AtspiNodeRef, depth: Int)] = []
-    private var queueIndex = 0
     private var nodesRead = 0
     private var sawDocument = false
     /// The web pages of the shown documents found so far.
@@ -187,7 +204,7 @@ public final class AtspiPageQuery {
         run { [self] in
             backend.children(of: backend.root) { result in
                 self.answered {
-                    guard case .success(let found) = result else { return self.finish(nil) }
+                    guard case .success(let found) = result else { return self.finish(nil, because: "registry") }
                     self.scanApplications(Array(found.prefix(Self.maximumApplications)))
                 }
             }
@@ -196,7 +213,13 @@ public final class AtspiPageQuery {
 
     /// Ends the read at once with `nil`; late answers change nothing and start no further call.
     public func cancel() {
-        finish(nil)
+        finish(nil, because: "cancelled")
+    }
+
+    /// The time is up: ends the read at once with the page found so far if it is exactly one, otherwise with `nil`.
+    /// A page that was found before a slow part of the tree held the read up is not thrown away.
+    public func expire() {
+        finishWithPages(because: "deadline")
     }
 
     // MARK: Finding the active window
@@ -207,50 +230,86 @@ public final class AtspiPageQuery {
         var others = applications
         if let preferredBus, let index = others.firstIndex(where: { $0.bus == preferredBus }) {
             let preferred = others.remove(at: index)
-            return scan([preferred]) { found in
+            return scan([preferred], timeoutMilliseconds: Self.scanMilliseconds) { found, missed in
                 if found.count == 1 { return self.decide(found) }
-                self.scan(others) { self.decide(found + $0) }
+                self.scan(others, timeoutMilliseconds: Self.scanMilliseconds) { more, alsoMissed in
+                    self.decideOrAskAgain(found + more, unanswered: missed + alsoMissed)
+                }
             }
         }
-        scan(others, then: decide)
+        scan(others, timeoutMilliseconds: Self.scanMilliseconds, then: decideOrAskAgain)
+    }
+
+    /// No active window, and some apps did not answer in the short time of the scan: they are asked once more, with
+    /// the longer time of a call (the deadline of the whole read still holds). A browser that is slow to answer the
+    /// first time after it started would otherwise be skipped, and its window never found.
+    private func decideOrAskAgain(_ active: [AtspiNodeRef], unanswered: [AtspiNodeRef]) {
+        guard active.isEmpty, !unanswered.isEmpty else { return decide(active) }
+        scan(unanswered, timeoutMilliseconds: Self.callMilliseconds) { found, _ in self.decide(found) }
     }
 
     /// Exactly one active window; none or several is a doubt.
     private func decide(_ active: [AtspiNodeRef]) {
         activeWindows = active
-        active.count == 1 ? beginWalk(in: active[0]) : finish(nil)
+        guard active.count == 1 else {
+            return finish(nil, because: active.isEmpty ? "no-active-window" : "several-active-windows")
+        }
+        beginWalk(in: active[0])
     }
 
-    /// The active windows among the windows of `applications`. All the calls go out at once, each with the short
-    /// time of a scan: an app that does not answer is skipped when its time is up, and costs no more than that.
-    private func scan(_ applications: [AtspiNodeRef], then done: @escaping ([AtspiNodeRef]) -> Void) {
-        guard !applications.isEmpty else { return done([]) }
+    /// The active windows among the windows of `applications`, and the applications that did not answer (their windows
+    /// or the state of one of them). All the calls go out at once, each with `timeoutMilliseconds`: an app that does
+    /// not answer is left out when its time is up, and costs no more than that.
+    private func scan(
+        _ applications: [AtspiNodeRef], timeoutMilliseconds: Int,
+        then done: @escaping (_ active: [AtspiNodeRef], _ unanswered: [AtspiNodeRef]) -> Void
+    ) {
+        guard !applications.isEmpty else { return done([], []) }
         var windowsOfApplication = [[AtspiNodeRef]](repeating: [], count: applications.count)
+        var didAnswer = [Bool](repeating: false, count: applications.count)
         var waiting = applications.count
         for (index, application) in applications.enumerated() {
-            backend.children(of: application, timeoutMilliseconds: Self.scanMilliseconds) { result in
+            backend.children(of: application, timeoutMilliseconds: timeoutMilliseconds) { result in
                 self.answered {
-                    if case .success(let found) = result { windowsOfApplication[index] = found }
+                    if case .success(let found) = result {
+                        windowsOfApplication[index] = found
+                        didAnswer[index] = true
+                    }
                     waiting -= 1
                     guard waiting == 0 else { return }
-                    self.probe(Array(windowsOfApplication.joined().prefix(Self.maximumWindows)), then: done)
+                    var owners: [Int] = []
+                    for (owner, windows) in windowsOfApplication.enumerated() { owners += windows.map { _ in owner } }
+                    let windows = Array(windowsOfApplication.joined())
+                    let limit = min(windows.count, Self.maximumWindows)
+                    self.probe(Array(windows.prefix(limit)), timeoutMilliseconds: timeoutMilliseconds) { active, failed in
+                        for window in failed { didAnswer[owners[window]] = false }
+                        let missed = zip(applications, didAnswer).filter { !$0.1 }.map { $0.0 }
+                        done(active, missed)
+                    }
                 }
             }
         }
     }
 
-    /// Which of `windows` is active, asked at the same time.
-    private func probe(_ windows: [AtspiNodeRef], then done: @escaping ([AtspiNodeRef]) -> Void) {
-        guard !windows.isEmpty else { return done([]) }
+    /// Which of `windows` is active, asked at the same time; the indexes of the windows whose state was not answered.
+    private func probe(
+        _ windows: [AtspiNodeRef], timeoutMilliseconds: Int,
+        then done: @escaping (_ active: [AtspiNodeRef], _ failed: [Int]) -> Void
+    ) {
+        guard !windows.isEmpty else { return done([], []) }
         var isActive = [Bool](repeating: false, count: windows.count)
+        var failed: [Int] = []
         var waiting = windows.count
         for (index, window) in windows.enumerated() {
-            backend.state(of: window, timeoutMilliseconds: Self.scanMilliseconds) { result in
+            backend.state(of: window, timeoutMilliseconds: timeoutMilliseconds) { result in
                 self.answered {
-                    if case .success(let bits) = result, bits & AtspiState.active != 0 { isActive[index] = true }
+                    switch result {
+                    case .success(let bits): if bits & AtspiState.active != 0 { isActive[index] = true }
+                    case .failure: failed.append(index)
+                    }
                     waiting -= 1
                     guard waiting == 0 else { return }
-                    done(zip(windows, isActive).filter { $0.1 }.map { $0.0 })
+                    done(zip(windows, isActive).filter { $0.1 }.map { $0.0 }, failed)
                 }
             }
         }
@@ -264,65 +323,104 @@ public final class AtspiPageQuery {
     }
 
     private func startWalk() {
-        guard let window else { return finish(nil) }
-        queue = []
-        queueIndex = 0
-        expand(window, depth: 0)
+        guard let window else { return finish(nil, because: "no-window") }
+        expandLevel([window], depth: 0)
     }
 
-    private func expand(_ node: AtspiNodeRef, depth: Int) {
-        backend.children(of: node) { result in
-            self.answered {
-                if case .success(let found) = result { self.queue.append(contentsOf: found.map { ($0, depth + 1) }) }
-                self.nextNode()
+    /// The tree is read level by level, all the nodes of a level at the same time (up to `maximumConcurrentCalls`):
+    /// one call after the other made a window of 100 nodes cost the whole deadline. First the children of `parents`,
+    /// which are on `depth`, then the roles of those children.
+    private func expandLevel(_ parents: [AtspiNodeRef], depth: Int) {
+        var childrenOfParent = [[AtspiNodeRef]](repeating: [], count: parents.count)
+        forEachConcurrently(parents.count, { index, done in
+            self.backend.children(of: parents[index]) { result in
+                if case .success(let found) = result { childrenOfParent[index] = found }
+                done()
             }
-        }
+        }, then: {
+            self.readLevel(Array(childrenOfParent.joined()), depth: depth + 1)
+        })
     }
 
-    private func nextNode() {
-        guard queueIndex < queue.count else { return walkEnded() }
-        let (node, depth) = queue[queueIndex]
-        queueIndex += 1
-        nodesRead += 1
-        guard nodesRead <= Self.maximumNodes else { return finish(nil) }
-        backend.roleName(of: node) { result in
-            self.answered {
-                guard case .success(let role) = result else { return self.nextNode() }
+    /// The roles of `found`, which are on `depth`: documents are read, closed nodes and nodes at the depth limit are
+    /// not opened, the others are the parents of the next level. More nodes than the limit allows end the walk after
+    /// this level, with the page found so far if it is the only one.
+    private func readLevel(_ found: [AtspiNodeRef], depth: Int) {
+        let nodes = Array(found.prefix(max(0, Self.maximumNodes - nodesRead)))
+        let isCut = nodes.count < found.count
+        nodesRead += nodes.count
+        var roles = [String?](repeating: nil, count: nodes.count)
+        forEachConcurrently(nodes.count, { index, done in
+            self.backend.roleName(of: nodes[index]) { result in
+                if case .success(let role) = result { roles[index] = role }
+                done()
+            }
+        }, then: {
+            var documents: [AtspiNodeRef] = []
+            var following: [AtspiNodeRef] = []
+            for (node, role) in zip(nodes, roles) {
+                guard let role else { continue }
                 if role == Self.documentRole {
-                    self.sawDocument = true
-                    self.readDocument(node)
-                } else if Self.closedRoles.contains(role) || depth >= Self.maximumDepth {
-                    self.nextNode()
-                } else {
-                    self.expand(node, depth: depth)
+                    documents.append(node)
+                } else if !Self.closedRoles.contains(role) && depth < Self.maximumDepth {
+                    following.append(node)
                 }
             }
-        }
+            if !documents.isEmpty { self.sawDocument = true }
+            self.readDocuments(documents) {
+                if isCut { return self.finishWithPages(because: "node-limit") }
+                following.isEmpty ? self.walkEnded() : self.expandLevel(following, depth: depth)
+            }
+        })
     }
 
-    private func readDocument(_ node: AtspiNodeRef) {
-        backend.state(of: node) { result in
-            self.answered {
-                // A document that is not shown belongs to a tab in the background.
-                guard case .success(let bits) = result, bits & AtspiState.showing != 0 else { return self.nextNode() }
-                self.backend.uri(of: node) { reply in
+    /// Every shown document is looked at: DevTools or a side panel is one too. A document that is not shown belongs to
+    /// a tab in the background. What is no web page (devtools://, chrome-extension://, no address) is skipped.
+    private func readDocuments(_ documents: [AtspiNodeRef], then done: @escaping () -> Void) {
+        forEachConcurrently(documents.count, { index, finished in
+            self.backend.state(of: documents[index]) { result in
+                guard case .success(let bits) = result, bits & AtspiState.showing != 0 else { return finished() }
+                self.backend.uri(of: documents[index]) { reply in
+                    if case .success(let uri?) = reply, let page = PageAddress(uri: uri) { self.pages.append(page) }
+                    finished()
+                }
+            }
+        }, then: done)
+    }
+
+    /// Runs `start` for 0..<`count`, at most `maximumConcurrentCalls` unfinished at a time, and `then` when all have
+    /// called their `done`. A `done` after the end of the query does nothing.
+    private func forEachConcurrently(
+        _ count: Int, _ start: @escaping (Int, @escaping () -> Void) -> Void, then: @escaping () -> Void
+    ) {
+        guard count > 0 else { return then() }
+        var next = 0
+        var finished = 0
+        func launch() {
+            while next < count && next - finished < Self.maximumConcurrentCalls {
+                let index = next
+                next += 1
+                start(index) {
                     self.answered {
-                        // Every shown document is looked at: DevTools or a side panel is one too. What is no web
-                        // page (devtools://, chrome-extension://, no address) is skipped; the page is the only one.
-                        if case .success(let uri?) = reply, let page = PageAddress(uri: uri) { self.pages.append(page) }
-                        self.nextNode()
+                        finished += 1
+                        if finished == count { then() } else { launch() }
                     }
                 }
             }
         }
+        launch()
+    }
+
+    /// Exactly one web page among the shown documents is the page; none or several is a doubt.
+    private func finishWithPages(because reason: String) {
+        finish(pages.count == 1 ? pages[0] : nil, because: reason)
     }
 
     /// The walk found no (shown) document. Chromium fills its tree only after something asked for it, so the
     /// window is asked once and read again. A tree that stays empty is no page.
     private func walkEnded() {
-        // Exactly one web page among the shown documents is the page; none or several is a doubt.
-        if sawDocument { return finish(pages.count == 1 ? pages[0] : nil) }
-        guard !didTouch, let window else { return finish(nil) }
+        if sawDocument { return finishWithPages(because: "walk-ended") }
+        guard !didTouch, let window else { return finish(nil, because: "no-document") }
         didTouch = true
         backend.touch(window) { _ in
             self.answered { self.startWalk() }
@@ -331,9 +429,12 @@ public final class AtspiPageQuery {
 
     // MARK: Running
 
-    private func finish(_ page: PageAddress?) {
+    private func finish(_ page: PageAddress?, because reason: String) {
         guard !isFinished else { return }
         isFinished = true
+        outcome = Outcome(
+            reason: reason, activeWindows: activeWindows.count, nodesRead: nodesRead, webPages: pages.count
+        )
         steps = []
         if page != nil { successfulBus = window?.bus }
         let done = completion

@@ -1,0 +1,28 @@
+#if os(Linux)
+import Foundation
+import GestoLinuxKit
+
+/// The diagnostic line of the page watch, for the tests of a whole desktop (`GESTO_PAGE_DIAGNOSTICS` set in the
+/// environment of the agent). Without the switch nothing is written, ever. What a line can say is fixed by its
+/// parameters: a reason of a fixed set, counts and a bit mask. There is no parameter that could carry an address, a
+/// host, a title or any text of a page.
+enum AgentPageDiagnostics {
+    static let isOn = ProcessInfo.processInfo.environment["GESTO_PAGE_DIAGNOSTICS"] != nil
+
+    /// The connection to the accessibility bus: `isOpen`, and the events whose registration is missing (bit mask).
+    static func connection(isOpen: Bool, missingEvents: Int) {
+        write("connection \(isOpen ? "open" : "failed") events-missing-mask=\(missingEvents)")
+    }
+
+    /// How a read ended.
+    static func read(_ outcome: AtspiPageQuery.Outcome, foundPage: Bool) {
+        write("read reason=\(outcome.reason) active-windows=\(outcome.activeWindows) nodes=\(outcome.nodesRead) "
+            + "web-pages=\(outcome.webPages) page=\(foundPage ? "found" : "none")")
+    }
+
+    private static func write(_ text: String) {
+        guard isOn else { return }
+        FileHandle.standardError.write(Data("page-diagnostic \(text)\n".utf8))
+    }
+}
+#endif

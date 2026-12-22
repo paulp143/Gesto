@@ -313,10 +313,17 @@ typedef void (*gesto_atspi_reply_cb)(void *context, int ok, unsigned long long n
                                      const char *const *strings);
 /* Connects to the accessibility bus and subscribes to the events that can change the visible page (a tab or a list
    selection changed, a title changed, a document finished loading). `connected(ctx, 1)` once it is ready (the
-   registry answered all four RegisterEvent calls), `connected(ctx, 0)` if not. `event(ctx, GESTO_ATSPI_EVENT)` for
-   each of those events and `event(ctx, GESTO_ATSPI_LOST)` once if the connection ends by itself, on the main loop.
-   Both releases run once. The handle is valid until `gesto_atspi_close`. */
-enum { GESTO_ATSPI_EVENT = 0, GESTO_ATSPI_LOST = 1 };
+   registry answered all four RegisterEvent calls and accepted them), `connected(ctx, 2)` if it answered but refused
+   or failed some (the connection works, only events are missing), `connected(ctx, 0)` if there is no connection.
+   `event(ctx, GESTO_ATSPI_EVENT)` for each of those events, `event(ctx, GESTO_ATSPI_LOST)` once if the connection ends
+   by itself, and `event(ctx, GESTO_ATSPI_EVENTS_COMPLETE)` when `gesto_atspi_register_missing` got the missing events
+   registered, on the main loop. Both releases run once. The handle is valid until `gesto_atspi_close`. */
+enum { GESTO_ATSPI_EVENT = 0, GESTO_ATSPI_LOST = 1, GESTO_ATSPI_EVENTS_COMPLETE = 2 };
+/* Asks the registry again for the events whose registration failed; nothing if none failed or a try is under way. */
+void gesto_atspi_register_missing(void *handle);
+/* Bit n (0 to 3) is set while the registration of event n is missing. Only for the diagnostic code of the test
+   switch: it says nothing about any page. */
+int gesto_atspi_failed_events(void *handle);
 void *gesto_atspi_open(gesto_int_cb connected, void *connected_ctx, gesto_release connected_release,
                        gesto_int_cb event, void *event_ctx, gesto_release event_release);
 /* Cancels every call, ends the subscriptions and the connection. A callback that was not called yet never is. */

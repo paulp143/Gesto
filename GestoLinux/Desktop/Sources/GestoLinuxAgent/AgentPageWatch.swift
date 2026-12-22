@@ -50,6 +50,7 @@ final class AgentPageWatch {
             case .connect: connect()
             case .disconnect: disconnect()
             case .query: startQuery()
+            case .registerMissingEvents: bus?.registerMissingEvents()
             case .schedule: scheduleSettle()
             case .send(let page):
                 let message = page.map { AgentToDaemon.page(number: number, host: $0.host, path: $0.path) }
@@ -64,9 +65,18 @@ final class AgentPageWatch {
 
     private func connect() {
         let bus = AgentAtspiBus(
-            connected: { [unowned self] isOpen in perform(state.connected(isOpen)) },
+            connected: { [unowned self] isOpen, eventsComplete in
+                AgentPageDiagnostics.connection(isOpen: isOpen, missingEvents: self.bus?.failedEvents ?? 0)
+                perform(state.connected(isOpen, eventsComplete: eventsComplete))
+            },
             // An event that can change the page, or the end of the connection: then no page, until the daemon asks again.
-            event: { [unowned self] isLost in perform(isLost ? state.connectionLost() : state.event()) }
+            event: { [unowned self] kind in
+                switch kind {
+                case Int32(GESTO_ATSPI_LOST): perform(state.connectionLost())
+                case Int32(GESTO_ATSPI_EVENTS_COMPLETE): state.eventsComplete()
+                default: perform(state.event())
+                }
+            }
         )
         self.bus = bus
     }
@@ -99,13 +109,15 @@ final class AgentPageWatch {
             queryToken += 1
             query = nil
             if page != nil { lastPageBus = running.successfulBus }
+            if let outcome = running.outcome { AgentPageDiagnostics.read(outcome, foundPage: page != nil) }
             perform(state.finished(page))
         }
         // The whole read has a limit; a browser that hangs ends it as "no page" until the next event.
         guard query === running else { return }
         after(milliseconds: UInt32(AtspiPageQuery.deadlineMilliseconds)) { [weak self] in
             guard let self, token == self.queryToken else { return }
-            self.query?.cancel()
+            // The page found by then counts if it is the only one.
+            self.query?.expire()
         }
     }
 
@@ -142,29 +154,41 @@ private final class AgentAtspiBus: AtspiBackend {
     private var handle: UnsafeMutableRawPointer?
 
     private final class Callbacks {
-        let connected: (Bool) -> Void
-        let event: (Bool) -> Void
-        init(connected: @escaping (Bool) -> Void, event: @escaping (Bool) -> Void) {
+        let connected: (_ isOpen: Bool, _ eventsComplete: Bool) -> Void
+        /// `GESTO_ATSPI_EVENT`, `GESTO_ATSPI_LOST` or `GESTO_ATSPI_EVENTS_COMPLETE`.
+        let event: (Int32) -> Void
+        init(connected: @escaping (Bool, Bool) -> Void, event: @escaping (Int32) -> Void) {
             self.connected = connected
             self.event = event
         }
     }
 
-    init(connected: @escaping (Bool) -> Void, event: @escaping (Bool) -> Void) {
+    init(connected: @escaping (Bool, Bool) -> Void, event: @escaping (Int32) -> Void) {
         let callbacks = Callbacks(connected: connected, event: event)
         let connectedContext = Unmanaged.passRetained(callbacks).toOpaque()
         let eventContext = Unmanaged.passRetained(callbacks).toOpaque()
-        handle = gesto_atspi_open({ context, isOpen in
+        handle = gesto_atspi_open({ context, state in
             guard let context else { return }
-            Unmanaged<Callbacks>.fromOpaque(context).takeUnretainedValue().connected(isOpen != 0)
+            // 0: no connection, 1: open with all events, 2: open, some events missing.
+            Unmanaged<Callbacks>.fromOpaque(context).takeUnretainedValue().connected(state != 0, state == 1)
         }, connectedContext, { context in
             if let context { Unmanaged<Callbacks>.fromOpaque(context).release() }
         }, { context, kind in
             guard let context else { return }
-            Unmanaged<Callbacks>.fromOpaque(context).takeUnretainedValue().event(kind == Int32(GESTO_ATSPI_LOST))
+            Unmanaged<Callbacks>.fromOpaque(context).takeUnretainedValue().event(kind)
         }, eventContext, { context in
             if let context { Unmanaged<Callbacks>.fromOpaque(context).release() }
         })
+    }
+
+    /// Asks the registry again for the events that were refused.
+    func registerMissingEvents() {
+        gesto_atspi_register_missing(handle)
+    }
+
+    /// Bit mask of the events whose registration is missing, for the diagnostic line only.
+    var failedEvents: Int {
+        Int(gesto_atspi_failed_events(handle))
     }
 
     func close() {

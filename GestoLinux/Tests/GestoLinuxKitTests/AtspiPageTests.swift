@@ -25,6 +25,8 @@ struct AtspiPageTests {
             var isSilent = false
             /// Never answers; the call fails only when the test lets its timeout run out (`frozen`).
             var isFrozen = false
+            /// Answers only to a call with the time of a tree call (a browser slow to answer at first).
+            var needsLongTimeout = false
         }
 
         enum Call: Equatable {
@@ -94,6 +96,9 @@ struct AtspiPageTests {
                 return
             }
             guard let entry = entries[node], !entry.isSilent else { return answerFailure(completion) }
+            if entry.needsLongTimeout && timeoutMilliseconds < AtspiPageQuery.callMilliseconds {
+                return answerFailure(completion)
+            }
             answer(entry.children, completion)
         }
 
@@ -107,6 +112,9 @@ struct AtspiPageTests {
             calls.append(.state(node))
             timeouts.append(timeoutMilliseconds)
             guard let entry = entries[node] else { return answerFailure(completion) }
+            if entry.needsLongTimeout && timeoutMilliseconds < AtspiPageQuery.callMilliseconds {
+                return answerFailure(completion)
+            }
             answer(entry.state, completion)
         }
 
@@ -146,6 +154,14 @@ struct AtspiPageTests {
         let query = AtspiPageQuery(backend: backend)
         query.start { result = (true, $0) }
         return result
+    }
+
+    /// Runs one query to its end, with the account of how it ended.
+    static func runWithOutcome(_ backend: FakeBackend) -> (page: PageAddress?, outcome: AtspiPageQuery.Outcome?) {
+        var page: PageAddress?
+        let query = AtspiPageQuery(backend: backend)
+        query.start { page = $0 }
+        return (page, query.outcome)
     }
 
     static let shown = AtspiState.showing
@@ -445,6 +461,171 @@ struct AtspiPageTests {
         #expect(backend.roleReads == AtspiPageQuery.maximumNodes)
     }
 
+    /// What the real window looked like: the document comes early, and there are far more nodes after it than the
+    /// old limit of 120. The page found must not be thrown away by the walk that goes on.
+    @Test func aDocumentFoundEarlyIsKeptWhileManyNodesFollow() {
+        let backend = FakeBackend()
+        let window = backend.window()
+        backend.add("document web", under: window, state: Self.shown, uri: "https://example.com/early")
+        for _ in 0..<250 { backend.add("section", under: window) }
+        let (page, outcome) = Self.runWithOutcome(backend)
+        #expect(page == PageAddress(host: "example.com", path: "/early"))
+        #expect(outcome?.reason == "walk-ended")
+        #expect(outcome?.nodesRead == 251)
+        #expect(outcome?.webPages == 1)
+    }
+
+    @Test func atTheNodeLimitTheOnlyPageFoundSoFarIsReported() {
+        let backend = FakeBackend()
+        let window = backend.window()
+        backend.add("document web", under: window, state: Self.shown, uri: "https://example.com/early")
+        for _ in 0..<(AtspiPageQuery.maximumNodes * 2) { backend.add("section", under: window) }
+        let (page, outcome) = Self.runWithOutcome(backend)
+        #expect(page == PageAddress(host: "example.com", path: "/early"))
+        #expect(outcome?.reason == "node-limit")
+        #expect(backend.roleReads == AtspiPageQuery.maximumNodes)
+    }
+
+    @Test func atTheNodeLimitTwoPagesFoundSoFarAreADoubt() {
+        let backend = FakeBackend()
+        let window = backend.window()
+        backend.add("document web", under: window, state: Self.shown, uri: "https://example.com/one")
+        backend.add("document web", under: window, state: Self.shown, uri: "https://example.com/two")
+        for _ in 0..<(AtspiPageQuery.maximumNodes * 2) { backend.add("section", under: window) }
+        let (page, outcome) = Self.runWithOutcome(backend)
+        #expect(page == nil)
+        #expect(outcome?.reason == "node-limit")
+        #expect(outcome?.webPages == 2)
+    }
+
+    @Test func atTheNodeLimitWithoutAPageThereIsNone() {
+        let backend = FakeBackend()
+        let window = backend.window()
+        for _ in 0..<(AtspiPageQuery.maximumNodes * 2) { backend.add("section", under: window) }
+        #expect(Self.runWithOutcome(backend).page == nil)
+    }
+
+    /// The time is up while a slow part of the tree is still asked: the page found before is reported.
+    @Test func whenTheTimeIsUpTheOnlyPageFoundSoFarIsReported() {
+        let backend = FakeBackend()
+        let window = backend.window()
+        backend.add("document web", under: window, state: Self.shown, uri: "https://example.com/found")
+        let slow = backend.add("section", under: window)
+        backend.entries[slow]?.isFrozen = true
+        var result: PageAddress??
+        let query = AtspiPageQuery(backend: backend)
+        query.start { result = .some($0) }
+        #expect(result == nil, "the frozen part still holds the read up")
+        query.expire()
+        #expect(result == .some(.some(PageAddress(host: "example.com", path: "/found"))))
+        #expect(query.outcome?.reason == "deadline")
+        #expect(query.successfulBus == window.bus)
+    }
+
+    @Test func whenTheTimeIsUpWithTwoPagesOrNoneThereIsNone() {
+        let backend = FakeBackend()
+        let window = backend.window()
+        backend.add("document web", under: window, state: Self.shown, uri: "https://example.com/one")
+        backend.add("document web", under: window, state: Self.shown, uri: "https://example.com/two")
+        let slow = backend.add("section", under: window)
+        backend.entries[slow]?.isFrozen = true
+        var result: PageAddress??
+        let query = AtspiPageQuery(backend: backend)
+        query.start { result = .some($0) }
+        query.expire()
+        #expect(result == .some(nil))
+
+        let empty = FakeBackend()
+        let emptyWindow = empty.window()
+        let hanging = empty.add("section", under: emptyWindow)
+        empty.entries[hanging]?.isFrozen = true
+        var emptyResult: PageAddress??
+        let emptyQuery = AtspiPageQuery(backend: empty)
+        emptyQuery.start { emptyResult = .some($0) }
+        emptyQuery.expire()
+        #expect(emptyResult == .some(nil))
+    }
+
+    @Test func theNodesOfALevelAreAskedAtTheSameTimeButNotWithoutLimit() {
+        let backend = FakeBackend()
+        let window = backend.window()
+        backend.add("document web", under: window, state: Self.shown, uri: "https://example.com/a")
+        for _ in 0..<100 { backend.add("section", under: window) }
+        backend.hangs = true
+        let query = AtspiPageQuery(backend: backend)
+        var result: PageAddress??
+        query.start { result = .some($0) }
+        var most = 0
+        while !backend.pending.isEmpty {
+            most = max(most, backend.pending.count)
+            let batch = backend.pending
+            backend.pending = []
+            for answer in batch { answer() }
+        }
+        #expect(result == .some(.some(PageAddress(host: "example.com", path: "/a"))))
+        #expect(most > 1, "the nodes of a level are asked together")
+        #expect(most <= AtspiPageQuery.maximumConcurrentCalls)
+    }
+
+    @Test func aFinishedReadHasAnOutcomeWithCountsAndNoAddress() {
+        let backend = FakeBackend()
+        let window = backend.window()
+        backend.add("document web", under: window, state: Self.shown, uri: "https://example.com/secret")
+        let (_, outcome) = Self.runWithOutcome(backend)
+        let text = String(describing: outcome)
+        #expect(!text.contains("example"))
+        #expect(!text.contains("secret"))
+        #expect(outcome?.activeWindows == 1)
+        #expect(outcome?.webPages == 1)
+    }
+
+    @Test func noActiveWindowAndSeveralAreNamedAsTheReason() {
+        let none = FakeBackend()
+        _ = none.window(active: false)
+        #expect(Self.runWithOutcome(none).outcome?.reason == "no-active-window")
+        let several = FakeBackend()
+        _ = several.window()
+        _ = several.window()
+        let outcome = Self.runWithOutcome(several).outcome
+        #expect(outcome?.reason == "several-active-windows")
+        #expect(outcome?.activeWindows == 2)
+    }
+
+    // MARK: A browser that is slow at first
+
+    /// The first answers of a browser that has just started can take longer than the short time of the scan. With no
+    /// active window found, the apps that did not answer are asked once more with the longer time.
+    @Test func anAppThatNeededMoreThanTheScanTimeIsAskedOnceMore() {
+        let backend = FakeBackend()
+        let application = backend.add("application", under: backend.root)
+        backend.entries[application]?.needsLongTimeout = true
+        let window = backend.add("frame", under: application, state: AtspiState.active)
+        backend.entries[window]?.needsLongTimeout = true
+        backend.add("document web", under: window, state: Self.shown, uri: "https://example.com/slow")
+        #expect(Self.run(backend).page == PageAddress(host: "example.com", path: "/slow"))
+        #expect(backend.calls.filter { $0 == .children(application) }.count == 2)
+    }
+
+    @Test func anAppThatNeverAnswersIsAskedOnlyOnceMore() {
+        let backend = FakeBackend()
+        let silent = backend.add("application", under: backend.root)
+        backend.entries[silent]?.isSilent = true
+        let (page, outcome) = Self.runWithOutcome(backend)
+        #expect(page == nil)
+        #expect(outcome?.reason == "no-active-window")
+        #expect(backend.calls.filter { $0 == .children(silent) }.count == 2)
+    }
+
+    @Test func noAskingAgainWhenAnActiveWindowWasFound() {
+        let backend = FakeBackend()
+        let silent = backend.add("application", under: backend.root)
+        backend.entries[silent]?.isSilent = true
+        let window = backend.window()
+        backend.add("document web", under: window, state: Self.shown, uri: "https://example.com/")
+        #expect(Self.run(backend).page != nil)
+        #expect(backend.calls.filter { $0 == .children(silent) }.count == 1)
+    }
+
     @Test func aDocumentAtTheDepthLimitIsFoundAndOneBelowIsNot() {
         func page(depth: Int) -> PageAddress? {
             let backend = FakeBackend()
@@ -618,6 +799,33 @@ struct AtspiPageTests {
         #expect(source.contains("GESTO_ATSPI_REGISTER_TIMEOUT_MS"))
         let watch = try String(contentsOf: Self.packageRoot.appendingPathComponent("Desktop/Sources/GestoLinuxAgent/AgentPageWatch.swift"), encoding: .utf8)
         #expect(watch.contains("state.connectionLost()"))
+    }
+
+    /// A refused RegisterEvent does not end the connection: the page can be read on request, and the next
+    /// `page-watch 1` asks for the events again. The C code is pinned by its source.
+    @Test func aRefusedRegistrationLeavesTheConnectionOpenAndIsTriedAgain() throws {
+        let source = try String(contentsOf: Self.packageRoot.appendingPathComponent("Desktop/Sources/CGestoGtk/gesto_atspi.c"), encoding: .utf8)
+        #expect(source.contains("atspi->failed_mask != 0 ? 2 : 1"), "an incomplete set of events still reports a connection")
+        #expect(source.contains("void gesto_atspi_register_missing"))
+        #expect(!source.contains("registration_failed"))
+        let watch = try String(contentsOf: Self.packageRoot.appendingPathComponent("Desktop/Sources/GestoLinuxAgent/AgentPageWatch.swift"), encoding: .utf8)
+        #expect(watch.contains("case .registerMissingEvents: bus?.registerMissingEvents()"))
+    }
+
+    /// The diagnostic line exists for the tests of a whole desktop only: without the switch it writes nothing, and its
+    /// parameters cannot carry an address.
+    @Test func theDiagnosticLineNeedsTheSwitchAndHasNoRoomForAnAddress() throws {
+        let text = try String(
+            contentsOf: Self.packageRoot.appendingPathComponent("Desktop/Sources/GestoLinuxAgent/AgentPageDiagnostics.swift"),
+            encoding: .utf8
+        )
+        #expect(text.contains("environment[\"GESTO_PAGE_DIAGNOSTICS\"]"))
+        let write = try #require(text.range(of: "private static func write"))
+        #expect(text[write.lowerBound...].contains("guard isOn else { return }"))
+        #expect(!text.contains("PageAddress"), "no address type is even known to it")
+        for token in ["host", "path", "uri", "title"] {
+            #expect(!text.lowercased().contains("\(token):"), "no parameter named \(token)")
+        }
     }
 
     /// No address and no host in a log line, an error text or a message to the user.
