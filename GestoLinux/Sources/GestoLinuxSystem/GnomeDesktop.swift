@@ -285,6 +285,7 @@ final class GnomeDesktop: DesktopBackend {
         case .focus(let focused):
             apply(focused)
         case .focusNone:
+            if window != nil { dropRelease() }
             window = nil
             changeApp(to: nil)
         case .layout(let name, let variant):
@@ -316,6 +317,8 @@ final class GnomeDesktop: DesktopBackend {
         let next = ActiveWindow(id: focused.id, appIdentifier: app, isNormal: focused.isNormal)
         let isNewWindow = next.id != window?.id
         window = next
+        // A waiting action was meant for the window before.
+        if isNewWindow { dropRelease() }
         // The same order as under X11: the window first, then the app.
         if isNewWindow { events?.windowChanged(next) }
         changeApp(to: app)

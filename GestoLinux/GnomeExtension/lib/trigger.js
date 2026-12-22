@@ -106,8 +106,10 @@ export class TriggerControl {
             this._guard(() => this._onEvent(event));
             return Clutter.EVENT_STOP;
         });
-        this._grab = Main.pushModal(this._element, {actionMode: Shell.ActionMode.NORMAL});
-        // Another grab, such as an open menu of the shell, may keep the keyboard: then no release would arrive.
+        // No action mode: a shortcut of the shell, such as the window switcher, must not open above the grab.
+        this._grab = Main.pushModal(this._element, {actionMode: Shell.ActionMode.NONE});
+        // The first grab on the stage takes the seat and every later one, also above an open menu of the shell,
+        // reports the same state. Without the keyboard no release would arrive.
         if ((this._grab.get_seat_state() & Clutter.GrabState.KEYBOARD) === 0) {
             this._releaseGrab();
             return false;

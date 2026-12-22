@@ -359,6 +359,29 @@ struct GnomeDesktopTests {
         #expect(released == 0)
     }
 
+    /// A shortcut meant for one window must not arrive in another that got the focus while the modifiers were held.
+    @Test(arguments: ["another window", "no window"])
+    func aChangeOfTheWindowDropsAWaitingAction(change: String) async throws {
+        let setup = try Setup()
+        defer { setup.tearDown() }
+        let client = try await setup.connect()
+        defer { client.disconnect() }
+        client.report(window(5, "Code"))
+        #expect(await eventually { setup.events.focus.count == 2 })
+        var released = 0
+        setup.desktop.whenReleased([.option]) { released += 1 }
+        #expect(await client.receives("modifiers-wait\t1\t4"))
+        // The same window again is no change.
+        client.report(window(5, "Code"))
+        client.report(change == "no window" ? .focusNone : window(7, "gedit"))
+        #expect(await client.receives("modifiers-wait-cancel\t1"))
+        client.report(.modifiersReleased(id: 1))
+        client.report(window(8, "Brave"))
+        #expect(await eventually { setup.events.focus.contains("window:8") })
+        setup.desktop.strokePressed()
+        #expect(released == 0)
+    }
+
     @Test func theProbeConnectionGoesToTheInputSource() async throws {
         let setup = try Setup()
         defer { setup.tearDown() }
