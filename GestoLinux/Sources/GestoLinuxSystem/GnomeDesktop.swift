@@ -122,8 +122,8 @@ final class GnomeDesktop: DesktopBackend {
         hub.send(.modifiersQuery(id: id, mask: 0))
     }
 
-    /// With the extension, mouse buttons with modifiers, keys and modifiers alone. Without a connection, `pending` while the user has a copy of
-    /// the extension: a start or a locked screen must not count as a problem, a missing extension does.
+    /// With the extension, mouse buttons with modifiers, keys and modifiers alone. Without a connection, `pending`
+    /// while the user has a copy of the extension: a start or a locked screen must not count as a problem, a missing extension does.
     var triggerAvailability: TriggerAvailability {
         if isConnected { return .available([.modifiedButtons, .keys]) }
         return isExtensionInstalled() ? .pending : .available([])
@@ -303,7 +303,7 @@ final class GnomeDesktop: DesktopBackend {
         case .triggerUnavailable:
             if watched != .off { events?.triggerUnavailable() }
         default:
-            // Triggers, menus and the selection are not used yet.
+            // Menus and the selection are not used yet; the probe's hello is the hub's business.
             break
         }
     }
