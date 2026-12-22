@@ -44,11 +44,11 @@
 # on Gesto's English texts are meant for a run without it.
 # The file index (tracker-miner-fs-3, localsearch) is silenced for the run with D-Bus service files in the temporary
 # folder, so Nautilus cannot start it on the private bus; the end of the run checks that none of it runs.
-# The CPU numbers of the Brave section depend on how the agent was built. For numbers that mean something for users,
-# point GESTO_HEADLESS_AGENT at a release build (the script builds nothing). Build it on the machine of the run, in
-# GestoLinux/Desktop (the package of the GTK programs):  swift build -c release --product gesto-agent  and use
-# GestoLinux/Desktop/.build/release/gesto-agent. A debug build is several times slower and is what a plain
-# `swift build` makes.
+# GESTO_HEADLESS_AGENT may be a release build or a debug build (the script builds nothing). A release build is made on
+# the machine of the run, in GestoLinux/Desktop (the package of the GTK programs):
+#   swift build -c release --product gesto-agent    and then GestoLinux/Desktop/.build/release/gesto-agent
+# The two builds differ little in the CPU numbers of the Brave section: the time goes into the calls to the
+# accessibility bus, not into the code of the agent (measured: about 1.2 s against 1.3 s for the same page).
 # GESTO_HEADLESS_BRAVE=<path to brave-browser> and GESTO_HEADLESS_AGENT=<a built gesto-agent> (both are needed, and
 # python3) switch on the section "Brave", which is off by default and has a time limit of its own (120 s more). It
 # tests the page reading of the agent over AT-SPI (issue #336) with the real browser, all inside the test shell:
@@ -1151,23 +1151,72 @@ driver_get() {
     echo "$line"
 }
 
-# cpu_ms <pid>: user and system time of a process so far, in milliseconds (0 if it is gone).
+# cpu_ms <pid>: user and system time of a process so far, in milliseconds (0 if it is gone). Only builtins of the
+# shell, so reading it is fast: it is read inside a measuring window.
+clock_ticks=""
 cpu_ms() {
     local stat
-    stat="$(cat "/proc/$1/stat" 2>/dev/null)" || { echo 0; return; }
+    [[ -n "$clock_ticks" ]] || clock_ticks="$(getconf CLK_TCK)"
+    IFS= read -r stat <"/proc/$1/stat" 2>/dev/null || { echo 0; return; }
     # shellcheck disable=SC2086  # The fields are split on purpose; they are a letter and numbers.
     set -- ${stat##*) }
-    echo $(((${12} + ${13}) * 1000 / $(getconf CLK_TCK)))
+    echo $(((${12} + ${13}) * 1000 / clock_ticks))
 }
 
-# browser_cpu_ms: the CPU time of the browser and of every process below it.
-browser_cpu_ms() {
-    local directory pid total=0
+# browser_processes: the processes of the browser (it and everything below it) now. Slow, because it looks at every
+# process of the machine, so it is called before a measuring window, never inside one.
+browser_processes() {
+    local directory pid
     for directory in /proc/[0-9]*; do
         pid="${directory#/proc/}"
-        if is_descendant_of "$pid" "$brave_pid"; then total=$((total + $(cpu_ms "$pid"))); fi
+        if is_descendant_of "$pid" "$brave_pid"; then echo "$pid"; fi
     done
+}
+
+# cpu_sum_ms <pid>...: the CPU time of these processes together; fast.
+cpu_sum_ms() {
+    local pid total=0
+    for pid in "$@"; do total=$((total + $(cpu_ms "$pid"))); done
     echo "$total"
+}
+
+# measure_window <seconds> <agent pid> <browser pids...>: waits that long and sets measured_wall_ms, measured_agent_ms,
+# measured_browser_ms, measured_reads and measured_quick for it. The times are taken right before and right after the
+# wait, with nothing else in between.
+measured_wall_ms=0
+measured_agent_ms=0
+measured_browser_ms=0
+measured_reads=0
+measured_quick=0
+measure_window() {
+    local seconds="$1" agent="$2" before_agent before_browser before_wall before_reads before_quick
+    shift 2
+    before_reads="$(count_reads)"
+    before_quick="$(count_quick_checks)"
+    before_agent="$(cpu_ms "$agent")"
+    before_browser="$(cpu_sum_ms "$@")"
+    before_wall=$((${EPOCHREALTIME/./} / 1000))
+    sleep "$seconds"
+    measured_agent_ms=$(($(cpu_ms "$agent") - before_agent))
+    measured_browser_ms=$(($(cpu_sum_ms "$@") - before_browser))
+    measured_wall_ms=$((${EPOCHREALTIME/./} / 1000 - before_wall))
+    measured_reads=$(($(count_reads) - before_reads))
+    measured_quick=$(($(count_quick_checks) - before_quick))
+}
+
+# report_window <title>: prints the numbers of the last window, also as a share of one core.
+report_window() {
+    echo "MEASURED: $1: $measured_wall_ms ms of wall time, CPU time of the agent $measured_agent_ms ms" \
+        "($((measured_agent_ms * 1000 / measured_wall_ms)) per mille of one core), of the browser $measured_browser_ms ms" \
+        "($((measured_browser_ms * 1000 / measured_wall_ms)) per mille), $measured_reads full reads of the page," \
+        "$measured_quick quick checks"
+}
+
+# count_quick_checks: the quick checks after a new title that the agent wrote a diagnostic line for.
+count_quick_checks() {
+    local found
+    found="$(grep -c "page-diagnostic quick-check" "$GESTO_HEADLESS_ROOT/agent.log")" || true
+    echo "$found"
 }
 
 # count_reads: the reads of the page that the agent wrote a diagnostic line for (reasons and counts, no address).
@@ -1595,40 +1644,37 @@ brave_tests() {
     done
     driver_send "pid"
     driver_read line 5
-    local agent_pid="${line#pid: }" reads_before agent_before browser_before log_lines
-    local agent_idle browser_idle agent_watching browser_watching
+    local agent_pid="${line#pid: }" log_lines browser_pids idle_agent idle_wall
     [[ "$agent_pid" =~ ^[0-9]+$ ]] || die "the driver did not name the agent's process: $line"
+    # The processes of the browser are listed before the windows (the listing is slow); each window then takes its
+    # numbers right before and right after its sleep, and prints them with the real wall time.
+    read -r -a browser_pids <<<"$(browser_processes | tr '\n' ' ')"
+    [[ "${#browser_pids[@]}" -gt 0 ]] || die "no process of the browser was found"
     # First without the watch: the ticking page and the browser alone, and the agent connected to nothing (page-watch
-    # 0 closes its connection). That is what the watch costs on top of it, when the next 10 s are measured.
+    # 0 closes its connection). That is what the watch costs on top of it.
     driver_send 'send page-watch\t0\t8'
     sleep 3
-    agent_before="$(cpu_ms "$agent_pid")"
-    browser_before="$(browser_cpu_ms)"
-    sleep 10
-    agent_idle=$(($(cpu_ms "$agent_pid") - agent_before))
-    browser_idle=$(($(browser_cpu_ms) - browser_before))
+    measure_window 10 "$agent_pid" "${browser_pids[@]}"
+    report_window "a page whose title changes five times a second, without page-watch"
+    idle_agent="$measured_agent_ms"
+    idle_wall="$measured_wall_ms"
     attempts=0
     until page_is 'page\t1\t127.0.0.1\t/ticker.html'; do
         attempts=$((attempts + 1))
         [[ "$attempts" -lt 10 ]] || { report_page_failure "$attempts"; die "the ticking page was not reported again"; }
     done
     log_lines="$(wc -l <"$agent_log")"
-    reads_before="$(count_reads)"
-    agent_before="$(cpu_ms "$agent_pid")"
-    browser_before="$(browser_cpu_ms)"
-    sleep 10
-    agent_watching=$(($(cpu_ms "$agent_pid") - agent_before))
-    browser_watching=$(($(browser_cpu_ms) - browser_before))
-    echo "MEASURED: 10 s on a page whose title changes five times a second, without page-watch: CPU time of the agent" \
-        "$agent_idle ms, of the browser (all its processes) $browser_idle ms"
-    echo "MEASURED: the same 10 s with page-watch 1: $(($(count_reads) - reads_before)) reads of the page, CPU time of the" \
-        "agent $agent_watching ms, of the browser $browser_watching ms"
-    echo "MEASURED: what the watch costs on top: agent $((agent_watching - agent_idle)) ms, browser" \
-        "$((browser_watching - browser_idle)) ms (a debug build of the agent is several times slower than a release build)"
+    # The first window holds the start (the pauses of 100, 200, 400 and 800 ms), the second the steady state.
+    measure_window 10 "$agent_pid" "${browser_pids[@]}"
+    report_window "the same page with page-watch 1, the first 10 s"
+    measure_window 10 "$agent_pid" "${browser_pids[@]}"
+    report_window "the same page with page-watch 1, the next 10 s"
+    local on_top=$((measured_agent_ms * 1000 / measured_wall_ms - idle_agent * 1000 / idle_wall))
+    echo "MEASURED: what the watch costs on top in the steady state: agent $on_top per mille of one core"
     local pause reads_at
     for pause in 100 200 400 800 1000; do
         reads_at="$(tail -n +"$((log_lines + 1))" "$agent_log" | grep -c "page-diagnostic read .* pause=$pause\$")" || true
-        echo "MEASURED: reads after a pause of $pause ms: $reads_at"
+        echo "MEASURED: full reads after a pause of $pause ms, in both windows: $reads_at"
     done
     driver_send "ask 5"
     driver_read line 10
