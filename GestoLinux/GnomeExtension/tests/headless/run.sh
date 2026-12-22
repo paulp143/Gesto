@@ -1037,6 +1037,11 @@ check_shell_log() {
     if grep -F "Gesto: " "$shell_log" >&2; then
         die "the extension reported errors"
     fi
+    # A critical message or a warning of the toolkit about one of Gesto's actors (all are named "gesto-...") is an
+    # error too: an actor that was measured or allocated outside the stage.
+    if grep -E "(CRITICAL|WARNING).*gesto-" "$shell_log" >&2; then
+        die "the shell reported a critical message or a warning about an actor of Gesto"
+    fi
     if grep -A15 -F "JS ERROR" "$shell_log" | grep -qF "$uuid"; then
         grep -A15 -F "JS ERROR" "$shell_log" >&2
         die "a script error of the shell names the extension"
