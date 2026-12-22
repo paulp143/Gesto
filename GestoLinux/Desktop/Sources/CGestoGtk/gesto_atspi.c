@@ -21,6 +21,8 @@
 
 #define GESTO_ATSPI_MAXIMUM_CHILDREN 256
 #define GESTO_ATSPI_CALL_TIMEOUT_MS 300
+/* The registry answers RegisterEvent after the first call has woken it; that may take longer than a read. */
+#define GESTO_ATSPI_REGISTER_TIMEOUT_MS 1500
 
 struct gesto_atspi {
     gint refs;
@@ -28,10 +30,15 @@ struct gesto_atspi {
     GCancellable *cancellable;
     GDBusConnection *connection;
     guint subscriptions[4];
+    /* The handler of "closed" of the connection, 0 once it is taken off. */
+    gulong closed_handler;
+    /* RegisterEvent calls that are not answered yet; the connection counts as open when all four were. */
+    int registering;
+    gboolean registration_failed;
     gesto_int_cb connected;
     void *connected_ctx;
     gesto_release connected_release;
-    gesto_cb event;
+    gesto_int_cb event;
     void *event_ctx;
     gesto_release event_release;
 };
@@ -80,8 +87,38 @@ static void atspi_event(GDBusConnection *connection, const gchar *sender, const 
     (void)parameters;
     gesto_atspi *atspi = data;
     if (!atspi->closed && atspi->event != NULL) {
-        atspi->event(atspi->event_ctx);
+        atspi->event(atspi->event_ctx, GESTO_ATSPI_EVENT);
     }
+}
+
+/* The bus went away (the accessibility bus ended, or its peer vanished) while the watch runs. */
+static void atspi_connection_closed(GDBusConnection *connection, gboolean remote_peer_vanished, GError *error,
+                                    gpointer data) {
+    (void)connection;
+    (void)remote_peer_vanished;
+    (void)error;
+    gesto_atspi *atspi = data;
+    if (!atspi->closed && atspi->event != NULL) {
+        atspi->event(atspi->event_ctx, GESTO_ATSPI_LOST);
+    }
+}
+
+/* The answer to one of the four RegisterEvent calls. Only when all four were answered, and none failed, is the
+   connection open for the caller. */
+static void atspi_register_ready(GObject *source, GAsyncResult *result, gpointer data) {
+    gesto_atspi *atspi = data;
+    GError *error = NULL;
+    GVariant *reply = g_dbus_connection_call_finish(G_DBUS_CONNECTION(source), result, &error);
+    g_clear_error(&error);
+    if (reply == NULL) {
+        atspi->registration_failed = TRUE;
+    } else {
+        g_variant_unref(reply);
+    }
+    if (--atspi->registering == 0) {
+        atspi_connect_done(atspi, atspi->registration_failed ? 0 : 1);
+    }
+    atspi_unref(atspi);
 }
 
 /* Only these four events say that the visible page may have changed: a tab or a selection in a list changed, a
@@ -99,15 +136,17 @@ static void atspi_subscribe(gesto_atspi *atspi) {
         {"org.a11y.atspi.Event.Object", "PropertyChange", "accessible-name", "object:property-change:accessible-name"},
         {"org.a11y.atspi.Event.Document", "LoadComplete", NULL, "document:load-complete"},
     };
+    atspi->registering = 4;
     for (int index = 0; index < 4; index++) {
         atspi->subscriptions[index] = g_dbus_connection_signal_subscribe(
             atspi->connection, NULL, events[index].interface, events[index].member, NULL, events[index].argument,
             G_DBUS_SIGNAL_FLAGS_NONE, atspi_event, atspi, NULL);
+        atspi->refs++;
         g_dbus_connection_call(atspi->connection, "org.a11y.atspi.Registry", "/org/a11y/atspi/registry",
                                "org.a11y.atspi.Registry", "RegisterEvent",
                                g_variant_new("(sass)", events[index].registered, NULL, ""), NULL,
-                               G_DBUS_CALL_FLAGS_NO_AUTO_START, GESTO_ATSPI_CALL_TIMEOUT_MS, atspi->cancellable,
-                               NULL, NULL);
+                               G_DBUS_CALL_FLAGS_NO_AUTO_START, GESTO_ATSPI_REGISTER_TIMEOUT_MS, atspi->cancellable,
+                               atspi_register_ready, atspi);
     }
 }
 
@@ -138,8 +177,9 @@ static void atspi_bus_ready(GObject *source, GAsyncResult *result, gpointer data
         return;
     }
     atspi->connection = connection;
+    atspi->closed_handler = g_signal_connect(atspi->connection, "closed", G_CALLBACK(atspi_connection_closed), atspi);
+    /* The caller hears "connected" when the four registrations were answered (atspi_register_ready). */
     atspi_subscribe(atspi);
-    atspi_connect_done(atspi, 1);
     atspi_unref(atspi);
 }
 
@@ -189,7 +229,7 @@ static void atspi_session_ready(GObject *source, GAsyncResult *result, gpointer 
 }
 
 void *gesto_atspi_open(gesto_int_cb connected, void *connected_ctx, gesto_release connected_release,
-                       gesto_cb event, void *event_ctx, gesto_release event_release) {
+                       gesto_int_cb event, void *event_ctx, gesto_release event_release) {
     gesto_atspi *atspi = g_new0(gesto_atspi, 1);
     atspi->refs = 2; /* the handle, and the connect that is under way */
     atspi->cancellable = g_cancellable_new();
@@ -212,6 +252,11 @@ void gesto_atspi_close(void *handle) {
     g_cancellable_cancel(atspi->cancellable);
     atspi_unsubscribe(atspi);
     if (atspi->connection != NULL) {
+        /* Off before the own close, which would otherwise be reported as a loss. */
+        if (atspi->closed_handler != 0) {
+            g_signal_handler_disconnect(atspi->connection, atspi->closed_handler);
+            atspi->closed_handler = 0;
+        }
         g_dbus_connection_close(atspi->connection, NULL, NULL, NULL);
     }
     if (atspi->event_release != NULL) {

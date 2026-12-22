@@ -55,7 +55,8 @@ final class AgentPageWatch {
     private func connect() {
         let bus = AgentAtspiBus(
             connected: { [unowned self] isOpen in perform(state.connected(isOpen)) },
-            event: { [unowned self] in perform(state.event()) }
+            // An event that can change the page, or the end of the connection: then no page, until the daemon asks again.
+            event: { [unowned self] isLost in perform(isLost ? state.connectionLost() : state.event()) }
         )
         self.bus = bus
     }
@@ -129,14 +130,14 @@ private final class AgentAtspiBus: AtspiBackend {
 
     private final class Callbacks {
         let connected: (Bool) -> Void
-        let event: () -> Void
-        init(connected: @escaping (Bool) -> Void, event: @escaping () -> Void) {
+        let event: (Bool) -> Void
+        init(connected: @escaping (Bool) -> Void, event: @escaping (Bool) -> Void) {
             self.connected = connected
             self.event = event
         }
     }
 
-    init(connected: @escaping (Bool) -> Void, event: @escaping () -> Void) {
+    init(connected: @escaping (Bool) -> Void, event: @escaping (Bool) -> Void) {
         let callbacks = Callbacks(connected: connected, event: event)
         let connectedContext = Unmanaged.passRetained(callbacks).toOpaque()
         let eventContext = Unmanaged.passRetained(callbacks).toOpaque()
@@ -145,9 +146,9 @@ private final class AgentAtspiBus: AtspiBackend {
             Unmanaged<Callbacks>.fromOpaque(context).takeUnretainedValue().connected(isOpen != 0)
         }, connectedContext, { context in
             if let context { Unmanaged<Callbacks>.fromOpaque(context).release() }
-        }, { context in
+        }, { context, kind in
             guard let context else { return }
-            Unmanaged<Callbacks>.fromOpaque(context).takeUnretainedValue().event()
+            Unmanaged<Callbacks>.fromOpaque(context).takeUnretainedValue().event(kind == Int32(GESTO_ATSPI_LOST))
         }, eventContext, { context in
             if let context { Unmanaged<Callbacks>.fromOpaque(context).release() }
         })

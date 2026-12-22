@@ -435,6 +435,21 @@ struct AtspiPageTests {
         #expect(source.contains("\"URI\""))
     }
 
+    /// The bus can go away while the watch runs. The code in C that cannot be run here is pinned by its source: the
+    /// `closed` signal of the connection is connected and taken off before the own close, a connection counts as open
+    /// only after the four `RegisterEvent` calls were answered, and the agent turns the loss into `connectionLost`.
+    @Test func aLostBusAndFailedRegistrationsAreNoticed() throws {
+        let source = try String(contentsOf: Self.packageRoot.appendingPathComponent("Desktop/Sources/CGestoGtk/gesto_atspi.c"), encoding: .utf8)
+        #expect(source.contains("g_signal_connect(atspi->connection, \"closed\""))
+        let disconnect = try #require(source.range(of: "g_signal_handler_disconnect(atspi->connection"))
+        let close = try #require(source.range(of: "g_dbus_connection_close(atspi->connection"))
+        #expect(disconnect.lowerBound < close.lowerBound, "the handler goes before the own close")
+        #expect(source.contains("atspi_register_ready"), "the answers of RegisterEvent are looked at")
+        #expect(source.contains("GESTO_ATSPI_REGISTER_TIMEOUT_MS"))
+        let watch = try String(contentsOf: Self.packageRoot.appendingPathComponent("Desktop/Sources/GestoLinuxAgent/AgentPageWatch.swift"), encoding: .utf8)
+        #expect(watch.contains("state.connectionLost()"))
+    }
+
     /// No address and no host in a log line, an error text or a message to the user.
     @Test func noSourceOfThePageReadingWritesAnythingOut() throws {
         for file in Self.pageReadingFiles {

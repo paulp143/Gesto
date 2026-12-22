@@ -312,11 +312,13 @@ enum {
 typedef void (*gesto_atspi_reply_cb)(void *context, int ok, unsigned long long number, unsigned count,
                                      const char *const *strings);
 /* Connects to the accessibility bus and subscribes to the events that can change the visible page (a tab or a list
-   selection changed, a title changed, a document finished loading). `connected(ctx, 1)` once it is ready,
-   `connected(ctx, 0)` if not. `event(ctx)` for each of those events, on the main loop. Both releases run once. The
-   handle is valid until `gesto_atspi_close`. */
+   selection changed, a title changed, a document finished loading). `connected(ctx, 1)` once it is ready (the
+   registry answered all four RegisterEvent calls), `connected(ctx, 0)` if not. `event(ctx, GESTO_ATSPI_EVENT)` for
+   each of those events and `event(ctx, GESTO_ATSPI_LOST)` once if the connection ends by itself, on the main loop.
+   Both releases run once. The handle is valid until `gesto_atspi_close`. */
+enum { GESTO_ATSPI_EVENT = 0, GESTO_ATSPI_LOST = 1 };
 void *gesto_atspi_open(gesto_int_cb connected, void *connected_ctx, gesto_release connected_release,
-                       gesto_cb event, void *event_ctx, gesto_release event_release);
+                       gesto_int_cb event, void *event_ctx, gesto_release event_release);
 /* Cancels every call, ends the subscriptions and the connection. A callback that was not called yet never is. */
 void gesto_atspi_close(void *handle);
 /* One asynchronous call about the object `bus` / `path` (a bus name and an object path of the accessibility bus).
