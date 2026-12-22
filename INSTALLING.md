@@ -167,6 +167,7 @@ Turning the switch off removes the entry and the copy again. The extension only 
 - **Super as a trigger is not available.** GNOME uses the key itself, and Gesto cannot see its release reliably. Gesto runs the right-button drag instead and says so in the settings.
 - **A single modifier key** (for example Alt alone) as the trigger works, but after holding it and moving the mouse, clicking, the scroll wheel, dragging and shortcuts with that key are lost, for example Alt+click. The settings warn about this; a combination such as Ctrl+Alt is better.
 - **While a gesture is drawn with a key or modifier trigger, and until the key is released, other keys and clicks do not reach the app.** After a gesture with a modifier key plus a mouse button, other keys and clicks reach the app only once the modifier key is released.
+- **While a mouse button is held, the trigger key does nothing.** If you press the trigger key while a mouse button is held down, no gesture starts, and the key does not reach the app either.
 - **Apps that take over keyboard shortcuts** (virtual machines, remote desktop) do not pass a single-key trigger to Gesto. It does not work there.
 - Under other Wayland desktops (KDE, Sway and others) only the right-button drag works, without profiles or overlay.
 
@@ -267,7 +268,7 @@ Then follow steps 2 to 4 above.
 ## Known limits
 
 - X11, and Wayland with GNOME 46 (since 1.4.0, tested only on Zorin OS 18 with Brave). Other Wayland desktops get the right-button drag only, without profiles or overlay. Ubuntu 24.04 and other distributions are not tested.
-- The limits of the Wayland triggers are listed under "Wayland with GNOME 46": no Super trigger, a single modifier key costs its other uses while held, other keys and clicks do not reach the app during a key or modifier trigger, and apps that take over shortcuts do not pass a single-key trigger on.
+- The limits of the Wayland triggers are listed under "Wayland with GNOME 46": no Super trigger, a single modifier key costs its other uses while held, other keys and clicks do not reach the app during a key or modifier trigger, the trigger key does nothing while a mouse button is held, and apps that take over shortcuts do not pass a single-key trigger on.
 - Website blocking needs a restart of the browser after turning it on, and detects only Chromium browsers (tested: Brave).
 - Mouse only: no touchpad gestures. Keys work only as triggers.
 - Memory: the background service uses about 18–25 MB. The tray and settings process (`gesto-agent`) measured about 100 MB on a test laptop; the target is 35 MB and is not met yet.
