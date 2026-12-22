@@ -28,7 +28,7 @@ public struct ShellWindow: Equatable, Sendable {
 
 /// The text the user had selected, or something that contains it such as a search address. It has no textual form,
 /// so a message that is logged by accident does not carry it along; only `text` reads it.
-public struct PrivateText: Equatable,Sendable, CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
+public struct PrivateText: Equatable, Sendable, CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
     public let text: String
 
     public init(_ text: String) {

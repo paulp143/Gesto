@@ -217,7 +217,7 @@ tar -czf "$noextension/no-connection.tar.gz" -C "$noextension" gesto-1.2.3
 assert_exit 1 "$check" --archive "$noextension/no-connection.tar.gz" --version 1.2.3 --key "$tag_key" --fingerprint-file "$tag_fingerprint"
 assert_output_contains "gnome-extension/lib/connection.js is missing"
 
-# A heading must equal the tag exactly:1.2.30, a suffix and other characters do not count as 1.2.3 (issue #245).
+# A heading must equal the tag exactly: 1.2.30, a suffix and other characters do not count as 1.2.3 (issue #245).
 for heading in "1.2.30" "1.2.3-rc" "1x2y3"; do
     wrong="$TEST_TMP/content/wrong-${heading//[^0-9A-Za-z]/_}"
     mkdir -p "$wrong/gesto-1.2.3/share/gesto"
