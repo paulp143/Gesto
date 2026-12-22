@@ -19,8 +19,26 @@ const INTERFACE = `
     <method name="Menu"><arg type="b" direction="in"/></method>
     <method name="Describe"><arg type="s" direction="out"/></method>
     <method name="Shot"><arg type="s" direction="in"/></method>
+    <method name="Text"><arg type="s" direction="in"/><arg type="u" direction="in"/></method>
+    <method name="FrameTimes"><arg type="b" direction="in"/><arg type="s" direction="out"/></method>
   </interface>
 </node>`;
+
+/** The measured line: as many pieces as it holds, so many per frame as fast pointer movement gives. */
+const MEASURED_PIECES = 512;
+const PIECES_PER_FRAME = 8;
+
+/** Point `index` of a path in rows across the whole monitor of 1280x720. */
+function measuredPoint(index) {
+    const column = index % 64;
+    const row = Math.floor(index / 64);
+    return [10 + 20 * (row % 2 === 0 ? column : 63 - column), 20 + 97 * row];
+}
+
+/** Gesto's own overlay, in this shell. */
+function gestoOverlay() {
+    return Main.extensionManager.lookup('gesto@paulp143.github.io').stateObj._overlay;
+}
 
 export default class GestoTestInput extends Extension {
     enable() {
@@ -36,6 +54,7 @@ export default class GestoTestInput extends Extension {
     }
 
     disable() {
+        this._stopMeasuring();
         this._stopSweep();
         this._object?.unexport();
         this._object = null;
@@ -100,6 +119,84 @@ export default class GestoTestInput extends Extension {
             screenshot.screenshot_finish(result);
             stream.close(null);
         });
+    }
+
+    /** A short message of the daemon, as `hud-text`. */
+    Text(text, milliseconds) {
+        gestoOverlay().handle({type: 'hud-text', text, milliseconds});
+    }
+
+    /**
+     * Draws the longest line with Gesto's own overlay and returns how long the frames with new pieces took to paint,
+     * until the GPU had finished them. Without `redirected` the line is painted piece by piece, to show what the
+     * redirect costs; only this test can switch that.
+     */
+    FrameTimesAsync([redirected], invocation) {
+        this._stopMeasuring();
+        const overlay = gestoOverlay();
+        let index = 0;
+        overlay._pointer = () => measuredPoint(index);
+        overlay.handle({type: 'overlay-style', hud: {mode: 'screen', x: 500, y: 1000}, width: 4, color: 'accent'});
+        overlay.handle({type: 'stroke-begin'});
+        overlay.handle({type: 'hud-show'});
+        if (!redirected)
+            overlay._trail.offscreen_redirect = 0;
+
+        const times = [];
+        let isPending = false;
+        let start = 0;
+        let isFinished = true;
+        const before = global.stage.connect('before-paint', () => {
+            if (isPending)
+                start = GLib.get_monotonic_time();
+        });
+        const after = global.stage.connect('after-paint', (stage, view) => {
+            if (start === 0)
+                return;
+            try {
+                view.get_framebuffer().finish();
+            } catch (error) {
+                isFinished = false;
+            }
+            times.push(GLib.get_monotonic_time() - start);
+            start = 0;
+            isPending = false;
+        });
+        const timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 17, () => {
+            if (index < MEASURED_PIECES) {
+                for (let piece = 0; piece < PIECES_PER_FRAME; piece++) {
+                    index += 1;
+                    overlay.handle({type: 'trail-point'});
+                }
+                isPending = true;
+                return GLib.SOURCE_CONTINUE;
+            }
+            const pieces = overlay._trail?.get_children().length ?? 0;
+            this._measuring = null;
+            global.stage.disconnect(before);
+            global.stage.disconnect(after);
+            delete overlay._pointer;
+            overlay.handle({type: 'hud-hide'});
+
+            times.sort((a, b) => a - b);
+            const at = percent => (times[Math.floor((times.length - 1) * percent / 100)] / 1000).toFixed(1);
+            const summary = `pieces=${pieces} frames=${times.length} p50=${at(50)} p95=${at(95)} p99=${at(99)} `
+                + `max=${at(100)} ms gpu-finished=${isFinished}`;
+            invocation.return_value(new GLib.Variant('(s)', [summary]));
+            return GLib.SOURCE_REMOVE;
+        });
+        this._measuring = {before, after, timer, overlay};
+    }
+
+    _stopMeasuring() {
+        if (!this._measuring)
+            return;
+        const {before, after, timer, overlay} = this._measuring;
+        this._measuring = null;
+        global.stage.disconnect(before);
+        global.stage.disconnect(after);
+        GLib.source_remove(timer);
+        delete overlay._pointer;
     }
 
     _stopSweep() {

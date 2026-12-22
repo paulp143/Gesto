@@ -29,7 +29,9 @@
 # testbed, and the CPU time of the test shell for 500 pointer movements without and with modifiers alone as the
 # trigger (about 10 s together).
 # The same section checks the line and the HUD of a stroke: what is on screen during and after it, that a click goes
-# through, the teardown at disable() and the style after a new connection.
+# through, the teardown at disable() and the style after a new connection, and that a short message goes by itself.
+# It measures and prints the paint time of a line of 512 pieces across the whole monitor, with and without the
+# offscreen redirect (switched by the input extension only), about 3 s together.
 # GESTO_HEADLESS_SCREENSHOTS=<existing folder> (needs GESTO_HEADLESS_INPUT) puts PNG pictures of the virtual monitor
 # with line and HUD there, to be looked at: overlay-stroke.png and overlay-reconnected.png. Nothing else is written
 # outside the temporary folder.
@@ -475,6 +477,27 @@ picture() {
     cp -- "$file" "$GESTO_HEADLESS_SCREENSHOTS/$1.png"
 }
 
+# frame_times <true|false> <label>: the paint times of 64 frames with 8 new pieces each, up to 512 pieces across the
+# whole monitor, with or without the offscreen redirect of the line. The target is p99 below 16 ms.
+frame_times() {
+    local answer
+    answer="$(gdbus call --session --timeout 8 --dest org.gnome.Shell \
+        --object-path /io/github/paulp143/GestoTestInput \
+        --method io.github.paulp143.GestoTestInput.FrameTimes "$1")" || die "no frame times $2"
+    answer="${answer#"('"}"
+    echo "MEASURED: paint time of the line $2: ${answer%"',)"}"
+}
+
+# A short message goes by itself, and a newer one replaces the wait of the older one.
+text_tests() {
+    echo "== a short message"
+    test_input Text "test message" 1000
+    test_input Text "test message" 2500
+    sleep 1
+    overlay_has "pieces=0 hud=visible" || die "the older message hid the newer one"
+    wait_until "the message is gone" overlay_has "pieces=0 hud=hidden"
+}
+
 # A stroke down and to the right, as far as a HUD and a line of two pieces.
 draw_stroke() {
     move 300 200
@@ -528,6 +551,9 @@ input_tests() {
     wait_until "the overview is closed" set_overview false
 
     overlay_tests
+    text_tests
+    frame_times true "with offscreen redirect"
+    frame_times false "without offscreen redirect"
 
     echo "== Alt and click"
     start_testbed alt-click '"optionPrimaryButtonDrag"'
@@ -588,6 +614,9 @@ input_tests() {
     release 67
     testbed_logged "testbed: trigger up" 3
     release 56
+
+    # The replay of the last case has to be in before the next one is counted.
+    window_got "key 65478" 3
 
     echo "== F9 while a mouse button is held"
     move 640 360
@@ -697,6 +726,8 @@ input_tests() {
 
 # The extension must not have logged anything, and no script error of the shell may come from it.
 check_shell_log() {
+    # Printed, not judged: the case with a held mouse button may cause it.
+    grep -F "Received multiple virtual" "$shell_log" || true
     if grep -F "Gesto: " "$shell_log" >&2; then
         die "the extension reported errors"
     fi
