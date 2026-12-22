@@ -8,15 +8,25 @@ import Testing
 struct AccessibilitySwitchTests {
     final class FakeBus: AccessibilityStatusBus {
         var enabled: Bool?
+        /// A screen reader runs (`true`), does not (`false`) or the bus cannot say (`nil`). Only ever read.
+        var screenReader: Bool? = false
         var refusesToSet = false
+        /// The call times out, but the value is set all the same (the answer got lost).
+        var setsButReportsFailure = false
         private(set) var writes: [Bool] = []
 
         init(enabled: Bool?) { self.enabled = enabled }
 
         func isEnabled() -> Bool? { enabled }
 
+        func isScreenReaderRunning() -> Bool? { screenReader }
+
         func setEnabled(_ value: Bool) -> Bool {
             writes.append(value)
+            if setsButReportsFailure {
+                enabled = value
+                return false
+            }
             guard !refusesToSet else { return false }
             enabled = value
             return true
@@ -98,7 +108,78 @@ struct AccessibilitySwitchTests {
         #expect(bus.writes.isEmpty)
     }
 
+    /// The user said yes some time after the question: if the services came on meanwhile (by themselves or by
+    /// someone else), they are not Gesto's, so no file is made and nothing is written.
+    @Test func servicesThatCameOnWhileTheQuestionWasOpenAreNotRememberedAsOurs() {
+        let bus = FakeBus(enabled: true)
+        let store = FakeStore()
+        #expect(AccessibilitySwitch.enable(bus: bus, store: store) == .wasAlreadyOn)
+        #expect(store.log.isEmpty)
+        #expect(bus.writes.isEmpty)
+    }
+
+    @Test func aBusThatStopsAnsweringBeforeTheWriteFailsTheSwitchOn() {
+        let bus = FakeBus(enabled: nil)
+        let store = FakeStore()
+        #expect(AccessibilitySwitch.enable(bus: bus, store: store) == .failed)
+        #expect(store.log.isEmpty)
+        #expect(bus.writes.isEmpty)
+    }
+
     // MARK: Switching back
+
+    @Test func aScreenReaderThatRunsKeepsTheServicesOnAndTheFileGoes() {
+        let bus = FakeBus(enabled: true)
+        bus.screenReader = true
+        let store = FakeStore(exists: true)
+        #expect(AccessibilitySwitch.resetIfOurs(bus: bus, store: store) == .leftOnForScreenReader)
+        #expect(bus.writes.isEmpty, "IsEnabled stays on")
+        #expect(!store.exists, "the file goes, so Gesto never turns them off later")
+    }
+
+    @Test func aScreenReaderThatCannotBeAskedAboutKeepsEverythingAsItIs() {
+        let bus = FakeBus(enabled: true)
+        bus.screenReader = nil
+        let store = FakeStore(exists: true)
+        #expect(AccessibilitySwitch.resetIfOurs(bus: bus, store: store) == .failed)
+        #expect(bus.writes.isEmpty)
+        #expect(store.exists, "kept for the next try")
+    }
+
+    @Test func aScreenReaderThatRunsAndAFileThatCannotGoIsReported() {
+        let bus = FakeBus(enabled: true)
+        bus.screenReader = true
+        let store = FakeStore(exists: true)
+        store.refusesToRemove = true
+        #expect(AccessibilitySwitch.resetIfOurs(bus: bus, store: store) == .failed)
+        #expect(bus.writes.isEmpty)
+    }
+
+    /// The call ran out of time, but the value is off: the file goes (it says nothing but what is so).
+    @Test func aSetThatTimesOutButTookEffectRemovesTheFile() {
+        let bus = FakeBus(enabled: true)
+        bus.setsButReportsFailure = true
+        let store = FakeStore(exists: true)
+        #expect(AccessibilitySwitch.resetIfOurs(bus: bus, store: store) == .reset)
+        #expect(!store.exists)
+    }
+
+    @Test func aSetThatReportsSuccessButLeavesTheValueOnKeepsTheFile() {
+        let bus = FakeBus(enabled: true)
+        let store = FakeStore(exists: true)
+        let stubborn = StubbornBus(bus: bus)
+        #expect(AccessibilitySwitch.resetIfOurs(bus: stubborn, store: store) == .failed)
+        #expect(store.exists)
+    }
+
+    /// The value is read again after the set: only a value that really is off lets the file go.
+    private final class StubbornBus: AccessibilityStatusBus {
+        let bus: FakeBus
+        init(bus: FakeBus) { self.bus = bus }
+        func isEnabled() -> Bool? { bus.isEnabled() }
+        func isScreenReaderRunning() -> Bool? { bus.isScreenReaderRunning() }
+        func setEnabled(_ value: Bool) -> Bool { true }
+    }
 
     @Test func theServicesGoBackOnlyWithTheFile() {
         let bus = FakeBus(enabled: true)
@@ -133,12 +214,24 @@ struct AccessibilitySwitchTests {
         #expect(AccessibilitySwitch.resetIfOurs(bus: bus, store: store) == .failed)
     }
 
-    /// Only the value `IsEnabled` is ever set; `ScreenReaderEnabled` belongs to the user's screen reader.
-    @Test func theProtocolKnowsNoScreenReaderValue() throws {
+    /// Only the value `IsEnabled` is ever set; `ScreenReaderEnabled` belongs to the user's screen reader and is only
+    /// read, in one function of the C file, before the services are turned off again.
+    @Test func theScreenReaderValueIsOnlyReadNeverSet() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let cFile = try String(contentsOf: root.appendingPathComponent("Desktop/Sources/CGestoGtk/gesto_a11y_status.c"), encoding: .utf8)
+        let cCode = cFile.split(separator: "\n").filter {
+            let line = $0.trimmingCharacters(in: .whitespaces)
+            return !line.hasPrefix("//") && !line.hasPrefix("*") && !line.hasPrefix("/*")
+        }.joined(separator: "\n")
+        #expect(cCode.components(separatedBy: "ScreenReaderEnabled").count == 2, "named once")
+        let reader = try #require(cCode.range(of: "gesto_a11y_status_screen_reader_get"))
+        let named = try #require(cCode.range(of: "ScreenReaderEnabled"))
+        let setter = try #require(cCode.range(of: "int gesto_a11y_status_set"))
+        #expect(reader.lowerBound < named.lowerBound && named.lowerBound < setter.lowerBound, "only in the reader")
+        #expect(cCode[reader.lowerBound..<named.lowerBound].contains("\"Get\""), "the call is a Get")
+        #expect(!cCode[reader.lowerBound..<setter.lowerBound].contains("\"Set\""))
         for file in [
             "Sources/GestoLinuxKit/AccessibilitySwitch.swift",
-            "Desktop/Sources/CGestoGtk/gesto_a11y_status.c",
             "Desktop/Sources/GestoLinuxSettings/SitesPane.swift",
         ] {
             let text = try String(contentsOf: root.appendingPathComponent(file), encoding: .utf8)
@@ -165,6 +258,8 @@ struct AccessibilitySwitchTests {
         }
 
         func isEnabled() -> Bool? { bus.isEnabled() }
+
+        func isScreenReaderRunning() -> Bool? { bus.isScreenReaderRunning() }
 
         func setEnabled(_ value: Bool) -> Bool {
             if store.exists { record("file exists before the write") }

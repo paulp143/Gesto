@@ -287,13 +287,15 @@ void gesto_notify(const char *summary, const char *body);
 
 /*
  * The accessibility services of the account (issue #336): `IsEnabled` of `org.a11y.Status` on the session bus.
- * Only that value; the one for a screen reader is never touched. Both calls wait up to 3 seconds and are made only on
- * a click in the settings window.
+ * Only that value is set; the one for a screen reader is only read, never set. The calls wait up to 3 seconds and are
+ * made only in the settings window: on a click, and once when the tab opens with the switch on.
  */
 /* 1 on, 0 off, -1 if the bus does not answer. */
 int gesto_a11y_status_get(void);
 /* 1 if the value was set. */
 int gesto_a11y_status_set(int enabled);
+/* Whether a screen reader runs: 1 yes, 0 no, -1 if the bus does not answer. Only read, never set. */
+int gesto_a11y_status_screen_reader_get(void);
 
 /*
  * The page of a browser over the accessibility bus (AT-SPI), with GDBus (issue #336). Nothing happens before
