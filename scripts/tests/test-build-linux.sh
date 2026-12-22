@@ -76,8 +76,39 @@ else
     printf '# Neuerungen in Gesto\n\n## 1.2.3\n' > "$fake/ReleaseNotes.md"
     printf "# What's New in Gesto\n\n## 1.2.3\n" > "$fake/ReleaseNotes.en.md"
     staged="$fake/scripts/release/build-linux.sh"
+    # The GNOME Shell extension with what must not ship: its tests, and the test program next to the binaries.
+    extension="$fake/GestoLinux/GnomeExtension"
+    mkdir -p "$extension/lib/logic" "$extension/tests/headless"
+    printf '{\n    "uuid": "gesto@paulp143.github.io",\n    "shell-version": ["46"]\n}\n' > "$extension/metadata.json"
+    for file in extension.js lib/connection.js lib/logic/wire.js tests/wire.test.js tests/headless/run.sh; do
+        echo "// $file" > "$extension/$file"
+    done
+    chmod 0755 "$extension/tests/headless/run.sh"
+    cp /bin/true "$fake/GestoLinux/.build/release/gesto-testbed"
 
     assert_exit 0 bash "$staged" --skip-build --output "$TEST_TMP/stage-no-key" --version 1.2.3
+    shipped="$TEST_TMP/stage-no-key/share/gesto/gnome-extension"
+    for file in metadata.json extension.js lib/connection.js lib/logic/wire.js; do
+        assert_exit 0 test "$(stat -c '%a' "$shipped/$file")" = 644
+    done
+    assert_exit 0 cmp "$extension/lib/logic/wire.js" "$shipped/lib/logic/wire.js"
+    assert_exit 1 test -e "$shipped/tests"
+    assert_exit 1 test -e "$TEST_TMP/stage-no-key/bin/gesto-testbed"
+    assert_file_contains "$shipped/metadata.json" '"version-name": "1.2.3",'
+    assert_file_contains "$shipped/metadata.json" '"uuid": "gesto@paulp143.github.io",'
+    # A staged build without a version names none.
+    assert_exit 0 bash "$staged" --skip-build --output "$TEST_TMP/stage-unversioned"
+    assert_exit 0 cmp "$extension/metadata.json" "$TEST_TMP/stage-unversioned/share/gesto/gnome-extension/metadata.json"
+    # Without the extension, or with a metadata.json the version cannot be written into, nothing is staged as good.
+    mv "$extension/extension.js" "$TEST_TMP/extension.js"
+    assert_exit 1 bash "$staged" --skip-build --output "$TEST_TMP/stage-no-extension" --version 1.2.3
+    assert_output_contains "extension.js"
+    mv "$TEST_TMP/extension.js" "$extension/extension.js"
+    cp "$extension/metadata.json" "$TEST_TMP/metadata.json"
+    echo '{"uuid": "gesto@paulp143.github.io"}' > "$extension/metadata.json"
+    assert_exit 1 bash "$staged" --skip-build --output "$TEST_TMP/stage-one-line" --version 1.2.3
+    assert_output_contains "metadata.json"
+    mv "$TEST_TMP/metadata.json" "$extension/metadata.json"
     assert_exit 0 test -f "$TEST_TMP/stage-no-key/share/gesto/version"
     assert_exit 0 cmp "$fake/ReleaseNotes.md" "$TEST_TMP/stage-no-key/share/gesto/ReleaseNotes.md"
     assert_exit 0 cmp "$fake/ReleaseNotes.en.md" "$TEST_TMP/stage-no-key/share/gesto/ReleaseNotes.en.md"

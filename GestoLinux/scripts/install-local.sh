@@ -5,8 +5,8 @@
 #        install-local.sh --print-launcher <absolute-path-of-gesto-settings>
 #        install-local.sh --print-daemon-launcher <absolute-path-of-gesto>
 #
-# Builds the release binaries and copies them to <prefix>/bin, the app profiles and the permission
-# setup script to <prefix>/share/gesto, and adds "Gesto" and "Gesto Einstellungen" to the application menu.
+# Builds the release binaries and copies them to <prefix>/bin, the app profiles, the permission setup script and the
+# GNOME Shell extension (not switched on) to <prefix>/share/gesto, and adds the Gesto entries to the application menu.
 # Default prefix: $HOME/.local/opt/gesto. Never uses sudo: the one-time rights setup is a separate,
 # explicit step (printed at the end). --print-launcher and --print-daemon-launcher only print the menu entry
 # for that path.
@@ -195,7 +195,13 @@ cp "$package"/Resources/profiles/*.json "$prefix/share/gesto/profiles/"
 install -m 0755 "$package/Resources/setup-permissions.sh" "$prefix/share/gesto/setup-permissions.sh"
 install -m 0644 "$repo/ReleaseNotes.md" "$prefix/share/gesto/ReleaseNotes.md"
 install -m 0644 "$repo/ReleaseNotes.en.md" "$prefix/share/gesto/ReleaseNotes.en.md"
-echo "installed the profiles and the permission setup script in $prefix/share/gesto"
+# The GNOME Shell extension without its tests. The folder is replaced, so no file of an earlier version stays behind.
+extension="$prefix/share/gesto/gnome-extension"
+rm -rf -- "${extension:?}"
+while IFS= read -r -d '' file; do
+    install -D -m 0644 -- "$package/GnomeExtension/$file" "$extension/${file#./}"
+done < <(cd -- "$package/GnomeExtension" && find . -type f ! -path './tests/*' -print0)
+echo "installed the profiles, the permission setup script and the GNOME Shell extension in $prefix/share/gesto"
 
 echo
 echo "Next: grant the input rights once (mice and /dev/uinput only, no keyboards):"

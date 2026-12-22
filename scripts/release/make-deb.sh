@@ -68,6 +68,13 @@ for notes in ReleaseNotes.md ReleaseNotes.en.md; do
         exit 1
     fi
 done
+extension="$stage/share/gesto/gnome-extension"
+for file in metadata.json extension.js lib/connection.js lib/logic/wire.js; do
+    if [ ! -f "$extension/$file" ]; then
+        echo "error: missing staged file: $extension/$file" >&2
+        exit 1
+    fi
+done
 
 pkgroot=$(mktemp -d)
 trap 'rm -rf "$pkgroot"' EXIT
@@ -98,6 +105,10 @@ install -m 0644 -- "$stage/share/gesto/ReleaseNotes.md" "$pkgroot/usr/share/gest
 install -m 0644 -- "$stage/share/gesto/ReleaseNotes.en.md" "$pkgroot/usr/share/gesto/ReleaseNotes.en.md"
 printf '%s\n' "$version" > "$pkgroot/usr/share/gesto/version"
 chmod 0644 "$pkgroot/usr/share/gesto/version"
+# The GNOME Shell extension, shipped but not switched on (Phase 20); never its tests.
+while IFS= read -r -d '' file; do
+    install -D -m 0644 -- "$extension/$file" "$pkgroot/usr/share/gesto/gnome-extension/${file#./}"
+done < <(cd -- "$extension" && find . -type f ! -path './tests/*' -print0)
 
 cat > "$pkgroot/usr/share/applications/gesto-settings.desktop" <<'EOF'
 [Desktop Entry]

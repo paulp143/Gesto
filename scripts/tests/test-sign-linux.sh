@@ -110,8 +110,18 @@ make_content_archive() {
     echo "${2:-1.2.3}" > "$dir/gesto-1.2.3/share/gesto/version"
     printf '# Neuerungen in Gesto\n\n## %s\n' "${2:-1.2.3}" > "$dir/gesto-1.2.3/share/gesto/ReleaseNotes.md"
     printf "# What's New in Gesto\n\n## %s\n" "${2:-1.2.3}" > "$dir/gesto-1.2.3/share/gesto/ReleaseNotes.en.md"
+    add_extension "$dir" "${3:-${2:-1.2.3}}"
     tar -czf "$dir/archive.tar.gz" -C "$dir" gesto-1.2.3
     echo "$dir/archive.tar.gz"
+}
+# add_extension <content dir> <version-name>: the GNOME Shell extension as build-linux.sh stages it.
+add_extension() {
+    local extension="$1/gesto-1.2.3/share/gesto/gnome-extension" name
+    mkdir -p "$extension/lib/logic"
+    for name in extension.js lib/connection.js lib/logic/wire.js; do
+        echo "// $name" > "$extension/$name"
+    done
+    printf '{\n    "version-name": "%s",\n    "uuid": "gesto@paulp143.github.io"\n}\n' "$2" > "$extension/metadata.json"
 }
 good=$(make_content_archive good)
 assert_exit 2 "$check" --archive "$good" --version 1.2.3 --key "$tag_key"
@@ -154,6 +164,7 @@ cp "$tag_fingerprint" "$nosection/gesto-1.2.3/share/gesto/update-key.fingerprint
 echo "1.2.3" > "$nosection/gesto-1.2.3/share/gesto/version"
 printf '# Neuerungen in Gesto\n\n## 1.2.2\n' > "$nosection/gesto-1.2.3/share/gesto/ReleaseNotes.md"
 printf "# What's New in Gesto\n\n## 1.2.3\n" > "$nosection/gesto-1.2.3/share/gesto/ReleaseNotes.en.md"
+add_extension "$nosection" 1.2.3
 tar -czf "$nosection/archive.tar.gz" -C "$nosection" gesto-1.2.3
 assert_exit 1 "$check" --archive "$nosection/archive.tar.gz" --version 1.2.3 --key "$tag_key" --fingerprint-file "$tag_fingerprint"
 assert_output_contains "ReleaseNotes.md has no section for 1.2.3"
@@ -166,6 +177,7 @@ cp "$tag_fingerprint" "$noenglish/gesto-1.2.3/share/gesto/update-key.fingerprint
 echo "1.2.3" > "$noenglish/gesto-1.2.3/share/gesto/version"
 printf '# Neuerungen in Gesto\n\n## 1.2.3\n' > "$noenglish/gesto-1.2.3/share/gesto/ReleaseNotes.md"
 printf "# What's New in Gesto\n\n## 1.2.2\n" > "$noenglish/gesto-1.2.3/share/gesto/ReleaseNotes.en.md"
+add_extension "$noenglish" 1.2.3
 tar -czf "$noenglish/archive.tar.gz" -C "$noenglish" gesto-1.2.3
 assert_exit 1 "$check" --archive "$noenglish/archive.tar.gz" --version 1.2.3 --key "$tag_key" --fingerprint-file "$tag_fingerprint"
 assert_output_contains "ReleaseNotes.en.md has no section for 1.2.3"
@@ -189,10 +201,21 @@ cp "$tag_fingerprint" "$trailing/gesto-1.2.3/share/gesto/update-key.fingerprint"
 echo "1.2.3" > "$trailing/gesto-1.2.3/share/gesto/version"
 printf '# Neuerungen in Gesto\r\n\r\n## 1.2.3  \r\n' > "$trailing/gesto-1.2.3/share/gesto/ReleaseNotes.md"
 printf "# What's New in Gesto\r\n\r\n## 1.2.3  \r\n" > "$trailing/gesto-1.2.3/share/gesto/ReleaseNotes.en.md"
+add_extension "$trailing" 1.2.3
 tar -czf "$trailing/archive.tar.gz" -C "$trailing" gesto-1.2.3
 assert_exit 0 "$check" --archive "$trailing/archive.tar.gz" --version 1.2.3 --key "$tag_key" --fingerprint-file "$tag_fingerprint"
 
-# A heading must equal the tag exactly: 1.2.30, a suffix and other characters do not count as 1.2.3 (issue #245).
+# The GNOME Shell extension of the archive carries the version of the tag.
+otherversion=$(make_content_archive other-extension 1.2.3 1.2.2)
+assert_exit 1 "$check" --archive "$otherversion" --version 1.2.3 --key "$tag_key" --fingerprint-file "$tag_fingerprint"
+assert_output_contains "metadata.json does not name version 1.2.3"
+noextension="$TEST_TMP/content/good"
+rm "$noextension/gesto-1.2.3/share/gesto/gnome-extension/lib/connection.js"
+tar -czf "$noextension/no-connection.tar.gz" -C "$noextension" gesto-1.2.3
+assert_exit 1 "$check" --archive "$noextension/no-connection.tar.gz" --version 1.2.3 --key "$tag_key" --fingerprint-file "$tag_fingerprint"
+assert_output_contains "gnome-extension/lib/connection.js is missing"
+
+# A heading must equal the tag exactly:1.2.30, a suffix and other characters do not count as 1.2.3 (issue #245).
 for heading in "1.2.30" "1.2.3-rc" "1x2y3"; do
     wrong="$TEST_TMP/content/wrong-${heading//[^0-9A-Za-z]/_}"
     mkdir -p "$wrong/gesto-1.2.3/share/gesto"
@@ -201,6 +224,7 @@ for heading in "1.2.30" "1.2.3-rc" "1x2y3"; do
     echo "1.2.3" > "$wrong/gesto-1.2.3/share/gesto/version"
     printf '# Neuerungen in Gesto\n\n## %s\n' "$heading" > "$wrong/gesto-1.2.3/share/gesto/ReleaseNotes.md"
     printf "# What's New in Gesto\n\n## 1.2.3\n" > "$wrong/gesto-1.2.3/share/gesto/ReleaseNotes.en.md"
+    add_extension "$wrong" 1.2.3
     tar -czf "$wrong/archive.tar.gz" -C "$wrong" gesto-1.2.3
     assert_exit 1 "$check" --archive "$wrong/archive.tar.gz" --version 1.2.3 --key "$tag_key" --fingerprint-file "$tag_fingerprint"
     assert_output_contains "ReleaseNotes.md has no section for 1.2.3"

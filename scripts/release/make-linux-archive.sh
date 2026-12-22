@@ -64,7 +64,8 @@ for bin in gesto gesto-agent gesto-settings gesto-update; do
         exit 1
     fi
 done
-for file in share/gesto/setup-permissions.sh share/gesto/version share/gesto/ReleaseNotes.md share/gesto/ReleaseNotes.en.md; do
+for file in share/gesto/setup-permissions.sh share/gesto/version share/gesto/ReleaseNotes.md share/gesto/ReleaseNotes.en.md \
+    share/gesto/gnome-extension/{metadata.json,extension.js,lib/connection.js,lib/logic/wire.js}; do
     if [ ! -f "$stage/$file" ]; then
         echo "error: missing staged file: $stage/$file" >&2
         exit 1
@@ -93,6 +94,8 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 mkdir -p -- "$tmp/$top"
 cp -R -- "$stage/bin" "$stage/share" "$tmp/$top/"
+# Test code never ships: neither the extension's tests nor the program that drives it in a test session.
+rm -rf -- "${tmp:?}/$top/share/gesto/gnome-extension/tests" "${tmp:?}/$top/bin/gesto-testbed"
 install -m 0755 -- "$installer" "$tmp/$top/install-user.sh"
 
 # Owner and group are 0 in the archive, so the modes are the only thing left to fix: folders and scripts and binaries

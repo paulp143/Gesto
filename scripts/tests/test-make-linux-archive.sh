@@ -35,6 +35,14 @@ make_stage() {
     echo "0123456789ABCDEF0123456789ABCDEF01234567" > "$dir/share/gesto/update-key.fingerprint"
     printf '# Neuerungen in Gesto\n\n## 1.2.3\n' > "$dir/share/gesto/ReleaseNotes.md"
     printf "# What's New in Gesto\n\n## 1.2.3\n" > "$dir/share/gesto/ReleaseNotes.en.md"
+    # The GNOME Shell extension, plus what must not get into the archive.
+    local extension="$dir/share/gesto/gnome-extension"
+    mkdir -p "$extension/lib/logic" "$extension/tests"
+    for name in metadata.json extension.js lib/connection.js lib/logic/wire.js tests/wire.test.js; do
+        echo "// $name" > "$extension/$name"
+    done
+    printf '#!/bin/sh\n' > "$dir/bin/gesto-testbed"
+    chmod 0755 "$dir/bin/gesto-testbed"
 }
 stage="$TEST_TMP/stage"
 make_stage "$stage"
@@ -94,6 +102,22 @@ for entry in install-user.sh share/gesto/update-key.gpg share/gesto/update-key.f
     assert_file_contains "$TEST_TMP/listing" "gesto-1.2.3/$entry"
 done
 assert_file_contains "$TEST_TMP/long-listing" "-rwxr-xr-x 0/0 "
+
+# The GNOME Shell extension ships as plain files; its tests and the test program do not ship.
+for file in metadata.json extension.js lib/connection.js lib/logic/wire.js; do
+    assert_exit 0 bash -c "grep ' gesto-1.2.3/share/gesto/gnome-extension/$file\$' '$TEST_TMP/long-listing' | grep -q -- '^-rw-r--r--'"
+done
+assert_file_lacks "$TEST_TMP/listing" "gnome-extension/tests"
+assert_file_lacks "$TEST_TMP/listing" "gesto-testbed"
+# The update helper refuses an "@" in a name (the extension's UUID has one) and symbolic links.
+assert_file_lacks "$TEST_TMP/listing" "@"
+assert_exit 1 bash -c "grep -q '^l' '$TEST_TMP/long-listing'"
+# A stage without a file of the extension is refused.
+no_extension="$TEST_TMP/stage-no-extension"
+make_stage "$no_extension"
+rm "$no_extension/share/gesto/gnome-extension/extension.js"
+assert_exit 1 "$make_archive" --stage "$no_extension" --version 1.2.3 --output "$TEST_TMP/out-no-extension" --epoch 1700000000
+assert_output_contains "gnome-extension/extension.js"
 
 # Modes: scripts and binaries executable, other files not.
 assert_exit 0 bash -c "grep ' gesto-1.2.3/share/gesto/version\$' '$TEST_TMP/long-listing' | grep -q -- '-rw-r--r--'"
