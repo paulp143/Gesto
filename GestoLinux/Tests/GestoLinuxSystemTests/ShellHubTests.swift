@@ -14,7 +14,13 @@ private final class Recorder {
         case probe(Bool)
     }
 
-    var events: [Event] = []
+    var events: [Event] = [] {
+        didSet {
+            if let last = events.last { onEvent?(last) }
+        }
+    }
+    /// Called inside the hub's callback, so a test can act on the hub from there.
+    var onEvent: (@MainActor (Event) -> Void)?
     var probes: [Int32] = []
     var logs = LogLines()
 
@@ -305,6 +311,70 @@ struct ShellHubTests {
         setup.hub.send(.overlay(.hudText(String(repeating: "a", count: 8_000), milliseconds: 1000)))
         #expect(!setup.recorder.isConnected)
         #expect(await client.isDisconnected())
+    }
+
+    @Test func aMessageAboveTheLineLimitIsDroppedAndTheConnectionStays() async throws {
+        let setup = try Setup()
+        defer { setup.tearDown() }
+        let client = try await setup.connectMain()
+        defer { client.disconnect() }
+        setup.hub.send(.openURI(PrivateText("https://example.org/" + String(repeating: "a", count: 20_000))))
+        setup.hub.send(.triggerReplay)
+        #expect(await client.receives("trigger-replay"))
+        #expect(client.lines == ["shell-welcome\t1", "trigger-replay"])
+        #expect(setup.recorder.isConnected)
+        #expect(setup.recorder.logs.all.count == 1)
+        #expect(setup.recorder.logs.all.allSatisfy { !$0.contains("example.org") })
+    }
+
+    @Test func anAnswerFromWithinTheMessageHandlerArrives() async throws {
+        let setup = try Setup()
+        defer { setup.tearDown() }
+        let hub = setup.hub
+        setup.recorder.onEvent = { event in
+            if event == .message(.triggerDown) { hub.send(.triggerReplay) }
+        }
+        let client = try await setup.connectMain()
+        defer { client.disconnect() }
+        client.send("trigger-down\n")
+        #expect(await client.receives("trigger-replay"))
+    }
+
+    /// The owner may give the hub up from any of its callbacks.
+    @Test(arguments: [true, false])
+    func stoppingFromAConnectionChangeEndsEverything(whenConnected: Bool) async throws {
+        let setup = try Setup()
+        defer { setup.tearDown() }
+        let hub = setup.hub
+        var first: Client?
+        if !whenConnected { first = try await setup.connectMain() }
+        defer { first?.disconnect() }
+        setup.recorder.onEvent = { event in
+            if event == .connected(whenConnected) { hub.stop() }
+        }
+        let client = try Client(path: setup.path)
+        defer { client.disconnect() }
+        client.send("shell-hello\t1\tmain\t1.4.0\t46.0\nfocus-none\n")
+        // As a newcomer that replaces the first connection, it must not stay open in a stopped hub.
+        #expect(await client.isDisconnected())
+        #expect(!setup.recorder.events.contains(.message(.focusNone)))
+        #expect(setup.recorder.events.last == .connected(whenConnected))
+        #expect(!FileManager.default.fileExists(atPath: setup.path))
+    }
+
+    @Test func manyWaitingConnectionsAreAllAccepted() async throws {
+        let setup = try Setup()
+        defer { setup.tearDown() }
+        // The backlog holds 4, so they are connected while the hub is free to accept.
+        var clients: [Client] = []
+        defer { clients.forEach { $0.disconnect() } }
+        for index in 0..<12 {
+            clients.append(try Client(path: setup.path))
+            // Only two may wait: the client before the previous one is dropped once this one was accepted.
+            if index >= 2 { #expect(await clients[index - 2].isDisconnected()) }
+        }
+        clients[11].hello(.main)
+        #expect(await clients[11].receives("shell-welcome\t1"))
     }
 
     @Test func messagesForTheAgentAreNotSent() async throws {

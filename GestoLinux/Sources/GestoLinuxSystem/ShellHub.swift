@@ -10,9 +10,15 @@ import GestoLinuxKit
 /// `ShellHandshake` accepts. There is at most one main connection; a newer valid one replaces it. The hub never
 /// blocks: a full socket loses trail points and HUD updates, and anything else ends the connection, because the
 /// extension would otherwise miss a change of state.
+///
+/// `onConnectionChange(false)` can come without an earlier `true`: the welcome itself may fail. `stop()` reports
+/// nothing, not even `onProbe(nil)`; the owner closes its probe descriptor itself.
 @MainActor
 public final class ShellHub {
     private static let maximumPendingConnections = 2
+    /// Accepts per wake-up of the listening socket, so a client that keeps connecting cannot keep the daemon here;
+    /// the socket stays readable and brings the next wake-up.
+    private static let maximumAcceptsPerWakeUp = 8
 
     @MainActor
     private final class Connection {
@@ -97,10 +103,16 @@ public final class ShellHub {
     }
 
     /// Sends `message` over the main connection; without one, or for a message of the agent alone, a no-op.
-    /// Never blocks. If the connection has to end here, the callbacks run before this returns.
+    /// Never blocks. A line above the protocol's limit is dropped, because the extension would end the connection
+    /// over it. If the connection has to end here, the callbacks run before this returns.
     public func send(_ message: DaemonToShell) {
         guard let connection = main, let line = ShellWireFormat.encode(message) else { return }
         var bytes = Array(line.utf8)
+        guard bytes.count - 1 <= AgentWireFormat.maximumLineBytes else {
+            // Without the content, which may be what the user selected.
+            log("dropped a message for the GNOME Shell extension that is too long")
+            return
+        }
         if connection.needsLineBreak { bytes.insert(0x0A, at: 0) }
         let written = AgentConnection.transmit(bytes, on: connection.descriptor)
         let error = errno
@@ -142,7 +154,8 @@ public final class ShellHub {
     }
 
     private func acceptWaiting(on listening: Int32) {
-        while let descriptor = UnixDomainSocket.accept(listening: listening) {
+        for _ in 0..<Self.maximumAcceptsPerWakeUp {
+            guard let descriptor = UnixDomainSocket.accept(listening: listening) else { return }
             guard peerUserID(descriptor) == getuid() else {
                 _ = close(descriptor)
                 continue
@@ -205,6 +218,11 @@ public final class ShellHub {
         switch ShellHandshake.evaluate(ShellWireFormat.decodeShellMessage(line)) {
         case .accept(.main):
             endMain()
+            // A callback of the old connection's end may have stopped the hub.
+            guard listenSource != nil else {
+                connection.close()
+                return
+            }
             main = connection
             send(.welcome(protocolVersion: version))
             // The welcome may have failed and ended the connection again.
@@ -253,7 +271,8 @@ public final class ShellHub {
         main = nil
         connection.close()
         onProbe(nil)
-        onConnectionChange(false)
+        // Nothing more once `stop()` was called from `onProbe`.
+        if listenSource != nil { onConnectionChange(false) }
     }
 }
 #endif
