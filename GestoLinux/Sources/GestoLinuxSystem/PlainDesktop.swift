@@ -1,4 +1,5 @@
 #if os(Linux)
+import GestoAgentProtocol
 import GestoCore
 import GestoLinuxKit
 
@@ -11,7 +12,8 @@ final class PlainDesktop: DesktopBackend {
     func activeWindow() -> ActiveWindow? { nil }
     func keyboardLayout() -> DesktopKeyboardLayout? { nil }
     func modifiersHeld(_ completion: @escaping @MainActor (Bool) -> Void) { completion(true) }
-    var hasTriggerKeys: Bool { false }
+    var triggerAvailability: TriggerAvailability { .available([]) }
+    func sendOverlay(_ message: DaemonToAgent) {}
     func useTrigger(_ trigger: GestureTrigger) {}
     func suspendTrigger() {}
     func resumeTrigger() {}

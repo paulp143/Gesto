@@ -54,6 +54,8 @@ public final class DaemonApp {
     private var appliedRecognizer: RecognizerConfiguration?
     /// Active window, layout, held modifiers and trigger keys of the session; chosen in `run`.
     private var desktop: any DesktopBackend = PlainDesktop()
+    /// Who draws in this session and whether it can; chosen in `run`.
+    private var router = OverlayRouter(drawing: .agent)
     private var currentLayout: LinuxKeyboardLayout?
     /// Every loaded profile (the user's folder and the bundled one), switchable in the settings (issue #74).
     private var profileBases: [BundledProfileBase] = []
@@ -78,12 +80,13 @@ public final class DaemonApp {
         executable = Self.executablePath()
         session = LinuxSession(environment: ProcessInfo.processInfo.environment)
         desktop = Self.makeDesktop(for: session, log: log, dumpsWMClass: options.printsActiveApp)
+        router = OverlayRouter(drawing: Self.drawingTarget(for: session))
         launcher = ProcessLauncher(log: log)
         // A problem goes to the log and, if an agent runs, to a desktop notification and the tray.
         let reporter = ProblemReporter { [unowned self] problem in
             let body = problem.body(executablePath: self.executable)
             log("problem: \(problem.title). \(body)")
-            self.agent?.send(.problem(title: problem.title, body: body))
+            self.send(.problem(title: problem.title, body: body))
             self.sendTrayState()
         }
         self.reporter = reporter
@@ -98,17 +101,17 @@ public final class DaemonApp {
         let dispatcher = GestureActionDispatcher(resolver: ActionResolver(map: LinuxActionMap.defaults), performer: performer)
         self.dispatcher = dispatcher
         let hud = StrokeHudPresenter(
-            send: { [unowned self] in self.agent?.send($0) },
+            send: { [unowned self] in self.send($0) },
             label: { LinuxActionPresentation.feedbackLabel(for: dispatcher.preview($0)) }
         )
-        let helpBar = HelpBarPresenter(send: { [unowned self] in self.agent?.send($0) })
+        let helpBar = HelpBarPresenter(send: { [unowned self] in self.send($0) })
         hud.helpBar = helpBar
         self.hud = hud
         self.helpBar = helpBar
-        self.overlayStyle = OverlayStylePresenter(send: { [unowned self] in self.agent?.send($0) })
-        self.updateSetting = UpdateSettingPresenter(send: { [unowned self] in self.agent?.send($0) })
+        self.overlayStyle = OverlayStylePresenter(send: { [unowned self] in self.send($0) })
+        self.updateSetting = UpdateSettingPresenter(send: { [unowned self] in self.send($0) })
         let searchMenu = SearchMenuCoordinator(
-            send: { [unowned self] in self.agent?.send($0) },
+            send: { [unowned self] in self.send($0) },
             activeWindow: { [unowned self] in self.desktop.activeWindow() },
             type: { [unowned self] strokes in
                 guard let keyboard = self.keyboard else { return false }
@@ -121,7 +124,7 @@ public final class DaemonApp {
         )
         self.searchMenu = searchMenu
         let functionMenu = FunctionMenuCoordinator(
-            send: { [unowned self] in self.agent?.send($0) },
+            send: { [unowned self] in self.send($0) },
             activeWindow: { [unowned self] in self.desktop.activeWindow() },
             modifiersHeld: { [unowned self] in self.desktop.modifiersHeld($0) },
             perform: { performer.perform(.custom($0)) },
@@ -275,7 +278,7 @@ public final class DaemonApp {
             executablePath: LinuxPaths.sibling("gesto-agent", ofExecutable: executable),
             enablesHUD: session.supportsOverlay,
             log: log,
-            onMessage: { [unowned self] in self.handleAgent($0) }
+            onMessage: { [unowned self] in self.handleReply($0) }
         )
         guard agent.start() else {
             log("the agent is not available; there is no tray, HUD or notification")
@@ -284,21 +287,44 @@ public final class DaemonApp {
         self.agent = agent
     }
 
-    private func handleAgent(_ message: AgentToDaemon) {
+    /// The one way out for the messages: the router decides whether the agent or the shell gets them.
+    private func send(_ message: DaemonToAgent) {
+        switch router.target(for: message) {
+        case .agent: agent?.send(message)
+        case .shell: desktop.sendOverlay(message)
+        }
+    }
+
+    /// Who draws: the agent under X11. Without an overlay it is the agent as well, which reports that it cannot.
+    private static func drawingTarget(for session: LinuxSession) -> OverlayRouter.Target {
+        switch session {
+        case .x11, .wayland, .unknown: .agent
+        }
+    }
+
+    /// The agent or the shell said what it can draw; only the drawing target of the session counts.
+    private func overlayReady(_ readiness: OverlayRouter.Readiness, from target: OverlayRouter.Target) {
+        let needsStyle = router.setReadiness(readiness, for: target)
+        let drawing = router.drawing
+        hud?.isEnabled = drawing.hud
+        hud?.isTrailEnabled = drawing.hud && drawing.trail
+        helpBar?.isEnabled = drawing.hud
+        searchMenu?.isEnabled = drawing.hud
+        functionMenu?.isEnabled = drawing.hud
+        overlayStyle?.isEnabled = drawing.hud
+        if needsStyle { overlayStyle?.agentReady() }
+    }
+
+    /// Answers of the agent, and of the shell where it draws.
+    private func handleReply(_ message: AgentToDaemon) {
         switch message {
         case .ready(let canDrawOverlay, let canDrawTrail):
             // Sent again by a restarted agent, so everything it needs to know is repeated.
-            hud?.isEnabled = canDrawOverlay
-            hud?.isTrailEnabled = canDrawOverlay && canDrawTrail
-            helpBar?.isEnabled = canDrawOverlay
-            searchMenu?.isEnabled = canDrawOverlay
-            functionMenu?.isEnabled = canDrawOverlay
-            overlayStyle?.isEnabled = canDrawOverlay
-            overlayStyle?.agentReady()
+            overlayReady(OverlayRouter.Readiness(hud: canDrawOverlay, trail: canDrawTrail), from: .agent)
             updateSetting?.agentReady()
             sendTrayState()
             for problem in reporter?.active ?? [] {
-                agent?.send(.problem(title: problem.title, body: problem.body(executablePath: executable)))
+                send(.problem(title: problem.title, body: problem.body(executablePath: executable)))
             }
             checkReleaseNotesOnce()
         case .openSettings:
@@ -319,13 +345,13 @@ public final class DaemonApp {
     /// Paused wins: while the user has paused gestures no problem matters (nothing runs), and the menu must
     /// offer to resume. Otherwise a problem asks for attention, else the icon shows that gestures run.
     private func sendTrayState() {
-        guard let agent else { return }
+        guard agent != nil else { return }
         if controller?.status == .paused {
-            agent.send(.tray(.paused))
+            send(.tray(.paused))
         } else if let problem = reporter?.active.first {
-            agent.send(.tray(.attention(problem.title)))
+            send(.tray(.attention(problem.title)))
         } else {
-            agent.send(.tray(.running))
+            send(.tray(.running))
         }
     }
 
@@ -385,7 +411,9 @@ public final class DaemonApp {
                 self.reporter?.report(.triggerUnavailable)
                 self.useTrigger(.secondaryButtonDrag)
             },
-            sessionEnded: { [unowned self] in self.shutdown() }
+            sessionEnded: { [unowned self] in self.shutdown() },
+            overlayReply: { [unowned self] in self.handleReply($0) },
+            overlayReadinessChanged: { [unowned self] in self.overlayReady($0, from: .shell) }
         ))
         applyTrigger(wantedTrigger)
         updateKeyboardLayout()
@@ -413,14 +441,9 @@ public final class DaemonApp {
     /// Chooses the trigger the user set, or the right-button drag when X11 cannot provide it (issue #282).
     private func applyTrigger(_ wanted: GestureTrigger) {
         wantedTrigger = wanted
-        let hasKeys = desktop.hasTriggerKeys
-        let effective = LinuxTriggerMapping.effective(wanted, hasX11: hasKeys, hasXInput: hasKeys)
-        if effective != wanted {
-            reporter?.report(.triggerUnavailable)
-        } else {
-            reporter?.resolve(.triggerUnavailable)
-        }
-        useTrigger(effective)
+        let effective = LinuxTriggerMapping.effective(wanted, availability: desktop.triggerAvailability)
+        reporter?.triggerApplied(effective, wanted: wanted)
+        useTrigger(effective.trigger)
     }
 
     /// Hands a trigger to the reader, the trigger keys and the stroke bookkeeping.

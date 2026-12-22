@@ -111,17 +111,25 @@ public enum LinuxTriggerMapping {
         }
     }
 
-    /// `true` if the trigger needs X11: a key trigger, or a button trigger with modifiers (the modifiers are read
-    /// with an X11 query).
-    public static func requiresX11(_ trigger: GestureTrigger) -> Bool {
-        trigger.isKeyTrigger || !trigger.modifiers.isEmpty
+    /// What the session must provide for a trigger: keys for a key trigger, modified buttons for a button with
+    /// modifiers (the modifiers are asked from the desktop), nothing for a plain button.
+    private static func requiredCapabilities(for trigger: GestureTrigger) -> TriggerCapabilities {
+        if trigger.isKeyTrigger { return .keys }
+        return trigger.modifiers.isEmpty ? [] : .modifiedButtons
     }
 
-    /// The trigger the daemon can run: the chosen one, or the right-button drag if the session or the input
-    /// extension cannot provide what it needs (issue #282).
-    public static func effective(_ trigger: GestureTrigger, hasX11: Bool, hasXInput: Bool) -> GestureTrigger {
-        if requiresX11(trigger), !hasX11 { return .secondaryButtonDrag }
-        if trigger.isKeyTrigger, !hasXInput { return .secondaryButtonDrag }
-        return trigger
+    /// The trigger the daemon can run: the chosen one, or the right-button drag if the session cannot provide what
+    /// it needs (issue #282).
+    public static func effective(_ trigger: GestureTrigger, availability: TriggerAvailability) -> EffectiveTrigger {
+        let needed = requiredCapabilities(for: trigger)
+        let chosen = EffectiveTrigger(trigger: trigger, reportsProblem: false)
+        if needed.isEmpty { return chosen }
+        switch availability {
+        case .pending:
+            return EffectiveTrigger(trigger: .secondaryButtonDrag, reportsProblem: false)
+        case .available(let capabilities):
+            if capabilities.isSuperset(of: needed) { return chosen }
+            return EffectiveTrigger(trigger: .secondaryButtonDrag, reportsProblem: true)
+        }
     }
 }

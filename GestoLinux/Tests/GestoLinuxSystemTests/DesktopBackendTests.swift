@@ -21,7 +21,9 @@ struct DesktopBackendTests {
                 keyInput: { _ in self.events.append("key") },
                 capabilitiesChanged: { self.events.append("capabilities") },
                 triggerUnavailable: { self.events.append("trigger unavailable") },
-                sessionEnded: { self.events.append("session ended") }
+                sessionEnded: { self.events.append("session ended") },
+                overlayReply: { _ in self.events.append("overlay reply") },
+                overlayReadinessChanged: { _ in self.events.append("overlay readiness") }
             )
         }
     }
@@ -42,7 +44,9 @@ struct DesktopBackendTests {
         #expect(answer.held == true)
         #expect(answer.released)
         #expect(!desktop.replayTriggerKey())
-        #expect(!desktop.hasTriggerKeys)
+        #expect(desktop.triggerAvailability == .available([]))
+        // Neither of these draws anything itself: the agent does.
+        desktop.sendOverlay(.hudShow)
     }
 
     @Test func aPlainDesktopKnowsNothingAndNeverWaits() {

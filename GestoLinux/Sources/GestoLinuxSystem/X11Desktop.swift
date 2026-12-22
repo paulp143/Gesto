@@ -1,4 +1,5 @@
 #if os(Linux)
+import GestoAgentProtocol
 import GestoCore
 import GestoLinuxKit
 
@@ -62,9 +63,13 @@ final class X11Desktop: DesktopBackend {
         completion(observer?.modifierKeysHeld() ?? true)
     }
 
-    var hasTriggerKeys: Bool {
-        keys?.isAvailable ?? false
+    /// Both kinds need XInput 2.2: without it the modifiers of a button trigger cannot be followed either.
+    var triggerAvailability: TriggerAvailability {
+        .available(keys?.isAvailable == true ? [.modifiedButtons, .keys] : [])
     }
+
+    /// Under X11 the agent draws.
+    func sendOverlay(_ message: DaemonToAgent) {}
 
     func useTrigger(_ trigger: GestureTrigger) {
         keys?.configure(trigger)

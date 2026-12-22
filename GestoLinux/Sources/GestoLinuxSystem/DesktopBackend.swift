@@ -1,4 +1,5 @@
 #if os(Linux)
+import GestoAgentProtocol
 import GestoCore
 import GestoLinuxKit
 
@@ -16,6 +17,10 @@ struct DesktopEvents {
     let triggerUnavailable: @MainActor () -> Void
     /// The graphical session is over; the daemon must end with it.
     let sessionEnded: @MainActor () -> Void
+    /// An answer of the shell that draws; the same handler the agent's replies use.
+    let overlayReply: @MainActor (AgentToDaemon) -> Void
+    /// What the shell can draw changed.
+    let overlayReadinessChanged: @MainActor (OverlayRouter.Readiness) -> Void
 }
 
 struct DesktopKeyboardLayout: Equatable {
@@ -36,8 +41,10 @@ protocol DesktopBackend: AnyObject {
     func keyboardLayout() -> DesktopKeyboardLayout?
     /// `true` also when the state is unknown.
     func modifiersHeld(_ completion: @escaping @MainActor (Bool) -> Void)
-    /// `true` once keys and modified buttons can be triggers.
-    var hasTriggerKeys: Bool { get }
+    /// Which triggers beyond a plain mouse button work right now.
+    var triggerAvailability: TriggerAvailability { get }
+    /// Sends a drawing or menu message to the shell. A backend without one ignores it.
+    func sendOverlay(_ message: DaemonToAgent)
     func useTrigger(_ trigger: GestureTrigger)
     func suspendTrigger()
     func resumeTrigger()
