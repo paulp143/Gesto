@@ -179,8 +179,9 @@ function nonEmptyText(field) {
 
 // Writing
 
+/** A missing value (`null`, `undefined`) is an empty field, never the word. */
 function escape(value) {
-    return String(value).replace(/\\/g, '\\\\').replace(/\t/g, '\\t').replace(/\n/g, '\\n');
+    return String(value ?? '').replace(/\\/g, '\\\\').replace(/\t/g, '\\t').replace(/\n/g, '\\n');
 }
 
 const flag = value => value ? '1' : '0';
@@ -196,7 +197,7 @@ const encoders = {
     'trigger-up': () => [],
     'trigger-unavailable': () => [],
     'selection': m => {
-        const length = encoder.encode(m.text).length;
+        const length = encoder.encode(m.text ?? '').length;
         return length > 0 && length <= MAXIMUM_SELECTION_BYTES ? [m.id, escape(m.text)] : null;
     },
     'selection-none': m => [m.id],
@@ -226,7 +227,8 @@ export class LineSplitter {
         this.hasDroppedLine = false;
         this._pending = [];
         this._isDiscarding = false;
-        this._decoder = new TextDecoder();
+        // A byte order mark stays in the line, as on the daemon's side, and makes it an unknown kind.
+        this._decoder = new TextDecoder('utf-8', {ignoreBOM: true});
     }
 
     /** The lines completed by `bytes` (a Uint8Array). */
@@ -235,7 +237,7 @@ export class LineSplitter {
         for (const byte of bytes) {
             if (byte === 0x0a) {
                 if (!this._isDiscarding)
-                    lines.push(this._decoder.decode(new Uint8Array(this._pending)));
+                    lines.push(this._decode(this._pending));
                 this._isDiscarding = false;
                 this._pending = [];
             } else if (!this._isDiscarding) {
@@ -249,5 +251,12 @@ export class LineSplitter {
             }
         }
         return lines;
+    }
+
+    _decode(bytes) {
+        // gjs 1.72 drops a leading byte order mark even with ignoreBOM, so it is put back by hand.
+        const hasMark = bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf;
+        const text = this._decoder.decode(new Uint8Array(hasMark ? bytes.slice(3) : bytes));
+        return hasMark ? `\ufeff${text}` : text;
     }
 }

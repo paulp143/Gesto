@@ -35,6 +35,28 @@ test('damaged daemon lines are dropped', () => {
         assertEqual(Wire.decodeDaemonMessage(line), null, JSON.stringify(line));
 });
 
+/** The one line `hex` holds, split from its bytes as the connection does it. */
+function rawLine(hex) {
+    const bytes = Uint8Array.from(hex.match(/../g), pair => parseInt(pair, 16));
+    const lines = new Wire.LineSplitter().push(bytes);
+    assertEqual(lines.length, 1, 'one line');
+    return lines[0];
+}
+
+test('raw daemon bytes are read like the daemon reads them', () => {
+    assert(fixture.rawDaemonLines.length > 0, 'the fixture has no raw lines');
+    for (const entry of fixture.rawDaemonLines)
+        assertEqual(Wire.decodeDaemonMessage(rawLine(entry.hex)), entry.message, entry.name);
+});
+
+test('a missing value is written as an empty field', () => {
+    assertEqual(Wire.encodeShellMessage(
+        {type: 'focus', id: 1, normal: true, wmClass: null, sandboxId: undefined, gtkAppId: ''}),
+    'focus\t1\t1\t\t\t\t\n', 'focus');
+    assertEqual(Wire.encodeShellMessage({type: 'layout', name: 'us'}), 'layout\tus\t\n', 'layout');
+    assertEqual(Wire.encodeShellMessage({type: 'selection', id: '1', text: null}), null, 'selection');
+});
+
 test('a number beyond 64 bits is dropped and an id keeps every digit', () => {
     assertEqual(Wire.decodeDaemonMessage('selection-read\t9223372036854775808'), null, 'overflow');
     assertEqual(Wire.decodeDaemonMessage('selection-read\t9007199254740993').id, '9007199254740993', 'digits');

@@ -40,7 +40,7 @@ public enum ShellWireFormat {
         case .searchMenuHide:
             return line(["search-menu-hide"])
         case .openURI(let url):
-            return line(["open-uri", AgentWireFormat.escaped(url)])
+            return line(["open-uri", AgentWireFormat.escaped(url.text)])
         case .overlay(let drawing):
             return goesToShell(drawing) ? AgentWireFormat.encode(drawing) : nil
         }
@@ -127,7 +127,7 @@ public enum ShellWireFormat {
         case ("selection", 2):
             guard let id = number(arguments[0]), let selected = text(arguments[1]),
                   !selected.isEmpty, selected.utf8.count <= maximumSelectionBytes else { return nil }
-            return .selection(id: id, text: SelectedText(selected))
+            return .selection(id: id, text: PrivateText(selected))
         case ("selection-none", 1):
             return number(arguments[0]).map { .selectionNone(id: $0) }
         case ("search-menu-choose", 2):
@@ -182,7 +182,7 @@ public enum ShellWireFormat {
             return .searchMenuHide
         case ("open-uri", 1):
             guard let url = text(arguments[0]), !url.isEmpty else { return nil }
-            return .openURI(url)
+            return .openURI(PrivateText(url))
         default:
             guard let drawing = AgentWireFormat.decodeDaemonMessage(line), goesToShell(drawing) else { return nil }
             return .overlay(drawing)

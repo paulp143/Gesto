@@ -26,16 +26,16 @@ public struct ShellWindow: Equatable, Sendable {
     }
 }
 
-/// The text the user had selected. It has no textual form, so a message that is logged by accident does not carry
-/// it along; only `text` reads it.
-public struct SelectedText: Equatable, Sendable, CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
+/// The text the user had selected, or something that contains it such as a search address. It has no textual form,
+/// so a message that is logged by accident does not carry it along; only `text` reads it.
+public struct PrivateText:Equatable, Sendable, CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
     public let text: String
 
     public init(_ text: String) {
         self.text = text
     }
 
-    public var description: String { "<selection>" }
+    public var description: String { "<private>" }
     public var debugDescription: String { description }
     public var customMirror: Mirror { Mirror(self, children: []) }
 }
@@ -65,7 +65,7 @@ public enum ShellToDaemon: Sendable, Equatable {
     case triggerUp
     /// The watched key could not be bound.
     case triggerUnavailable
-    case selection(id: Int, text: SelectedText)
+    case selection(id: Int, text: PrivateText)
     case selectionNone(id: Int)
     case searchMenuChoose(id: Int, row: Int)
     case searchMenuClosed(id: Int)
@@ -89,7 +89,7 @@ public enum DaemonToShell: Sendable, Equatable {
     case selectionRead(id: Int)
     case searchMenuShow(id: Int, titles: [String])
     case searchMenuHide
-    case openURI(String)
+    case openURI(PrivateText)
     /// A drawing or menu message, written exactly like for the agent. Messages that belong to the agent alone
     /// cannot be sent (`ShellWireFormat.encode` returns `nil`).
     case overlay(DaemonToAgent)

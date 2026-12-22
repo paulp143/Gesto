@@ -11,7 +11,15 @@ struct ShellWireContractTests {
         let line: String
     }
 
+    /// Bytes as they arrive, for what a JSON string cannot hold.
+    private struct RawEntry: Decodable {
+        let name: String
+        let hex: String
+    }
+
     private struct Fixture: Decodable {
+        let rawShellLines: [RawEntry]
+        let rawDaemonLines: [RawEntry]
         let protocolVersion: Int
         let maximumLineBytes: Int
         let maximumSelectionBytes: Int
@@ -27,6 +35,18 @@ struct ShellWireContractTests {
             .deletingLastPathComponent()
             .appendingPathComponent("Fixtures/shell-wire.json")
         return try JSONDecoder().decode(Fixture.self, from: Data(contentsOf: url))
+    }
+
+    /// The one line `hex` holds, split from its bytes as a connection does it.
+    private static func rawLine(_ hex: String) throws -> Substring {
+        let digits = Array(hex)
+        let bytes = try stride(from: 0, to: digits.count, by: 2).map {
+            try #require(UInt8(String(digits[$0...($0 + 1)]), radix: 16))
+        }
+        var splitter = LineSplitter()
+        let lines = bytes.withUnsafeBytes { splitter.append($0) }
+        #expect(lines.count == 1)
+        return try #require(lines.first)
     }
 
     private static func window(
@@ -49,7 +69,9 @@ struct ShellWireContractTests {
         "trigger-down": .triggerDown,
         "trigger-up": .triggerUp,
         "trigger-unavailable": .triggerUnavailable,
-        "selection": .selection(id: 3, text: SelectedText("Grüße\n\tund \\n")),
+        "selection": .selection(id: 3, text: PrivateText("Grüße\n\tund \\n")),
+        "selection-emoji": .selection(id: 5, text: PrivateText("a😀👨‍👩‍👧b")),
+        "selection-crlf": .selection(id: 6, text: PrivateText("one\r\ntwo")),
         "selection-none": .selectionNone(id: 4),
         "search-menu-choose": .searchMenuChoose(id: 3, row: 1),
         "search-menu-closed": .searchMenuClosed(id: 3),
@@ -72,7 +94,10 @@ struct ShellWireContractTests {
         "selection-read": .selectionRead(id: 3),
         "search-menu-show": .searchMenuShow(id: 3, titles: ["Google", "Dateien\tx"]),
         "search-menu-hide": .searchMenuHide,
-        "open-uri": .openURI("https://example.org/?q=a%20b"),
+        "open-uri": .openURI(PrivateText("https://example.org/?q=a%20b")),
+        "hud-update-empty": .overlay(.hudUpdate(arrows: "", label: "")),
+        "hud-update-emoji": .overlay(.hudUpdate(arrows: "↑", label: "📋 Copy")),
+        "hud-text-crlf": .overlay(.hudText("a\r\nb", milliseconds: 10)),
         "hud-show": .overlay(.hudShow),
         "hud-update": .overlay(.hudUpdate(arrows: "↑→", label: "Copy")),
         "hud-hide": .overlay(.hudHide),
@@ -153,10 +178,10 @@ struct ShellWireContractTests {
 
     @Test func aFullSelectionOfTabsFitsIntoOneLine() throws {
         let text = String(repeating: "\t", count: ShellWireFormat.maximumSelectionBytes)
-        let line = ShellWireFormat.encode(ShellToDaemon.selection(id: .max, text: SelectedText(text)))
+        let line = ShellWireFormat.encode(ShellToDaemon.selection(id: .max, text: PrivateText(text)))
         #expect(line.utf8.count - 1 <= AgentWireFormat.maximumLineBytes)
         let decoded = ShellWireFormat.decodeShellMessage(line.dropLast())
-        #expect(decoded == .selection(id: .max, text: SelectedText(text)))
+        #expect(decoded == .selection(id: .max, text: PrivateText(text)))
     }
 
     @Test func aSelectionAboveTheLimitIsDropped() {
@@ -172,12 +197,39 @@ struct ShellWireContractTests {
 
     /// A message ends up in a log line by accident easily; the selected text must not come with it.
     @Test func theSelectedTextHasNoTextualForm() {
-        let message = ShellToDaemon.selection(id: 1, text: SelectedText("secret"))
+        expectNoTextualForm(of: "secret", in: ShellToDaemon.selection(id: 1, text: PrivateText("secret")))
+    }
+
+    /// The search address carries the selected text.
+    @Test func theAddressToOpenHasNoTextualForm() {
+        expectNoTextualForm(of: "secret", in: DaemonToShell.openURI(PrivateText("https://example.org/?q=secret")))
+    }
+
+    private func expectNoTextualForm(of secret: String, in message: some Any) {
         for text in ["\(message)", String(describing: message), String(reflecting: message)] {
-            #expect(!text.contains("secret"), "\(text)")
+            #expect(!text.contains(secret), "\(text)")
         }
         var dumped = ""
         dump(message, to: &dumped)
-        #expect(!dumped.contains("secret"), "\(dumped)")
+        #expect(!dumped.contains(secret), "\(dumped)")
+    }
+
+    @Test func rawShellBytesAreReadTheSameWay() throws {
+        let expected: [String: ShellToDaemon] = ["broken-utf8": .layout(name: "a\u{FFFD}", variant: "b")]
+        let entries = try Self.fixture().rawShellLines
+        #expect(Set(entries.map(\.name)) == Set(expected.keys))
+        for entry in entries {
+            #expect(ShellWireFormat.decodeShellMessage(try Self.rawLine(entry.hex)) == expected[entry.name], "\(entry.name)")
+        }
+    }
+
+    @Test func rawDaemonBytesAreReadTheSameWay() throws {
+        // "byte-order-mark" is not in the list: a line that starts with one is an unknown kind.
+        let expected: [String: DaemonToShell] = ["broken-utf8": .overlay(.hudText("a\u{FFFD}b", milliseconds: 5))]
+        let entries = try Self.fixture().rawDaemonLines
+        #expect(Set(entries.map(\.name)) == ["broken-utf8", "byte-order-mark"])
+        for entry in entries {
+            #expect(ShellWireFormat.decodeDaemonMessage(try Self.rawLine(entry.hex)) == expected[entry.name], "\(entry.name)")
+        }
     }
 }

@@ -41,6 +41,16 @@
       "line": "selection\t3\tGrüße\\n\\tund \\\\n",
       "message": { "type": "selection", "id": "3", "text": "Grüße\n\tund \\n" }
     },
+    {
+      "name": "selection-emoji",
+      "line": "selection\t5\ta😀👨‍👩‍👧b",
+      "message": { "type": "selection", "id": "5", "text": "a😀👨‍👩‍👧b" }
+    },
+    {
+      "name": "selection-crlf",
+      "line": "selection\t6\tone\r\\ntwo",
+      "message": { "type": "selection", "id": "6", "text": "one\r\ntwo" }
+    },
     { "name": "selection-none", "line": "selection-none\t4", "message": { "type": "selection-none", "id": "4" } },
     { "name": "search-menu-choose", "line": "search-menu-choose\t3\t1", "message": { "type": "search-menu-choose", "id": "3", "row": 1 } },
     { "name": "search-menu-closed", "line": "search-menu-closed\t3", "message": { "type": "search-menu-closed", "id": "3" } },
@@ -81,6 +91,9 @@
     },
     { "name": "hud-show", "line": "hud-show", "message": { "type": "hud-show" } },
     { "name": "hud-update", "line": "hud-update\t↑→\tCopy", "message": { "type": "hud-update", "arrows": "↑→", "label": "Copy" } },
+    { "name": "hud-update-empty", "line": "hud-update\t\t", "message": { "type": "hud-update", "arrows": "", "label": "" } },
+    { "name": "hud-update-emoji", "line": "hud-update\t↑\t📋 Copy", "message": { "type": "hud-update", "arrows": "↑", "label": "📋 Copy" } },
+    { "name": "hud-text-crlf", "line": "hud-text\ta\r\\nb\t10", "message": { "type": "hud-text", "text": "a\r\nb", "milliseconds": 10 } },
     { "name": "hud-hide", "line": "hud-hide", "message": { "type": "hud-hide" } },
     { "name": "hud-text", "line": "hud-text\tPaused\t1500", "message": { "type": "hud-text", "text": "Paused", "milliseconds": 1500 } },
     {
@@ -110,7 +123,24 @@
     { "name": "function-menu-close", "line": "function-menu-close", "message": { "type": "function-menu-close" } },
     { "name": "launch-files", "line": "launch-files", "message": { "type": "launch-files" } }
   ],
+  "rawShellLines": [
+    {
+      "name": "broken-utf8",
+      "hex": "6c61796f75740961ff09620a",
+      "message": { "type": "layout", "name": "a\uFFFD", "variant": "b" }
+    }
+  ],
+  "rawDaemonLines": [
+    {
+      "name": "broken-utf8",
+      "hex": "6875642d746578740961ff6209350a",
+      "message": { "type": "hud-text", "text": "a\uFFFDb", "milliseconds": 5 }
+    },
+    { "name": "byte-order-mark", "hex": "efbbbf6875642d73686f770a", "message": null }
+  ],
   "invalidShellLines": [
+    "layout\ta\\\tb",
+    "selection\t1\ttrailing\\",
     "",
     "nonsense",
     "shell-hello\t1\tother\t1.4.0\t46.0",
