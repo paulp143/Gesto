@@ -118,7 +118,7 @@ public enum LinuxTriggerMapping {
         return trigger.modifiers.isEmpty ? [] : .modifiedButtons
     }
 
-    /// Whether the session offers the trigger at all. Provisional and the only place of the rule: under GNOME
+    /// Whether the session offers the trigger at all. The only place of the rule, and a final one: under GNOME
     /// Wayland Mutter takes the release of Super pressed alone and opens the overview, so a grab of the extension
     /// would wait for the next motion. No trigger with Super is offered there; X11 is not concerned.
     public static func isOffered(_ trigger: GestureTrigger, session: LinuxSession) -> Bool {

@@ -61,7 +61,8 @@ export class Menus {
                 item.connect('activate', () => this._guard(() => choose(index)));
                 menu.addMenuItem(item);
             });
-            // Emitted once it is gone from the screen and its grab is given back.
+            // Emitted when the menu has closed. Without animations that is a moment before the shell gives its grab
+            // back, so the daemon does not type at once but asks the modifiers first, over the main connection.
             menu.connect('menu-closed', () => this._guard(closed));
             menu.open(BoxPointer.PopupAnimation.FULL);
         } catch (error) {

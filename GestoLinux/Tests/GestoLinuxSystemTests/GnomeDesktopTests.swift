@@ -247,8 +247,8 @@ struct GnomeDesktopTests {
         #expect(setup.events.replies == [.functionMenuChoose(id: 4, index: 2)])
     }
 
-    /// The search menu messages of the agent are turned into the ones of the extension, which has no menu of its own
-    /// logic.
+    /// The search menu messages of the agent are turned into the ones of the extension, which only shows the menu and
+    /// has none of the search logic of its own.
     @Test func theSearchMenuRunsThroughTheExtension() async throws {
         let setup = try Setup()
         defer { setup.tearDown() }
