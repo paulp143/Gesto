@@ -326,8 +326,10 @@ struct EvdevReaderLoop {
         let pressed = keyStroke.takePressed()
         let progress = keyStroke.takeProgress()
         let tick = keyStroke.takeTrailTick()
+        if pressed, configuration.reportsPresses || configuration.reportsProgress {
+            configuration.onStrokeProgress(.pressed)
+        }
         guard configuration.reportsProgress else { return }
-        if pressed { configuration.onStrokeProgress(.pressed) }
         if let progress, progress != .pressed { configuration.onStrokeProgress(progress) }
         if tick { configuration.onTrailTick() }
     }
