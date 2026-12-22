@@ -56,6 +56,9 @@ public final class ShellHub {
     private var didLogRejection = false
     private var readBuffer = [UInt8](repeating: 0, count: 4096)
 
+    /// `true` while the read buffer holds nothing of what was read (for the tests).
+    var readBufferIsClear: Bool { !readBuffer.contains { $0 != 0 } }
+
     /// Listens at `path`; `nil` if that fails, with a line in the log.
     ///
     /// - Parameters:
@@ -182,6 +185,8 @@ public final class ShellHub {
                 let lines = readBuffer.withUnsafeBytes {
                     connection.splitter.append(UnsafeRawBufferPointer(rebasing: $0.prefix(count)))
                 }
+                // The selected text passes through here; the fixed buffer must not keep it until the next read.
+                for index in 0..<count { readBuffer[index] = 0 }
                 for line in lines where connection.isOpen {
                     handle(line, from: connection)
                 }

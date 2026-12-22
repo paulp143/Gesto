@@ -366,17 +366,24 @@ public struct LineSplitter {
                 } else {
                     lines.append(Substring(String(decoding: pending, as: UTF8.self)))
                 }
-                pending.removeAll(keepingCapacity: true)
+                forgetPending()
             } else if !isDiscarding {
                 if pending.count >= AgentWireFormat.maximumLineBytes {
                     isDiscarding = true
                     hasDroppedLine = true
-                    pending.removeAll(keepingCapacity: true)
+                    forgetPending()
                 } else {
                     pending.append(byte)
                 }
             }
         }
         return lines
+    }
+
+    /// Empties the line buffer and keeps its capacity. The bytes are overwritten first: a line can carry the
+    /// selected text, which must not stay in the buffer until a later line happens to cover it.
+    private mutating func forgetPending() {
+        for index in pending.indices { pending[index] = 0 }
+        pending.removeAll(keepingCapacity: true)
     }
 }

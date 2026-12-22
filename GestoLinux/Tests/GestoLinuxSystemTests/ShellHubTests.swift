@@ -160,6 +160,23 @@ struct ShellHubTests {
         #expect(setup.recorder.events == [.connected(true), .message(.focusNone), .message(.triggerDown)])
     }
 
+    /// The selected text arrives through the read buffer; it must not stay there until the next read overwrites it.
+    @Test func theReadBufferKeepsNothingOfWhatWasRead() async throws {
+        let setup = try Setup()
+        defer { setup.tearDown() }
+        let client = try await setup.connectMain()
+        defer { client.disconnect() }
+        let text = PrivateText("selected text that must not stay")
+        client.send(ShellWireFormat.encode(ShellToDaemon.selection(id: 1, text: text)))
+        #expect(await eventually { setup.recorder.events.count == 2 })
+        #expect(setup.recorder.events.last == .message(.selection(id: 1, text: text)))
+        #expect(setup.hub.readBufferIsClear)
+        // Also after a read that held no complete line.
+        client.send("selection\t2\tpart of a line")
+        try await Task.sleep(nanoseconds: 100_000_000)
+        #expect(setup.hub.readBufferIsClear)
+    }
+
     @Test func messagesBehindTheHelloAreNotLost() async throws {
         let setup = try Setup()
         defer { setup.tearDown() }
