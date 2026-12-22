@@ -82,6 +82,11 @@ struct ReaderControlDecoderTests {
         #expect(spec.trigger() == trigger)
     }
 
+    @Test func theProbeConnectionAndTheCancelRoundTrip() {
+        let messages: [ReaderControlMessage] = [.shellProbe(7), .shellProbe(-1), .cancelKeyStroke, .shellProbe(1_000_000)]
+        #expect(Self.decode(messages.flatMap { ReaderControlDecoder.encode($0) }) == messages)
+    }
+
     @Test func keyInputsRoundTrip() {
         let inputs: [TriggerKeyInput] = [
             .keyDown(code: 67, modifiers: [.shift], isRepeat: true),
