@@ -178,7 +178,7 @@ Since 1.4.0 gestures can be turned off on single websites on Linux, too, under X
 1. Open **Gesto Einstellungen › Websites**.
 2. Add a domain (`example.com`, which blocks the site with all its subdomains) or a link (blocks only that page and the pages below it).
 3. Turn on **Gesten auf diesen Websites abschalten**. Gesto reads the address of the page in front for this, and only while a Chromium browser is in front. Of that address only host and path are read, and none of it is stored or logged.
-4. The detection needs the **accessibility services of the desktop** (AT-SPI). If they are off, Gesto asks first and turns them on for all apps of your account, which can cost memory and processing time. When you turn the blocking off again, Gesto turns them off again, but only if it turned them on itself. If they were already on, Gesto never changes them.
+4. The detection needs the **accessibility services of the desktop** (AT-SPI). If they are off, Gesto asks first and turns them on for all apps of your account, which can cost memory and processing time. When you turn the blocking off again, Gesto turns them off again, but only if it turned them on itself and no screen reader runs. If they were already on, Gesto never changes them.
 5. **Restart your browser** afterwards. Chromium builds the information that Gesto reads only when it starts with the accessibility services on, so the blocking works only after the restart.
 
 Detected are Chromium browsers (Brave, Chrome, Chromium, Edge, Vivaldi and Opera). **Only Brave is tested**; the other browsers are not tested. Firefox is not detected.
@@ -217,7 +217,7 @@ gnome-extensions disable gesto@paulp143.github.io
 rm -rf ~/.local/share/gnome-shell/extensions/gesto@paulp143.github.io
 ```
 
-If the file `~/.config/gesto/accessibility-enabled-by-gesto` exists, Gesto turned the accessibility services on and they are still on. Turn them off with `gsettings set org.gnome.desktop.interface toolkit-accessibility false` and delete that file. If the file does not exist, the services were on before Gesto and are not Gesto's to change.
+If the file `~/.config/gesto/accessibility-enabled-by-gesto` exists, Gesto turned the accessibility services on, and they may still be on. If you use a screen reader, leave them on. Otherwise turn them off with `gsettings set org.gnome.desktop.interface toolkit-accessibility false` and delete that file. If the file does not exist, the services were on before Gesto and are not Gesto's to change.
 
 ### Debian package
 
