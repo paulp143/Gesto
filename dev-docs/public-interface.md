@@ -191,6 +191,7 @@ Gelockt durch `GestoLinux/Tests/GestoAgentProtocolTests/WireContractTests.swift`
 | | `function-menu-open` (ab 1.3.0) | Menü-Nummer, dann Dreiergruppen: GTK-Symbolname (leer für keins), Titel, Kürzel-Text |
 | | `function-menu-close` (ab 1.3.0) | keine |
 | | `page-watch` (ab 1.4.0) | `1` oder `0`, laufende Nummer: Seitenadresse im vordersten Fenster mitlesen (`1`) oder nicht mehr (`0`) |
+| | `page-recheck` (ab 1.4.0) | laufende Nummer: erneut nach der Seite fragen, ohne dass das Fenster vorn gewechselt hat (Druck auf gesperrter Seite durchgelassen) |
 | Agent → Daemon | `open-settings`, `toggle-pause`, `quit`, `files-launch-failed` | keine |
 | | `ready` | `hud`, `trail` (je `1`/`0`) |
 | | `search-files` | Suchtext |
@@ -198,7 +199,7 @@ Gelockt durch `GestoLinux/Tests/GestoAgentProtocolTests/WireContractTests.swift`
 | | `page` (ab 1.4.0) | laufende Nummer, Host (höchstens 255 Byte), Pfad (höchstens 8192 Byte, ohne Abfrage und Anker; kann leer sein) |
 | | `page-none` (ab 1.4.0) | laufende Nummer: Seite unbekannt (kein Dokument gefunden, mehr als eine Webseite, Lesefehler) |
 
-**Seitenadresse (ab 1.4.0).** Der Daemon zählt bei jedem `page-watch` (auch beim Beenden) die Nummer hoch und nimmt nur Antworten mit der aktuellen Nummer an; ältere Antworten werden verworfen. Ob das Fenster ein Chromium-Browser ist, entscheidet der Daemon, nicht der Agent. `page-none` heißt immer „erlaubt“. Der Agent liest die Adresse nur nach `page-watch 1` und meldet bei jeder Änderung `page` oder `page-none`; Nachrichten des Agenten tragen nie Abfrage, Anker, Titel oder Text von Eingabefeldern.
+**Seitenadresse (ab 1.4.0).** Der Daemon zählt bei jedem `page-watch` (auch beim Beenden) und jedem `page-recheck` die Nummer hoch und nimmt nur Antworten mit der aktuellen Nummer an; ältere Antworten werden verworfen. `page-watch 1` ist eine neue Frage (anderes Fenster vorn, Agent-Neustart, Einstellungen, Fortsetzen): Der Agent vergisst dabei die zuvor gelesene Seite. `page-recheck` wird wie `page-watch 1` beantwortet, behält sie aber. Ob das Fenster ein Chromium-Browser ist, entscheidet der Daemon, nicht der Agent. `page-none` heißt immer „erlaubt“. Der Agent liest die Adresse nur nach `page-watch 1` und meldet bei jeder Änderung `page` oder `page-none`; Nachrichten des Agenten tragen nie Abfrage, Anker, Titel oder Text von Eingabefeldern.
 
 **Shell-Socket (ab 1.4.0).** Nur für die GNOME-Erweiterung unter Wayland. Der Daemon lauscht auf `$XDG_RUNTIME_DIR/gesto-shell.sock` (kein Rückfall auf einen anderen Ordner), nur in GNOME-Wayland-Sitzungen, Rechte 0600, und prüft per `SO_PEERCRED`, dass die Gegenseite derselbe Nutzer ist. Das ist die Grenze: Der Socket trennt Nutzer, nicht Programme desselben Nutzers. Die erste Zeile muss `shell-hello` mit Protokollversion (`1`), Rolle (`main` oder `probe`), Version der Erweiterung und Version der Shell sein; der Daemon antwortet `shell-welcome` oder `shell-reject` und lehnt Shell-Versionen außer 46 ab. Zeilenformat wie beim Agent-Socket, längste Zeile 16 384 Byte, Auswahltext höchstens 4096 Byte. Die Zeichen-Nachrichten (`hud-*`, `help-bar*`, `stroke-begin`, `trail-point`, `overlay-style`, `function-menu-*`, `launch-files`) sind Byte für Byte die des Agent-Sockets.
 

@@ -81,7 +81,7 @@ final class AgentOverlay {
         case .trailPoint:
             if trailIsArmed { gesto_trail_point() }
         case .tray, .problem, .updateSetting, .searchMenuOpen, .searchMenuClose, .launchFiles, .functionMenuOpen, .functionMenuClose,
-             .pageWatch:
+             .pageWatch, .pageRecheck:
             break
         }
     }

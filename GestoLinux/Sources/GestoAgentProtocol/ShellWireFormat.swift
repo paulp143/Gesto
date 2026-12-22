@@ -198,7 +198,7 @@ public enum ShellWireFormat {
         case .hudShow, .hudUpdate, .hudHide, .hudText, .helpBar, .helpBarHide, .strokeBegin, .trailPoint,
              .overlayStyle, .launchFiles, .functionMenuOpen, .functionMenuClose:
             true
-        case .tray, .problem, .updateSetting, .searchMenuOpen, .searchMenuClose, .pageWatch:
+        case .tray, .problem, .updateSetting, .searchMenuOpen, .searchMenuClose, .pageWatch, .pageRecheck:
             false
         }
     }

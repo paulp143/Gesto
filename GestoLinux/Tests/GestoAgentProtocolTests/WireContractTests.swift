@@ -41,6 +41,7 @@ struct WireContractTests {
         // The number counts the questions of the daemon; the answers carry the number of the last one.
         (.pageWatch(enabled: true, number: 3), "page-watch\t1\t3"),
         (.pageWatch(enabled: false, number: 4), "page-watch\t0\t4"),
+        (.pageRecheck(number: 5), "page-recheck\t5"),
     ]
 
     static let agentToDaemon: [(AgentToDaemon, String)] = [
@@ -132,6 +133,7 @@ struct WireContractTests {
         case .functionMenuOpen: "functionMenuOpen"
         case .functionMenuClose: "functionMenuClose"
         case .pageWatch: "pageWatch"
+        case .pageRecheck: "pageRecheck"
         }
     }
 
@@ -206,7 +208,7 @@ struct WireContractTests {
         #expect(Set(Self.daemonToAgent.map { Self.kind($0.0) }) == [
             "hudShow", "hudUpdate", "hudHide", "hudText", "helpBar", "helpBarHide", "tray", "problem", "strokeBegin",
             "trailPoint", "overlayStyle", "updateSetting", "searchMenuOpen", "searchMenuClose", "launchFiles",
-            "functionMenuOpen", "functionMenuClose", "pageWatch",
+            "functionMenuOpen", "functionMenuClose", "pageWatch", "pageRecheck",
         ])
         #expect(Set(Self.agentToDaemon.map { Self.kind($0.0) }) == [
             "ready", "openSettings", "togglePause", "quit", "searchFiles", "filesLaunchFailed", "functionMenuChoose",

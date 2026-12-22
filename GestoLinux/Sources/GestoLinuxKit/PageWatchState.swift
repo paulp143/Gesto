@@ -77,10 +77,25 @@ public struct PageWatchState: Sendable {
     /// allowed, the safe side. The registrations are asked for again once after a second and with every question.
     private var isMissingEvents = false
 
+    /// The page of the last read that found one since the daemon last asked anew.
+    private var rememberedPage: AtspiPageSnapshot?
+    /// A read that started after the pause found a page since then. The first answer to a new question does not
+    /// count: the tree can still call the window active that was in front before.
+    private var isRememberedPageConfirmed = false
+    /// The running read was started by the pause timer.
+    private var isSettledRead = false
+
+    /// The page the next read may keep for a window without a document (`AtspiPageQuery`): the context menu of the
+    /// browser is such a window. A new question of the daemon (another window in front) forgets it; a recheck and
+    /// events do not.
+    public var previousPage: AtspiPageSnapshot? {
+        isRememberedPageConfirmed ? rememberedPage : nil
+    }
+
     public init() {}
 
     /// The daemon's `page-watch`.
-    public mutating func watch(_ enabled: Bool) -> [Action] {
+    public mutating func watch(_ enabled: Bool, isRecheck: Bool = false) -> [Action] {
         guard enabled else {
             guard isWatching || phase != .idle else { return [] }
             self = PageWatchState()
@@ -90,6 +105,12 @@ public struct PageWatchState: Sendable {
         mustReport = true
         emptyRetries = 0
         pauseMilliseconds = Self.settleMilliseconds
+        if !isRecheck {
+            // Another window may be in front: nothing read before may stand in for it.
+            rememberedPage = nil
+            isRememberedPageConfirmed = false
+            isSettledRead = false
+        }
         switch phase {
         case .idle:
             phase = .connecting
@@ -98,6 +119,7 @@ public struct PageWatchState: Sendable {
             return []
         case .ready:
             phase = .querying
+            isSettledRead = false
             return (isMissingEvents ? [.registerMissingEvents] : []) + [.query]
         case .querying:
             askedDuringQuery = true
@@ -191,6 +213,7 @@ public struct PageWatchState: Sendable {
             isQuickDue = false
             changedDuringQuery = false
             phase = .querying
+            isSettledRead = false
             return [.query]
         }
         phase = .ready
@@ -218,12 +241,16 @@ public struct PageWatchState: Sendable {
         isQuickDue = false
         isFullDue = false
         phase = .querying
+        isSettledRead = true
         return [.query]
     }
 
     /// The read ended, with the page or with `nil` (not found, failed or cancelled at the time limit). `canConfirm`:
-    /// the agent kept what a quick check needs for this page.
-    public mutating func finished(_ page: PageAddress?, canConfirm: Bool = false) -> [Action] {
+    /// the agent kept what a quick check needs for this page. `snapshot`: the window, document and address of the
+    /// page, which a later window without a document may keep (`previousPage`).
+    public mutating func finished(
+        _ page: PageAddress?, canConfirm: Bool = false, snapshot: AtspiPageSnapshot? = nil
+    ) -> [Action] {
         guard isWatching, phase == .querying else { return [] }
         phase = .ready
         self.canConfirm = canConfirm && page != nil
@@ -232,8 +259,17 @@ public struct PageWatchState: Sendable {
             askedDuringQuery = false
             changedDuringQuery = false
             phase = .querying
+            isSettledRead = false
             return [.query]
         }
+        if page != nil, let snapshot {
+            rememberedPage = snapshot
+            if isSettledRead { isRememberedPageConfirmed = true }
+        } else if isSettledRead, !isRememberedPageConfirmed {
+            // The read once more found no page: what the first answer saw is not trusted.
+            rememberedPage = nil
+        }
+        isSettledRead = false
         var actions: [Action] = []
         if mustReport || lastSent != .some(page) {
             // A question or a change: events are worth a quick read again.

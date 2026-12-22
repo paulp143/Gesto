@@ -195,6 +195,8 @@ final class AgentApp {
             functionMenu.close()
         case .pageWatch(let enabled, let number):
             pageWatch.watch(enabled, number: number)
+        case .pageRecheck(let number):
+            pageWatch.watch(true, number: number, isRecheck: true)
         }
     }
 

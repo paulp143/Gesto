@@ -572,6 +572,9 @@ public final class DaemonApp {
                 // A new number for every question, also for "stop": a late answer is then no answer.
                 pageWatchNumber += 1
                 send(.pageWatch(enabled: isOn, number: pageWatchNumber))
+            case .recheck:
+                pageWatchNumber += 1
+                send(.pageRecheck(number: pageWatchNumber))
             case .blocked(let isBlocked):
                 // Only with the test switch of the page watch: the verdict alone, never an address.
                 if environment["GESTO_PAGE_DIAGNOSTICS"] != nil {

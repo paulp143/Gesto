@@ -99,7 +99,16 @@ private final class FakeAgent: AgentLink {
 
     /// The number of the last question; the agent answers with it.
     var lastNumber: Int {
-        sent.reversed().lazy.compactMap { if case .pageWatch(_, let number) = $0 { number } else { nil } }.first ?? 0
+        sent.reversed().lazy.compactMap {
+            switch $0 {
+            case .pageWatch(_, let number), .pageRecheck(let number): number
+            default: nil
+            }
+        }.first ?? 0
+    }
+
+    var rechecks: Int {
+        sent.filter { if case .pageRecheck = $0 { true } else { false } }.count
     }
 
     /// The agent reports the page for its last question, as it does.
@@ -376,6 +385,25 @@ struct DaemonIOTests {
         #expect(agent.pageWatches.last == false)
     }
 
+    /// A press that was let through asks without saying that the window changed; a change of focus asks anew.
+    @Test func aPressLetThroughOnABlockedPageAsksWithARecheck() throws {
+        let daemon = try Daemon(blocking: Self.blockingSettings())
+        defer { daemon.tearDown() }
+        let agent = try #require(daemon.agent)
+        daemon.focus(Self.brave)
+        agent.reportPage("blocked.example", "/")
+        let asked = agent.pageWatches.count
+        try #require(daemon.source.arguments).onBlockedPress()
+        #expect(agent.rechecks == 1)
+        #expect(agent.pageWatches.count == asked)
+        // Its answer counts: it carries the number of the recheck.
+        agent.reportPage("fine.example", "/")
+        #expect(!daemon.source.gesturesBlocked)
+        daemon.focus(Self.brave, window: 2)
+        #expect(agent.pageWatches.count > asked)
+        #expect(agent.rechecks == 1)
+    }
+
     @Test func theBlockSurvivesAPauseAndItsResume() throws {
         let key = try #require(TriggerKey(code: 67, label: "F9"))
         let daemon = try Daemon(blocking: Self.blockingSettings(trigger: GestureTrigger(key: key)))
@@ -481,7 +509,9 @@ struct DaemonIOTests {
         #expect(daemon.source.gesturesBlocked)
         let asked = agent.pageWatches.count
         arguments.onBlockedPress()
-        #expect(agent.pageWatches.count == asked + 1)
+        // Asked as a recheck, not as a new question: the window in front did not change.
+        #expect(agent.pageWatches.count == asked)
+        #expect(agent.rechecks == 1)
         agent.reportPage("fine.example", "/")
         #expect(!daemon.source.gesturesBlocked)
     }

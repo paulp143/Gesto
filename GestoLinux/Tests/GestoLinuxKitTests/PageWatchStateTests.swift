@@ -365,6 +365,87 @@ struct PageWatchStateTests {
         #expect(state.finished(nil) == [.send(nil)])
     }
 
+    // MARK: The page a window without a document may keep
+
+    private var snapshot: AtspiPageSnapshot {
+        AtspiPageSnapshot(
+            window: AtspiNodeRef(bus: ":1.1", path: "/window"), document: AtspiNodeRef(bus: ":1.1", path: "/document"),
+            address: first
+        )
+    }
+
+    /// Asked, answered with a page and read once more with the same page.
+    private func keeping() -> PageWatchState {
+        var state = PageWatchState()
+        _ = state.watch(true)
+        _ = state.connected(true)
+        _ = state.finished(first, snapshot: snapshot)
+        _ = state.rereadOnce()
+        _ = state.timerFired()
+        _ = state.finished(first, snapshot: snapshot)
+        return state
+    }
+
+    @Test func aPageIsKeptOnlyAfterTheReadOnceMoreFoundIt() {
+        var state = PageWatchState()
+        _ = state.watch(true)
+        _ = state.connected(true)
+        _ = state.finished(first, snapshot: snapshot)
+        #expect(state.previousPage == nil, "the first answer may show the old window")
+        _ = state.rereadOnce()
+        _ = state.timerFired()
+        _ = state.finished(first, snapshot: snapshot)
+        #expect(state.previousPage == snapshot)
+    }
+
+    @Test func aReadOnceMoreWithoutAPageForgetsTheFirstAnswer() {
+        var state = PageWatchState()
+        _ = state.watch(true)
+        _ = state.connected(true)
+        _ = state.finished(first, snapshot: snapshot)
+        _ = state.rereadOnce()
+        _ = state.timerFired()
+        _ = state.finished(nil)
+        #expect(state.previousPage == nil)
+        // The one further read finds a page: that one was read after a pause and counts.
+        _ = state.timerFired()
+        _ = state.finished(first, snapshot: snapshot)
+        #expect(state.previousPage == snapshot)
+    }
+
+    @Test func rechecksAndReadsWithoutAPageKeepIt() {
+        var state = keeping()
+        _ = state.event()
+        _ = state.timerFired()
+        _ = state.finished(nil)
+        #expect(state.previousPage == snapshot)
+        _ = state.watch(true, isRecheck: true)
+        #expect(state.previousPage == snapshot)
+    }
+
+    @Test func aNewQuestionAndTheEndOfTheWatchForgetThePage() {
+        var state = keeping()
+        _ = state.watch(true)
+        #expect(state.previousPage == nil)
+        var other = keeping()
+        _ = other.watch(false)
+        #expect(other.previousPage == nil)
+        var lost = keeping()
+        _ = lost.connectionLost()
+        #expect(lost.previousPage == nil)
+    }
+
+    /// A read that is repeated at once, because the daemon asked while it ran, did not wait and does not count.
+    @Test func theReadStartedAtOnceForAQuestionDuringAReadDoesNotCount() {
+        var state = PageWatchState()
+        _ = state.watch(true)
+        _ = state.connected(true)
+        _ = state.watch(true)
+        #expect(state.finished(first, snapshot: snapshot) == [.query])
+        _ = state.finished(first, snapshot: snapshot)
+        #expect(state.previousPage == nil)
+    }
+
     // MARK: Constant events slow the reads down
 
     @Test func theSamePageAgainAndAgainLengthensThePauseUpToASecond() {

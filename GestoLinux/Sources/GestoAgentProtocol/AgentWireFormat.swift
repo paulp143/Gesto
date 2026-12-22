@@ -78,6 +78,8 @@ public enum AgentWireFormat {
             return line(["function-menu-close"])
         case .pageWatch(let enabled, let number):
             return line(["page-watch", enabled ? "1" : "0", String(number)])
+        case .pageRecheck(let number):
+            return line(["page-recheck", String(number)])
         }
     }
 
@@ -181,6 +183,9 @@ public enum AgentWireFormat {
             guard let enabled = flag(arguments[arguments.startIndex]),
                   let number = number(arguments[arguments.startIndex + 1]) else { return nil }
             return .pageWatch(enabled: enabled, number: number)
+        case ("page-recheck", 1):
+            guard let number = number(arguments[arguments.startIndex]) else { return nil }
+            return .pageRecheck(number: number)
         default:
             return nil
         }

@@ -653,25 +653,166 @@ struct AtspiPageTests {
         return (page, query)
     }
 
-    @Test(arguments: ["window", "menu", "popup menu"])
-    func aMenuOfTheBrowserKeepsThePageThatIsShownBehindIt(_ role: String) throws {
+    /// The role does not tell a menu from a window: the context menu of Brave is a `frame` like a browser window
+    /// (measured). Which windows may keep a page is decided by whether the window in front changed
+    /// (`PageWatchState.previousPage`), not here.
+    @Test(arguments: ["frame", "window", "menu", "dialog"])
+    func anActiveWindowOfTheSameAppWithoutADocumentKeepsThePageShownBehindIt(_ role: String) throws {
         let popup = try popup(role: role)
         let (page, query) = read(popup, previous: popup.previous)
         #expect(page == PageAddress(host: "example.com", path: "/a"))
         #expect(query.outcome?.reason == "kept-page")
-        #expect(query.outcome?.windowRole == role)
         #expect(query.snapshot == popup.previous, "kept for the next read, also after the menu")
         #expect(query.successfulBus == popup.window.bus)
     }
 
-    /// A browser window of its own (role `frame`, and anything unknown) does not inherit the page: in doubt no page.
-    @Test(arguments: ["frame", "dialog", "panel"])
-    func anotherWindowWithoutADocumentDoesNotInheritThePage(_ role: String) throws {
-        let popup = try popup(role: role)
+    /// The context menu and another app that still says its window is active.
+    @Test func aMenuBesideAStaleActiveWindowOfAnotherAppKeepsThePage() throws {
+        let popup = try popup(role: "frame")
+        let other = popup.backend.add("application", under: popup.backend.root)
+        let stale = popup.backend.add("frame", under: other, state: AtspiState.active)
+        popup.backend.add("section", under: stale)
         let (page, query) = read(popup, previous: popup.previous)
-        #expect(page == nil)
-        #expect(query.outcome?.reason == "no-document")
-        #expect(query.snapshot == nil)
+        #expect(page == PageAddress(host: "example.com", path: "/a"))
+        #expect(query.successfulBus == popup.window.bus)
+    }
+
+    @Test func twoActiveWindowsOfTheSameAppWithoutADocumentAreADoubt() throws {
+        let popup = try popup(role: "frame")
+        popup.backend.add("frame", under: popup.application, state: AtspiState.active)
+        #expect(read(popup, previous: popup.previous).page == nil)
+    }
+
+    /// A page found while several windows were active is kept for later reads as well, with the window it is in.
+    @Test func aPageFoundAmongSeveralActiveWindowsIsKeptWithItsWindow() throws {
+        let backend = FakeBackend()
+        _ = backend.window()
+        let application = backend.add("application", under: backend.root)
+        let window = backend.add("frame", under: application, state: AtspiState.active)
+        let panel = backend.add("panel", under: window)
+        let document = backend.add("document web", under: panel, state: Self.shown, uri: "https://example.com/a")
+        let query = AtspiPageQuery(backend: backend)
+        query.start { _ in }
+        #expect(query.snapshot == AtspiPageSnapshot(
+            window: window, document: document, address: PageAddress(host: "example.com", path: "/a")
+        ))
+        #expect(query.successfulBus == window.bus)
+    }
+
+    // MARK: A change of the window and a menu, as the agent reads them
+
+    /// What the agent does with a question, an event and the pause timer: each read gets the page the state allows to
+    /// keep, and tells the state what it found.
+    private final class Watch {
+        let backend: FakeBackend
+        var state = PageWatchState()
+        /// The last page told to the daemon.
+        var told: PageAddress??
+
+        init(_ backend: FakeBackend) { self.backend = backend }
+
+        func perform(_ actions: [PageWatchState.Action]) {
+            for action in actions {
+                switch action {
+                case .connect: perform(state.connected(true))
+                case .query:
+                    let query = AtspiPageQuery(backend: backend, previous: state.previousPage)
+                    var page: PageAddress?
+                    query.start { page = $0 }
+                    perform(state.finished(page, canConfirm: query.snapshot != nil, snapshot: query.snapshot))
+                case .send(let page):
+                    told = .some(page)
+                default: break
+                }
+            }
+        }
+
+        /// A question of the daemon, its answer and the read once more after it.
+        func ask(isRecheck: Bool = false) {
+            perform(state.watch(true, isRecheck: isRecheck))
+            perform(state.rereadOnce())
+            perform(state.timerFired())
+        }
+
+        func event() {
+            perform(state.event())
+            perform(state.timerFired())
+        }
+    }
+
+    private struct Browser {
+        let backend: FakeBackend
+        let application: AtspiNodeRef
+        let window: AtspiNodeRef
+
+        /// A window of the same app without a document becomes the active one.
+        func openWindowWithoutDocument() {
+            backend.entries[window]?.state = 0
+            let other = backend.add("frame", under: application, state: AtspiState.active)
+            backend.add("section", under: other)
+        }
+    }
+
+    private func browser() -> Browser {
+        let backend = FakeBackend()
+        let application = backend.add("application", under: backend.root)
+        let window = backend.add("frame", under: application, state: AtspiState.active)
+        backend.add("document web", under: window, state: Self.shown, uri: "https://example.com/a")
+        return Browser(backend: backend, application: application, window: window)
+    }
+
+    private let blocked = PageAddress(host: "example.com", path: "/a")
+
+    @Test func theContextMenuKeepsThePageForEventsAndRechecks() {
+        let browser = browser()
+        let watch = Watch(browser.backend)
+        watch.ask()
+        #expect(watch.told == .some(blocked))
+        browser.openWindowWithoutDocument()
+        watch.event()
+        #expect(watch.told == .some(blocked), "the event of the menu that opens")
+        watch.ask(isRecheck: true)
+        #expect(watch.told == .some(blocked), "the press that was let through")
+        watch.event()
+        #expect(watch.told == .some(blocked))
+    }
+
+    @Test func aChangeOfTheWindowToOneWithoutADocumentIsNotBlocked() {
+        let browser = browser()
+        let watch = Watch(browser.backend)
+        watch.ask()
+        browser.openWindowWithoutDocument()
+        watch.ask()
+        #expect(watch.told == .some(nil))
+        watch.event()
+        #expect(watch.told == .some(nil))
+    }
+
+    /// The daemon asks as soon as the window changed, while the tree may still call the old window active: that first
+    /// answer alone must not let the new window keep the page.
+    @Test func theOldWindowSeenByTheFirstReadAfterAChangeIsNotKept() {
+        let browser = browser()
+        let watch = Watch(browser.backend)
+        watch.ask()
+        watch.perform(watch.state.watch(true))
+        #expect(watch.told == .some(blocked), "the tree is behind")
+        browser.openWindowWithoutDocument()
+        watch.perform(watch.state.rereadOnce())
+        watch.perform(watch.state.timerFired())
+        #expect(watch.told == .some(nil))
+    }
+
+    /// Navigation while a menu is open or after it: the page that is really shown decides.
+    @Test func anotherAddressBehindTheMenuEndsTheKeptPage() {
+        let browser = browser()
+        let watch = Watch(browser.backend)
+        watch.ask()
+        browser.openWindowWithoutDocument()
+        for child in browser.backend.entries[browser.window]?.children ?? [] {
+            browser.backend.entries[child]?.uri = "https://example.com/other"
+        }
+        watch.ask(isRecheck: true)
+        #expect(watch.told == .some(nil))
     }
 
     @Test func withoutAPageReadBeforeAMenuGivesNoPage() throws {
@@ -1005,9 +1146,10 @@ struct AtspiPageTests {
     /// watch; the daemon names its verdict only with the test switch.
     @Test func theAgentKeepsTheLastPageForTheNextReadAndTheDaemonNamesTheVerdictOnlyWithTheSwitch() throws {
         let watch = try String(contentsOf: Self.packageRoot.appendingPathComponent("Desktop/Sources/GestoLinuxAgent/AgentPageWatch.swift"), encoding: .utf8)
-        #expect(watch.contains("previous: lastPageSnapshot"))
-        #expect(watch.contains("if let snapshot { lastPageSnapshot = snapshot }"))
-        #expect(watch.contains("lastPageSnapshot = nil"))
+        #expect(watch.contains("let previous = state.previousPage"))
+        #expect(watch.contains("previous: previous)"))
+        #expect(watch.contains("snapshot: snapshot"))
+        #expect(!watch.contains("lastPageSnapshot"), "the state alone decides what may be kept")
         let daemon = try String(contentsOf: Self.packageRoot.appendingPathComponent("Sources/GestoLinuxSystem/DaemonApp.swift"), encoding: .utf8)
         let guarded = try #require(daemon.range(of: "environment[\"GESTO_PAGE_DIAGNOSTICS\"] != nil"))
         let line = try #require(daemon.range(of: "page-diagnostic blocked="))

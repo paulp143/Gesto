@@ -37,7 +37,7 @@ struct AgentWireFormatTests {
         .functionMenuOpen(id: 1, items: [FunctionMenuItem(iconName: "", title: "A\tB", shortcutLabel: "Strg+R")]),
         .functionMenuOpen(id: 2, items: (0..<FunctionMenuItem.maximumCount).map { FunctionMenuItem(iconName: "x-symbolic", title: "Eintrag \($0)", shortcutLabel: "") }),
         .functionMenuClose,
-        .pageWatch(enabled: true, number: 1), .pageWatch(enabled: false, number: 7),
+        .pageWatch(enabled: true, number: 1), .pageWatch(enabled: false, number: 7), .pageRecheck(number: 8),
     ]
 
     static let agentMessages: [AgentToDaemon] = [
@@ -303,6 +303,13 @@ struct AgentWireFormatTests {
         "page-watch\t1\tx", "page-watch\ttrue\t1", "page-watch\t1\t1\t1",
     ])
     func pageWatchRejectsBadLines(line: String) {
+        #expect(AgentWireFormat.decodeDaemonMessage(Substring(line)) == nil)
+    }
+
+    @Test(arguments: [
+        "page-recheck", "page-recheck\t", "page-recheck\tx", "page-recheck\t-1", "page-recheck\t1\t1",
+    ])
+    func pageRecheckRejectsBadLines(line: String) {
         #expect(AgentWireFormat.decodeDaemonMessage(Substring(line)) == nil)
     }
 

@@ -244,7 +244,8 @@ struct PageGateTests {
     @Test func aPressOnABlockedPageAsksAgain() {
         var gate = Self.watching()
         _ = gate.page(Self.page("blocked.example"))
-        #expect(gate.recheck() == [.watch(true)])
+        // Not a new question: the window in front did not change.
+        #expect(gate.recheck() == [.recheck])
         // The answer says the page is another one now (a web app that changed its path without an event).
         #expect(gate.page(Self.page("blocked.example", "/other")).isEmpty)
         #expect(gate.page(Self.page("fine.example")) == [.blocked(false)])

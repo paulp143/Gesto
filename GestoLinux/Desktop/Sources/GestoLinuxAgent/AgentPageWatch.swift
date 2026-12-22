@@ -23,9 +23,6 @@ final class AgentPageWatch {
     /// What a quick check needs of the page of the last full read; `nil` without a page. Host and path only (in the
     /// address of the snapshot), kept only while the watch runs.
     private var snapshot: AtspiPageSnapshot?
-    /// The page of the last read that found one, also while later reads found none: a menu of the browser may keep it
-    /// (`AtspiPageQuery`), which asks the document again. Kept only while the watch runs.
-    private var lastPageSnapshot: AtspiPageSnapshot?
     private var confirmation: AtspiPageConfirmation?
     /// Timers cannot be taken back; one that runs after its time has changed (its token differs) does nothing.
     private var settleToken = 0
@@ -47,10 +44,10 @@ final class AgentPageWatch {
     private var number = 0
 
     /// The daemon's `page-watch`, with the number of the question.
-    func watch(_ enabled: Bool, number: Int) {
+    func watch(_ enabled: Bool, number: Int, isRecheck: Bool = false) {
         self.number = number
         isAnswering = enabled
-        perform(state.watch(enabled))
+        perform(state.watch(enabled, isRecheck: isRecheck))
     }
 
     /// The agent ends: the connection goes with it.
@@ -140,7 +137,6 @@ final class AgentPageWatch {
         let checking = confirmation
         confirmation = nil
         snapshot = nil
-        lastPageSnapshot = nil
         let closing = bus
         bus = nil
         // Cancelled first: its end reports into a state that no longer waits for it.
@@ -156,7 +152,8 @@ final class AgentPageWatch {
         queryToken += 1
         let token = queryToken
         // The app that held the last page is asked first, alone if its window is the active one.
-        let running = AtspiPageQuery(backend: bus, preferredBus: lastPageBus, previous: lastPageSnapshot)
+        let previous = state.previousPage
+        let running = AtspiPageQuery(backend: bus, preferredBus: lastPageBus, previous: previous)
         query = running
         running.start { [unowned self] page in
             guard token == queryToken else { return }
@@ -165,11 +162,12 @@ final class AgentPageWatch {
             query = nil
             if page != nil { lastPageBus = running.successfulBus }
             if let outcome = running.outcome {
-                AgentPageDiagnostics.read(outcome, foundPage: page != nil, pauseMilliseconds: state.pauseMilliseconds)
+                AgentPageDiagnostics.read(
+                    outcome, foundPage: page != nil, mayKeep: previous != nil, pauseMilliseconds: state.pauseMilliseconds
+                )
             }
             snapshot = page == nil ? nil : running.snapshot
-            if let snapshot { lastPageSnapshot = snapshot }
-            perform(state.finished(page, canConfirm: snapshot != nil))
+            perform(state.finished(page, canConfirm: snapshot != nil, snapshot: snapshot))
         }
         // The whole read has a limit; a browser that hangs ends it as "no page" until the next event.
         guard query === running else { return }

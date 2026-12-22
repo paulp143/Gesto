@@ -12,6 +12,8 @@ public struct PageGate: Sendable {
         case blocked(Bool)
         /// Tell the agent `page-watch` 1 or 0. Every 1 gives a fresh report.
         case watch(Bool)
+        /// Tell the agent `page-recheck`: a fresh report while the window in front did not change.
+        case recheck
     }
 
     /// `true` while the page in front is blocked.
@@ -51,7 +53,8 @@ public struct PageGate: Sendable {
     /// that changes only its path raises no event), so the agent is asked again. Nothing on a page that is not blocked.
     public mutating func recheck() -> [Action] {
         guard isBlocked, wantsWatch else { return [] }
-        return [ask()]
+        isWatching = true
+        return [.recheck]
     }
 
     /// The settings changed. Only the switch and the list matter; anything else changes nothing.
