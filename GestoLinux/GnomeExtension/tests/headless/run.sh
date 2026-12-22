@@ -117,18 +117,42 @@ end_runner_group() {
     kill -KILL -- "-$runner_group" 2>/dev/null || true
 }
 
-# Whether /proc/<pid>/environ holds exactly this run's runtime folder; the entries are separated by zero bytes.
+# The parent of a process, from /proc: the second field behind the command name and the state letter.
+parent_of() {
+    local stat state parent
+    stat="$(cat "/proc/$1/stat" 2>/dev/null)" || return 1
+    read -r state parent _ <<<"${stat##*) }"
+    echo "$parent"
+}
+
+# is_descendant_of <pid> <ancestor>: the parent chain of <pid> reaches <ancestor>. Only numbers, never names.
+is_descendant_of() {
+    local pid="$1" ancestor="$2" steps=0
+    while [[ -n "$pid" && "$pid" -gt 1 && "$steps" -lt 64 ]]; do
+        [[ "$pid" != "$ancestor" ]] || return 0
+        pid="$(parent_of "$pid")" || return 1
+        steps=$((steps + 1))
+    done
+    return 1
+}
+
+# Whether a process belongs to this run: /proc/<pid>/environ holds exactly this run's runtime folder (the entries are
+# separated by zero bytes), or the process is in the group of `timeout` or below it. The second way is for programs
+# that overwrite their environment (Chromium changes its title with setproctitle, which also covers that memory) or
+# leave the group.
 belongs_to_run() {
-    [[ -O "/proc/$1" ]] && grep -qzxF -- "XDG_RUNTIME_DIR=$root/runtime" "/proc/$1/environ" 2>/dev/null
+    [[ -O "/proc/$1" ]] || return 1
+    grep -qzxF -- "XDG_RUNTIME_DIR=$root/runtime" "/proc/$1/environ" 2>/dev/null && return 0
+    [[ -n "$runner_pid" ]] || return 1
+    [[ "$(process_group "$1")" == "$runner_group" ]] || is_descendant_of "$1" "$runner_pid"
 }
 
 processes_of_run() {
-    local file pid
-    while IFS= read -r file; do
-        pid="${file#/proc/}"
-        pid="${pid%/environ}"
-        [[ ! -O "/proc/$pid" ]] || echo "$pid"
-    done < <(grep -lzxF -- "XDG_RUNTIME_DIR=$root/runtime" /proc/[0-9]*/environ 2>/dev/null)
+    local directory pid
+    for directory in /proc/[0-9]*; do
+        pid="${directory#/proc/}"
+        if belongs_to_run "$pid"; then echo "$pid"; fi
+    done
 }
 
 # D-Bus services and their helpers can leave the group (a session of their own), so the group is not enough.
@@ -536,7 +560,10 @@ end_files_app() {
 # is_of_this_run <pid>: like belongs_to_run, for the part that runs inside the isolated environment, where the
 # runtime folder is in the environment and `root` is not set.
 is_of_this_run() {
-    [[ -O "/proc/$1" ]] && grep -qzxF -- "XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR" "/proc/$1/environ" 2>/dev/null
+    [[ -O "/proc/$1" ]] || return 1
+    grep -qzxF -- "XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR" "/proc/$1/environ" 2>/dev/null && return 0
+    # Also by the parent chain, for the programs that overwrite their environment (Chromium).
+    is_descendant_of "$1" "$$"
 }
 
 bus_name_has_owner() {
@@ -1101,31 +1128,54 @@ page_is() {
 # net_sample: looks at the connections of the processes of this run, now. Every connected socket whose peer is not
 # on this machine's loopback is written to the file net-offenders of the run. Only what `ss` shows without root: the
 # sockets of this user's processes. Listening and unconnected sockets (peer "*") are not connections.
+#
+# Which process belongs to the run is decided by `is_of_this_run`: the environment, and the chain of parents, because
+# Chromium overwrites the memory behind /proc/<pid>/environ with its title. As a positive control, a sample must also
+# see a process below the browser with a connection to the test server of this run (brave_web_port): if none ever
+# does, or if `ss` fails, the test fails, as it could not have seen anything.
 net_samples=0
+brave_web_port=""
 net_sample() {
-    local netid state local_address peer process host
+    local netid state local_address peer process host pid output
     net_samples=$((net_samples + 1))
+    if ! output="$(ss -H -tunp 2>/dev/null)"; then
+        echo "ss failed" >>"$GESTO_HEADLESS_ROOT/net-errors"
+        return 0
+    fi
     while read -r netid state _ _ local_address peer process; do
         [[ "$peer" != *":*" ]] || continue
         [[ "$process" =~ pid=([0-9]+) ]] || continue
-        is_of_this_run "${BASH_REMATCH[1]}" || continue
+        pid="${BASH_REMATCH[1]}"
+        is_of_this_run "$pid" || continue
         host="${peer%:*}"
         case "$host" in
-            127.0.0.1 | "[::1]" | "[::ffff:127.0.0.1]") continue ;;
+            127.0.0.1 | "[::1]" | "[::ffff:127.0.0.1]")
+                if [[ -n "$brave_pid" && "$peer" == "127.0.0.1:$brave_web_port" ]] && is_descendant_of "$pid" "$brave_pid"; then
+                    echo "$netid $state" >>"$GESTO_HEADLESS_ROOT/net-brave-seen"
+                fi
+                continue
+                ;;
             *) ;;
         esac
         echo "$netid $state $local_address -> $peer ${process%%,fd*}" >>"$GESTO_HEADLESS_ROOT/net-offenders"
-    done < <(ss -H -tunp 2>/dev/null)
+    done <<<"$output"
 }
 
-# check_no_outside_connections: fails if any sample saw a connection to another address than the loopback.
+# check_no_outside_connections: fails if any sample saw a connection to another address than the loopback, if `ss`
+# failed, or if no sample ever saw the browser talk to the test server (the positive control).
 check_no_outside_connections() {
+    if [[ -s "$GESTO_HEADLESS_ROOT/net-errors" ]]; then
+        die "ss failed during the run, so the connections were not looked at"
+    fi
     if [[ -s "$GESTO_HEADLESS_ROOT/net-offenders" ]]; then
         echo "--- connections of this run to other addresses than the loopback" >&2
         sort -u "$GESTO_HEADLESS_ROOT/net-offenders" >&2
         die "a process of this run connected to another address than the loopback"
     fi
-    echo "MEASURED: $net_samples samples of the connections of this run: none to another address than the loopback"
+    [[ -s "$GESTO_HEADLESS_ROOT/net-brave-seen" ]] \
+        || die "no sample saw a process of the browser with a connection to the test server: the check sees nothing"
+    echo "MEASURED: $net_samples samples of the connections of this run: none to another address than the loopback," \
+        "the browser was seen $(wc -l <"$GESTO_HEADLESS_ROOT/net-brave-seen") times talking to the test server"
 }
 
 # The page reading of the agent over AT-SPI with a real Brave (issue #336). Only with GESTO_HEADLESS_BRAVE and
@@ -1145,11 +1195,12 @@ brave_tests() {
     printf '<!doctype html><title>Gesto login</title><input id="u" value="gestoentrytext">%s\n' \
         '<input id="p" type="password" value="gestopassword">' >"$site/login.html"
 
-    python3 -u -m http.server 0 --bind 127.0.0.1 --directory "$site" >"$web_log" 2>&1 &
+    python3 -u "$(dirname "$script")/web-server.py" "$site" >"$web_log" 2>&1 &
     web_pid=$!
     wait_until "the web server" grep -q "port [0-9]" "$web_log"
     port="$(sed -n 's/.*port \([0-9][0-9]*\).*/\1/p' "$web_log" | head -n 1)"
     [[ -n "$port" ]] || die "no port of the web server"
+    brave_web_port="$port"
 
     # Only on the private bus: the setting goes to the keyfile of this run's folder. Before the browser starts,
     # because Brave builds its tree for AT-SPI only when it starts with accessibility on.
