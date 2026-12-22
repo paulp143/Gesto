@@ -270,10 +270,13 @@ export class Overlay {
             this._label = null;
             this._retirement.retire(hud);
         } finally {
-            // Nothing of ours may outlive the overlay, not even an actor that waits for its frame.
-            this._retirement.clear();
-            // Whatever failed above, the screen is given back to Mutter.
-            this._unredirect.reset();
+            try {
+                // Nothing of ours may outlive the overlay, not even an actor that waits for its frame.
+                this._retirement.clear();
+            } finally {
+                // Whatever failed above or in `clear()`, the screen is given back to Mutter.
+                this._unredirect.reset();
+            }
         }
     }
 
