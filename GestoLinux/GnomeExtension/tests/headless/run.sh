@@ -53,6 +53,12 @@
 #   server of python3 that listens on 127.0.0.1 and serves two small test pages from the temporary folder;
 # - gesto-agent is started by page-agent.py, which talks to it as the daemon does (page-watch 1 and 0) and prints
 #   what it answers. No daemon, no gesto-testbed and no input device is involved.
+# - The browser may not reach anything outside this machine: no name resolves except 127.0.0.1, all other traffic
+#   would go to a proxy that is not there, and `ss` is asked several times during the run for connections of this
+#   run's processes to other addresses than the loopback. One hit fails the test.
+# It prints once, for the local test page only and without any text of a node, what the fixtures do not hold yet: the
+# path from the registry through the application and the window to the document, with role and state bits of every
+# node on it, the number of applications and active windows, how long one read takes, and how long the walk took.
 # It checks: no answer and no connection before page-watch 1; host and path of the first page (without the query);
 # the second page after a new tab, without asking again; that no page is reported after page-watch 0; that neither
 # the path of a page nor the text of an entry shows up in the agent's or the shell's log. With GESTO_HEADLESS_INPUT
@@ -199,6 +205,7 @@ outer() {
     if [[ -n "$brave" || -n "$agent" ]]; then
         [[ -n "$brave" && -n "$agent" ]] || die "GESTO_HEADLESS_BRAVE and GESTO_HEADLESS_AGENT go together"
         command -v python3 >/dev/null || die "python3 is missing"
+        command -v ss >/dev/null || die "ss is missing (it shows the connections of the browser)"
         [[ -f "$brave" && -x "$brave" ]] || die "GESTO_HEADLESS_BRAVE is not a program: $brave"
         [[ -f "$agent" && -x "$agent" ]] || die "GESTO_HEADLESS_AGENT is not a program: $agent"
         brave="$(cd "$(dirname "$brave")" && pwd)/$(basename "$brave")"
@@ -1091,6 +1098,36 @@ page_is() {
     [[ "$line" == "got: $1" ]]
 }
 
+# net_sample: looks at the connections of the processes of this run, now. Every connected socket whose peer is not
+# on this machine's loopback is written to the file net-offenders of the run. Only what `ss` shows without root: the
+# sockets of this user's processes. Listening and unconnected sockets (peer "*") are not connections.
+net_samples=0
+net_sample() {
+    local netid state local_address peer process host
+    net_samples=$((net_samples + 1))
+    while read -r netid state _ _ local_address peer process; do
+        [[ "$peer" != *":*" ]] || continue
+        [[ "$process" =~ pid=([0-9]+) ]] || continue
+        is_of_this_run "${BASH_REMATCH[1]}" || continue
+        host="${peer%:*}"
+        case "$host" in
+            127.0.0.1 | "[::1]" | "[::ffff:127.0.0.1]") continue ;;
+            *) ;;
+        esac
+        echo "$netid $state $local_address -> $peer ${process%%,fd*}" >>"$GESTO_HEADLESS_ROOT/net-offenders"
+    done < <(ss -H -tunp 2>/dev/null)
+}
+
+# check_no_outside_connections: fails if any sample saw a connection to another address than the loopback.
+check_no_outside_connections() {
+    if [[ -s "$GESTO_HEADLESS_ROOT/net-offenders" ]]; then
+        echo "--- connections of this run to other addresses than the loopback" >&2
+        sort -u "$GESTO_HEADLESS_ROOT/net-offenders" >&2
+        die "a process of this run connected to another address than the loopback"
+    fi
+    echo "MEASURED: $net_samples samples of the connections of this run: none to another address than the loopback"
+}
+
 # The page reading of the agent over AT-SPI with a real Brave (issue #336). Only with GESTO_HEADLESS_BRAVE and
 # GESTO_HEADLESS_AGENT. The test pages come from a web server of this run on 127.0.0.1, the browser has a profile
 # folder of its own, and accessibility is switched on only on the private session bus, before the browser starts.
@@ -1098,6 +1135,7 @@ brave_tests() {
     local root="$GESTO_HEADLESS_ROOT" site="$GESTO_HEADLESS_ROOT/site" profile="$GESTO_HEADLESS_ROOT/brave-profile"
     local web_log="$GESTO_HEADLESS_ROOT/web.log" brave_log="$GESTO_HEADLESS_ROOT/brave.log"
     local agent_log="$GESTO_HEADLESS_ROOT/agent.log" port line attempts
+    local -a brave_flags
     [[ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ]] || die "there is no private session bus"
     echo "== Brave: the page of the window in front, read by the agent"
     wait_until "the end of the startup animation" grep -qF "GNOME Shell started at" "$shell_log"
@@ -1119,12 +1157,21 @@ brave_tests() {
         --method org.freedesktop.DBus.Properties.Set org.a11y.Status IsEnabled "<true>" >/dev/null \
         || die "cannot switch accessibility on at the private bus"
 
-    WAYLAND_DISPLAY=wayland-0 "$GESTO_HEADLESS_BRAVE" --user-data-dir="$profile" --no-first-run \
-        --no-default-browser-check --password-store=basic --disable-sync --disable-background-networking \
-        --disable-component-update --ozone-platform=wayland "http://127.0.0.1:$port/one.html" >"$brave_log" 2>&1 &
+    # The browser must not reach anything but this machine: --disable-background-networking is not enough for
+    # Brave (its own services, filter lists, updates and statistics), so no name resolves except 127.0.0.1, and every
+    # other connection would go to a proxy that is not there (127.0.0.1, port 9; loopback is never proxied). The
+    # samples of net_sample show whether anything still tried.
+    brave_flags=(--user-data-dir="$profile" --no-first-run --no-default-browser-check --password-store=basic
+        --disable-sync --disable-background-networking --disable-component-update --disable-domain-reliability
+        --no-pings --disable-brave-update --ozone-platform=wayland
+        --host-resolver-rules="MAP * ~NOTFOUND , EXCLUDE 127.0.0.1" --proxy-server="socks5://127.0.0.1:9")
+    : >"$GESTO_HEADLESS_ROOT/net-offenders"
+    WAYLAND_DISPLAY=wayland-0 "$GESTO_HEADLESS_BRAVE" "${brave_flags[@]}" "http://127.0.0.1:$port/one.html" \
+        >"$brave_log" 2>&1 &
     brave_pid=$!
     wait_until "the browser asked for the first page" grep -q "GET /one.html" "$web_log"
     sleep 2
+    net_sample
 
     # The driver takes its commands from one pipe and answers into another: descriptors 8 and 9 of this shell. The
     # order of the opens matters: the driver opens its input first, so this side opens that one first.
@@ -1152,9 +1199,19 @@ brave_tests() {
     driver_send "pss"
     driver_read line 5
     echo "MEASURED: agent memory during the watch, $line"
+    # One read as the daemon would see it, and the tree on the way to the page, for the local test page only. This
+    # is what the fixtures of GestoLinux/Tests/Fixtures/atspi do not hold yet (their README lists it). No text of any
+    # node is printed, only roles, state bits, counts, the application name and the address of the test page.
+    driver_send "ask 5"
+    driver_read line 10
+    echo "MEASURED: one read of the page, $line"
+    echo "--- the tree on the way to the page (the local test page; no texts)"
+    timeout 30 python3 "$(dirname "$script")/a11y-dump.py" || echo "MEASURED: the tree dump failed ($?)"
+    echo "--- end of the tree"
+    net_sample
 
     echo "== a new tab is reported without asking again"
-    "$GESTO_HEADLESS_BRAVE" --user-data-dir="$profile" "http://127.0.0.1:$port/login.html?secret=gestoquery" \
+    "$GESTO_HEADLESS_BRAVE" "${brave_flags[@]}" "http://127.0.0.1:$port/login.html?secret=gestoquery" \
         >/dev/null 2>&1 &
     local opener=$!
     wait_until "the browser asked for the second page" grep -q "GET /login.html" "$web_log"
@@ -1164,6 +1221,7 @@ brave_tests() {
         [[ "$attempts" -lt 5 ]] || die "the second page was not reported"
     done
     wait "$opener" 2>/dev/null || true
+    net_sample
 
     if [[ -n "${GESTO_HEADLESS_INPUT:-}" ]]; then
         echo "== back to the first tab (Ctrl+PageUp)"
@@ -1180,11 +1238,12 @@ brave_tests() {
     echo "== no page after page-watch 0"
     driver_send 'send page-watch\t0'
     sleep 1
-    "$GESTO_HEADLESS_BRAVE" --user-data-dir="$profile" "http://127.0.0.1:$port/one.html?again=1" >/dev/null 2>&1 &
+    "$GESTO_HEADLESS_BRAVE" "${brave_flags[@]}" "http://127.0.0.1:$port/one.html?again=1" >/dev/null 2>&1 &
     opener=$!
     wait_until "the browser asked for the third page" grep -q "again=1" "$web_log"
     [[ "$(driver_get 4)" == "got: none" ]] || die "a page was reported after page-watch 0"
     wait "$opener" 2>/dev/null || true
+    net_sample
 
     echo "== neither the address nor the text of an entry is in a log"
     for secret in "login.html" "gestoquery" "gestoentrytext" "gestopassword"; do
@@ -1193,6 +1252,8 @@ brave_tests() {
         fi
     done
 
+    net_sample
+    check_no_outside_connections
     driver_send "quit"
     wait "$driver_pid" 2>/dev/null || true
     driver_pid=""

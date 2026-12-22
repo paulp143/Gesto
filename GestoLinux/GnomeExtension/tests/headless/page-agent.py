@@ -5,6 +5,7 @@ It starts the agent with one end of a socket pair as its standard input, which i
 takes commands on its own standard input, one per line:
 
     send <line>     sends <line> to the agent; "\\t" in it becomes a tab
+    ask <seconds>   sends page-watch 1 and prints "answer after <n> ms: <the line>"
     get <seconds>   prints "got: <the next line of the agent>" or "got: none" after that many seconds; a tab in the
                     line is printed as "\\t"
     pss             prints "pss: <Pss_Anon kB> <Pss kB>" of the agent, read from /proc
@@ -62,6 +63,15 @@ def main():
         elif command.startswith("get "):
             line = next_line(float(command[4:]))
             print("got: " + ("none" if line is None else line.replace("\t", "\\t")), flush=True)
+        elif command.startswith("ask "):
+            # page-watch 1 and the time until the next line: how long one read of the page takes, as the daemon
+            # would see it.
+            started = time.monotonic()
+            ours.sendall(b"page-watch\t1\n")
+            line = next_line(float(command[4:]))
+            milliseconds = int((time.monotonic() - started) * 1000)
+            print("answer after %d ms: %s" % (milliseconds, "none" if line is None else line.replace("\t", "\\t")),
+                  flush=True)
         elif command == "pss":
             print("pss: " + pss(), flush=True)
         elif command == "quit":

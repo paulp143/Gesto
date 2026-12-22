@@ -1,0 +1,95 @@
+#!/usr/bin/env python3
+"""Prints what the accessibility tree of the run looks like on the way to the page of the browser in front (issue #336).
+
+It is the data that the fixtures of GestoLinux/Tests/Fixtures/atspi do not have yet: the path from the registry
+through the application and the window to the node "document web", with the role and the state bits of every
+node on it, the number of applications and of active windows, and how long the walk took. It is meant for the local
+test page of run.sh only and prints no text of any node: only role names, numbers, the name of the application that
+holds the active window, and the address of the document (the local test page).
+
+Uses the Atspi library of the system (python3-gi and gir1.2-atspi-2.0), on the session bus of the run.
+"""
+import sys
+import time
+
+import gi
+
+gi.require_version("Atspi", "2.0")
+from gi.repository import Atspi  # noqa: E402
+
+MAXIMUM_NODES = 400
+
+
+def bits(node):
+    value = 0
+    for state in node.get_state_set().get_states():
+        value |= 1 << int(state)
+    return value
+
+
+def names(value):
+    found = []
+    for number in range(64):
+        if value & (1 << number):
+            try:
+                found.append(Atspi.StateType(number).value_nick)
+            except ValueError:
+                found.append(str(number))
+    return ",".join(found)
+
+
+def describe(node):
+    value = bits(node)
+    return "%s[0x%x %s]" % (node.get_role_name(), value, names(value))
+
+
+def children(node):
+    try:
+        return [node.get_child_at_index(index) for index in range(node.get_child_count())]
+    except Exception:
+        return []
+
+
+def main():
+    started = time.monotonic()
+    Atspi.init()
+    desktop = Atspi.get_desktop(0)
+    applications = children(desktop)
+    active = []
+    for application in applications:
+        for window in children(application):
+            if window is not None and window.get_state_set().contains(Atspi.StateType.ACTIVE):
+                active.append((application, window))
+    print("registry: %d applications, %d active windows" % (len(applications), len(active)))
+    if len(active) != 1:
+        return 1
+    application, window = active[0]
+    print("application: name=%s %s" % (application.get_name(), describe(application)))
+    print("window: %s" % describe(window))
+
+    # The way to the first "document web": breadth first, with the parent of every node.
+    queue = [(window, [window])]
+    seen = 0
+    found = None
+    while queue and seen < MAXIMUM_NODES and found is None:
+        node, way = queue.pop(0)
+        for child in children(node):
+            if child is None:
+                continue
+            seen += 1
+            if child.get_role_name() == "document web":
+                found = way + [child]
+                break
+            queue.append((child, way + [child]))
+    if found is None:
+        print("no document web within %d nodes" % seen)
+        return 1
+    print("path: " + " > ".join(describe(node) for node in found))
+    document = found[-1]
+    uri = Atspi.Document.get_document_attribute_value(document, "URI")
+    print("document URI attribute: %s" % uri)
+    print("nodes looked at: %d, walk took %d ms" % (seen, int((time.monotonic() - started) * 1000)))
+    return 0
+
+
+sys.exit(main())
