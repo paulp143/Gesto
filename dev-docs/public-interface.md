@@ -100,6 +100,8 @@ Eine Aktion, die Gesto nicht kennt, ist ein Fehler dieses Eintrags. Systemfunkti
 | macOS, UserDefaults | `wrappedNotificationState` | Zustand der Wrapped-Mitteilung |
 | Linux, Konfigurationsordner | `release-notes-seen` | zuletzt gesehene Version der Neuerungen |
 | Linux, Konfigurationsordner | `autostart/gesto.desktop` | Autostart |
+| Linux, Konfigurationsordner | `accessibility-enabled-by-gesto` | Zustandsdatei (ab 1.4.0): leer, Rechte 0600. Sie besteht nur, solange Gesto die Bedienungshilfen des Desktops für die Website-Sperre selbst eingeschaltet hat. Gesto schreibt sie erst nach der Bestätigung des Nutzers und vor dem Einschalten, setzt `IsEnabled` beim Ausschalten der Sperre nur dann zurück, wenn sie besteht, und löscht sie dann. Sie folgt keinem symbolischen Link. `ScreenReaderEnabled` fasst Gesto nie an |
+| Linux, Erweiterungsordner | `gesto@paulp143.github.io` unter `$XDG_DATA_HOME/gnome-shell/extensions` (Standard `~/.local/share/…`) | Kopie der Erweiterung (ab 1.4.0), angelegt und gelöscht vom Schalter „GNOME-Erweiterung verwenden“ in den Einstellungen |
 
 **Schlüssel der Einstellungsdatei** (`GestoSettings.CodingKeys`). „Standard“ gilt, wenn der Schlüssel fehlt oder ungültig ist. „Seit“ ist die erste Version, die den Schlüssel geschrieben hat; ältere Dateien ohne Schlüssel lesen den Standard.
 
@@ -186,12 +188,44 @@ Gelockt durch `GestoLinux/Tests/GestoAgentProtocolTests/WireContractTests.swift`
 | | `overlay-style` | 8 Felder: HUD-Anker (3), Hilfeleisten-Anker (3), Linienbreite, Farbe (`RRGGBB` oder `accent`) |
 | | `update-setting` | `1` oder `0` |
 | | `search-menu-open` | Dreiergruppen `web` oder `files`, Titel, Vorlage (leer bei `files`) |
-| | `function-menu-open` (ab 1.3.0) | Menü-Nummer, dann Vierergruppen: GTK-Symbolname (leer für keins), Titel, Kürzel-Text |
+| | `function-menu-open` (ab 1.3.0) | Menü-Nummer, dann Dreiergruppen: GTK-Symbolname (leer für keins), Titel, Kürzel-Text |
 | | `function-menu-close` (ab 1.3.0) | keine |
+| | `page-watch` (ab 1.4.0) | `1` oder `0`, laufende Nummer: Seitenadresse im vordersten Fenster mitlesen (`1`) oder nicht mehr (`0`) |
 | Agent → Daemon | `open-settings`, `toggle-pause`, `quit`, `files-launch-failed` | keine |
 | | `ready` | `hud`, `trail` (je `1`/`0`) |
 | | `search-files` | Suchtext |
 | | `function-menu-choose` (ab 1.3.0) | Menü-Nummer, Index des gewählten Eintrags |
+| | `page` (ab 1.4.0) | laufende Nummer, Host (höchstens 255 Byte), Pfad (höchstens 8192 Byte, ohne Abfrage und Anker; kann leer sein) |
+| | `page-none` (ab 1.4.0) | laufende Nummer: Seite unbekannt (kein Dokument gefunden, mehr als eine Webseite, Lesefehler) |
+
+**Seitenadresse (ab 1.4.0).** Der Daemon zählt bei jedem `page-watch` (auch beim Beenden) die Nummer hoch und nimmt nur Antworten mit der aktuellen Nummer an; ältere Antworten werden verworfen. Ob das Fenster ein Chromium-Browser ist, entscheidet der Daemon, nicht der Agent. `page-none` heißt immer „erlaubt“. Der Agent liest die Adresse nur nach `page-watch 1` und meldet bei jeder Änderung `page` oder `page-none`; Nachrichten des Agenten tragen nie Abfrage, Anker, Titel oder Text von Eingabefeldern.
+
+**Shell-Socket (ab 1.4.0).** Nur für die GNOME-Erweiterung unter Wayland. Der Daemon lauscht auf `$XDG_RUNTIME_DIR/gesto-shell.sock` (kein Rückfall auf einen anderen Ordner), nur in GNOME-Wayland-Sitzungen, Rechte 0600, und prüft per `SO_PEERCRED`, dass die Gegenseite derselbe Nutzer ist. Das ist die Grenze: Der Socket trennt Nutzer, nicht Programme desselben Nutzers. Die erste Zeile muss `shell-hello` mit Protokollversion (`1`), Rolle (`main` oder `probe`), Version der Erweiterung und Version der Shell sein; der Daemon antwortet `shell-welcome` oder `shell-reject` und lehnt Shell-Versionen außer 46 ab. Zeilenformat wie beim Agent-Socket, längste Zeile 16 384 Byte, Auswahltext höchstens 4096 Byte. Die Zeichen-Nachrichten (`hud-*`, `help-bar*`, `stroke-begin`, `trail-point`, `overlay-style`, `function-menu-*`, `launch-files`) sind Byte für Byte die des Agent-Sockets.
+
+| Richtung | Art | Felder nach der Art |
+|---|---|---|
+| Shell → Daemon | `shell-hello` | Protokollversion, Rolle, Version der Erweiterung, Version der Shell |
+| | `focus` | Fenster-Nummer, normales Fenster (`1`/`0`), `WM_CLASS`, Instanz, Sandbox-App-Kennung, GTK-App-Kennung |
+| | `focus-none`, `trigger-down`, `trigger-up`, `trigger-unavailable`, `uri-launch-failed`, `files-launch-failed` | keine |
+| | `layout` | Tastaturlayout, Variante |
+| | `modifiers-match` | Nummer, `1` oder `0` |
+| | `modifiers-released` | Nummer |
+| | `selection` | Nummer, markierter Text (PRIMARY) |
+| | `selection-none` | Nummer |
+| | `search-menu-choose` | Nummer, Zeile |
+| | `search-menu-closed` | Nummer |
+| | `function-menu-choose` | Menü-Nummer, Zeile |
+| Daemon → Shell | `shell-welcome`, `shell-reject` | Protokollversion |
+| | `modifiers-query`, `modifiers-wait` | Nummer, Maske der Zusatztasten |
+| | `modifiers-wait-cancel` | Nummer |
+| | `trigger-watch` | `none`, `key` oder `modifiers`, Tastencode, Maske |
+| | `trigger-replay`, `search-menu-hide` | keine |
+| | `selection-read` | Nummer |
+| | `search-menu-show` | Nummer, dann die Titel |
+| | `open-uri` | Adresse (nur http/https) |
+| | Zeichen-Nachrichten | wie oben |
+
+Gelockt durch `GestoLinux/Tests/GestoAgentProtocolTests/ShellWireContractTests.swift` mit `GestoLinux/Tests/Fixtures/shell-wire.json`; die JavaScript-Seite liest dieselbe Datei (`GnomeExtension/tests/wire.test.js`).
 
 **Update-Socket.** `$XDG_RUNTIME_DIR/gesto-update.sock` (kein Rückfall auf einen anderen Ordner). Agent → Hilfsprogramm: `update-cmd` mit `set-enabled <1|0>`, `check-at-launch`, `check-now`, `install`, `confirm`, `cancel`. Hilfsprogramm → Agent: `update-restart` und `update-status` mit immer 8 Feldern (Prüfung: Art und zwei Argumente, Installation: Art und zwei Argumente, Blocker, Debian-Flag).
 
