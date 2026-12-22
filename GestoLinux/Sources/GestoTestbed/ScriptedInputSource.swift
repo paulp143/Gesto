@@ -104,7 +104,11 @@ final class ScriptedInputSource: DaemonInputSource {
 
     /// Asks the extension at a scripted press, as the reader does, if the trigger needs modifiers.
     private func pressPasses() -> Bool {
-        if isBlocked, trigger.button != nil { return true }
+        if isBlocked, trigger.button != nil {
+            // As the real reader: the daemon asks the agent again.
+            arguments.onBlockedPress()
+            return true
+        }
         guard trigger.button != nil, let wanted = trigger.requiredModifiers else { return false }
         return shellProbe.map { ShellModifierProbe(descriptor: $0).matches(wanted) } != true
     }

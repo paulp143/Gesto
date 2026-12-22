@@ -210,7 +210,9 @@ public final class DaemonApp {
                 }
             },
             // One hop per coalesced trail tick (at most ~60 a second, only while a stroke is visible).
-            onTrailTick: { hud.trailMoved() }
+            onTrailTick: { hud.trailMoved() },
+            // The page may have changed without an event; asked again, at most once per press, no polling.
+            onBlockedPress: { [unowned self] in self.applyGate(self.pageGate.recheck()) }
         ))
         source.onReaderStopped = { reporter.report(.readerStopped) }
         self.source = source
@@ -229,6 +231,8 @@ public final class DaemonApp {
             log("status: \(status)")
             // A pause must give the trigger key back to the apps (issue #282), and so must a blocked page.
             if status != .running { self.isStrokeRunning = false }
+            // A pause ends the watch and keeps the verdict; the resume asks again.
+            self.applyGate(self.pageGate.running(status == .running))
             self.updateTriggerActivity()
             if status == .running {
                 reporter.resolveInputAccess()

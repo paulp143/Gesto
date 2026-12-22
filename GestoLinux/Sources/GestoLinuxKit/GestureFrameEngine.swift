@@ -53,6 +53,9 @@ public struct GestureFrameEngine: Sendable {
     /// `true` after a swallowed right press; read and cleared by `takePressed()`. Kept apart from `progress`:
     /// motion in the same frame can leave the click radius and overwrite `.pressed` there.
     private var pressed = false
+    /// `true` after a press of the trigger button that passed through because the page was blocked; read and cleared
+    /// by `takeBlockedPress()` (issue #336).
+    private var blockedPress = false
 
     public init(tracker: StrokeTracker = StrokeTracker()) {
         self.tracker = tracker
@@ -73,6 +76,13 @@ public struct GestureFrameEngine: Sendable {
     public mutating func takePressed() -> Bool {
         defer { pressed = false }
         return pressed
+    }
+
+    /// `true` once after a press of the trigger button that was let through because the page is blocked. The page may
+    /// be another one by now, which the daemon finds out by asking the agent again.
+    public mutating func takeBlockedPress() -> Bool {
+        defer { blockedPress = false }
+        return blockedPress
     }
 
     /// `true` once for every coalesced trail tick since the previous call (issue #177): the stroke is visible
@@ -127,7 +137,10 @@ public struct GestureFrameEngine: Sendable {
                 case 1:
                     // The page in front is blocked (issue #336): the press passes through, whatever the trigger is.
                     // Looked at only here, so a stroke that is running goes on.
-                    if isBlocked { break }
+                    if isBlocked {
+                        blockedPress = true
+                        break
+                    }
                     // The modifiers are read only here, at the press; `nil` lets the press pass through.
                     guard let modifiers = pressModifiers(readModifiers) else { break }
                     // Motion earlier in the frame happened before the press and is no part of the stroke.

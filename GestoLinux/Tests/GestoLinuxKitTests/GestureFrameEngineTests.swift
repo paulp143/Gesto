@@ -572,6 +572,20 @@ struct GestureFrameEngineTests {
         #expect(!engine.isStrokeActive)
         #expect(end == nil)
         #expect(engine.takePressed() == false)
+        // The press that was let through is reported once, so the daemon can ask the agent again.
+        #expect(engine.takeBlockedPress() == true)
+        #expect(engine.takeBlockedPress() == false)
+    }
+
+    @Test func aPressThatStartsAStrokeIsNoBlockedPress() {
+        var engine = Self.engine()
+        var output: [InputEvent] = []
+        _ = engine.process(Self.frame([Self.scan(), Self.button(EventCode.btnRight, 1)]), into: &output, isBlocked: false)
+        #expect(engine.takeBlockedPress() == false)
+        // Other buttons are not the trigger: no report either.
+        var other = Self.engine()
+        _ = other.process(Self.frame([Self.button(EventCode.btnLeft, 1)]), into: &output, isBlocked: true)
+        #expect(other.takeBlockedPress() == false)
     }
 
     @Test func aBlockedPressOfAButtonWithModifiersPassesThroughAndAsksNobody() throws {

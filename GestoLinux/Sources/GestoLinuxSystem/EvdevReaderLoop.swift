@@ -36,6 +36,9 @@ struct ReaderLoopConfiguration: Sendable {
     /// Called on the reader thread after the batch was written, at most once per batch, when a coalesced
     /// trail tick is due (issue #177). Only with `reportsProgress`.
     let onTrailTick: @Sendable () -> Void
+    /// Called on the reader thread after the batch was written, at most once per batch, when a press of the trigger
+    /// button passed through because the page is blocked (issue #336).
+    let onBlockedPress: @Sendable () -> Void
     /// Called on the reader thread when `run()` returns, for a requested stop and for a fatal error alike.
     let onExit: @Sendable () -> Void
 }
@@ -87,6 +90,8 @@ struct EvdevReaderLoop {
     private var pendingPressed = false
     /// A coalesced trail tick of the batch being served (issue #177).
     private var pendingTrailTick = false
+    /// A press of the batch that was let through on a blocked page.
+    private var pendingBlockedPress = false
     /// The tolerance for strokes that start now; changed through the control pipe (issue #177).
     private var recognizer: RecognizerConfiguration
     /// The trigger the devices and the key-stroke engine follow (issue #282).
@@ -358,6 +363,10 @@ struct EvdevReaderLoop {
             configuration.onTrailTick()
             pendingTrailTick = false
         }
+        if pendingBlockedPress {
+            configuration.onBlockedPress()
+            pendingBlockedPress = false
+        }
     }
 
     /// Switches every stroke engine to `newTrigger`. Strokes in progress end without a gesture.
@@ -444,6 +453,8 @@ struct EvdevReaderLoop {
             // A press must not be lost when the first motion shares its frame or its batch (issue #177):
             // the engine reports it apart from the progress, and it is sent before the progress.
             collect(pressed: pressed, progress: progress, tick: tick)
+            // Reported whatever `reportsProgress` says: it is not about drawing.
+            if device.engine.takeBlockedPress() { pendingBlockedPress = true }
             device.assembler.clear()
         case .dropped:
             // The kernel buffer overflowed: the stroke state cannot be trusted and a button-up may be

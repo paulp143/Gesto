@@ -199,6 +199,70 @@ struct PageGateTests {
         #expect(gate.agentRestarted() == [.watch(true)])
     }
 
+    // MARK: Pause
+
+    /// A pause ends the watch, but the verdict stays: after the resume the page is still blocked until the fresh
+    /// report says otherwise.
+    @Test func aPauseEndsTheWatchAndKeepsTheBlock() {
+        var gate = Self.watching()
+        _ = gate.page(Self.page("blocked.example"))
+        #expect(gate.running(false) == [.watch(false)])
+        #expect(gate.isBlocked)
+        #expect(gate.running(false).isEmpty)
+        #expect(gate.running(true) == [.watch(true)])
+        #expect(gate.isBlocked)
+        #expect(gate.page(Self.page("fine.example")) == [.blocked(false)])
+    }
+
+    @Test func nothingIsAskedWhilePaused() {
+        var gate = PageGate()
+        _ = gate.running(false)
+        #expect(gate.configure(Self.settings()).isEmpty)
+        #expect(gate.focusChanged(app: Self.brave).isEmpty)
+        #expect(gate.page(Self.page("blocked.example")).isEmpty)
+        #expect(!gate.isBlocked)
+        #expect(gate.running(true) == [.watch(true)])
+    }
+
+    @Test func aNewWindowDuringAPauseAllowsAndAsksAfterTheResume() {
+        var gate = Self.watching()
+        _ = gate.page(Self.page("blocked.example"))
+        _ = gate.running(false)
+        #expect(gate.focusChanged(app: Self.brave) == [.blocked(false)])
+        #expect(gate.running(true) == [.watch(true)])
+    }
+
+    @Test func aResumeWithoutAReasonAsksNothing() {
+        var gate = PageGate()
+        _ = gate.configure(Self.settings())
+        _ = gate.running(false)
+        #expect(gate.running(true).isEmpty)
+    }
+
+    // MARK: A press that was let through
+
+    @Test func aPressOnABlockedPageAsksAgain() {
+        var gate = Self.watching()
+        _ = gate.page(Self.page("blocked.example"))
+        #expect(gate.recheck() == [.watch(true)])
+        // The answer says the page is another one now (a web app that changed its path without an event).
+        #expect(gate.page(Self.page("blocked.example", "/other")).isEmpty)
+        #expect(gate.page(Self.page("fine.example")) == [.blocked(false)])
+    }
+
+    @Test func aPressOnAPageThatIsNotBlockedAsksNothing() {
+        var gate = Self.watching()
+        #expect(gate.recheck().isEmpty)
+        _ = gate.page(Self.page("blocked.example"))
+        _ = gate.page(nil)
+        #expect(gate.recheck().isEmpty)
+    }
+
+    @Test func aPressWithoutTheWatchAsksNothing() {
+        var gate = PageGate()
+        #expect(gate.recheck().isEmpty)
+    }
+
     // MARK: Chromium browsers
 
     @Test(arguments: ["brave-browser", "Brave-browser", "google-chrome", "chromium", "microsoft-edge", "vivaldi-stable", "opera"])

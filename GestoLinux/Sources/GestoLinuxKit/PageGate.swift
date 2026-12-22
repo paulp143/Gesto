@@ -21,15 +21,37 @@ public struct PageGate: Sendable {
     private var sites: Set<String> = []
     private var links = BlockedLinks.none
     private var isBrowserInFront = false
+    /// Gestures run, which is not so during a pause.
+    private var isRunning = true
     /// The last `page-watch` that was sent: whether the agent is asked.
     private var isWatching = false
     private var lastPage: ActivePage?
 
     public init() {}
 
-    /// The switch is on, the list has an active entry and a Chromium browser is in front.
+    /// Gestures run, the switch is on, the list has an active entry and a Chromium browser is in front.
     public var wantsWatch: Bool {
-        isEnabled && (!sites.isEmpty || !links.isEmpty) && isBrowserInFront
+        isRunning && isEnabled && (!sites.isEmpty || !links.isEmpty) && isBrowserInFront
+    }
+
+    /// Gestures run (`true`) or are paused. A pause ends the watch, and nothing is read while it lasts, but the
+    /// verdict stays: after the resume the page counts as blocked until the fresh report says otherwise.
+    public mutating func running(_ isRunning: Bool) -> [Action] {
+        guard isRunning != self.isRunning else { return [] }
+        self.isRunning = isRunning
+        if !isRunning {
+            guard self.isWatching else { return [] }
+            self.isWatching = false
+            return [.watch(false)]
+        }
+        return wantsWatch ? [ask()] : []
+    }
+
+    /// A press of the mouse button was let through on a blocked page: the page may be another one by now (a web app
+    /// that changes only its path raises no event), so the agent is asked again. Nothing on a page that is not blocked.
+    public mutating func recheck() -> [Action] {
+        guard isBlocked, wantsWatch else { return [] }
+        return [ask()]
     }
 
     /// The settings changed. Only the switch and the list matter; anything else changes nothing.

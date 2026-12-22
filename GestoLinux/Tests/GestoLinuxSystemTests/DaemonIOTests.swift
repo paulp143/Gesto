@@ -467,6 +467,25 @@ struct DaemonIOTests {
         #expect(agent.pageWatches.last == false)
     }
 
+    /// A web app can change its page without an event: a press that is let through on a blocked page asks again, and
+    /// the new report decides. Nothing is asked without a press, and not while the page is not blocked.
+    @Test func aPressOnABlockedPageAsksAgainAndTheNewReportCanLiftTheBlock() throws {
+        let daemon = try Daemon(blocking: Self.blockingSettings())
+        defer { daemon.tearDown() }
+        let agent = try #require(daemon.agent)
+        let arguments = try #require(daemon.source.arguments)
+        daemon.focus(Self.brave)
+        arguments.onBlockedPress()
+        #expect(agent.pageWatches.count == 2, "not blocked yet: nothing is asked for a press")
+        agent.reportPage("blocked.example", "/")
+        #expect(daemon.source.gesturesBlocked)
+        let asked = agent.pageWatches.count
+        arguments.onBlockedPress()
+        #expect(agent.pageWatches.count == asked + 1)
+        agent.reportPage("fine.example", "/")
+        #expect(!daemon.source.gesturesBlocked)
+    }
+
     /// An answer that was on its way when the window changed belongs to the old question and must not block the new
     /// window.
     @Test func anOldAnswerIsNoAnswer() throws {
@@ -516,7 +535,7 @@ struct DaemonIOTests {
         let source = io.makeSource(DaemonIO.SourceArguments(
             configuration: LinuxRecognizerSettings.configuration(for: .default, overrideCounts: nil),
             grabsDevices: true, reportsProgress: false, modifierProbeKind: .x11, log: { _ in },
-            onStrokeProgress: { _ in }, onStrokeEnd: { _ in }, onTrailTick: {}
+            onStrokeProgress: { _ in }, onStrokeEnd: { _ in }, onTrailTick: {}, onBlockedPress: {}
         ))
         #expect(source is LinuxGestureInputSource)
         #expect(!source.isRunning)

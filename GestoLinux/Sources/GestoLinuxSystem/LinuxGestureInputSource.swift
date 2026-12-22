@@ -46,6 +46,7 @@ public final class LinuxGestureInputSource: GestureInputSource {
     private let onStrokeProgress: @MainActor @Sendable (StrokeProgress) -> Void
     private let onStrokeEnd: @MainActor @Sendable (StrokeEnd) -> Void
     private let onTrailTick: @MainActor @Sendable () -> Void
+    private let onBlockedPress: @MainActor @Sendable () -> Void
 
     /// How often a new tolerance was written to the reader, for tests.
     private(set) var recognizerWriteCount = 0
@@ -78,7 +79,8 @@ public final class LinuxGestureInputSource: GestureInputSource {
         log: @escaping @Sendable (String) -> Void,
         onStrokeProgress: @escaping @MainActor @Sendable (StrokeProgress) -> Void,
         onStrokeEnd: @escaping @MainActor @Sendable (StrokeEnd) -> Void,
-        onTrailTick: @escaping @MainActor @Sendable () -> Void = {}
+        onTrailTick: @escaping @MainActor @Sendable () -> Void = {},
+        onBlockedPress: @escaping @MainActor @Sendable () -> Void = {}
     ) {
         self.recognizerConfiguration = configuration
         self.grabsDevices = grabsDevices
@@ -88,6 +90,7 @@ public final class LinuxGestureInputSource: GestureInputSource {
         self.onStrokeProgress = onStrokeProgress
         self.onStrokeEnd = onStrokeEnd
         self.onTrailTick = onTrailTick
+        self.onBlockedPress = onBlockedPress
     }
 
     deinit {
@@ -218,6 +221,7 @@ public final class LinuxGestureInputSource: GestureInputSource {
         let handler = onStrokeEnd
         let progressHandler = onStrokeProgress
         let trailHandler = onTrailTick
+        let blockedPressHandler = onBlockedPress
         generation += 1
         let startedGeneration = generation
         let loopConfiguration = ReaderLoopConfiguration(
@@ -234,6 +238,7 @@ public final class LinuxGestureInputSource: GestureInputSource {
             reportsProgress: reportsProgress,
             onStrokeProgress: { progress in Task { @MainActor in progressHandler(progress) } },
             onTrailTick: { Task { @MainActor in trailHandler() } },
+            onBlockedPress: { Task { @MainActor in blockedPressHandler() } },
             onExit: { [weak self] in
                 Task { @MainActor in self?.readerDidExit(generation: startedGeneration) }
             }

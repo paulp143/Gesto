@@ -66,6 +66,8 @@ package struct DaemonIO {
         package let onStrokeProgress: @MainActor @Sendable (StrokeProgress) -> Void
         package let onStrokeEnd: @MainActor @Sendable (StrokeEnd) -> Void
         package let onTrailTick: @MainActor @Sendable () -> Void
+        /// A press of the trigger button passed through because the page in front is blocked (issue #336).
+        package let onBlockedPress: @MainActor @Sendable () -> Void
     }
 
     /// The arguments of `AgentConnection.init`.
@@ -108,7 +110,8 @@ package struct DaemonIO {
                     log: $0.log,
                     onStrokeProgress: $0.onStrokeProgress,
                     onStrokeEnd: $0.onStrokeEnd,
-                    onTrailTick: $0.onTrailTick
+                    onTrailTick: $0.onTrailTick,
+                    onBlockedPress: $0.onBlockedPress
                 )
             },
             makeKeyboard: { try UInputKeyboard() },
