@@ -225,6 +225,41 @@ struct OverlayPresentersTests {
         #expect(sent.messages.isEmpty)
     }
 
+    /// A foreign key interrupts a visible key or modifier stroke: the engine reports exactly one end and the HUD
+    /// is hidden with it, also at the later release of the trigger.
+    @Test(arguments: [true, false])
+    func aForeignKeyEndsTheStrokeAndHidesTheHud(usesModifierTrigger: Bool) throws {
+        let trigger = usesModifierTrigger
+            ? try #require(GestureTrigger(holding: [.control, .option]))
+            : GestureTrigger(key: try #require(TriggerKey(code: 67, label: "F9")))
+        let down: TriggerKeyInput = usesModifierTrigger
+            ? .modifiersChanged([.control, .option])
+            : .keyDown(code: 67, modifiers: [], isRepeat: false)
+        let up: TriggerKeyInput = usesModifierTrigger ? .modifiersChanged([]) : .keyUp(code: 67)
+        let held: PointerModifiers = usesModifierTrigger ? [.control, .option] : []
+        let sent = Sent()
+        let hud = Self.hud(sent)
+        var engine = KeyStrokeEngine(tracker: StrokeTracker(trigger: trigger))
+        var ends: [StrokeEnd] = []
+
+        #expect(engine.handle(down, timestamp: 0) == nil)
+        hud.handle(.pressed)
+        let motion = InputEvent(type: EventType.rel, code: EventCode.relY, value: 60, seconds: 1, microseconds: 0)
+        _ = engine.observe([motion, .synReport(seconds: 1, microseconds: 0)])
+        let progress = engine.takeProgress()
+        hud.handle(try #require(progress))
+        for input in [TriggerKeyInput.keyDown(code: 20, modifiers: held, isRepeat: false), up] {
+            if let end = engine.handle(input, timestamp: 2) {
+                ends.append(end)
+                hud.strokeEnded(end)
+            }
+        }
+
+        #expect(ends == [.withoutGesture])
+        #expect(sent.messages.last == .hudHide)
+        #expect(sent.messages.filter { $0 == .hudHide }.count == 1)
+    }
+
     @Test func aLateTrailTickAfterTheStrokeEndedIsDropped() {
         let sent = Sent()
         let hud = Self.hud(sent)
