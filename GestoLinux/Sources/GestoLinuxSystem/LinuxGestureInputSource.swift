@@ -16,6 +16,15 @@ public final class LinuxGestureInputSource: GestureInputSource {
     private(set) var recognizerConfiguration: RecognizerConfiguration
     /// The trigger the reader uses or will use at its next start (issue #282).
     private(set) var trigger: GestureTrigger = .secondaryButtonDrag
+    /// The page in front is blocked (issue #336): the reader lets a press of the trigger button through. Kept like the
+    /// trigger and the tolerance, so it survives a pause and a restart of the reader: it is part of the configuration
+    /// of every reader that starts.
+    private(set) var gesturesBlocked = false
+    /// Writes of the block that went through, and the value the last reader started with, for tests.
+    private(set) var gesturesBlockedWriteCount = 0
+    private(set) var startedWithBlock: Bool?
+    /// `true` while the last write of the block did not go through; the next call sends it again.
+    private var gesturesBlockedWriteIsPending = false
     /// Trigger and key-event writes that went through, for tests.
     private(set) var triggerWriteCount = 0
     private(set) var keyInputWriteCount = 0
@@ -136,6 +145,19 @@ public final class LinuxGestureInputSource: GestureInputSource {
         if written == bytes.count { recognizerWriteCount += 1 }
     }
 
+    /// Tells the reader whether the page in front is blocked (issue #336). Nothing happens if it did not change.
+    /// Never blocks: a write that does not go through is sent again by the next call. Before the start the value is
+    /// only stored and handed to the reader at `start()`. A stroke that is running is not touched.
+    public func setGesturesBlocked(_ blocked: Bool) {
+        guard blocked != gesturesBlocked || gesturesBlockedWriteIsPending else { return }
+        gesturesBlocked = blocked
+        guard let control = controlPipe else { return }
+        let bytes = ReaderControlDecoder.encode(.gesturesBlocked(blocked))
+        let written = bytes.withUnsafeBytes { Glibc.write(control.write, $0.baseAddress, $0.count) }
+        gesturesBlockedWriteIsPending = written != bytes.count
+        if written == bytes.count { gesturesBlockedWriteCount += 1 }
+    }
+
     /// Hands the trigger to the reader thread (issue #282). Nothing happens if it did not change. Never blocks: a
     /// write that does not go through is sent again by the next call. Before the start the value is only stored.
     public func setTrigger(_ trigger: GestureTrigger) {
@@ -203,6 +225,7 @@ public final class LinuxGestureInputSource: GestureInputSource {
             controlReadFD: controlEnds.read,
             recognizer: recognizerConfiguration,
             trigger: trigger,
+            gesturesBlocked: gesturesBlocked,
             modifierProbeKind: modifierProbeKind,
             shellProbe: modifierProbeKind == .shell ? duplicateOfShellProbe() : nil,
             grabsDevices: grabsDevices,
@@ -227,6 +250,8 @@ public final class LinuxGestureInputSource: GestureInputSource {
         stopPipe = pipeEnds
         controlPipe = controlEnds
         controlWriteIsPending = false
+        gesturesBlockedWriteIsPending = false
+        startedWithBlock = gesturesBlocked
         probeWriteIsPending = false
         cancelWriteIsPending = false
         finished = done

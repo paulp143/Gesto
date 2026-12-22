@@ -17,6 +17,8 @@ struct ReaderLoopConfiguration: Sendable {
     let recognizer: RecognizerConfiguration
     /// The trigger to start with; later values arrive through the control pipe (issue #282).
     let trigger: GestureTrigger
+    /// Whether the page in front is blocked at the start (issue #336); later values arrive through the control pipe.
+    let gesturesBlocked: Bool
     /// Where the modifiers of a button trigger are asked.
     let modifierProbeKind: ModifierProbeKind
     /// A duplicate of the extension's probe connection, owned by the reader; later ones arrive through the control
@@ -89,6 +91,8 @@ struct EvdevReaderLoop {
     private var recognizer: RecognizerConfiguration
     /// The trigger the devices and the key-stroke engine follow (issue #282).
     private var trigger: GestureTrigger
+    /// The page in front is blocked: a press of the trigger button passes through (issue #336). Read at the press only.
+    private var gesturesBlocked: Bool
     /// Strokes of a held key or modifier trigger, fed with the key events and the frames of every mouse.
     private var keyStroke: KeyStrokeEngine
     /// Reads the modifiers at a press of a button trigger with modifiers (issue #282).
@@ -108,6 +112,7 @@ struct EvdevReaderLoop {
         self.configuration = configuration
         self.recognizer = configuration.recognizer
         self.trigger = configuration.trigger
+        self.gesturesBlocked = configuration.gesturesBlocked
         self.modifiers = ModifierProbeSlot(
             kind: configuration.modifierProbeKind, shellDescriptor: configuration.shellProbe
         )
@@ -315,6 +320,9 @@ struct EvdevReaderLoop {
             modifiers.replaceShellDescriptor(descriptor >= 0 ? descriptor : nil)
         case .cancelKeyStroke:
             if keyStroke.cancelStroke() { pendingEnds.append(.withoutGesture) }
+        case .gesturesBlocked(let blocked):
+            // Only the next press looks at it; a stroke that is running is not cancelled.
+            gesturesBlocked = blocked
         }
     }
 
@@ -421,7 +429,7 @@ struct EvdevReaderLoop {
                 // Yes is the wanted set, no is none, unknown lets the press pass through.
                 guard let wanted, let matches = probe?.matches(wanted) else { return nil }
                 return matches ? wanted : []
-            }) {
+            }, isBlocked: gesturesBlocked) {
                 pendingEnds.append(end)
             }
             if keyStroke.isStrokeActive, let end = keyStroke.observe(device.assembler.frame) {

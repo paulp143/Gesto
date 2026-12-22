@@ -98,11 +98,13 @@ public struct GestureFrameEngine: Sendable {
 
     public var isStrokeActive: Bool { tracker.isStrokeActive }
 
-    /// `frame` ends with SYN_REPORT. Appends forwarded and replayed events to `output`; never clears it.
+    /// `frame` ends with SYN_REPORT. Appends forwarded and replayed events to `output`; never clears it. `isBlocked`:
+    /// a press of the trigger button in this frame passes through and starts no stroke (the page in front is blocked).
     public mutating func process(
         _ frame: [InputEvent],
         into output: inout [InputEvent],
-        readModifiers: () -> PointerModifiers? = { [] }
+        readModifiers: () -> PointerModifiers? = { [] },
+        isBlocked: Bool = false
     ) -> StrokeEnd? {
         guard let last = frame.last else { return nil }
         let timestamp = last.timestamp
@@ -123,6 +125,9 @@ public struct GestureFrameEngine: Sendable {
                 flush(&pendingX, &pendingY, timestamp)
                 switch event.value {
                 case 1:
+                    // The page in front is blocked (issue #336): the press passes through, whatever the trigger is.
+                    // Looked at only here, so a stroke that is running goes on.
+                    if isBlocked { break }
                     // The modifiers are read only here, at the press; `nil` lets the press pass through.
                     guard let modifiers = pressModifiers(readModifiers) else { break }
                     // Motion earlier in the frame happened before the press and is no part of the stroke.

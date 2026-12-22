@@ -19,6 +19,41 @@ struct LinuxGestureInputSourceTests {
         )
     }
 
+    /// The block of the page in front (issue #336) is kept like the trigger and the tolerance: it is stored before the
+    /// start, goes to a running reader once per change, and a reader that starts again gets it with its configuration.
+    @Test func theBlockIsStoredBeforeTheStartAndSentOncePerChange() throws {
+        let source = Self.source()
+        #expect(!source.gesturesBlocked)
+        source.setGesturesBlocked(true)
+        #expect(source.gesturesBlocked)
+        #expect(source.gesturesBlockedWriteCount == 0)
+        try source.start()
+        defer { source.stop() }
+        source.setGesturesBlocked(true)
+        #expect(source.gesturesBlockedWriteCount == 0)
+        source.setGesturesBlocked(false)
+        source.setGesturesBlocked(false)
+        #expect(source.gesturesBlockedWriteCount == 1)
+        source.setGesturesBlocked(true)
+        #expect(source.gesturesBlockedWriteCount == 2)
+    }
+
+    @Test func theBlockSurvivesAStopAndANewStart() throws {
+        let source = Self.source()
+        try source.start()
+        source.setGesturesBlocked(true)
+        source.stop()
+        #expect(source.gesturesBlocked)
+        try source.start()
+        defer { source.stop() }
+        #expect(source.gesturesBlocked)
+        // The new reader got it with its configuration: setting the same value again writes nothing.
+        let writes = source.gesturesBlockedWriteCount
+        source.setGesturesBlocked(true)
+        #expect(source.gesturesBlockedWriteCount == writes)
+        #expect(source.startedWithBlock == true)
+    }
+
     @Test func stopBeforeStartIsANoOp() {
         let source = Self.source()
         source.stop()

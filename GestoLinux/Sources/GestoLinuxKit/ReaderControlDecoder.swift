@@ -10,6 +10,9 @@ public enum ReaderControlMessage: Sendable, Equatable {
     case shellProbe(Int32)
     /// The stroke of a key or modifier trigger ends without a gesture, because its release will not arrive.
     case cancelKeyStroke
+    /// The page in front is blocked (`true`) or not (issue #336): a press of the trigger button while it is blocked
+    /// passes through. A stroke that is running is not touched.
+    case gesturesBlocked(Bool)
 }
 
 /// A trigger as the reader thread needs it: its kind, button number, modifiers and key code. The key label does not
@@ -79,6 +82,7 @@ public struct ReaderControlDecoder: Sendable {
     private static let keyInputTag: UInt8 = 3
     private static let shellProbeTag: UInt8 = 4
     private static let cancelKeyStrokeTag: UInt8 = 5
+    private static let gesturesBlockedTag: UInt8 = 6
 
     /// Bytes of a message that arrived in pieces. A pipe write of 9 bytes is atomic, so this stays empty in practice.
     private var remainder: [UInt8] = []
@@ -118,6 +122,9 @@ public struct ReaderControlDecoder: Sendable {
             put(UInt64(UInt32(bitPattern: descriptor)), count: 4, at: 1, into: &bytes)
         case .cancelKeyStroke:
             bytes[0] = cancelKeyStrokeTag
+        case .gesturesBlocked(let blocked):
+            bytes[0] = gesturesBlockedTag
+            bytes[1] = blocked ? 1 : 0
         }
         return bytes
     }
@@ -162,6 +169,8 @@ public struct ReaderControlDecoder: Sendable {
             return .shellProbe(Int32(bitPattern: UInt32(truncatingIfNeeded: read(bytes, at: 1, count: 4))))
         case cancelKeyStrokeTag:
             return .cancelKeyStroke
+        case gesturesBlockedTag:
+            return .gesturesBlocked(bytes[start + 1] != 0)
         default:
             return nil
         }
