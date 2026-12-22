@@ -76,8 +76,8 @@ public enum AgentWireFormat {
             return line(fields)
         case .functionMenuClose:
             return line(["function-menu-close"])
-        case .pageWatch(let enabled):
-            return line(["page-watch", enabled ? "1" : "0"])
+        case .pageWatch(let enabled, let number):
+            return line(["page-watch", enabled ? "1" : "0", String(number)])
         }
     }
 
@@ -91,8 +91,8 @@ public enum AgentWireFormat {
         case .searchFiles(let query): line(["search-files", escaped(query)])
         case .filesLaunchFailed: line(["files-launch-failed"])
         case .functionMenuChoose(let id, let index): line(["function-menu-choose", String(id), String(index)])
-        case .page(let host, let path): line(["page", escaped(host), escaped(path)])
-        case .pageNone: line(["page-none"])
+        case .page(let number, let host, let path): line(["page", String(number), escaped(host), escaped(path)])
+        case .pageNone(let number): line(["page-none", String(number)])
         }
     }
 
@@ -177,9 +177,10 @@ public enum AgentWireFormat {
             return .functionMenuOpen(id: items.id, items: items.rows)
         case ("function-menu-close", 0):
             return .functionMenuClose
-        case ("page-watch", 1):
-            guard let enabled = flag(arguments[arguments.startIndex]) else { return nil }
-            return .pageWatch(enabled)
+        case ("page-watch", 2):
+            guard let enabled = flag(arguments[arguments.startIndex]),
+                  let number = number(arguments[arguments.startIndex + 1]) else { return nil }
+            return .pageWatch(enabled: enabled, number: number)
         default:
             return nil
         }
@@ -211,12 +212,14 @@ public enum AgentWireFormat {
         case ("function-menu-choose", 2):
             guard let id = number(fields[1]), let index = number(fields[2]) else { return nil }
             return .functionMenuChoose(id: id, index: index)
-        case ("page", 2):
-            // A page has a host; the path may be empty (the root page). Both are bounded.
-            guard let host = unescaped(fields[1]), !host.isEmpty, host.utf8.count <= maximumPageHostBytes,
-                  let path = unescaped(fields[2]), path.utf8.count <= maximumPagePathBytes else { return nil }
-            return .page(host: host, path: path)
-        case ("page-none", 0): return .pageNone
+        case ("page", 3):
+            // A page has a number and a host; the path may be empty (the root page). Both are bounded.
+            guard let number = number(fields[1]),
+                  let host = unescaped(fields[2]), !host.isEmpty, host.utf8.count <= maximumPageHostBytes,
+                  let path = unescaped(fields[3]), path.utf8.count <= maximumPagePathBytes else { return nil }
+            return .page(number: number, host: host, path: path)
+        case ("page-none", 1):
+            return number(fields[1]).map { .pageNone(number: $0) }
         default: return nil
         }
     }

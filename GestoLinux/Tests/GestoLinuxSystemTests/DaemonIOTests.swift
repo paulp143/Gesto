@@ -94,8 +94,17 @@ private final class FakeAgent: AgentLink {
     func stop() { isStarted = false }
 
     var pageWatches: [Bool] {
-        sent.compactMap { if case .pageWatch(let enabled) = $0 { enabled } else { nil } }
+        sent.compactMap { if case .pageWatch(let enabled, _) = $0 { enabled } else { nil } }
     }
+
+    /// The number of the last question; the agent answers with it.
+    var lastNumber: Int {
+        sent.reversed().lazy.compactMap { if case .pageWatch(_, let number) = $0 { number } else { nil } }.first ?? 0
+    }
+
+    /// The agent reports the page for its last question, as it does.
+    func reportPage(_ host: String, _ path: String) { say(.page(number: lastNumber, host: host, path: path)) }
+    func reportNone() { say(.pageNone(number: lastNumber)) }
 
     /// The agent says something.
     func say(_ message: AgentToDaemon) { onMessage?(message) }
@@ -323,7 +332,7 @@ struct DaemonIOTests {
         daemon.focus(Self.brave)
         #expect(agent.pageWatches.isEmpty)
         // A report that nobody asked for changes nothing.
-        agent.say(.page(host: "blocked.example", path: "/"))
+        agent.reportPage("blocked.example", "/")
         #expect(!daemon.source.gesturesBlocked)
         #expect(!daemon.desktop.isTriggerSuspended)
     }
@@ -347,19 +356,19 @@ struct DaemonIOTests {
         daemon.focus(Self.brave)
         #expect(agent.pageWatches == [true, true])
         // The page of the report is unknown or fine: gestures stay.
-        agent.say(.pageNone)
-        agent.say(.page(host: "fine.example", path: "/"))
+        agent.reportNone()
+        agent.reportPage("fine.example", "/")
         #expect(!daemon.source.gesturesBlocked)
         #expect(!daemon.desktop.isTriggerSuspended)
         // The blocked page: the button passes through and the key goes back to the app.
-        agent.say(.page(host: "blocked.example", path: "/a"))
+        agent.reportPage("blocked.example", "/a")
         #expect(daemon.source.gesturesBlocked)
         #expect(daemon.desktop.isTriggerSuspended)
         // Every change of focus allows first.
         daemon.focus(Self.brave, window: 2)
         #expect(!daemon.source.gesturesBlocked)
         #expect(!daemon.desktop.isTriggerSuspended)
-        agent.say(.page(host: "blocked.example", path: "/"))
+        agent.reportPage("blocked.example", "/")
         #expect(daemon.source.gesturesBlocked)
         daemon.focus("org.gnome.Nautilus")
         #expect(!daemon.source.gesturesBlocked)
@@ -373,7 +382,7 @@ struct DaemonIOTests {
         defer { daemon.tearDown() }
         let agent = try #require(daemon.agent)
         daemon.focus(Self.brave)
-        agent.say(.page(host: "blocked.example", path: "/"))
+        agent.reportPage("blocked.example", "/")
         #expect(daemon.source.gesturesBlocked)
         // Pause: the trigger is given back anyway, and the page is still blocked.
         daemon.desktop.events?.overlayReply(.togglePause)
@@ -408,7 +417,7 @@ struct DaemonIOTests {
         let arguments = try #require(daemon.source.arguments)
         daemon.focus(Self.brave)
         arguments.onStrokeProgress(.pressed)
-        agent.say(.page(host: "blocked.example", path: "/"))
+        agent.reportPage("blocked.example", "/")
         #expect(!daemon.desktop.isTriggerSuspended)
         #expect(!daemon.source.gesturesBlocked)
         arguments.onStrokeEnd(.gesture(Gesture(.left)))
@@ -421,7 +430,7 @@ struct DaemonIOTests {
         defer { daemon.tearDown() }
         let agent = try #require(daemon.agent)
         daemon.focus(Self.brave)
-        agent.say(.page(host: "blocked.example", path: "/"))
+        agent.reportPage("blocked.example", "/")
         #expect(daemon.source.gesturesBlocked)
         let asked = agent.pageWatches.count
         agent.end()
@@ -437,8 +446,8 @@ struct DaemonIOTests {
         defer { daemon.tearDown() }
         let agent = try #require(daemon.agent)
         daemon.focus(Self.brave)
-        agent.say(.page(host: "blocked.example", path: "/"))
-        agent.say(.pageNone)
+        agent.reportPage("blocked.example", "/")
+        agent.reportNone()
         #expect(!daemon.source.gesturesBlocked)
         let asked = agent.pageWatches.count
         // Asked again with the next change of focus, not before.
@@ -451,19 +460,51 @@ struct DaemonIOTests {
         defer { daemon.tearDown() }
         let agent = try #require(daemon.agent)
         daemon.focus(Self.brave)
-        agent.say(.page(host: "blocked.example", path: "/"))
+        agent.reportPage("blocked.example", "/")
         #expect(daemon.source.gesturesBlocked)
         try daemon.change { $0.linuxSiteBlockingEnabled = false }
         #expect(await eventually { !daemon.source.gesturesBlocked })
         #expect(agent.pageWatches.last == false)
     }
 
+    /// An answer that was on its way when the window changed belongs to the old question and must not block the new
+    /// window.
+    @Test func anOldAnswerIsNoAnswer() throws {
+        let daemon = try Daemon(blocking: Self.blockingSettings())
+        defer { daemon.tearDown() }
+        let agent = try #require(daemon.agent)
+        daemon.focus(Self.brave)
+        let old = agent.lastNumber
+        daemon.focus(Self.brave, window: 2)
+        #expect(agent.lastNumber > old)
+        agent.say(.page(number: old, host: "blocked.example", path: "/"))
+        #expect(!daemon.source.gesturesBlocked)
+        agent.reportPage("blocked.example", "/")
+        #expect(daemon.source.gesturesBlocked)
+        // The answer to the question before is dropped now, also when it allows.
+        agent.say(.pageNone(number: old))
+        #expect(daemon.source.gesturesBlocked)
+    }
+
+    @Test func aLateAnswerAfterStopIsNoAnswer() throws {
+        let daemon = try Daemon(blocking: Self.blockingSettings())
+        defer { daemon.tearDown() }
+        let agent = try #require(daemon.agent)
+        daemon.focus(Self.brave)
+        let asked = agent.lastNumber
+        daemon.focus("org.gnome.Nautilus")
+        #expect(agent.pageWatches.last == false)
+        #expect(agent.lastNumber > asked)
+        agent.say(.page(number: asked, host: "blocked.example", path: "/"))
+        #expect(!daemon.source.gesturesBlocked)
+    }
+
     @Test func theLogsNameNeitherHostNorPath() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let daemon = try String(contentsOf: root.appendingPathComponent("Sources/GestoLinuxSystem/DaemonApp.swift"), encoding: .utf8)
         // The handling of a report holds the host and the path: nothing in it may log.
-        let start = try #require(daemon.range(of: "case .page(let host, let path):"))
-        let end = try #require(daemon.range(of: "case .pageNone:", range: start.upperBound..<daemon.endIndex))
+        let start = try #require(daemon.range(of: "case .page(let number, let host, let path):"))
+        let end = try #require(daemon.range(of: "case .pageNone(let number):", range: start.upperBound..<daemon.endIndex))
         #expect(!daemon[start.lowerBound..<end.upperBound].contains("log("))
         let gate = try String(contentsOf: root.appendingPathComponent("Sources/GestoLinuxKit/PageGate.swift"), encoding: .utf8)
         #expect(!gate.contains("log("))

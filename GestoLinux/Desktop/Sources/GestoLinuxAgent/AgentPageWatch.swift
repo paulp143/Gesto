@@ -29,14 +29,18 @@ final class AgentPageWatch {
         self.send = send
     }
 
-    /// The daemon's `page-watch`.
-    func watch(_ enabled: Bool) {
+    /// The number of the last question; every report carries it, so the daemon can tell an old answer from a new one.
+    private var number = 0
+
+    /// The daemon's `page-watch`, with the number of the question.
+    func watch(_ enabled: Bool, number: Int) {
+        self.number = number
         perform(state.watch(enabled))
     }
 
     /// The agent ends: the connection goes with it.
     func stop() {
-        watch(false)
+        perform(state.watch(false))
     }
 
     private func perform(_ actions: [PageWatchState.Action]) {
@@ -47,7 +51,7 @@ final class AgentPageWatch {
             case .query: startQuery()
             case .schedule: scheduleSettle()
             case .send(let page):
-                send(page.map { .page(host: $0.host, path: $0.path) } ?? .pageNone)
+                send(page.map { .page(number: number, host: $0.host, path: $0.path) } ?? .pageNone(number: number))
             }
         }
     }

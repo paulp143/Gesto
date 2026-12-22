@@ -23,7 +23,7 @@ struct OverlayRouterTests {
         .launchFiles,
         .functionMenuOpen(id: 1, items: []),
         .functionMenuClose,
-        .pageWatch(true),
+        .pageWatch(enabled: true, number: 1),
     ]
 
     /// Exhaustive on purpose: a new kind of message does not compile until it has a target here.

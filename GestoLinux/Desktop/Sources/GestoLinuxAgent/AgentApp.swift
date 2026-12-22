@@ -193,8 +193,8 @@ final class AgentApp {
             functionMenu.open(id: id, items: items)
         case .functionMenuClose:
             functionMenu.close()
-        case .pageWatch(let enabled):
-            pageWatch.watch(enabled)
+        case .pageWatch(let enabled, let number):
+            pageWatch.watch(enabled, number: number)
         }
     }
 

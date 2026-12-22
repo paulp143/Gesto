@@ -38,8 +38,9 @@ struct WireContractTests {
         (.functionMenuOpen(id: 7, items: [FunctionMenuItem(iconName: "mail-reply-sender-symbolic", title: "Reply", shortcutLabel: "Ctrl+R"), FunctionMenuItem(iconName: "", title: "Archive", shortcutLabel: "")]), "function-menu-open\t7\tmail-reply-sender-symbolic\tReply\tCtrl+R\t\tArchive\t"),
         (.functionMenuClose, "function-menu-close"),
         // Issue #336: read the page of a Chromium browser, only while the daemon asks for it.
-        (.pageWatch(true), "page-watch\t1"),
-        (.pageWatch(false), "page-watch\t0"),
+        // The number counts the questions of the daemon; the answers carry the number of the last one.
+        (.pageWatch(enabled: true, number: 3), "page-watch\t1\t3"),
+        (.pageWatch(enabled: false, number: 4), "page-watch\t0\t4"),
     ]
 
     static let agentToDaemon: [(AgentToDaemon, String)] = [
@@ -53,9 +54,9 @@ struct WireContractTests {
         (.filesLaunchFailed, "files-launch-failed"),
         (.functionMenuChoose(id: 7, index: 2), "function-menu-choose\t7\t2"),
         // Issue #336: host and path only; the path is empty for the root.
-        (.page(host: "example.com", path: "/docs"), "page\texample.com\t/docs"),
-        (.page(host: "example.com", path: ""), "page\texample.com\t"),
-        (.pageNone, "page-none"),
+        (.page(number: 3, host: "example.com", path: "/docs"), "page\t3\texample.com\t/docs"),
+        (.page(number: 3, host: "example.com", path: ""), "page\t3\texample.com\t"),
+        (.pageNone(number: 3), "page-none\t3"),
     ]
 
     static let updateCommands: [(UpdateCommand, String)] = [

@@ -34,6 +34,8 @@ public final class DaemonApp {
     private var agent: (any AgentLink)?
     /// Which page in front blocks the gestures, and when the agent is asked for it (issue #336).
     private var pageGate = PageGate()
+    /// The number of the last `page-watch` that was sent; only reports with it are taken.
+    private var pageWatchNumber = 0
     /// A stroke is under way, as far as the progress tells. A block that comes during it waits for its end.
     private var isStrokeRunning = false
     /// What `updateTriggerActivity` last gave to the desktop: `true` if the trigger runs. `nil` before the first time.
@@ -414,10 +416,13 @@ public final class DaemonApp {
             functionMenu?.chosen(menuID: id, index: index)
         case .filesLaunchFailed:
             searchMenu?.filesLaunchFailed()
-        case .page(let host, let path):
-            // Host and path pass through here and nowhere else: never logged, never stored.
+        case .page(let number, let host, let path):
+            // Host and path pass through here and nowhere else: never logged, never stored. Only the answers to the
+            // last question count: an older one may belong to another window.
+            guard number == pageWatchNumber else { return }
             applyGate(pageGate.page(ActivePage(host: host, path: path)))
-        case .pageNone:
+        case .pageNone(let number):
+            guard number == pageWatchNumber else { return }
             applyGate(pageGate.page(nil))
         }
     }
@@ -559,7 +564,10 @@ public final class DaemonApp {
     private func applyGate(_ actions: [PageGate.Action]) {
         for action in actions {
             switch action {
-            case .watch(let isOn): send(.pageWatch(isOn))
+            case .watch(let isOn):
+                // A new number for every question, also for "stop": a late answer is then no answer.
+                pageWatchNumber += 1
+                send(.pageWatch(enabled: isOn, number: pageWatchNumber))
             case .blocked: updateTriggerActivity()
             }
         }
