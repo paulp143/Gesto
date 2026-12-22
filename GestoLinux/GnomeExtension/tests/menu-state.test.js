@@ -105,6 +105,48 @@ test('a menu the shell cannot show is reported closed to a search and dropped ot
     assertEqual(world.sent, [{type: 'search-menu-closed', id: '3'}], 'sent');
 });
 
+test('a menu that fails to show is reported closed to a search, so the daemon drops the text, and the error goes on', () => {
+    for (const [message, expected] of [[SEARCH, [{type: 'search-menu-closed', id: '3'}]], [FUNCTION, []]]) {
+        const world = {sent: []};
+        world.state = new MenuState({
+            show: () => {
+                throw new Error('no menu');
+            },
+            send: sent => world.sent.push(sent),
+        });
+        let failed = false;
+        try {
+            world.state.handle(message);
+        } catch (error) {
+            failed = true;
+        }
+        assert(failed, 'the error is passed on');
+        assertEqual(world.sent, expected, 'sent');
+        // The cleanup of the caller follows with a reset, which has nothing left to say.
+        world.state.reset();
+        assertEqual(world.sent, expected, 'sent after the reset');
+    }
+});
+
+test('a reset while the menu is still being built does not fail and leaves no menu behind', () => {
+    const world = {sent: [], menus: []};
+    world.state = new MenuState({
+        show: () => {
+            // A stroke begins while the shell builds the menu.
+            world.state.reset();
+            const menu = {isDestroyed: false, destroy() {
+                this.isDestroyed = true;
+            }};
+            world.menus.push(menu);
+            return menu;
+        },
+        send: sent => world.sent.push(sent),
+    });
+    world.state.handle(SEARCH);
+    assert(world.menus[0].isDestroyed, 'destroyed');
+    assertEqual(world.sent, [], 'sent');
+});
+
 test('a menu that closed by itself is destroyed with the next one or the reset', () => {
     const world = setup();
     world.state.handle(FUNCTION);

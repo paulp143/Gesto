@@ -36,14 +36,31 @@ export class MenuState {
         const open = this._open;
         this._open = null;
         this._destroyClosed();
-        open?.menu.destroy();
+        // Without a menu yet while the shell is still building it.
+        open?.menu?.destroy();
     }
 
     _show(rows, answer) {
         this.reset();
         const open = {menu: null, answer, row: null};
         this._open = open;
-        open.menu = this._effects.show(rows, row => this._chosen(open, row), () => this._closed(open));
+        let menu;
+        try {
+            menu = this._effects.show(rows, row => this._chosen(open, row), () => this._closed(open));
+        } catch (error) {
+            // A search that cannot be shown is over: the daemon drops the selected text now, not after its limit.
+            if (this._open === open) {
+                this._open = null;
+                this._report(open);
+            }
+            throw error;
+        }
+        if (this._open !== open) {
+            // Reset while the menu was built: nobody wants it any more.
+            menu?.destroy();
+            return;
+        }
+        open.menu = menu;
         if (open.menu !== null)
             return;
         this._open = null;
