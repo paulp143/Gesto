@@ -63,6 +63,9 @@ Schreibregeln:
 | App-Funktionsmenü | app function menu |
 | Neuerungen | What's New |
 | Bedienungshilfen | Accessibility |
+| GNOME-Erweiterung | GNOME Extension (Abschnittstitel), GNOME extension (im Satz) |
+| Website-Sperre | website blocking |
+| Websites (Tab) | Websites |
 | Tutorial | tutorial |
 | Statistik | statistics |
 | Aufnehmen | Record |
