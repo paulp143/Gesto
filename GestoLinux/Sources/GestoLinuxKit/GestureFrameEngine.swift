@@ -78,8 +78,9 @@ public struct GestureFrameEngine: Sendable {
         return pressed
     }
 
-    /// `true` once after a press of the trigger button that was let through because the page is blocked. The page may
-    /// be another one by now, which the daemon finds out by asking the agent again.
+    /// `true` once after a press that was let through on a blocked page: of the trigger button, or, with a key or
+    /// modifier trigger, of any mouse button. The page may be another one by now, which the daemon finds out by
+    /// asking the agent again.
     public mutating func takeBlockedPress() -> Bool {
         defer { blockedPress = false }
         return blockedPress
@@ -131,6 +132,12 @@ public struct GestureFrameEngine: Sendable {
                 pendingX += Double(event.value)
             case (EventType.rel, EventCode.relY):
                 pendingY += Double(event.value)
+            case (EventType.key, let code)
+                where triggerCode == nil && isBlocked && event.value == 1
+                    && code >= EventCode.btnLeft && code <= EventCode.btnTask:
+                // A key or modifier trigger: its press never comes through here, but a press of any mouse button on a
+                // blocked page is the user at work on the page. Reported once per press (a flag, no work per motion).
+                blockedPress = true
             case (EventType.key, let code) where code == triggerCode:
                 flush(&pendingX, &pendingY, timestamp)
                 switch event.value {

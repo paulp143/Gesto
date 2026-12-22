@@ -598,6 +598,32 @@ struct GestureFrameEngineTests {
         #expect(reads == 0)
     }
 
+    /// With a key or modifier trigger the engine never sees the trigger, but a press of any mouse button on a blocked
+    /// page is a sign that the user is working on the page: the daemon asks the agent again, once for every press.
+    @Test func withAKeyTriggerEveryMousePressOnABlockedPageIsReported() throws {
+        var engine = Self.engine(trigger: GestureTrigger(key: try #require(TriggerKey(code: 67, label: "F9"))))
+        var output: [InputEvent] = []
+        for code in [EventCode.btnLeft, EventCode.btnRight, EventCode.btnMiddle, EventCode.btnSide] {
+            _ = engine.process(Self.frame([Self.button(code, 1)]), into: &output, isBlocked: true)
+            #expect(engine.takeBlockedPress() == true, "button \(code)")
+            #expect(engine.takeBlockedPress() == false)
+            #expect(output.contains(Self.button(code, 1)), "the press is forwarded as always")
+        }
+        // The release, motion and wheels are no presses; a page that is not blocked reports nothing.
+        _ = engine.process(Self.frame([Self.button(EventCode.btnLeft, 0)]), into: &output, isBlocked: true)
+        _ = engine.process(Self.frame(Self.rel(30, 0)), into: &output, isBlocked: true)
+        #expect(engine.takeBlockedPress() == false)
+        _ = engine.process(Self.frame([Self.button(EventCode.btnLeft, 1)]), into: &output, isBlocked: false)
+        #expect(engine.takeBlockedPress() == false)
+    }
+
+    @Test func withModifiersOnlyEveryMousePressOnABlockedPageIsReported() throws {
+        var engine = Self.engine(trigger: try #require(GestureTrigger(holding: [.control, .option])))
+        var output: [InputEvent] = []
+        _ = engine.process(Self.frame([Self.button(EventCode.btnLeft, 1)]), into: &output, isBlocked: true)
+        #expect(engine.takeBlockedPress() == true)
+    }
+
     /// The block is looked at only at the press: a stroke that is running goes on and ends as usual.
     @Test func aStrokeThatIsRunningIsNotInterruptedByABlock() {
         var engine = Self.engine()
