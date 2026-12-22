@@ -134,12 +134,13 @@ jobs:
           bash scripts/tests/test-publish-draft.sh
 
       # A .deb of the branch for the acceptance test on a real machine, only when the workflow is started by hand.
-      # It is unsigned and no release: version 0.0.0 keeps it apart from every published package.
+      # It is unsigned and no release: version 0.0.<run number> stays below every published package, and each run is a
+      # new version, so the daemon renews the copy of the GNOME Shell extension in the home folder.
       - name: Build an unsigned .deb for testing
         if: github.event_name == 'workflow_dispatch'
         run: |
-          scripts/release/build-linux.sh --version 0.0.0 --output build/linux-stage
-          scripts/release/make-deb.sh --stage build/linux-stage --version 0.0.0 --output build/test-linux
+          scripts/release/build-linux.sh --version 0.0.${{ github.run_number }} --output build/linux-stage
+          scripts/release/make-deb.sh --stage build/linux-stage --version 0.0.${{ github.run_number }} --output build/test-linux
 
       - name: Upload the test .deb
         if: github.event_name == 'workflow_dispatch'
