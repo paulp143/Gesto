@@ -42,13 +42,15 @@ public enum GnomeExtensionState: Equatable, Sendable {
     case active
     case failed
 
-    /// The only shell version the extension is written for.
-    public static let supportedShellVersion = "46"
+    /// The shell versions the extension is written for, as text for the settings; the daemon's handshake decides.
+    public static var supportedShellVersion: String {
+        ShellHandshake.supportedShellMajors.sorted().map(String.init).joined(separator: ", ")
+    }
 
     public static func resolve(_ facts: GnomeExtensionFacts) -> GnomeExtensionState {
         guard facts.isGnomeSession else { return .notGnome }
         if let version = facts.shellVersion,
-           version.split(separator: ".").first.map(String.init) != supportedShellVersion {
+           !(version.split(separator: ".").first.flatMap { Int($0) }.map(ShellHandshake.supportedShellMajors.contains) ?? false) {
             return .unsupported(version: version)
         }
         guard facts.isInstalled, facts.isEnabled else { return .off }
