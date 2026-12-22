@@ -18,7 +18,8 @@
 # then, the test shell loads a second extension of this folder, input-extension/, which creates a virtual keyboard
 # and a virtual pointer with Clutter inside the headless shell and takes commands over the private session bus. The
 # section presses Alt, Ctrl, Shift, F9, C, T, Tab, Left and the left mouse button, moves the pointer and opens and
-# closes the clock menu of the shell, in that shell only: the headless shell has its own virtual monitor and seat, so nothing reaches the running desktop, no input
+# closes the clock menu of the shell, in that shell only:
+# the headless shell has its own virtual monitor and seat, so nothing reaches the running desktop, no input
 # device of the machine is opened and no uinput device is created. The test windows then print the keys and clicks
 # they receive into window.log of the temporary folder. It covers: Alt and click (the question and the wait for the
 # release, two strokes while Alt stays held), F9 (press, release, tap, Alt+Tab during the grab, a held mouse button,

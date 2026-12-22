@@ -123,7 +123,8 @@ final class GnomeDesktop: DesktopBackend {
     }
 
     /// With the extension, mouse buttons with modifiers, keys and modifiers alone. Without a connection, `pending`
-    /// while the user has a copy of the extension: a start or a locked screen must not count as a problem, a missing extension does.
+    /// while the user has a copy of the extension: a start or a locked screen must not count as a problem, a missing
+    /// extension does.
     var triggerAvailability: TriggerAvailability {
         if isConnected { return .available([.modifiedButtons, .keys]) }
         return isExtensionInstalled() ? .pending : .available([])
