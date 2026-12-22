@@ -322,9 +322,10 @@ void *gesto_atspi_open(gesto_int_cb connected, void *connected_ctx, gesto_releas
 /* Cancels every call, ends the subscriptions and the connection. A callback that was not called yet never is. */
 void gesto_atspi_close(void *handle);
 /* One asynchronous call about the object `bus` / `path` (a bus name and an object path of the accessibility bus).
-   `callback` runs at most once, on the main loop; `release(ctx)` runs exactly once. */
-void gesto_atspi_call(void *handle, int kind, const char *bus, const char *path, gesto_atspi_reply_cb callback,
-                      void *ctx, gesto_release release);
+   After `timeout_ms` without an answer the call fails (`ok` 0); 0 or less takes the default of 300 ms. `callback` runs
+   at most once, on the main loop; `release(ctx)` runs exactly once. */
+void gesto_atspi_call(void *handle, int kind, const char *bus, const char *path, int timeout_ms,
+                      gesto_atspi_reply_cb callback, void *ctx, gesto_release release);
 
 #endif
 

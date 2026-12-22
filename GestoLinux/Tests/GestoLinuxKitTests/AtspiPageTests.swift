@@ -23,6 +23,8 @@ struct AtspiPageTests {
             var children: [AtspiNodeRef] = []
             var uri: String?
             var isSilent = false
+            /// Never answers; the call fails only when the test lets its timeout run out (`frozen`).
+            var isFrozen = false
         }
 
         enum Call: Equatable {
@@ -40,6 +42,10 @@ struct AtspiPageTests {
         var calls: [Call] = []
         var hangs = false
         var failsAll = false
+        /// The timeouts the calls were given, in the order of the calls (children and state).
+        var timeouts: [Int] = []
+        /// The ends of the calls that were frozen: running one is the time-out of that call.
+        var frozen: [() -> Void] = []
         /// Answers of a hanging backend, kept until the test lets them through.
         var pending: [() -> Void] = []
         /// Children that appear only once the window was touched (the tree is empty at first, as S4 saw it).
@@ -53,7 +59,8 @@ struct AtspiPageTests {
         @discardableResult
         func add(_ role: String, under parent: AtspiNodeRef, state: UInt64 = 0, uri: String? = nil) -> AtspiNodeRef {
             counter += 1
-            let node = AtspiNodeRef(bus: ":1.\(counter)", path: "/node/\(counter)")
+            // An application has a bus connection of its own; everything below it is on the same one.
+            let node = AtspiNodeRef(bus: parent == root ? ":1.\(counter)" : parent.bus, path: "/node/\(counter)")
             entries[node] = Entry(role: role, state: state, uri: uri)
             entries[parent, default: Entry(role: "?")].children.append(node)
             return node
@@ -78,8 +85,14 @@ struct AtspiPageTests {
             if hangs { pending.append(run) } else { run() }
         }
 
-        func children(of node: AtspiNodeRef, completion: @escaping (AtspiResult<[AtspiNodeRef]>) -> Void) {
+        func children(of node: AtspiNodeRef, timeoutMilliseconds: Int, completion: @escaping (AtspiResult<[AtspiNodeRef]>) -> Void) {
             calls.append(.children(node))
+            timeouts.append(timeoutMilliseconds)
+            // An app that never answers: its call ends only when the test lets the timeout of the call run out.
+            if entries[node]?.isFrozen == true {
+                frozen.append { completion(.failure(.unavailable)) }
+                return
+            }
             guard let entry = entries[node], !entry.isSilent else { return answerFailure(completion) }
             answer(entry.children, completion)
         }
@@ -90,8 +103,9 @@ struct AtspiPageTests {
             answer(entry.role, completion)
         }
 
-        func state(of node: AtspiNodeRef, completion: @escaping (AtspiResult<UInt64>) -> Void) {
+        func state(of node: AtspiNodeRef, timeoutMilliseconds: Int, completion: @escaping (AtspiResult<UInt64>) -> Void) {
             calls.append(.state(node))
+            timeouts.append(timeoutMilliseconds)
             guard let entry = entries[node] else { return answerFailure(completion) }
             answer(entry.state, completion)
         }
@@ -263,6 +277,74 @@ struct AtspiPageTests {
         let active = backend.window()
         backend.add("document web", under: active, state: Self.shown, uri: "https://active.example.com/x")
         #expect(Self.run(backend).page == PageAddress(host: "active.example.com", path: "/x"))
+    }
+
+    // MARK: A hanging app
+
+    /// Every app is asked at the same time, with a short time of its own: an app that never answers costs that time
+    /// once, not the whole deadline, and the others are not held up by it.
+    @Test func aFrozenAppIsAskedAtTheSameTimeAsTheOthers() {
+        let backend = FakeBackend()
+        let frozen = backend.add("application", under: backend.root)
+        backend.entries[frozen]?.isFrozen = true
+        let window = backend.window()
+        backend.add("document web", under: window, state: Self.shown, uri: "https://example.com/a")
+        var result: PageAddress??
+        let query = AtspiPageQuery(backend: backend)
+        query.start { result = .some($0) }
+        // Before the frozen app's time is up, the others have been asked: the windows of the real app were read.
+        let reads = backend.calls.filter { if case .children(let node) = $0 { node != frozen } else { false } }
+        #expect(reads.count >= 2, "the other apps were asked while the frozen one is still silent")
+        #expect(result == nil, "the scan waits for the frozen app's time only")
+        #expect(backend.frozen.count == 1)
+        backend.frozen.removeFirst()()
+        #expect(result == .some(.some(PageAddress(host: "example.com", path: "/a"))))
+    }
+
+    @Test func theScanCallsAreShortAndTheTreeCallsAreNot() {
+        let backend = FakeBackend()
+        let window = backend.window()
+        backend.add("document web", under: window, state: Self.shown, uri: "https://example.com/a")
+        _ = Self.run(backend)
+        // The registry, the app and the window state of the scan; the window and the sections of the walk.
+        #expect(backend.timeouts.contains(AtspiPageQuery.scanMilliseconds))
+        #expect(backend.timeouts.contains(AtspiPageQuery.callMilliseconds))
+        #expect(AtspiPageQuery.scanMilliseconds < AtspiPageQuery.callMilliseconds)
+        #expect(AtspiPageQuery.scanMilliseconds * 2 < AtspiPageQuery.deadlineMilliseconds)
+    }
+
+    @Test func theAppOfTheLastPageIsAskedAloneWhenItsWindowIsActive() {
+        let backend = FakeBackend()
+        let frozen = backend.add("application", under: backend.root)
+        backend.entries[frozen]?.isFrozen = true
+        let window = backend.window()
+        backend.add("document web", under: window, state: Self.shown, uri: "https://example.com/a")
+        var result: PageAddress??
+        let query = AtspiPageQuery(backend: backend, preferredBus: window.bus)
+        query.start { result = .some($0) }
+        #expect(result == .some(.some(PageAddress(host: "example.com", path: "/a"))))
+        #expect(!backend.calls.contains(.children(frozen)), "the frozen app was never asked")
+        #expect(query.successfulBus == window.bus)
+    }
+
+    @Test func ifTheAppOfTheLastPageIsNotActiveTheOthersAreAskedToo() {
+        let backend = FakeBackend()
+        let old = backend.window(active: false)
+        let current = backend.window()
+        backend.add("document web", under: current, state: Self.shown, uri: "https://example.org/b")
+        let query = AtspiPageQuery(backend: backend, preferredBus: old.bus)
+        var result: PageAddress?
+        query.start { result = $0 }
+        #expect(result == PageAddress(host: "example.org", path: "/b"))
+        #expect(query.successfulBus == current.bus)
+    }
+
+    @Test func noPageLeavesNoSuccessfulApp() {
+        let backend = FakeBackend()
+        _ = backend.window()
+        let query = AtspiPageQuery(backend: backend)
+        query.start { _ in }
+        #expect(query.successfulBus == nil)
     }
 
     @Test func anApplicationThatDoesNotAnswerIsSkipped() {

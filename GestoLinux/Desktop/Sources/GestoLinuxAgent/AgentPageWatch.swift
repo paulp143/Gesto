@@ -22,6 +22,8 @@ final class AgentPageWatch {
     /// Timers cannot be taken back; one that runs after its time has changed (its token differs) does nothing.
     private var settleToken = 0
     private var queryToken = 0
+    /// The bus name of the app that held the last page; kept only while the watch runs.
+    private var lastPageBus: String?
 
     init(send: @escaping (AgentToDaemon) -> Void) {
         self.send = send
@@ -64,6 +66,7 @@ final class AgentPageWatch {
     private func disconnect() {
         settleToken += 1
         queryToken += 1
+        lastPageBus = nil
         let running = query
         query = nil
         let closing = bus
@@ -79,13 +82,15 @@ final class AgentPageWatch {
         guard let bus else { return }
         queryToken += 1
         let token = queryToken
-        let running = AtspiPageQuery(backend: bus)
+        // The app that held the last page is asked first, alone if its window is the active one.
+        let running = AtspiPageQuery(backend: bus, preferredBus: lastPageBus)
         query = running
         running.start { [unowned self] page in
             guard token == queryToken else { return }
             // Ends the time limit of this read: a later timer finds another token.
             queryToken += 1
             query = nil
+            if page != nil { lastPageBus = running.successfulBus }
             perform(state.finished(page))
         }
         // The whole read has a limit; a browser that hangs ends it as "no page" until the next event.
@@ -162,8 +167,8 @@ private final class AgentAtspiBus: AtspiBackend {
 
     // MARK: AtspiBackend
 
-    func children(of node: AtspiNodeRef, completion: @escaping (AtspiResult<[AtspiNodeRef]>) -> Void) {
-        call(GESTO_ATSPI_CHILDREN, node) { reply in
+    func children(of node: AtspiNodeRef, timeoutMilliseconds: Int, completion: @escaping (AtspiResult<[AtspiNodeRef]>) -> Void) {
+        call(GESTO_ATSPI_CHILDREN, node, timeoutMilliseconds) { reply in
             guard reply.isOK else { return completion(.failure(.unavailable)) }
             var nodes: [AtspiNodeRef] = []
             var index = 0
@@ -181,8 +186,8 @@ private final class AgentAtspiBus: AtspiBackend {
         }
     }
 
-    func state(of node: AtspiNodeRef, completion: @escaping (AtspiResult<UInt64>) -> Void) {
-        call(GESTO_ATSPI_STATE, node) { reply in
+    func state(of node: AtspiNodeRef, timeoutMilliseconds: Int, completion: @escaping (AtspiResult<UInt64>) -> Void) {
+        call(GESTO_ATSPI_STATE, node, timeoutMilliseconds) { reply in
             if reply.isOK { completion(.success(reply.number)) } else { completion(.failure(.unavailable)) }
         }
     }
@@ -214,13 +219,16 @@ private final class AgentAtspiBus: AtspiBackend {
         init(_ handler: @escaping (Reply) -> Void) { self.handler = handler }
     }
 
-    private func call(_ kind: Int, _ node: AtspiNodeRef, _ handler: @escaping (Reply) -> Void) {
+    private func call(
+        _ kind: Int, _ node: AtspiNodeRef, _ timeoutMilliseconds: Int = AtspiPageQuery.callMilliseconds,
+        _ handler: @escaping (Reply) -> Void
+    ) {
         guard let handle else {
             handler(Reply(isOK: false, number: 0, strings: []))
             return
         }
         let box = Unmanaged.passRetained(ReplyBox(handler)).toOpaque()
-        gesto_atspi_call(handle, Int32(kind), node.bus, node.path, { context, ok, number, count, strings in
+        gesto_atspi_call(handle, Int32(kind), node.bus, node.path, Int32(timeoutMilliseconds), { context, ok, number, count, strings in
             guard let context else { return }
             var values: [String] = []
             if ok != 0, let strings {

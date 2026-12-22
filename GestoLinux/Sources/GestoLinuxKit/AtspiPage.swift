@@ -101,13 +101,26 @@ public enum AtspiState {
 public protocol AtspiBackend: AnyObject {
     /// The registry root, whose children are the applications.
     var root: AtspiNodeRef { get }
-    func children(of node: AtspiNodeRef, completion: @escaping (AtspiResult<[AtspiNodeRef]>) -> Void)
+    /// `timeoutMilliseconds`: after that long without an answer the call fails. The calls to the apps that are only
+    /// looked at for their windows are short, so an app that hangs costs little; it is asked at the same time as the
+    /// others.
+    func children(of node: AtspiNodeRef, timeoutMilliseconds: Int, completion: @escaping (AtspiResult<[AtspiNodeRef]>) -> Void)
     func roleName(of node: AtspiNodeRef, completion: @escaping (AtspiResult<String>) -> Void)
-    func state(of node: AtspiNodeRef, completion: @escaping (AtspiResult<UInt64>) -> Void)
+    func state(of node: AtspiNodeRef, timeoutMilliseconds: Int, completion: @escaping (AtspiResult<UInt64>) -> Void)
     /// The attribute `URI` of a document node; `nil` if it has none or an empty one.
     func uri(of node: AtspiNodeRef, completion: @escaping (AtspiResult<String?>) -> Void)
     /// Wakes the tree of an app: Chromium builds it only once something asks for it (the relations of the window).
     func touch(_ node: AtspiNodeRef, completion: @escaping (AtspiResult<Void>) -> Void)
+}
+
+extension AtspiBackend {
+    func children(of node: AtspiNodeRef, completion: @escaping (AtspiResult<[AtspiNodeRef]>) -> Void) {
+        children(of: node, timeoutMilliseconds: AtspiPageQuery.callMilliseconds, completion: completion)
+    }
+
+    func state(of node: AtspiNodeRef, completion: @escaping (AtspiResult<UInt64>) -> Void) {
+        state(of: node, timeoutMilliseconds: AtspiPageQuery.callMilliseconds, completion: completion)
+    }
 }
 
 /// One read of the page in the active window: the active window among the applications, then the document in it.
@@ -125,6 +138,11 @@ public final class AtspiPageQuery {
     public static let maximumWindows = 128
     /// The agent cancels a query that is not done by then.
     public static let deadlineMilliseconds = 300
+    /// A call about the tree of the window that is read.
+    public static let callMilliseconds = 300
+    /// A call to an app that is only looked at for its windows: shorter, so a frozen app costs this much once, not
+    /// the whole deadline, and the apps are asked at the same time.
+    public static let scanMilliseconds = 100
 
     /// Nodes that are never opened: what the user types into, and the bars with the address and the tabs.
     private static let closedRoles: Set<String> = ["password text", "entry", "page tab list", "tool bar", "menu bar"]
@@ -133,15 +151,15 @@ public final class AtspiPageQuery {
     private let backend: any AtspiBackend
     private var completion: ((PageAddress?) -> Void)?
     private var isFinished = false
-    /// Replies that arrive while a step still runs are queued, so a backend that answers at once does not nest the
-    /// steps one inside the other.
-    private var nextStep: (() -> Void)?
+    /// Replies that arrive while a step still runs are queued, in order, so a backend that answers at once does not
+    /// nest the steps one inside the other.
+    private var steps: [() -> Void] = []
     private var isRunning = false
 
-    private var applications: [AtspiNodeRef] = []
-    private var applicationIndex = 0
-    private var windows: [AtspiNodeRef] = []
-    private var windowIndex = 0
+    /// The app that held the window of the last page that was found, asked first. Set by the owner.
+    private let preferredBus: String?
+    /// The app that holds the window of the page that this query found.
+    public private(set) var successfulBus: String?
     private var activeWindows: [AtspiNodeRef] = []
 
     private var window: AtspiNodeRef?
@@ -153,8 +171,11 @@ public final class AtspiPageQuery {
     private var pages: [PageAddress] = []
     private var didTouch = false
 
-    public init(backend: any AtspiBackend) {
+    /// `preferredBus`: the bus name of the app that held the page last time. If its window is the active one, the
+    /// other apps are not asked at all.
+    public init(backend: any AtspiBackend, preferredBus: String? = nil) {
         self.backend = backend
+        self.preferredBus = preferredBus
     }
 
     /// Starts the read; `completion` runs once, with the page or with `nil`.
@@ -165,8 +186,7 @@ public final class AtspiPageQuery {
             backend.children(of: backend.root) { result in
                 self.answered {
                     guard case .success(let found) = result else { return self.finish(nil) }
-                    self.applications = Array(found.prefix(Self.maximumApplications))
-                    self.nextApplication()
+                    self.scanApplications(Array(found.prefix(Self.maximumApplications)))
                 }
             }
         }
@@ -179,37 +199,57 @@ public final class AtspiPageQuery {
 
     // MARK: Finding the active window
 
-    private func nextApplication() {
-        guard applicationIndex < applications.count else {
-            windowIndex = 0
-            return nextWindow()
+    /// The app of the last page first, alone: if its window is the active one, no other app is asked, so a frozen one
+    /// cannot hold the read up. Otherwise all the others are asked at the same time.
+    private func scanApplications(_ applications: [AtspiNodeRef]) {
+        var others = applications
+        if let preferredBus, let index = others.firstIndex(where: { $0.bus == preferredBus }) {
+            let preferred = others.remove(at: index)
+            return scan([preferred]) { found in
+                if found.count == 1 { return self.decide(found) }
+                self.scan(others) { self.decide(found + $0) }
+            }
         }
-        let application = applications[applicationIndex]
-        applicationIndex += 1
-        backend.children(of: application) { result in
-            self.answered {
-                // An app that does not answer is skipped: it may be hanging, and it is not the one that is wanted.
-                if case .success(let found) = result {
-                    let room = Self.maximumWindows - self.windows.count
-                    self.windows.append(contentsOf: found.prefix(max(0, room)))
+        scan(others, then: decide)
+    }
+
+    /// Exactly one active window; none or several is a doubt.
+    private func decide(_ active: [AtspiNodeRef]) {
+        activeWindows = active
+        active.count == 1 ? beginWalk(in: active[0]) : finish(nil)
+    }
+
+    /// The active windows among the windows of `applications`. All the calls go out at once, each with the short
+    /// time of a scan: an app that does not answer is skipped when its time is up, and costs no more than that.
+    private func scan(_ applications: [AtspiNodeRef], then done: @escaping ([AtspiNodeRef]) -> Void) {
+        guard !applications.isEmpty else { return done([]) }
+        var windowsOfApplication = [[AtspiNodeRef]](repeating: [], count: applications.count)
+        var waiting = applications.count
+        for (index, application) in applications.enumerated() {
+            backend.children(of: application, timeoutMilliseconds: Self.scanMilliseconds) { result in
+                self.answered {
+                    if case .success(let found) = result { windowsOfApplication[index] = found }
+                    waiting -= 1
+                    guard waiting == 0 else { return }
+                    self.probe(Array(windowsOfApplication.joined().prefix(Self.maximumWindows)), then: done)
                 }
-                self.nextApplication()
             }
         }
     }
 
-    private func nextWindow() {
-        guard windowIndex < windows.count else {
-            // Exactly one active window; none or several is a doubt.
-            return activeWindows.count == 1 ? beginWalk(in: activeWindows[0]) : finish(nil)
-        }
-        let candidate = windows[windowIndex]
-        windowIndex += 1
-        backend.state(of: candidate) { result in
-            self.answered {
-                if case .success(let bits) = result, bits & AtspiState.active != 0 { self.activeWindows.append(candidate) }
-                if self.activeWindows.count > 1 { return self.finish(nil) }
-                self.nextWindow()
+    /// Which of `windows` is active, asked at the same time.
+    private func probe(_ windows: [AtspiNodeRef], then done: @escaping ([AtspiNodeRef]) -> Void) {
+        guard !windows.isEmpty else { return done([]) }
+        var isActive = [Bool](repeating: false, count: windows.count)
+        var waiting = windows.count
+        for (index, window) in windows.enumerated() {
+            backend.state(of: window, timeoutMilliseconds: Self.scanMilliseconds) { result in
+                self.answered {
+                    if case .success(let bits) = result, bits & AtspiState.active != 0 { isActive[index] = true }
+                    waiting -= 1
+                    guard waiting == 0 else { return }
+                    done(zip(windows, isActive).filter { $0.1 }.map { $0.0 })
+                }
             }
         }
     }
@@ -292,7 +332,8 @@ public final class AtspiPageQuery {
     private func finish(_ page: PageAddress?) {
         guard !isFinished else { return }
         isFinished = true
-        nextStep = nil
+        steps = []
+        if page != nil { successfulBus = window?.bus }
         let done = completion
         completion = nil
         done?(page)
@@ -305,12 +346,11 @@ public final class AtspiPageQuery {
     }
 
     private func run(_ step: @escaping () -> Void) {
-        nextStep = step
+        steps.append(step)
         guard !isRunning else { return }
         isRunning = true
-        while let next = nextStep {
-            nextStep = nil
-            next()
+        while !steps.isEmpty {
+            steps.removeFirst()()
         }
         isRunning = false
     }

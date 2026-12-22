@@ -358,8 +358,8 @@ static void atspi_call_ready(GObject *source, GAsyncResult *result, gpointer dat
     atspi_call_end(call);
 }
 
-void gesto_atspi_call(void *handle, int kind, const char *bus, const char *path, gesto_atspi_reply_cb callback,
-                      void *ctx, gesto_release release) {
+void gesto_atspi_call(void *handle, int kind, const char *bus, const char *path, int timeout_ms,
+                      gesto_atspi_reply_cb callback, void *ctx, gesto_release release) {
     gesto_atspi *atspi = handle;
     const char *interface = "org.a11y.atspi.Accessible";
     const char *method = NULL;
@@ -413,8 +413,8 @@ void gesto_atspi_call(void *handle, int kind, const char *bus, const char *path,
     call->ctx = ctx;
     call->release = release;
     g_dbus_connection_call(atspi->connection, bus, path, interface, method, parameters, G_VARIANT_TYPE(reply_type),
-                           G_DBUS_CALL_FLAGS_NO_AUTO_START, GESTO_ATSPI_CALL_TIMEOUT_MS, atspi->cancellable,
-                           atspi_call_ready, call);
+                           G_DBUS_CALL_FLAGS_NO_AUTO_START, timeout_ms > 0 ? timeout_ms : GESTO_ATSPI_CALL_TIMEOUT_MS,
+                           atspi->cancellable, atspi_call_ready, call);
 }
 
 #endif
