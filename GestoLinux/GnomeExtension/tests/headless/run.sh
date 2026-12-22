@@ -17,7 +17,8 @@
 # GESTO_HEADLESS_INPUT=1 (needs a testbed) also tests the triggers with input. It is off by default. Then, and only
 # then, the test shell loads a second extension of this folder, input-extension/, which creates a virtual keyboard
 # and a virtual pointer with Clutter inside the headless shell and takes commands over the private session bus. The
-# section presses Alt, Ctrl, Shift, F9, A, C, T, Tab, Left, Down, Enter, Esc and the left mouse button (and the right one in the Brave section), moves the
+# section presses Alt, Ctrl, Shift, F9, A, C, T, Tab, Left, Down, Enter, Esc and the left mouse button (and the
+# right one in the Brave section), moves the
 # pointer and opens and closes the clock menu of the shell, in that shell only:
 # the headless shell has its own virtual monitor and seat, so nothing reaches the running desktop, no input
 # device of the machine is opened and no uinput device is created. The test windows then print the keys and clicks
@@ -1215,14 +1216,14 @@ report_window() {
 # count_quick_checks: the quick checks after a new title that the agent wrote a diagnostic line for.
 count_quick_checks() {
     local found
-    found="$(grep -c "page-diagnostic quick-check" "$GESTO_HEADLESS_ROOT/agent.log")" || true
+    found="$(grep -c "page-diagnostic .* quick-check " "$GESTO_HEADLESS_ROOT/agent.log")" || true
     echo "$found"
 }
 
 # count_reads: the reads of the page that the agent wrote a diagnostic line for (reasons and counts, no address).
 count_reads() {
     local found
-    found="$(grep -c "page-diagnostic read" "$GESTO_HEADLESS_ROOT/agent.log")" || true
+    found="$(grep -c "page-diagnostic .* read " "$GESTO_HEADLESS_ROOT/agent.log")" || true
     echo "$found"
 }
 
@@ -1363,6 +1364,31 @@ allowed_reports_at_least() {
     [[ "$found" -ge "$1" ]]
 }
 
+# testbed_reads, testbed_checks: the full reads and the checks instead of one that the agent of the testbed wrote a
+# diagnostic line for (into the log of the testbed, whose standard error it inherits).
+testbed_reads() {
+    local found
+    found="$(grep -c "page-diagnostic .* read " "$daemon_log")" || true
+    echo "$found"
+}
+testbed_checks() {
+    local found
+    found="$(grep -cE "page-diagnostic .* (path|quick)-check " "$daemon_log")" || true
+    echo "$found"
+}
+
+# testbed_agent_pid: the gesto-agent below the running testbed, nothing if there is none.
+testbed_agent_pid() {
+    local directory pid
+    for directory in /proc/[0-9]*; do
+        pid="${directory#/proc/}"
+        if is_descendant_of "$pid" "$daemon_pid" && [[ "$(cat "$directory/comm" 2>/dev/null)" == gesto-agent ]]; then
+            echo "$pid"
+            return
+        fi
+    done
+}
+
 # start_blocking_testbed <log name> <gestureTrigger as JSON>: the testbed with the real agent next to it (the agent is
 # what reads the page), the switch on, and the link of the test server's folder /blocked as the only entry. No window
 # of its own is opened: the browser in front is the window the daemon sees.
@@ -1464,6 +1490,11 @@ site_block_tests() {
     # The agent keeps a page only once the read after the answer to the daemon's question found it, so the click
     # does not come at once.
     sleep 1
+    # Which events the browser sends when its menu opens and closes: names, roles and counts, nothing else. Only the
+    # agent's four events are subscribed by Gesto; this measurement is for deciding whether another one would help.
+    python3 "$(dirname "$script")/a11y-events.py" 8 >"$GESTO_HEADLESS_ROOT/menu-events.log" 2>&1 &
+    local events_pid=$!
+    sleep 1
     open_context_menu
     echo "left up" >"$strokes"
     sleep 2
@@ -1473,11 +1504,10 @@ site_block_tests() {
     picture blocked-context-menu
     # Without this the check below could pass because the click opened nothing: said, not asserted, because what the
     # agent sees while the menu is open is what this section is there to find out.
-    if grep -qE "page-diagnostic read reason=(window-below|no-document)|active-windows=[2-9]" "$daemon_log"; then
-        echo "MEASURED: the agent saw the context menu (a read without a document, or a second active window)"
-    else
-        echo "MEASURED: the agent saw NOTHING of a context menu: check the picture, the click may have missed"
-    fi
+    # The kept page must have been looked at under the menu (by the way to it, or by reading its window); without
+    # this the checks below could pass because the click opened nothing.
+    grep -qE "page-diagnostic .*(reason=(window-below|path-check)| path-check )" "$daemon_log" \
+        || die "the agent saw nothing of a context menu: check the picture, the click may have missed"
     echo "MEASURED: what the agent and the daemon said while the menu was open:"
     grep -F "page-diagnostic" "$daemon_log" || echo "(no diagnostic line)"
     lines "$daemon_log" "testbed: gestures blocked false" 0 || die "the context menu took the block away"
@@ -1491,6 +1521,40 @@ site_block_tests() {
     testbed_logged "testbed: press passed through" 2
     sleep 1
     [[ "$(stroke_count)" == 0 ]] || die "a gesture ran on a blocked page after its context menu"
+    wait "$events_pid" 2>/dev/null || true
+    echo "MEASURED: events while the context menu was opened and closed (event, role, count):"
+    cat "$GESTO_HEADLESS_ROOT/menu-events.log"
+
+    # A blocked page that nobody touches must cost nothing: no chain of reads that goes on by itself.
+    echo "== a blocked page left alone for 15 s: at most two full reads"
+    local reads_before
+    reads_before="$(testbed_reads)"
+    sleep 15
+    echo "MEASURED: $(($(testbed_reads) - reads_before)) full reads in 15 s without input, by cause:"
+    grep -oE " read .* cause=[a-z-]+" "$daemon_log" | tail -n +"$((reads_before + 1))" | grep -oE "cause=[a-z-]+" \
+        | sort | uniq -c || echo "(none)"
+    [[ $(($(testbed_reads) - reads_before)) -le 2 ]] || die "full reads went on without any input"
+
+    # What ten right clicks on the blocked page cost the agent: each opens the context menu, the scripted press is what
+    # the daemon sees of it, Esc closes it.
+    echo "== ten right clicks on the blocked page: CPU time of the agent"
+    local agent_pid checks_before cpu_before click
+    agent_pid="$(testbed_agent_pid)"
+    [[ -n "$agent_pid" ]] || die "no agent process below the testbed"
+    reads_before="$(testbed_reads)"
+    checks_before="$(testbed_checks)"
+    cpu_before="$(cpu_ms "$agent_pid")"
+    for click in $(seq 10); do
+        open_context_menu
+        echo "left up" >"$strokes"
+        sleep 0.5
+        tap 1
+        sleep 1
+    done
+    local spent=$(($(cpu_ms "$agent_pid") - cpu_before))
+    echo "MEASURED: $click right clicks: $spent ms of CPU time of the agent, $((spent / click)) ms per click," \
+        "$(($(testbed_reads) - reads_before)) full reads, $(($(testbed_checks) - checks_before)) checks"
+    lines "$daemon_log" "testbed: gestures blocked false" 0 || die "the block did not hold over ten right clicks"
 
     # The page kept for the menu must not outlive the page: navigation while a menu is open, and after it. Nobody works
     # on a page while its menu is open, so the block under the menu is only measured; after Esc a press must end it at
@@ -1771,7 +1835,7 @@ brave_tests() {
     echo "MEASURED: what the watch costs on top in the steady state: agent $on_top per mille of one core"
     local pause reads_at
     for pause in 100 200 400 800 1000; do
-        reads_at="$(tail -n +"$((log_lines + 1))" "$agent_log" | grep -c "page-diagnostic read .* pause=$pause\$")" || true
+        reads_at="$(tail -n +"$((log_lines + 1))" "$agent_log" | grep -c "page-diagnostic .* read .* pause=$pause ")" || true
         echo "MEASURED: full reads after a pause of $pause ms, in both windows: $reads_at"
     done
     driver_send "ask 5"
