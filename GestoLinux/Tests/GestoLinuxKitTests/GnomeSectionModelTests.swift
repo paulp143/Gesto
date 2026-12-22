@@ -194,7 +194,7 @@ struct GnomeSectionModelTests {
             #expect(GnomeSectionModel.sectionTitle == "GNOME Extension")
             #expect(GnomeSectionModel.switchTitle == "Use the GNOME extension")
             #expect(GnomeSectionModel.explanation
-                == "The extension tells Gesto which window is active, so app profiles work. It only talks to Gesto on this computer. HUD, line, help bar and menus are not available under Wayland yet.")
+                == "The extension tells Gesto which window is active, so app profiles work, and it makes keys and modifier keys usable as the trigger. It only talks to Gesto on this computer. HUD, line, help bar and menus are not available under Wayland yet.")
             #expect(content(nil).status == "Checking status…")
             #expect(content(facts(installed: false, enabled: false)).status == "Off. Gestures work the same in all apps.")
             #expect(content(facts(answer: nil)).status == "Log out and back in once so GNOME loads the extension.")
@@ -229,16 +229,35 @@ struct GnomeSectionModelTests {
         #expect(GnomeSectionModel.showsWaylandTriggerHint(session: .wayland, state: nil))
     }
 
-    /// The extension neither draws nor knows other triggers yet, so an active one changes nothing here.
+    /// The extension does not draw yet, so an active one unlocks nothing here; the other triggers work while it is
+    /// active.
     @Test(arguments: [GnomeExtensionState.off, .needsRelogin, .active, .failed])
-    func underGnomeNothingIsPromisedYet(state: GnomeExtensionState) {
+    func underGnomeNothingIsDrawnYet(state: GnomeExtensionState) {
         #expect(!GnomeSectionModel.drawingSettingsAreEditable(session: .gnomeWayland, state: state))
         #expect(GnomeSectionModel.appearanceHint(session: .gnomeWayland, state: state)
             == "Mit GNOME unter Wayland erscheinen noch kein HUD, keine Linie und keine Hilfeleiste. Diese Einstellungen wirken nur unter X11.")
-        #expect(GnomeSectionModel.showsWaylandTriggerHint(session: .gnomeWayland, state: state))
+        #expect(GnomeSectionModel.showsWaylandTriggerHint(session: .gnomeWayland, state: state) == (state != .active))
     }
 
-    /// Tasks 11 and 12 only change `GnomeExtensionAbilities.current`; this is what follows from it.
+    @Test func theNoteBelowTheTriggerFollowsSessionStateAndTrigger() throws {
+        let key = GestureTrigger(key: try #require(TriggerKey(code: 67, label: "F9")))
+        let modifiers = try #require(GestureTrigger(holding: [.control, .option]))
+        func note(_ session: LinuxSession, _ state: GnomeExtensionState?, _ trigger: GestureTrigger) -> String? {
+            GnomeSectionModel.triggerNote(session: session, state: state, trigger: trigger)
+        }
+        #expect(note(.x11, nil, key) == nil)
+        #expect(note(.wayland, nil, .secondaryButtonDrag) == LinuxTriggerPresentation.waylandHint)
+        for state in [GnomeExtensionState.off, .needsRelogin, .failed] {
+            #expect(note(.gnomeWayland, state, .secondaryButtonDrag) == LinuxTriggerPresentation.waylandExtensionHint)
+        }
+        #expect(note(.gnomeWayland, .active, .secondaryButtonDrag) == nil)
+        #expect(note(.gnomeWayland, .active, .optionPrimaryButtonDrag) == nil)
+        #expect(note(.gnomeWayland, .active, modifiers)
+            == "Während die Geste gezeichnet wird, erreichen andere Tasten und Klicks die App nicht.")
+        #expect(note(.gnomeWayland, .active, key)?.contains("virtuelle Maschinen") == true)
+    }
+
+    /// Task 12 only changes `GnomeExtensionAbilities.current`; this is what follows from it.
     @Test func anExtensionThatCanDoMoreUnlocksWhileItIsActive() {
         let abilities = GnomeExtensionAbilities(drawsOverlay: true, offersExtendedTriggers: true)
         #expect(GnomeSectionModel.drawingSettingsAreEditable(session: .gnomeWayland, state: .active, abilities: abilities))

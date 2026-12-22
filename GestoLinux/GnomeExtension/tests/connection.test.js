@@ -55,6 +55,8 @@ async function withLink(body) {
     const socketPath = GLib.build_filenamev([directory, 'gesto-shell.sock']);
     const errors = [];
     const messages = [];
+    const replies = [];
+    let disconnects = 0;
     // Microseconds like GLib.get_monotonic_time(); a test moves it by hand.
     const clock = {time: 0};
     const welcomes = [];
@@ -63,7 +65,13 @@ async function withLink(body) {
         socketPath,
         extensionVersion: '1.4.0',
         shellVersion: '46.0',
-        onMessage: message => messages.push(message),
+        onMessage: (message, reply) => {
+            messages.push(message);
+            replies.push(reply);
+        },
+        onDisconnected: () => {
+            disconnects += 1;
+        },
         onError: error => errors.push(error),
         now: () => clock.time,
     });
@@ -74,7 +82,7 @@ async function withLink(body) {
         return daemon;
     };
     try {
-        await body({link, startDaemon, messages, clock, welcomes});
+        await body({link, startDaemon, messages, replies, clock, welcomes, disconnectCount: () => disconnects});
         assertEqual(errors.map(error => error.message), [], 'errors in the link');
     } finally {
         link.disable();
@@ -203,6 +211,21 @@ test('messages reach the handler and answers go back',() => withLink(async ({lin
     assert(link.send({type: 'focus-none'}), 'send');
     await waitFor(() => daemon.lines.includes(`${daemon.connections(mainHello)[0]} focus-none`), 'focus-none');
 }));
+
+test('an answer goes back on the connection the message came from, and only a welcomed link reports its end',
+    () => withLink(async ({link, startDaemon, messages, replies, disconnectCount}) => {
+        const daemon = startDaemon(['--send', 'hud-show']);
+        link.enable();
+        await waitFor(() => messages.length === 1, 'hud-show');
+        await isConnected(daemon);
+        assert(replies[0]({type: 'modifiers-released', id: '3'}), 'answered');
+        const main = daemon.connections(mainHello)[0];
+        await waitFor(() => daemon.lines.includes(`${main} modifiers-released\t3`), 'the answer');
+        assertEqual(disconnectCount(), 0, 'still connected');
+        link.disable();
+        link.disable();
+        assertEqual(disconnectCount(), 1, 'reported once');
+    }));
 
 test('every welcome is announced once, and what is sent then arrives',
     () => withLink(async ({link, startDaemon, welcomes}) => {

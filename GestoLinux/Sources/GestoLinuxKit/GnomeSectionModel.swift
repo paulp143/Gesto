@@ -13,7 +13,7 @@ public struct GnomeExtensionAbilities: Equatable, Sendable {
         self.offersExtendedTriggers = offersExtendedTriggers
     }
 
-    public static let current = GnomeExtensionAbilities(drawsOverlay: false, offersExtendedTriggers: false)
+    public static let current = GnomeExtensionAbilities(drawsOverlay: false, offersExtendedTriggers: true)
 }
 
 /// The "GNOME-Erweiterung" section of the general pane, without GTK: texts, the switch and what a session allows.
@@ -111,8 +111,8 @@ public enum GnomeSectionModel {
     }
     public static var explanation: String {
         Localization.text(
-            de: "Die Erweiterung sagt Gesto, welches Fenster aktiv ist, damit App-Profile wirken. Sie spricht nur mit Gesto auf diesem Rechner. HUD, Linie, Hilfeleiste und Menüs gibt es unter Wayland noch nicht.",
-            en: "The extension tells Gesto which window is active, so app profiles work. It only talks to Gesto on this computer. HUD, line, help bar and menus are not available under Wayland yet."
+            de: "Die Erweiterung sagt Gesto, welches Fenster aktiv ist, damit App-Profile wirken, und macht Tasten und Zusatztasten als Auslöser möglich. Sie spricht nur mit Gesto auf diesem Rechner. HUD, Linie, Hilfeleiste und Menüs gibt es unter Wayland noch nicht.",
+            en: "The extension tells Gesto which window is active, so app profiles work, and it makes keys and modifier keys usable as the trigger. It only talks to Gesto on this computer. HUD, line, help bar and menus are not available under Wayland yet."
         )
     }
 
@@ -250,6 +250,19 @@ public enum GnomeSectionModel {
             de: "HUD, Linie und Hilfeleiste gibt es erst, wenn die GNOME-Erweiterung aktiv ist (Tab „Allgemein“).",
             en: "HUD, line and help bar need the GNOME extension to be active (General tab)."
         )
+    }
+
+    /// The text below the trigger under Wayland, `nil` without one.
+    public static func triggerNote(
+        session: LinuxSession, state: GnomeExtensionState?, trigger: GestureTrigger,
+        abilities: GnomeExtensionAbilities = .current
+    ) -> String? {
+        guard showsWaylandTriggerHint(session: session, state: state, abilities: abilities) else {
+            return session == .gnomeWayland ? LinuxTriggerPresentation.waylandNote(trigger) : nil
+        }
+        return session == .gnomeWayland && abilities.offersExtendedTriggers
+            ? LinuxTriggerPresentation.waylandExtensionHint
+            : LinuxTriggerPresentation.waylandHint
     }
 
     /// Whether the trigger section says that only mouse buttons work.

@@ -50,9 +50,10 @@ private final class RecordingDesktop: DesktopBackend {
     func activeWindow() -> ActiveWindow? { nil }
     func keyboardLayout() -> DesktopKeyboardLayout? { nil }
     func modifiersHeld(_ completion: @escaping @MainActor (Bool) -> Void) { completion(false) }
-    var triggerAvailability: TriggerAvailability { .available([]) }
+    var triggerAvailability: TriggerAvailability = .available([])
+    private(set) var triggers: [GestureTrigger] = []
     func sendOverlay(_ message: DaemonToAgent) { sent.append(message) }
-    func useTrigger(_ trigger: GestureTrigger) {}
+    func useTrigger(_ trigger: GestureTrigger) { triggers.append(trigger) }
     func suspendTrigger() {}
     func resumeTrigger() {}
     func strokePressed() {}
@@ -78,9 +79,13 @@ private struct Daemon {
     let app: DaemonApp
 
     /// `oldExtension`: a copy of the extension in the home folder that an earlier version installed.
-    init(oldExtension: Bool = false) throws {
+    init(oldExtension: Bool = false, trigger: GestureTrigger? = nil) throws {
         var template = Array("/tmp/gesto-daemon-XXXXXX".utf8CString)
         directory = URL(fileURLWithPath: String(cString: try #require(mkdtemp(&template))))
+        if let trigger {
+            let settings = LinuxSettingsFile(directory: directory.appendingPathComponent("config/gesto").path)
+            try #require(settings.update { $0.setGestureTrigger(trigger) } != nil)
+        }
         let package = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../..")
         var data = package.appendingPathComponent("Resources").standardized
         if oldExtension {
@@ -141,6 +146,35 @@ private struct Daemon {
 @MainActor
 @Suite("Daemon IO")
 struct DaemonIOTests {
+    /// A key that another program holds is not tried again, and so not reported again, after every lock of the
+    /// screen.
+    @Test func aRefusedKeyStaysRefusedUntilTheSettingChanges() throws {
+        let key = GestureTrigger(key: try #require(TriggerKey(code: 67, label: "F9")))
+        let daemon = try Daemon(trigger: key)
+        defer { daemon.tearDown() }
+        let events = try #require(daemon.desktop.events)
+        daemon.desktop.triggerAvailability = .available([.modifiedButtons, .keys])
+        events.capabilitiesChanged()
+        #expect(daemon.desktop.triggers.last == key)
+        events.triggerUnavailable()
+        #expect(daemon.desktop.triggers.last == .secondaryButtonDrag)
+        for availability in [TriggerAvailability.pending, .available([.modifiedButtons, .keys])] {
+            daemon.desktop.triggerAvailability = availability
+            events.capabilitiesChanged()
+            #expect(daemon.desktop.triggers.last == .secondaryButtonDrag)
+        }
+    }
+
+    @Test func theProbeConnectionAndACancelledStrokeReachTheSource() throws {
+        let daemon = try Daemon()
+        defer { daemon.tearDown() }
+        let events = try #require(daemon.desktop.events)
+        events.probeChanged(nil)
+        events.keyStrokeCancelled()
+        #expect(daemon.source.probes == [nil])
+        #expect(daemon.source.cancelledKeyStrokes == 1)
+    }
+
     @Test func theSystemUsesEvdevAndTheRealAccessChecks() {
         let io = DaemonIO.system
         let source = io.makeSource(DaemonIO.SourceArguments(

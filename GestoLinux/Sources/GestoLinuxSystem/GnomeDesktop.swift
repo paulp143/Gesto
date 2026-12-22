@@ -47,6 +47,12 @@ final class GnomeDesktop: DesktopBackend {
     private var lastQueryID = 0
     /// An action waiting for the modifiers of its trigger to come up.
     private var release: PendingRelease?
+    /// The trigger the daemon runs, and what the extension was last told to watch for it.
+    private var trigger = GestureTrigger.secondaryButtonDrag
+    private var watched = ShellTriggerWatch.off
+    private var isTriggerSuspended = false
+    /// Set from `trigger-down` to `trigger-up`; its timer is the limit of the extension's grab.
+    private var heldTimer: (any LinuxOneShotTimer)?
 
     init(
         environment: [String: String],
@@ -89,6 +95,7 @@ final class GnomeDesktop: DesktopBackend {
         isConnected = false
         answerQueries()
         dropRelease()
+        watch(.off)
         hub?.stop()
         hub = nil
         sessionWatch?.stop()
@@ -115,10 +122,10 @@ final class GnomeDesktop: DesktopBackend {
         hub.send(.modifiersQuery(id: id, mask: 0))
     }
 
-    /// With the extension, mouse buttons with modifiers. Without a connection, `pending` while the user has a copy of
+    /// With the extension, mouse buttons with modifiers, keys and modifiers alone. Without a connection, `pending` while the user has a copy of
     /// the extension: a start or a locked screen must not count as a problem, a missing extension does.
     var triggerAvailability: TriggerAvailability {
-        if isConnected { return .available([.modifiedButtons]) }
+        if isConnected { return .available([.modifiedButtons, .keys]) }
         return isExtensionInstalled() ? .pending : .available([])
     }
 
@@ -126,14 +133,22 @@ final class GnomeDesktop: DesktopBackend {
         hub?.send(.overlay(message))
     }
 
-    func useTrigger(_ trigger: GestureTrigger) {}
-
-    /// A pause releases every grab of the extension; nothing waits any more.
-    func suspendTrigger() {
-        dropRelease()
+    func useTrigger(_ trigger: GestureTrigger) {
+        self.trigger = trigger
+        updateWatch()
     }
 
-    func resumeTrigger() {}
+    /// A pause releases every grab and binding of the extension; nothing waits any more.
+    func suspendTrigger() {
+        isTriggerSuspended = true
+        dropRelease()
+        updateWatch()
+    }
+
+    func resumeTrigger() {
+        isTriggerSuspended = false
+        updateWatch()
+    }
 
     /// A new press runs a waiting action at once, as under X11.
     func strokePressed() {
@@ -156,7 +171,69 @@ final class GnomeDesktop: DesktopBackend {
         hub.send(.modifiersWait(id: id, mask: Int(modifiers.rawValue)))
     }
 
-    func replayTriggerKey() -> Bool { false }
+    /// The extension plays the key itself: it has to release its binding for that moment.
+    func replayTriggerKey() -> Bool {
+        guard case .key = watched, let hub else { return false }
+        hub.send(.triggerReplay)
+        return true
+    }
+
+    // MARK: Keys and modifiers as the trigger
+
+    private func updateWatch() {
+        guard isConnected, !isTriggerSuspended else {
+            watch(.off)
+            return
+        }
+        switch trigger.input {
+        case .button: watch(.off)
+        case .key(let key): watch(.key(code: key.code, mask: Int(trigger.modifiers.rawValue)))
+        case .modifiers: watch(.modifiers(mask: Int(trigger.modifiers.rawValue)))
+        }
+    }
+
+    /// Tells the extension only about changes. A key that is held at a change never comes up for the daemon.
+    private func watch(_ next: ShellTriggerWatch) {
+        guard next != watched else { return }
+        cancelHeld()
+        watched = next
+        if isConnected { hub?.send(.triggerWatch(next)) }
+    }
+
+    private func triggerDown() {
+        guard heldTimer == nil, let input = keyInput(isDown: true) else { return }
+        let timer = makeTimer()
+        heldTimer = timer
+        // The extension lets go of its grab after this long and reports no release.
+        timer.schedule(afterMilliseconds: Self.releaseTimeoutMilliseconds) { [weak self] in
+            self?.cancelHeld()
+        }
+        events?.keyInput(input)
+    }
+
+    private func triggerUp() {
+        guard let timer = heldTimer, let input = keyInput(isDown: false) else { return }
+        timer.cancel()
+        heldTimer = nil
+        events?.keyInput(input)
+    }
+
+    private func cancelHeld() {
+        guard let timer = heldTimer else { return }
+        timer.cancel()
+        heldTimer = nil
+        events?.keyStrokeCancelled()
+    }
+
+    /// The same inputs as under X11. The key code is the configured one: the extension never sends any.
+    private func keyInput(isDown: Bool) -> TriggerKeyInput? {
+        switch watched {
+        case .off: nil
+        case .key(let code, _):
+            isDown ? .keyDown(code: code, modifiers: trigger.modifiers, isRepeat: false) : .keyUp(code: code)
+        case .modifiers: .modifiersChanged(isDown ? trigger.modifiers : [])
+        }
+    }
 
     // MARK: Waiting for the release
 
@@ -190,6 +267,7 @@ final class GnomeDesktop: DesktopBackend {
             answerQueries()
             // The extension is gone and with it its grab; the action is dropped.
             _ = endRelease()
+            watch(.off)
             window = nil
             identifier = nil
             layout = nil
@@ -217,6 +295,12 @@ final class GnomeDesktop: DesktopBackend {
             answer(id, held: !matches)
         case .modifiersReleased(let id):
             released(id)
+        case .triggerDown:
+            triggerDown()
+        case .triggerUp:
+            triggerUp()
+        case .triggerUnavailable:
+            if watched != .off { events?.triggerUnavailable() }
         default:
             // Triggers, menus and the selection are not used yet.
             break

@@ -17,6 +17,43 @@ public enum LinuxTriggerPresentation {
         )
     }
 
+    /// Under GNOME Wayland as long as the extension is not active.
+    public static var waylandExtensionHint: String {
+        Localization.text(
+            de: "Tasten und Zusatztasten gehen unter Wayland nur, wenn die GNOME-Erweiterung aktiv ist (Abschnitt „GNOME-Erweiterung“). Bis dahin gelten nur Maustasten ohne Zusatztasten.",
+            en: "Under Wayland, keys and modifier keys only work while the GNOME extension is active (section “GNOME Extension”). Until then only mouse buttons without modifier keys work."
+        )
+    }
+
+    /// What a key or modifier trigger does differently under Wayland; `nil` for a mouse button.
+    public static func waylandNote(_ trigger: GestureTrigger) -> String? {
+        let drawing = Localization.text(
+            de: "Während die Geste gezeichnet wird, erreichen andere Tasten und Klicks die App nicht.",
+            en: "While the gesture is drawn, other keys and clicks do not reach the app."
+        )
+        switch trigger.input {
+        case .button:
+            return nil
+        case .modifiers:
+            return drawing
+        case .key:
+            return drawing + " " + Localization.text(
+                de: "In Apps, die Tastenkürzel selbst abfangen (virtuelle Maschinen, Remote-Desktop), wirkt die Taste nicht.",
+                en: "In apps that take over keyboard shortcuts (virtual machines, remote desktop) the key does not work."
+            )
+        }
+    }
+
+    /// The warning for exactly one modifier as the whole trigger under Wayland: the app never sees its release.
+    public static func waylandSingleModifierWarning(_ trigger: GestureTrigger) -> String? {
+        guard case .modifiers = trigger.input, trigger.modifiers.rawValue.nonzeroBitCount == 1 else { return nil }
+        let name = modifierNames(trigger.modifiers)
+        return Localization.text(
+            de: "Wer \(name) hält und die Maus bewegt, verliert danach Klick, Mausrad, Ziehen und Kürzel mit dieser Taste, zum Beispiel \(name)+Klick. Besser ist eine Kombination wie Strg+Alt.",
+            en: "After holding \(name) and moving the mouse, clicking, the scroll wheel, dragging and shortcuts with that key are lost, for example \(name)+click. A combination such as Ctrl+Alt is better."
+        )
+    }
+
     /// Name of the trigger in the dropdown and in the summary.
     public static func displayName(_ trigger: GestureTrigger) -> String {
         let names = modifierNames(trigger.modifiers)

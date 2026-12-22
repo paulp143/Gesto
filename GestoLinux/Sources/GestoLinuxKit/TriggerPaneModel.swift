@@ -26,9 +26,12 @@ public enum TriggerPaneModel {
     }
 
     /// Warnings for the trigger on Linux, one line each; empty texts are left out.
-    public static func warnings(_ trigger: GestureTrigger) -> [String] {
-        TriggerConflicts.conflicts(for: trigger, on: .linux, isTypingKey: LinuxTriggerMapping.isTypingKey)
+    public static func warnings(_ trigger: GestureTrigger, session: LinuxSession = .x11) -> [String] {
+        var lines = TriggerConflicts.conflicts(for: trigger, on: .linux, isTypingKey: LinuxTriggerMapping.isTypingKey)
             .map(LinuxTriggerPresentation.message)
-            .filter { !$0.isEmpty }
+        if session == .gnomeWayland || session == .wayland {
+            lines.append(LinuxTriggerPresentation.waylandSingleModifierWarning(trigger) ?? "")
+        }
+        return lines.filter { !$0.isEmpty }
     }
 }

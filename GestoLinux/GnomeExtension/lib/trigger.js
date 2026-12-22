@@ -1,17 +1,21 @@
-// The modifier questions of the daemon, and the grab that shows when the modifiers come up: under Wayland a key
+// The gesture trigger as far as only the compositor can see it: the modifier questions of the daemon, the binding of
+// a key alone, the movement with modifiers alone, and the grab that shows when keys come up. Under Wayland a key
 // release reaches only the focused app, so the extension takes the keyboard for that moment with its own invisible
-// element. Keys that arrive during the grab are read for their release only and then dropped. When the grab ends is
-// decided in lib/logic/trigger-state.js; the one timer is its upper limit.
+// element. Keys that arrive during the grab are read for their release only and then dropped; no key code ever goes
+// to the daemon. What happens when is decided in lib/logic/trigger-state.js.
 
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
+import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import {matches} from './logic/modifiers.js';
-import {TriggerState} from './logic/trigger-state.js';
+import {ALT, CONTROL, SHIFT, SUPER, matches} from './logic/modifiers.js';
+import {TriggerState, XKB_OFFSET} from './logic/trigger-state.js';
+
+const ACCELERATOR_NAMES = [[CONTROL, '<Control>'], [ALT, '<Alt>'], [SHIFT, '<Shift>'], [SUPER, '<Super>']];
 
 export class TriggerControl {
     /** `send(message)` sends to the daemon over the main connection. */
@@ -21,11 +25,26 @@ export class TriggerControl {
         this._eventSignal = 0;
         this._grab = null;
         this._timer = 0;
+        this._rebindTimer = 0;
+        this._action = 0;
+        this._bindingName = null;
+        this._activationSignal = 0;
+        this._tracker = null;
+        this._motionSignal = 0;
+        this._keyboard = null;
         this._state = new TriggerState({
             grab: () => this._takeGrab(),
             release: () => this._releaseGrab(),
             startTimer: milliseconds => this._startTimer(milliseconds),
             stopTimer: () => this._stopTimer(),
+            bind: (code, mask) => this._bind(code, mask),
+            unbind: () => this._unbind(),
+            track: () => this._track(),
+            untrack: () => this._untrack(),
+            playKey: code => this._playKey(code),
+            startRebindTimer: milliseconds => this._startRebindTimer(milliseconds),
+            stopRebindTimer: () => this._stopRebindTimer(),
+            modifierState: () => this._modifierState(),
             send,
         });
     }
@@ -39,10 +58,14 @@ export class TriggerControl {
                 this._state.wait(message.id, message.mask, this._modifierState());
             else if (message.type === 'modifiers-wait-cancel')
                 this._state.cancelWait(message.id);
+            else if (message.type === 'trigger-watch')
+                this._state.watch(message.kind, message.code, message.mask);
+            else if (message.type === 'trigger-replay')
+                this._state.replay();
         });
     }
 
-    /** The daemon is gone: nothing will ask for the grab to end. */
+    /** The daemon is gone: nothing will ask for the grab to end, and the key belongs to the apps again. */
     disconnected() {
         this._guard(() => this._state.reset());
     }
@@ -50,14 +73,30 @@ export class TriggerControl {
     disable() {
         this.disconnected();
         // Also when the state machine did not get that far.
-        this._releaseGrab();
-        this._stopTimer();
+        this._releaseEverything();
+        this._keyboard?.run_dispose();
+        this._keyboard = null;
+    }
+
+    _releaseEverything() {
+        for (const release of [
+            () => this._releaseGrab(), () => this._stopTimer(), () => this._stopRebindTimer(),
+            () => this._unbind(), () => this._untrack(),
+        ]) {
+            try {
+                release();
+            } catch (error) {
+                this._onError(error);
+            }
+        }
     }
 
     _modifierState() {
         const [, , state] = global.get_pointer();
         return state;
     }
+
+    // The grab
 
     _takeGrab() {
         this._releaseGrab();
@@ -78,9 +117,9 @@ export class TriggerControl {
 
     _onEvent(event) {
         if (event.type() === Clutter.EventType.KEY_RELEASE)
-            this._state.keyReleased(this._modifierState(), event.get_key_symbol());
+            this._state.keyReleased(this._modifierState(), event.get_key_symbol(), event.get_key_code());
         else if (event.type() !== Clutter.EventType.KEY_PRESS)
-            this._state.moved(this._modifierState());
+            this._state.movedInGrab(this._modifierState());
     }
 
     /** Safe to call without a grab. */
@@ -116,18 +155,100 @@ export class TriggerControl {
         this._timer = 0;
     }
 
-    /** No error may reach the shell, and none may leave a grab behind. */
+    // A key alone
+
+    _bind(code, mask) {
+        this._unbind();
+        const prefix = ACCELERATOR_NAMES.filter(([bit]) => (mask & bit) !== 0).map(([, name]) => name).join('');
+        const action = global.display.grab_accelerator(
+            `${prefix}0x${(code + XKB_OFFSET).toString(16)}`, Meta.KeyBindingFlags.IGNORE_AUTOREPEAT);
+        if (action === Meta.KeyBindingAction.NONE)
+            return false;
+        this._action = action;
+        this._bindingName = Meta.external_binding_name_for_action(action);
+        // Without this the shell filters the key out.
+        Main.wm.allowKeybinding(this._bindingName, Shell.ActionMode.NORMAL);
+        this._activationSignal = global.display.connect('accelerator-activated', (_display, activated) => {
+            if (activated === this._action)
+                this._guard(() => this._state.activated());
+        });
+        return true;
+    }
+
+    _unbind() {
+        if (this._activationSignal !== 0)
+            global.display.disconnect(this._activationSignal);
+        this._activationSignal = 0;
+        if (this._action === 0)
+            return;
+        const action = this._action;
+        this._action = 0;
+        Main.wm.allowKeybinding(this._bindingName, Shell.ActionMode.NONE);
+        this._bindingName = null;
+        global.display.ungrab_accelerator(action);
+    }
+
+    _playKey(code) {
+        this._keyboard ??= Clutter.get_default_backend().get_default_seat()
+            .create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
+        const time = GLib.get_monotonic_time();
+        this._keyboard.notify_key(time, code, Clutter.KeyState.PRESSED);
+        this._keyboard.notify_key(time + 1000, code, Clutter.KeyState.RELEASED);
+    }
+
+    _startRebindTimer(milliseconds) {
+        this._stopRebindTimer();
+        this._rebindTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, milliseconds, () => {
+            this._rebindTimer = 0;
+            this._guard(() => this._state.rebind());
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    _stopRebindTimer() {
+        if (this._rebindTimer !== 0)
+            GLib.source_remove(this._rebindTimer);
+        this._rebindTimer = 0;
+    }
+
+    // Modifiers alone
+
+    /** Connected only while modifiers alone are the trigger, so no other setting costs anything at a movement. */
+    _track() {
+        this._untrack();
+        this._tracker = Meta.CursorTracker.get_for_display(global.display);
+        this._tracker.track_position?.();
+        this._motionSignal = this._tracker.connect('position-invalidated', () => {
+            this._guard(() => {
+                const [x, y, state] = global.get_pointer();
+                this._state.pointerMoved(x, y, state);
+            });
+        });
+    }
+
+    _untrack() {
+        if (this._tracker === null)
+            return;
+        const tracker = this._tracker;
+        this._tracker = null;
+        if (this._motionSignal !== 0)
+            tracker.disconnect(this._motionSignal);
+        this._motionSignal = 0;
+        tracker.untrack_position?.();
+    }
+
+    /** No error may reach the shell, and none may leave a grab or a binding behind. */
     _guard(body) {
         try {
             body();
         } catch (error) {
             this._onError(error);
             try {
-                this._releaseGrab();
                 this._state.reset();
             } catch (secondError) {
                 this._onError(secondError);
             }
+            this._releaseEverything();
         }
     }
 }

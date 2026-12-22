@@ -43,6 +43,9 @@ public final class DaemonApp {
     /// chosen one.
     private var wantedTrigger: GestureTrigger = .secondaryButtonDrag
     private var appliedTrigger: GestureTrigger = .secondaryButtonDrag
+    /// The key trigger the GNOME extension could not bind. It is not tried again, and not reported again after every
+    /// lock of the screen, until the setting changes.
+    private var refusedTrigger: GestureTrigger?
     /// Sends HUD, help bar and trail settings to the agent (issue #177).
     private var overlayStyle: OverlayStylePresenter?
     /// Passes the "check for updates" setting on to the agent, which owns the update helper (issue #207).
@@ -465,6 +468,7 @@ public final class DaemonApp {
             triggerUnavailable: { [unowned self] in
                 // A key that another program holds: the right-button drag runs until the setting changes.
                 self.reporter?.report(.triggerUnavailable)
+                if self.session == .gnomeWayland { self.refusedTrigger = self.wantedTrigger }
                 self.useTrigger(.secondaryButtonDrag)
             },
             probeChanged: { [unowned self] descriptor in
@@ -505,6 +509,11 @@ public final class DaemonApp {
     /// Chooses the trigger the user set, or the right-button drag when the session cannot provide it (issue #282).
     private func applyTrigger(_ wanted: GestureTrigger) {
         wantedTrigger = wanted
+        guard wanted != refusedTrigger else {
+            useTrigger(.secondaryButtonDrag)
+            return
+        }
+        refusedTrigger = nil
         let effective = LinuxTriggerMapping.effective(wanted, availability: desktop.triggerAvailability)
         reporter?.triggerApplied(effective, wanted: wanted)
         useTrigger(effective.trigger)

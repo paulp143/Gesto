@@ -12,6 +12,7 @@ private final class Events {
     var all: [String] = []
     /// Probe connections handed over; the test owns them.
     var probes: [Int32] = []
+    var inputs: [TriggerKeyInput] = []
     var readiness: [OverlayRouter.Readiness] = []
 
     var handlers: DesktopEvents {
@@ -19,7 +20,10 @@ private final class Events {
             appChanged: { self.all.append("app:\($0 ?? "none")") },
             windowChanged: { self.all.append("window:\($0.id)") },
             layoutChanged: { self.all.append("layout") },
-            keyInput: { _ in self.all.append("key") },
+            keyInput: {
+                self.all.append("key")
+                self.inputs.append($0)
+            },
             capabilitiesChanged: { self.all.append("capabilities") },
             triggerUnavailable: { self.all.append("trigger unavailable") },
             probeChanged: {
@@ -105,7 +109,7 @@ private struct Setup {
         client.hello(.main)
         #expect(await client.receives("shell-welcome\t1"))
         #expect(await eventually { events.all.filter { $0 == "capabilities" }.count > changes })
-        #expect(desktop.triggerAvailability == .available([.modifiedButtons]))
+        #expect(desktop.triggerAvailability == .available([.modifiedButtons, .keys]))
         return client
     }
 
@@ -366,6 +370,95 @@ struct GnomeDesktopTests {
         _ = close(try #require(setup.events.probes.first))
         client.disconnect()
         #expect(await eventually { setup.events.all.contains("probe gone") })
+    }
+
+    private static let keyTrigger = GestureTrigger(key: TriggerKey(code: 67, label: "F9")!, modifiers: [.control])
+
+    private static func watchLine(_ watch: ShellTriggerWatch) throws -> String {
+        String(try #require(ShellWireFormat.encode(.triggerWatch(watch))).dropLast())
+    }
+
+    @Test func theExtensionWatchesKeyAndModifierTriggersExceptDuringAPause() async throws {
+        let setup = try Setup()
+        defer { setup.tearDown() }
+        setup.desktop.useTrigger(Self.keyTrigger)
+        let client = try await setup.connect()
+        defer { client.disconnect() }
+        setup.desktop.useTrigger(Self.keyTrigger)
+        #expect(await client.receives(try Self.watchLine(.key(code: 67, mask: 2))))
+        setup.desktop.suspendTrigger()
+        #expect(await client.receives(try Self.watchLine(.off)))
+        setup.desktop.useTrigger(try #require(GestureTrigger(holding: [.control, .option])))
+        setup.desktop.resumeTrigger()
+        #expect(await client.receives(try Self.watchLine(.modifiers(mask: 6))))
+        #expect(!setup.desktop.replayTriggerKey())
+        setup.desktop.useTrigger(Self.keyTrigger)
+        #expect(setup.desktop.replayTriggerKey())
+        #expect(await client.receives("trigger-replay"))
+    }
+
+    @Test func pressAndReleaseBecomeTheInputsOfX11() async throws {
+        let setup = try Setup()
+        defer { setup.tearDown() }
+        let client = try await setup.connect()
+        defer { client.disconnect() }
+        setup.desktop.useTrigger(Self.keyTrigger)
+        client.report(.triggerUp)
+        client.report(.triggerDown)
+        client.report(.triggerDown)
+        client.report(.triggerUp)
+        #expect(await eventually { setup.events.inputs.count == 2 })
+        setup.desktop.useTrigger(try #require(GestureTrigger(holding: [.option])))
+        client.report(.triggerDown)
+        client.report(.triggerUp)
+        #expect(await eventually { setup.events.inputs.count == 4 })
+        #expect(setup.events.inputs == [
+            .keyDown(code: 67, modifiers: [.control], isRepeat: false), .keyUp(code: 67),
+            .modifiersChanged([.option]), .modifiersChanged([]),
+        ])
+        #expect(!setup.events.all.contains("key stroke cancelled"))
+    }
+
+    /// The release of a held key never arrives then, so the stroke must not run an action.
+    @Test(arguments: ["disconnect", "pause", "limit", "another trigger"])
+    func aHeldTriggerWhoseReleaseCannotArriveEndsWithoutAGesture(reason: String) async throws {
+        let setup = try Setup()
+        defer { setup.tearDown() }
+        let client = try await setup.connect()
+        defer { client.disconnect() }
+        setup.desktop.useTrigger(Self.keyTrigger)
+        client.report(.triggerDown)
+        #expect(await eventually { setup.events.inputs.count == 1 })
+        switch reason {
+        case "disconnect": client.disconnect()
+        case "pause": setup.desktop.suspendTrigger()
+        case "limit":
+            #expect(setup.timers.all.last?.milliseconds == 10_000)
+            setup.timers.all.last?.fire()
+        default: setup.desktop.useTrigger(.secondaryButtonDrag)
+        }
+        #expect(await eventually { setup.events.all.filter { $0 == "key stroke cancelled" }.count == 1 })
+        if reason != "disconnect" {
+            client.report(.triggerUp)
+            client.report(window(5, "Code"))
+            #expect(await eventually { setup.events.focus.count == 2 })
+        }
+        #expect(setup.events.inputs.count == 1)
+    }
+
+    @Test func aTakenKeyIsReportedOnlyWhileOneIsWatched() async throws {
+        let setup = try Setup()
+        defer { setup.tearDown() }
+        let client = try await setup.connect()
+        defer { client.disconnect() }
+        client.report(.triggerUnavailable)
+        // Only after the first report was handled.
+        client.report(window(5, "Code"))
+        #expect(await eventually { setup.events.focus.count == 2 })
+        setup.desktop.useTrigger(Self.keyTrigger)
+        client.report(.triggerUnavailable)
+        #expect(await eventually { setup.events.all.contains("trigger unavailable") })
+        #expect(setup.events.all.filter { $0 == "trigger unavailable" }.count == 1)
     }
 
     @Test func drawingMessagesGoToTheExtension() async throws {

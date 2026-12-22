@@ -44,9 +44,12 @@ export function areReleased(state, wanted) {
     return (fromState(state) & wanted) === 0;
 }
 
-/**
- * The same at the release of `keySymbol`: the state of that moment may still hold the key that goes up.
- */
+/** The held wire bits at the release of `keySymbol`: the state of that moment may still hold the key that goes up. */
+export function releasedKeyFrom(state, keySymbol) {
+    return fromState(state) & ~(KEY_SYMBOLS.get(keySymbol) ?? 0);
+}
+
+/** `areReleased` at the release of `keySymbol`. */
 export function areReleasedAfter(state, keySymbol, wanted) {
-    return (fromState(state) & wanted & ~(KEY_SYMBOLS.get(keySymbol) ?? 0)) === 0;
+    return (releasedKeyFrom(state, keySymbol) & wanted) === 0;
 }
