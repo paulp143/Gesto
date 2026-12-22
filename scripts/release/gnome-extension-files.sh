@@ -1,0 +1,12 @@
+#!/bin/bash
+# The files of the GNOME Shell extension that every package must hold, relative to its folder. Sourced by the
+# packaging scripts; scripts/tests/test-build-linux.sh fails if this list and the sources differ. Tests do not ship.
+# shellcheck disable=SC2034  # Used by the scripts that source this file.
+gnome_extension_files=(
+    metadata.json
+    extension.js
+    lib/connection.js
+    lib/reporter.js
+    lib/logic/focus.js
+    lib/logic/wire.js
+)

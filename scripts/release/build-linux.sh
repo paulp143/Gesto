@@ -161,7 +161,9 @@ fi
 # the UUID: the update helper refuses an "@" in an archive path. Its tests do not ship.
 extension_source="$package_dir/GnomeExtension"
 extension="$output/share/gesto/gnome-extension"
-for file in metadata.json extension.js lib/connection.js lib/logic/wire.js; do
+# shellcheck source=gnome-extension-files.sh
+source "$repo_root/scripts/release/gnome-extension-files.sh"
+for file in "${gnome_extension_files[@]}"; do
     [ -f "$extension_source/$file" ] || { echo "error: missing $extension_source/$file" >&2; exit 1; }
 done
 while IFS= read -r -d '' file; do

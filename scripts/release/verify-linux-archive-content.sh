@@ -50,8 +50,10 @@ work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 tar -xzf "$archive" -C "$work" --no-same-owner
 top="$work/gesto-$version"
+# shellcheck source=gnome-extension-files.sh
+source "$(dirname -- "$0")/gnome-extension-files.sh"
 for name in share/gesto/update-key.gpg share/gesto/update-key.fingerprint share/gesto/version share/gesto/ReleaseNotes.md share/gesto/ReleaseNotes.en.md \
-    share/gesto/gnome-extension/{metadata.json,extension.js,lib/connection.js,lib/logic/wire.js}; do
+    "${gnome_extension_files[@]/#/share/gesto/gnome-extension/}"; do
     [ -f "$top/$name" ] || { echo "error: $name is missing from the archive." >&2; exit 1; }
 done
 

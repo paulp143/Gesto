@@ -57,7 +57,9 @@ else
     install_local=(bash "$fake/GestoLinux/scripts/install-local.sh" --skip-build --prefix "$prefix")
     assert_exit 0 "${sandbox[@]}" "${install_local[@]}"
     shipped="$prefix/share/gesto/gnome-extension"
-    for file in metadata.json extension.js lib/connection.js lib/logic/wire.js; do
+    # shellcheck source=../release/gnome-extension-files.sh
+    source "$scripts_dir/release/gnome-extension-files.sh"
+    for file in "${gnome_extension_files[@]}"; do
         assert_exit 0 cmp "$fake/GestoLinux/GnomeExtension/$file" "$shipped/$file"
         assert_exit 0 test "$(stat -c '%a' "$shipped/$file")" = 644
     done

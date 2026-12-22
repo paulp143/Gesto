@@ -69,7 +69,9 @@ for notes in ReleaseNotes.md ReleaseNotes.en.md; do
     fi
 done
 extension="$stage/share/gesto/gnome-extension"
-for file in metadata.json extension.js lib/connection.js lib/logic/wire.js; do
+# shellcheck source=gnome-extension-files.sh
+source "$(dirname -- "$0")/gnome-extension-files.sh"
+for file in "${gnome_extension_files[@]}"; do
     if [ ! -f "$extension/$file" ]; then
         echo "error: missing staged file: $extension/$file" >&2
         exit 1

@@ -64,8 +64,10 @@ for bin in gesto gesto-agent gesto-settings gesto-update; do
         exit 1
     fi
 done
+# shellcheck source=gnome-extension-files.sh
+source "$repo_root/scripts/release/gnome-extension-files.sh"
 for file in share/gesto/setup-permissions.sh share/gesto/version share/gesto/ReleaseNotes.md share/gesto/ReleaseNotes.en.md \
-    share/gesto/gnome-extension/{metadata.json,extension.js,lib/connection.js,lib/logic/wire.js}; do
+    "${gnome_extension_files[@]/#/share/gesto/gnome-extension/}"; do
     if [ ! -f "$stage/$file" ]; then
         echo "error: missing staged file: $stage/$file" >&2
         exit 1

@@ -5,6 +5,13 @@ source "$(dirname "$0")/lib.sh"
 
 build_linux="$scripts_dir/release/build-linux.sh"
 
+# The list of the extension's files that every package requires is the list of its sources without the tests.
+# shellcheck source=../release/gnome-extension-files.sh
+source "$scripts_dir/release/gnome-extension-files.sh"
+listed=$(printf '%s\n' "${gnome_extension_files[@]}" | LC_ALL=C sort)
+present=$(cd "$scripts_dir/../GestoLinux/GnomeExtension" && find . -type f ! -path './tests/*' | sed 's|^\./||' | LC_ALL=C sort)
+assert_exit 0 test "$listed" = "$present"
+
 # Usage errors.
 assert_exit 2 "$build_linux"
 assert_exit 2 "$build_linux" --output
@@ -66,7 +73,7 @@ else
     # Staging with --skip-build in a throw-away tree: the update key (issue #209) is staged only if the repo has it.
     fake="$TEST_TMP/repo"
     mkdir -p "$fake/scripts/release" "$fake/GestoLinux/Resources/profiles" "$fake/GestoLinux/.build/release" "$fake/GestoLinux/Desktop/.build/release"
-    cp "$build_linux" "$fake/scripts/release/build-linux.sh"
+    cp "$build_linux" "$scripts_dir/release/gnome-extension-files.sh" "$fake/scripts/release/"
     for bin in "$fake/GestoLinux/.build/release/gesto" "$fake/GestoLinux/.build/release/gesto-update" \
         "$fake/GestoLinux/Desktop/.build/release/gesto-agent" "$fake/GestoLinux/Desktop/.build/release/gesto-settings"; do
         cp /bin/true "$bin"
@@ -80,7 +87,7 @@ else
     extension="$fake/GestoLinux/GnomeExtension"
     mkdir -p "$extension/lib/logic" "$extension/tests/headless"
     printf '{\n    "uuid": "gesto@paulp143.github.io",\n    "shell-version": ["46"]\n}\n' > "$extension/metadata.json"
-    for file in extension.js lib/connection.js lib/logic/wire.js tests/wire.test.js tests/headless/run.sh; do
+    for file in "${gnome_extension_files[@]:1}" tests/wire.test.js tests/headless/run.sh; do
         echo "// $file" > "$extension/$file"
     done
     chmod 0755 "$extension/tests/headless/run.sh"
@@ -88,7 +95,7 @@ else
 
     assert_exit 0 bash "$staged" --skip-build --output "$TEST_TMP/stage-no-key" --version 1.2.3
     shipped="$TEST_TMP/stage-no-key/share/gesto/gnome-extension"
-    for file in metadata.json extension.js lib/connection.js lib/logic/wire.js; do
+    for file in "${gnome_extension_files[@]}"; do
         assert_exit 0 test "$(stat -c '%a' "$shipped/$file")" = 644
     done
     assert_exit 0 cmp "$extension/lib/logic/wire.js" "$shipped/lib/logic/wire.js"

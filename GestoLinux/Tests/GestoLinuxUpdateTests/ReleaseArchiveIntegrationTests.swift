@@ -45,7 +45,10 @@ struct ReleaseArchiveIntegrationTests {
         return stage
     }
 
-    private static let extensionFiles = ["metadata.json", "extension.js", "lib/connection.js", "lib/logic/wire.js"]
+    /// Must hold everything `scripts/release/gnome-extension-files.sh` lists: the script refuses the stage otherwise.
+    private static let extensionFiles = [
+        "metadata.json", "extension.js", "lib/connection.js", "lib/reporter.js", "lib/logic/focus.js", "lib/logic/wire.js",
+    ]
 
     private func runScript(stage: URL, version: String, output: URL) throws -> URL {
         let process = Process()

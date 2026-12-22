@@ -4,6 +4,8 @@
 source "$(dirname "$0")/lib.sh"
 
 make_archive="$scripts_dir/release/make-linux-archive.sh"
+# shellcheck source=../release/gnome-extension-files.sh
+source "$scripts_dir/release/gnome-extension-files.sh"
 
 # Usage errors.
 assert_exit 2 "$make_archive"
@@ -38,7 +40,7 @@ make_stage() {
     # The GNOME Shell extension, plus what must not get into the archive.
     local extension="$dir/share/gesto/gnome-extension"
     mkdir -p "$extension/lib/logic" "$extension/tests"
-    for name in metadata.json extension.js lib/connection.js lib/logic/wire.js tests/wire.test.js; do
+    for name in "${gnome_extension_files[@]}" tests/wire.test.js; do
         echo "// $name" > "$extension/$name"
     done
     printf '#!/bin/sh\n' > "$dir/bin/gesto-testbed"
@@ -104,7 +106,7 @@ done
 assert_file_contains "$TEST_TMP/long-listing" "-rwxr-xr-x 0/0 "
 
 # The GNOME Shell extension ships as plain files; its tests and the test program do not ship.
-for file in metadata.json extension.js lib/connection.js lib/logic/wire.js; do
+for file in "${gnome_extension_files[@]}"; do
     assert_exit 0 bash -c "grep ' gesto-1.2.3/share/gesto/gnome-extension/$file\$' '$TEST_TMP/long-listing' | grep -q -- '^-rw-r--r--'"
 done
 assert_file_lacks "$TEST_TMP/listing" "gnome-extension/tests"

@@ -114,11 +114,13 @@ make_content_archive() {
     tar -czf "$dir/archive.tar.gz" -C "$dir" gesto-1.2.3
     echo "$dir/archive.tar.gz"
 }
+# shellcheck source=../release/gnome-extension-files.sh
+source "$scripts_dir/release/gnome-extension-files.sh"
 # add_extension <content dir> <version-name>: the GNOME Shell extension as build-linux.sh stages it.
 add_extension() {
     local extension="$1/gesto-1.2.3/share/gesto/gnome-extension" name
     mkdir -p "$extension/lib/logic"
-    for name in extension.js lib/connection.js lib/logic/wire.js; do
+    for name in "${gnome_extension_files[@]:1}"; do
         echo "// $name" > "$extension/$name"
     done
     printf '{\n    "version-name": "%s",\n    "uuid": "gesto@paulp143.github.io"\n}\n' "$2" > "$extension/metadata.json"

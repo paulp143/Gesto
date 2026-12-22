@@ -5,6 +5,8 @@ source "$(dirname "$0")/lib.sh"
 
 make_deb="$scripts_dir/release/make-deb.sh"
 checksum="$scripts_dir/release/checksum.sh"
+# shellcheck source=../release/gnome-extension-files.sh
+source "$scripts_dir/release/gnome-extension-files.sh"
 
 # The menu entry of the .deb is a heredoc in make-deb.sh. Compare its text on every host (issue #252), not only where
 # dpkg-deb exists, with the text install-local.sh prints for the same path.
@@ -72,7 +74,7 @@ if [ "$(uname -s)" = "Linux" ] && command -v dpkg-deb >/dev/null 2>&1; then
     # The GNOME Shell extension, plus what must not get into the package.
     extension="$stage/share/gesto/gnome-extension"
     mkdir -p "$extension/lib/logic" "$extension/tests"
-    for file in metadata.json extension.js lib/connection.js lib/logic/wire.js tests/wire.test.js; do
+    for file in "${gnome_extension_files[@]}" tests/wire.test.js; do
         echo "// $file" > "$extension/$file"
     done
     printf '#!/bin/sh\n' > "$stage/bin/gesto-testbed"
@@ -138,7 +140,7 @@ if [ "$(uname -s)" = "Linux" ] && command -v dpkg-deb >/dev/null 2>&1; then
         fi
         contents="$TEST_TMP/deb-extension.txt"
         dpkg-deb -c "$deb1" > "$contents"
-        for file in metadata.json extension.js lib/connection.js lib/logic/wire.js; do
+        for file in "${gnome_extension_files[@]}"; do
             if ! grep -q -- "^-rw-r--r-- .* \./usr/share/gesto/gnome-extension/$file\$" "$contents"; then
                 echo "FAIL: the .deb does not hold gnome-extension/$file with mode 0644"
                 failures=$((failures + 1))
