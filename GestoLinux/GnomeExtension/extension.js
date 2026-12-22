@@ -1,6 +1,6 @@
 // Gesto's GNOME Shell extension: the daemon's eyes and hands in a Wayland session. It talks to the daemon over a
-// local socket in $XDG_RUNTIME_DIR and nothing else. Errors never reach the shell, and only their class is
-// logged, because a message could carry what the user typed or selected.
+// local socket in $XDG_RUNTIME_DIR and nothing else. Errors never reach the shell (a failed start only as a
+// fixed text), and only their class is logged, because a message could carry what the user typed or selected.
 
 import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
@@ -34,6 +34,9 @@ export default class GestoExtension extends Extension {
         } catch (error) {
             report(error);
             this.disable();
+            // GNOME then marks the extension as failed, which the settings show. The original error stays here: its
+            // message could carry what the user typed or selected.
+            throw new Error('Gesto could not start');
         }
     }
 
