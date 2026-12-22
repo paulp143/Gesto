@@ -23,6 +23,8 @@ final class GnomeDesktop: DesktopBackend {
     private let dumpsIdentifiers: Bool
     /// Whether an app identifier has a profile, which decides between the identifiers a window reports.
     private let hasProfile: @MainActor (String) -> Bool
+    /// Asked without a connection only.
+    private let isExtensionInstalled: @MainActor () -> Bool
     private let makeTimer: @MainActor () -> any LinuxOneShotTimer
 
     private var events: DesktopEvents?
@@ -42,8 +44,14 @@ final class GnomeDesktop: DesktopBackend {
         log: @escaping @Sendable (String) -> Void,
         dumpsIdentifiers: Bool,
         hasProfile: @escaping @MainActor (String) -> Bool,
+        isExtensionInstalled: (@MainActor () -> Bool)? = nil,
         makeTimer: @escaping @MainActor () -> any LinuxOneShotTimer = { TaskOneShotTimer() }
     ) {
+        self.isExtensionInstalled = isExtensionInstalled ?? {
+            // Only the user's folder matters here, not where the installation keeps its own.
+            GnomeExtensionInstaller(source: "", target: LinuxPaths.gnomeExtensionDirectory(environment: environment))
+                .isInstalled
+        }
         self.environment = environment
         self.log = log
         self.dumpsIdentifiers = dumpsIdentifiers
@@ -98,10 +106,10 @@ final class GnomeDesktop: DesktopBackend {
         hub.send(.modifiersQuery(id: id, mask: 0))
     }
 
-    /// `pending` without a connection: a locked screen must not count as a problem. No trigger beyond a mouse button
-    /// works here yet.
+    /// No trigger beyond a mouse button works here yet. Without a connection, `pending` while the user has a copy of
+    /// the extension: a start or a locked screen must not count as a problem, a missing extension does.
     var triggerAvailability: TriggerAvailability {
-        isConnected ? .available([]) : .pending
+        isConnected || !isExtensionInstalled() ? .available([]) : .pending
     }
 
     func sendOverlay(_ message: DaemonToAgent) {

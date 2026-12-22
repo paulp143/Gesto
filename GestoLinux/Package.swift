@@ -33,7 +33,9 @@ let package = Package(
         ]),
         .target(
             name: "GestoLinuxSystem",
-            dependencies: ["GestoLinuxKit", "GestoAgentProtocol", "CLinuxInput", .target(name: "CXCB", condition: .when(platforms: [.linux])), core]
+            // CLinuxUpdate is one system call, the atomic exchange of two folders, also used for the GNOME Shell
+            // extension; it has no network code.
+            dependencies: ["GestoLinuxKit", "GestoAgentProtocol", "CLinuxInput", .target(name: "CXCB", condition: .when(platforms: [.linux])), .target(name: "CLinuxUpdate", condition: .when(platforms: [.linux])), core]
         ),
         .executableTarget(name: "GestoLinuxDaemon", dependencies: ["GestoLinuxSystem", "GestoLinuxKit"]),
         // The daemon with scripted strokes and no input devices, for the tests in a headless GNOME Shell. Never shipped.

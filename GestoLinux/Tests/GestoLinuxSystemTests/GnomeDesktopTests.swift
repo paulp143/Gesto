@@ -67,7 +67,7 @@ private struct Setup {
     let timers = Timers()
     let logs = LogLines()
 
-    init(profiles: Set<String> = [], dumpsIdentifiers: Bool = false) throws {
+    init(profiles: Set<String> = [], dumpsIdentifiers: Bool = false, extensionInstalled: Bool = true) throws {
         compositor = try FakeCompositor()
         let timers = timers
         let logs = logs
@@ -76,6 +76,7 @@ private struct Setup {
             log: { logs.append($0) },
             dumpsIdentifiers: dumpsIdentifiers,
             hasProfile: { profiles.contains($0) },
+            isExtensionInstalled: { extensionInstalled },
             makeTimer: {
                 let timer = FakeTimer()
                 timers.all.append(timer)
@@ -89,9 +90,11 @@ private struct Setup {
 
     func connect() async throws -> ShellClient {
         let client = try ShellClient(path: socket)
+        let changes = events.all.filter { $0 == "capabilities" }.count
         client.hello(.main)
         #expect(await client.receives("shell-welcome\t1"))
-        #expect(await eventually { desktop.triggerAvailability == .available([]) })
+        #expect(await eventually { events.all.filter { $0 == "capabilities" }.count > changes })
+        #expect(desktop.triggerAvailability == .available([]))
         return client
     }
 
@@ -191,6 +194,16 @@ struct GnomeDesktopTests {
         #expect(!setup.events.all.contains("session ended"))
         let back = try await setup.connect()
         back.disconnect()
+    }
+
+    /// A start and a locked screen report no problem; only a missing extension does.
+    @Test func withoutAConnectionOnlyAMissingExtensionCountsAsNothingAvailable() throws {
+        let installed = try Setup()
+        defer { installed.tearDown() }
+        #expect(installed.desktop.triggerAvailability == .pending)
+        let missing = try Setup(extensionInstalled: false)
+        defer { missing.tearDown() }
+        #expect(missing.desktop.triggerAvailability == .available([]))
     }
 
     /// Nothing draws in the shell before the drawing of Phase 20 is in the extension.

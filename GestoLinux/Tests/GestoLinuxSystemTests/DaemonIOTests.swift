@@ -72,17 +72,30 @@ private struct Daemon {
     let desktop = RecordingDesktop()
     let app: DaemonApp
 
-    init() throws {
+    /// `oldExtension`: a copy of the extension in the home folder that an earlier version installed.
+    init(oldExtension: Bool = false) throws {
         var template = Array("/tmp/gesto-daemon-XXXXXX".utf8CString)
         directory = URL(fileURLWithPath: String(cString: try #require(mkdtemp(&template))))
         let package = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../..")
+        var data = package.appendingPathComponent("Resources").standardized
+        if oldExtension {
+            // The profiles of the package and an extension that is newer than the installed one.
+            let own = directory.appendingPathComponent("data")
+            try FileManager.default.createDirectory(at: own, withIntermediateDirectories: true)
+            try FileManager.default.copyItem(at: data.appendingPathComponent("profiles"), to: own.appendingPathComponent("profiles"))
+            data = own
+            for (folder, version) in [(own.appendingPathComponent("gnome-extension"), "2.0.0"), (Self.installed(directory), "1.0.0")] {
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                try Data(#"{"version-name": "\#(version)"}"#.utf8).write(to: folder.appendingPathComponent("metadata.json"))
+            }
+        }
         let environment = [
             "HOME": directory.path,
             "XDG_CONFIG_HOME": directory.appendingPathComponent("config").path,
             "XDG_RUNTIME_DIR": directory.path,
             "XDG_SESSION_TYPE": "wayland",
             "XDG_CURRENT_DESKTOP": "GNOME",
-            "GESTO_DATA_DIR": package.appendingPathComponent("Resources").standardized.path,
+            "GESTO_DATA_DIR": data.path,
         ]
         let source = source
         let keyboard = keyboard
@@ -99,6 +112,14 @@ private struct Daemon {
         options.startsAgent = false
         app = DaemonApp(options: options, io: io, environment: environment)
         app.start()
+    }
+
+    private static func installed(_ home: URL) -> URL {
+        home.appendingPathComponent(".local/share/gnome-shell/extensions/gesto@paulp143.github.io")
+    }
+
+    var installedExtensionMetadata: String? {
+        try? String(contentsOf: Self.installed(directory).appendingPathComponent("metadata.json"), encoding: .utf8)
     }
 
     func shellBecomesReady() {
@@ -149,6 +170,18 @@ struct DaemonIOTests {
         #expect(!DaemonIO.isTestRuntimeDirectory(nil))
         #expect(!DaemonIO.isTestRuntimeDirectory("tmp"))
         #expect(!DaemonIO.isTestRuntimeDirectory("/tmp/gesto-no-such-folder"))
+    }
+
+    @Test func theStartRenewsAnOutdatedCopyOfTheExtension() throws {
+        let daemon = try Daemon(oldExtension: true)
+        defer { daemon.tearDown() }
+        #expect(daemon.installedExtensionMetadata == #"{"version-name": "2.0.0"}"#)
+    }
+
+    @Test func theStartInstallsNoExtension() throws {
+        let daemon = try Daemon()
+        defer { daemon.tearDown() }
+        #expect(daemon.installedExtensionMetadata == nil)
     }
 
     @Test func aReadyShellGetsTheStyleExactlyOnce() throws {

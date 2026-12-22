@@ -47,6 +47,15 @@ public enum LinuxPaths {
         absolute(environment["XDG_RUNTIME_DIR"]).map { $0 + "/gesto-shell.sock" }
     }
 
+    public static let gnomeExtensionUUID = "gesto@paulp143.github.io"
+
+    /// Where GNOME Shell looks for the user's copy of the extension: absolute $XDG_DATA_HOME, else absolute
+    /// $HOME + "/.local/share"; plus "/gnome-shell/extensions/<uuid>". `nil` without an absolute base.
+    public static func gnomeExtensionDirectory(environment: [String: String]) -> String? {
+        let data = absolute(environment["XDG_DATA_HOME"]) ?? absolute(environment["HOME"]).map { $0 + "/.local/share" }
+        return data.map { $0 + "/gnome-shell/extensions/" + gnomeExtensionUUID }
+    }
+
     /// Path to the public key of the running install (`<directory>/../share/gesto/update-key.gpg`), or `nil`
     /// for an unsafe path. The environment is deliberately not consulted: a key from elsewhere must not
     /// be able to vouch for an update.

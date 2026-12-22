@@ -100,6 +100,7 @@ public final class DaemonApp {
         let log = self.log
         executable = Self.executablePath()
         session = LinuxSession(environment: environment)
+        renewGnomeExtension()
         desktop = io.makeDesktop(
             session, log, options.printsActiveApp, environment,
             { [unowned self] in self.switcher?.catalog.profile(forBundleIdentifier: $0) != nil }
@@ -231,6 +232,19 @@ public final class DaemonApp {
     }
 
     // MARK: Lifecycle
+
+    /// Keeps an installed copy of the Shell extension at the version of this daemon; the shell loads it at the next
+    /// login. It installs nothing the user did not install.
+    private func renewGnomeExtension() {
+        guard session == .gnomeWayland else { return }
+        do {
+            if try GnomeExtensionInstaller(environment: environment, executablePath: executable).renewIfOutdated() {
+                log("updated the GNOME Shell extension; it takes effect after the next login")
+            }
+        } catch {
+            log("cannot update the GNOME Shell extension: \(error)")
+        }
+    }
 
     /// One daemon per user session: a second start exits quietly.
     private func acquireSingleInstanceLock() {
