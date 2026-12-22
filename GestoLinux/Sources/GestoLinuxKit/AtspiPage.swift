@@ -24,19 +24,21 @@ public struct PageAddress: Equatable, Sendable {
     public init?(uri: String) {
         let bytes = Array(uri.utf8)
         guard let schemeEnd = Self.schemeEnd(of: bytes) else { return nil }
-        // Spaces and control characters never belong to an address a browser reports.
-        guard !bytes.contains(where: { $0 <= 0x20 || $0 == 0x7F || $0 == UInt8(ascii: "\\") }) else { return nil }
         let rest = bytes[schemeEnd...]
         let authorityEnd = rest.firstIndex { $0 == UInt8(ascii: "/") || $0 == UInt8(ascii: "?") || $0 == UInt8(ascii: "#") }
             ?? rest.endIndex
+        let afterAuthority = rest[authorityEnd...]
+        let pathEnd = afterAuthority.firstIndex { $0 == UInt8(ascii: "?") || $0 == UInt8(ascii: "#") } ?? afterAuthority.endIndex
+        let path = afterAuthority[..<pathEnd]
+        // Spaces, control characters and backslashes never belong to the host or the path that a browser reports. The
+        // query and the fragment are not looked at: they are dropped, and they may hold anything.
+        let isUnfit: (UInt8) -> Bool = { $0 <= 0x20 || $0 == 0x7F || $0 == UInt8(ascii: "\\") }
+        guard !rest[..<authorityEnd].contains(where: isUnfit), !path.contains(where: isUnfit) else { return nil }
         var authority = rest[..<authorityEnd]
         if let at = authority.lastIndex(of: UInt8(ascii: "@")) { authority = authority[authority.index(after: at)...] }
         guard let hostText = Self.hostText(of: authority),
               hostText.utf8.count <= Self.maximumHostBytes,
               let host = DisabledSites.normalize(host: hostText) else { return nil }
-        let afterAuthority = rest[authorityEnd...]
-        let pathEnd = afterAuthority.firstIndex { $0 == UInt8(ascii: "?") || $0 == UInt8(ascii: "#") } ?? afterAuthority.endIndex
-        let path = afterAuthority[..<pathEnd]
         self.host = host
         self.path = path.count > Self.maximumPathBytes ? "" : String(decoding: path, as: UTF8.self)
     }

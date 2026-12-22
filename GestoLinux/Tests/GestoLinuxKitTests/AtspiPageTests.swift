@@ -506,6 +506,18 @@ struct AtspiPageTests {
         #expect(PageAddress(uri: uri) == nil)
     }
 
+    /// Only the host and the path are checked for spaces, controls and backslashes: what follows `?` or `#` is
+    /// dropped and may hold anything.
+    @Test(arguments: [
+        "https://example.com/a?q=two words", "https://example.com/a?q=a\\b", "https://example.com/a#frag ment",
+        "https://example.com?x=a b", "https://example.com/a?q=\u{7F}",
+    ])
+    func anOddQueryOrFragmentDoesNotSpoilThePage(_ uri: String) {
+        let page = PageAddress(uri: uri)
+        #expect(page?.host == "example.com")
+        #expect(page?.path == (uri.hasPrefix("https://example.com?") ? "" : "/a"))
+    }
+
     @Test func queryAndFragmentNeverReachTheResult() throws {
         let page = try #require(PageAddress(uri: "https://example.com/a?token=SECRET#SECRET2"))
         #expect(page == PageAddress(host: "example.com", path: "/a"))
