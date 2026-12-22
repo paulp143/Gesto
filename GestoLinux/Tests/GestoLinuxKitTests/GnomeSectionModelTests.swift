@@ -194,7 +194,7 @@ struct GnomeSectionModelTests {
             #expect(GnomeSectionModel.sectionTitle == "GNOME Extension")
             #expect(GnomeSectionModel.switchTitle == "Use the GNOME extension")
             #expect(GnomeSectionModel.explanation
-                == "The extension tells Gesto which window is active, so app profiles work, and it makes keys and modifier keys usable as the trigger. It only talks to Gesto on this computer. HUD, line, help bar and menus are not available under Wayland yet.")
+                == "The extension tells Gesto which window is active, so app profiles work. It only talks to Gesto on this computer. HUD, line, help bar and menus are not available under Wayland yet.")
             #expect(content(nil).status == "Checking status…")
             #expect(content(facts(installed: false, enabled: false)).status == "Off. Gestures work the same in all apps.")
             #expect(content(facts(answer: nil)).status == "Log out and back in once so GNOME loads the extension.")

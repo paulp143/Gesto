@@ -111,8 +111,8 @@ public enum GnomeSectionModel {
     }
     public static var explanation: String {
         Localization.text(
-            de: "Die Erweiterung sagt Gesto, welches Fenster aktiv ist, damit App-Profile wirken, und macht Tasten und Zusatztasten als Auslöser möglich. Sie spricht nur mit Gesto auf diesem Rechner. HUD, Linie, Hilfeleiste und Menüs gibt es unter Wayland noch nicht.",
-            en: "The extension tells Gesto which window is active, so app profiles work, and it makes keys and modifier keys usable as the trigger. It only talks to Gesto on this computer. HUD, line, help bar and menus are not available under Wayland yet."
+            de: "Die Erweiterung sagt Gesto, welches Fenster aktiv ist, damit App-Profile wirken. Sie spricht nur mit Gesto auf diesem Rechner. HUD, Linie, Hilfeleiste und Menüs gibt es unter Wayland noch nicht.",
+            en: "The extension tells Gesto which window is active, so app profiles work. It only talks to Gesto on this computer. HUD, line, help bar and menus are not available under Wayland yet."
         )
     }
 
