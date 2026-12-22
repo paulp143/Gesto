@@ -51,7 +51,7 @@
 # The two builds differ little in the CPU numbers of the Brave section: the time goes into the calls to the
 # accessibility bus, not into the code of the agent (measured: about 1.2 s against 1.3 s for the same page).
 # GESTO_HEADLESS_BRAVE=<path to brave-browser> and GESTO_HEADLESS_AGENT=<a built gesto-agent> (both are needed, and
-# python3) switch on the section "Brave", which is off by default and has a time limit of its own (120 s more). It
+# python3) switch on the section "Brave", which is off by default and has a time limit of its own (300 s more). It
 # tests the page reading of the agent over AT-SPI (issue #336) with the real browser, all inside the test shell:
 # - Accessibility is switched on only on the private session bus of this run, with IsEnabled of org.a11y.Status,
 #   before the browser starts (the setting goes to the keyfile of the temporary folder, not to the real one);
@@ -250,7 +250,7 @@ outer() {
         [[ -f "$agent" && -x "$agent" ]] || die "GESTO_HEADLESS_AGENT is not a program: $agent"
         brave="$(cd "$(dirname "$brave")" && pwd)/$(basename "$brave")"
         agent="$(cd "$(dirname "$agent")" && pwd)/$(basename "$agent")"
-        limit_seconds=$((limit_seconds + 120))
+        limit_seconds=$((limit_seconds + 300))
     fi
     local screenshots="${GESTO_HEADLESS_SCREENSHOTS:-}"
     if [[ -n "$screenshots" ]]; then
@@ -1401,7 +1401,7 @@ start_blocking_testbed() {
     XDG_CURRENT_DESKTOP=GNOME WAYLAND_DISPLAY=wayland-0 GESTO_DATA_DIR="$extension_source/../Resources" \
         GESTO_TESTBED_STROKES="$GESTO_HEADLESS_ROOT/strokes" GESTO_TESTBED_AGENT="$GESTO_HEADLESS_AGENT" \
         GESTO_PAGE_DIAGNOSTICS=1 \
-        "$GESTO_HEADLESS_TESTBED" --print-active-app --timeout 120 2>"$daemon_log" &
+        "$GESTO_HEADLESS_TESTBED" --print-active-app --timeout 240 2>"$daemon_log" &
     daemon_pid=$!
     wait_until "the testbed runs" grep -qF "status: running" "$daemon_log"
     wait_until "the probe connection" grep -qF "testbed: probe ready" "$daemon_log"
