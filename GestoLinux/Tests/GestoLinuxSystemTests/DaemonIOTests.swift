@@ -23,6 +23,9 @@ private final class FakeSource: DaemonInputSource {
 
     func setShellProbe(_ descriptor: Int32?) { probes.append(descriptor) }
     func cancelKeyStroke() { cancelledKeyStrokes += 1 }
+    /// What the reader was last told, and every start of it: the block must survive a pause (issue #336).
+    private(set) var gesturesBlocked = false
+    func setGesturesBlocked(_ blocked: Bool) { gesturesBlocked = blocked }
 
     func press() { arguments?.onStrokeProgress(.pressed) }
     func finish(_ directions: [Direction]) { arguments?.onStrokeEnd(.gesture(Gesture(directions))) }
@@ -54,8 +57,14 @@ private final class RecordingDesktop: DesktopBackend {
     private(set) var triggers: [GestureTrigger] = []
     func sendOverlay(_ message: DaemonToAgent) { sent.append(message) }
     func useTrigger(_ trigger: GestureTrigger) { triggers.append(trigger) }
-    func suspendTrigger() {}
-    func resumeTrigger() {}
+    /// Whether the trigger keys are given back to the apps (a pause or a blocked page), and how often it changed.
+    private(set) var isTriggerSuspended = false
+    private(set) var triggerSuspensions = 0
+    func suspendTrigger() {
+        isTriggerSuspended = true
+        triggerSuspensions += 1
+    }
+    func resumeTrigger() { isTriggerSuspended = false }
     func strokePressed() {}
     func whenReleased(_ modifiers: PointerModifiers, _ action: @escaping @MainActor () -> Void) {}
     func replayTriggerKey() -> Bool { false }
@@ -69,6 +78,31 @@ private final class RecordingDesktop: DesktopBackend {
     }
 }
 
+/// The agent, which answers for itself when the test says so.
+@MainActor
+private final class FakeAgent: AgentLink {
+    var onEnded: (@MainActor () -> Void)?
+    var onMessage: (@MainActor (AgentToDaemon) -> Void)?
+    private(set) var sent: [DaemonToAgent] = []
+    private(set) var isStarted = false
+
+    func start() -> Bool {
+        isStarted = true
+        return true
+    }
+    func send(_ message: DaemonToAgent) { sent.append(message) }
+    func stop() { isStarted = false }
+
+    var pageWatches: [Bool] {
+        sent.compactMap { if case .pageWatch(let enabled) = $0 { enabled } else { nil } }
+    }
+
+    /// The agent says something.
+    func say(_ message: AgentToDaemon) { onMessage?(message) }
+    /// The agent ends by itself, as the connection tells.
+    func end() { onEnded?() }
+}
+
 /// The real `DaemonApp` on a GNOME Wayland session with everything that touches the machine replaced.
 @MainActor
 private struct Daemon {
@@ -76,16 +110,24 @@ private struct Daemon {
     let source = FakeSource()
     let keyboard = FakeKeyboard()
     let desktop = RecordingDesktop()
+    /// Only when the test asks for an agent; the daemon then starts it.
+    let agent: FakeAgent?
     let app: DaemonApp
 
-    /// `oldExtension`: a copy of the extension in the home folder that an earlier version installed.
-    init(oldExtension: Bool = false, trigger: GestureTrigger? = nil) throws {
+    /// `oldExtension`: a copy of the extension in the home folder that an earlier version installed. `blocking`:
+    /// the settings of the website list (issue #336); the daemon then has an agent.
+    init(oldExtension: Bool = false, trigger: GestureTrigger? = nil, blocking: GestoSettings? = nil) throws {
         var template = Array("/tmp/gesto-daemon-XXXXXX".utf8CString)
         directory = URL(fileURLWithPath: String(cString: try #require(mkdtemp(&template))))
         if let trigger {
             let settings = LinuxSettingsFile(directory: directory.appendingPathComponent("config/gesto").path)
             try #require(settings.update { $0.setGestureTrigger(trigger) } != nil)
         }
+        if let blocking {
+            let settings = LinuxSettingsFile(directory: directory.appendingPathComponent("config/gesto").path)
+            try #require(settings.update { $0 = blocking } != nil)
+        }
+        agent = blocking == nil ? nil : FakeAgent()
         let package = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../..")
         var data = package.appendingPathComponent("Resources").standardized
         if oldExtension {
@@ -118,10 +160,31 @@ private struct Daemon {
             makeKeyboard: { keyboard }
         )
         io.makeDesktop = { _, _, _, _, _ in desktop }
+        let agent = agent
+        io.makeAgent = { arguments in
+            // A daemon without a test agent never gets here: it starts none.
+            let fake = agent ?? FakeAgent()
+            fake.onMessage = arguments.onMessage
+            return fake
+        }
         var options = DaemonOptions()
-        options.startsAgent = false
+        options.startsAgent = blocking != nil
         app = DaemonApp(options: options, io: io, environment: environment)
         app.start()
+    }
+
+    /// The window in front changes to `app`, as the desktop tells.
+    func focus(_ app: String?, window: UInt32 = 1) {
+        if let app {
+            desktop.events?.windowChanged(ActiveWindow(id: window, appIdentifier: app, isNormal: true))
+        }
+        desktop.events?.appChanged(app)
+    }
+
+    /// Writes the settings; the daemon notices through the file, so the caller waits for what it should do.
+    func change(_ body: (inout GestoSettings) -> Void) throws {
+        let settings = LinuxSettingsFile(directory: directory.appendingPathComponent("config/gesto").path)
+        try #require(settings.update(body) != nil)
     }
 
     private static func installed(_ home: URL) -> URL {
@@ -233,6 +296,178 @@ struct DaemonIOTests {
         let shown = daemon.desktop.sent.filter { $0 == .hudShow }.count
         arguments.onStrokeProgress(.directions(Gesture(.left)))
         #expect(daemon.desktop.sent.filter { $0 == .hudShow }.count == shown)
+    }
+
+    // MARK: Blocked websites (issue #336)
+
+    private static func blockingSettings(
+        enabled: Bool = true, trigger: GestureTrigger = .secondaryButtonDrag
+    ) -> GestoSettings {
+        var settings = GestoSettings(
+            blockedSites: [BlockedSiteEntry(site: BlockedSite(host: "blocked.example")!)],
+            linuxSiteBlockingEnabled: enabled
+        )
+        settings.setGestureTrigger(trigger)
+        return settings
+    }
+
+    private static let brave = "brave-browser"
+
+    @Test func withoutTheSwitchTheAgentIsNeverAskedForThePage() throws {
+        let daemon = try Daemon(blocking: Self.blockingSettings(enabled: false))
+        defer { daemon.tearDown() }
+        let agent = try #require(daemon.agent)
+        agent.say(.ready(hud: false, trail: false))
+        daemon.focus(Self.brave)
+        daemon.focus("org.gnome.Nautilus")
+        daemon.focus(Self.brave)
+        #expect(agent.pageWatches.isEmpty)
+        // A report that nobody asked for changes nothing.
+        agent.say(.page(host: "blocked.example", path: "/"))
+        #expect(!daemon.source.gesturesBlocked)
+        #expect(!daemon.desktop.isTriggerSuspended)
+    }
+
+    @Test func withoutAnActiveEntryTheAgentIsNeverAsked() throws {
+        var settings = Self.blockingSettings()
+        settings = GestoSettings(linuxSiteBlockingEnabled: true)
+        let daemon = try Daemon(blocking: settings)
+        defer { daemon.tearDown() }
+        daemon.focus(Self.brave)
+        #expect(try #require(daemon.agent).pageWatches.isEmpty)
+    }
+
+    @Test func aBlockedPageGivesBackTheMouseButtonAndTheTriggerKey() throws {
+        let key = try #require(TriggerKey(code: 67, label: "F9"))
+        let daemon = try Daemon(blocking: Self.blockingSettings(trigger: GestureTrigger(key: key)))
+        defer { daemon.tearDown() }
+        let agent = try #require(daemon.agent)
+        daemon.focus("org.gnome.Nautilus")
+        #expect(agent.pageWatches.isEmpty)
+        daemon.focus(Self.brave)
+        #expect(agent.pageWatches == [true, true])
+        // The page of the report is unknown or fine: gestures stay.
+        agent.say(.pageNone)
+        agent.say(.page(host: "fine.example", path: "/"))
+        #expect(!daemon.source.gesturesBlocked)
+        #expect(!daemon.desktop.isTriggerSuspended)
+        // The blocked page: the button passes through and the key goes back to the app.
+        agent.say(.page(host: "blocked.example", path: "/a"))
+        #expect(daemon.source.gesturesBlocked)
+        #expect(daemon.desktop.isTriggerSuspended)
+        // Every change of focus allows first.
+        daemon.focus(Self.brave, window: 2)
+        #expect(!daemon.source.gesturesBlocked)
+        #expect(!daemon.desktop.isTriggerSuspended)
+        agent.say(.page(host: "blocked.example", path: "/"))
+        #expect(daemon.source.gesturesBlocked)
+        daemon.focus("org.gnome.Nautilus")
+        #expect(!daemon.source.gesturesBlocked)
+        #expect(!daemon.desktop.isTriggerSuspended)
+        #expect(agent.pageWatches.last == false)
+    }
+
+    @Test func theBlockSurvivesAPauseAndItsResume() throws {
+        let key = try #require(TriggerKey(code: 67, label: "F9"))
+        let daemon = try Daemon(blocking: Self.blockingSettings(trigger: GestureTrigger(key: key)))
+        defer { daemon.tearDown() }
+        let agent = try #require(daemon.agent)
+        daemon.focus(Self.brave)
+        agent.say(.page(host: "blocked.example", path: "/"))
+        #expect(daemon.source.gesturesBlocked)
+        // Pause: the trigger is given back anyway, and the page is still blocked.
+        daemon.desktop.events?.overlayReply(.togglePause)
+        #expect(daemon.desktop.isTriggerSuspended)
+        #expect(daemon.source.gesturesBlocked)
+        // Resume: the page in front did not change, so the trigger stays with the app.
+        daemon.desktop.events?.overlayReply(.togglePause)
+        #expect(daemon.desktop.isTriggerSuspended)
+        #expect(daemon.source.gesturesBlocked)
+        // And on a page that is not blocked the resume gives the trigger back to Gesto.
+        daemon.focus(Self.brave, window: 2)
+        #expect(!daemon.desktop.isTriggerSuspended)
+    }
+
+    @Test func aPauseOnAPageThatIsNotBlockedStillGivesTheTriggerBackAndResumes() throws {
+        let daemon = try Daemon(blocking: Self.blockingSettings())
+        defer { daemon.tearDown() }
+        daemon.focus(Self.brave)
+        daemon.desktop.events?.overlayReply(.togglePause)
+        #expect(daemon.desktop.isTriggerSuspended)
+        daemon.desktop.events?.overlayReply(.togglePause)
+        #expect(!daemon.desktop.isTriggerSuspended)
+        #expect(!daemon.source.gesturesBlocked)
+    }
+
+    /// A stroke that is running is not cancelled: the block comes into force once it is over.
+    @Test func aBlockDuringAStrokeComesIntoForceAfterIt() throws {
+        let key = try #require(TriggerKey(code: 67, label: "F9"))
+        let daemon = try Daemon(blocking: Self.blockingSettings(trigger: GestureTrigger(key: key)))
+        defer { daemon.tearDown() }
+        let agent = try #require(daemon.agent)
+        let arguments = try #require(daemon.source.arguments)
+        daemon.focus(Self.brave)
+        arguments.onStrokeProgress(.pressed)
+        agent.say(.page(host: "blocked.example", path: "/"))
+        #expect(!daemon.desktop.isTriggerSuspended)
+        #expect(!daemon.source.gesturesBlocked)
+        arguments.onStrokeEnd(.gesture(Gesture(.left)))
+        #expect(daemon.desktop.isTriggerSuspended)
+        #expect(daemon.source.gesturesBlocked)
+    }
+
+    @Test func aLostAgentAllowsAndAFreshOneIsAskedAgain() throws {
+        let daemon = try Daemon(blocking: Self.blockingSettings())
+        defer { daemon.tearDown() }
+        let agent = try #require(daemon.agent)
+        daemon.focus(Self.brave)
+        agent.say(.page(host: "blocked.example", path: "/"))
+        #expect(daemon.source.gesturesBlocked)
+        let asked = agent.pageWatches.count
+        agent.end()
+        #expect(!daemon.source.gesturesBlocked)
+        // Nobody is asked while there is no agent; the restarted one says ready and is asked again.
+        agent.say(.ready(hud: false, trail: false))
+        #expect(agent.pageWatches.count == asked + 1)
+        #expect(agent.pageWatches.last == true)
+    }
+
+    @Test func noPageFromTheAgentAfterItLostTheBusAllowsAgain() throws {
+        let daemon = try Daemon(blocking: Self.blockingSettings())
+        defer { daemon.tearDown() }
+        let agent = try #require(daemon.agent)
+        daemon.focus(Self.brave)
+        agent.say(.page(host: "blocked.example", path: "/"))
+        agent.say(.pageNone)
+        #expect(!daemon.source.gesturesBlocked)
+        let asked = agent.pageWatches.count
+        // Asked again with the next change of focus, not before.
+        daemon.focus(Self.brave, window: 2)
+        #expect(agent.pageWatches.count == asked + 2)
+    }
+
+    @Test func switchingOffInTheSettingsEndsTheWatchAndTheBlock() async throws {
+        let daemon = try Daemon(blocking: Self.blockingSettings())
+        defer { daemon.tearDown() }
+        let agent = try #require(daemon.agent)
+        daemon.focus(Self.brave)
+        agent.say(.page(host: "blocked.example", path: "/"))
+        #expect(daemon.source.gesturesBlocked)
+        try daemon.change { $0.linuxSiteBlockingEnabled = false }
+        #expect(await eventually { !daemon.source.gesturesBlocked })
+        #expect(agent.pageWatches.last == false)
+    }
+
+    @Test func theLogsNameNeitherHostNorPath() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let daemon = try String(contentsOf: root.appendingPathComponent("Sources/GestoLinuxSystem/DaemonApp.swift"), encoding: .utf8)
+        // The handling of a report holds the host and the path: nothing in it may log.
+        let start = try #require(daemon.range(of: "case .page(let host, let path):"))
+        let end = try #require(daemon.range(of: "case .pageNone:", range: start.upperBound..<daemon.endIndex))
+        #expect(!daemon[start.lowerBound..<end.upperBound].contains("log("))
+        let gate = try String(contentsOf: root.appendingPathComponent("Sources/GestoLinuxKit/PageGate.swift"), encoding: .utf8)
+        #expect(!gate.contains("log("))
+        #expect(!gate.contains("print("))
     }
 
     @Test func theSystemUsesEvdevAndTheRealAccessChecks() {

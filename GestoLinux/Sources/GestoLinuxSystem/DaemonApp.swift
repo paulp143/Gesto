@@ -31,7 +31,13 @@ public final class DaemonApp {
     private var executable = ""
     private var session = LinuxSession.unknown
     /// The GTK agent: tray, notifications, HUD and help bar (issue #172). `nil` without one.
-    private var agent: AgentConnection?
+    private var agent: (any AgentLink)?
+    /// Which page in front blocks the gestures, and when the agent is asked for it (issue #336).
+    private var pageGate = PageGate()
+    /// A stroke is under way, as far as the progress tells. A block that comes during it waits for its end.
+    private var isStrokeRunning = false
+    /// What `updateTriggerActivity` last gave to the desktop: `true` if the trigger runs. `nil` before the first time.
+    private var triggerIsActive: Bool?
     private var launcher: ProcessLauncher?
     /// Set once the release notes were checked in this daemon run (issue #243).
     private var releaseNotesChecked = false
@@ -169,6 +175,7 @@ public final class DaemonApp {
             log: log,
             onStrokeProgress: { [unowned self] progress in
                 if progress == .pressed {
+                    self.isStrokeRunning = true
                     searchMenu.strokePressed()
                     functionMenu.strokePressed()
                     // A new press runs a waiting action at once (issue #282).
@@ -178,6 +185,11 @@ public final class DaemonApp {
             },
             onStrokeEnd: { [unowned self] end in
                 hud.strokeEnded(end)
+                if self.isStrokeRunning {
+                    // A block that came during the stroke comes into force now.
+                    self.isStrokeRunning = false
+                    self.updateTriggerActivity()
+                }
                 switch end {
                 case .gesture(let gesture):
                     // A trigger with modifiers waits until they are up, so the shortcut of the action does not merge with them.
@@ -213,8 +225,9 @@ public final class DaemonApp {
         let controller = GestureInputController(source: source, permission: permission)
         controller.onStatusChange = { [unowned self] status in
             log("status: \(status)")
-            // A pause must give the trigger key back to the apps (issue #282).
-            if status == .running { self.desktop.resumeTrigger() } else { self.desktop.suspendTrigger() }
+            // A pause must give the trigger key back to the apps (issue #282), and so must a blocked page.
+            if status != .running { self.isStrokeRunning = false }
+            self.updateTriggerActivity()
             if status == .running {
                 reporter.resolveInputAccess()
                 self.openKeyboard()
@@ -315,12 +328,14 @@ public final class DaemonApp {
     /// runs on: problems then only reach the log.
     private func startAgent() {
         guard options.startsAgent else { return }
-        let agent = AgentConnection(
+        let agent = io.makeAgent(DaemonIO.AgentArguments(
             executablePath: LinuxPaths.sibling("gesto-agent", ofExecutable: executable),
             enablesHUD: session.supportsOverlay,
             log: log,
             onMessage: { [unowned self] in self.handleReply($0) }
-        )
+        ))
+        // What the agent knew goes with it: nothing stays blocked, and the restarted one is asked again at `ready`.
+        agent.onEnded = { [unowned self] in self.applyGate(self.pageGate.agentGone()) }
         guard agent.start() else {
             log("the agent is not available; there is no tray, HUD or notification")
             return
@@ -385,6 +400,8 @@ public final class DaemonApp {
                 send(.problem(title: problem.title, body: problem.body(executablePath: executable)))
             }
             checkReleaseNotesOnce()
+            // The agent knows nothing of the watch, also after a restart.
+            applyGate(pageGate.agentRestarted())
         case .openSettings:
             launchSettings()
         case .togglePause:
@@ -397,9 +414,11 @@ public final class DaemonApp {
             functionMenu?.chosen(menuID: id, index: index)
         case .filesLaunchFailed:
             searchMenu?.filesLaunchFailed()
-        case .page, .pageNone:
-            // The daemon never asks with `page-watch` yet; the gate that uses the page comes with the next task.
-            break
+        case .page(let host, let path):
+            // Host and path pass through here and nowhere else: never logged, never stored.
+            applyGate(pageGate.page(ActivePage(host: host, path: path)))
+        case .pageNone:
+            applyGate(pageGate.page(nil))
         }
     }
 
@@ -472,7 +491,10 @@ public final class DaemonApp {
         }
         desktop.start(DesktopEvents(
             appChanged: { [unowned self] in self.appChanged($0) },
-            windowChanged: { [unowned self] in self.searchMenu?.activeWindowChanged($0) },
+            windowChanged: { [unowned self] in
+                self.searchMenu?.activeWindowChanged($0)
+                self.applyGate(self.pageGate.focusChanged(app: $0.appIdentifier))
+            },
             layoutChanged: { [unowned self] in self.updateKeyboardLayout() },
             keyInput: { [unowned self] in self.source?.sendKeyInput($0) },
             capabilitiesChanged: { [unowned self] in self.applyTrigger(self.wantedTrigger) },
@@ -499,6 +521,7 @@ public final class DaemonApp {
     }
 
     private func appChanged(_ identifier: String?) {
+        applyGate(pageGate.focusChanged(app: identifier))
         searchMenu?.appSwitched()
         functionMenu?.appSwitched()
         dispatcher?.cancelPendingConfirmation()
@@ -530,6 +553,29 @@ public final class DaemonApp {
         )
         reporter?.triggerApplied(effective, wanted: wanted)
         useTrigger(effective.trigger)
+    }
+
+    /// Does what the page gate says: asks the agent for the page, or lets the page's block take effect.
+    private func applyGate(_ actions: [PageGate.Action]) {
+        for action in actions {
+            switch action {
+            case .watch(let isOn): send(.pageWatch(isOn))
+            case .blocked: updateTriggerActivity()
+            }
+        }
+    }
+
+    /// The one place that decides whether the trigger works: gestures run, and the page in front is not blocked.
+    /// A pause or a blocked page gives the trigger key back to the apps and lets a press of the mouse button
+    /// through. A block that arrives during a stroke waits for its end, so the stroke is not cancelled. Called
+    /// whenever one of the two changes; the desktop is told only when the answer changes.
+    private func updateTriggerActivity() {
+        let isBlocked = pageGate.isBlocked && !isStrokeRunning
+        source?.setGesturesBlocked(isBlocked)
+        let isActive = controller?.status == .running && !isBlocked
+        guard isActive != triggerIsActive else { return }
+        triggerIsActive = isActive
+        if isActive { desktop.resumeTrigger() } else { desktop.suspendTrigger() }
     }
 
     /// Hands a trigger to the reader, the trigger keys and the stroke bookkeeping.
@@ -596,6 +642,7 @@ public final class DaemonApp {
     /// Applies the settings at launch and on every change of the file. Cheap and never per gesture.
     private func apply(_ settings: GestoSettings) {
         controller?.isEnabled = settings.gesturesEnabled
+        applyGate(pageGate.configure(settings))
         applyTrigger(settings.gestureTrigger)
         dispatcher?.apply(settings)
         applyOverlayAndTolerance(settings)

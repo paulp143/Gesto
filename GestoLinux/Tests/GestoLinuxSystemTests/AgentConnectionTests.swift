@@ -115,6 +115,31 @@ struct AgentConnectionTests {
         #expect(await eventually { inbox.logs.contains { $0.contains("stopped twice") } })
     }
 
+    /// What the agent knew (the page it watched) ends with it: the owner is told at every unexpected end, before the
+    /// restart, and not at `stop()`.
+    @Test func everyUnexpectedEndIsReportedBeforeTheRestart() async {
+        let inbox = Inbox()
+        let connection = Self.connection(#"printf 'ready\t0\n' >&0"#, inbox: inbox)
+        var ended = 0
+        connection.onEnded = { ended += 1 }
+        defer { connection.stop() }
+        #expect(connection.start())
+        #expect(await eventually { !connection.isRunning && inbox.messages.count == 2 })
+        #expect(ended == 2)
+    }
+
+    @Test func stopIsNotAnUnexpectedEnd() async {
+        let inbox = Inbox()
+        let connection = Self.connection(#"printf 'ready\t1\n' >&0; cat >/dev/null"#, inbox: inbox)
+        var ended = 0
+        connection.onEnded = { ended += 1 }
+        #expect(connection.start())
+        #expect(await eventually { inbox.messages.count == 1 })
+        connection.stop()
+        _ = await eventually(timeoutMilliseconds: 300) { false }
+        #expect(ended == 0)
+    }
+
     /// An agent that ran for a while before it ended is a crash, not a start-up failure: the restart budget
     /// is fresh again, so an agent that crashes twice over weeks does not disappear for good.
     @Test func anAgentThatRanForAWhileGetsFreshRestarts() async {

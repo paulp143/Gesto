@@ -17,6 +17,10 @@ public final class AgentConnection {
     /// `true` while an agent is connected.
     public private(set) var isRunning = false
 
+    /// Called at every end of the agent that nobody asked for, before it is started once more. What the agent
+    /// knew goes with it, such as the page it watched (issue #336). Not called for `stop()`.
+    public var onEnded: (@MainActor () -> Void)?
+
     private let executablePath: String
     private let arguments: [String]
     private let enablesHUD: Bool
@@ -176,6 +180,7 @@ public final class AgentConnection {
             restartsLeft = 1
         }
         disconnect()
+        onEnded?()
         if restartsLeft > 0 {
             restartsLeft -= 1
             log("the agent ended; starting it once more")

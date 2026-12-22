@@ -1,6 +1,7 @@
 #if os(Linux)
 import Foundation
 import Glibc
+import GestoAgentProtocol
 import GestoCore
 import GestoLinuxKit
 
@@ -23,7 +24,22 @@ package protocol DaemonInputSource: GestureInputSource {
     /// Takes ownership of the descriptor; `nil` means there is none.
     func setShellProbe(_ descriptor: Int32?)
     func cancelKeyStroke()
+    /// The page in front is blocked (issue #336): a press of the trigger button passes through. Kept for every reader
+    /// that starts, and looked at only at a press.
+    func setGesturesBlocked(_ blocked: Bool)
 }
+
+/// The GTK agent as the daemon sees it. `AgentConnection` is the real one.
+@MainActor
+package protocol AgentLink: AnyObject {
+    /// Called at every end of the agent that nobody asked for.
+    var onEnded: (@MainActor () -> Void)? { get set }
+    func start() -> Bool
+    func send(_ message: DaemonToAgent)
+    func stop()
+}
+
+extension AgentConnection: AgentLink {}
 
 /// Reports that the access to the input devices may have changed.
 @MainActor
@@ -52,6 +68,14 @@ package struct DaemonIO {
         package let onTrailTick: @MainActor @Sendable () -> Void
     }
 
+    /// The arguments of `AgentConnection.init`.
+    package struct AgentArguments {
+        package let executablePath: String
+        package let enablesHUD: Bool
+        package let log: @Sendable (String) -> Void
+        package let onMessage: @MainActor (AgentToDaemon) -> Void
+    }
+
     typealias DesktopFactory = @MainActor (
         _ session: LinuxSession,
         _ log: @escaping @Sendable (String) -> Void,
@@ -64,6 +88,10 @@ package struct DaemonIO {
     package var makeKeyboard: @MainActor () throws -> any KeyStrokeSink
     package var permission: LinuxInputPermission.Probe
     package var makeAccessObserver: @MainActor (@escaping @Sendable (String) -> Void) -> any AccessObserving
+    /// The agent; tests replace it to see what the agent is told and to answer for it.
+    package var makeAgent: @MainActor (AgentArguments) -> any AgentLink = {
+        AgentConnection(executablePath: $0.executablePath, enablesHUD: $0.enablesHUD, log: $0.log, onMessage: $0.onMessage)
+    }
     /// The same for every program; tests replace it to see what the desktop is told.
     var makeDesktop: DesktopFactory = {
         DaemonApp.makeDesktop(for: $0, log: $1, dumpsWMClass: $2, environment: $3, hasProfile: $4)

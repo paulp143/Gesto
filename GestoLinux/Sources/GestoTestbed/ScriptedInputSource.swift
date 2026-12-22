@@ -88,6 +88,15 @@ final class ScriptedInputSource: DaemonInputSource {
         arguments.log("testbed: probe \(descriptor == nil ? "gone" : "ready")")
     }
 
+    /// The page in front is blocked (issue #336): a scripted press passes through, as the real reader lets it.
+    private var isBlocked = false
+
+    func setGesturesBlocked(_ blocked: Bool) {
+        guard blocked != isBlocked else { return }
+        isBlocked = blocked
+        arguments.log("testbed: gestures blocked \(blocked)")
+    }
+
     func cancelKeyStroke() {
         arguments.log("testbed: trigger cancelled")
         if keyStroke.cancelStroke() { arguments.onStrokeEnd(.withoutGesture) }
@@ -95,6 +104,7 @@ final class ScriptedInputSource: DaemonInputSource {
 
     /// Asks the extension at a scripted press, as the reader does, if the trigger needs modifiers.
     private func pressPasses() -> Bool {
+        if isBlocked, trigger.button != nil { return true }
         guard trigger.button != nil, let wanted = trigger.requiredModifiers else { return false }
         return shellProbe.map { ShellModifierProbe(descriptor: $0).matches(wanted) } != true
     }

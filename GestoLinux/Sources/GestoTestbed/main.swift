@@ -4,7 +4,7 @@ import GestoLinuxKit
 import GestoLinuxSystem
 
 // The real daemon with strokes from the pipe in GESTO_TESTBED_STROKES and shortcuts written to standard error. It
-// takes the options of `gesto` and starts no agent.
+// takes the options of `gesto` and starts no agent, unless GESTO_TESTBED_AGENT names one.
 
 let environment = ProcessInfo.processInfo.environment
 let log: @Sendable (String) -> Void = { FileHandle.standardError.write(Data(($0 + "\n").utf8)) }
@@ -26,10 +26,18 @@ do {
 options.startsAgent = false
 
 let keyboard = RecordingKeyboard(log: log)
-let io = DaemonIO.withoutDevices(
+var io = DaemonIO.withoutDevices(
     makeSource: { ScriptedInputSource(path: environment["GESTO_TESTBED_STROKES"], arguments: $0) },
     makeKeyboard: { keyboard }
 )
+// With GESTO_TESTBED_AGENT the daemon starts that agent, which is how the page of a browser reaches it (issue #336).
+// The program is the agent of the test, found nowhere else.
+if let agentPath = environment["GESTO_TESTBED_AGENT"] {
+    options.startsAgent = true
+    io.makeAgent = {
+        AgentConnection(executablePath: agentPath, enablesHUD: $0.enablesHUD, log: $0.log, onMessage: $0.onMessage)
+    }
+}
 DaemonApp(options: options, io: io, environment: environment).run()
 #else
 import Foundation
