@@ -4,7 +4,8 @@
 # input devices) the focus and a scripted stroke are tested too.
 #
 # Usage: GestoLinux/GnomeExtension/tests/headless/run.sh
-# Needs gnome-shell, dbus-daemon, dbus-run-session, gsettings, gnome-extensions and gjs, with a testbed also GTK 4.
+# Needs gnome-shell, dbus-daemon, dbus-run-session, gsettings, gnome-extensions, gdbus and gjs, with a testbed also
+# GTK 4.
 # GESTO_HEADLESS_TESTBED=<path> is a built gesto-testbed; this script builds nothing:
 #     swift build --package-path GestoLinux --product gesto-testbed
 #     GESTO_HEADLESS_TESTBED=GestoLinux/.build/debug/gesto-testbed GestoLinux/GnomeExtension/tests/headless/run.sh
@@ -115,7 +116,7 @@ finish() {
 
 outer() {
     local tool own_group found status=0
-    for tool in gnome-shell dbus-daemon dbus-run-session gsettings gnome-extensions gjs timeout mktemp; do
+    for tool in gnome-shell dbus-daemon dbus-run-session gsettings gnome-extensions gdbus gjs timeout mktemp; do
         command -v "$tool" >/dev/null || die "$tool is missing"
     done
     local testbed="${GESTO_HEADLESS_TESTBED:-}"
@@ -204,7 +205,36 @@ wait_until() {
     cat "$daemon_log" >&2 || true
     echo "--- end of the shell log" >&2
     tail -n 60 "$shell_log" >&2 || true
+    echo "--- window log" >&2
+    cat "$GESTO_HEADLESS_ROOT/window.log" >&2 || true
+    echo "--- OverviewActive: $(overview_active 2>&1 || true)" >&2
     die "timed out: $description"
+}
+
+# The shell starts with the overview open. While it is, Mutter holds back the focus of new windows.
+# overview_active: prints "(<true>,)" or "(<false>,)".
+overview_active() {
+    gdbus call --session --timeout 5 --dest org.gnome.Shell --object-path /org/gnome/Shell \
+        --method org.freedesktop.DBus.Properties.Get org.gnome.Shell OverviewActive
+}
+
+# set_overview <true|false>: asks the shell to open or close the overview and succeeds once it is so.
+set_overview() {
+    gdbus call --session --timeout 5 --dest org.gnome.Shell --object-path /org/gnome/Shell \
+        --method org.freedesktop.DBus.Properties.Set org.gnome.Shell OverviewActive "<$1>" >/dev/null \
+        && [[ "$(overview_active)" == "(<$1>,)" ]]
+}
+
+# open_window <application id>
+open_window() {
+    WAYLAND_DISPLAY=wayland-0 GDK_BACKEND=wayland gjs -m "$(dirname "$script")/window.js" "$1" \
+        >>"$GESTO_HEADLESS_ROOT/window.log" 2>&1 &
+    window_pid=$!
+}
+
+close_window() {
+    stop_process "$window_pid"
+    window_pid=""
 }
 
 # A bus of this run in the place of the system bus. It has no service folders, so nothing is started on it.
@@ -297,9 +327,10 @@ testbed_tests() {
         "$GESTO_HEADLESS_TESTBED" --print-active-app --timeout 90 2>"$daemon_log" &
     daemon_pid=$!
     wait_until "the testbed runs" grep -qF "status: running" "$daemon_log"
-    WAYLAND_DISPLAY=wayland-0 GDK_BACKEND=wayland gjs -m "$(dirname "$script")/window.js" org.gnome.Nautilus \
-        >"$GESTO_HEADLESS_ROOT/window.log" 2>&1 &
-    window_pid=$!
+    # A request to close the overview does nothing before the shell has finished starting.
+    wait_until "the end of the startup animation" grep -qF "GNOME Shell started at" "$shell_log"
+    wait_until "the overview is closed" set_overview false
+    open_window org.gnome.Nautilus
     wait_until "the profile of the focused window" grep -qF "profile: org.gnome.nautilus" "$daemon_log"
     # "Properties" of the Files profile: Ctrl+I, the evdev codes 29 and 23.
     echo "down up" >"$strokes"
@@ -307,8 +338,14 @@ testbed_tests() {
     if grep -qF "cannot watch the Wayland session" "$daemon_log"; then
         die "the testbed does not see the Wayland session"
     fi
-    stop_process "$window_pid"
-    window_pid=""
+    close_window
+    # The usual way to start an app: from the open overview, which then closes and gives the window the focus.
+    wait_until "the overview is open" set_overview true
+    open_window com.microsoft.VSCode
+    wait_until "the overview is closed again" set_overview false
+    wait_until "the profile of a window opened under the overview" \
+        grep -qF "profile: com.microsoft.VSCode" "$daemon_log"
+    close_window
     stop_daemon
 }
 
