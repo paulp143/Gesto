@@ -320,7 +320,33 @@ stop_process() {
     wait "$pid" 2>/dev/null || true
 }
 
+# report_failure: what is known when a test failed, whatever way it failed (a `die`, a timeout of `wait_until`, or
+# `set -e` ending the script at a command). Called once, from the EXIT trap, while the shell and the daemon still run.
+# The warnings of the shell about actors of Gesto ("gesto-") are printed in full, because the check of the shell log
+# at the end does not run after a failure.
+failure_reported=0
+report_failure() {
+    [[ "$failure_reported" == 0 ]] || return 0
+    failure_reported=1
+    echo "--- daemon log" >&2
+    cat "$daemon_log" >&2 || true
+    echo "--- end of the shell log" >&2
+    tail -n 60 "$shell_log" >&2 || true
+    # Not only the end: a warning about an actor of Gesto may be far above it.
+    echo "--- every line of the whole shell log that names gesto-" >&2
+    grep -F "gesto-" "$shell_log" >&2 || echo "(none)" >&2
+    echo "--- critical messages and warnings about an actor of Gesto" >&2
+    grep -E "(CRITICAL|WARNING).*gesto-" "$shell_log" >&2 || echo "(none)" >&2
+    echo "--- window log" >&2
+    cat "$GESTO_HEADLESS_ROOT/window.log" >&2 || true
+    echo "--- the agent of the Brave section (reasons and counts only), if it ran" >&2
+    tail -n 30 "$GESTO_HEADLESS_ROOT/agent.log" >&2 || true
+    echo "--- OverviewActive: $(overview_active 2>&1 || true)" >&2
+}
+
 cleanup() {
+    local status=$?
+    [[ "$status" == 0 ]] || report_failure
     stop_process "$driver_pid"
     stop_process "$brave_pid"
     stop_process "$web_pid"
@@ -344,16 +370,7 @@ wait_until() {
         fi
         sleep 0.1
     done
-    echo "--- daemon log" >&2
-    cat "$daemon_log" >&2 || true
-    echo "--- end of the shell log" >&2
-    tail -n 60 "$shell_log" >&2 || true
-    # Not only the end: a warning about an actor of Gesto may be far above it.
-    echo "--- every line of the whole shell log that names gesto-" >&2
-    grep -F "gesto-" "$shell_log" >&2 || echo "(none)" >&2
-    echo "--- window log" >&2
-    cat "$GESTO_HEADLESS_ROOT/window.log" >&2 || true
-    echo "--- OverviewActive: $(overview_active 2>&1 || true)" >&2
+    # The logs come from `report_failure` in the EXIT trap, like for every other way to fail.
     die "timed out: $description"
 }
 
@@ -1129,6 +1146,32 @@ driver_get() {
     echo "$line"
 }
 
+# cpu_ms <pid>: user and system time of a process so far, in milliseconds (0 if it is gone).
+cpu_ms() {
+    local stat
+    stat="$(cat "/proc/$1/stat" 2>/dev/null)" || { echo 0; return; }
+    # shellcheck disable=SC2086  # The fields are split on purpose; they are a letter and numbers.
+    set -- ${stat##*) }
+    echo $(((${12} + ${13}) * 1000 / $(getconf CLK_TCK)))
+}
+
+# browser_cpu_ms: the CPU time of the browser and of every process below it.
+browser_cpu_ms() {
+    local directory pid total=0
+    for directory in /proc/[0-9]*; do
+        pid="${directory#/proc/}"
+        if is_descendant_of "$pid" "$brave_pid"; then total=$((total + $(cpu_ms "$pid"))); fi
+    done
+    echo "$total"
+}
+
+# count_reads: the reads of the page that the agent wrote a diagnostic line for (reasons and counts, no address).
+count_reads() {
+    local found
+    found="$(grep -c "page-diagnostic read" "$GESTO_HEADLESS_ROOT/agent.log")" || true
+    echo "$found"
+}
+
 # page_is <wanted line without "got: ">: asks for the page and waits at most 3 s for the answer. The first answers
 # may be "page-none" while the browser still builds its tree, so the caller asks again.
 page_is() {
@@ -1234,6 +1277,23 @@ open_brave_page() {
     wait "$opener" 2>/dev/null || true
 }
 
+# open_brave_window <path and query> <text that the web server logs for it>: a new window of the running Brave, in
+# front once the browser has asked the server for the page.
+open_brave_window() {
+    run_brave --new-window "http://127.0.0.1:$site_port$1" >/dev/null 2>&1 &
+    local opener=$!
+    wait_until "the browser asked for $2" grep -qF -- "$2" "$GESTO_HEADLESS_ROOT/web.log"
+    wait "$opener" 2>/dev/null || true
+}
+
+# switch_window: the next window, with Alt+Esc (the shell's cycle-windows), and a moment for the focus to settle.
+switch_window() {
+    press 56
+    tap 1
+    release 56
+    sleep 1
+}
+
 # start_blocking_testbed <log name> <gestureTrigger as JSON>: the testbed with the real agent next to it (the agent is
 # what reads the page), the switch on, and the link of the test server's folder /blocked as the only entry. No window
 # of its own is opened: the browser in front is the window the daemon sees.
@@ -1323,6 +1383,7 @@ site_block_tests() {
     [[ "$(stroke_count)" == "$number" && "$(reload_count)" == "$number" ]] \
         || die "a gesture ran on a blocked page after a pause"
     stop_daemon
+    net_sample
 
     echo "== a blocked page: the key goes through"
     start_blocking_testbed blocked-key '{"key":67,"label":"F9"}'
@@ -1338,8 +1399,53 @@ site_block_tests() {
     tap 67
     testbed_logged "testbed: trigger down" 1
     stop_daemon
+    net_sample
+
+    # Two windows of the browser, one with a blocked page and one without, switched with Alt+Esc (cycles through the
+    # windows directly, also those of one app). The window that is not in front has its own state ACTIVE; the verdict
+    # must follow the window in front, with the mouse button as the trigger and with the key.
+    echo "== two browser windows: switching between a blocked and an allowed page (mouse button)"
+    open_brave_page "/blocked/page.html?w=1" "w=1"
+    open_brave_window "/one.html?w=2" "w=2"
+    start_blocking_testbed windows-button '"secondaryButtonDrag"'
+    wait_until "the profile of the browser" grep -qiF "profile: brave" "$daemon_log"
+    echo "left up" >"$strokes"
+    wait_until "Reload ran in the window that is not blocked" reload_count_is 1
+    switch_window
+    wait_until "the blocked window is in front" grep -qxF "testbed: gestures blocked true" "$daemon_log"
+    echo "left up" >"$strokes"
+    testbed_logged "testbed: press passed through" 1
+    sleep 1
+    [[ "$(reload_count)" == 1 ]] || die "a gesture ran in the blocked window"
+    switch_window
+    wait_until "the other window is in front and not blocked" grep -qxF "testbed: gestures blocked false" "$daemon_log"
+    echo "left up" >"$strokes"
+    wait_until "Reload ran again in the window that is not blocked" reload_count_is 2
+    stop_daemon
+    net_sample
+
+    echo "== two browser windows: switching between a blocked and an allowed page (key F9)"
+    start_blocking_testbed windows-key '{"key":67,"label":"F9"}'
+    wait_until "the profile of the browser" grep -qiF "profile: brave" "$daemon_log"
+    sleep 1
+    tap 67
+    testbed_logged "testbed: trigger down" 1
+    switch_window
+    wait_until "the blocked window is in front" grep -qxF "testbed: gestures blocked true" "$daemon_log"
+    tap 67
+    sleep 1
+    lines "$daemon_log" "testbed: trigger down" 1 || die "the key started a stroke in the blocked window"
+    switch_window
+    wait_until "the other window is in front and not blocked" grep -qxF "testbed: gestures blocked false" "$daemon_log"
+    sleep 1
+    tap 67
+    testbed_logged "testbed: trigger down" 2
+    stop_daemon
+    net_sample
+    # The next section starts from nothing: no pipe and no settings file of these cases are left for it.
+    rm -f -- "$strokes" "$XDG_CONFIG_HOME/gesto/settings.json"
     local log
-    for log in "$GESTO_HEADLESS_ROOT"/blocked-*.log; do
+    for log in "$GESTO_HEADLESS_ROOT"/blocked-*.log "$GESTO_HEADLESS_ROOT"/windows-*.log; do
         if grep -qF -e "/blocked/page" -e "127.0.0.1" "$log"; then
             die "the address of the page is in the log $(basename "$log")"
         fi
@@ -1470,6 +1576,40 @@ brave_tests() {
     driver_read line 10
     echo "MEASURED: one read of the page with 15 tabs, $line"
 
+    # A page whose title changes five times a second raises an event each time. The agent drops the events of other
+    # apps, and with the same page again and again it lengthens its pause up to a second. Printed: the reads, and the CPU
+    # time of the agent and of the whole browser, for about 10 s; and a new tab must still be reported quickly.
+    echo "== a page whose title changes five times a second"
+    printf '<!doctype html><title>t</title><script>let n=0;setInterval(()=>{document.title="tick "+(++n)},200)</script>\n' \
+        >"$site/ticker.html"
+    open_brave_page "/ticker.html" "GET /ticker.html"
+    attempts=0
+    until page_is 'page\t1\t127.0.0.1\t/ticker.html'; do
+        attempts=$((attempts + 1))
+        [[ "$attempts" -lt 10 ]] || { report_page_failure "$attempts"; die "the page with the ticking title was not reported"; }
+    done
+    driver_send "pid"
+    driver_read line 5
+    local agent_pid="${line#pid: }" reads_before agent_before browser_before
+    [[ "$agent_pid" =~ ^[0-9]+$ ]] || die "the driver did not name the agent's process: $line"
+    reads_before="$(count_reads)"
+    agent_before="$(cpu_ms "$agent_pid")"
+    browser_before="$(browser_cpu_ms)"
+    sleep 10
+    echo "MEASURED: 10 s with a title that changes five times a second: $(($(count_reads) - reads_before)) reads of the page," \
+        "CPU time of the agent $(($(cpu_ms "$agent_pid") - agent_before)) ms," \
+        "of the browser (all its processes) $(($(browser_cpu_ms) - browser_before)) ms"
+    driver_send "ask 5"
+    driver_read line 10
+    echo "MEASURED: one read while the title ticks, $line"
+    open_brave_page "/one.html?after=ticker" "after=ticker"
+    attempts=0
+    until [[ "$(driver_get 3)" == 'got: page\t1\t127.0.0.1\t/one.html' ]]; do
+        attempts=$((attempts + 1))
+        [[ "$attempts" -lt 3 ]] || die "a new tab was not reported within about a second while the title ticks"
+    done
+    net_sample
+
     echo "== no page after page-watch 0"
     driver_send 'send page-watch\t0\t2'
     sleep 1
@@ -1487,6 +1627,8 @@ brave_tests() {
     else
         echo "NOT TESTED: gestures on a blocked page with the daemon (needs GESTO_HEADLESS_TESTBED and GESTO_HEADLESS_INPUT)"
     fi
+    # Every section leaves nothing for the next one: no pipe of strokes, no settings with the blocking on.
+    rm -f -- "$GESTO_HEADLESS_ROOT/strokes" "$XDG_CONFIG_HOME/gesto/settings.json"
 
     echo "== neither the address nor the text of an entry is in a log"
     for secret in "login.html" "gestoquery" "gestoentrytext" "gestopassword"; do

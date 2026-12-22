@@ -9,6 +9,7 @@ takes commands on its own standard input, one per line:
     get <seconds>   prints "got: <the next line of the agent>" or "got: none" after that many seconds; a tab in the
                     line is printed as "\\t"
     pss             prints "pss: <Pss_Anon kB> <Pss kB>" of the agent, read from /proc
+    pid             prints "pid: <process id of the agent>"
     quit            ends the agent and this program
 
 The agent's standard error goes to the file named by the second argument; the agent runs with GESTO_PAGE_DIAGNOSTICS
@@ -89,6 +90,8 @@ def main():
                   flush=True)
         elif command == "pss":
             print("pss: " + pss(), flush=True)
+        elif command == "pid":
+            print("pid: %d" % agent.pid, flush=True)
         elif command == "quit":
             break
     ours.close()
