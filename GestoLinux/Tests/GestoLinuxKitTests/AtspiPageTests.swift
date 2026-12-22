@@ -2,10 +2,10 @@ import Foundation
 import Testing
 @testable import GestoLinuxKit
 
-/// The page reading of the agent (issue #336), without a bus. The two trees come from spike S4 (see
-/// `Tests/Fixtures/atspi/README.md`) and start at the node "document web"; everything around them is built here
-/// because S4 did not record it: the application, the window and the value of `URI`. Those parts are marked
-/// "harness".
+/// The page reading of the agent (issue #336), without a bus. The two trees come from spike S4 and start at the node
+/// "document web"; the way from the registry to the document with its state bits was recorded later in Brave (see
+/// `Tests/Fixtures/atspi/README.md`). What was not recorded (the address in most tests, other windows, several tabs)
+/// is built here and marked "harness".
 @Suite("AT-SPI page")
 struct AtspiPageTests {
     // MARK: Harness (not recorded)
@@ -174,6 +174,44 @@ struct AtspiPageTests {
         for call in backend.calls { #expect(!inside.contains(call.node), "\(call) is inside the page") }
         // And of the document itself only the state and the one attribute.
         #expect(backend.calls(about: document) == [.role(document), .state(document), .uri(document)])
+    }
+
+    /// The way from the registry to the document and the state bits of every node, as recorded in Brave (one window, one
+    /// tab, a local test page). Nothing of it is made up: the bits are the ones the browser reported.
+    struct RecordedWindow: Decodable {
+        struct Node: Decodable {
+            let role: String
+            let states: String
+            let name: String?
+            let uri: String?
+
+            var bits: UInt64 { UInt64(states.dropFirst(2), radix: 16) ?? 0 }
+        }
+
+        let application: Node
+        let window: Node
+        let path: [Node]
+        let document: Node
+    }
+
+    @Test func theRecordedPathAndStateBitsLeadToThePage() throws {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Fixtures/atspi/brave-window.json")
+        let recorded = try JSONDecoder().decode(RecordedWindow.self, from: Data(contentsOf: url))
+        let backend = FakeBackend()
+        // Another application in the registry, as there are: nothing active, nothing to read.
+        _ = backend.window(active: false)
+        let application = backend.add(recorded.application.role, under: backend.root, state: recorded.application.bits)
+        var parent = backend.add(recorded.window.role, under: application, state: recorded.window.bits)
+        let window = parent
+        for node in recorded.path { parent = backend.add(node.role, under: parent, state: node.bits) }
+        backend.add(recorded.document.role, under: parent, state: recorded.document.bits, uri: recorded.document.uri)
+        // The bits are what `AtspiState` expects: ACTIVE is bit 1 and SHOWING is bit 25.
+        #expect(recorded.window.bits & AtspiState.active != 0)
+        #expect(recorded.document.bits & AtspiState.showing != 0)
+        #expect(Self.run(backend).page == PageAddress(host: "127.0.0.1", path: "/one.html"))
+        // The window of the recorded path is the one that was read, and the walk ended at the document.
+        #expect(backend.calls.contains(.children(window)))
     }
 
     @Test func aDocumentWithoutAnAddressGivesNoPage() throws {

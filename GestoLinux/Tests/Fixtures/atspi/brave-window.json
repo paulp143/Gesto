@@ -1,0 +1,15 @@
+{
+  "recordedWith": "Brave, one window, one tab, a local test page; Brave Browser registers itself as the application named below",
+  "registry": {"applications": 4, "activeWindows": 1},
+  "application": {"role": "application", "name": "Brave Browser", "states": "0x43000900"},
+  "window": {"role": "frame", "states": "0x43000102"},
+  "path": [
+    {"role": "panel", "states": "0x43000100"},
+    {"role": "panel", "states": "0x43000100"},
+    {"role": "panel", "states": "0x43000100"},
+    {"role": "panel", "states": "0x43000100"},
+    {"role": "panel", "states": "0x43000100"}
+  ],
+  "document": {"role": "document web", "states": "0x43001900", "uri": "http://127.0.0.1:40929/one.html"},
+  "walk": {"nodesBreadthFirstWithoutExclusions": 94}
+}
