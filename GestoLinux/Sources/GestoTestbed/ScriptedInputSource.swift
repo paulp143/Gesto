@@ -76,7 +76,7 @@ final class ScriptedInputSource: DaemonInputSource {
         case .modifiersChanged(let held): arguments.log("testbed: trigger \(held.isEmpty ? "up" : "down")")
         }
         let end = keyStroke.handle(input, timestamp: ProcessInfo.processInfo.systemUptime)
-        if let progress = keyStroke.takeProgress() { arguments.onStrokeProgress(progress) }
+        if let progress = keyStroke.takeProgress() { report(progress) }
         if let end { arguments.onStrokeEnd(end) }
     }
 
@@ -125,9 +125,15 @@ final class ScriptedInputSource: DaemonInputSource {
             arguments.log("testbed: press passed through")
             return
         }
-        arguments.onStrokeProgress(.pressed)
-        arguments.onStrokeProgress(.directions(gesture))
+        report(.pressed)
+        report(.directions(gesture))
         arguments.onStrokeEnd(.gesture(gesture))
+    }
+
+    /// As the reader: the press where the daemon asks for it, everything else only with something to draw it.
+    private func report(_ progress: StrokeProgress) {
+        guard arguments.reportsProgress || (progress == .pressed && arguments.reportsPresses) else { return }
+        arguments.onStrokeProgress(progress)
     }
 }
 #endif

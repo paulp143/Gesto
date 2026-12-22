@@ -45,6 +45,8 @@ package struct DaemonIO {
         package let configuration: RecognizerConfiguration
         package let grabsDevices: Bool
         package let reportsProgress: Bool
+        /// The press alone is reported without progress where the desktop needs it.
+        package let reportsPresses: Bool
         package let modifierProbeKind: ModifierProbeKind
         package let log: @Sendable (String) -> Void
         package let onStrokeProgress: @MainActor @Sendable (StrokeProgress) -> Void
@@ -76,6 +78,7 @@ package struct DaemonIO {
                     configuration: $0.configuration,
                     grabsDevices: $0.grabsDevices,
                     reportsProgress: $0.reportsProgress,
+                    reportsPresses: $0.reportsPresses,
                     modifierProbeKind: $0.modifierProbeKind,
                     log: $0.log,
                     onStrokeProgress: $0.onStrokeProgress,

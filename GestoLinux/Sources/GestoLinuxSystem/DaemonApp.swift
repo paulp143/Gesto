@@ -164,7 +164,8 @@ public final class DaemonApp {
             configuration: LinuxRecognizerSettings.configuration(for: .default, overrideCounts: options.segmentLength),
             grabsDevices: options.grabsDevices,
             // Progress costs one hop to the main actor per new direction; only worth it if an agent draws it.
-            reportsProgress: session.supportsOverlay && options.startsAgent,
+            reportsProgress: Self.reportsProgress(for: session, startsAgent: options.startsAgent),
+            reportsPresses: Self.reportsPresses(for: session, startsAgent: options.startsAgent),
             modifierProbeKind: Self.modifierProbeKind(for: session),
             log: log,
             onStrokeProgress: { [unowned self] progress in
@@ -332,6 +333,16 @@ public final class DaemonApp {
         case .agent: agent?.send(message)
         case .shell: desktop.sendOverlay(message)
         }
+    }
+
+    /// Whether an agent draws the HUD and the trail of a stroke.
+    static func reportsProgress(for session: LinuxSession, startsAgent: Bool) -> Bool {
+        session.supportsOverlay && startsAgent
+    }
+
+    /// The press also runs a waiting action, which GNOME Wayland needs with nothing to draw with.
+    static func reportsPresses(for session: LinuxSession, startsAgent: Bool) -> Bool {
+        session == .gnomeWayland || reportsProgress(for: session, startsAgent: startsAgent)
     }
 
     /// Where the reader asks for the modifiers of a button trigger: the X server, the Shell extension, or nowhere.
