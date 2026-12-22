@@ -661,9 +661,46 @@ struct AtspiPageTests {
         let popup = try popup(role: role)
         let (page, query) = read(popup, previous: popup.previous)
         #expect(page == PageAddress(host: "example.com", path: "/a"))
-        #expect(query.outcome?.reason == "kept-page")
+        #expect(query.outcome?.reason == "window-below")
         #expect(query.snapshot == popup.previous, "kept for the next read, also after the menu")
         #expect(query.successfulBus == popup.window.bus)
+        #expect(!query.canBeConfirmed, "a quick check needs the window of the page to be the active one")
+    }
+
+    /// The window behind the menu is read in full, so what it really shows counts, not the reference that was kept:
+    /// here another tab is in front now, and the old document still says that it is shown, or not.
+    @Test(arguments: [true, false])
+    func anotherPageShownBehindTheMenuIsThePage(oldStillExists: Bool) throws {
+        let popup = try popup(role: "frame")
+        if oldStillExists {
+            popup.backend.entries[popup.document]?.state = 0
+        } else {
+            popup.backend.entries[popup.window]?.children = []
+        }
+        let other = popup.backend.add("document web", under: popup.window, state: Self.shown, uri: "https://other.example.org/b")
+        let (page, query) = read(popup, previous: popup.previous)
+        #expect(page == PageAddress(host: "other.example.org", path: "/b"))
+        #expect(query.snapshot == AtspiPageSnapshot(
+            window: popup.window, document: other, address: PageAddress(host: "other.example.org", path: "/b")
+        ))
+        #expect(!query.canBeConfirmed)
+    }
+
+    @Test func twoShownDocumentsBehindTheMenuGiveNoPage() throws {
+        let popup = try popup(role: "frame")
+        popup.backend.add("document web", under: popup.window, state: Self.shown, uri: "https://example.com/b")
+        let (page, query) = read(popup, previous: popup.previous)
+        #expect(page == nil)
+        #expect(query.outcome?.reason == "window-below")
+    }
+
+    /// The node limit holds for the whole read, the menu and the window below it together.
+    @Test func theNodeLimitCountsTheMenuAndTheWindowBelowTogether() throws {
+        let popup = try popup(role: "frame")
+        for _ in 0..<AtspiPageQuery.maximumNodes { popup.backend.add("section", under: popup.window) }
+        popup.backend.calls = []
+        _ = read(popup, previous: popup.previous)
+        #expect(popup.backend.roleReads == AtspiPageQuery.maximumNodes)
     }
 
     /// The context menu and another app that still says its window is active.
@@ -719,7 +756,7 @@ struct AtspiPageTests {
                     let query = AtspiPageQuery(backend: backend, previous: state.previousPage)
                     var page: PageAddress?
                     query.start { page = $0 }
-                    perform(state.finished(page, canConfirm: query.snapshot != nil, snapshot: query.snapshot))
+                    perform(state.finished(page, canConfirm: query.canBeConfirmed, snapshot: query.snapshot))
                 case .send(let page):
                     told = .some(page)
                 default: break
@@ -803,7 +840,7 @@ struct AtspiPageTests {
     }
 
     /// Navigation while a menu is open or after it: the page that is really shown decides.
-    @Test func anotherAddressBehindTheMenuEndsTheKeptPage() {
+    @Test func anotherAddressBehindTheMenuIsToldInPlaceOfTheKeptPage() {
         let browser = browser()
         let watch = Watch(browser.backend)
         watch.ask()
@@ -812,7 +849,7 @@ struct AtspiPageTests {
             browser.backend.entries[child]?.uri = "https://example.com/other"
         }
         watch.ask(isRecheck: true)
-        #expect(watch.told == .some(nil))
+        #expect(watch.told == .some(PageAddress(host: "example.com", path: "/other")))
     }
 
     @Test func withoutAPageReadBeforeAMenuGivesNoPage() throws {
@@ -836,7 +873,7 @@ struct AtspiPageTests {
         #expect(read(hidden, previous: hidden.previous).page == nil)
         let other = try popup()
         other.backend.entries[other.document]?.uri = "https://example.com/b"
-        #expect(read(other, previous: other.previous).page == nil)
+        #expect(read(other, previous: other.previous).page == PageAddress(host: "example.com", path: "/b"))
         let failing = try popup()
         failing.backend.entries[failing.document]?.failsURI = true
         #expect(read(failing, previous: failing.previous).page == nil)
@@ -845,16 +882,13 @@ struct AtspiPageTests {
         #expect(read(stateless, previous: stateless.previous).page == nil)
     }
 
-    /// The other explanation of the same symptom: the browser window itself shows no document for a moment (its tree
-    /// is being built again). The document read before is asked directly.
-    @Test func theWindowOfThePageThatShowsNoDocumentForAMomentKeepsIt() throws {
+    /// A window below the menu that holds no document at all gives no page: nothing is taken on trust.
+    @Test func aWindowBelowTheMenuWithoutADocumentGivesNoPage() throws {
         let popup = try popup()
-        for child in popup.backend.entries[popup.application]?.children ?? [] { popup.backend.entries[child]?.state = 0 }
-        popup.backend.entries[popup.window]?.state = AtspiState.active
         popup.backend.entries[popup.window]?.children = []
         let (page, query) = read(popup, previous: popup.previous)
-        #expect(page == PageAddress(host: "example.com", path: "/a"))
-        #expect(query.outcome?.reason == "kept-page")
+        #expect(page == nil)
+        #expect(query.outcome?.reason == "window-below")
     }
 
     @Test func theKeptPageEndsWithTheTimeLimitIfTheDocumentDoesNotAnswer() throws {
@@ -1149,6 +1183,7 @@ struct AtspiPageTests {
         #expect(watch.contains("let previous = state.previousPage"))
         #expect(watch.contains("previous: previous)"))
         #expect(watch.contains("snapshot: snapshot"))
+        #expect(watch.contains("running.canBeConfirmed"))
         #expect(!watch.contains("lastPageSnapshot"), "the state alone decides what may be kept")
         let daemon = try String(contentsOf: Self.packageRoot.appendingPathComponent("Sources/GestoLinuxSystem/DaemonApp.swift"), encoding: .utf8)
         let guarded = try #require(daemon.range(of: "environment[\"GESTO_PAGE_DIAGNOSTICS\"] != nil"))

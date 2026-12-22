@@ -167,7 +167,8 @@ final class AgentPageWatch {
                 )
             }
             snapshot = page == nil ? nil : running.snapshot
-            perform(state.finished(page, canConfirm: snapshot != nil, snapshot: snapshot))
+            // A page read below a menu cannot be confirmed by a quick check: its window is not the active one.
+            perform(state.finished(page, canConfirm: snapshot != nil && running.canBeConfirmed, snapshot: snapshot))
         }
         // The whole read has a limit; a browser that hangs ends it as "no page" until the next event.
         guard query === running else { return }

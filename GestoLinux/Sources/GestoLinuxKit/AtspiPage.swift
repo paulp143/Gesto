@@ -172,7 +172,7 @@ public final class AtspiPageQuery {
     /// Why a read ended, with counts and nothing else: no address, no name, no text. Only for the diagnostic line
     /// that the test switch of the agent prints, and for the tests.
     public struct Outcome: Equatable, Sendable {
-        /// `registry`, `no-active-window`, `no-document`, `walk-ended`, `node-limit`, `kept-page`, `deadline` or
+        /// `registry`, `no-active-window`, `no-document`, `walk-ended`, `node-limit`, `window-below`, `deadline` or
         /// `cancelled`.
         public let reason: String
         public let activeWindows: Int
@@ -192,6 +192,11 @@ public final class AtspiPageQuery {
     /// What a quick check needs: the window, the document and the address of the page that this read found. `nil`
     /// unless the read ended with a page.
     public private(set) var snapshot: AtspiPageSnapshot?
+    /// Whether a quick check can confirm this page later.
+    public var canBeConfirmed: Bool { snapshot != nil && windowBelow == nil }
+    /// The window of the page read before, while it is read because no active window holds a document. A quick check
+    /// would fail there (it is not the active window), so its page is not one to confirm.
+    private var windowBelow: AtspiNodeRef?
     private var didTouch = false
     /// A document is being read (its state or address was asked for and not answered yet).
     private var documentsOpen = 0
@@ -447,7 +452,7 @@ public final class AtspiPageQuery {
     /// is a doubt as well: it could be a second page.
     private func finishWithPages(because reason: String) {
         let isSure = pages.count == 1 && !isDoubtful && documentsOpen == 0
-        if isSure, let window = activeWindows.count == 1 ? activeWindows.first : windowOfNode[pageDocuments[0]] {
+        if isSure, let window = windowBelow ?? (activeWindows.count == 1 ? activeWindows.first : windowOfNode[pageDocuments[0]]) {
             snapshot = AtspiPageSnapshot(window: window, document: pageDocuments[0], address: pages[0])
         }
         finish(isSure ? pages[0] : nil, because: reason)
@@ -456,6 +461,7 @@ public final class AtspiPageQuery {
     /// The walk found no (shown) document. Chromium fills its tree only after something asked for it, so the
     /// window is asked once and read again. A tree that stays empty is no page.
     private func walkEnded() {
+        if windowBelow != nil { return finishWithPages(because: "window-below") }
         if sawDocument { return finishWithPages(because: "walk-ended") }
         guard !didTouch else { return keepPreviousPage() }
         didTouch = true
@@ -467,35 +473,19 @@ public final class AtspiPageQuery {
         })
     }
 
-    /// No active window holds a document. If exactly one of them belongs to the app of the page to keep, the document
-    /// read before is asked: still shown, with the same address, it is still the page. That is the context menu that a
-    /// right click opens (a window of its own, whose role is that of any window) and a tree that is being built again.
-    /// Whether a page may be kept at all is decided by the caller, which passes `previous` only while the window in
-    /// front did not change.
+    /// No active window holds a document. If exactly one of them belongs to the app of the page to keep, the window of
+    /// that page is read in full, as if it were the active one: that is what lies below the context menu that a right
+    /// click opens (a window of its own, whose role is that of any window). What is shown there now counts, also
+    /// another page than before; none or several is no page. Asking only the old document would not do: it can still
+    /// say that it is shown after another page took its place. Limit and deadline hold for the whole read. Whether a
+    /// page may be kept at all is decided by the caller, which passes `previous` only while the window in front did
+    /// not change.
     private func keepPreviousPage() {
         guard let previous, activeWindows.count(where: { $0.bus == previous.window.bus }) == 1 else {
             return finish(nil, because: "no-document")
         }
-        confirm(previous)
-    }
-
-    private func confirm(_ previous: AtspiPageSnapshot) {
-        backend.state(of: previous.document) { state in
-            self.answered {
-                guard case .success(let bits) = state, bits & AtspiState.showing != 0 else {
-                    return self.finish(nil, because: "no-document")
-                }
-                self.backend.uri(of: previous.document) { reply in
-                    self.answered {
-                        guard case .success(let uri?) = reply, PageAddress(uri: uri) == previous.address else {
-                            return self.finish(nil, because: "no-document")
-                        }
-                        self.snapshot = previous
-                        self.finish(previous.address, because: "kept-page")
-                    }
-                }
-            }
-        }
+        windowBelow = previous.window
+        expandLevel([previous.window], depth: 0)
     }
 
     // MARK: Running

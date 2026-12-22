@@ -1473,7 +1473,7 @@ site_block_tests() {
     picture blocked-context-menu
     # Without this the check below could pass because the click opened nothing: said, not asserted, because what the
     # agent sees while the menu is open is what this section is there to find out.
-    if grep -qE "page-diagnostic read reason=(kept-page|no-document)|active-windows=[2-9]" "$daemon_log"; then
+    if grep -qE "page-diagnostic read reason=(window-below|no-document)|active-windows=[2-9]" "$daemon_log"; then
         echo "MEASURED: the agent saw the context menu (a read without a document, or a second active window)"
     else
         echo "MEASURED: the agent saw NOTHING of a context menu: check the picture, the click may have missed"
@@ -1492,12 +1492,32 @@ site_block_tests() {
     sleep 1
     [[ "$(stroke_count)" == 0 ]] || die "a gesture ran on a blocked page after its context menu"
 
-    # The page kept for the menu must not outlive the page: navigation while a menu is open, and after it.
-    echo "== another page while the context menu is open lifts the block, and the blocked page brings it back"
+    # The page kept for the menu must not outlive the page: navigation while a menu is open, and after it. Nobody works
+    # on a page while its menu is open, so the block under the menu is only measured; after Esc a press must end it at
+    # the latest (it is passed through and makes the daemon ask again), and the next press runs the gesture.
+    echo "== another page while the context menu is open: the block is gone after Esc and a press at the latest"
     open_context_menu
     open_brave_page "/one.html?menu=1" "menu=1"
-    wait_until "the block is gone on the page opened under the menu" allowed_reports_at_least 1
+    sleep 1
+    echo "MEASURED: the windows with another page opened while the menu is open (roles and state bits, no texts):"
+    python3 "$(dirname "$script")/a11y-dump.py" --windows || echo "MEASURED: the windows could not be read"
+    picture blocked-menu-new-page
+    if lines "$daemon_log" "testbed: gestures blocked false" 0; then
+        echo "MEASURED: still blocked while the menu is open"
+    else
+        echo "MEASURED: the block is gone already while the menu is open"
+    fi
     tap 1
+    sleep 1
+    echo "left up" >"$strokes"
+    sleep 2
+    echo "MEASURED: what the agent and the daemon said after Esc and a press:"
+    grep -F "page-diagnostic" "$daemon_log" || echo "(no diagnostic line)"
+    wait_until "the block is gone after Esc and a press" allowed_reports_at_least 1
+    local reloads
+    reloads="$(reload_count)"
+    echo "left up" >"$strokes"
+    wait_until "the gesture runs on the page opened under the menu" reload_count_is $((reloads + 1))
     open_brave_page "/blocked/page.html?menu=2" "menu=2"
     wait_until "the page is blocked again" blocked_reports_at_least 2
     echo "== another page after the context menu was closed lifts the block"
