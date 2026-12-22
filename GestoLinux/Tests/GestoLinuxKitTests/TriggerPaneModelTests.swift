@@ -28,8 +28,9 @@ struct TriggerPaneModelTests {
     ])
     func oneModifierAloneIsWarnedAboutUnderWayland(modifier: PointerModifiers, german: String, english: String) throws {
         let trigger = try #require(GestureTrigger(holding: modifier))
-        // Super is not offered under GNOME Wayland at all, so there is nothing to warn about there.
-        for session in [LinuxSession.gnomeWayland, .wayland] where LinuxTriggerMapping.isOffered(trigger, session: session) {
+        // Only GNOME Wayland offers modifiers under Wayland, and it does not offer Super at all.
+        #expect(!TriggerPaneModel.warnings(trigger, session: .wayland).contains { $0.hasPrefix("Wer ") })
+        for session in [LinuxSession.gnomeWayland] where LinuxTriggerMapping.isOffered(trigger, session: session) {
             let lines = TriggerPaneModel.warnings(trigger, session: session)
             #expect(lines.contains("Wer \(german) hält und die Maus bewegt, verliert danach Klick, Mausrad, Ziehen und Kürzel mit dieser Taste, zum Beispiel \(german)+Klick. Besser ist eine Kombination wie Strg+Alt."))
             Localization.$override.withValue(.english) {

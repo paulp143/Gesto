@@ -33,15 +33,20 @@ public enum LinuxTriggerPresentation {
         )
     }
 
-    /// What a key or modifier trigger does differently under Wayland; `nil` for a mouse button.
+    /// What a trigger with modifiers or a key does differently under Wayland; `nil` for a plain mouse button.
     public static func waylandNote(_ trigger: GestureTrigger) -> String? {
         let drawing = Localization.text(
-            de: "Während die Geste gezeichnet wird, erreichen andere Tasten und Klicks die App nicht.",
-            en: "While the gesture is drawn, other keys and clicks do not reach the app."
+            de: "Während die Geste gezeichnet wird und bis die Taste losgelassen wird, erreichen andere Tasten und Klicks die App nicht.",
+            en: "While the gesture is drawn and until the key is released, other keys and clicks do not reach the app."
         )
         switch trigger.input {
         case .button:
-            return nil
+            // The extension holds the keyboard while it waits for the release of the modifiers.
+            guard !trigger.modifiers.isEmpty else { return nil }
+            return Localization.text(
+                de: "Bis die Zusatztaste losgelassen ist, erreichen andere Tasten und Klicks die App nicht.",
+                en: "Until the modifier key is released, other keys and clicks do not reach the app."
+            )
         case .modifiers:
             return drawing
         case .key:
@@ -52,7 +57,7 @@ public enum LinuxTriggerPresentation {
         }
     }
 
-    /// The warning for exactly one modifier as the whole trigger under Wayland: the app never sees its release.
+    /// The warning for exactly one modifier as the whole trigger under GNOME Wayland: the app never sees its release.
     public static func waylandSingleModifierWarning(_ trigger: GestureTrigger) -> String? {
         guard case .modifiers = trigger.input, trigger.modifiers.rawValue.nonzeroBitCount == 1 else { return nil }
         let name = modifierNames(trigger.modifiers)

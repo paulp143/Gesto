@@ -251,9 +251,14 @@ struct GnomeSectionModelTests {
             #expect(note(.gnomeWayland, state, .secondaryButtonDrag) == LinuxTriggerPresentation.waylandExtensionHint)
         }
         #expect(note(.gnomeWayland, .active, .secondaryButtonDrag) == nil)
-        #expect(note(.gnomeWayland, .active, .optionPrimaryButtonDrag) == nil)
+        #expect(note(.gnomeWayland, .active, .optionPrimaryButtonDrag)
+            == "Bis die Zusatztaste losgelassen ist, erreichen andere Tasten und Klicks die App nicht.")
+        Localization.$override.withValue(.english) {
+            #expect(note(.gnomeWayland, .active, .optionPrimaryButtonDrag)
+                == "Until the modifier key is released, other keys and clicks do not reach the app.")
+        }
         #expect(note(.gnomeWayland, .active, modifiers)
-            == "Während die Geste gezeichnet wird, erreichen andere Tasten und Klicks die App nicht.")
+            == "Während die Geste gezeichnet wird und bis die Taste losgelassen wird, erreichen andere Tasten und Klicks die App nicht.")
         #expect(note(.gnomeWayland, .active, key)?.contains("virtuelle Maschinen") == true)
     }
 
