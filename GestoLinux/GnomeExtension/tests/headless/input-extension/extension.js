@@ -107,7 +107,11 @@ export default class GestoTestInput extends Extension {
         const pieces = find('gesto-trail')?.get_children() ?? [];
         const hud = find('gesto-hud');
         const shown = hud?.visible ? 'visible' : 'hidden';
-        return `pieces=${pieces.length} hud=${hud ? shown : 'none'} style=${pieces[0]?.style ?? 'none'}`;
+        const isShown = name => Main.uiGroup.get_children().some(child => child.name === name && child.visible);
+        const menu = isShown('gesto-menu') ? 'open' : 'none';
+        const help = isShown('gesto-help') ? 'visible' : 'none';
+        return `pieces=${pieces.length} hud=${hud ? shown : 'none'} menu=${menu} help=${help} `
+            + `style=${pieces[0]?.style ?? 'none'}`;
     }
 
     /** The virtual monitor as a PNG, only into the folder of the run; the file appears once it is complete. */

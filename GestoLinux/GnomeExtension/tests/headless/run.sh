@@ -17,8 +17,8 @@
 # GESTO_HEADLESS_INPUT=1 (needs a testbed) also tests the triggers with input. It is off by default. Then, and only
 # then, the test shell loads a second extension of this folder, input-extension/, which creates a virtual keyboard
 # and a virtual pointer with Clutter inside the headless shell and takes commands over the private session bus. The
-# section presses Alt, Ctrl, Shift, F9, C, T, Tab, Left and the left mouse button, moves the pointer and opens and
-# closes the clock menu of the shell, in that shell only:
+# section presses Alt, Ctrl, Shift, F9, A, C, T, Tab, Left, Down, Enter, Esc and the left mouse button, moves the
+# pointer and opens and closes the clock menu of the shell, in that shell only:
 # the headless shell has its own virtual monitor and seat, so nothing reaches the running desktop, no input
 # device of the machine is opened and no uinput device is created. The test windows then print the keys and clicks
 # they receive into window.log of the temporary folder. It covers: Alt and click (the question and the wait for the
@@ -32,6 +32,11 @@
 # through, the teardown at disable() and the style after a new connection, and that a short message goes by itself.
 # It measures and prints the paint time of a line of 512 pieces across the whole monitor, with and without the
 # offscreen redirect (switched by the input extension only), about 3 s together.
+# It also covers the help bar and the function menu (opening, Esc, a choice, the screen edge, a new stroke, the window
+# going away, disable(), a pause, the daemon going away) and the search menu: a made-up word is selected in a window
+# of its own, a stand-in handler writes the web address into a file of the temporary folder instead of a browser
+# opening, and "Files" starts the Files app of the system (Nautilus), with the folders of this run only. The word must
+# not show up in a log.
 # GESTO_HEADLESS_SCREENSHOTS=<existing folder> (needs GESTO_HEADLESS_INPUT) puts PNG pictures of the virtual monitor
 # with line and HUD there, to be looked at: overlay-stroke.png and overlay-reconnected.png. Nothing else is written
 # outside the temporary folder.
@@ -542,6 +547,144 @@ overlay_tests() {
     stop_testbed
 }
 
+# A stand-in for the browser, the only handler for web addresses of this run: it writes the address into a file.
+stub_browser() {
+    local handler="$GESTO_HEADLESS_ROOT/browser.sh"
+    cat >"$handler" <<'HANDLER'
+#!/bin/sh
+printf '%s\n' "$1" >>"$(dirname "$0")/opened"
+HANDLER
+    chmod +x "$handler"
+    mkdir -p "$XDG_DATA_HOME/applications" "$XDG_CONFIG_HOME"
+    printf '%s\n' "[Desktop Entry]" "Type=Application" "Name=Gesto test browser" "Exec=$handler %u" \
+        "MimeType=x-scheme-handler/http;x-scheme-handler/https;" \
+        >"$XDG_DATA_HOME/applications/gesto-test-browser.desktop"
+    printf '%s\n' "[Default Applications]" "x-scheme-handler/http=gesto-test-browser.desktop" \
+        "x-scheme-handler/https=gesto-test-browser.desktop" >"$XDG_CONFIG_HOME/mimeapps.list"
+}
+
+# The function menu of the Files profile and the help bar. Enter is 28, Esc 1, Down 108.
+function_menu_tests() {
+    local down_right_down="down right down" first_entry="testbed: stroke modifiers=29 key=49"
+    echo "== the help bar"
+    start_testbed menu '"secondaryButtonDrag"' ',"helpBarDurationSeconds":3'
+    wait_until "the help bar" overlay_has "help=visible"
+    picture help-bar
+    wait_until "the help bar goes by itself" overlay_has "help=none"
+
+    echo "== the function menu"
+    move 640 360
+    stroke_step "$down_right_down"
+    wait_until "the function menu" overlay_has "menu=open"
+    picture function-menu
+    # The menu takes the keyboard while the window stays the focused one, so nothing closes it.
+    sleep 1
+    overlay_has "menu=open" || die "the menu closed by itself"
+    tap 1
+    wait_until "Esc closes the menu" overlay_has "menu=none"
+    tap 46
+    window_got "key 99" 1
+    stroke_step "$down_right_down"
+    wait_until "the function menu again" overlay_has "menu=open"
+    tap 108
+    tap 28
+    testbed_logged "$first_entry" 1
+    overlay_has "menu=none" || die "the menu stayed after the choice"
+
+    echo "== the function menu at the edge of the screen, and a new stroke"
+    move 1279 719
+    stroke_step "$down_right_down"
+    wait_until "the menu in the corner" overlay_has "menu=open"
+    picture function-menu-corner
+    stroke_step "begin"
+    wait_until "a new stroke closes the menu" overlay_has "menu=none"
+    stroke_step "end down"
+
+    echo "== the window goes away under the menu"
+    stroke_step "$down_right_down"
+    wait_until "the menu" overlay_has "menu=open"
+    close_window
+    wait_until "the menu went with the window" overlay_has "menu=none"
+    : >"$GESTO_HEADLESS_ROOT/window.log"
+    GESTO_WINDOW_INPUT_LOG=1 open_window org.gnome.Nautilus
+    sleep 1
+
+    echo "== disable() under the menu"
+    stroke_step "$down_right_down"
+    wait_until "the menu" overlay_has "menu=open"
+    gnome-extensions disable "$uuid"
+    wait_until "no menu after disable()" overlay_has "menu=none"
+    # And no grab: the key reaches the window.
+    tap 46
+    window_got "key 99" 1
+    gnome-extensions enable "$uuid"
+    testbed_logged "testbed: probe ready" 2
+    sleep 1
+
+    echo "== a pause under the menu"
+    stroke_step "$down_right_down"
+    wait_until "the menu" overlay_has "menu=open"
+    printf '{"gesturesEnabled":false}\n' >"$XDG_CONFIG_HOME/gesto/settings.json"
+    wait_until "no menu in a pause" overlay_has "menu=none"
+    printf '{"gesturesEnabled":true}\n' >"$XDG_CONFIG_HOME/gesto/settings.json"
+    testbed_logged "status: running" 2
+
+    echo "== the daemon goes away under the menu"
+    stroke_step "$down_right_down"
+    wait_until "the menu" overlay_has "menu=open"
+    stop_daemon
+    wait_until "no menu without a daemon" overlay_has "menu=none"
+    close_window
+}
+
+# The search menu with the text selected in a window of its own, a stand-in browser and the Files app of the system,
+# which only sees the folders of this run. The word is made up; it must not show up in a log.
+search_menu_tests() {
+    local word="gestotest"
+    echo "== the search menu without a selection"
+    start_testbed search '"secondaryButtonDrag"'
+    close_window
+    GESTO_WINDOW_SELECTION="$word" open_window io.github.paulp143.GestoSelection
+    wait_until "the window with the word" grep -qF "wm_class=io.github.paulp143.GestoSelection" "$daemon_log"
+    sleep 1
+    move 640 360
+    stroke_step "down right"
+    sleep 1
+    overlay_has "menu=none" || die "a menu without selected text"
+
+    echo "== a web search"
+    press 29
+    tap 30
+    release 29
+    stroke_step "down right"
+    wait_until "the search menu" overlay_has "menu=open"
+    picture search-menu
+    tap 1
+    wait_until "Esc closes the search menu" overlay_has "menu=none"
+    [[ ! -e "$GESTO_HEADLESS_ROOT/opened" ]] || die "a dismissed menu opened an address"
+    stroke_step "down right"
+    wait_until "the search menu" overlay_has "menu=open"
+    tap 108
+    tap 28
+    wait_until "the address at the stand-in browser" grep -qF "google.com/search?q=$word" "$GESTO_HEADLESS_ROOT/opened"
+
+    echo "== the Files row"
+    stroke_step "down right"
+    wait_until "the search menu" overlay_has "menu=open"
+    # The seventh row, after the six web searches.
+    for _ in $(seq 7); do
+        tap 108
+    done
+    tap 28
+    testbed_logged "search: typed into Files" 1
+    lines "$daemon_log" "testbed: stroke modifiers=29 key=33" 1 || die "no Ctrl+F before the text"
+    lines "$daemon_log" "testbed: typed key" "${#word}" || die "not the whole word was typed"
+    if grep -qF -- "$word" "$daemon_log" "$shell_log"; then
+        die "the selected text is in a log"
+    fi
+    stop_testbed
+}
+
 # The triggers with real input from virtual devices of the test shell. Keyvals: F9 65478, c 99, t 116, Left 65361.
 input_tests() {
     local f9='{"key":67,"label":"F9"}' shortcut="testbed: stroke modifiers=29 key=23"
@@ -722,6 +865,10 @@ input_tests() {
     test_input Button false
     window_got "click" 1
     stop_testbed
+
+    function_menu_tests
+    # Last: the Files window of the system stays until the end of the run.
+    search_menu_tests
 }
 
 # The extension must not have logged anything, and no script error of the shell may come from it.
@@ -757,6 +904,11 @@ inside() {
     if [[ -n "${GESTO_HEADLESS_INPUT:-}" ]]; then
         cp -R "$(dirname "$script")/input-extension" "$XDG_DATA_HOME/gnome-shell/extensions/$input_uuid"
         enabled="['$uuid', '$input_uuid']"
+        stub_browser
+        # Files is started by the private bus: it needs the display of the test shell.
+        gdbus call --session --timeout 5 --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \
+            --method org.freedesktop.DBus.UpdateActivationEnvironment \
+            "{'WAYLAND_DISPLAY':'wayland-0','GDK_BACKEND':'wayland'}" >/dev/null
     fi
     gsettings set org.gnome.shell enabled-extensions "$enabled"
     gsettings set org.gnome.shell disabled-extensions "$(other_extensions)"
