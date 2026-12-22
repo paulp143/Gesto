@@ -28,8 +28,6 @@ struct ReaderLoopConfiguration: Sendable {
     let onStrokeEnd: @Sendable (StrokeEnd) -> Void
     /// `false` (Wayland, no agent): progress is still taken from the engine but never reported.
     let reportsProgress: Bool
-    /// Reports `.pressed` even without progress: under GNOME Wayland a new press runs a waiting action (issue #282).
-    let reportsPresses: Bool
     /// Called on the reader thread after the batch was written, at most once per batch and only when
     /// the progress changed (press, leaving the click radius, new direction), never per motion frame.
     let onStrokeProgress: @Sendable (StrokeProgress) -> Void
@@ -326,10 +324,8 @@ struct EvdevReaderLoop {
         let pressed = keyStroke.takePressed()
         let progress = keyStroke.takeProgress()
         let tick = keyStroke.takeTrailTick()
-        if pressed, configuration.reportsPresses || configuration.reportsProgress {
-            configuration.onStrokeProgress(.pressed)
-        }
         guard configuration.reportsProgress else { return }
+        if pressed { configuration.onStrokeProgress(.pressed) }
         if let progress, progress != .pressed { configuration.onStrokeProgress(progress) }
         if tick { configuration.onTrailTick() }
     }
@@ -428,8 +424,8 @@ struct EvdevReaderLoop {
             let tick = device.engine.takeTrailTick()
             // A press must not be lost when the first motion shares its frame or its batch (issue #177):
             // the engine reports it apart from the progress, and it is sent before the progress.
-            if pressed, configuration.reportsPresses || configuration.reportsProgress { pendingPressed = true }
             if configuration.reportsProgress {
+                if pressed { pendingPressed = true }
                 if let progress, progress != .pressed { pendingProgress = progress }
                 if tick { pendingTrailTick = true }
             }

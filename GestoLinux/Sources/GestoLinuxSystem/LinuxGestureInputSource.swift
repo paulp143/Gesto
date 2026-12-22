@@ -34,7 +34,6 @@ public final class LinuxGestureInputSource: GestureInputSource {
     private var cancelWriteIsPending = false
     private let log: @Sendable (String) -> Void
     private let reportsProgress: Bool
-    private let reportsPresses: Bool
     private let onStrokeProgress: @MainActor @Sendable (StrokeProgress) -> Void
     private let onStrokeEnd: @MainActor @Sendable (StrokeEnd) -> Void
     private let onTrailTick: @MainActor @Sendable () -> Void
@@ -66,7 +65,6 @@ public final class LinuxGestureInputSource: GestureInputSource {
         configuration: RecognizerConfiguration,
         grabsDevices: Bool,
         reportsProgress: Bool,
-        reportsPresses: Bool = false,
         modifierProbeKind: ModifierProbeKind = .x11,
         log: @escaping @Sendable (String) -> Void,
         onStrokeProgress: @escaping @MainActor @Sendable (StrokeProgress) -> Void,
@@ -77,7 +75,6 @@ public final class LinuxGestureInputSource: GestureInputSource {
         self.grabsDevices = grabsDevices
         self.modifierProbeKind = modifierProbeKind
         self.reportsProgress = reportsProgress
-        self.reportsPresses = reportsPresses
         self.log = log
         self.onStrokeProgress = onStrokeProgress
         self.onStrokeEnd = onStrokeEnd
@@ -212,7 +209,6 @@ public final class LinuxGestureInputSource: GestureInputSource {
             log: log,
             onStrokeEnd: { end in Task { @MainActor in handler(end) } },
             reportsProgress: reportsProgress,
-            reportsPresses: reportsPresses,
             onStrokeProgress: { progress in Task { @MainActor in progressHandler(progress) } },
             onTrailTick: { Task { @MainActor in trailHandler() } },
             onExit: { [weak self] in

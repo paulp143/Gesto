@@ -187,23 +187,21 @@ struct DaemonIOTests {
 
     /// The HUD needs an agent that draws. The press also runs a waiting action, which GNOME Wayland needs without any
     /// drawing target.
-    @Test func thePressAndTheProgressAreReportedPerSession() {
-        let cases: [(LinuxSession, Bool, progress: Bool, presses: Bool)] = [
-            (.x11, true, true, true), (.x11, false, false, false),
-            (.unknown, true, false, false), (.wayland, true, false, false),
-            (.gnomeWayland, true, true, true), (.gnomeWayland, false, true, true),
+    @Test func theProgressIsReportedPerSession() {
+        let cases: [(LinuxSession, Bool, progress: Bool)] = [
+            (.x11, true, true), (.x11, false, false),
+            (.unknown, true, false), (.wayland, true, false),
+            (.gnomeWayland, true, true), (.gnomeWayland, false, true),
         ]
-        for (session, startsAgent, progress, presses) in cases {
+        for (session, startsAgent, progress) in cases {
             #expect(DaemonApp.reportsProgress(for: session, startsAgent: startsAgent) == progress)
-            #expect(DaemonApp.reportsPresses(for: session, startsAgent: startsAgent) == presses)
         }
     }
 
-    @Test func underGnomeTheSourceReportsPressAndProgressForTheShell() throws {
+    @Test func underGnomeTheSourceReportsProgressForTheShell() throws {
         let daemon = try Daemon()
         defer { daemon.tearDown() }
         let arguments = try #require(daemon.source.arguments)
-        #expect(arguments.reportsPresses)
         #expect(arguments.reportsProgress)
     }
 
@@ -223,7 +221,7 @@ struct DaemonIOTests {
         let io = DaemonIO.system
         let source = io.makeSource(DaemonIO.SourceArguments(
             configuration: LinuxRecognizerSettings.configuration(for: .default, overrideCounts: nil),
-            grabsDevices: true, reportsProgress: false, reportsPresses: false, modifierProbeKind: .x11, log: { _ in },
+            grabsDevices: true, reportsProgress: false, modifierProbeKind: .x11, log: { _ in },
             onStrokeProgress: { _ in }, onStrokeEnd: { _ in }, onTrailTick: {}
         ))
         #expect(source is LinuxGestureInputSource)

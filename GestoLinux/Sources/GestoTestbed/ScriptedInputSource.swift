@@ -176,9 +176,9 @@ final class ScriptedInputSource: DaemonInputSource {
             + "max \(microseconds[number - 1]) us, unanswered \(unanswered)")
     }
 
-    /// As the reader: the press where the daemon asks for it, everything else only with something to draw it.
+    /// As the reader: only where the daemon asks for progress.
     private func report(_ progress: StrokeProgress) {
-        guard arguments.reportsProgress || (progress == .pressed && arguments.reportsPresses) else { return }
+        guard arguments.reportsProgress else { return }
         arguments.onStrokeProgress(progress)
     }
 }

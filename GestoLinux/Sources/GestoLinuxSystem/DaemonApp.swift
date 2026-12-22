@@ -165,7 +165,6 @@ public final class DaemonApp {
             grabsDevices: options.grabsDevices,
             // Progress costs one hop to the main actor per new direction; only worth it if something draws it.
             reportsProgress: Self.reportsProgress(for: session, startsAgent: options.startsAgent),
-            reportsPresses: Self.reportsPresses(for: session, startsAgent: options.startsAgent),
             modifierProbeKind: Self.modifierProbeKind(for: session),
             log: log,
             onStrokeProgress: { [unowned self] progress in
@@ -335,14 +334,10 @@ public final class DaemonApp {
         }
     }
 
-    /// Whether something draws the HUD and the trail of a stroke: the agent, or the Shell extension.
+    /// Whether something draws the HUD and the trail of a stroke: the agent, or the Shell extension. Under GNOME
+    /// Wayland the press also runs a waiting action (issue #282), so it is reported there without an agent too.
     static func reportsProgress(for session: LinuxSession, startsAgent: Bool) -> Bool {
         session == .gnomeWayland || session.supportsOverlay && startsAgent
-    }
-
-    /// The press also runs a waiting action, which GNOME Wayland needs with nothing to draw with.
-    static func reportsPresses(for session: LinuxSession, startsAgent: Bool) -> Bool {
-        session == .gnomeWayland || reportsProgress(for: session, startsAgent: startsAgent)
     }
 
     /// Where the reader asks for the modifiers of a button trigger: the X server, the Shell extension, or nowhere.
