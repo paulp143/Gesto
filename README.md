@@ -7,7 +7,7 @@
 > [!NOTE]
 > Gesto is not notarized by Apple: notarization needs a paid Apple Developer account, which this free project does not have. See [Why is Gesto not notarized?](#why-is-gesto-not-notarized).
 
-System-wide mouse gestures for macOS and Linux (X11). Draw a gesture with your mouse and trigger an action in any app, without the keyboard.
+System-wide mouse gestures for macOS and Linux (X11, and Wayland with GNOME 46). Draw a gesture with your mouse and trigger an action in any app, without the keyboard.
 
 Website: <https://paulp143.github.io/Gesto/>
 
@@ -30,9 +30,9 @@ With Homebrew: `brew install --cask paulp143/gesto/gesto`. The [first-launch ste
 3. Open the `.dmg` and drag Gesto into your Applications folder.
 4. Start Gesto from Applications. Because Gesto is not notarized, macOS blocks the first start; see [First launch](#first-launch).
 
-### Linux (X11, amd64)
+### Linux (X11 or Wayland with GNOME 46, amd64)
 
-Ubuntu 22.04+ or Zorin OS 17+, in an X11 session. Download `gesto_X.Y.Z_amd64.deb` from the [releases page](https://github.com/paulp143/Gesto/releases/latest), then:
+Ubuntu 22.04+ or Zorin OS 17+, in an X11 session, or in a Wayland session with GNOME 46 (tested only on Zorin OS 18 with Brave; Ubuntu 24.04 and other setups are not tested). Under Wayland, turn on the included GNOME extension in Settings › General › GNOME Extension (“GNOME-Erweiterung”) and log in again once; without it, Gesto runs the right-button drag only. See [Wayland with GNOME 46](INSTALLING.md#wayland-with-gnome-46). Download `gesto_X.Y.Z_amd64.deb` from the [releases page](https://github.com/paulp143/Gesto/releases/latest), then:
 
 ```sh
 sudo apt install ./gesto_X.Y.Z_amd64.deb
@@ -43,7 +43,7 @@ Or install into your home folder, where Gesto can install its updates itself (`g
 
 After installing, start **Gesto** from the application menu.
 
-The full guide (verification, permissions, autostart, updating, uninstalling, switching between the two installs, known limits) is in [INSTALLING.md](INSTALLING.md).
+The full guide (verification, permissions, autostart, Wayland with GNOME 46, website blocking, updating, uninstalling, switching between the two installs, known limits) is in [INSTALLING.md](INSTALLING.md). Before you uninstall, turn off website blocking and the GNOME extension in the settings; removing the package does not undo them.
 
 ## First launch
 
@@ -120,6 +120,8 @@ The only exception is the optional update check. It is off by default (General �
 
 The function menu (↓→↓) counts only that the menu was opened on macOS, never the entry you chose.
 
+On Linux under Wayland with GNOME, the optional extension runs inside GNOME Shell and talks only to Gesto, through a local socket that only your account can open; the socket separates users, not programs of the same user. It reads selected text (the primary selection, never the clipboard) only for the search menu. The text stays in memory of the Gesto daemon only while the menu is open, also for a web search, and is never stored, logged or counted; a web search passes the search address to your default browser as an argument, and Gesto itself makes no request. Key triggers see only the key codes of the trigger; nothing typed is stored, logged or transmitted. Website blocking (Linux, off by default) reads the host and path of the page in front over the accessibility services of the desktop, and nothing else of the page; it is never stored or logged. If Gesto has to turn the accessibility services on for it, it asks first, remembers that in a small file in `~/.config/gesto`, and turns them off again only when you turn the blocking off. Linux has no statistics.
+
 ## Updating
 
 With the update check on (Settings › General), Gesto shows a hint when a new version is published. Click “Jetzt installieren”: Gesto downloads the update, checks that it is signed with the same certificate as the running app, asks once, then quits and restarts as the new version. The Accessibility permission stays in place because every release is signed with the same certificate.
@@ -148,7 +150,8 @@ Available now:
 - Function menu: ↓→↓ opens a text menu at the pointer with the functions of the frontmost app (Mail, Finder, VS Code and Brave on macOS, with icons; other apps with a profile show their own shortcuts). You can switch it off under Gestures
 - Live feedback while drawing: a trail follows the pointer, and a small HUD (bottom center by default) shows the recognized directions as arrows plus the bound action, and below it up to three possible next gestures from the active profile (or global gestures)
 - System functions: volume, mute, brightness and Mission Control can be bound to any gesture in the unified global gestures list
-- Blocked apps and websites: gestures stay off in chosen apps and on chosen websites (see below)
+- Blocked apps and websites: gestures stay off in chosen apps and on chosen websites (see below). On Linux, websites can be blocked in the Websites tab (off by default, needs the accessibility services of the desktop, restart the browser after turning it on; Chromium browsers are detected, only Brave is tested)
+- Wayland with GNOME 46 (Linux, 1.4.0): a small GNOME Shell extension gives app profiles, HUD, trail line, help bar, function menu, search menu and custom triggers under Wayland; without it only the right-button drag works
 - Appearance settings: position of the HUD and the help bar (presets, at the pointer, or a custom place dragged in a small screen preview), trail width and colour, and the stroke tolerance; the same options on macOS and Linux
 - Gesture search: filter the gesture list by directions (arrows or words such as "rechts") or by action name
 - Menu-bar app with a settings window (General, Appearance, Gestures, Apps, App menu, Search menu, Blocked, Permissions, About), launch at login, and a pause switch
@@ -180,7 +183,7 @@ Choose the trigger in **General › Gesten › Auslöser**. The five presets are
 
 A plain left click cannot be a trigger, because every normal click would be delayed. Warnings explain clashes with system gestures (for example ⌃ + left click on macOS, or Alt + left drag on Linux), and they never block a choice.
 
-Limits: on macOS some function keys belong to the system and may never reach Gesto. On Linux, key and modifier triggers need X11; under Wayland, or without XInput 2.2, Gesto runs the right-button drag and says so. On Linux, a key trigger with modifiers (for example Control + F13) does not end its stroke when you press another key during it. A downgrade to an older version turns a custom trigger into the right-button drag.
+Limits: on macOS some function keys belong to the system and may never reach Gesto. On Linux, key and modifier triggers need X11 with XInput 2.2, or Wayland with GNOME 46 and its extension turned on; under any other Wayland, or without XInput 2.2, Gesto runs the right-button drag and says so. Under Wayland there is no Super trigger, a single modifier key costs its other uses while held (Alt+click, for example), other keys and clicks do not reach the app while a gesture with a key or modifier trigger is drawn, and apps that take over shortcuts themselves (virtual machines, remote desktop) do not pass a single-key trigger on. On Linux, a key trigger with modifiers (for example Control + F13) does not end its stroke when you press another key during it. A downgrade to an older version turns a custom trigger into the right-button drag.
 
 Open the settings from the Gesto menu-bar icon.
 
@@ -508,7 +511,7 @@ In the **Gesperrt** tab you can switch gestures off in chosen apps and on chosen
 ## Requirements
 
 - **macOS:** Target macOS 14 or later, Apple silicon or Intel (universal binary). Tested only on macOS 27.2.1 (Mac16,1); macOS 14, 15 and 26 are untested. To build from source: Xcode 26 or 27, [XcodeGen](https://github.com/yonaskolb/XcodeGen) and a Swift 6 toolchain.
-- **Linux:** Ubuntu 22.04+ / Zorin OS 17+ (`amd64`, GTK 4.6+) in an **X11 session** (Wayland is not supported for app profiles, HUD, trail and help bar). Mouse only (no touchpad gestures), no media keys (volume/brightness); the app menu, blocked websites and onboarding tutorial are currently macOS-only. The update check is opt-in on Linux too (Settings → General → Updates → “Nach Updates suchen”, off by default): Gesto then points to a new version and shows a link to the release page; for the Debian package it also shows the `sudo apt install ./gesto_X.Y.Z_amd64.deb` command. A home folder install can install the update itself: “Jetzt installieren” downloads the archive only after the click, checks its signature against the release key shipped in the install and its contents, asks once, and restarts Gesto. Installs outside your home folder, or without a signed release, are told why and get the release page only. The requests come from the small helper `gesto-update`, which runs only while the setting is on and a check is running; the daemon `gesto` contains no network code. The settings window has an “Über Gesto” tab with the version, the three GitHub buttons and the same privacy summary as on macOS (without a build number and without statistics). Linux profiles live in `GestoLinux/Resources/profiles/` (`/usr/share/gesto/profiles/` plus user drop-ins in `~/.config/gesto/profiles/`, matched by X11 `WM_CLASS`). To build from source: Swift 6 toolchain plus `libgtk-4-dev`, `libxcb1-dev`, `libxext-dev`, `libcairo2-dev` and `pkg-config`.
+- **Linux:** Ubuntu 22.04+ / Zorin OS 17+ (`amd64`, GTK 4.6+) in an **X11 session**, or in a **Wayland session with GNOME 46** with the included GNOME extension (since 1.4.0; tested only on Zorin OS 18 with GNOME 46.0 and Brave, Ubuntu 24.04 is not tested; other Wayland desktops get the right-button drag only). Mouse only (no touchpad gestures), no media keys (volume/brightness); the app menu and onboarding tutorial are currently macOS-only. Blocked websites work on Linux too (Websites tab, off by default; Chromium browsers are detected, only Brave is tested). The update check is opt-in on Linux too (Settings → General → Updates → “Nach Updates suchen”, off by default): Gesto then points to a new version and shows a link to the release page; for the Debian package it also shows the `sudo apt install ./gesto_X.Y.Z_amd64.deb` command. A home folder install can install the update itself: “Jetzt installieren” downloads the archive only after the click, checks its signature against the release key shipped in the install and its contents, asks once, and restarts Gesto. Installs outside your home folder, or without a signed release, are told why and get the release page only. The requests come from the small helper `gesto-update`, which runs only while the setting is on and a check is running; the daemon `gesto` contains no network code. The settings window has an “Über Gesto” tab with the version, the three GitHub buttons and the same privacy summary as on macOS (without a build number and without statistics). Linux profiles live in `GestoLinux/Resources/profiles/` (`/usr/share/gesto/profiles/` plus user drop-ins in `~/.config/gesto/profiles/`, matched by X11 `WM_CLASS`, or under GNOME Wayland by the window class that the extension reports). To build from source: Swift 6 toolchain plus `libgtk-4-dev`, `libxcb1-dev`, `libxext-dev`, `libcairo2-dev` and `pkg-config`.
 
 ## Building from source
 
