@@ -59,7 +59,8 @@
 # It prints once, for the local test page only and without any text of a node, what the fixtures do not hold yet: the
 # path from the registry through the application and the window to the document, with role and state bits of every
 # node on it, the number of applications and active windows, how long one read takes, and how long the walk took.
-# It checks: no answer and no connection before page-watch 1; host and path of the first page (without the query);
+# It checks: no answer before page-watch 1 (that the agent opens no connection to the accessibility bus before is
+# pinned by the source rule in AtspiPageTests, not looked at here); host and path of the first page (without the query);
 # the second page after a new tab, without asking again; that no page is reported after page-watch 0; that neither
 # the path of a page nor the text of an entry shows up in the agent's or the shell's log. With GESTO_HEADLESS_INPUT
 # also the switch back to the first tab (Ctrl+PageUp). It prints, without judging, how often the first page had to
@@ -1120,7 +1121,7 @@ driver_get() {
 # may be "page-none" while the browser still builds its tree, so the caller asks again.
 page_is() {
     local line
-    driver_send 'send page-watch\t1'
+    driver_send 'send page-watch\t1\t1'
     line="$(driver_get 3)"
     [[ "$line" == "got: $1" ]]
 }
@@ -1242,7 +1243,7 @@ brave_tests() {
 
     echo "== the first page"
     attempts=0
-    until page_is 'page\t127.0.0.1\t/one.html'; do
+    until page_is 'page\t1\t127.0.0.1\t/one.html'; do
         attempts=$((attempts + 1))
         [[ "$attempts" -lt 10 ]] || die "the first page was not reported after $attempts requests"
     done
@@ -1267,7 +1268,7 @@ brave_tests() {
     local opener=$!
     wait_until "the browser asked for the second page" grep -q "GET /login.html" "$web_log"
     attempts=0
-    until [[ "$(driver_get 3)" == 'got: page\t127.0.0.1\t/login.html' ]]; do
+    until [[ "$(driver_get 3)" == 'got: page\t1\t127.0.0.1\t/login.html' ]]; do
         attempts=$((attempts + 1))
         [[ "$attempts" -lt 5 ]] || die "the second page was not reported"
     done
@@ -1280,14 +1281,14 @@ brave_tests() {
         tap 104
         release 29
         attempts=0
-        until [[ "$(driver_get 3)" == 'got: page\t127.0.0.1\t/one.html' ]]; do
+        until [[ "$(driver_get 3)" == 'got: page\t1\t127.0.0.1\t/one.html' ]]; do
             attempts=$((attempts + 1))
             [[ "$attempts" -lt 5 ]] || die "the switch back was not reported"
         done
     fi
 
     echo "== no page after page-watch 0"
-    driver_send 'send page-watch\t0'
+    driver_send 'send page-watch\t0\t2'
     sleep 1
     "$GESTO_HEADLESS_BRAVE" "${brave_flags[@]}" "http://127.0.0.1:$port/one.html?again=1" >/dev/null 2>&1 &
     opener=$!

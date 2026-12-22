@@ -182,7 +182,7 @@ final class SitesPane {
         onSwitchChanged(toggle) { [unowned self] isOn in
             guard !isApplying else { return }
             show(nil)
-            controller.change { SitesPaneModel.setBlocked(&$0, site: row.site, isOn) }
+            if !controller.change({ SitesPaneModel.setBlocked(&$0, site: row.site, isOn) }) { saveFailed() }
         }
         switches[row.site] = toggle
         gesto_box_append(box, toggle)
@@ -198,10 +198,17 @@ final class SitesPane {
         let remove = gesto_button_new(Localization.text(de: "Entfernen", en: "Remove"))!
         onClicked(remove) { [unowned self] in
             show(nil)
-            controller.change { SitesPaneModel.remove(&$0, site: row.site) }
+            if !controller.change({ SitesPaneModel.remove(&$0, site: row.site) }) { saveFailed() }
         }
         gesto_box_append(box, remove)
         return box
+    }
+
+    /// A change of a row could not be saved: the message says so, and the list is drawn again from the settings,
+    /// which did not change, so no switch shows a value that is not stored. Never inside the signal of a row.
+    private func saveFailed() {
+        show(SitesPaneModel.saveFailedMessage)
+        afterCurrentEvent { [unowned self] in self.rebuild() }
     }
 
     /// Shows what the last change did, or nothing.

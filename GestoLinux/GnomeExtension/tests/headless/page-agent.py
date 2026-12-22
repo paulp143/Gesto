@@ -66,8 +66,18 @@ def main():
         elif command.startswith("ask "):
             # page-watch 1 and the time until the next line: how long one read of the page takes, as the daemon
             # would see it.
+            # Lines that came earlier (an answer to an older question) are thrown away, so that the line printed
+            # is the answer to this question.
+            buffer = b""
+            ours.setblocking(False)
+            try:
+                while ours.recv(4096):
+                    pass
+            except BlockingIOError:
+                pass
+            ours.setblocking(True)
             started = time.monotonic()
-            ours.sendall(b"page-watch\t1\n")
+            ours.sendall(b"page-watch\t1\t1\n")
             line = next_line(float(command[4:]))
             milliseconds = int((time.monotonic() - started) * 1000)
             print("answer after %d ms: %s" % (milliseconds, "none" if line is None else line.replace("\t", "\\t")),
