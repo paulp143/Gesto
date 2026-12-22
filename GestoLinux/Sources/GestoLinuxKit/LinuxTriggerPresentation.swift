@@ -44,8 +44,8 @@ public enum LinuxTriggerPresentation {
             // The extension holds the keyboard while it waits for the release of the modifiers.
             guard !trigger.modifiers.isEmpty else { return nil }
             return Localization.text(
-                de: "Bis die Zusatztaste losgelassen ist, erreichen andere Tasten und Klicks die App nicht.",
-                en: "Until the modifier key is released, other keys and clicks do not reach the app."
+                de: "Nach der Geste erreichen andere Tasten und Klicks die App erst, wenn die Zusatztaste losgelassen ist.",
+                en: "After the gesture, other keys and clicks only reach the app once the modifier key is released."
             )
         case .modifiers:
             return drawing

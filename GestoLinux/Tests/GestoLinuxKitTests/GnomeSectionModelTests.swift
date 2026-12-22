@@ -258,10 +258,10 @@ struct GnomeSectionModelTests {
         }
         #expect(note(.gnomeWayland, .active, .secondaryButtonDrag) == nil)
         #expect(note(.gnomeWayland, .active, .optionPrimaryButtonDrag)
-            == "Bis die Zusatztaste losgelassen ist, erreichen andere Tasten und Klicks die App nicht.")
+            == "Nach der Geste erreichen andere Tasten und Klicks die App erst, wenn die Zusatztaste losgelassen ist.")
         Localization.$override.withValue(.english) {
             #expect(note(.gnomeWayland, .active, .optionPrimaryButtonDrag)
-                == "Until the modifier key is released, other keys and clicks do not reach the app.")
+                == "After the gesture, other keys and clicks only reach the app once the modifier key is released.")
         }
         #expect(note(.gnomeWayland, .active, modifiers)
             == "Während die Geste gezeichnet wird und bis die Taste losgelassen wird, erreichen andere Tasten und Klicks die App nicht.")
