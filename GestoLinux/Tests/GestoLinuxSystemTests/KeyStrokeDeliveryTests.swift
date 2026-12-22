@@ -55,6 +55,39 @@ struct KeyStrokeDeliveryTests {
         await Self.expect([.withoutGesture], in: ends)
     }
 
+    /// The reader is held at its first log line, so the control pipe can fill up.
+    @Test func aCancelThatDidNotFitIntoThePipeIsSentAgain() async throws {
+        let ends = Ends()
+        let gate = DispatchSemaphore(value: 0)
+        let key = try #require(TriggerKey(code: 67, label: "F9"))
+        let source = LinuxGestureInputSource(
+            configuration: RecognizerConfiguration(),
+            grabsDevices: false,
+            reportsProgress: false,
+            log: { _ in
+                gate.wait()
+                gate.signal()
+            },
+            onStrokeProgress: { _ in },
+            onStrokeEnd: { ends.all.append($0) }
+        )
+        source.setTrigger(GestureTrigger(key: key))
+        try source.start()
+        defer { source.stop() }
+        source.sendKeyInput(.keyDown(code: 67, modifiers: [], isRepeat: false))
+        for _ in 0..<100_000 where source.droppedKeyInputs == 0 {
+            source.sendKeyInput(.keyDown(code: 67, modifiers: [], isRepeat: true))
+        }
+        #expect(source.droppedKeyInputs > 0)
+        source.cancelKeyStroke()
+        gate.signal()
+        #expect(await eventually {
+            source.setTrigger(GestureTrigger(key: key))
+            return !ends.all.isEmpty
+        })
+        await Self.expect([.withoutGesture], in: ends)
+    }
+
     @Test func aNewTriggerEndsAHeldStrokeAtOnce() async throws {
         let ends = Ends()
         let key = try #require(TriggerKey(code: 67, label: "F9"))

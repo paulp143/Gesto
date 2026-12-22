@@ -30,6 +30,8 @@ public final class LinuxGestureInputSource: GestureInputSource {
     private var shellProbe: Int32?
     /// `true` while the reader has not heard of the last probe connection.
     private var probeWriteIsPending = false
+    /// `true` while a cancelled key stroke did not fit into the control pipe.
+    private var cancelWriteIsPending = false
     private let log: @Sendable (String) -> Void
     private let reportsProgress: Bool
     private let reportsPresses: Bool
@@ -103,7 +105,8 @@ public final class LinuxGestureInputSource: GestureInputSource {
 
     /// Never blocks: a write that does not go through closes its duplicate, and the next call sends again.
     private func sendShellProbe() {
-        guard let control = controlPipe else {
+        // A reader that ended on its own never takes the descriptor out of the pipe again.
+        guard let control = controlPipe, isRunning else {
             probeWriteIsPending = false
             return
         }
@@ -114,11 +117,13 @@ public final class LinuxGestureInputSource: GestureInputSource {
         if probeWriteIsPending, let duplicate { _ = Glibc.close(duplicate) }
     }
 
-    /// Ends the stroke of a key or modifier trigger without a gesture.
+    /// Ends the stroke of a key or modifier trigger without a gesture. Never blocks: a write that does not go
+    /// through is sent again by the next call.
     public func cancelKeyStroke() {
         guard let control = controlPipe else { return }
         let bytes = ReaderControlDecoder.encode(.cancelKeyStroke)
-        _ = bytes.withUnsafeBytes { Glibc.write(control.write, $0.baseAddress, $0.count) }
+        let written = bytes.withUnsafeBytes { Glibc.write(control.write, $0.baseAddress, $0.count) }
+        cancelWriteIsPending = written != bytes.count
     }
 
     /// Hands a new tolerance to the reader thread (issue #177). Nothing happens if it did not change.
@@ -138,6 +143,7 @@ public final class LinuxGestureInputSource: GestureInputSource {
     /// write that does not go through is sent again by the next call. Before the start the value is only stored.
     public func setTrigger(_ trigger: GestureTrigger) {
         if probeWriteIsPending { sendShellProbe() }
+        if cancelWriteIsPending { cancelKeyStroke() }
         guard trigger != self.trigger || triggerWriteIsPending else { return }
         self.trigger = trigger
         guard let control = controlPipe else { return }
@@ -150,6 +156,8 @@ public final class LinuxGestureInputSource: GestureInputSource {
     /// Sends one key event of the trigger to the reader thread (issue #282). Never blocks: a full pipe drops the
     /// event and counts it.
     public func sendKeyInput(_ input: TriggerKeyInput) {
+        // Before the input: sent after it, the cancel would end the stroke this input starts.
+        if cancelWriteIsPending { cancelKeyStroke() }
         guard let control = controlPipe else { return }
         let bytes = ReaderControlDecoder.encode(.keyInput(input))
         let written = bytes.withUnsafeBytes { Glibc.write(control.write, $0.baseAddress, $0.count) }
@@ -224,6 +232,7 @@ public final class LinuxGestureInputSource: GestureInputSource {
         controlPipe = controlEnds
         controlWriteIsPending = false
         probeWriteIsPending = false
+        cancelWriteIsPending = false
         finished = done
         readerEnded = false
     }
