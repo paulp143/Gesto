@@ -305,8 +305,8 @@ public enum AgentWireFormat {
     }
 
     /// Works on Unicode scalars: Swift treats "\r\n" as one Character, so a comparison with "\n" would let
-    /// that newline through and break the framing.
-    private static func escaped(_ text: String) -> String {
+    /// that newline through and break the framing. Internal: `ShellWireFormat` shares it.
+    static func escaped(_ text: String) -> String {
         var result = String.UnicodeScalarView()
         for scalar in text.unicodeScalars {
             switch scalar {
@@ -319,8 +319,8 @@ public enum AgentWireFormat {
         return String(result)
     }
 
-    /// `nil` for an escape other than `\\`, `\t`, `\n` or a trailing backslash.
-    private static func unescaped(_ field: Substring) -> String? {
+    /// `nil` for an escape other than `\\`, `\t`, `\n` or a trailing backslash. Internal: `ShellWireFormat` shares it.
+    static func unescaped(_ field: Substring) -> String? {
         var result = String.UnicodeScalarView()
         var iterator = field.unicodeScalars.makeIterator()
         while let scalar = iterator.next() {
