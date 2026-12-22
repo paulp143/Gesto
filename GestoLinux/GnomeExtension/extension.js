@@ -9,6 +9,7 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Config from 'resource:///org/gnome/shell/misc/config.js';
 
 import {DaemonLink} from './lib/connection.js';
+import {Overlay} from './lib/overlay.js';
 import {Reporter} from './lib/reporter.js';
 import {TriggerControl} from './lib/trigger.js';
 
@@ -27,10 +28,17 @@ export default class GestoExtension extends Extension {
                 extensionVersion: String(this.metadata['version-name'] ?? 'dev'),
                 shellVersion: Config.PACKAGE_VERSION,
                 onConnected: () => this._reporter?.reconnected(),
-                onMessage: (message, reply) => this._trigger?.handle(message, reply),
-                onDisconnected: () => this._trigger?.disconnected(),
+                onMessage: (message, reply) => {
+                    this._trigger?.handle(message, reply);
+                    this._overlay?.handle(message);
+                },
+                onDisconnected: () => {
+                    this._trigger?.disconnected();
+                    this._overlay?.clear();
+                },
                 onError: report,
             });
+            this._overlay = new Overlay({onError: report});
             this._reporter = new Reporter({send: message => this._link?.send(message), onError: report});
             this._reporter.enable();
             this._trigger = new TriggerControl({send: message => this._link?.send(message), onError: report});
@@ -52,6 +60,12 @@ export default class GestoExtension extends Extension {
             report(error);
         }
         this._trigger = null;
+        try {
+            this._overlay?.clear();
+        } catch (error) {
+            report(error);
+        }
+        this._overlay = null;
         try {
             this._reporter?.disable();
         } catch (error) {

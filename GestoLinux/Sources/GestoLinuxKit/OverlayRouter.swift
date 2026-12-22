@@ -8,14 +8,17 @@ public struct OverlayRouter: Sendable {
     }
 
     public struct Readiness: Sendable, Equatable {
-        /// The HUD, the help bar and the menus.
+        /// The HUD.
         public var hud = false
         /// The trail line.
         public var trail = false
+        /// The help bar and the menus; the same as the HUD unless said otherwise.
+        public var menus = false
 
-        public init(hud: Bool = false, trail: Bool = false) {
+        public init(hud: Bool = false, trail: Bool = false, menus: Bool? = nil) {
             self.hud = hud
             self.trail = trail
+            self.menus = menus ?? hud
         }
     }
 

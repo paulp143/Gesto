@@ -276,8 +276,9 @@ final class GnomeDesktop: DesktopBackend {
             events?.appChanged(nil)
             events?.layoutChanged()
         }
-        // The extension has nothing to draw with yet, so the shell is never ready.
-        events?.overlayReadinessChanged(OverlayRouter.Readiness())
+        // The extension draws the HUD and the line; it has no help bar and no menus yet.
+        events?.overlayReadinessChanged(connected
+            ? OverlayRouter.Readiness(hud: true, trail: true, menus: false) : OverlayRouter.Readiness())
         events?.capabilitiesChanged()
     }
 

@@ -222,7 +222,7 @@ struct GnomeDesktopTests {
     }
 
     /// Nothing draws in the shell before the drawing of Phase 20 is in the extension.
-    @Test func theShellIsNeverReadyToDrawYet() async throws {
+    @Test func theShellDrawsHudAndLineWhileItIsConnected() async throws {
         let setup = try Setup()
         defer { setup.tearDown() }
         let client = try await setup.connect()
@@ -230,7 +230,8 @@ struct GnomeDesktopTests {
         #expect(await eventually { setup.desktop.triggerAvailability == .pending })
         // Once for the connection and once for its loss.
         #expect(setup.events.readiness.count == 2)
-        #expect(setup.events.readiness.allSatisfy { $0 == OverlayRouter.Readiness() })
+        // No help bar and no menus yet.
+        #expect(setup.events.readiness == [OverlayRouter.Readiness(hud: true, trail: true, menus: false), OverlayRouter.Readiness()])
     }
 
     @Test func aCompositorThatWasNotThereAtTheStartIsTriedAgainWithTheExtension() async throws {

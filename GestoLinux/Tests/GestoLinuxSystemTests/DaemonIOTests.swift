@@ -191,7 +191,7 @@ struct DaemonIOTests {
         let cases: [(LinuxSession, Bool, progress: Bool, presses: Bool)] = [
             (.x11, true, true, true), (.x11, false, false, false),
             (.unknown, true, false, false), (.wayland, true, false, false),
-            (.gnomeWayland, true, false, true), (.gnomeWayland, false, false, true),
+            (.gnomeWayland, true, true, true), (.gnomeWayland, false, true, true),
         ]
         for (session, startsAgent, progress, presses) in cases {
             #expect(DaemonApp.reportsProgress(for: session, startsAgent: startsAgent) == progress)
@@ -199,12 +199,24 @@ struct DaemonIOTests {
         }
     }
 
-    @Test func underGnomeTheSourceReportsThePressButNoProgress() throws {
+    @Test func underGnomeTheSourceReportsPressAndProgressForTheShell() throws {
         let daemon = try Daemon()
         defer { daemon.tearDown() }
         let arguments = try #require(daemon.source.arguments)
         #expect(arguments.reportsPresses)
-        #expect(!arguments.reportsProgress)
+        #expect(arguments.reportsProgress)
+    }
+
+    /// The extension draws the HUD and the line, but shows no help bar and no menu yet.
+    @Test func aShellWithoutMenusGetsTheStrokeAndNoHelpBar() throws {
+        let daemon = try Daemon()
+        defer { daemon.tearDown() }
+        daemon.desktop.events?.overlayReadinessChanged(OverlayRouter.Readiness(hud: true, trail: true, menus: false))
+        daemon.desktop.events?.appChanged("org.gnome.Nautilus")
+        #expect(daemon.desktop.styles == 1)
+        #expect(daemon.desktop.helpBarLabels.isEmpty)
+        daemon.source.press()
+        #expect(daemon.desktop.sent.contains(.strokeBegin))
     }
 
     @Test func theSystemUsesEvdevAndTheRealAccessChecks() {

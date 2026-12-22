@@ -163,7 +163,7 @@ public final class DaemonApp {
         let source = io.makeSource(DaemonIO.SourceArguments(
             configuration: LinuxRecognizerSettings.configuration(for: .default, overrideCounts: options.segmentLength),
             grabsDevices: options.grabsDevices,
-            // Progress costs one hop to the main actor per new direction; only worth it if an agent draws it.
+            // Progress costs one hop to the main actor per new direction; only worth it if something draws it.
             reportsProgress: Self.reportsProgress(for: session, startsAgent: options.startsAgent),
             reportsPresses: Self.reportsPresses(for: session, startsAgent: options.startsAgent),
             modifierProbeKind: Self.modifierProbeKind(for: session),
@@ -335,9 +335,9 @@ public final class DaemonApp {
         }
     }
 
-    /// Whether an agent draws the HUD and the trail of a stroke.
+    /// Whether something draws the HUD and the trail of a stroke: the agent, or the Shell extension.
     static func reportsProgress(for session: LinuxSession, startsAgent: Bool) -> Bool {
-        session.supportsOverlay && startsAgent
+        session == .gnomeWayland || session.supportsOverlay && startsAgent
     }
 
     /// The press also runs a waiting action, which GNOME Wayland needs with nothing to draw with.
@@ -369,9 +369,9 @@ public final class DaemonApp {
         let drawing = router.drawing
         hud?.isEnabled = drawing.hud
         hud?.isTrailEnabled = drawing.hud && drawing.trail
-        helpBar?.isEnabled = drawing.hud
-        searchMenu?.isEnabled = drawing.hud
-        functionMenu?.isEnabled = drawing.hud
+        helpBar?.isEnabled = drawing.menus
+        searchMenu?.isEnabled = drawing.menus
+        functionMenu?.isEnabled = drawing.menus
         overlayStyle?.isEnabled = drawing.hud
         if needsStyle { overlayStyle?.agentReady() }
     }
