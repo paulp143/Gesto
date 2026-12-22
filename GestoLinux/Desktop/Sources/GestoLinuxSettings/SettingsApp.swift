@@ -54,6 +54,7 @@ final class SettingsApp {
     private var gesturesPane: GesturesPane?
     private var appsPane: AppsPane?
     private var searchMenuPane: SearchMenuPane?
+    private var sitesPane: SitesPane?
     private var appearancePane: AppearancePane?
     private var aboutPane: AboutPane?
 
@@ -113,6 +114,9 @@ final class SettingsApp {
             dataDirectory: LinuxPaths.dataDirectory(environment: environment, executablePath: SettingsMain.executablePath())
         )
         appsPane = apps
+        // `SitesPaneModel.isTabVisible` alone decides whether the tab is built and shown (issue #336).
+        let sites = SitesPaneModel.isTabVisible ? SitesPane(controller: controller) : nil
+        sitesPane = sites
         let searchMenu = SearchMenuPane(controller: controller)
         searchMenuPane = searchMenu
         let about = AboutPane(executablePath: SettingsMain.executablePath(), showReleaseNotes: { [weak self] in
@@ -124,16 +128,18 @@ final class SettingsApp {
         let notebook = gesto_notebook_new()!
         gesto_notebook_insert(notebook, gestures.root, Localization.text(de: "Gesten", en: "Gestures"), -1)
         gesto_notebook_insert(notebook, apps.root, "Apps", -1)
+        if let sites { gesto_notebook_insert(notebook, sites.root, SitesPaneModel.tabTitle, -1) }
         gesto_notebook_insert(notebook, searchMenu.root, SearchMenuPaneModel.tabTitle, -1)
         gesto_notebook_insert(notebook, appearance.root, Localization.text(de: "Darstellung", en: "Appearance"), -1)
-        let generalIndex: Int32 = 4
+        let generalIndex: Int32 = sites == nil ? 4 : 5
         gesto_notebook_insert(notebook, general.root, Localization.text(de: "Allgemein", en: "General"), -1)
-        // Last, so generalIndex stays 4.
+        // Last, so generalIndex stays the position of "Allgemein".
         gesto_notebook_insert(notebook, about.root, AboutPaneModel.tabTitle, -1)
         let window = gesto_window_new(application, Localization.text(de: "Gesto Einstellungen", en: "Gesto Settings"), 600, 680)!
         gesto_window_set_child(window, notebook)
         gestures.parentWindow = window
         searchMenu.parentWindow = window
+        sites?.parentWindow = window
         self.window = window
         // The daemon status row (issue #252) is refreshed whenever the settings window gains focus.
         onWindowActiveChanged(window) { [unowned general] isActive in

@@ -129,6 +129,7 @@ Eine Aktion, die Gesto nicht kennt, ist ein Fehler dieses Eintrags. Systemfunkti
 | `gestureTrigger` | 0.5.0: Vorgabename als Text (z. B. `"middleButtonDrag"`); ab 0.6.0: Objekt, für eine Taste `{"key", "label", "modifiers"}` (Beispiel in `settings-v0.6.0.json`) | Rechtsklick ziehen | 0.5.0 |
 | `searchMenuEntries` | Liste `{"id", "kind": "web"/"spotlight"/"finder", "name", "url"?, "enabled"}`, nur geschrieben, wenn abweichend | Standardliste | 0.0.9 |
 | `language` | `"system"`, `"de"` oder `"en"`, nur geschrieben, wenn nicht `system` | `system` | 0.7.0 |
+| `linuxSiteBlockingEnabled` | Wahrheitswert, nur geschrieben, wenn `true`; nur Linux nutzt ihn | `false` | 1.4.0 |
 
 Beispiele der verschachtelten Formen stehen in den Fixtures `settings-v1.1.0.json`, `settings-v0.7.0.json` und `settings-v0.0.4.json` (Ordner `CompatibilityFixtures/settings`).
 

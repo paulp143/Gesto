@@ -151,6 +151,12 @@ public struct GestoSettings: Codable, Sendable, Equatable {
     /// were; a missing, `null` or unknown value takes the default. Read at process start only.
     public var languagePreference: LanguagePreference
 
+    /// `true`: gestures are off on the websites of `blockedSites` under Linux (issue #336). Default: `false`.
+    /// Stored under "linuxSiteBlockingEnabled" only when `true`; a missing, `null` or non-boolean value takes
+    /// the default. Only Linux uses it. Whether Gesto switched the accessibility services on for it is not
+    /// stored here, because that describes the machine and not a preference.
+    public var linuxSiteBlockingEnabled: Bool
+
     public init(
         gesturesEnabled: Bool = true,
         disabledActions: Set<GestureAction> = [],
@@ -175,7 +181,8 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         directionTolerance: Int = DirectionTolerance.defaultPoints,
         gestureTrigger: GestureTrigger = .secondaryButtonDrag,
         searchMenuEntries: [SearchMenuEntry] = SearchMenuEntry.defaults,
-        languagePreference: LanguagePreference = .system
+        languagePreference: LanguagePreference = .system,
+        linuxSiteBlockingEnabled: Bool = false
     ) {
         self.gesturesEnabled = gesturesEnabled
         self.disabledActions = disabledActions
@@ -202,6 +209,7 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         self.gestureTrigger = gestureTrigger
         self.searchMenuEntries = SearchMenuEntry.normalized(searchMenuEntries)
         self.languagePreference = languagePreference
+        self.linuxSiteBlockingEnabled = linuxSiteBlockingEnabled
     }
 
     /// Most website entries a settings file can hold. Further entries are dropped on load and refused
@@ -360,6 +368,7 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         case gestureTrigger
         case searchMenuEntries
         case languagePreference = "language"
+        case linuxSiteBlockingEnabled
     }
 
     public init(from decoder: any Decoder) throws {
@@ -466,6 +475,9 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         languagePreference = ((try? container.decodeIfPresent(String.self, forKey: .languagePreference)) ?? nil)
             .flatMap(LanguagePreference.init(rawValue:))
             ?? defaults.languagePreference
+        // Issue #336. Lossy: a missing, `null` or non-boolean value takes the default.
+        linuxSiteBlockingEnabled = ((try? container.decodeIfPresent(Bool.self, forKey: .linuxSiteBlockingEnabled)) ?? nil)
+            ?? defaults.linuxSiteBlockingEnabled
         directionTolerance = ((try? container.decodeIfPresent(Int.self, forKey: .directionTolerance)) ?? nil)
             .map(DirectionTolerance.clamped)
             ?? defaults.directionTolerance
@@ -534,6 +546,10 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         // Written only when changed (issue #262), like the trigger.
         if languagePreference != .system {
             try container.encode(languagePreference.rawValue, forKey: .languagePreference)
+        }
+        // Written only when on (issue #336), so settings without it stay as they were.
+        if linuxSiteBlockingEnabled {
+            try container.encode(true, forKey: .linuxSiteBlockingEnabled)
         }
         // Always true: whatever is saved has passed the one-time close tab carry-over (see `init(from:)`).
         try container.encode(true, forKey: .closeTabSwitchMigrated)
