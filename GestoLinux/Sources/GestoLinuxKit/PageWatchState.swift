@@ -108,22 +108,25 @@ public struct PageWatchState: Sendable {
         guard isWatching, phase == .querying else { return [] }
         phase = .ready
         if askedDuringQuery {
+            // The question came after this read began: its answer may belong to an older window, so it is not told.
             askedDuringQuery = false
             changedDuringQuery = false
             phase = .querying
             return [.query]
         }
-        if changedDuringQuery {
-            // What was read may be old; the read after the pause says what is true.
-            changedDuringQuery = false
-            return schedule()
-        }
+        var actions: [Action] = []
         if mustReport || lastSent != .some(page) {
             mustReport = false
             lastSent = .some(page)
-            return [.send(page)]
+            actions.append(.send(page))
         }
-        return []
+        if changedDuringQuery {
+            // What was read may be old already; the read after the pause says what is true. The result above is told
+            // all the same: if events never stop, an old block would otherwise stay for good.
+            changedDuringQuery = false
+            actions.append(contentsOf: schedule())
+        }
+        return actions
     }
 
     private mutating func schedule() -> [Action] {

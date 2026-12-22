@@ -67,15 +67,63 @@ struct PageWatchStateTests {
         #expect(state.finished(second) == [.send(second)])
     }
 
-    @Test func anEventDuringAReadMeansTheResultIsReadAgainAfterAPause() {
+    /// A result that is new is told even if more events came while it was read, and then it is read again after the
+    /// pause: an old block must not stay because something keeps changing (Chromium reports a changed name for every
+    /// node, and the subscription has no filter on the sender).
+    @Test func anEventDuringAReadStillReportsWhatIsNewAndReadsAgainAfterAPause() {
         var state = watching()
         _ = state.event()
         _ = state.timerFired()
         #expect(state.event().isEmpty)
         #expect(state.event().isEmpty)
-        #expect(state.finished(second) == [.schedule])
+        #expect(state.finished(second) == [.send(second), .schedule])
         #expect(state.timerFired() == [.query])
-        #expect(state.finished(second) == [.send(second)])
+        // Nothing new the second time: nothing is told again.
+        #expect(state.finished(second).isEmpty)
+    }
+
+    @Test func aContinuousStreamOfEventsStillGetsEveryNewResultThrough() {
+        var state = watching()
+        var told: [PageAddress?] = []
+        let pages: [PageAddress?] = [second, nil, first, second]
+        _ = state.event()
+        for page in pages {
+            // Every read is hit by an event, again and again.
+            _ = state.timerFired()
+            _ = state.event()
+            for case .send(let sent) in state.finished(page) { told.append(sent) }
+        }
+        #expect(told == pages)
+    }
+
+    @Test func anOwedReportIsSentEvenIfAnEventCameDuringTheRead() {
+        var state = PageWatchState()
+        _ = state.watch(true)
+        _ = state.connected(true)
+        _ = state.event()
+        #expect(state.finished(first) == [.send(first), .schedule])
+    }
+
+    @Test func aRequestWhileThePauseTimerRunsReadsAtOnce() {
+        var state = watching()
+        #expect(state.event() == [.schedule])
+        #expect(state.watch(true) == [.query])
+        // The old timer runs out during the read: it asks for another read after this one.
+        #expect(state.timerFired().isEmpty)
+        #expect(state.finished(first) == [.send(first), .schedule])
+        #expect(state.timerFired() == [.query])
+    }
+
+    @Test func switchingOffAndAtOnceOnAgainIgnoresTheLateAnswerOfTheOldRead() {
+        var state = watching()
+        _ = state.event()
+        _ = state.timerFired()
+        #expect(state.watch(false) == [.disconnect])
+        #expect(state.watch(true) == [.connect])
+        // The old read answers late, while the new connection is still being made.
+        #expect(state.finished(second).isEmpty)
+        #expect(state.connected(true) == [.query])
+        #expect(state.finished(first) == [.send(first)])
     }
 
     @Test func aPageThatDidNotChangeIsNotReportedAgain() {
