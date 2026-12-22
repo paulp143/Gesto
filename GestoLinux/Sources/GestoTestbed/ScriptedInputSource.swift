@@ -49,9 +49,44 @@ final class ScriptedInputSource: DaemonInputSource {
         isRunning = false
     }
 
-    func setTrigger(_ trigger: GestureTrigger) {}
-    func sendKeyInput(_ input: TriggerKeyInput) {}
+    private var trigger = GestureTrigger.secondaryButtonDrag
+    /// The extension's probe connection; this source owns it, like the real one.
+    private var shellProbe: Int32?
+
+    deinit {
+        if let shellProbe { _ = close(shellProbe) }
+    }
+
+    func setTrigger(_ trigger: GestureTrigger) {
+        self.trigger = trigger
+    }
+
+    /// What the extension reports for a key or modifier trigger, without the key code.
+    func sendKeyInput(_ input: TriggerKeyInput) {
+        switch input {
+        case .keyDown: arguments.log("testbed: trigger down")
+        case .keyUp: arguments.log("testbed: trigger up")
+        case .modifiersChanged(let held): arguments.log("testbed: trigger \(held.isEmpty ? "up" : "down")")
+        }
+    }
+
     func setRecognizerConfiguration(_ configuration: RecognizerConfiguration) {}
+
+    func setShellProbe(_ descriptor: Int32?) {
+        if let shellProbe { _ = close(shellProbe) }
+        shellProbe = descriptor
+        arguments.log("testbed: probe \(descriptor == nil ? "gone" : "ready")")
+    }
+
+    func cancelKeyStroke() {
+        arguments.log("testbed: trigger cancelled")
+    }
+
+    /// Asks the extension at a scripted press, as the reader does, if the trigger needs modifiers.
+    private func pressPasses() -> Bool {
+        guard trigger.button != nil, let wanted = trigger.requiredModifiers else { return false }
+        return shellProbe.map { ShellModifierProbe(descriptor: $0).matches(wanted) } != true
+    }
 
     private func readStrokes(_ descriptor: Int32) {
         var buffer = [UInt8](repeating: 0, count: 256)
@@ -75,6 +110,10 @@ final class ScriptedInputSource: DaemonInputSource {
             return
         }
         let gesture = Gesture(directions)
+        if pressPasses() {
+            arguments.log("testbed: press passed through")
+            return
+        }
         arguments.onStrokeProgress(.pressed)
         arguments.onStrokeProgress(.directions(gesture))
         arguments.onStrokeEnd(.gesture(gesture))

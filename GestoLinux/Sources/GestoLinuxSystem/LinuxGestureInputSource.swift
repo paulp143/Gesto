@@ -24,6 +24,12 @@ public final class LinuxGestureInputSource: GestureInputSource {
     /// `true` while the last trigger write did not go through; the next call sends it again.
     private var triggerWriteIsPending = false
     private let grabsDevices: Bool
+    private let modifierProbeKind: ModifierProbeKind
+    /// The extension's probe connection (the original). It outlives the readers, each of which gets a duplicate; it
+    /// is closed only when replaced and when the source goes away.
+    private var shellProbe: Int32?
+    /// `true` while the reader has not heard of the last probe connection.
+    private var probeWriteIsPending = false
     private let log: @Sendable (String) -> Void
     private let reportsProgress: Bool
     private let onStrokeProgress: @MainActor @Sendable (StrokeProgress) -> Void
@@ -57,6 +63,7 @@ public final class LinuxGestureInputSource: GestureInputSource {
         configuration: RecognizerConfiguration,
         grabsDevices: Bool,
         reportsProgress: Bool,
+        modifierProbeKind: ModifierProbeKind = .x11,
         log: @escaping @Sendable (String) -> Void,
         onStrokeProgress: @escaping @MainActor @Sendable (StrokeProgress) -> Void,
         onStrokeEnd: @escaping @MainActor @Sendable (StrokeEnd) -> Void,
@@ -64,11 +71,51 @@ public final class LinuxGestureInputSource: GestureInputSource {
     ) {
         self.recognizerConfiguration = configuration
         self.grabsDevices = grabsDevices
+        self.modifierProbeKind = modifierProbeKind
         self.reportsProgress = reportsProgress
         self.log = log
         self.onStrokeProgress = onStrokeProgress
         self.onStrokeEnd = onStrokeEnd
         self.onTrailTick = onTrailTick
+    }
+
+    deinit {
+        if let shellProbe { _ = Glibc.close(shellProbe) }
+    }
+
+    /// Takes ownership of the extension's probe connection; `nil` means there is none. A running reader gets a
+    /// duplicate, a stopped one at its start.
+    public func setShellProbe(_ descriptor: Int32?) {
+        if let shellProbe { _ = Glibc.close(shellProbe) }
+        shellProbe = descriptor
+        sendShellProbe()
+    }
+
+    /// A duplicate of the probe connection for a reader, `nil` without one.
+    private func duplicateOfShellProbe() -> Int32? {
+        guard let shellProbe else { return nil }
+        let duplicate = fcntl(shellProbe, F_DUPFD_CLOEXEC, 0)
+        return duplicate >= 0 ? duplicate : nil
+    }
+
+    /// Never blocks: a write that does not go through closes its duplicate, and the next call sends again.
+    private func sendShellProbe() {
+        guard let control = controlPipe else {
+            probeWriteIsPending = false
+            return
+        }
+        let duplicate = duplicateOfShellProbe()
+        let bytes = ReaderControlDecoder.encode(.shellProbe(duplicate ?? -1))
+        let written = bytes.withUnsafeBytes { Glibc.write(control.write, $0.baseAddress, $0.count) }
+        probeWriteIsPending = written != bytes.count
+        if probeWriteIsPending, let duplicate { _ = Glibc.close(duplicate) }
+    }
+
+    /// Ends the stroke of a key or modifier trigger without a gesture.
+    public func cancelKeyStroke() {
+        guard let control = controlPipe else { return }
+        let bytes = ReaderControlDecoder.encode(.cancelKeyStroke)
+        _ = bytes.withUnsafeBytes { Glibc.write(control.write, $0.baseAddress, $0.count) }
     }
 
     /// Hands a new tolerance to the reader thread (issue #177). Nothing happens if it did not change.
@@ -87,6 +134,7 @@ public final class LinuxGestureInputSource: GestureInputSource {
     /// Hands the trigger to the reader thread (issue #282). Nothing happens if it did not change. Never blocks: a
     /// write that does not go through is sent again by the next call. Before the start the value is only stored.
     public func setTrigger(_ trigger: GestureTrigger) {
+        if probeWriteIsPending { sendShellProbe() }
         guard trigger != self.trigger || triggerWriteIsPending else { return }
         self.trigger = trigger
         guard let control = controlPipe else { return }
@@ -147,6 +195,8 @@ public final class LinuxGestureInputSource: GestureInputSource {
             controlReadFD: controlEnds.read,
             recognizer: recognizerConfiguration,
             trigger: trigger,
+            modifierProbeKind: modifierProbeKind,
+            shellProbe: modifierProbeKind == .shell ? duplicateOfShellProbe() : nil,
             grabsDevices: grabsDevices,
             log: log,
             onStrokeEnd: { end in Task { @MainActor in handler(end) } },
@@ -169,6 +219,7 @@ public final class LinuxGestureInputSource: GestureInputSource {
         stopPipe = pipeEnds
         controlPipe = controlEnds
         controlWriteIsPending = false
+        probeWriteIsPending = false
         finished = done
         readerEnded = false
     }

@@ -17,6 +17,11 @@ struct ReaderLoopConfiguration: Sendable {
     let recognizer: RecognizerConfiguration
     /// The trigger to start with; later values arrive through the control pipe (issue #282).
     let trigger: GestureTrigger
+    /// Where the modifiers of a button trigger are asked.
+    let modifierProbeKind: ModifierProbeKind
+    /// A duplicate of the extension's probe connection, owned by the reader; later ones arrive through the control
+    /// pipe. Only for `.shell`.
+    let shellProbe: Int32?
     let grabsDevices: Bool
     let log: @Sendable (String) -> Void
     /// Called on the reader thread for every finished stroke.
@@ -86,9 +91,8 @@ struct EvdevReaderLoop {
     private var trigger: GestureTrigger
     /// Strokes of a held key or modifier trigger, fed with the key events and the frames of every mouse.
     private var keyStroke: KeyStrokeEngine
-    /// Reads the modifiers at a press of a button trigger with modifiers; `nil` when none is needed or no X server
-    /// is available (issue #282).
-    private var modifierProbe: X11ModifierProbe?
+    /// Reads the modifiers at a press of a button trigger with modifiers (issue #282).
+    private var modifiers: ModifierProbeSlot
     /// `false` once the control pipe hung up; its poll entry is then ignored instead of spinning.
     private var controlIsOpen = true
     /// Turns the bytes of the control pipe into tolerances.
@@ -104,6 +108,9 @@ struct EvdevReaderLoop {
         self.configuration = configuration
         self.recognizer = configuration.recognizer
         self.trigger = configuration.trigger
+        self.modifiers = ModifierProbeSlot(
+            kind: configuration.modifierProbeKind, shellDescriptor: configuration.shellProbe
+        )
         self.keyStroke = KeyStrokeEngine(tracker: StrokeTracker(trigger: configuration.trigger, configuration: configuration.recognizer))
         output.reserveCapacity(Self.bufferCapacity)
         pendingEnds.reserveCapacity(4)
@@ -112,7 +119,7 @@ struct EvdevReaderLoop {
     /// Returns after a stop request or a fatal poll error. Ungrabs, destroys the twins and logs the
     /// latency summary on the way out.
     mutating func run() {
-        updateModifierProbe()
+        modifiers.follow(trigger)
         let buffer = UnsafeMutableBufferPointer<input_event>.allocate(capacity: Self.bufferCapacity)
         buffer.initialize(repeating: input_event())
         defer { buffer.deallocate() }
@@ -146,8 +153,7 @@ struct EvdevReaderLoop {
             if !gone.isEmpty || hotplug { rebuildPollFDs() }
         }
 
-        modifierProbe?.close()
-        modifierProbe = nil
+        closeProbeDescriptors()
         for device in devices { release(device) }
         devices.removeAll()
         watcher?.close()
@@ -270,6 +276,22 @@ struct EvdevReaderLoop {
         controlMessages.removeAll(keepingCapacity: true)
     }
 
+    /// Closes the held probe connection and every one still waiting in the control pipe, which would leak otherwise.
+    private mutating func closeProbeDescriptors() {
+        var chunk = [UInt8](repeating: 0, count: 64)
+        while controlIsOpen {
+            let count = chunk.withUnsafeMutableBytes { Glibc.read(configuration.controlReadFD, $0.baseAddress, $0.count) }
+            if count < 0, errno == EINTR { continue }
+            if count <= 0 { break }
+            controlDecoder.append(chunk[0..<count], into: &controlMessages)
+        }
+        for case .shellProbe(let descriptor) in controlMessages where descriptor >= 0 {
+            _ = Glibc.close(descriptor)
+        }
+        controlMessages.removeAll()
+        modifiers.close()
+    }
+
     private mutating func apply(_ message: ReaderControlMessage) {
         switch message {
         case .tolerance(let length):
@@ -282,6 +304,10 @@ struct EvdevReaderLoop {
             if let end = keyStroke.handle(input, timestamp: Self.now()) {
                 pendingEnds.append(end)
             }
+        case .shellProbe(let descriptor):
+            modifiers.replaceShellDescriptor(descriptor >= 0 ? descriptor : nil)
+        case .cancelKeyStroke:
+            if keyStroke.cancelStroke() { pendingEnds.append(.withoutGesture) }
         }
     }
 
@@ -295,18 +321,7 @@ struct EvdevReaderLoop {
         }
         if keyStroke.cancelStroke() { pendingEnds.append(.withoutGesture) }
         keyStroke = KeyStrokeEngine(tracker: StrokeTracker(trigger: newTrigger, configuration: recognizer))
-        updateModifierProbe()
-    }
-
-    /// Opens the probe for a button trigger with modifiers, closes it otherwise (issue #282).
-    private mutating func updateModifierProbe() {
-        let needed = trigger.button != nil && trigger.requiredModifiers != nil
-        if needed, modifierProbe == nil {
-            modifierProbe = X11ModifierProbe.connect()
-        } else if !needed {
-            modifierProbe?.close()
-            modifierProbe = nil
-        }
+        modifiers.follow(newTrigger)
     }
 
     /// Monotonic seconds for the trail throttle of key strokes; the key events carry no kernel time.
@@ -366,8 +381,13 @@ struct EvdevReaderLoop {
         case .incomplete:
             break
         case .complete:
-            let probe = modifierProbe
-            if let end = device.engine.process(device.assembler.frame, into: &output, readModifiers: { probe?.currentModifiers() }) {
+            let probe = modifiers.probe
+            let wanted = trigger.requiredModifiers
+            if let end = device.engine.process(device.assembler.frame, into: &output, readModifiers: {
+                // Yes is the wanted set, no is none, unknown lets the press pass through.
+                guard let wanted, let matches = probe?.matches(wanted) else { return nil }
+                return matches ? wanted : []
+            }) {
                 pendingEnds.append(end)
             }
             if keyStroke.isStrokeActive, let end = keyStroke.observe(device.assembler.frame) {

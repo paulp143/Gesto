@@ -8,7 +8,7 @@ import GestoLinuxKit
 /// Reads the modifier keys held at a mouse press over X11 (issue #282): one `xcb_query_pointer` on the reader
 /// thread, only for a button trigger with modifiers. It owns its own connection. Not `Sendable`: it is created
 /// and used only inside `EvdevReaderLoop`.
-final class X11ModifierProbe {
+final class X11ModifierProbe: ModifierProbe {
     /// `xcb_connection_t` is an incomplete struct, which Swift imports as `OpaquePointer`.
     private let connection: OpaquePointer
     private let root: xcb_window_t
@@ -40,8 +40,12 @@ final class X11ModifierProbe {
         return X11ModifierProbe(connection: connection, root: screen.pointee.root)
     }
 
+    func matches(_ wanted: PointerModifiers) -> Bool? {
+        currentModifiers().map { $0 == wanted }
+    }
+
     /// The modifiers held now, or `nil` if the query fails. `nil` lets the press pass through (fail open).
-    func currentModifiers() -> PointerModifiers? {
+    private func currentModifiers() -> PointerModifiers? {
         let cookie = xcb_query_pointer(connection, root)
         guard let reply = xcb_query_pointer_reply(connection, cookie, nil) else { return nil }
         defer { free(reply) }

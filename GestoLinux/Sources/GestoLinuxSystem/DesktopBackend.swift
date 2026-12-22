@@ -15,6 +15,11 @@ struct DesktopEvents {
     let capabilitiesChanged: @MainActor () -> Void
     /// The trigger in use cannot run, for example because another program holds its key.
     let triggerUnavailable: @MainActor () -> Void
+    /// The connection on which the input reader asks for the modifiers, or `nil` if it is gone. The receiver owns the
+    /// descriptor.
+    let probeChanged: @MainActor (Int32?) -> Void
+    /// The release of a key or modifier trigger will not arrive; its stroke ends without a gesture.
+    let keyStrokeCancelled: @MainActor () -> Void
     /// The graphical session is over; the daemon must end with it.
     let sessionEnded: @MainActor () -> Void
     /// An answer of the shell that draws; the same handler the agent's replies use.

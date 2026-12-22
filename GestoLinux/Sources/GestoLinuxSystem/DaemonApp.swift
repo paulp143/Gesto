@@ -162,6 +162,7 @@ public final class DaemonApp {
             grabsDevices: options.grabsDevices,
             // Progress costs one hop to the main actor per new direction; only worth it if an agent draws it.
             reportsProgress: session.supportsOverlay && options.startsAgent,
+            modifierProbeKind: Self.modifierProbeKind(for: session),
             log: log,
             onStrokeProgress: { [unowned self] progress in
                 if progress == .pressed {
@@ -330,6 +331,15 @@ public final class DaemonApp {
         }
     }
 
+    /// Where the reader asks for the modifiers of a button trigger: the X server, the Shell extension, or nowhere.
+    static func modifierProbeKind(for session: LinuxSession) -> ModifierProbeKind {
+        switch session {
+        case .x11, .unknown: .x11
+        case .gnomeWayland: .shell
+        case .wayland: .none
+        }
+    }
+
     /// Who draws: the agent under X11, the Shell extension under GNOME Wayland. Without an overlay it is the agent
     /// as well, which reports that it cannot.
     private static func drawingTarget(for session: LinuxSession) -> OverlayRouter.Target {
@@ -457,6 +467,14 @@ public final class DaemonApp {
                 self.reporter?.report(.triggerUnavailable)
                 self.useTrigger(.secondaryButtonDrag)
             },
+            probeChanged: { [unowned self] descriptor in
+                if let source = self.source {
+                    source.setShellProbe(descriptor)
+                } else if let descriptor {
+                    _ = Glibc.close(descriptor)
+                }
+            },
+            keyStrokeCancelled: { [unowned self] in self.source?.cancelKeyStroke() },
             sessionEnded: { [unowned self] in self.shutdown() },
             overlayReply: { [unowned self] in self.handleReply($0) },
             overlayReadinessChanged: { [unowned self] in self.overlayReady($0, from: .shell) }

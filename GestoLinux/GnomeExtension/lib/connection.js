@@ -133,13 +133,15 @@ const MINIMUM_AGE_FOR_RECONNECT = 5 * 1000000;
 
 export class DaemonLink {
     /**
-     * `onMessage(message)` gets every message of the daemon except the handshake; `onConnected()` runs after every
-     * welcome of the main connection; `onError(error)` gets every error inside a callback. `now` gives monotonic
+     * `onMessage(message, reply)` gets every message of the daemon except the handshake, and `reply` answers on the
+     * connection it came from; `onConnected()` runs after every welcome of the main connection, `onDisconnected()`
+     * when a welcomed one ends; `onError(error)` gets every error inside a callback. `now` gives monotonic
      * microseconds; tests replace it.
      */
-    constructor({socketPath, extensionVersion, shellVersion, onMessage = () => {}, onConnected = () => {}, onError,
-        now = () => GLib.get_monotonic_time()}) {
+    constructor({socketPath, extensionVersion, shellVersion, onMessage = () => {}, onConnected = () => {},
+        onDisconnected = () => {}, onError, now = () => GLib.get_monotonic_time()}) {
         this._onConnected = onConnected;
+        this._onDisconnected = onDisconnected;
         this._now = now;
         this._welcomedAt = 0;
         this._socketPath = socketPath;
@@ -187,11 +189,22 @@ export class DaemonLink {
     }
 
     _drop() {
+        const wasWelcomed = this._isWelcomed;
         this._isWelcomed = false;
         this._main?.close();
         this._main = null;
         this._probe?.close();
         this._probe = null;
+        if (wasWelcomed)
+            this._onDisconnected();
+    }
+
+    /** Passes a message on with the way to answer it on `channel`. */
+    _deliver(message, channel) {
+        this._onMessage(message, answer => {
+            const line = encodeShellMessage(answer);
+            return line !== null && channel.send(line);
+        });
     }
 
     _connect() {
@@ -213,7 +226,7 @@ export class DaemonLink {
             line: line => {
                 const message = decodeDaemonMessage(line);
                 if (message !== null && message.type !== 'shell-welcome' && message.type !== 'shell-reject')
-                    this._onMessage(message);
+                    this._deliver(message, channel);
             },
             closed: () => {
                 this._probe = null;
@@ -242,7 +255,7 @@ export class DaemonLink {
         const message = decodeDaemonMessage(line);
         if (this._isWelcomed) {
             if (message !== null)
-                this._onMessage(message);
+                this._deliver(message, this._main);
         } else if (message?.type === 'shell-welcome' && message.protocol === PROTOCOL_VERSION) {
             this._isWelcomed = true;
             this._welcomedAt = this._now();

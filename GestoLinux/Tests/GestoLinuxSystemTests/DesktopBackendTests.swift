@@ -21,6 +21,8 @@ struct DesktopBackendTests {
                 keyInput: { _ in self.events.append("key") },
                 capabilitiesChanged: { self.events.append("capabilities") },
                 triggerUnavailable: { self.events.append("trigger unavailable") },
+                probeChanged: { _ in self.events.append("probe") },
+                keyStrokeCancelled: { self.events.append("key stroke cancelled") },
                 sessionEnded: { self.events.append("session ended") },
                 overlayReply: { _ in self.events.append("overlay reply") },
                 overlayReadinessChanged: { _ in self.events.append("overlay readiness") }

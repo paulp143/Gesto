@@ -20,6 +20,9 @@ package protocol DaemonInputSource: GestureInputSource {
     func setTrigger(_ trigger: GestureTrigger)
     func sendKeyInput(_ input: TriggerKeyInput)
     func setRecognizerConfiguration(_ configuration: RecognizerConfiguration)
+    /// Takes ownership of the descriptor; `nil` means there is none.
+    func setShellProbe(_ descriptor: Int32?)
+    func cancelKeyStroke()
 }
 
 /// Reports that the access to the input devices may have changed.
@@ -42,6 +45,7 @@ package struct DaemonIO {
         package let configuration: RecognizerConfiguration
         package let grabsDevices: Bool
         package let reportsProgress: Bool
+        package let modifierProbeKind: ModifierProbeKind
         package let log: @Sendable (String) -> Void
         package let onStrokeProgress: @MainActor @Sendable (StrokeProgress) -> Void
         package let onStrokeEnd: @MainActor @Sendable (StrokeEnd) -> Void
@@ -72,6 +76,7 @@ package struct DaemonIO {
                     configuration: $0.configuration,
                     grabsDevices: $0.grabsDevices,
                     reportsProgress: $0.reportsProgress,
+                    modifierProbeKind: $0.modifierProbeKind,
                     log: $0.log,
                     onStrokeProgress: $0.onStrokeProgress,
                     onStrokeEnd: $0.onStrokeEnd,

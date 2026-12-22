@@ -18,6 +18,11 @@ private final class FakeSource: DaemonInputSource {
     func setTrigger(_ trigger: GestureTrigger) {}
     func sendKeyInput(_ input: TriggerKeyInput) {}
     func setRecognizerConfiguration(_ configuration: RecognizerConfiguration) {}
+    private(set) var probes: [Int32?] = []
+    private(set) var cancelledKeyStrokes = 0
+
+    func setShellProbe(_ descriptor: Int32?) { probes.append(descriptor) }
+    func cancelKeyStroke() { cancelledKeyStrokes += 1 }
 
     func press() { arguments?.onStrokeProgress(.pressed) }
     func finish(_ directions: [Direction]) { arguments?.onStrokeEnd(.gesture(Gesture(directions))) }
@@ -140,7 +145,7 @@ struct DaemonIOTests {
         let io = DaemonIO.system
         let source = io.makeSource(DaemonIO.SourceArguments(
             configuration: LinuxRecognizerSettings.configuration(for: .default, overrideCounts: nil),
-            grabsDevices: true, reportsProgress: false, log: { _ in },
+            grabsDevices: true, reportsProgress: false, modifierProbeKind: .x11, log: { _ in },
             onStrokeProgress: { _ in }, onStrokeEnd: { _ in }, onTrailTick: {}
         ))
         #expect(source is LinuxGestureInputSource)

@@ -10,6 +10,8 @@ import Testing
 @MainActor
 private final class Events {
     var all: [String] = []
+    /// Probe connections handed over; the test owns them.
+    var probes: [Int32] = []
     var readiness: [OverlayRouter.Readiness] = []
 
     var handlers: DesktopEvents {
@@ -20,6 +22,10 @@ private final class Events {
             keyInput: { _ in self.all.append("key") },
             capabilitiesChanged: { self.all.append("capabilities") },
             triggerUnavailable: { self.all.append("trigger unavailable") },
+            probeChanged: {
+                if let descriptor = $0 { self.probes.append(descriptor) } else { self.all.append("probe gone") }
+            },
+            keyStrokeCancelled: { self.all.append("key stroke cancelled") },
             sessionEnded: { self.all.append("session ended") },
             overlayReply: { _ in self.all.append("overlay reply") },
             overlayReadinessChanged: { self.readiness.append($0) }
@@ -99,7 +105,7 @@ private struct Setup {
         client.hello(.main)
         #expect(await client.receives("shell-welcome\t1"))
         #expect(await eventually { events.all.filter { $0 == "capabilities" }.count > changes })
-        #expect(desktop.triggerAvailability == .available([]))
+        #expect(desktop.triggerAvailability == .available([.modifiedButtons]))
         return client
     }
 
@@ -282,16 +288,84 @@ struct GnomeDesktopTests {
         #expect(answers == [true, true, true])
     }
 
-    /// Modifier triggers come later; until then nothing runs that would have to wait for a release.
+    /// Nothing runs that would have to wait for a release without knowing that the modifiers are up.
     @Test func nothingRunsWithoutKnowingThatTheModifiersAreUp() async throws {
+        let setup = try Setup()
+        defer { setup.tearDown() }
+        var released = 0
+        setup.desktop.whenReleased([.option]) { released += 1 }
+        #expect(released == 0)
+
+        let client = try await setup.connect()
+        setup.desktop.whenReleased([.option]) { released += 1 }
+        #expect(await client.receives("modifiers-wait\t1\t4"))
+        #expect(setup.timers.all.last?.milliseconds == 10_000)
+        #expect(released == 0)
+        client.report(.modifiersReleased(id: 7))
+        client.report(.modifiersReleased(id: 1))
+        client.report(.modifiersReleased(id: 1))
+        #expect(await eventually { released == 1 })
+        #expect(setup.timers.all.last?.isCancelled == true)
+
+        // A lost extension drops the action for good.
+        setup.desktop.whenReleased([.option]) { released += 1 }
+        client.disconnect()
+        #expect(await eventually { setup.desktop.triggerAvailability == .pending })
+        setup.desktop.strokePressed()
+        #expect(released == 1)
+    }
+
+    @Test func aNewPressRunsAWaitingActionAndEndsTheWait() async throws {
         let setup = try Setup()
         defer { setup.tearDown() }
         let client = try await setup.connect()
         defer { client.disconnect() }
-        var released = false
-        setup.desktop.whenReleased([.option]) { released = true }
-        #expect(!released)
-        #expect(!setup.desktop.replayTriggerKey())
+        var released = 0
+        setup.desktop.whenReleased([.control, .option]) { released += 1 }
+        #expect(await client.receives("modifiers-wait\t1\t6"))
+        setup.desktop.strokePressed()
+        setup.desktop.strokePressed()
+        #expect(released == 1)
+        #expect(await client.receives("modifiers-wait-cancel\t1"))
+        client.report(.modifiersReleased(id: 1))
+        client.report(.focusNone)
+        client.report(window(5, "Code"))
+        #expect(await eventually { setup.events.focus.count == 2 })
+        #expect(released == 1)
+    }
+
+    /// Whatever ends the wait, the extension is told to release its grab.
+    @Test(arguments: ["pause", "timeout", "another action", "stop"])
+    func aDroppedWaitReleasesTheGrabOfTheExtension(reason: String) async throws {
+        let setup = try Setup()
+        defer { setup.tearDown() }
+        let client = try await setup.connect()
+        defer { client.disconnect() }
+        var released = 0
+        setup.desktop.whenReleased([.option]) { released += 1 }
+        #expect(await client.receives("modifiers-wait\t1\t4"))
+        switch reason {
+        case "pause": setup.desktop.suspendTrigger()
+        case "timeout": setup.timers.all.last?.fire()
+        case "another action": setup.desktop.whenReleased([.option]) {}
+        default: setup.desktop.stop()
+        }
+        #expect(await client.receives("modifiers-wait-cancel\t1"))
+        setup.desktop.strokePressed()
+        #expect(released == 0)
+    }
+
+    @Test func theProbeConnectionGoesToTheInputSource() async throws {
+        let setup = try Setup()
+        defer { setup.tearDown() }
+        let client = try await setup.connect()
+        let probe = try ShellClient(path: setup.socket)
+        defer { probe.disconnect() }
+        probe.hello(.probe)
+        #expect(await eventually { setup.events.probes.count == 1 })
+        _ = close(try #require(setup.events.probes.first))
+        client.disconnect()
+        #expect(await eventually { setup.events.all.contains("probe gone") })
     }
 
     @Test func drawingMessagesGoToTheExtension() async throws {

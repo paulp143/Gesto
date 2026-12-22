@@ -17,6 +17,15 @@ final class GnomeDesktop: DesktopBackend {
         let completion: @MainActor (Bool) -> Void
     }
 
+    private struct PendingRelease {
+        let id: Int
+        let timer: any LinuxOneShotTimer
+        let action: @MainActor () -> Void
+    }
+
+    /// As long as the extension holds its grab for the release at most; after that the action is dropped.
+    static let releaseTimeoutMilliseconds = 10_000
+
     private let environment: [String: String]
     private let log: @Sendable (String) -> Void
     /// `--print-active-app`.
@@ -36,8 +45,8 @@ final class GnomeDesktop: DesktopBackend {
     private var layout: DesktopKeyboardLayout?
     private var queries: [Int: Query] = [:]
     private var lastQueryID = 0
-    /// The extension's second connection, held until the input reader takes it (modifier triggers).
-    private var probeDescriptor: Int32?
+    /// An action waiting for the modifiers of its trigger to come up.
+    private var release: PendingRelease?
 
     init(
         environment: [String: String],
@@ -67,7 +76,7 @@ final class GnomeDesktop: DesktopBackend {
                 log: log,
                 onMessage: { [weak self] in self?.handle($0) },
                 onConnectionChange: { [weak self] in self?.connectionChanged($0) },
-                onProbe: { [weak self] in self?.replaceProbe($0) }
+                onProbe: { [weak self] in self?.handOver(probe: $0) }
             )
         } else {
             log("XDG_RUNTIME_DIR is not set; the GNOME Shell extension cannot connect")
@@ -79,11 +88,11 @@ final class GnomeDesktop: DesktopBackend {
     func stop() {
         isConnected = false
         answerQueries()
+        dropRelease()
         hub?.stop()
         hub = nil
         sessionWatch?.stop()
         sessionWatch = nil
-        replaceProbe(nil)
     }
 
     func activeWindow() -> ActiveWindow? { window }
@@ -106,10 +115,11 @@ final class GnomeDesktop: DesktopBackend {
         hub.send(.modifiersQuery(id: id, mask: 0))
     }
 
-    /// No trigger beyond a mouse button works here yet. Without a connection, `pending` while the user has a copy of
+    /// With the extension, mouse buttons with modifiers. Without a connection, `pending` while the user has a copy of
     /// the extension: a start or a locked screen must not count as a problem, a missing extension does.
     var triggerAvailability: TriggerAvailability {
-        isConnected || !isExtensionInstalled() ? .available([]) : .pending
+        if isConnected { return .available([.modifiedButtons]) }
+        return isExtensionInstalled() ? .pending : .available([])
     }
 
     func sendOverlay(_ message: DaemonToAgent) {
@@ -117,15 +127,55 @@ final class GnomeDesktop: DesktopBackend {
     }
 
     func useTrigger(_ trigger: GestureTrigger) {}
-    func suspendTrigger() {}
-    func resumeTrigger() {}
-    func strokePressed() {}
 
-    /// Drops the action: nothing here watches for the release yet, and without knowing it nothing may be sent. No
-    /// trigger with modifiers is offered, so the daemon never asks.
-    func whenReleased(_ modifiers: PointerModifiers, _ action: @escaping @MainActor () -> Void) {}
+    /// A pause releases every grab of the extension; nothing waits any more.
+    func suspendTrigger() {
+        dropRelease()
+    }
+
+    func resumeTrigger() {}
+
+    /// A new press runs a waiting action at once, as under X11.
+    func strokePressed() {
+        guard let pending = endRelease() else { return }
+        hub?.send(.modifiersWaitCancel(id: pending.id))
+        pending.action()
+    }
+
+    /// Without a connection the action is dropped: nothing may be sent without knowing that the modifiers are up.
+    func whenReleased(_ modifiers: PointerModifiers, _ action: @escaping @MainActor () -> Void) {
+        dropRelease()
+        guard isConnected, let hub else { return }
+        lastQueryID += 1
+        let id = lastQueryID
+        let timer = makeTimer()
+        release = PendingRelease(id: id, timer: timer, action: action)
+        timer.schedule(afterMilliseconds: Self.releaseTimeoutMilliseconds) { [weak self] in
+            self?.dropRelease()
+        }
+        hub.send(.modifiersWait(id: id, mask: Int(modifiers.rawValue)))
+    }
 
     func replayTriggerKey() -> Bool { false }
+
+    // MARK: Waiting for the release
+
+    private func endRelease() -> PendingRelease? {
+        guard let pending = release else { return nil }
+        release = nil
+        pending.timer.cancel()
+        return pending
+    }
+
+    private func dropRelease() {
+        guard let pending = endRelease() else { return }
+        hub?.send(.modifiersWaitCancel(id: pending.id))
+    }
+
+    private func released(_ id: Int) {
+        guard release?.id == id else { return }
+        endRelease()?.action()
+    }
 
     // MARK: Extension
 
@@ -138,6 +188,8 @@ final class GnomeDesktop: DesktopBackend {
         }
         if !connected {
             answerQueries()
+            // The extension is gone and with it its grab; the action is dropped.
+            _ = endRelease()
             window = nil
             identifier = nil
             layout = nil
@@ -163,6 +215,8 @@ final class GnomeDesktop: DesktopBackend {
         case .modifiersMatch(let id, let matches):
             // The question was "are no modifiers held?".
             answer(id, held: !matches)
+        case .modifiersReleased(let id):
+            released(id)
         default:
             // Triggers, menus and the selection are not used yet.
             break
@@ -202,9 +256,15 @@ final class GnomeDesktop: DesktopBackend {
         for id in queries.keys.sorted() { answer(id, held: true) }
     }
 
-    private func replaceProbe(_ descriptor: Int32?) {
-        if let probeDescriptor { _ = close(probeDescriptor) }
-        probeDescriptor = descriptor
+    // MARK: Probe connection
+
+    /// The extension's second connection goes to the input source, which owns it from here on.
+    private func handOver(probe descriptor: Int32?) {
+        if let events {
+            events.probeChanged(descriptor)
+        } else if let descriptor {
+            _ = close(descriptor)
+        }
     }
 }
 #endif

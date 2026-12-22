@@ -10,6 +10,7 @@ import * as Config from 'resource:///org/gnome/shell/misc/config.js';
 
 import {DaemonLink} from './lib/connection.js';
 import {Reporter} from './lib/reporter.js';
+import {TriggerControl} from './lib/trigger.js';
 
 function report(error) {
     console.warn(`Gesto: ${error?.constructor?.name ?? 'error'}`);
@@ -26,10 +27,13 @@ export default class GestoExtension extends Extension {
                 extensionVersion: String(this.metadata['version-name'] ?? 'dev'),
                 shellVersion: Config.PACKAGE_VERSION,
                 onConnected: () => this._reporter?.reconnected(),
+                onMessage: (message, reply) => this._trigger?.handle(message, reply),
+                onDisconnected: () => this._trigger?.disconnected(),
                 onError: report,
             });
             this._reporter = new Reporter({send: message => this._link?.send(message), onError: report});
             this._reporter.enable();
+            this._trigger = new TriggerControl({send: message => this._link?.send(message), onError: report});
             this._link.enable();
         } catch (error) {
             report(error);
@@ -41,6 +45,13 @@ export default class GestoExtension extends Extension {
     }
 
     disable() {
+        // The grab first: it must go whatever happens with the rest.
+        try {
+            this._trigger?.disable();
+        } catch (error) {
+            report(error);
+        }
+        this._trigger = null;
         try {
             this._reporter?.disable();
         } catch (error) {

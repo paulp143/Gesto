@@ -6,6 +6,10 @@ public enum ReaderControlMessage: Sendable, Equatable {
     case tolerance(Double)
     case trigger(ReaderTriggerSpec)
     case keyInput(TriggerKeyInput)
+    /// A new probe connection of the GNOME Shell extension, a descriptor the reader then owns; -1 means none.
+    case shellProbe(Int32)
+    /// The stroke of a key or modifier trigger ends without a gesture, because its release will not arrive.
+    case cancelKeyStroke
 }
 
 /// A trigger as the reader thread needs it: its kind, button number, modifiers and key code. The key label does not
@@ -73,6 +77,8 @@ public struct ReaderControlDecoder: Sendable {
     private static let toleranceTag: UInt8 = 1
     private static let triggerTag: UInt8 = 2
     private static let keyInputTag: UInt8 = 3
+    private static let shellProbeTag: UInt8 = 4
+    private static let cancelKeyStrokeTag: UInt8 = 5
 
     /// Bytes of a message that arrived in pieces. A pipe write of 9 bytes is atomic, so this stays empty in practice.
     private var remainder: [UInt8] = []
@@ -107,6 +113,11 @@ public struct ReaderControlDecoder: Sendable {
                 bytes[1] = 2
                 bytes[2] = modifiers.rawValue
             }
+        case .shellProbe(let descriptor):
+            bytes[0] = shellProbeTag
+            put(UInt64(UInt32(bitPattern: descriptor)), count: 4, at: 1, into: &bytes)
+        case .cancelKeyStroke:
+            bytes[0] = cancelKeyStrokeTag
         }
         return bytes
     }
@@ -147,6 +158,10 @@ public struct ReaderControlDecoder: Sendable {
             case 2: return .keyInput(.modifiersChanged(modifiers))
             default: return nil
             }
+        case shellProbeTag:
+            return .shellProbe(Int32(bitPattern: UInt32(truncatingIfNeeded: read(bytes, at: 1, count: 4))))
+        case cancelKeyStrokeTag:
+            return .cancelKeyStroke
         default:
             return nil
         }

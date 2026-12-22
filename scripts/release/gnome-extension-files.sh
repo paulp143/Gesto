@@ -7,6 +7,9 @@ gnome_extension_files=(
     extension.js
     lib/connection.js
     lib/reporter.js
+    lib/trigger.js
     lib/logic/focus.js
+    lib/logic/modifiers.js
+    lib/logic/trigger-state.js
     lib/logic/wire.js
 )
