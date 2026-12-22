@@ -57,7 +57,9 @@ async function withLink(body) {
     const messages = [];
     // Microseconds like GLib.get_monotonic_time(); a test moves it by hand.
     const clock = {time: 0};
+    const welcomes = [];
     const link = new DaemonLink({
+        onConnected: () => welcomes.push(link.send({type: 'uri-launch-failed'})),
         socketPath,
         extensionVersion: '1.4.0',
         shellVersion: '46.0',
@@ -72,7 +74,7 @@ async function withLink(body) {
         return daemon;
     };
     try {
-        await body({link, startDaemon, messages, clock});
+        await body({link, startDaemon, messages, clock, welcomes});
         assertEqual(errors.map(error => error.message), [], 'errors in the link');
     } finally {
         link.disable();
@@ -202,7 +204,19 @@ test('messages reach the handler and answers go back',() => withLink(async ({lin
     await waitFor(() => daemon.lines.includes(`${daemon.connections(mainHello)[0]} focus-none`), 'focus-none');
 }));
 
-test('without a daemon nothing is sent', () => withLink(async ({link}) => {
+test('every welcome is announced once, and what is sent then arrives',
+    () => withLink(async ({link, startDaemon, welcomes}) => {
+        const daemon = startDaemon();
+        link.enable();
+        await isConnected(daemon);
+        link.disable();
+        link.enable();
+        await isConnected(daemon, 2);
+        await waitFor(() => daemon.lines.filter(line => line.endsWith(' uri-launch-failed')).length === 2, 'sent lines');
+        assertEqual(welcomes, [true, true], 'welcomes');
+    }));
+
+test('without a daemon nothing is sent',() => withLink(async ({link}) => {
     link.enable();
     await sleep(50);
     assertEqual(link.send({type: 'focus-none'}), false, 'send');

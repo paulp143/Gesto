@@ -61,7 +61,7 @@ final class TriggerSection {
         warningsLabel = gesto_label_new("")!
         gesto_label_set_wrap(warningsLabel, 1)
         gesto_box_append(root, warningsLabel)
-        if environment["XDG_SESSION_TYPE"] == "wayland" {
+        if LinuxSession(environment: environment).isWayland {
             gesto_box_append(root, hint(LinuxTriggerPresentation.waylandHint))
         }
 

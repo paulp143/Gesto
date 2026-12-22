@@ -97,6 +97,7 @@ struct DesktopBackendTests {
         #expect(DaemonApp.makeDesktop(for: .x11, log: log, dumpsWMClass: false) is X11Desktop)
         #expect(DaemonApp.makeDesktop(for: .wayland, log: log, dumpsWMClass: false) is PlainDesktop)
         #expect(DaemonApp.makeDesktop(for: .unknown, log: log, dumpsWMClass: false) is PlainDesktop)
+        #expect(DaemonApp.makeDesktop(for: .gnomeWayland, log: log, dumpsWMClass: false) is GnomeDesktop)
     }
 }
 #endif

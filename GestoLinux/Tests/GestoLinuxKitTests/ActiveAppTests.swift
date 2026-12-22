@@ -41,22 +41,31 @@ struct ActiveAppTests {
         (["WAYLAND_DISPLAY": "wayland-0", "DISPLAY": ":0"], .wayland),
         (["DISPLAY": ":0"], .x11),
         ([:], .unknown),
+        (["XDG_SESSION_TYPE": "wayland", "XDG_CURRENT_DESKTOP": "GNOME"], .gnomeWayland),
+        (["XDG_SESSION_TYPE": "wayland", "XDG_CURRENT_DESKTOP": "zorin:GNOME"], .gnomeWayland),
+        (["WAYLAND_DISPLAY": "wayland-0", "XDG_CURRENT_DESKTOP": "ubuntu:GNOME"], .gnomeWayland),
+        (["XDG_SESSION_TYPE": "wayland", "XDG_CURRENT_DESKTOP": "KDE"], .wayland),
+        (["XDG_SESSION_TYPE": "wayland", "XDG_CURRENT_DESKTOP": "GNOME-Flashback"], .wayland),
+        (["XDG_SESSION_TYPE": "x11", "XDG_CURRENT_DESKTOP": "GNOME"], .x11),
+        (["DISPLAY": ":0", "XDG_CURRENT_DESKTOP": "GNOME"], .x11),
+        (["XDG_CURRENT_DESKTOP": "GNOME"], .unknown),
     ])
     func sessionDetection(environment: [String: String], expected: LinuxSession) {
         #expect(LinuxSession(environment: environment) == expected)
     }
 
-    @Test func onlyX11SupportsActiveAppAndOverlay() {
+    @Test func x11AndGnomeWaylandKnowTheActiveAppButOnlyX11DrawsItself() {
         #expect(LinuxSession.x11.supportsActiveApp && LinuxSession.x11.supportsOverlay)
+        #expect(LinuxSession.gnomeWayland.supportsActiveApp && !LinuxSession.gnomeWayland.supportsOverlay)
         #expect(!LinuxSession.wayland.supportsActiveApp && !LinuxSession.wayland.supportsOverlay)
         #expect(!LinuxSession.unknown.supportsActiveApp)
     }
 
-    @MainActor @Test func noActiveAppSourceIsAlwaysNil() {
-        let source = NoActiveAppSource()
-        #expect(source.currentAppIdentifier == nil)
-        #expect(!source.start { _ in Issue.record("must not call back") })
-        source.stop()
+    @Test(arguments: [
+        (LinuxSession.x11, false), (.wayland, true), (.gnomeWayland, true), (.unknown, false),
+    ])
+    func bothWaylandSessionsAreWayland(session: LinuxSession, expected: Bool) {
+        #expect(session.isWayland == expected)
     }
 }
 

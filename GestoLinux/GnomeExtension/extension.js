@@ -9,6 +9,7 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Config from 'resource:///org/gnome/shell/misc/config.js';
 
 import {DaemonLink} from './lib/connection.js';
+import {Reporter} from './lib/reporter.js';
 
 function report(error) {
     console.warn(`Gesto: ${error?.constructor?.name ?? 'error'}`);
@@ -24,8 +25,11 @@ export default class GestoExtension extends Extension {
                 socketPath: GLib.build_filenamev([GLib.get_user_runtime_dir(), 'gesto-shell.sock']),
                 extensionVersion: String(this.metadata['version-name'] ?? 'dev'),
                 shellVersion: Config.PACKAGE_VERSION,
+                onConnected: () => this._reporter?.reconnected(),
                 onError: report,
             });
+            this._reporter = new Reporter({send: message => this._link?.send(message), onError: report});
+            this._reporter.enable();
             this._link.enable();
         } catch (error) {
             report(error);
@@ -34,6 +38,12 @@ export default class GestoExtension extends Extension {
     }
 
     disable() {
+        try {
+            this._reporter?.disable();
+        } catch (error) {
+            report(error);
+        }
+        this._reporter = null;
         try {
             this._link?.disable();
         } catch (error) {

@@ -312,6 +312,9 @@ this script never uses the real system bus)" extension_is_active
     echo "== a daemon that starts later"
     start_daemon later
     connected 1
+    # The reporter: without any window it says so, and the layout of the session follows the welcome.
+    wait_until "focus-none after the welcome" grep -q ' focus-none$' "$daemon_log"
+    wait_until "the layout after the welcome" grep -q $' layout\t' "$daemon_log"
 
     echo "== a restarted daemon"
     stop_daemon

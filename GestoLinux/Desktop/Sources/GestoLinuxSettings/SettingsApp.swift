@@ -102,7 +102,7 @@ final class SettingsApp {
             launchLanguage: launchLanguage
         )
         generalPane = general
-        let appearance = AppearancePane(controller: controller, isWayland: LinuxSession(environment: environment) == .wayland)
+        let appearance = AppearancePane(controller: controller, isWayland: LinuxSession(environment: environment).isWayland)
         appearancePane = appearance
 
         let gestures = GesturesPane(controller: controller)

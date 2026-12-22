@@ -133,11 +133,13 @@ const MINIMUM_AGE_FOR_RECONNECT = 5 * 1000000;
 
 export class DaemonLink {
     /**
-     * `onMessage(message)` gets every message of the daemon except the handshake; `onError(error)` every error
-     * inside a callback. `now` gives monotonic microseconds; tests replace it.
+     * `onMessage(message)` gets every message of the daemon except the handshake; `onConnected()` runs after every
+     * welcome of the main connection; `onError(error)` gets every error inside a callback. `now` gives monotonic
+     * microseconds; tests replace it.
      */
-    constructor({socketPath, extensionVersion, shellVersion, onMessage = () => {}, onError,
+    constructor({socketPath, extensionVersion, shellVersion, onMessage = () => {}, onConnected = () => {}, onError,
         now = () => GLib.get_monotonic_time()}) {
+        this._onConnected = onConnected;
         this._now = now;
         this._welcomedAt = 0;
         this._socketPath = socketPath;
@@ -245,6 +247,7 @@ export class DaemonLink {
             this._isWelcomed = true;
             this._welcomedAt = this._now();
             this._connectProbe();
+            this._onConnected();
         } else {
             // A reject, or a daemon that does not greet: nothing more until a new socket or enable().
             this._drop();

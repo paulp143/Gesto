@@ -39,7 +39,7 @@ struct GnomeExtensionRulesTests {
 
     @Test func theSourcesAreFound() throws {
         let paths = try Self.sources().map(\.path)
-        for path in ["extension.js", "lib/connection.js", "lib/logic/wire.js"] {
+        for path in ["extension.js", "lib/connection.js", "lib/reporter.js", "lib/logic/focus.js", "lib/logic/wire.js"] {
             #expect(paths.contains(path), "\(path)")
         }
     }

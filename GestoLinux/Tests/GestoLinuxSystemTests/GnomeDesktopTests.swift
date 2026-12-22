@@ -1,0 +1,289 @@
+#if os(Linux)
+import Foundation
+import Glibc
+import GestoAgentProtocol
+import GestoCore
+import GestoLinuxKit
+import Testing
+@testable import GestoLinuxSystem
+
+@MainActor
+private final class Events {
+    var all: [String] = []
+    var readiness: [OverlayRouter.Readiness] = []
+
+    var handlers: DesktopEvents {
+        DesktopEvents(
+            appChanged: { self.all.append("app:\($0 ?? "none")") },
+            windowChanged: { self.all.append("window:\($0.id)") },
+            layoutChanged: { self.all.append("layout") },
+            keyInput: { _ in self.all.append("key") },
+            capabilitiesChanged: { self.all.append("capabilities") },
+            triggerUnavailable: { self.all.append("trigger unavailable") },
+            sessionEnded: { self.all.append("session ended") },
+            overlayReply: { _ in self.all.append("overlay reply") },
+            overlayReadinessChanged: { self.readiness.append($0) }
+        )
+    }
+
+    /// Only what the focus reports cause.
+    var focus: [String] { all.filter { $0.hasPrefix("app:") || $0.hasPrefix("window:") } }
+}
+
+@MainActor
+private final class FakeTimer: LinuxOneShotTimer {
+    private(set) var milliseconds: Int?
+    private(set) var isCancelled = false
+    private var action: (@MainActor () -> Void)?
+
+    func schedule(afterMilliseconds: Int, _ action: @escaping @MainActor () -> Void) {
+        milliseconds = afterMilliseconds
+        self.action = action
+    }
+
+    func cancel() {
+        isCancelled = true
+        action = nil
+    }
+
+    func fire() {
+        let pending = action
+        action = nil
+        pending?()
+    }
+}
+
+@MainActor
+private final class Timers {
+    var all: [FakeTimer] = []
+}
+
+/// A GNOME desktop with a fake compositor and, on request, a connected extension.
+@MainActor
+private struct Setup {
+    let compositor: FakeCompositor
+    let desktop: GnomeDesktop
+    let events = Events()
+    let timers = Timers()
+    let logs = LogLines()
+
+    init(profiles: Set<String> = [], dumpsIdentifiers: Bool = false) throws {
+        compositor = try FakeCompositor()
+        let timers = timers
+        let logs = logs
+        desktop = GnomeDesktop(
+            environment: compositor.environment,
+            log: { logs.append($0) },
+            dumpsIdentifiers: dumpsIdentifiers,
+            hasProfile: { profiles.contains($0) },
+            makeTimer: {
+                let timer = FakeTimer()
+                timers.all.append(timer)
+                return timer
+            }
+        )
+        desktop.start(events.handlers)
+    }
+
+    var socket: String { compositor.directory + "/gesto-shell.sock" }
+
+    func connect() async throws -> ShellClient {
+        let client = try ShellClient(path: socket)
+        client.hello(.main)
+        #expect(await client.receives("shell-welcome\t1"))
+        #expect(await eventually { desktop.triggerAvailability == .available([]) })
+        return client
+    }
+
+    func tearDown() {
+        desktop.stop()
+        compositor.tearDown()
+    }
+}
+
+private func window(_ id: UInt32, _ wmClass: String, instance: String = "", normal: Bool = true) -> ShellToDaemon {
+    .focus(ShellWindow(id: id, isNormal: normal, wmClass: wmClass, instance: instance, sandboxAppID: "", gtkAppID: ""))
+}
+
+@MainActor
+private extension ShellClient {
+    func report(_ message: ShellToDaemon) {
+        send(ShellWireFormat.encode(message))
+    }
+}
+
+/// The GNOME Wayland desktop, fed by the extension's messages over its real socket.
+@MainActor
+@Suite("GNOME desktop")
+struct GnomeDesktopTests {
+    @Test func focusBecomesTheActiveWindowAndTheAppOnce() async throws {
+        let setup = try Setup()
+        defer { setup.tearDown() }
+        let client = try await setup.connect()
+        defer { client.disconnect() }
+        client.report(window(5, "Code"))
+        client.report(window(5, "Code"))
+        client.report(window(6, "Code", normal: false))
+        client.report(window(7, "gedit"))
+        #expect(await eventually { setup.events.focus.count == 5 })
+        #expect(setup.events.focus == ["window:5", "app:Code", "window:6", "window:7", "app:gedit"])
+        #expect(setup.desktop.activeWindow() == ActiveWindow(id: 7, appIdentifier: "gedit", isNormal: true))
+        client.report(.focusNone)
+        client.report(.focusNone)
+        #expect(await eventually { setup.desktop.activeWindow() == nil })
+        client.report(window(7, "gedit"))
+        #expect(await eventually { setup.events.focus.count == 8 })
+        #expect(setup.events.focus.suffix(3) == ["app:none", "window:7", "app:gedit"])
+    }
+
+    @Test func theIdentifierWithAProfileWins() async throws {
+        let setup = try Setup(profiles: ["code-instance"])
+        defer { setup.tearDown() }
+        let client = try await setup.connect()
+        defer { client.disconnect() }
+        client.report(window(5, "Code", instance: "code-instance"))
+        #expect(await eventually { setup.desktop.activeWindow()?.appIdentifier == "code-instance" })
+    }
+
+    @Test func aWindowThatNamesItsClassLaterChangesTheAppWithoutANewWindow() async throws {
+        let setup = try Setup()
+        defer { setup.tearDown() }
+        let client = try await setup.connect()
+        defer { client.disconnect() }
+        client.report(window(5, ""))
+        client.report(window(5, "Code"))
+        #expect(await eventually { setup.events.focus.count == 2 })
+        #expect(setup.events.focus == ["window:5", "app:Code"])
+    }
+
+    @Test func theLayoutOfTheShellIsTheLayout() async throws {
+        let setup = try Setup()
+        defer { setup.tearDown() }
+        #expect(setup.desktop.keyboardLayout() == nil)
+        let client = try await setup.connect()
+        defer { client.disconnect() }
+        client.report(.layout(name: "de", variant: "nodeadkeys"))
+        #expect(await eventually { setup.events.all.contains("layout") })
+        #expect(setup.desktop.keyboardLayout() == DesktopKeyboardLayout(names: ["de"], variant: "nodeadkeys"))
+        client.report(.layout(name: "", variant: ""))
+        #expect(await eventually { setup.desktop.keyboardLayout() == nil })
+    }
+
+    /// Locking the screen disables the extension; the daemon stays.
+    @Test func aDisconnectedExtensionLeavesNothingBehindAndTheDaemonRunning() async throws {
+        let setup = try Setup()
+        defer { setup.tearDown() }
+        #expect(setup.desktop.triggerAvailability == .pending)
+        let client = try await setup.connect()
+        client.report(window(5, "Code"))
+        client.report(.layout(name: "de", variant: ""))
+        #expect(await eventually { setup.events.all.contains("layout") })
+        var answers: [Bool] = []
+        setup.desktop.modifiersHeld { answers.append($0) }
+        client.disconnect()
+        #expect(await eventually { setup.desktop.triggerAvailability == .pending })
+        #expect(answers == [true])
+        #expect(setup.events.focus.last == "app:none")
+        #expect(setup.desktop.activeWindow() == nil)
+        #expect(setup.desktop.keyboardLayout() == nil)
+        #expect(setup.events.all.filter { $0 == "capabilities" }.count == 2)
+        #expect(setup.events.all.filter { $0 == "layout" }.count == 2)
+        #expect(!setup.events.all.contains("session ended"))
+        let back = try await setup.connect()
+        back.disconnect()
+    }
+
+    /// Nothing draws in the shell before the drawing of Phase 20 is in the extension.
+    @Test func theShellIsNeverReadyToDrawYet() async throws {
+        let setup = try Setup()
+        defer { setup.tearDown() }
+        let client = try await setup.connect()
+        client.disconnect()
+        #expect(await eventually { setup.desktop.triggerAvailability == .pending })
+        #expect(setup.events.readiness.allSatisfy { $0 == OverlayRouter.Readiness() })
+    }
+
+    @Test func modifierQueriesAskOverTheMainConnection() async throws {
+        let setup = try Setup()
+        defer { setup.tearDown() }
+        let client = try await setup.connect()
+        defer { client.disconnect() }
+        var answers: [Bool] = []
+        setup.desktop.modifiersHeld { answers.append($0) }
+        #expect(await client.receives("modifiers-query\t1\t0"))
+        #expect(setup.timers.all.first?.milliseconds == 300)
+        client.report(.modifiersMatch(id: 1, matches: true))
+        #expect(await eventually { answers == [false] })
+        #expect(setup.timers.all.first?.isCancelled == true)
+
+        setup.desktop.modifiersHeld { answers.append($0) }
+        #expect(await client.receives("modifiers-query\t2\t0"))
+        // An answer to an older question, or a second one, changes nothing.
+        client.report(.modifiersMatch(id: 1, matches: true))
+        client.report(.modifiersMatch(id: 2, matches: false))
+        #expect(await eventually { answers == [false, true] })
+    }
+
+    @Test func aModifierQueryIsAnsweredExactlyOnceAlsoWithoutAReply() async throws {
+        let setup = try Setup()
+        defer { setup.tearDown() }
+        var answers: [Bool] = []
+        setup.desktop.modifiersHeld { answers.append($0) }
+        #expect(answers == [true])
+
+        let client = try await setup.connect()
+        defer { client.disconnect() }
+        setup.desktop.modifiersHeld { answers.append($0) }
+        setup.timers.all.last?.fire()
+        #expect(answers == [true, true])
+        client.report(.modifiersMatch(id: 1, matches: true))
+
+        setup.desktop.modifiersHeld { answers.append($0) }
+        setup.desktop.stop()
+        #expect(answers == [true, true, true])
+        setup.timers.all.last?.fire()
+        setup.desktop.stop()
+        #expect(answers == [true, true, true])
+    }
+
+    /// Modifier triggers come later; until then nothing runs that would have to wait for a release.
+    @Test func nothingRunsWithoutKnowingThatTheModifiersAreUp() async throws {
+        let setup = try Setup()
+        defer { setup.tearDown() }
+        let client = try await setup.connect()
+        defer { client.disconnect() }
+        var released = false
+        setup.desktop.whenReleased([.option]) { released = true }
+        #expect(!released)
+        #expect(!setup.desktop.replayTriggerKey())
+    }
+
+    @Test func drawingMessagesGoToTheExtension() async throws {
+        let setup = try Setup()
+        defer { setup.tearDown() }
+        let client = try await setup.connect()
+        defer { client.disconnect() }
+        setup.desktop.sendOverlay(.hudShow)
+        #expect(await client.receives("hud-show"))
+    }
+
+    @Test func theEndOfTheWaylandSessionEndsTheDaemon() async throws {
+        let setup = try Setup()
+        defer { setup.tearDown() }
+        #expect(await setup.compositor.acceptClient())
+        #expect(!setup.events.all.contains("session ended"))
+        setup.compositor.endSession()
+        #expect(await eventually { setup.events.all.contains("session ended") })
+    }
+
+    @Test func printingTheActiveAppShowsIdentifiersOnly() async throws {
+        let setup = try Setup(dumpsIdentifiers: true)
+        defer { setup.tearDown() }
+        let client = try await setup.connect()
+        defer { client.disconnect() }
+        client.report(window(5, "Code", instance: "code"))
+        #expect(await eventually { setup.events.focus.count == 2 })
+        #expect(setup.logs.all == ["active window: wm_class=Code instance=code sandbox= gtk="])
+    }
+}
+#endif

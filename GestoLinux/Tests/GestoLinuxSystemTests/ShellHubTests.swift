@@ -33,7 +33,7 @@ private final class Recorder {
 }
 
 /// `@unchecked`: the hub's log closure is `@Sendable`, and the lock guards the only state.
-private final class LogLines: @unchecked Sendable {
+final class LogLines: @unchecked Sendable {
     private let lock = NSLock()
     private var lines: [String] = []
 
@@ -50,9 +50,11 @@ private final class LogLines: @unchecked Sendable {
     }
 }
 
+private typealias Client = ShellClient
+
 /// The extension's end of one connection.
 @MainActor
-private final class Client {
+final class ShellClient {
     let descriptor: Int32
     private var splitter = LineSplitter()
     private(set) var lines: [String] = []

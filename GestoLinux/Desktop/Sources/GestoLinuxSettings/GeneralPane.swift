@@ -120,7 +120,7 @@ final class GeneralPane {
         gesto_box_append(root, terminalHint)
         gesto_box_append(root, terminalCommand)
 
-        if LinuxSession(environment: environment) == .wayland {
+        if LinuxSession(environment: environment).isWayland {
             gesto_box_append(root, heading(Localization.text(de: "Sitzung", en: "Session")))
             gesto_box_append(root, hint(
                 Localization.text(

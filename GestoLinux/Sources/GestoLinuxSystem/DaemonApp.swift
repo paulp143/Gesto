@@ -80,7 +80,10 @@ public final class DaemonApp {
         let log = self.log
         executable = Self.executablePath()
         session = LinuxSession(environment: ProcessInfo.processInfo.environment)
-        desktop = Self.makeDesktop(for: session, log: log, dumpsWMClass: options.printsActiveApp)
+        desktop = Self.makeDesktop(
+            for: session, log: log, dumpsWMClass: options.printsActiveApp,
+            hasProfile: { [unowned self] in self.switcher?.catalog.profile(forBundleIdentifier: $0) != nil }
+        )
         router = OverlayRouter(drawing: Self.drawingTarget(for: session))
         launcher = ProcessLauncher(log: log)
         // A problem goes to the log and, if an agent runs, to a desktop notification and the tray.
@@ -296,10 +299,12 @@ public final class DaemonApp {
         }
     }
 
-    /// Who draws: the agent under X11. Without an overlay it is the agent as well, which reports that it cannot.
+    /// Who draws: the agent under X11, the Shell extension under GNOME Wayland. Without an overlay it is the agent
+    /// as well, which reports that it cannot.
     private static func drawingTarget(for session: LinuxSession) -> OverlayRouter.Target {
         switch session {
         case .x11, .wayland, .unknown: .agent
+        case .gnomeWayland: .shell
         }
     }
 
@@ -387,19 +392,29 @@ public final class DaemonApp {
 
     // MARK: Active app and layout
 
-    /// The desktop of the session: X11 has an active window and trigger keys, everything else nothing.
+    /// The desktop of the session: X11 has an active window and trigger keys, GNOME Wayland an active window through
+    /// the Shell extension, everything else nothing.
     static func makeDesktop(
-        for session: LinuxSession, log: @escaping @Sendable (String) -> Void, dumpsWMClass: Bool
+        for session: LinuxSession, log: @escaping @Sendable (String) -> Void, dumpsWMClass: Bool,
+        environment: [String: String] = ProcessInfo.processInfo.environment,
+        hasProfile: @escaping @MainActor (String) -> Bool = { _ in false }
     ) -> any DesktopBackend {
-        session.supportsActiveApp ? X11Desktop(log: log, dumpsWMClass: dumpsWMClass) : PlainDesktop()
+        switch session {
+        case .x11:
+            X11Desktop(log: log, dumpsWMClass: dumpsWMClass)
+        case .gnomeWayland:
+            GnomeDesktop(environment: environment, log: log, dumpsIdentifiers: dumpsWMClass, hasProfile: hasProfile)
+        case .wayland, .unknown:
+            PlainDesktop()
+        }
     }
 
-    /// Follows the active window under X11, so the profile of that app applies. Everywhere else the
+    /// Follows the active window under X11 and GNOME Wayland, so the profile of that app applies. Everywhere else the
     /// global bindings apply for good. Also resolves the keyboard layout for the shortcuts.
     private func startActiveApp() {
         log("session: \(session)")
         if options.printsActiveApp, !session.supportsActiveApp {
-            log("--print-active-app needs an X11 session")
+            log("--print-active-app needs an X11 or GNOME Wayland session")
         }
         desktop.start(DesktopEvents(
             appChanged: { [unowned self] in self.appChanged($0) },
@@ -479,7 +494,8 @@ public final class DaemonApp {
         return codes
     }
 
-    /// X11: override > first layout of the X server > system default. Elsewhere: override > system default.
+    /// Override > the layout the desktop reports (the first of the X server, the active one of GNOME Shell) > system
+    /// default.
     private func updateKeyboardLayout() {
         let environment = ProcessInfo.processInfo.environment
         let layout: LinuxKeyboardLayout

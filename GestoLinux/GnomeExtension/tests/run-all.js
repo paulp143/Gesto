@@ -7,6 +7,7 @@ import System from 'system';
 import {runTests} from './harness.js';
 import './wire.test.js';
 import './connection.test.js';
+import './focus.test.js';
 
 const loop = new GLib.MainLoop(null, false);
 let failures = 1;
