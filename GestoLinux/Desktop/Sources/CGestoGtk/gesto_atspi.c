@@ -96,11 +96,9 @@ static void atspi_event(GDBusConnection *connection, const gchar *sender, const 
     if (atspi->event_sender != NULL && (sender == NULL || strcmp(sender, atspi->event_sender) != 0)) {
         return;
     }
-    /* A window that became active matters only for the browser of the page (its menu closed). Without a known browser
-       it is dropped, so changing windows of other apps costs nothing. */
-    if (atspi->event_sender == NULL && strcmp(signal, "Activate") == 0) {
-        return;
-    }
+    /* Without a known browser every sender counts, also for a window that became active: if the first read already
+       met the open menu, no page is known yet, and this event is what brings the read after the menu closed. Other
+       apps cost little then, because the daemon ends the watch when no browser is in front. */
     if (!atspi->closed && atspi->event != NULL) {
         /* Only the name of the signal tells a new title (PropertyChange, subscribed for "accessible-name" only) from
            the others; what the signal carries is never looked at. */

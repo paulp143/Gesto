@@ -54,8 +54,6 @@ public struct PageWatchState: Sendable {
         sendFailures = 0
     }
 
-    /// The check by the way to the document ended. Confirmed, it answers a recheck with the kept page, and once more
-    /// after the pause it checks again; anything else reads in full at once.
     /// The page that an event may be checked against instead of a whole read: kept, told to the daemon, with a way to
     /// its document, and no report owed. A change of the page shows in the way, the state or the address; a change of
     /// the window comes from the daemon.
@@ -71,6 +69,8 @@ public struct PageWatchState: Sendable {
         return schedule(full: true)
     }
 
+    /// The check by the way to the document ended. Confirmed, it answers a recheck with the kept page, and once more
+    /// after the pause it checks again; anything else reads in full at once.
     public mutating func verifyFinished(confirmed: Bool) -> [Action] {
         guard isWatching, phase == .verifying else { return [] }
         if !confirmed || isFullDue {

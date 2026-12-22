@@ -1311,14 +1311,14 @@ struct AtspiPageTests {
         #expect(source.contains("strcmp(signal, \"PropertyChange\")"), "the name of the signal alone tells a new title")
     }
 
-    /// The fifth event: a window became active (the browser's, after its menu closed). Without a known browser it is
-    /// dropped, so window changes of other apps cost nothing.
-    @Test func aWindowThatBecameActiveIsHeardOnlyFromTheBrowser() throws {
+    /// The fifth event: a window became active (the browser's, after its menu closed). Without a known browser it
+    /// must be heard too: a first read that already met the open menu knows no page, and only this event heals it.
+    @Test func aWindowThatBecameActiveIsHeardAlsoBeforeTheBrowserIsKnown() throws {
         let source = try String(contentsOf: Self.packageRoot.appendingPathComponent("Desktop/Sources/CGestoGtk/gesto_atspi.c"), encoding: .utf8)
         #expect(source.contains("{\"org.a11y.atspi.Event.Window\", \"Activate\", NULL, \"window:activate\"}"))
         #expect(source.contains("atspi_events[GESTO_ATSPI_EVENTS]"))
         #expect(source.contains("#define GESTO_ATSPI_EVENTS 5"))
-        #expect(source.contains("atspi->event_sender == NULL && strcmp(signal, \"Activate\") == 0"))
+        #expect(!source.contains("strcmp(signal, \"Activate\")"), "no rule of its own drops it")
         #expect(!source.contains("index < 4"), "every loop goes over all the events")
     }
 
