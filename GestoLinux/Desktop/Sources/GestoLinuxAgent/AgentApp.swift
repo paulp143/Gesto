@@ -200,10 +200,23 @@ final class AgentApp {
 
     // MARK: Messages to the daemon
 
-    /// Written to the same socket; failures are ignored (the daemon is gone and the agent ends with it).
-    private func send(_ message: AgentToDaemon) {
-        let bytes = Array(AgentWireFormat.encode(message).utf8)
-        _ = bytes.withUnsafeBytes { Glibc.send(0, $0.baseAddress, $0.count, Int32(MSG_NOSIGNAL)) }
+    /// A write that stopped halfway left a broken line in the socket; the next message starts with a newline so the
+    /// daemon drops that line instead of gluing it to the next one.
+    private var needsLineBreak = false
+
+    /// Written to the same socket. `false` if the line did not go in whole (the socket is full, or the daemon is
+    /// gone and the agent ends with it); a message that matters is then owed again by its sender.
+    @discardableResult
+    private func send(_ message: AgentToDaemon) -> Bool {
+        var bytes = Array(AgentWireFormat.encode(message).utf8)
+        if needsLineBreak { bytes.insert(0x0A, at: 0) }
+        let written = bytes.withUnsafeBytes { Glibc.send(0, $0.baseAddress, $0.count, Int32(MSG_NOSIGNAL)) }
+        if written == bytes.count {
+            needsLineBreak = false
+            return true
+        }
+        if written > 0 { needsLineBreak = true }
+        return false
     }
 
     /// Path of the running executable; `gesto-update` is found next to it.

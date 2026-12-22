@@ -129,6 +129,15 @@ public struct PageWatchState: Sendable {
         return actions
     }
 
+    /// The last `send` did not go into the socket (it was full, or only part of the line went). It counts as not told:
+    /// it is owed again, and a read after the pause brings it.
+    public mutating func sendFailed() -> [Action] {
+        guard isWatching, phase == .ready || phase == .querying else { return [] }
+        lastSent = nil
+        mustReport = true
+        return schedule()
+    }
+
     private mutating func schedule() -> [Action] {
         guard !isTimerPending else { return [] }
         isTimerPending = true

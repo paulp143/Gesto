@@ -146,6 +146,28 @@ struct PageWatchStateTests {
         #expect(state.finished(nil) == [.send(nil)])
     }
 
+    /// A report that did not go into the socket (full, or only half written) is not a report that was told: it is
+    /// owed again, and a read after a pause brings it.
+    @Test func aReportThatCouldNotBeSentIsOwedAgain() {
+        var state = watching()
+        _ = state.event()
+        _ = state.timerFired()
+        #expect(state.finished(second) == [.send(second)])
+        #expect(state.sendFailed() == [.schedule])
+        #expect(state.timerFired() == [.query])
+        // The same page as before, and still told: the first attempt never arrived.
+        #expect(state.finished(second) == [.send(second)])
+        // Now it did: nothing more.
+        _ = state.event()
+        _ = state.timerFired()
+        #expect(state.finished(second).isEmpty)
+    }
+
+    @Test func aFailureWithoutTheWatchChangesNothing() {
+        var state = PageWatchState()
+        #expect(state.sendFailed().isEmpty)
+    }
+
     @Test func switchingOffDisconnectsAndForgetsEverything() {
         var state = watching()
         _ = state.event()

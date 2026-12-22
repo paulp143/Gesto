@@ -15,7 +15,8 @@ import GestoLinuxKit
 ///
 /// No Swift concurrency: the callbacks come from the GLib main loop, which runs on the main thread.
 final class AgentPageWatch {
-    private let send: (AgentToDaemon) -> Void
+    /// `false` if the line did not go in whole.
+    private let send: (AgentToDaemon) -> Bool
     private var state = PageWatchState()
     private var bus: AgentAtspiBus?
     private var query: AtspiPageQuery?
@@ -25,7 +26,7 @@ final class AgentPageWatch {
     /// The bus name of the app that held the last page; kept only while the watch runs.
     private var lastPageBus: String?
 
-    init(send: @escaping (AgentToDaemon) -> Void) {
+    init(send: @escaping (AgentToDaemon) -> Bool) {
         self.send = send
     }
 
@@ -51,7 +52,10 @@ final class AgentPageWatch {
             case .query: startQuery()
             case .schedule: scheduleSettle()
             case .send(let page):
-                send(page.map { .page(number: number, host: $0.host, path: $0.path) } ?? .pageNone(number: number))
+                let message = page.map { AgentToDaemon.page(number: number, host: $0.host, path: $0.path) }
+                    ?? .pageNone(number: number)
+                // A line that did not go in whole was not told: it is owed again.
+                if !send(message) { perform(state.sendFailed()) }
             }
         }
     }
