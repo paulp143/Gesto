@@ -38,9 +38,16 @@
 # of its own, a stand-in handler writes the web address into a file of the temporary folder instead of a browser
 # opening, and "Files" starts the Files app of the system (Nautilus), with the folders of this run only. The word must
 # not show up in a log.
+# GESTO_HEADLESS_LANGUAGE=de|en|system sets the language of Gesto's own texts in the testbed (its settings file gets
+# "language"); the environment of the run stays C.UTF-8, so the shell, gnome-extensions and the other tools keep their
+# English texts. Without it Gesto follows the C locale, which is English. A run with de is for the pictures: checks
+# on Gesto's English texts are meant for a run without it.
+# The file index (tracker-miner-fs-3, localsearch) is silenced for the run with D-Bus service files in the temporary
+# folder, so Nautilus cannot start it on the private bus; the end of the run checks that none of it runs.
 # GESTO_HEADLESS_SCREENSHOTS=<existing folder> (needs GESTO_HEADLESS_INPUT) puts PNG pictures of the virtual monitor
 # with line and HUD, the help bar, the function menu and the search menu there, to be looked at: overlay-stroke.png,
-# overlay-reconnected.png, help-bar.png, function-menu.png, function-menu-corner.png and search-menu.png. Nothing else
+# overlay-reconnected.png, overlay-curve.png (a line of oblique and curved pieces), help-bar.png, function-menu.png,
+# function-menu-corner.png and search-menu.png. A picture is written to a file of its own and renamed when complete. Nothing else
 # is written outside the temporary folder.
 #
 # What is kept apart from the running session:
@@ -143,6 +150,20 @@ finish() {
     exit "$status"
 }
 
+# silence_file_index <folder>: D-Bus service files of this run's own data folder for the services of the file index
+# (tracker-miner-fs-3, localsearch). Nautilus asks for them on the private session bus, and the bus would start them,
+# which would index folders and fill the cache. The user's service folder comes before the system's, so these files
+# win, and their program is `false`: the start fails and nothing runs. Nothing outside the folder is touched.
+silence_file_index() {
+    local folder="$1" name
+    mkdir -p "$folder"
+    for name in org.freedesktop.Tracker3.Miner.Files org.freedesktop.Tracker3.Miner.Files.Control \
+        org.freedesktop.Tracker3.Miner.Extract org.freedesktop.Tracker3.Writeback org.freedesktop.LocalSearch3 \
+        org.freedesktop.LocalSearch3.Control; do
+        printf '[D-BUS Service]\nName=%s\nExec=/bin/false\n' "$name" >"$folder/$name.service"
+    done
+}
+
 outer() {
     local tool own_group found status=0
     for tool in gnome-shell dbus-daemon dbus-run-session gsettings gnome-extensions gdbus gjs timeout mktemp; do
@@ -154,6 +175,11 @@ outer() {
         testbed="$(cd "$(dirname "$testbed")" && pwd)/$(basename "$testbed")"
     fi
     [[ -z "${GESTO_HEADLESS_INPUT:-}" || -n "$testbed" ]] || die "GESTO_HEADLESS_INPUT needs GESTO_HEADLESS_TESTBED"
+    local language="${GESTO_HEADLESS_LANGUAGE:-}"
+    case "$language" in
+        "" | de | en | system) ;;
+        *) die "GESTO_HEADLESS_LANGUAGE is de, en or system: $language" ;;
+    esac
     local screenshots="${GESTO_HEADLESS_SCREENSHOTS:-}"
     if [[ -n "$screenshots" ]]; then
         [[ -n "${GESTO_HEADLESS_INPUT:-}" ]] || die "GESTO_HEADLESS_SCREENSHOTS needs GESTO_HEADLESS_INPUT"
@@ -168,6 +194,7 @@ outer() {
     root="$(mktemp -d /tmp/gesto-headless.XXXXXX)"
     mkdir "$root/home" "$root/runtime" "$root/config" "$root/data" "$root/cache" "$root/state"
     chmod 0700 "$root/runtime"
+    silence_file_index "$root/data/dbus-1/services"
 
     # An allow list: nothing else of the calling environment gets in.
     env -i \
@@ -180,6 +207,7 @@ outer() {
         GESTO_HEADLESS_ROOT="$root" GESTO_HEADLESS_XWAYLAND="${GESTO_HEADLESS_XWAYLAND:-}" \
         GESTO_HEADLESS_SHOW_LOG="${GESTO_HEADLESS_SHOW_LOG:-}" GESTO_HEADLESS_TESTBED="$testbed" \
         GESTO_HEADLESS_INPUT="${GESTO_HEADLESS_INPUT:-}" GESTO_HEADLESS_SCREENSHOTS="$screenshots" \
+        GESTO_HEADLESS_LANGUAGE="$language" \
         timeout --kill-after=10 "$limit_seconds" dbus-run-session -- "$script" --inside &
     runner_pid=$!
 
@@ -416,11 +444,19 @@ window_got() { wait_until "the window got $1 ($2)" lines "$GESTO_HEADLESS_ROOT/w
 window_still_has() { lines "$GESTO_HEADLESS_ROOT/window.log" "$1" "$2" || die "the window should have $2 times $1"; }
 testbed_logged() { wait_until "the testbed logged $1 ($2)" lines "$daemon_log" "$1" "$2"; }
 
+# language_setting: the setting that gives Gesto the language of GESTO_HEADLESS_LANGUAGE (de or en), with a leading
+# comma, or nothing. Only Gesto's own texts change (the testbed reads its settings file): the environment of the run
+# stays C.UTF-8, so the texts of the shell, of gnome-extensions and of the other tools stay English and the checks
+# on them stay stable. The checks on Gesto's own English texts are meant for a run without this variable.
+language_setting() {
+    [[ -z "${GESTO_HEADLESS_LANGUAGE:-}" ]] || printf ',"language":"%s"' "$GESTO_HEADLESS_LANGUAGE"
+}
+
 # start_testbed <log name> <gestureTrigger as JSON> [more settings, each with a leading comma]: the testbed with
 # that trigger and a fresh, focused window.
 start_testbed() {
     mkdir -p "$XDG_CONFIG_HOME/gesto"
-    printf '{"gestureTrigger":%s%s}\n' "$2" "${3:-}" >"$XDG_CONFIG_HOME/gesto/settings.json"
+    printf '{"gestureTrigger":%s%s%s}\n' "$2" "${3:-}" "$(language_setting)" >"$XDG_CONFIG_HOME/gesto/settings.json"
     daemon_log="$GESTO_HEADLESS_ROOT/$1.log"
     XDG_CURRENT_DESKTOP=GNOME WAYLAND_DISPLAY=wayland-0 GESTO_DATA_DIR="$extension_source/../Resources" \
         GESTO_TESTBED_STROKES="$GESTO_HEADLESS_ROOT/strokes" \
@@ -529,6 +565,16 @@ picture() {
     cp -- "$file" "$GESTO_HEADLESS_SCREENSHOTS/$1.png"
 }
 
+# frame_times_warm_up: both variants once, without printing. The first frames after the start of the shell carry
+# one-time costs (shaders, buffers), which would otherwise land on the variant that is measured first.
+frame_times_warm_up() {
+    local redirected
+    for redirected in true false; do
+        gdbus call --session --timeout 8 --dest org.gnome.Shell --object-path /io/github/paulp143/GestoTestInput \
+            --method io.github.paulp143.GestoTestInput.FrameTimes "$redirected" >/dev/null || die "no warm-up frames"
+    done
+}
+
 # frame_times <true|false> <label>: the paint times of 64 frames with 8 new pieces each, up to 512 pieces across the
 # whole monitor, with or without the offscreen redirect of the line. The target is p99 below 16 ms.
 frame_times() {
@@ -563,6 +609,20 @@ draw_stroke() {
     wait_until "the line and the HUD" overlay_has "pieces=2 hud=visible"
 }
 
+# A stroke along an arc, with pieces that are neither horizontal nor vertical: first up and to the right, then
+# across and down again. Six pieces, each far longer than the smallest piece the line draws.
+draw_curve() {
+    local point
+    move 200 600
+    stroke_step "begin"
+    stroke_step "show up right"
+    for point in "300 500" "420 430" "560 400" "700 420" "800 500" "840 620"; do
+        move "${point%% *}" "${point##* }"
+        stroke_step "point"
+    done
+    wait_until "the curve and the HUD" overlay_has "pieces=6 hud=visible"
+}
+
 overlay_tests() {
     echo "== the line and the HUD"
     start_testbed overlay '"secondaryButtonDrag"' ',"trailStyle":{"width":12,"color":"#E01B24"}'
@@ -591,6 +651,12 @@ overlay_tests() {
     picture overlay-reconnected
     stroke_step "end down right"
     wait_until "nothing left after the stroke" overlay_has "pieces=0 hud=hidden"
+
+    echo "== a line of oblique and curved pieces"
+    draw_curve
+    picture overlay-curve
+    stroke_step "end down right"
+    wait_until "nothing left after the curve" overlay_has "pieces=0 hud=hidden"
     stop_testbed
 }
 
@@ -671,9 +737,9 @@ function_menu_tests() {
     echo "== a pause under the menu"
     stroke_step "$down_right_down"
     wait_until "the menu" overlay_has "menu=open"
-    printf '{"gesturesEnabled":false}\n' >"$XDG_CONFIG_HOME/gesto/settings.json"
+    printf '{"gesturesEnabled":false%s}\n' "$(language_setting)" >"$XDG_CONFIG_HOME/gesto/settings.json"
     wait_until "no menu in a pause" overlay_has "menu=none"
-    printf '{"gesturesEnabled":true}\n' >"$XDG_CONFIG_HOME/gesto/settings.json"
+    printf '{"gesturesEnabled":true%s}\n' "$(language_setting)" >"$XDG_CONFIG_HOME/gesto/settings.json"
     testbed_logged "status: running" 2
 
     echo "== the daemon goes away under the menu"
@@ -744,6 +810,7 @@ input_tests() {
 
     overlay_tests
     text_tests
+    frame_times_warm_up
     frame_times true "with offscreen redirect"
     frame_times false "without offscreen redirect"
 
@@ -949,6 +1016,20 @@ input_tests() {
     search_menu_tests
 }
 
+# No program of the file index runs in this run (see silence_file_index). Only looked at, nothing is ended by name.
+check_no_file_index() {
+    local directory pid name
+    for directory in /proc/[0-9]*; do
+        pid="${directory#/proc/}"
+        is_of_this_run "$pid" || continue
+        name="$(cat "$directory/comm" 2>/dev/null)" || continue
+        case "$name" in
+            tracker-miner* | localsearch* | tracker-extract*) die "the file index runs: $name (process $pid)" ;;
+            *) ;;
+        esac
+    done
+}
+
 # The extension must not have logged anything, and no script error of the shell may come from it.
 check_shell_log() {
     # Printed, not judged: the case with a held mouse button may cause it.
@@ -1046,6 +1127,7 @@ this script never uses the real system bus)" extension_is_active
         tail -n 60 "$shell_log"
     fi
     check_shell_log
+    check_no_file_index
     echo "OK: all headless tests passed"
 }
 

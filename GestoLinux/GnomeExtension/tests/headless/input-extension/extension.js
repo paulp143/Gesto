@@ -114,14 +114,22 @@ export default class GestoTestInput extends Extension {
             + `style=${pieces[0]?.style ?? 'none'}`;
     }
 
-    /** The virtual monitor as a PNG, only into the folder of the run; the file appears once it is complete. */
+    /**
+     * The virtual monitor as a PNG, only into the folder of the run. It is written to a file of its own and renamed
+     * once the stream is closed, so the file under `path` is there only when it is complete.
+     */
     Shot(path) {
         if (!path.startsWith(`${GLib.getenv('GESTO_HEADLESS_ROOT')}/`))
             return;
-        const stream = Gio.File.new_for_path(path).replace(null, false, Gio.FileCreateFlags.NONE, null);
+        const partial = Gio.File.new_for_path(`${path}.part`);
+        const stream = partial.replace(null, false, Gio.FileCreateFlags.NONE, null);
         new Shell.Screenshot().screenshot(false, stream, (screenshot, result) => {
-            screenshot.screenshot_finish(result);
-            stream.close(null);
+            try {
+                screenshot.screenshot_finish(result);
+            } finally {
+                stream.close(null);
+            }
+            partial.move(Gio.File.new_for_path(path), Gio.FileCopyFlags.OVERWRITE, null, null);
         });
     }
 
