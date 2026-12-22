@@ -18,10 +18,11 @@ struct GnomeExtensionRulesTests {
         "Soup", "get_title", "ClipboardType.CLIPBOARD", "set_text(St.Clipboard",
         "replace_contents", "replace_async", "replace_readwrite", "append_to", "create_async", "create_readwrite",
         "open_readwrite", "file_set_contents",
+        "setTimeout", "setInterval", "idle_add", "Subprocess", "spawn", "connect_to_host",
     ]
 
     /// The only files that may hold a timer, and only a one-shot one.
-    private static let timerFiles: Set<String> = ["lib/overlay.js", "lib/selection.js"]
+    private static let timerFiles: Set<String> = ["lib/overlay.js", "lib/selection.js", "lib/trigger.js"]
 
     /// Every shipped source by its path inside the extension folder; the tests are not shipped.
     private static func sources() throws -> [(path: String, text: String)] {
