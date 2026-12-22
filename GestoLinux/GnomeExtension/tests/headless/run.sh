@@ -23,7 +23,8 @@
 # device of the machine is opened and no uinput device is created. The test windows then print the keys and clicks
 # they receive into window.log of the temporary folder. It covers: Alt and click (the question and the wait for the
 # release, two strokes while Alt stays held), F9 (press, release, tap, Alt+Tab during the grab, a held mouse button,
-# an open shell menu, the grab limit, disabling while held), Ctrl+Alt (start after 8 px, release, an open shell menu)
+# an open shell menu, the grab limit, disabling while held), Ctrl+F9 pressed twice with Ctrl held (the second press
+# during the wait for the release, both actions, no grab left), Ctrl+Alt (start after 8 px, release, an open shell menu)
 # and what a single modifier and a combination leave to the app.
 # It also measures and prints, without judging: the time the extension takes to answer 1000 modifier questions of the
 # testbed, and the CPU time of the test shell for 500 pointer movements without and with modifiers alone as the
@@ -448,9 +449,9 @@ end_files_app() {
     bus_name_has_owner "$name" || return 0
     reply="$(gdbus call --session --timeout 5 --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \
         --method org.freedesktop.DBus.GetConnectionUnixProcessID "$name")" || die "no process for $name"
-    # "(uint32 1234,)"
-    pid="${reply//[!0-9]/}"
-    [[ -n "$pid" ]] || die "cannot read the process of $name from: $reply"
+    # "(uint32 1234,)": the digits of "uint32" must not count.
+    [[ "$reply" =~ ^\(uint32\ ([0-9]+),\)$ ]] || die "cannot read the process of $name from: $reply"
+    pid="${BASH_REMATCH[1]}"
     is_of_this_run "$pid" || die "the owner of $name does not belong to this run"
     stop_process_of_run "$pid"
     wait_until "the name $name is free" bus_name_is_free "$name"
@@ -844,6 +845,34 @@ input_tests() {
     tap 46
     window_got "key 99" 3
     gnome-extensions enable "$uuid"
+    stop_testbed
+
+    echo "== Ctrl+F9 pressed twice with Ctrl held"
+    start_testbed ctrl-key '{"key":67,"label":"F9","modifiers":["control"]}'
+    press 29
+    press 67
+    testbed_logged "testbed: trigger down" 1
+    release 67
+    testbed_logged "testbed: trigger up" 1
+    # A stroke that ends while Ctrl is held: its action waits for Ctrl to come up, in a grab of the extension.
+    echo "down up" >"$GESTO_HEADLESS_ROOT/strokes"
+    sleep 0.5
+    lines "$daemon_log" "$shortcut" 0 || die "the shortcut ran while Ctrl was held"
+    # The second press of F9, Ctrl still held, reaches the extension while the wait holds the keyboard: the first
+    # action runs and the second stroke begins.
+    press 67
+    testbed_logged "testbed: trigger down" 2
+    testbed_logged "$shortcut" 1
+    release 67
+    testbed_logged "testbed: trigger up" 2
+    echo "down up" >"$GESTO_HEADLESS_ROOT/strokes"
+    sleep 0.5
+    lines "$daemon_log" "$shortcut" 1 || die "the second shortcut ran while Ctrl was held"
+    release 29
+    testbed_logged "$shortcut" 2
+    # No grab is left: the keys reach the app.
+    tap 46
+    window_got "key 99" 1
     stop_testbed
 
     echo "== Ctrl+Alt"
