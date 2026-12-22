@@ -62,6 +62,10 @@ final class AgentPageWatch {
             case .disconnect: disconnect()
             case .query: startQuery()
             case .quickCheck: startQuickCheck()
+            case .verify:
+                // Its own follow-up replaces the read once more of a whole answer.
+                isAnswering = false
+                startVerify()
             case .registerMissingEvents: bus?.registerMissingEvents()
             case .schedule: scheduleSettle()
             case .send(let page):
@@ -72,10 +76,13 @@ final class AgentPageWatch {
                     let next = state.sendFailed()
                     // The watch is over (the connection was lost) and "none" did not go in: it is owed, once more.
                     if next.isEmpty, page == nil { sendNoneAgainOnce() } else { perform(next) }
-                } else if isAnswering {
-                    // Once per answer: the first read can be older than the window change that caused the question.
-                    isAnswering = false
-                    perform(state.rereadOnce())
+                } else {
+                    state.sent()
+                    if isAnswering {
+                        // Once per answer: the first read can be older than the window change that caused the question.
+                        isAnswering = false
+                        perform(state.rereadOnce())
+                    }
                 }
             }
         }
@@ -163,7 +170,8 @@ final class AgentPageWatch {
             if page != nil { lastPageBus = running.successfulBus }
             if let outcome = running.outcome {
                 AgentPageDiagnostics.read(
-                    outcome, foundPage: page != nil, mayKeep: previous != nil, pauseMilliseconds: state.pauseMilliseconds
+                    outcome, foundPage: page != nil, mayKeep: previous != nil, pauseMilliseconds: state.pauseMilliseconds,
+                    cause: state.readCause
                 )
             }
             snapshot = page == nil ? nil : running.snapshot
@@ -194,8 +202,32 @@ final class AgentPageWatch {
             guard token == queryToken else { return }
             queryToken += 1
             confirmation = nil
-            AgentPageDiagnostics.quickCheck(confirmed: confirmed)
+            AgentPageDiagnostics.check("quick-check", confirmed: confirmed, cause: .event)
             perform(state.quickCheckFinished(confirmed: confirmed))
+        }
+        guard confirmation === check else { return }
+        after(milliseconds: UInt32(AtspiPageQuery.deadlineMilliseconds)) { [weak self] in
+            guard let self, token == self.queryToken else { return }
+            self.confirmation?.expire()
+        }
+    }
+
+    /// The check of the kept page by the way to it: what a recheck and the pause after it need instead of a whole read.
+    private func startVerify() {
+        guard let bus, let kept = state.previousPage else {
+            perform(state.verifyFinished(confirmed: false))
+            return
+        }
+        queryToken += 1
+        let token = queryToken
+        let check = AtspiPageConfirmation(backend: bus, snapshot: kept, kind: .path)
+        confirmation = check
+        check.start { [unowned self] confirmed in
+            guard token == queryToken else { return }
+            queryToken += 1
+            confirmation = nil
+            AgentPageDiagnostics.check("path-check", confirmed: confirmed, cause: state.readCause)
+            perform(state.verifyFinished(confirmed: confirmed))
         }
         guard confirmation === check else { return }
         after(milliseconds: UInt32(AtspiPageQuery.deadlineMilliseconds)) { [weak self] in

@@ -16,20 +16,26 @@ enum AgentPageDiagnostics {
 
     /// How a read ended. `pauseMilliseconds`: the pause that led to the read (100 up to 1000 while events keep coming).
     /// `mayKeep`: the read was given the page read before, to keep it for a window without a document.
-    static func read(_ outcome: AtspiPageQuery.Outcome, foundPage: Bool, mayKeep: Bool, pauseMilliseconds: Int) {
+    static func read(
+        _ outcome: AtspiPageQuery.Outcome, foundPage: Bool, mayKeep: Bool, pauseMilliseconds: Int,
+        cause: PageWatchState.ReadCause
+    ) {
         write("read reason=\(outcome.reason) active-windows=\(outcome.activeWindows) nodes=\(outcome.nodesRead) "
             + "web-pages=\(outcome.webPages) may-keep=\(mayKeep ? "yes" : "no") page=\(foundPage ? "found" : "none") "
-            + "pause=\(pauseMilliseconds)")
+            + "pause=\(pauseMilliseconds) cause=\(cause.rawValue)")
     }
 
-    /// A quick check after a changed name of the page: confirmed (nothing read in full) or not.
-    static func quickCheck(confirmed: Bool) {
-        write("quick-check confirmed=\(confirmed ? "yes" : "no")")
+    /// A check instead of a whole read (`quick-check` after a new name, `path-check` for a kept page): confirmed or
+    /// not.
+    static func check(_ kind: StaticString, confirmed: Bool, cause: PageWatchState.ReadCause) {
+        write("\(kind) confirmed=\(confirmed ? "yes" : "no") cause=\(cause.rawValue)")
     }
 
+    /// `t`: milliseconds of the monotonic clock, so that a chain of reads can be told apart from a burst.
     private static func write(_ text: String) {
         guard isOn else { return }
-        FileHandle.standardError.write(Data("page-diagnostic \(text)\n".utf8))
+        let milliseconds = DispatchTime.now().uptimeNanoseconds / 1_000_000
+        FileHandle.standardError.write(Data("page-diagnostic t=\(milliseconds) \(text)\n".utf8))
     }
 }
 #endif

@@ -446,6 +446,128 @@ struct PageWatchStateTests {
         #expect(state.previousPage == nil)
     }
 
+    // MARK: Cheap rechecks
+
+    /// A page that can be checked without a whole read, confirmed as kept.
+    private func checkable() -> PageWatchState {
+        var state = PageWatchState()
+        let kept = AtspiPageSnapshot(
+            window: snapshot.window, document: snapshot.document, address: first,
+            path: [AtspiPathStep(node: snapshot.window, children: [snapshot.document])]
+        )
+        _ = state.watch(true)
+        _ = state.connected(true)
+        _ = state.finished(first, snapshot: kept)
+        _ = state.rereadOnce()
+        _ = state.timerFired()
+        _ = state.finished(first, snapshot: kept)
+        return state
+    }
+
+    @Test func aRecheckOfAKeptPageChecksItAndOnceMoreAfterThePauseWithoutAWholeRead() {
+        var state = checkable()
+        #expect(state.watch(true, isRecheck: true) == [.verify])
+        #expect(state.verifyFinished(confirmed: true) == [.send(first), .schedule])
+        #expect(state.timerFired() == [.verify])
+        #expect(state.verifyFinished(confirmed: true).isEmpty)
+        #expect(state.timerFired().isEmpty)
+    }
+
+    @Test func aCheckThatFailsReadsInFull() {
+        var state = checkable()
+        _ = state.watch(true, isRecheck: true)
+        #expect(state.verifyFinished(confirmed: false) == [.query])
+        #expect(state.finished(second) == [.send(second)])
+    }
+
+    @Test func aNewQuestionDuringACheckReadsInFull() {
+        var state = checkable()
+        _ = state.watch(true, isRecheck: true)
+        #expect(state.watch(true).isEmpty)
+        #expect(state.verifyFinished(confirmed: true) == [.query])
+    }
+
+    @Test func aRecheckWithoutAKeptPageReadsInFull() {
+        var state = watching()
+        #expect(state.watch(true, isRecheck: true) == [.query])
+    }
+
+    /// The read once more after a new question must wait its pause, also when a timer of an event was still running.
+    @Test func theReadOnceMoreRestartsATimerThatIsAlreadyRunning() {
+        var state = watching()
+        #expect(state.event() == [.schedule])
+        _ = state.watch(true)
+        _ = state.finished(first)
+        #expect(state.rereadOnce() == [.schedule])
+    }
+
+    @Test func aRecheckDuringAReadDoesNotDropWhatThatReadFound() {
+        var state = PageWatchState()
+        _ = state.watch(true)
+        _ = state.connected(true)
+        _ = state.finished(first, snapshot: snapshot)
+        _ = state.rereadOnce()
+        _ = state.timerFired()
+        _ = state.watch(true, isRecheck: true)
+        #expect(state.finished(first, snapshot: snapshot) == [.query])
+        #expect(state.previousPage == snapshot)
+    }
+
+    // MARK: No read without an end
+
+    /// Without a new question and without an event, a send that fails again and again is retried a few times with a
+    /// growing pause and then left until the daemon asks.
+    @Test func reportsThatCannotBeSentAreRetriedWithAGrowingPauseAndNotForever() {
+        var state = PageWatchState()
+        _ = state.watch(true)
+        _ = state.connected(true)
+        var actions = state.finished(first)
+        var reads = 1
+        var pauses: [Int] = []
+        while reads < 100 {
+            guard actions.contains(.send(first)) else { break }
+            guard state.sendFailed() == [.schedule] else { break }
+            pauses.append(state.timerMilliseconds)
+            #expect(state.timerFired() == [.query])
+            actions = state.finished(first)
+            reads += 1
+        }
+        #expect(reads <= 8, "\(reads) reads")
+        #expect(pauses == pauses.sorted() && (pauses.last ?? 0) > PageWatchState.settleMilliseconds)
+    }
+
+    @Test func aReportThatWentInStartsTheCountAgain() {
+        var state = watching()
+        _ = state.sendFailed()
+        _ = state.timerFired()
+        _ = state.finished(first)
+        state.sent()
+        #expect(state.sendFailed() == [.schedule])
+        #expect(state.timerMilliseconds == 200)
+    }
+
+    @Test func theCauseOfEveryReadIsNamed() {
+        var state = PageWatchState()
+        _ = state.watch(true)
+        _ = state.connected(true)
+        #expect(state.readCause == .newQuestion)
+        _ = state.finished(first)
+        _ = state.rereadOnce()
+        _ = state.timerFired()
+        #expect(state.readCause == .reread)
+        _ = state.finished(first)
+        _ = state.event()
+        _ = state.timerFired()
+        #expect(state.readCause == .event)
+        _ = state.finished(first)
+        _ = state.watch(true, isRecheck: true)
+        #expect(state.readCause == .recheck)
+        _ = state.finished(first)
+        _ = state.sendFailed()
+        _ = state.timerFired()
+        #expect(state.readCause == .sendFailed)
+    }
+
     // MARK: Constant events slow the reads down
 
     @Test func theSamePageAgainAndAgainLengthensThePauseUpToASecond() {

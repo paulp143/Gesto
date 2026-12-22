@@ -1,42 +1,83 @@
-/// What a quick check needs of the page that a full read found: the active window, the document in it and the address
-/// of the page. Nothing else of the page is kept, and nothing of this is stored beyond the watch.
+/// One node on the way from the window of a page down to its document, with its children at the time of the read.
+public struct AtspiPathStep: Equatable, Sendable {
+    public let node: AtspiNodeRef
+    public let children: [AtspiNodeRef]
+
+    public init(node: AtspiNodeRef, children: [AtspiNodeRef]) {
+        self.node = node
+        self.children = children
+    }
+}
+
+/// What a check needs of the page that a full read found: the window, the document in it, the address of the page and
+/// the way from the window to the document. Nothing else of the page is kept, and nothing of this is stored beyond
+/// the watch.
 public struct AtspiPageSnapshot: Equatable, Sendable {
     public let window: AtspiNodeRef
     public let document: AtspiNodeRef
     public let address: PageAddress
+    /// From the window down to the parent of the document.
+    public let path: [AtspiPathStep]
 
-    public init(window: AtspiNodeRef, document: AtspiNodeRef, address: PageAddress) {
+    public init(window: AtspiNodeRef, document: AtspiNodeRef, address: PageAddress, path: [AtspiPathStep] = []) {
         self.window = window
         self.document = document
         self.address = address
+        self.path = path
     }
 }
 
-/// The check after an event that only reports a new title (`PageWatchState.nameEvent`): is the page that was read last
-/// still the page? Three calls, asked at the same time: the window still has the state `ACTIVE`, the document still
-/// has `SHOWING`, and its attribute `URI` still gives the same host and path. It can only confirm. Every failure, every
+/// A check of the page that was read last instead of a whole read: after an event that only reports a new title
+/// (`PageWatchState.nameEvent`, kind `activeWindow`, three calls), and for a recheck, a menu or a moment without an
+/// active window (kind `path`: the children of every node from the window to the document, the state of the document
+/// and its address, asked at the same time, about ten calls instead of a few hundred). The document is still shown and
+/// its `URI` still gives the same host and path. In the recorded trees only the document of the active tab is in the
+/// tree, so another tab changes the children on the way. It can only confirm. Every failure, every
 /// time-out and every difference counts as "not confirmed", and the caller then reads in full, so the check never
 /// claims anything new: a second document, a window that was exchanged or a changed address are all found by the
 /// full read that follows.
 public final class AtspiPageConfirmation {
     private let backend: any AtspiBackend
     private let snapshot: AtspiPageSnapshot
+    private let kind: Kind
     private var completion: ((Bool) -> Void)?
     private var isFinished = false
     private var isConfirmed = true
     private var waiting = 3
 
-    public init(backend: any AtspiBackend, snapshot: AtspiPageSnapshot) {
-        self.backend = backend
-        self.snapshot = snapshot
+    public enum Kind: Sendable {
+        /// The window is the active one, the document is shown and the address is the same.
+        case activeWindow
+        /// Without the window state (a menu may be the active one): the way from the window to the document is
+        /// unchanged, the document is shown and the address is the same.
+        case path
     }
 
-    /// Asks the three questions; `completion` runs once, `true` only if all three agree.
+    public init(backend: any AtspiBackend, snapshot: AtspiPageSnapshot, kind: Kind = .activeWindow) {
+        self.backend = backend
+        self.snapshot = snapshot
+        self.kind = kind
+    }
+
+    /// Asks the questions; `completion` runs once, `true` only if all agree.
     public func start(_ completion: @escaping (Bool) -> Void) {
         guard self.completion == nil, !isFinished else { return }
         self.completion = completion
-        backend.state(of: snapshot.window) { result in
-            if case .success(let bits) = result, bits & AtspiState.active != 0 { self.answered(true) } else { self.answered(false) }
+        switch kind {
+        case .activeWindow:
+            waiting = 3
+            backend.state(of: snapshot.window) { result in
+                if case .success(let bits) = result, bits & AtspiState.active != 0 { self.answered(true) } else { self.answered(false) }
+            }
+        case .path:
+            // Without a way to the document there is nothing to check it by.
+            guard !snapshot.path.isEmpty else { return finish(false) }
+            waiting = 2 + snapshot.path.count
+            for step in snapshot.path {
+                backend.children(of: step.node) { result in
+                    if case .success(let found) = result, found == step.children { self.answered(true) } else { self.answered(false) }
+                }
+            }
         }
         backend.state(of: snapshot.document) { result in
             if case .success(let bits) = result, bits & AtspiState.showing != 0 { self.answered(true) } else { self.answered(false) }

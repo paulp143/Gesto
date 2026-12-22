@@ -22,6 +22,59 @@ public struct PageWatchState: Sendable {
         /// Check that the page read last is still the page (the window active, the document shown, the same
         /// address): three calls instead of a whole read. Answer with `quickCheckFinished`.
         case quickCheck
+        /// Check the way to the document, its state and its address, without a whole read. Answer with
+        /// `verifyFinished`.
+        case verify
+    }
+
+    /// Why the next or running read happens, for the diagnostic line of the test switch.
+    public enum ReadCause: String, Sendable {
+        case newQuestion = "new-question", recheck, event, reread, retry, sendFailed = "send-failed"
+        case afterCheck = "after-check"
+    }
+
+    public private(set) var readCause = ReadCause.newQuestion
+    /// The cause of the read that the pause timer will start.
+    private var scheduledCause = ReadCause.event
+    /// The question that came while a read was running: its cause, and whether it was a new one.
+    private var askedCause = ReadCause.newQuestion
+    private var askedIsNew = false
+    /// The check by the way to the document that answers a recheck, and the one after the pause that follows it.
+    private var isAnsweringCheck = false
+    private var isVerifyDue = false
+    /// Reports in a row that did not go into the socket.
+    private var sendFailures = 0
+    /// After that many the report is left until the daemon asks again: no read without an end.
+    public static let maximumSendRetries = 5
+
+    /// A report went into the socket.
+    public mutating func sent() {
+        sendFailures = 0
+    }
+
+    /// The check by the way to the document ended. Confirmed, it answers a recheck with the kept page, and once more
+    /// after the pause it checks again; anything else reads in full at once.
+    public mutating func verifyFinished(confirmed: Bool) -> [Action] {
+        guard isWatching, phase == .verifying else { return [] }
+        if !confirmed || isFullDue {
+            isAnsweringCheck = false
+            isFullDue = false
+            isQuickDue = false
+            isVerifyDue = false
+            changedDuringQuery = false
+            isSettledRead = false
+            phase = .querying
+            readCause = .afterCheck
+            return [.query]
+        }
+        phase = .ready
+        if isAnsweringCheck {
+            isAnsweringCheck = false
+            mustReport = false
+            isVerifyDue = true
+            return [.send(previousPage?.address)] + arm()
+        }
+        return isQuickDue ? schedule(full: false) : []
     }
 
     /// The pause before a quick check: its own and short, because a check is cheap, but not shorter than this, so a
@@ -31,7 +84,8 @@ public struct PageWatchState: Sendable {
     /// The time to give the next `.schedule`: the pause of the full reads while one is due, otherwise the pause of
     /// the quick check.
     public var timerMilliseconds: Int {
-        isFullDue ? pauseMilliseconds : Self.quickCheckMilliseconds
+        if isFullDue { return pauseMilliseconds }
+        return isVerifyDue ? Self.settleMilliseconds : Self.quickCheckMilliseconds
     }
 
     /// How long events are collected before the page is read: the address is right once the load is complete.
@@ -46,7 +100,7 @@ public struct PageWatchState: Sendable {
     /// question of the daemon start it again.
     public private(set) var pauseMilliseconds = PageWatchState.settleMilliseconds
 
-    private enum Phase { case idle, connecting, ready, querying, confirming }
+    private enum Phase { case idle, connecting, ready, querying, confirming, verifying }
 
     private var phase = Phase.idle
     /// The page read last can be confirmed by a quick check (the read found one page, and the agent kept what the
@@ -110,21 +164,37 @@ public struct PageWatchState: Sendable {
             rememberedPage = nil
             isRememberedPageConfirmed = false
             isSettledRead = false
+            isVerifyDue = false
         }
+        sendFailures = 0
+        let cause: ReadCause = isRecheck ? .recheck : .newQuestion
         switch phase {
         case .idle:
             phase = .connecting
+            readCause = cause
             return [.connect]
         case .connecting:
             return []
         case .ready:
+            // A recheck of a page that can be checked by the way to it needs no whole read.
+            if isRecheck, !isFullDue, !isMissingEvents, let kept = previousPage, !kept.path.isEmpty,
+               lastSent == .some(kept.address) {
+                phase = .verifying
+                isAnsweringCheck = true
+                isVerifyDue = false
+                readCause = cause
+                return [.verify]
+            }
             phase = .querying
             isSettledRead = false
+            readCause = cause
             return (isMissingEvents ? [.registerMissingEvents] : []) + [.query]
         case .querying:
             askedDuringQuery = true
+            askedCause = cause
+            if !isRecheck { askedIsNew = true }
             return isMissingEvents ? [.registerMissingEvents] : []
-        case .confirming:
+        case .confirming, .verifying:
             // A check cannot answer a question: a full read follows it.
             isFullDue = true
             return isMissingEvents ? [.registerMissingEvents] : []
@@ -149,15 +219,17 @@ public struct PageWatchState: Sendable {
     /// places, the state `ACTIVE` can still be the old one at the first read; the second read finds the right one. It
     /// is told only if it differs. Called once per answer, so it is no polling.
     public mutating func rereadOnce() -> [Action] {
-        guard isWatching, phase == .ready || phase == .querying || phase == .confirming else { return [] }
+        guard isWatching, phase != .idle, phase != .connecting else { return [] }
         // A bad moment (a menu just opened, the window change not through) may outlast this read: one more if it
         // finds no page either. Bounded, so no polling.
         emptyRetries = 1
-        if phase == .confirming {
+        if phase == .confirming || phase == .verifying {
             isFullDue = true
             return []
         }
-        return schedule(full: true)
+        // The pause starts now: a timer that already runs would fire too early and count this read as settled.
+        isTimerPending = false
+        return schedule(full: true, cause: .reread)
     }
 
     /// A later try got the missing events registered.
@@ -174,12 +246,12 @@ public struct PageWatchState: Sendable {
 
     /// One of the events that can change the page.
     public mutating func event() -> [Action] {
-        guard isWatching, phase == .ready || phase == .querying || phase == .confirming else { return [] }
+        guard isWatching, phase != .idle, phase != .connecting else { return [] }
         if phase == .querying {
             changedDuringQuery = true
             return []
         }
-        if phase == .confirming {
+        if phase == .confirming || phase == .verifying {
             isFullDue = true
             return []
         }
@@ -190,12 +262,12 @@ public struct PageWatchState: Sendable {
     /// by itself: a navigation also raises the load, tab or selection events, which read in full. So with a page that
     /// can be confirmed, a quick check is enough; the check can only confirm, and anything else reads in full.
     public mutating func nameEvent() -> [Action] {
-        guard isWatching, phase == .ready || phase == .querying || phase == .confirming else { return [] }
+        guard isWatching, phase != .idle, phase != .connecting else { return [] }
         switch phase {
         case .querying:
             nameEventDuringQuery = true
             return []
-        case .confirming:
+        case .confirming, .verifying:
             isQuickDue = true
             return []
         default:
@@ -214,6 +286,7 @@ public struct PageWatchState: Sendable {
             changedDuringQuery = false
             phase = .querying
             isSettledRead = false
+            readCause = .afterCheck
             return [.query]
         }
         phase = .ready
@@ -230,9 +303,16 @@ public struct PageWatchState: Sendable {
         isTimerPending = false
         guard phase == .ready else {
             if phase == .querying { changedDuringQuery = true }
-            if phase == .confirming { isFullDue = true }
+            if phase == .confirming || phase == .verifying { isFullDue = true }
             return []
         }
+        if isVerifyDue, !isFullDue, previousPage != nil {
+            isVerifyDue = false
+            phase = .verifying
+            readCause = .reread
+            return [.verify]
+        }
+        isVerifyDue = false
         if canConfirm, isQuickDue, !isFullDue {
             isQuickDue = false
             phase = .confirming
@@ -242,6 +322,7 @@ public struct PageWatchState: Sendable {
         isFullDue = false
         phase = .querying
         isSettledRead = true
+        readCause = scheduledCause
         return [.query]
     }
 
@@ -256,10 +337,17 @@ public struct PageWatchState: Sendable {
         self.canConfirm = canConfirm && page != nil
         if askedDuringQuery {
             // The question came after this read began: its answer may belong to an older window, so it is not told.
+            // A recheck is about the same window, so what this read found is still worth keeping.
+            if !askedIsNew, page != nil, let snapshot {
+                rememberedPage = snapshot
+                if isSettledRead { isRememberedPageConfirmed = true }
+            }
             askedDuringQuery = false
+            askedIsNew = false
             changedDuringQuery = false
             phase = .querying
             isSettledRead = false
+            readCause = askedCause
             return [.query]
         }
         if page != nil, let snapshot {
@@ -273,7 +361,8 @@ public struct PageWatchState: Sendable {
         var actions: [Action] = []
         if mustReport || lastSent != .some(page) {
             // A question or a change: events are worth a quick read again.
-            pauseMilliseconds = Self.settleMilliseconds
+            // Not while reports do not go in: the pause grows with every failure.
+            if sendFailures == 0 { pauseMilliseconds = Self.settleMilliseconds }
             mustReport = false
             lastSent = .some(page)
             actions.append(.send(page))
@@ -295,7 +384,7 @@ public struct PageWatchState: Sendable {
             emptyRetries = 0
         } else if emptyRetries > 0 {
             emptyRetries -= 1
-            actions.append(contentsOf: schedule(full: true))
+            actions.append(contentsOf: schedule(full: true, cause: .retry))
         }
         return actions
     }
@@ -303,18 +392,30 @@ public struct PageWatchState: Sendable {
     /// The last `send` did not go into the socket (it was full, or only part of the line went). It counts as not told:
     /// it is owed again, and a read after the pause brings it.
     public mutating func sendFailed() -> [Action] {
-        guard isWatching, phase == .ready || phase == .querying || phase == .confirming else { return [] }
+        guard isWatching, phase != .idle, phase != .connecting else { return [] }
         lastSent = nil
         mustReport = true
-        if phase == .confirming {
+        sendFailures += 1
+        guard sendFailures <= Self.maximumSendRetries else { return [] }
+        pauseMilliseconds = min(Self.settleMilliseconds << sendFailures, Self.maximumSettleMilliseconds)
+        if phase == .confirming || phase == .verifying {
             isFullDue = true
             return []
         }
-        return schedule(full: true)
+        return schedule(full: true, cause: .sendFailed)
     }
 
-    private mutating func schedule(full: Bool) -> [Action] {
-        if full { isFullDue = true } else { isQuickDue = true }
+    private mutating func schedule(full: Bool, cause: ReadCause = .event) -> [Action] {
+        if full {
+            isFullDue = true
+            scheduledCause = cause
+        } else {
+            isQuickDue = true
+        }
+        return arm()
+    }
+
+    private mutating func arm() -> [Action] {
         guard !isTimerPending else { return [] }
         isTimerPending = true
         return [.schedule]

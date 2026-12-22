@@ -661,7 +661,7 @@ struct AtspiPageTests {
         let popup = try popup(role: role)
         let (page, query) = read(popup, previous: popup.previous)
         #expect(page == PageAddress(host: "example.com", path: "/a"))
-        #expect(query.outcome?.reason == "window-below")
+        #expect(query.outcome?.reason == "path-check")
         #expect(query.snapshot == popup.previous, "kept for the next read, also after the menu")
         #expect(query.successfulBus == popup.window.bus)
         #expect(!query.canBeConfirmed, "a quick check needs the window of the page to be the active one")
@@ -680,9 +680,9 @@ struct AtspiPageTests {
         let other = popup.backend.add("document web", under: popup.window, state: Self.shown, uri: "https://other.example.org/b")
         let (page, query) = read(popup, previous: popup.previous)
         #expect(page == PageAddress(host: "other.example.org", path: "/b"))
-        #expect(query.snapshot == AtspiPageSnapshot(
-            window: popup.window, document: other, address: PageAddress(host: "other.example.org", path: "/b")
-        ))
+        #expect(query.snapshot?.window == popup.window)
+        #expect(query.snapshot?.document == other)
+        #expect(query.snapshot?.address == PageAddress(host: "other.example.org", path: "/b"))
         #expect(!query.canBeConfirmed)
     }
 
@@ -714,10 +714,71 @@ struct AtspiPageTests {
         #expect(query.successfulBus == popup.window.bus)
     }
 
-    @Test func twoActiveWindowsOfTheSameAppWithoutADocumentAreADoubt() throws {
+    /// A menu with a submenu: two windows of the app without a document are active.
+    @Test func aMenuWithASubmenuKeepsThePage() throws {
         let popup = try popup(role: "frame")
         popup.backend.add("frame", under: popup.application, state: AtspiState.active)
-        #expect(read(popup, previous: popup.previous).page == nil)
+        #expect(read(popup, previous: popup.previous).page == PageAddress(host: "example.com", path: "/a"))
+    }
+
+    /// No window says that it is active (the menu closed and the window has not taken over yet): the window of the
+    /// page is looked at, as under a menu. A real change to another app comes from the daemon.
+    @Test func noActiveWindowKeepsThePageReadBefore() throws {
+        let popup = try popup(role: "frame")
+        for child in popup.backend.entries[popup.application]?.children ?? [] { popup.backend.entries[child]?.state = 0 }
+        let (page, query) = read(popup, previous: popup.previous)
+        #expect(page == PageAddress(host: "example.com", path: "/a"))
+        #expect(query.outcome?.activeWindows == 0)
+        #expect(!query.canBeConfirmed)
+        #expect(read(popup, previous: nil).page == nil)
+    }
+
+    // MARK: The way to the document instead of the whole window
+
+    /// Under a menu the kept page is checked by the way to it: the children of each node on it, the state of the
+    /// document and its address. No role is read and nothing is walked.
+    @Test func aKeptPageIsCheckedByTheWayToItWithoutAWalk() throws {
+        let popup = try popup(role: "frame")
+        for _ in 0..<60 { popup.backend.add("section", under: popup.application) }
+        popup.backend.calls = []
+        let (page, query) = read(popup, previous: popup.previous)
+        #expect(page == PageAddress(host: "example.com", path: "/a"))
+        #expect(query.outcome?.reason == "path-check")
+        #expect(popup.backend.calls.count { if case .touch = $0 { true } else { false } } == 0, "no second walk of the menu")
+        let below = popup.backend.calls.filter { $0 == .role(popup.document) }
+        #expect(below.isEmpty, "the document is not looked for again")
+    }
+
+    @Test func aChangedWayToTheDocumentReadsTheWindowInFull() throws {
+        let popup = try popup(role: "frame")
+        popup.backend.add("section", under: popup.window)
+        let (page, query) = read(popup, previous: popup.previous)
+        #expect(page == PageAddress(host: "example.com", path: "/a"), "found by the walk, not taken on trust")
+        #expect(query.outcome?.reason == "window-below")
+    }
+
+    /// A second shown document in another active window is a doubt, also one that is no web page: that window may be
+    /// the one in front (a new tab page), and the other one only says that it is active.
+    @Test(arguments: ["brave://newtab/", "https://example.org/"])
+    func anotherActiveWindowWithItsOwnShownDocumentIsADoubt(_ uri: String) {
+        let backend = FakeBackend()
+        let application = backend.add("application", under: backend.root)
+        let first = backend.add("frame", under: application, state: AtspiState.active)
+        backend.add("document web", under: first, state: Self.shown, uri: "https://example.com/a")
+        let second = backend.add("frame", under: application, state: AtspiState.active)
+        backend.add("document web", under: second, state: Self.shown, uri: uri)
+        #expect(Self.run(backend).page == nil)
+    }
+
+    @Test func devToolsBesideThePageInItsOwnWindowStaysAllowedWithSeveralActiveWindows() {
+        let backend = FakeBackend()
+        let application = backend.add("application", under: backend.root)
+        let window = backend.add("frame", under: application, state: AtspiState.active)
+        backend.add("document web", under: window, state: Self.shown, uri: "https://example.com/a")
+        backend.add("document web", under: window, state: Self.shown, uri: "devtools://devtools/")
+        let menu = backend.add("frame", under: application, state: AtspiState.active)
+        backend.add("section", under: menu)
+        #expect(Self.run(backend).page == PageAddress(host: "example.com", path: "/a"))
     }
 
     /// A page found while several windows were active is kept for later reads as well, with the window it is in.
@@ -731,7 +792,8 @@ struct AtspiPageTests {
         let query = AtspiPageQuery(backend: backend)
         query.start { _ in }
         #expect(query.snapshot == AtspiPageSnapshot(
-            window: window, document: document, address: PageAddress(host: "example.com", path: "/a")
+            window: window, document: document, address: PageAddress(host: "example.com", path: "/a"),
+            path: [AtspiPathStep(node: window, children: [panel]), AtspiPathStep(node: panel, children: [document])]
         ))
         #expect(query.successfulBus == window.bus)
     }
@@ -759,6 +821,14 @@ struct AtspiPageTests {
                     perform(state.finished(page, canConfirm: query.canBeConfirmed, snapshot: query.snapshot))
                 case .send(let page):
                     told = .some(page)
+                case .verify:
+                    guard let kept = state.previousPage else {
+                        perform(state.verifyFinished(confirmed: false))
+                        continue
+                    }
+                    var confirmed = false
+                    AtspiPageConfirmation(backend: backend, snapshot: kept, kind: .path).start { confirmed = $0 }
+                    perform(state.verifyFinished(confirmed: confirmed))
                 default: break
                 }
             }
@@ -867,7 +937,7 @@ struct AtspiPageTests {
         #expect(read(popup, previous: popup.previous).page == nil)
     }
 
-    @Test func aPageThatIsNotShownOrHasAnotherAddressOrCannotBeReadIsNotKept() throws {
+    @Test func aHiddenOrUnreadablePageIsNotKeptAndAnotherAddressIsReadAnew() throws {
         let hidden = try popup()
         hidden.backend.entries[hidden.document]?.state = 0
         #expect(read(hidden, previous: hidden.previous).page == nil)
@@ -1187,7 +1257,7 @@ struct AtspiPageTests {
         #expect(!watch.contains("lastPageSnapshot"), "the state alone decides what may be kept")
         let daemon = try String(contentsOf: Self.packageRoot.appendingPathComponent("Sources/GestoLinuxSystem/DaemonApp.swift"), encoding: .utf8)
         let guarded = try #require(daemon.range(of: "environment[\"GESTO_PAGE_DIAGNOSTICS\"] != nil"))
-        let line = try #require(daemon.range(of: "page-diagnostic blocked="))
+        let line = try #require(daemon.range(of: "page-diagnostic t=\\(milliseconds) blocked="))
         #expect(guarded.upperBound < line.lowerBound)
         #expect(daemon.components(separatedBy: "page-diagnostic").count == 2, "one line, the verdict only")
     }

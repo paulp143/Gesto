@@ -578,7 +578,8 @@ public final class DaemonApp {
             case .blocked(let isBlocked):
                 // Only with the test switch of the page watch: the verdict alone, never an address.
                 if environment["GESTO_PAGE_DIAGNOSTICS"] != nil {
-                    log("page-diagnostic blocked=\(isBlocked ? "yes" : "no")")
+                    let milliseconds = DispatchTime.now().uptimeNanoseconds / 1_000_000
+                    log("page-diagnostic t=\(milliseconds) blocked=\(isBlocked ? "yes" : "no")")
                 }
                 updateTriggerActivity()
             }

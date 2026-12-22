@@ -130,7 +130,8 @@ extension AtspiBackend {
 /// deadline ends the read with the page found so far if it is exactly one web page, and with "no page" otherwise.
 ///
 /// What is read: the children of the registry and of the applications, the state of the windows, the role name of
-/// the nodes below the active window up to the document, the state of that document and its attribute `URI`.
+/// the nodes below the active window up to the document, the state of that document and its attribute `URI`. With a
+/// menu in front or no active window, the page read before is checked by the way to it, or its window is read.
 /// Nothing is opened below a document (so nothing of a page is read), nor below an entry, a password field or the
 /// bars of the browser, and no node is ever asked for its text.
 public final class AtspiPageQuery {
@@ -172,7 +173,7 @@ public final class AtspiPageQuery {
     /// Why a read ended, with counts and nothing else: no address, no name, no text. Only for the diagnostic line
     /// that the test switch of the agent prints, and for the tests.
     public struct Outcome: Equatable, Sendable {
-        /// `registry`, `no-active-window`, `no-document`, `walk-ended`, `node-limit`, `window-below`, `deadline` or
+        /// `registry`, `no-active-window`, `no-document`, `walk-ended`, `node-limit`, `window-below`, `path-check`, `deadline` or
         /// `cancelled`.
         public let reason: String
         public let activeWindows: Int
@@ -205,8 +206,14 @@ public final class AtspiPageQuery {
 
     /// The page read before, which a menu or a moment without a document may keep (`keepPreviousPage`).
     private let previous: AtspiPageSnapshot?
-    /// With several active windows: the window each node below them belongs to.
-    private var windowOfNode: [AtspiNodeRef: AtspiNodeRef] = [:]
+    /// The tree as far as it was read: the parent of every node below a window, and the children of every node that
+    /// was opened. Kept only while this read runs.
+    private var parentOfNode: [AtspiNodeRef: AtspiNodeRef] = [:]
+    private var childrenOfNode: [AtspiNodeRef: [AtspiNodeRef]] = [:]
+    /// Every document that is shown, a web page or not.
+    private var shownDocuments: [AtspiNodeRef] = []
+    /// The check by the way to the document, while it runs.
+    private var pathCheck: AtspiPageConfirmation?
 
     /// `preferredBus`: the bus name of the app that held the page last time. If its window is the active one, the
     /// other apps are not asked at all. `previous`: the page of the last read that found one.
@@ -271,7 +278,10 @@ public final class AtspiPageQuery {
     /// state) are all read: exactly one web page among all of them is the page.
     private func decide(_ active: [AtspiNodeRef]) {
         activeWindows = active
-        guard !active.isEmpty else { return finish(nil, because: "no-active-window") }
+        guard !active.isEmpty else {
+            // A menu closed and the window has not taken over yet: a change to another app comes from the daemon.
+            return previous == nil ? finish(nil, because: "no-active-window") : keepPreviousPage()
+        }
         startWalk()
     }
 
@@ -350,11 +360,9 @@ public final class AtspiPageQuery {
                 done()
             }
         }, then: {
-            if self.activeWindows.count > 1 {
-                for (parent, children) in zip(parents, childrenOfParent) {
-                    let top = self.windowOfNode[parent] ?? parent
-                    for child in children { self.windowOfNode[child] = top }
-                }
+            for (parent, children) in zip(parents, childrenOfParent) {
+                self.childrenOfNode[parent] = children
+                for child in children { self.parentOfNode[child] = parent }
             }
             self.readLevel(Array(childrenOfParent.joined()), depth: depth + 1)
         })
@@ -408,6 +416,7 @@ public final class AtspiPageQuery {
                     return closeDocument()
                 }
                 guard bits & AtspiState.showing != 0 else { return closeDocument() }
+                self.shownDocuments.append(documents[index])
                 self.backend.uri(of: documents[index]) { reply in
                     switch reply {
                     case .success(let uri?):
@@ -451,11 +460,38 @@ public final class AtspiPageQuery {
     /// A shown document whose state or address could not be read, or that has not answered by the end of the time,
     /// is a doubt as well: it could be a second page.
     private func finishWithPages(because reason: String) {
-        let isSure = pages.count == 1 && !isDoubtful && documentsOpen == 0
-        if isSure, let window = windowBelow ?? (activeWindows.count == 1 ? activeWindows.first : windowOfNode[pageDocuments[0]]) {
-            snapshot = AtspiPageSnapshot(window: window, document: pageDocuments[0], address: pages[0])
+        var isSure = pages.count == 1 && !isDoubtful && documentsOpen == 0
+        // With several active windows any shown document in another window is a doubt, also one that is no web page:
+        // that window may be the one in front, and the one with the page only says that it is active. Documents beside
+        // the page in its own window (DevTools) stay allowed.
+        if isSure, windowBelow == nil, activeWindows.count > 1 {
+            let own = window(of: pageDocuments[0])
+            isSure = !shownDocuments.contains { window(of: $0) != own }
+        }
+        if isSure {
+            snapshot = AtspiPageSnapshot(
+                window: window(of: pageDocuments[0]), document: pageDocuments[0], address: pages[0],
+                path: path(to: pageDocuments[0])
+            )
         }
         finish(isSure ? pages[0] : nil, because: reason)
+    }
+
+    private func window(of node: AtspiNodeRef) -> AtspiNodeRef {
+        var current = node
+        while let parent = parentOfNode[current] { current = parent }
+        return current
+    }
+
+    /// From the window down to the parent of `document`.
+    private func path(to document: AtspiNodeRef) -> [AtspiPathStep] {
+        var steps: [AtspiPathStep] = []
+        var current = document
+        while let parent = parentOfNode[current] {
+            steps.append(AtspiPathStep(node: parent, children: childrenOfNode[parent] ?? []))
+            current = parent
+        }
+        return steps.reversed()
     }
 
     /// The walk found no (shown) document. Chromium fills its tree only after something asked for it, so the
@@ -463,7 +499,9 @@ public final class AtspiPageQuery {
     private func walkEnded() {
         if windowBelow != nil { return finishWithPages(because: "window-below") }
         if sawDocument { return finishWithPages(because: "walk-ended") }
-        guard !didTouch else { return keepPreviousPage() }
+        // A menu of the browser whose page may be kept is not touched and walked a second time.
+        let isMenu = previous.map { kept in activeWindows.contains { $0.bus == kept.window.bus } } ?? false
+        guard !didTouch, !isMenu else { return keepPreviousPage() }
         didTouch = true
         let windows = activeWindows
         forEachConcurrently(windows.count, { index, done in
@@ -473,19 +511,30 @@ public final class AtspiPageQuery {
         })
     }
 
-    /// No active window holds a document. If exactly one of them belongs to the app of the page to keep, the window of
-    /// that page is read in full, as if it were the active one: that is what lies below the context menu that a right
-    /// click opens (a window of its own, whose role is that of any window). What is shown there now counts, also
-    /// another page than before; none or several is no page. Asking only the old document would not do: it can still
-    /// say that it is shown after another page took its place. Limit and deadline hold for the whole read. Whether a
+    /// No active window holds a document, or none is active. If the active windows include one of the app of the page
+    /// to keep (the context menu that a right click opens, with its submenus: windows of their own, whose role is that
+    /// of any window), or there is none, the page read before is looked at again: first by the way to it
+    /// (`AtspiPageConfirmation.Kind.path`), and only if that does not confirm it, the window of that page is read in
+    /// full, as if it were the active one. What is shown there then counts, also another page than before; none or
+    /// several is no page. Asking only the old document would not do: it can still say that it is shown after another
+    /// page took its place, but then the way to it has changed. Limit and deadline hold for the whole read. Whether a
     /// page may be kept at all is decided by the caller, which passes `previous` only while the window in front did
     /// not change.
     private func keepPreviousPage() {
-        guard let previous, activeWindows.count(where: { $0.bus == previous.window.bus }) == 1 else {
+        guard let previous, activeWindows.isEmpty || activeWindows.contains(where: { $0.bus == previous.window.bus }) else {
             return finish(nil, because: "no-document")
         }
         windowBelow = previous.window
-        expandLevel([previous.window], depth: 0)
+        let check = AtspiPageConfirmation(backend: backend, snapshot: previous, kind: .path)
+        pathCheck = check
+        check.start { confirmed in
+            self.answered {
+                self.pathCheck = nil
+                guard confirmed else { return self.expandLevel([previous.window], depth: 0) }
+                self.snapshot = previous
+                self.finish(previous.address, because: "path-check")
+            }
+        }
     }
 
     // MARK: Running
@@ -497,6 +546,8 @@ public final class AtspiPageQuery {
             reason: reason, activeWindows: activeWindows.count, nodesRead: nodesRead, webPages: pages.count
         )
         steps = []
+        pathCheck?.cancel()
+        pathCheck = nil
         // The app of the window that holds the page, also when a window of another app says it is active.
         if page != nil { successfulBus = snapshot?.window.bus }
         let done = completion
