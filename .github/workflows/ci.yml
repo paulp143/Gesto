@@ -87,7 +87,8 @@ jobs:
     # jammy (Ubuntu 22.04, GTK 4.6) matches Zorin OS 17, the oldest supported desktop.
     name: GestoLinux (Linux)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # A manual run also makes a release build for the test .deb.
+    timeout-minutes: 30
     container:
       image: swift:6.0-jammy
     steps:
@@ -123,9 +124,27 @@ jobs:
           bash scripts/tests/test-build-linux.sh
           bash scripts/tests/test-make-deb.sh
           bash scripts/tests/test-install-user.sh
+          bash scripts/tests/test-install-local.sh
           bash scripts/tests/test-make-linux-archive.sh
           bash scripts/tests/test-sign-linux.sh
           bash scripts/tests/test-publish-draft.sh
+
+      # A .deb of the branch for the acceptance test on a real machine, only when the workflow is started by hand.
+      # It is unsigned and no release: version 0.0.0 keeps it apart from every published package.
+      - name: Build an unsigned .deb for testing
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          scripts/release/build-linux.sh --version 0.0.0 --output build/linux-stage
+          scripts/release/make-deb.sh --stage build/linux-stage --version 0.0.0 --output build/test-linux
+
+      - name: Upload the test .deb
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: gesto-test-deb
+          path: build/test-linux/gesto_*.deb
+          if-no-files-found: error
+          retention-days: 7
 
   app-macos:
     # macos-15 runs the tests on an OS without Liquid Glass (issues #38, #39): the fallback paths
