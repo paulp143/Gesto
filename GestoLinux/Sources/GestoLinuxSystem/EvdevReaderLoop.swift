@@ -146,6 +146,9 @@ struct EvdevReaderLoop {
                 if revents == 0 { continue }
                 if !serve(devices[index], revents: revents, buffer: buffer) { gone.append(index) }
             }
+            // A key or modifier stroke ends through the control pipe, often with every mouse at rest: without
+            // this its action would wait for the next mouse event. A served device has emptied the list already.
+            deliverEnds()
             for index in gone.reversed() { remove(at: index) }
 
             let hotplug = watcher != nil && Int32(pollFDs[2].revents) & Int32(POLLIN) != 0
@@ -364,12 +367,16 @@ struct EvdevReaderLoop {
                 configuration.onTrailTick()
                 pendingTrailTick = false
             }
-            for end in pendingEnds { configuration.onStrokeEnd(end) }
-            pendingEnds.removeAll(keepingCapacity: true)
+            deliverEnds()
         } else if revents & Int32(POLLERR | POLLHUP | POLLNVAL) != 0 {
             isAlive = false
         }
         return isAlive
+    }
+
+    private mutating func deliverEnds() {
+        for end in pendingEnds { configuration.onStrokeEnd(end) }
+        pendingEnds.removeAll(keepingCapacity: true)
     }
 
     private mutating func accept(_ raw: input_event, from device: MouseDevice) {
