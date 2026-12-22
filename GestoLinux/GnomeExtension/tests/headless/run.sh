@@ -44,6 +44,11 @@
 # on Gesto's English texts are meant for a run without it.
 # The file index (tracker-miner-fs-3, localsearch) is silenced for the run with D-Bus service files in the temporary
 # folder, so Nautilus cannot start it on the private bus; the end of the run checks that none of it runs.
+# The CPU numbers of the Brave section depend on how the agent was built. For numbers that mean something for users,
+# point GESTO_HEADLESS_AGENT at a release build (the script builds nothing). Build it on the machine of the run, in
+# GestoLinux/Desktop (the package of the GTK programs):  swift build -c release --product gesto-agent  and use
+# GestoLinux/Desktop/.build/release/gesto-agent. A debug build is several times slower and is what a plain
+# `swift build` makes.
 # GESTO_HEADLESS_BRAVE=<path to brave-browser> and GESTO_HEADLESS_AGENT=<a built gesto-agent> (both are needed, and
 # python3) switch on the section "Brave", which is off by default and has a time limit of its own (120 s more). It
 # tests the page reading of the agent over AT-SPI (issue #336) with the real browser, all inside the test shell:
@@ -1590,15 +1595,41 @@ brave_tests() {
     done
     driver_send "pid"
     driver_read line 5
-    local agent_pid="${line#pid: }" reads_before agent_before browser_before
+    local agent_pid="${line#pid: }" reads_before agent_before browser_before log_lines
+    local agent_idle browser_idle agent_watching browser_watching
     [[ "$agent_pid" =~ ^[0-9]+$ ]] || die "the driver did not name the agent's process: $line"
+    # First without the watch: the ticking page and the browser alone, and the agent connected to nothing (page-watch
+    # 0 closes its connection). That is what the watch costs on top of it, when the next 10 s are measured.
+    driver_send 'send page-watch\t0\t8'
+    sleep 3
+    agent_before="$(cpu_ms "$agent_pid")"
+    browser_before="$(browser_cpu_ms)"
+    sleep 10
+    agent_idle=$(($(cpu_ms "$agent_pid") - agent_before))
+    browser_idle=$(($(browser_cpu_ms) - browser_before))
+    attempts=0
+    until page_is 'page\t1\t127.0.0.1\t/ticker.html'; do
+        attempts=$((attempts + 1))
+        [[ "$attempts" -lt 10 ]] || { report_page_failure "$attempts"; die "the ticking page was not reported again"; }
+    done
+    log_lines="$(wc -l <"$agent_log")"
     reads_before="$(count_reads)"
     agent_before="$(cpu_ms "$agent_pid")"
     browser_before="$(browser_cpu_ms)"
     sleep 10
-    echo "MEASURED: 10 s with a title that changes five times a second: $(($(count_reads) - reads_before)) reads of the page," \
-        "CPU time of the agent $(($(cpu_ms "$agent_pid") - agent_before)) ms," \
-        "of the browser (all its processes) $(($(browser_cpu_ms) - browser_before)) ms"
+    agent_watching=$(($(cpu_ms "$agent_pid") - agent_before))
+    browser_watching=$(($(browser_cpu_ms) - browser_before))
+    echo "MEASURED: 10 s on a page whose title changes five times a second, without page-watch: CPU time of the agent" \
+        "$agent_idle ms, of the browser (all its processes) $browser_idle ms"
+    echo "MEASURED: the same 10 s with page-watch 1: $(($(count_reads) - reads_before)) reads of the page, CPU time of the" \
+        "agent $agent_watching ms, of the browser $browser_watching ms"
+    echo "MEASURED: what the watch costs on top: agent $((agent_watching - agent_idle)) ms, browser" \
+        "$((browser_watching - browser_idle)) ms (a debug build of the agent is several times slower than a release build)"
+    local pause reads_at
+    for pause in 100 200 400 800 1000; do
+        reads_at="$(tail -n +"$((log_lines + 1))" "$agent_log" | grep -c "page-diagnostic read .* pause=$pause\$")" || true
+        echo "MEASURED: reads after a pause of $pause ms: $reads_at"
+    done
     driver_send "ask 5"
     driver_read line 10
     echo "MEASURED: one read while the title ticks, $line"

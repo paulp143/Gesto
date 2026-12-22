@@ -150,7 +150,9 @@ final class AgentPageWatch {
             queryToken += 1
             query = nil
             if page != nil { lastPageBus = running.successfulBus }
-            if let outcome = running.outcome { AgentPageDiagnostics.read(outcome, foundPage: page != nil) }
+            if let outcome = running.outcome {
+                AgentPageDiagnostics.read(outcome, foundPage: page != nil, pauseMilliseconds: state.pauseMilliseconds)
+            }
             perform(state.finished(page))
         }
         // The whole read has a limit; a browser that hangs ends it as "no page" until the next event.

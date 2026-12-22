@@ -14,10 +14,10 @@ enum AgentPageDiagnostics {
         write("connection \(isOpen ? "open" : "failed") events-missing-mask=\(missingEvents)")
     }
 
-    /// How a read ended.
-    static func read(_ outcome: AtspiPageQuery.Outcome, foundPage: Bool) {
+    /// How a read ended. `pauseMilliseconds`: the pause that led to the read (100 up to 1000 while events keep coming).
+    static func read(_ outcome: AtspiPageQuery.Outcome, foundPage: Bool, pauseMilliseconds: Int) {
         write("read reason=\(outcome.reason) active-windows=\(outcome.activeWindows) nodes=\(outcome.nodesRead) "
-            + "web-pages=\(outcome.webPages) page=\(foundPage ? "found" : "none")")
+            + "web-pages=\(outcome.webPages) page=\(foundPage ? "found" : "none") pause=\(pauseMilliseconds)")
     }
 
     private static func write(_ text: String) {
