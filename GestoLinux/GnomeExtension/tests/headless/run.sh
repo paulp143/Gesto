@@ -1364,17 +1364,29 @@ allowed_reports_at_least() {
     [[ "$found" -ge "$1" ]]
 }
 
-# testbed_reads, testbed_checks: the full reads and the checks instead of one that the agent of the testbed wrote a
-# diagnostic line for (into the log of the testbed, whose standard error it inherits).
+# testbed_reads, testbed_path_checks, testbed_checks: what the agent of the testbed wrote a diagnostic line for (into the
+# log of the testbed, whose standard error it inherits). A full read walks a window (every read line but those that
+# end with reason=path-check, which only checked the way to the page); a path check is such a read or a check of its
+# own; checks are the path and quick checks of their own.
 testbed_reads() {
     local found
-    found="$(grep -c "page-diagnostic .* read " "$daemon_log")" || true
+    found="$(grep "page-diagnostic .* read " "$daemon_log" | grep -vc "reason=path-check")" || true
+    echo "$found"
+}
+testbed_path_checks() {
+    local found
+    found="$(grep -cE "page-diagnostic .*( read reason=path-check | path-check confirmed=)" "$daemon_log")" || true
     echo "$found"
 }
 testbed_checks() {
     local found
     found="$(grep -cE "page-diagnostic .* (path|quick)-check " "$daemon_log")" || true
     echo "$found"
+}
+
+# last_verdict_is <true|false>: the last thing the testbed said about the block.
+last_verdict_is() {
+    [[ "$(grep -E '^testbed: gestures blocked ' "$daemon_log" | tail -n 1)" == "testbed: gestures blocked $1" ]]
 }
 
 # testbed_agent_pid: the gesto-agent below the running testbed, nothing if there is none.
@@ -1531,18 +1543,19 @@ site_block_tests() {
     reads_before="$(testbed_reads)"
     sleep 15
     echo "MEASURED: $(($(testbed_reads) - reads_before)) full reads in 15 s without input, by cause:"
-    grep -oE " read .* cause=[a-z-]+" "$daemon_log" | tail -n +"$((reads_before + 1))" | grep -oE "cause=[a-z-]+" \
-        | sort | uniq -c || echo "(none)"
+    grep -oE " read .* cause=[a-z-]+" "$daemon_log" | grep -v "reason=path-check" | tail -n +"$((reads_before + 1))" \
+        | grep -oE "cause=[a-z-]+" | sort | uniq -c || echo "(none)"
     [[ $(($(testbed_reads) - reads_before)) -le 2 ]] || die "full reads went on without any input"
 
     # What ten right clicks on the blocked page cost the agent: each opens the context menu, the scripted press is what
     # the daemon sees of it, Esc closes it.
     echo "== ten right clicks on the blocked page: CPU time of the agent"
-    local agent_pid checks_before cpu_before click
+    local agent_pid checks_before paths_before cpu_before click full
     agent_pid="$(testbed_agent_pid)"
     [[ -n "$agent_pid" ]] || die "no agent process below the testbed"
     reads_before="$(testbed_reads)"
     checks_before="$(testbed_checks)"
+    paths_before="$(testbed_path_checks)"
     cpu_before="$(cpu_ms "$agent_pid")"
     for click in $(seq 10); do
         open_context_menu
@@ -1552,8 +1565,13 @@ site_block_tests() {
         sleep 1
     done
     local spent=$(($(cpu_ms "$agent_pid") - cpu_before))
+    full=$(($(testbed_reads) - reads_before))
     echo "MEASURED: $click right clicks: $spent ms of CPU time of the agent, $((spent / click)) ms per click," \
-        "$(($(testbed_reads) - reads_before)) full reads, $(($(testbed_checks) - checks_before)) checks"
+        "$full full reads, $(($(testbed_path_checks) - paths_before)) path checks," \
+        "$(($(testbed_checks) - checks_before)) checks of their own (path and quick)"
+    echo "MEASURED: the diagnostic lines of the last two clicks:"
+    grep -F "page-diagnostic" "$daemon_log" | tail -n 16
+    [[ "$full" -le 3 ]] || die "$full full reads for $click right clicks on a page that did not change"
     lines "$daemon_log" "testbed: gestures blocked false" 0 || die "the block did not hold over ten right clicks"
 
     # The page kept for the menu must not outlive the page: navigation while a menu is open, and after it. Nobody works
@@ -1656,6 +1674,29 @@ site_block_tests() {
     sleep 1
     tap 67
     testbed_logged "testbed: trigger down" 2
+    stop_daemon
+    net_sample
+
+    # A right click at once after the window of the blocked page came to the front: the menu may be open before the
+    # agent has confirmed the page. The event of the window that becomes active again after Esc reads it anew, so the
+    # block holds without any further press.
+    echo "== a right click at once after the blocked window came to the front"
+    start_blocking_testbed windows-menu '"secondaryButtonDrag"'
+    wait_until "the profile of the browser" grep -qiF "profile: brave" "$daemon_log"
+    sleep 1
+    lines "$daemon_log" "testbed: gestures blocked true" 0 || die "the window in front should be the one that is allowed"
+    move 640 500
+    press 56
+    tap 1
+    release 56
+    test_input SecondaryButton true
+    test_input SecondaryButton false
+    sleep 1
+    tap 1
+    sleep 2
+    echo "MEASURED: what the agent and the daemon said:"
+    grep -F "page-diagnostic" "$daemon_log" || echo "(no diagnostic line)"
+    last_verdict_is true || die "the page is not blocked after a right click at once after the window change"
     stop_daemon
     net_sample
     # The next section starts from nothing: no pipe and no settings file of these cases are left for it.
