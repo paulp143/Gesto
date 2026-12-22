@@ -321,6 +321,9 @@ typedef void (*gesto_atspi_reply_cb)(void *context, int ok, unsigned long long n
 enum { GESTO_ATSPI_EVENT = 0, GESTO_ATSPI_LOST = 1, GESTO_ATSPI_EVENTS_COMPLETE = 2 };
 /* Asks the registry again for the events whose registration failed; nothing if none failed or a try is under way. */
 void gesto_atspi_register_missing(void *handle);
+/* From now on only the events whose sender is the bus name `bus` (the browser of the page) are reported; the others
+   are dropped unread. `NULL` reports all. Events carry no text of the page and are never looked at. */
+void gesto_atspi_set_event_sender(void *handle, const char *bus);
 /* Bit n (0 to 3) is set while the registration of event n is missing. Only for the diagnostic code of the test
    switch: it says nothing about any page. */
 int gesto_atspi_failed_events(void *handle);

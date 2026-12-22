@@ -205,6 +205,65 @@ struct PageWatchStateTests {
         #expect(state.watch(true) == [.connect])
     }
 
+    // MARK: One more read after an answer
+
+    @Test func rereadingOnceAfterAnAnswerStartsATimerAndReadsAgainAfterIt() {
+        var state = watching()
+        #expect(state.rereadOnce() == [.schedule])
+        #expect(state.timerFired() == [.query])
+        // What the second read finds is told only if it differs from the first.
+        #expect(state.finished(first).isEmpty)
+        #expect(state.rereadOnce() == [.schedule])
+        #expect(state.timerFired() == [.query])
+        #expect(state.finished(second) == [.send(second)])
+    }
+
+    @Test func rereadingNeedsAWatchAndAConnection() {
+        var idle = PageWatchState()
+        #expect(idle.rereadOnce().isEmpty)
+        var connecting = PageWatchState()
+        _ = connecting.watch(true)
+        #expect(connecting.rereadOnce().isEmpty)
+    }
+
+    // MARK: Constant events slow the reads down
+
+    @Test func theSamePageAgainAndAgainLengthensThePauseUpToASecond() {
+        var state = watching()
+        #expect(state.pauseMilliseconds == PageWatchState.settleMilliseconds)
+        var pauses: [Int] = []
+        for _ in 0..<8 {
+            _ = state.event()
+            _ = state.timerFired()
+            _ = state.finished(first)
+            pauses.append(state.pauseMilliseconds)
+        }
+        #expect(pauses == [200, 400, 800, 1000, 1000, 1000, 1000, 1000])
+        #expect(PageWatchState.maximumSettleMilliseconds == 1000)
+    }
+
+    @Test func aChangeOfThePageOrAQuestionStartsTheShortPauseAgain() {
+        var state = watching()
+        for _ in 0..<4 {
+            _ = state.event()
+            _ = state.timerFired()
+            _ = state.finished(first)
+        }
+        #expect(state.pauseMilliseconds == PageWatchState.maximumSettleMilliseconds)
+        _ = state.event()
+        _ = state.timerFired()
+        #expect(state.finished(second) == [.send(second)])
+        #expect(state.pauseMilliseconds == PageWatchState.settleMilliseconds)
+        for _ in 0..<3 {
+            _ = state.event()
+            _ = state.timerFired()
+            _ = state.finished(second)
+        }
+        #expect(state.pauseMilliseconds > PageWatchState.settleMilliseconds)
+        _ = state.watch(true)
+        #expect(state.pauseMilliseconds == PageWatchState.settleMilliseconds)
+    }
+
     // MARK: Events that the registry did not take
 
     @Test func aRefusedRegistrationDoesNotEndTheConnectionAndThePageIsStillRead() {

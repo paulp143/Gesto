@@ -23,6 +23,15 @@ public struct PageWatchState: Sendable {
 
     /// How long events are collected before the page is read: the address is right once the load is complete.
     public static let settleMilliseconds = 100
+    /// The longest pause while events keep coming and the page stays the same: a page that changes its title every
+    /// second or a busy browser would otherwise cost a read for every burst. A change of the page still arrives in
+    /// about this time.
+    public static let maximumSettleMilliseconds = 1000
+
+    /// The pause to use for the next `.schedule`: `settleMilliseconds`, longer (doubled each time, up to
+    /// `maximumSettleMilliseconds`) after reads that found the same page again. A change of the page and every
+    /// question of the daemon start it again.
+    public private(set) var pauseMilliseconds = PageWatchState.settleMilliseconds
 
     private enum Phase { case idle, connecting, ready, querying }
 
@@ -39,8 +48,10 @@ public struct PageWatchState: Sendable {
     private var lastSent: PageAddress??
     /// The registry refused or failed to register some events. The page is read on request all the same; what is
     /// missing is only the notice of a change. A page that is told stays right until the daemon asks again, which it
-    /// does at every focus change and at every press that is passed through on a blocked page, so an old block ends
-    /// at the next press, and a page that changed to a blocked one unnoticed counts as allowed, the safe side.
+    /// does at every focus change and at every press of the trigger button, or of any mouse button when the trigger
+    /// is a key, that is passed through on a blocked page. Until then an old block can stand (the page changed
+    /// without a notice); it ends with that press, and a page that changed to a blocked one unnoticed counts as
+    /// allowed, the safe side. The registrations are asked for again once after a second and with every question.
     private var isMissingEvents = false
 
     public init() {}
@@ -54,6 +65,7 @@ public struct PageWatchState: Sendable {
         }
         isWatching = true
         mustReport = true
+        pauseMilliseconds = Self.settleMilliseconds
         switch phase {
         case .idle:
             phase = .connecting
@@ -81,6 +93,14 @@ public struct PageWatchState: Sendable {
         isMissingEvents = !eventsComplete
         phase = .querying
         return [.query]
+    }
+
+    /// The daemon's question was answered: one more read after the pause. When two windows of the browser change
+    /// places, the state `ACTIVE` can still be the old one at the first read; the second read finds the right one. It
+    /// is told only if it differs. Called once per answer, so it is no polling.
+    public mutating func rereadOnce() -> [Action] {
+        guard isWatching, phase == .ready || phase == .querying else { return [] }
+        return schedule()
     }
 
     /// A later try got the missing events registered.
@@ -130,9 +150,13 @@ public struct PageWatchState: Sendable {
         }
         var actions: [Action] = []
         if mustReport || lastSent != .some(page) {
+            // A question or a change: events are worth a quick read again.
+            pauseMilliseconds = Self.settleMilliseconds
             mustReport = false
             lastSent = .some(page)
             actions.append(.send(page))
+        } else {
+            pauseMilliseconds = min(pauseMilliseconds * 2, Self.maximumSettleMilliseconds)
         }
         if changedDuringQuery {
             // What was read may be old already; the read after the pause says what is true. The result above is told

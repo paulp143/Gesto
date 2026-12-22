@@ -23,8 +23,13 @@ final class AgentPageWatch {
     /// Timers cannot be taken back; one that runs after its time has changed (its token differs) does nothing.
     private var settleToken = 0
     private var queryToken = 0
-    /// The bus name of the app that held the last page; kept only while the watch runs.
-    private var lastPageBus: String?
+    /// The bus name of the app that held the last page; kept only while the watch runs. Only its events count.
+    private var lastPageBus: String? {
+        didSet { if lastPageBus != oldValue { bus?.setEventSender(lastPageBus) } }
+    }
+    /// The daemon asked and the answer is not sent yet: after it, one more read follows.
+    private var isAnswering = false
+    private var registrationToken = 0
 
     init(send: @escaping (AgentToDaemon) -> Bool) {
         self.send = send
@@ -36,6 +41,7 @@ final class AgentPageWatch {
     /// The daemon's `page-watch`, with the number of the question.
     func watch(_ enabled: Bool, number: Int) {
         self.number = number
+        isAnswering = enabled
         perform(state.watch(enabled))
     }
 
@@ -56,7 +62,13 @@ final class AgentPageWatch {
                 let message = page.map { AgentToDaemon.page(number: number, host: $0.host, path: $0.path) }
                     ?? .pageNone(number: number)
                 // A line that did not go in whole was not told: it is owed again.
-                if !send(message) { perform(state.sendFailed()) }
+                if !send(message) {
+                    perform(state.sendFailed())
+                } else if isAnswering {
+                    // Once per answer: the first read can be older than the window change that caused the question.
+                    isAnswering = false
+                    perform(state.rereadOnce())
+                }
             }
         }
     }
@@ -68,6 +80,7 @@ final class AgentPageWatch {
             connected: { [unowned self] isOpen, eventsComplete in
                 AgentPageDiagnostics.connection(isOpen: isOpen, missingEvents: self.bus?.failedEvents ?? 0)
                 perform(state.connected(isOpen, eventsComplete: eventsComplete))
+                if isOpen && !eventsComplete { retryRegistrationOnce() }
             },
             // An event that can change the page, or the end of the connection: then no page, until the daemon asks again.
             event: { [unowned self] kind in
@@ -81,7 +94,20 @@ final class AgentPageWatch {
         self.bus = bus
     }
 
+    /// Events that the registry refused at the start are asked for once more after a second, not at once (it may
+    /// have been busy). One try, no polling; a later `page-watch 1` tries again as well.
+    private func retryRegistrationOnce() {
+        registrationToken += 1
+        let token = registrationToken
+        after(milliseconds: 1000) { [weak self] in
+            guard let self, token == self.registrationToken else { return }
+            self.bus?.registerMissingEvents()
+        }
+    }
+
     private func disconnect() {
+        registrationToken += 1
+        isAnswering = false
         settleToken += 1
         queryToken += 1
         lastPageBus = nil
@@ -124,7 +150,8 @@ final class AgentPageWatch {
     private func scheduleSettle() {
         settleToken += 1
         let token = settleToken
-        after(milliseconds: UInt32(PageWatchState.settleMilliseconds)) { [weak self] in
+        // Longer while events keep coming and nothing changes (the state decides).
+        after(milliseconds: UInt32(state.pauseMilliseconds)) { [weak self] in
             guard let self, token == self.settleToken else { return }
             self.perform(self.state.timerFired())
         }
@@ -179,6 +206,12 @@ private final class AgentAtspiBus: AtspiBackend {
         }, eventContext, { context in
             if let context { Unmanaged<Callbacks>.fromOpaque(context).release() }
         })
+    }
+
+    /// From now on only the events of this bus name (the browser of the page) are reported; `nil`: all.
+    func setEventSender(_ name: String?) {
+        guard let handle else { return }
+        if let name { gesto_atspi_set_event_sender(handle, name) } else { gesto_atspi_set_event_sender(handle, nil) }
     }
 
     /// Asks the registry again for the events that were refused.

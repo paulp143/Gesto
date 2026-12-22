@@ -21,7 +21,8 @@
 
 #define GESTO_ATSPI_MAXIMUM_CHILDREN 256
 #define GESTO_ATSPI_CALL_TIMEOUT_MS 300
-/* The registry answers RegisterEvent after the first call has woken it; that may take longer than a read. */
+/* The registry may answer RegisterEvent more slowly than a read (the calls use NO_AUTO_START, so nothing is started
+   for them: a registry that is not running fails them at once). */
 #define GESTO_ATSPI_REGISTER_TIMEOUT_MS 1500
 
 struct gesto_atspi {
@@ -36,6 +37,8 @@ struct gesto_atspi {
     int registering;
     /* Bit n: the registration of event n failed and was not repeated successfully since. */
     int failed_mask;
+    /* The bus name whose events count, NULL for all. */
+    char *event_sender;
     gesto_int_cb connected;
     void *connected_ctx;
     gesto_release connected_release;
@@ -52,6 +55,7 @@ static void atspi_unref(gesto_atspi *atspi) {
     }
     g_clear_object(&atspi->cancellable);
     g_clear_object(&atspi->connection);
+    g_free(atspi->event_sender);
     g_free(atspi);
 }
 
@@ -81,12 +85,16 @@ static void atspi_connect_done(gesto_atspi *atspi, int ok) {
 static void atspi_event(GDBusConnection *connection, const gchar *sender, const gchar *path, const gchar *interface,
                         const gchar *signal, GVariant *parameters, gpointer data) {
     (void)connection;
-    (void)sender;
     (void)path;
     (void)interface;
     (void)signal;
     (void)parameters;
     gesto_atspi *atspi = data;
+    /* Once the browser of the page is known, the changes that other apps and elements report are dropped here,
+       unread: the parameters are never looked at, only the name of the sender. */
+    if (atspi->event_sender != NULL && (sender == NULL || strcmp(sender, atspi->event_sender) != 0)) {
+        return;
+    }
     if (!atspi->closed && atspi->event != NULL) {
         atspi->event(atspi->event_ctx, GESTO_ATSPI_EVENT);
     }
@@ -184,6 +192,15 @@ void gesto_atspi_register_missing(void *handle) {
             atspi_register(atspi, index);
         }
     }
+}
+
+void gesto_atspi_set_event_sender(void *handle, const char *bus) {
+    gesto_atspi *atspi = handle;
+    if (atspi == NULL || atspi->closed) {
+        return;
+    }
+    g_free(atspi->event_sender);
+    atspi->event_sender = (bus != NULL && g_dbus_is_name(bus)) ? g_strdup(bus) : NULL;
 }
 
 int gesto_atspi_failed_events(void *handle) {
