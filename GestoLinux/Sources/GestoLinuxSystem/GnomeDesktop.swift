@@ -53,6 +53,14 @@ final class GnomeDesktop: DesktopBackend {
     private var isTriggerSuspended = false
     /// Set from `trigger-down` to `trigger-up`; its timer is the limit of the extension's grab.
     private var heldTimer: (any LinuxOneShotTimer)?
+    /// The search menu, which the extension only shows: what the agent does under X11 happens here.
+    private lazy var searchMenu = ShellSearchMenu(
+        send: { [weak self] in self?.hub?.send($0) },
+        reply: { [weak self] in self?.events?.overlayReply($0) },
+        hint: { [weak self] in
+            self?.hub?.send(.overlay(.hudText($0, milliseconds: LinuxSearchMenu.hintMilliseconds)))
+        }
+    )
 
     init(
         environment: [String: String],
@@ -131,7 +139,11 @@ final class GnomeDesktop: DesktopBackend {
     }
 
     func sendOverlay(_ message: DaemonToAgent) {
-        hub?.send(.overlay(message))
+        switch message {
+        case .searchMenuOpen(let items): searchMenu.open(items)
+        case .searchMenuClose: searchMenu.close()
+        default: hub?.send(.overlay(message))
+        }
     }
 
     func useTrigger(_ trigger: GestureTrigger) {
@@ -153,6 +165,8 @@ final class GnomeDesktop: DesktopBackend {
 
     /// A new press runs a waiting action at once, as under X11.
     func strokePressed() {
+        // The extension closes its menus at a new stroke; the selected text must not stay here either.
+        searchMenu.close()
         guard let pending = endRelease() else { return }
         hub?.send(.modifiersWaitCancel(id: pending.id))
         pending.action()
@@ -265,6 +279,8 @@ final class GnomeDesktop: DesktopBackend {
             sessionWatch = WaylandSessionWatch(environment: environment, onEnd: events.sessionEnded)
         }
         if !connected {
+            // Also a locked screen: nothing of the selection is kept.
+            searchMenu.close()
             answerQueries()
             // The extension is gone and with it its grab; the action is dropped.
             _ = endRelease()
@@ -306,8 +322,10 @@ final class GnomeDesktop: DesktopBackend {
             if watched != .off { events?.triggerUnavailable() }
         case .functionMenuChoose(let menuID, let row):
             events?.overlayReply(.functionMenuChoose(id: menuID, index: row))
+        case .selection, .selectionNone, .searchMenuChoose, .searchMenuClosed, .uriLaunchFailed, .filesLaunchFailed:
+            searchMenu.handle(message)
         default:
-            // The selection and the search menu are not used yet; the probe's hello is the hub's business.
+            // The probe's hello is the hub's business.
             break
         }
     }

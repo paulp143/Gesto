@@ -12,6 +12,7 @@ import './modifiers.test.js';
 import './trigger-state.test.js';
 import './geometry.test.js';
 import './menu-state.test.js';
+import './utf8-cut.test.js';
 
 const loop = new GLib.MainLoop(null, false);
 let failures = 1;

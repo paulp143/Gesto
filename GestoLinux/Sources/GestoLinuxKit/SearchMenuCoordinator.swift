@@ -43,7 +43,7 @@ public final class SearchMenuCoordinator {
     }
     /// Counts the state changes, so a late modifier answer for an older state is recognized.
     private var stateChanges = 0
-    /// `false` without the X11 overlay (no agent, Wayland): the menu cannot be shown then.
+    /// `false` if nothing can show the menu: no agent under X11, no extension under GNOME Wayland.
     public var isEnabled = false
     /// The layout to type with; `nil` if it is unknown or unsupported (`XKBLayoutNames.textLayout`).
     public var textLayout: LinuxKeyboardLayout?
@@ -80,7 +80,7 @@ public final class SearchMenuCoordinator {
     /// The ↓→ gesture: asks the agent to read the selection and show the rows. Nothing happens without rows.
     public func requestOpen(_ settings: GestoSettings) {
         guard isEnabled else {
-            log("search menu needs the X11 overlay")
+            log("search menu needs an overlay")
             return
         }
         let items = LinuxSearchMenu.items(for: settings)

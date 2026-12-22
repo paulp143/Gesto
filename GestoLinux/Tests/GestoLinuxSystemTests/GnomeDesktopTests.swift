@@ -248,6 +248,38 @@ struct GnomeDesktopTests {
         #expect(setup.events.replies == [.functionMenuChoose(id: 4, index: 2)])
     }
 
+    /// The search menu messages of the agent are turned into the ones of the extension, which has no menu of its own
+    /// logic.
+    @Test func theSearchMenuRunsThroughTheExtension() async throws {
+        let setup = try Setup()
+        defer { setup.tearDown() }
+        let client = try await setup.connect()
+        defer { client.disconnect() }
+        let items = [
+            SearchMenuItem(title: "Example", kind: .web(urlTemplate: "https://example.org/?q=%s")),
+            SearchMenuItem(title: "Files", kind: .files),
+        ]
+        setup.desktop.sendOverlay(.searchMenuOpen(items))
+        #expect(await client.receives("selection-read\t1"))
+        client.report(.selection(id: 1, text: PrivateText("gesto")))
+        #expect(await client.receives("search-menu-show\t1\tExample\tFiles"))
+        client.report(.searchMenuChoose(id: 1, row: 0))
+        #expect(await client.receives("open-uri\thttps://example.org/?q=gesto"))
+
+        setup.desktop.sendOverlay(.searchMenuOpen(items))
+        client.report(.selection(id: 3, text: PrivateText("gesto")))
+        client.report(.searchMenuChoose(id: 3, row: 1))
+        #expect(await eventually { !setup.events.replies.isEmpty })
+        #expect(setup.events.replies == [.searchFiles(query: "gesto")])
+
+        setup.desktop.sendOverlay(.searchMenuOpen(items))
+        setup.desktop.strokePressed()
+        #expect(await client.receives("search-menu-hide"))
+
+        client.report(.uriLaunchFailed)
+        #expect(await client.receives("hud-text\t\(LinuxSearchMenu.openFailedHint)\t\(LinuxSearchMenu.hintMilliseconds)"))
+    }
+
     @Test func aCompositorThatWasNotThereAtTheStartIsTriedAgainWithTheExtension() async throws {
         let setup = try Setup(display: "late-wayland")
         defer { setup.tearDown() }

@@ -53,6 +53,26 @@ struct GnomeExtensionRulesTests {
         }
     }
 
+    @Test func onlyTheSelectionReaderTouchesASelectionAndOnlyThePrimaryOne() throws {
+        for source in try Self.sources() where source.text.contains("St.Clipboard") {
+            #expect(source.path == "lib/selection.js", "\(source.path) reads a selection")
+        }
+        let reader = try #require(Self.sources().first { $0.path == "lib/selection.js" })
+        let types = reader.text.matches(of: /St\.ClipboardType\.(\w+)/).map { String($0.output.1) }
+        #expect(types == ["PRIMARY"])
+    }
+
+    /// The only log of the extension is the class of an error, so neither the selected text nor the address that
+    /// holds it can get there.
+    @Test func theExtensionLogsNothingButTheClassOfAnError() throws {
+        for source in try Self.sources() {
+            let calls = source.text.matches(of: /\b(?:console\.\w+|log|logError|print|printerr)\(/).map {
+                String($0.output)
+            }
+            #expect(calls == (source.path == "extension.js" ? ["console.warn("] : []), "\(source.path) logs")
+        }
+    }
+
     @Test func theLogicFolderNeedsNoShellAndNoLibraries() throws {
         for source in try Self.sources() where source.path.hasPrefix("lib/logic/") {
             #expect(!source.text.contains("gi://"), "\(source.path)")

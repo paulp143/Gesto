@@ -121,7 +121,7 @@ struct SearchMenuCoordinatorTests {
         harness.coordinator.requestOpen(.default)
         #expect(harness.sent.isEmpty)
         #expect(harness.coordinator.state == .idle)
-        #expect(harness.logs == ["search menu needs the X11 overlay"])
+        #expect(harness.logs == ["search menu needs an overlay"])
     }
 
     @Test func openSendsTheRowsAndRemembersTheSourceWindow() {
