@@ -44,6 +44,20 @@
 # on Gesto's English texts are meant for a run without it.
 # The file index (tracker-miner-fs-3, localsearch) is silenced for the run with D-Bus service files in the temporary
 # folder, so Nautilus cannot start it on the private bus; the end of the run checks that none of it runs.
+# GESTO_HEADLESS_BRAVE=<path to brave-browser> and GESTO_HEADLESS_AGENT=<a built gesto-agent> (both are needed, and
+# python3) switch on the section "Brave", which is off by default and has a time limit of its own (120 s more). It
+# tests the page reading of the agent over AT-SPI (issue #336) with the real browser, all inside the test shell:
+# - Accessibility is switched on only on the private session bus of this run, with IsEnabled of org.a11y.Status,
+#   before the browser starts (the setting goes to the keyfile of the temporary folder, not to the real one);
+# - Brave gets a profile folder of its own in the temporary folder (--user-data-dir) and opens only pages of a web
+#   server of python3 that listens on 127.0.0.1 and serves two small test pages from the temporary folder;
+# - gesto-agent is started by page-agent.py, which talks to it as the daemon does (page-watch 1 and 0) and prints
+#   what it answers. No daemon, no gesto-testbed and no input device is involved.
+# It checks: no answer and no connection before page-watch 1; host and path of the first page (without the query);
+# the second page after a new tab, without asking again; that no page is reported after page-watch 0; that neither
+# the path of a page nor the text of an entry shows up in the agent's or the shell's log. With GESTO_HEADLESS_INPUT
+# also the switch back to the first tab (Ctrl+PageUp). It prints, without judging, how often the first page had to
+# be asked for, and the memory (Pss_Anon and Pss) of the agent before and during the watch.
 # GESTO_HEADLESS_SCREENSHOTS=<existing folder> (needs GESTO_HEADLESS_INPUT) puts PNG pictures of the virtual monitor
 # with line and HUD, the help bar, the function menu and the search menu there, to be looked at: overlay-stroke.png,
 # overlay-reconnected.png, overlay-curve.png (a line of oblique and curved pieces), help-bar.png, function-menu.png,
@@ -180,6 +194,17 @@ outer() {
         "" | de | en | system) ;;
         *) die "GESTO_HEADLESS_LANGUAGE is de, en or system: $language" ;;
     esac
+    # The section with a real browser: both programs or neither, and python3 for the test pages and the driver.
+    local brave="${GESTO_HEADLESS_BRAVE:-}" agent="${GESTO_HEADLESS_AGENT:-}"
+    if [[ -n "$brave" || -n "$agent" ]]; then
+        [[ -n "$brave" && -n "$agent" ]] || die "GESTO_HEADLESS_BRAVE and GESTO_HEADLESS_AGENT go together"
+        command -v python3 >/dev/null || die "python3 is missing"
+        [[ -f "$brave" && -x "$brave" ]] || die "GESTO_HEADLESS_BRAVE is not a program: $brave"
+        [[ -f "$agent" && -x "$agent" ]] || die "GESTO_HEADLESS_AGENT is not a program: $agent"
+        brave="$(cd "$(dirname "$brave")" && pwd)/$(basename "$brave")"
+        agent="$(cd "$(dirname "$agent")" && pwd)/$(basename "$agent")"
+        limit_seconds=$((limit_seconds + 120))
+    fi
     local screenshots="${GESTO_HEADLESS_SCREENSHOTS:-}"
     if [[ -n "$screenshots" ]]; then
         [[ -n "${GESTO_HEADLESS_INPUT:-}" ]] || die "GESTO_HEADLESS_SCREENSHOTS needs GESTO_HEADLESS_INPUT"
@@ -208,6 +233,7 @@ outer() {
         GESTO_HEADLESS_SHOW_LOG="${GESTO_HEADLESS_SHOW_LOG:-}" GESTO_HEADLESS_TESTBED="$testbed" \
         GESTO_HEADLESS_INPUT="${GESTO_HEADLESS_INPUT:-}" GESTO_HEADLESS_SCREENSHOTS="$screenshots" \
         GESTO_HEADLESS_LANGUAGE="$language" \
+        GESTO_HEADLESS_BRAVE="$brave" GESTO_HEADLESS_AGENT="$agent" \
         timeout --kill-after=10 "$limit_seconds" dbus-run-session -- "$script" --inside &
     runner_pid=$!
 
@@ -233,6 +259,10 @@ shell_pid=""
 daemon_pid=""
 system_bus_pid=""
 window_pid=""
+# The section with Brave: the page driver, the browser and the web server of this run.
+driver_pid=""
+brave_pid=""
+web_pid=""
 
 stop_process() {
     local pid="$1"
@@ -250,6 +280,9 @@ stop_process() {
 }
 
 cleanup() {
+    stop_process "$driver_pid"
+    stop_process "$brave_pid"
+    stop_process "$web_pid"
     stop_process "$window_pid"
     stop_process "$daemon_pid"
     stop_process "$shell_pid"
@@ -1030,6 +1063,146 @@ check_no_file_index() {
     done
 }
 
+# driver_send <command of page-agent.py>
+driver_send() {
+    printf '%s\n' "$1" >&8
+}
+
+# driver_read <variable>: the next line the driver printed, empty after the time of `read` if it prints nothing.
+driver_read() {
+    read -r -t "$2" "$1" <&9 || printf -v "$1" '%s' "got: driver silent"
+}
+
+# driver_get <seconds>: the next line of the agent as page-agent.py prints it ("got: ..."), "got: none" after that
+# long, or "got: driver silent" if the driver itself does not answer.
+driver_get() {
+    local line=""
+    driver_send "get $1"
+    driver_read line "$(($1 + 5))"
+    echo "$line"
+}
+
+# page_is <wanted line without "got: ">: asks for the page and waits at most 3 s for the answer. The first answers
+# may be "page-none" while the browser still builds its tree, so the caller asks again.
+page_is() {
+    local line
+    driver_send 'send page-watch\t1'
+    line="$(driver_get 3)"
+    [[ "$line" == "got: $1" ]]
+}
+
+# The page reading of the agent over AT-SPI with a real Brave (issue #336). Only with GESTO_HEADLESS_BRAVE and
+# GESTO_HEADLESS_AGENT. The test pages come from a web server of this run on 127.0.0.1, the browser has a profile
+# folder of its own, and accessibility is switched on only on the private session bus, before the browser starts.
+brave_tests() {
+    local root="$GESTO_HEADLESS_ROOT" site="$GESTO_HEADLESS_ROOT/site" profile="$GESTO_HEADLESS_ROOT/brave-profile"
+    local web_log="$GESTO_HEADLESS_ROOT/web.log" brave_log="$GESTO_HEADLESS_ROOT/brave.log"
+    local agent_log="$GESTO_HEADLESS_ROOT/agent.log" port line attempts
+    [[ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ]] || die "there is no private session bus"
+    echo "== Brave: the page of the window in front, read by the agent"
+    wait_until "the end of the startup animation" grep -qF "GNOME Shell started at" "$shell_log"
+    wait_until "the overview is closed" set_overview false
+    mkdir -p "$site" "$profile"
+    printf '<!doctype html><title>Gesto page one</title><h1>one</h1><a href="login.html">two</a>\n' >"$site/one.html"
+    printf '<!doctype html><title>Gesto login</title><input id="u" value="gestoentrytext">%s\n' \
+        '<input id="p" type="password" value="gestopassword">' >"$site/login.html"
+
+    python3 -u -m http.server 0 --bind 127.0.0.1 --directory "$site" >"$web_log" 2>&1 &
+    web_pid=$!
+    wait_until "the web server" grep -q "port [0-9]" "$web_log"
+    port="$(sed -n 's/.*port \([0-9][0-9]*\).*/\1/p' "$web_log" | head -n 1)"
+    [[ -n "$port" ]] || die "no port of the web server"
+
+    # Only on the private bus: the setting goes to the keyfile of this run's folder. Before the browser starts,
+    # because Brave builds its tree for AT-SPI only when it starts with accessibility on.
+    gdbus call --session --timeout 15 --dest org.a11y.Bus --object-path /org/a11y/bus \
+        --method org.freedesktop.DBus.Properties.Set org.a11y.Status IsEnabled "<true>" >/dev/null \
+        || die "cannot switch accessibility on at the private bus"
+
+    WAYLAND_DISPLAY=wayland-0 "$GESTO_HEADLESS_BRAVE" --user-data-dir="$profile" --no-first-run \
+        --no-default-browser-check --password-store=basic --disable-sync --disable-background-networking \
+        --disable-component-update --ozone-platform=wayland "http://127.0.0.1:$port/one.html" >"$brave_log" 2>&1 &
+    brave_pid=$!
+    wait_until "the browser asked for the first page" grep -q "GET /one.html" "$web_log"
+    sleep 2
+
+    # The driver takes its commands from one pipe and answers into another: descriptors 8 and 9 of this shell. The
+    # order of the opens matters: the driver opens its input first, so this side opens that one first.
+    mkfifo "$root/driver-in" "$root/driver-out"
+    python3 "$(dirname "$script")/page-agent.py" "$GESTO_HEADLESS_AGENT" "$agent_log" \
+        <"$root/driver-in" >"$root/driver-out" &
+    driver_pid=$!
+    exec 8>"$root/driver-in"
+    exec 9<"$root/driver-out"
+    line="$(driver_get 20)"
+    [[ "$line" == "got: ready"* ]] || die "the agent did not say ready: $line"
+    echo "== no answer before page-watch 1"
+    [[ "$(driver_get 3)" == "got: none" ]] || die "the agent said something without being asked"
+    driver_send "pss"
+    driver_read line 5
+    echo "MEASURED: agent memory before the watch, $line"
+
+    echo "== the first page"
+    attempts=0
+    until page_is 'page\t127.0.0.1\t/one.html'; do
+        attempts=$((attempts + 1))
+        [[ "$attempts" -lt 10 ]] || die "the first page was not reported after $attempts requests"
+    done
+    echo "MEASURED: the first page was reported after $((attempts + 1)) requests of page-watch 1"
+    driver_send "pss"
+    driver_read line 5
+    echo "MEASURED: agent memory during the watch, $line"
+
+    echo "== a new tab is reported without asking again"
+    "$GESTO_HEADLESS_BRAVE" --user-data-dir="$profile" "http://127.0.0.1:$port/login.html?secret=gestoquery" \
+        >/dev/null 2>&1 &
+    local opener=$!
+    wait_until "the browser asked for the second page" grep -q "GET /login.html" "$web_log"
+    attempts=0
+    until [[ "$(driver_get 3)" == 'got: page\t127.0.0.1\t/login.html' ]]; do
+        attempts=$((attempts + 1))
+        [[ "$attempts" -lt 5 ]] || die "the second page was not reported"
+    done
+    wait "$opener" 2>/dev/null || true
+
+    if [[ -n "${GESTO_HEADLESS_INPUT:-}" ]]; then
+        echo "== back to the first tab (Ctrl+PageUp)"
+        press 29
+        tap 104
+        release 29
+        attempts=0
+        until [[ "$(driver_get 3)" == 'got: page\t127.0.0.1\t/one.html' ]]; do
+            attempts=$((attempts + 1))
+            [[ "$attempts" -lt 5 ]] || die "the switch back was not reported"
+        done
+    fi
+
+    echo "== no page after page-watch 0"
+    driver_send 'send page-watch\t0'
+    sleep 1
+    "$GESTO_HEADLESS_BRAVE" --user-data-dir="$profile" "http://127.0.0.1:$port/one.html?again=1" >/dev/null 2>&1 &
+    opener=$!
+    wait_until "the browser asked for the third page" grep -q "again=1" "$web_log"
+    [[ "$(driver_get 4)" == "got: none" ]] || die "a page was reported after page-watch 0"
+    wait "$opener" 2>/dev/null || true
+
+    echo "== neither the address nor the text of an entry is in a log"
+    for secret in "login.html" "gestoquery" "gestoentrytext" "gestopassword"; do
+        if grep -qF -- "$secret" "$agent_log" "$shell_log"; then
+            die "$secret is in the log of the agent or the shell"
+        fi
+    done
+
+    driver_send "quit"
+    wait "$driver_pid" 2>/dev/null || true
+    driver_pid=""
+    exec 8>&- 9<&-
+    stop_process "$brave_pid"
+    brave_pid=""
+    stop_process "$web_pid"
+    web_pid=""
+}
+
 # The extension must not have logged anything, and no script error of the shell may come from it.
 check_shell_log() {
     # Printed, not judged: the case with a held mouse button may cause it.
@@ -1125,6 +1298,12 @@ this script never uses the real system bus)" extension_is_active
         testbed_tests
     else
         echo "NOT TESTED: focus, profile and stroke with the real daemon code (GESTO_HEADLESS_TESTBED is not set)"
+    fi
+
+    if [[ -n "${GESTO_HEADLESS_BRAVE:-}" ]]; then
+        brave_tests
+    else
+        echo "NOT TESTED: the page of the browser over AT-SPI (GESTO_HEADLESS_BRAVE and GESTO_HEADLESS_AGENT are not set)"
     fi
 
     if [[ -n "${GESTO_HEADLESS_SHOW_LOG:-}" ]]; then
