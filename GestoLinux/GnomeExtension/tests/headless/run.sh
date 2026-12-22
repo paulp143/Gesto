@@ -1,10 +1,18 @@
 #!/bin/bash
 # Tests the extension inside a real GNOME Shell 46 that draws to a virtual monitor, next to the running desktop.
-# A fake daemon stands in for Gesto; Gesto itself is never started.
+# A fake daemon stands in for Gesto; Gesto itself is never started. With gesto-testbed (the real daemon code without
+# input devices) the focus and a scripted stroke are tested too.
 #
 # Usage: GestoLinux/GnomeExtension/tests/headless/run.sh
-# Needs gnome-shell, dbus-daemon, dbus-run-session, gsettings, gnome-extensions and gjs.
+# Needs gnome-shell, dbus-daemon, dbus-run-session, gsettings, gnome-extensions and gjs, with a testbed also GTK 4.
+# GESTO_HEADLESS_TESTBED=<path> is a built gesto-testbed; this script builds nothing:
+#     swift build --package-path GestoLinux --product gesto-testbed
+#     GESTO_HEADLESS_TESTBED=GestoLinux/.build/debug/gesto-testbed GestoLinux/GnomeExtension/tests/headless/run.sh
+# GESTO_HEADLESS_SHOW_LOG=1 prints the last 60 lines of the shell log also when the tests pass, so that warnings
+# are seen.
 # GESTO_HEADLESS_XWAYLAND=1 lets the shell start XWayland (for tests with X11 apps); without it there is none.
+# Untested: in earlier measurements X11 clients hung until the test shell overrode Main.wm._startX11Services, because
+# there is no systemd on the test bus. No test needs it yet.
 #
 # What is kept apart from the running session:
 # - the environment is built from nothing, so no display, session bus or desktop variable of the session gets in;
@@ -110,6 +118,11 @@ outer() {
     for tool in gnome-shell dbus-daemon dbus-run-session gsettings gnome-extensions gjs timeout mktemp; do
         command -v "$tool" >/dev/null || die "$tool is missing"
     done
+    local testbed="${GESTO_HEADLESS_TESTBED:-}"
+    if [[ -n "$testbed" ]]; then
+        [[ -f "$testbed" && -x "$testbed" ]] || die "GESTO_HEADLESS_TESTBED is not a program: $testbed"
+        testbed="$(cd "$(dirname "$testbed")" && pwd)/$(basename "$testbed")"
+    fi
     trap finish EXIT
     trap 'exit 129' HUP
     trap 'exit 130' INT
@@ -128,6 +141,7 @@ outer() {
         XDG_SESSION_TYPE=wayland GSETTINGS_BACKEND=keyfile GIO_USE_VFS=local GVFS_DISABLE_FUSE=1 \
         DBUS_SYSTEM_BUS_ADDRESS="unix:path=$root/system-bus" \
         GESTO_HEADLESS_ROOT="$root" GESTO_HEADLESS_XWAYLAND="${GESTO_HEADLESS_XWAYLAND:-}" \
+        GESTO_HEADLESS_SHOW_LOG="${GESTO_HEADLESS_SHOW_LOG:-}" GESTO_HEADLESS_TESTBED="$testbed" \
         timeout --kill-after=10 "$limit_seconds" dbus-run-session -- "$script" --inside &
     runner_pid=$!
 
@@ -152,6 +166,7 @@ outer() {
 shell_pid=""
 daemon_pid=""
 system_bus_pid=""
+window_pid=""
 
 stop_process() {
     local pid="$1"
@@ -169,6 +184,7 @@ stop_process() {
 }
 
 cleanup() {
+    stop_process "$window_pid"
     stop_process "$daemon_pid"
     stop_process "$shell_pid"
     stop_process "$system_bus_pid"
@@ -269,6 +285,33 @@ other_extensions() {
     echo "[${names%, }]"
 }
 
+# The real daemon code against the real extension: a focused window switches the profile, and a scripted stroke
+# gives that profile's shortcut. gesto-testbed touches no input device and refuses to run in a login session.
+testbed_tests() {
+    local strokes="$GESTO_HEADLESS_ROOT/strokes"
+    stop_daemon
+    mkfifo "$strokes"
+    daemon_log="$GESTO_HEADLESS_ROOT/testbed.log"
+    XDG_CURRENT_DESKTOP=GNOME WAYLAND_DISPLAY=wayland-0 GESTO_DATA_DIR="$extension_source/../Resources" \
+        GESTO_TESTBED_STROKES="$strokes" \
+        "$GESTO_HEADLESS_TESTBED" --print-active-app --timeout 90 2>"$daemon_log" &
+    daemon_pid=$!
+    wait_until "the testbed runs" grep -qF "status: running" "$daemon_log"
+    WAYLAND_DISPLAY=wayland-0 GDK_BACKEND=wayland gjs -m "$(dirname "$script")/window.js" org.gnome.Nautilus \
+        >"$GESTO_HEADLESS_ROOT/window.log" 2>&1 &
+    window_pid=$!
+    wait_until "the profile of the focused window" grep -qF "profile: org.gnome.nautilus" "$daemon_log"
+    # "Properties" of the Files profile: Ctrl+I, the evdev codes 29 and 23.
+    echo "down up" >"$strokes"
+    wait_until "the shortcut of the profile" grep -qF "testbed: stroke modifiers=29 key=23" "$daemon_log"
+    if grep -qF "cannot watch the Wayland session" "$daemon_log"; then
+        die "the testbed does not see the Wayland session"
+    fi
+    stop_process "$window_pid"
+    window_pid=""
+    stop_daemon
+}
+
 # The extension must not have logged anything, and no script error of the shell may come from it.
 check_shell_log() {
     if grep -F "Gesto: " "$shell_log" >&2; then
@@ -335,6 +378,17 @@ this script never uses the real system bus)" extension_is_active
     hello_count probe 2 || die "the probe connection is opened again and again"
     hello_count main 1 || die "the main connection was opened again"
 
+    if [[ -n "${GESTO_HEADLESS_TESTBED:-}" ]]; then
+        echo "== the testbed"
+        testbed_tests
+    else
+        echo "NOT TESTED: focus, profile and stroke with the real daemon code (GESTO_HEADLESS_TESTBED is not set)"
+    fi
+
+    if [[ -n "${GESTO_HEADLESS_SHOW_LOG:-}" ]]; then
+        echo "--- end of the shell log"
+        tail -n 60 "$shell_log"
+    fi
     check_shell_log
     echo "OK: all headless tests passed"
 }

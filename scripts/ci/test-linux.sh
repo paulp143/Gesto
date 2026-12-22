@@ -53,6 +53,7 @@ docker run --rm --memory 4g --memory-swap 4g --cpus 2 \
             if [ "$package" = "GestoLinux" ]; then
                 echo "== $package: daemon smoke test"
                 scripts/ci/smoke-daemon.sh "$scratch/debug/gesto"
+                bash scripts/ci/smoke-testbed.sh "$scratch/debug/gesto-testbed" "$package/Resources"
             fi
         done
         if [[ "$PACKAGES" == *"GestoLinux"* ]]; then

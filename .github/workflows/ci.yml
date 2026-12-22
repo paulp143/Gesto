@@ -114,6 +114,10 @@ jobs:
         # instance and end cleanly (issue #172).
         run: scripts/ci/smoke-daemon.sh GestoLinux/.build/debug/gesto
 
+      - name: Smoke-test the testbed
+        # The daemon code with a scripted stroke and no input devices, as the headless GNOME Shell tests use it.
+        run: bash scripts/ci/smoke-testbed.sh GestoLinux/.build/debug/gesto-testbed GestoLinux/Resources
+
       - name: Build desktop package
         # GTK processes (issue #172); a separate package so macOS builds of GestoLinux need no pkg-config.
         working-directory: GestoLinux/Desktop

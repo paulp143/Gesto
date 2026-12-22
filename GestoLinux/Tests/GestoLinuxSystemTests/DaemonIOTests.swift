@@ -1,0 +1,186 @@
+#if os(Linux)
+import Foundation
+import Glibc
+import GestoAgentProtocol
+import GestoCore
+import GestoLinuxKit
+import Testing
+@testable import GestoLinuxSystem
+
+@MainActor
+private final class FakeSource: DaemonInputSource {
+    var onReaderStopped: (@MainActor () -> Void)?
+    var arguments: DaemonIO.SourceArguments?
+    private(set) var isRunning = false
+
+    func start() throws(GestureInputError) { isRunning = true }
+    func stop() { isRunning = false }
+    func setTrigger(_ trigger: GestureTrigger) {}
+    func sendKeyInput(_ input: TriggerKeyInput) {}
+    func setRecognizerConfiguration(_ configuration: RecognizerConfiguration) {}
+
+    func press() { arguments?.onStrokeProgress(.pressed) }
+    func finish(_ directions: [Direction]) { arguments?.onStrokeEnd(.gesture(Gesture(directions))) }
+}
+
+@MainActor
+private final class FakeKeyboard: KeyStrokeSink {
+    var strokes: [LinuxKeyStroke] = []
+
+    func send(_ stroke: LinuxKeyStroke) -> Bool {
+        strokes.append(stroke)
+        return true
+    }
+
+    func close() {}
+}
+
+@MainActor
+private final class RecordingDesktop: DesktopBackend {
+    var events: DesktopEvents?
+    var sent: [DaemonToAgent] = []
+
+    func start(_ events: DesktopEvents) { self.events = events }
+    func stop() {}
+    func activeWindow() -> ActiveWindow? { nil }
+    func keyboardLayout() -> DesktopKeyboardLayout? { nil }
+    func modifiersHeld(_ completion: @escaping @MainActor (Bool) -> Void) { completion(false) }
+    var triggerAvailability: TriggerAvailability { .available([]) }
+    func sendOverlay(_ message: DaemonToAgent) { sent.append(message) }
+    func useTrigger(_ trigger: GestureTrigger) {}
+    func suspendTrigger() {}
+    func resumeTrigger() {}
+    func strokePressed() {}
+    func whenReleased(_ modifiers: PointerModifiers, _ action: @escaping @MainActor () -> Void) {}
+    func replayTriggerKey() -> Bool { false }
+
+    var styles: Int {
+        sent.filter { if case .overlayStyle = $0 { true } else { false } }.count
+    }
+
+    var helpBarLabels: [String] {
+        sent.reversed().lazy.compactMap { if case .helpBar(_, let rows, _) = $0 { rows.map(\.label) } else { nil } }.first ?? []
+    }
+}
+
+/// The real `DaemonApp` on a GNOME Wayland session with everything that touches the machine replaced.
+@MainActor
+private struct Daemon {
+    let directory: URL
+    let source = FakeSource()
+    let keyboard = FakeKeyboard()
+    let desktop = RecordingDesktop()
+    let app: DaemonApp
+
+    init() throws {
+        var template = Array("/tmp/gesto-daemon-XXXXXX".utf8CString)
+        directory = URL(fileURLWithPath: String(cString: try #require(mkdtemp(&template))))
+        let package = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../..")
+        let environment = [
+            "HOME": directory.path,
+            "XDG_CONFIG_HOME": directory.appendingPathComponent("config").path,
+            "XDG_RUNTIME_DIR": directory.path,
+            "XDG_SESSION_TYPE": "wayland",
+            "XDG_CURRENT_DESKTOP": "GNOME",
+            "GESTO_DATA_DIR": package.appendingPathComponent("Resources").standardized.path,
+        ]
+        let source = source
+        let keyboard = keyboard
+        let desktop = desktop
+        var io = DaemonIO.withoutDevices(
+            makeSource: {
+                source.arguments = $0
+                return source
+            },
+            makeKeyboard: { keyboard }
+        )
+        io.makeDesktop = { _, _, _, _, _ in desktop }
+        var options = DaemonOptions()
+        options.startsAgent = false
+        app = DaemonApp(options: options, io: io, environment: environment)
+        app.start()
+    }
+
+    func shellBecomesReady() {
+        desktop.events?.overlayReadinessChanged(OverlayRouter.Readiness(hud: true, trail: true))
+    }
+
+    func tearDown() {
+        app.stop()
+        try? FileManager.default.removeItem(at: directory)
+    }
+}
+
+/// The seam between the daemon and the machine, and the wiring of `DaemonApp` behind it.
+@MainActor
+@Suite("Daemon IO")
+struct DaemonIOTests {
+    @Test func theSystemUsesEvdevAndTheRealAccessChecks() {
+        let io = DaemonIO.system
+        let source = io.makeSource(DaemonIO.SourceArguments(
+            configuration: LinuxRecognizerSettings.configuration(for: .default, overrideCounts: nil),
+            grabsDevices: true, reportsProgress: false, log: { _ in },
+            onStrokeProgress: { _ in }, onStrokeEnd: { _ in }, onTrailTick: {}
+        ))
+        #expect(source is LinuxGestureInputSource)
+        #expect(!source.isRunning)
+        #expect(io.permission.facts() == SystemAccess.facts())
+        #expect(io.makeAccessObserver { _ in } is LinuxPermissionObserver)
+        // Only where no virtual keyboard can appear: creating one here would type into a real session.
+        if access("/dev/uinput", W_OK) != 0 {
+            #expect(throws: UInputError.self) { _ = try io.makeKeyboard() }
+        }
+    }
+
+    @Test func withoutDevicesAccessIsGrantedWithoutLooking() {
+        let io = DaemonIO.withoutDevices(makeSource: { _ in FakeSource() }, makeKeyboard: { FakeKeyboard() })
+        #expect(LinuxAccessState(io.permission.facts()) == .granted)
+        #expect(!(io.makeAccessObserver { _ in } is LinuxPermissionObserver))
+    }
+
+    @Test(arguments: ["/run/user/1000", "/run/user/1000/", "/run//user/1000", "/tmp/../run/user/1000/x", "/run/user"])
+    func theLoginRuntimeFolderIsRecognized(path: String) {
+        #expect(DaemonIO.isBelowLoginRuntime(path))
+        #expect(!DaemonIO.isTestRuntimeDirectory(path))
+    }
+
+    @Test func onlyAnExistingFolderOutsideTheLoginRuntimeMayRunTheTestProgram() {
+        #expect(DaemonIO.isTestRuntimeDirectory("/tmp"))
+        #expect(!DaemonIO.isTestRuntimeDirectory(nil))
+        #expect(!DaemonIO.isTestRuntimeDirectory("tmp"))
+        #expect(!DaemonIO.isTestRuntimeDirectory("/tmp/gesto-no-such-folder"))
+    }
+
+    @Test func aReadyShellGetsTheStyleExactlyOnce() throws {
+        let daemon = try Daemon()
+        defer { daemon.tearDown() }
+        #expect(daemon.desktop.styles == 0)
+        daemon.shellBecomesReady()
+        #expect(daemon.desktop.styles == 1)
+    }
+
+    @Test func theAgentBeingReadyDoesNotSwitchTheShellOff() throws {
+        let daemon = try Daemon()
+        defer { daemon.tearDown() }
+        daemon.shellBecomesReady()
+        daemon.desktop.events?.overlayReply(.ready(hud: false, trail: false))
+        daemon.desktop.events?.overlayReply(.ready(hud: true, trail: true))
+        #expect(daemon.desktop.styles == 1)
+        daemon.source.press()
+        #expect(daemon.desktop.sent.contains(.strokeBegin))
+    }
+
+    /// The profile is switched before the help bar lists it, and the next gesture uses it.
+    @Test func anAppSwitchChangesTheProfileBeforeAnythingUsesIt() throws {
+        let daemon = try Daemon()
+        defer { daemon.tearDown() }
+        daemon.shellBecomesReady()
+        daemon.desktop.events?.appChanged("org.gnome.Nautilus")
+        #expect(daemon.desktop.helpBarLabels.contains("Properties"))
+        daemon.source.press()
+        daemon.source.finish([.down, .up])
+        let properties = try #require(KeyCombination(key: "i", modifiers: [.control]).flatMap { LinuxKeyStroke($0) })
+        #expect(daemon.keyboard.strokes == [properties])
+    }
+}
+#endif

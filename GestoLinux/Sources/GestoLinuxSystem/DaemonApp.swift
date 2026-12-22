@@ -19,13 +19,13 @@ public final class DaemonApp {
     private var signalSources: [any DispatchSourceSignal] = []
     /// Held open for the whole run; the kernel drops the lock when the process ends.
     private var lockDescriptor: Int32 = -1
-    private var keyboard: UInputKeyboard?
+    private var keyboard: (any KeyStrokeSink)?
     private var reporter: ProblemReporter?
     private var controller: GestureInputController?
     private var dispatcher: GestureActionDispatcher?
     private var switcher: ProfileSwitcher?
     private var sync: SettingsSync?
-    private var permissionObserver: LinuxPermissionObserver?
+    private var permissionObserver: (any AccessObserving)?
     private var performer: LinuxShortcutActionPerformer?
     /// Path of the running executable; the profiles and the sibling programs are found relative to it.
     private var executable = ""
@@ -38,7 +38,7 @@ public final class DaemonApp {
     private var hud: StrokeHudPresenter?
     private var helpBar: HelpBarPresenter?
     /// Input source, kept to hand it a new tolerance on settings changes (issue #177).
-    private var source: LinuxGestureInputSource?
+    private var source: (any DaemonInputSource)?
     /// The trigger the user chose, and the one the daemon runs: they differ when the session cannot provide the
     /// chosen one.
     private var wantedTrigger: GestureTrigger = .secondaryButtonDrag
@@ -61,8 +61,22 @@ public final class DaemonApp {
     /// Every loaded profile (the user's folder and the bundled one), switchable in the settings (issue #74).
     private var profileBases: [BundledProfileBase] = []
 
-    public init(options: DaemonOptions) {
+    /// The devices, or what stands in for them.
+    private let io: DaemonIO
+    /// The environment of the process; tests give their own.
+    private let environment: [String: String]
+
+    public convenience init(options: DaemonOptions) {
+        self.init(options: options, io: .system)
+    }
+
+    package init(
+        options: DaemonOptions, io: DaemonIO,
+        environment: [String: String] = ProcessInfo.processInfo.environment
+    ) {
         self.options = options
+        self.io = io
+        self.environment = environment
     }
 
     /// Never returns: ends with `exit` or when the dead-man timer kills the process.
@@ -76,13 +90,19 @@ public final class DaemonApp {
             log("dead-man timer: \(options.timeoutSeconds) s")
         }
         acquireSingleInstanceLock()
+        start()
+        installSignalHandlers()
+        dispatchMain()
+    }
 
+    /// Everything `run` does between the lock and waiting for events. Returns, so that tests can drive the daemon.
+    func start() {
         let log = self.log
         executable = Self.executablePath()
-        session = LinuxSession(environment: ProcessInfo.processInfo.environment)
-        desktop = Self.makeDesktop(
-            for: session, log: log, dumpsWMClass: options.printsActiveApp,
-            hasProfile: { [unowned self] in self.switcher?.catalog.profile(forBundleIdentifier: $0) != nil }
+        session = LinuxSession(environment: environment)
+        desktop = io.makeDesktop(
+            session, log, options.printsActiveApp, environment,
+            { [unowned self] in self.switcher?.catalog.profile(forBundleIdentifier: $0) != nil }
         )
         router = OverlayRouter(drawing: Self.drawingTarget(for: session))
         launcher = ProcessLauncher(log: log)
@@ -136,7 +156,7 @@ public final class DaemonApp {
         )
         self.functionMenu = functionMenu
         let settings: @MainActor () -> GestoSettings = { [unowned self] in self.sync?.settings ?? .default }
-        let source = LinuxGestureInputSource(
+        let source = io.makeSource(DaemonIO.SourceArguments(
             configuration: LinuxRecognizerSettings.configuration(for: .default, overrideCounts: options.segmentLength),
             grabsDevices: options.grabsDevices,
             // Progress costs one hop to the main actor per new direction; only worth it if an agent draws it.
@@ -172,14 +192,14 @@ public final class DaemonApp {
             },
             // One hop per coalesced trail tick (at most ~60 a second, only while a stroke is visible).
             onTrailTick: { hud.trailMoved() }
-        )
+        ))
         source.onReaderStopped = { reporter.report(.readerStopped) }
         self.source = source
 
-        let permissionObserver = LinuxPermissionObserver(log: log)
+        let permissionObserver = io.makeAccessObserver(log)
         self.permissionObserver = permissionObserver
         let permission = LinuxInputPermission(
-            probe: .system,
+            probe: io.permission,
             observe: { permissionObserver.observe($0) },
             stopObserving: { permissionObserver.stop() },
             showAdvice: { reporter.report(.inputAccessMissing($0)) },
@@ -208,15 +228,13 @@ public final class DaemonApp {
 
         log("Release all mouse buttons. Press Ctrl+C to stop.")
         controller.activate()
-        installSignalHandlers()
-        dispatchMain()
     }
 
     // MARK: Lifecycle
 
     /// One daemon per user session: a second start exits quietly.
     private func acquireSingleInstanceLock() {
-        guard let path = LinuxPaths.runtimeLockFile(environment: ProcessInfo.processInfo.environment) else {
+        guard let path = LinuxPaths.runtimeLockFile(environment: environment) else {
             log("neither XDG_RUNTIME_DIR nor HOME is an absolute path; cannot run")
             exit(1)
         }
@@ -244,7 +262,6 @@ public final class DaemonApp {
     /// Mirrors the macOS start (`AppDelegate.startProfiles`): the user's global bindings are what every
     /// profile is overlaid on, and the profile of the frontmost app replaces the dispatcher's bindings.
     private func startSettingsAndProfiles(dispatcher: GestureActionDispatcher) {
-        let environment = ProcessInfo.processInfo.environment
         guard let configDirectory = LinuxPaths.configDirectory(environment: environment),
               let userProfiles = LinuxPaths.userProfilesDirectory(environment: environment) else {
             log("neither XDG_CONFIG_HOME nor HOME is an absolute path; cannot run")
@@ -366,7 +383,6 @@ public final class DaemonApp {
     private func checkReleaseNotesOnce() {
         guard !releaseNotesChecked else { return }
         releaseNotesChecked = true
-        let environment = ProcessInfo.processInfo.environment
         guard let configDirectory = LinuxPaths.configDirectory(environment: environment),
               let statePath = LinuxPaths.releaseNotesStateFile(environment: environment) else { return }
         let versionText = LinuxPaths.versionFile(executablePath: executable)
@@ -497,7 +513,6 @@ public final class DaemonApp {
     /// Override > the layout the desktop reports (the first of the X server, the active one of GNOME Shell) > system
     /// default.
     private func updateKeyboardLayout() {
-        let environment = ProcessInfo.processInfo.environment
         let layout: LinuxKeyboardLayout
         if let desktopLayout = desktop.keyboardLayout() {
             searchMenu?.textLayout = XKBLayoutNames.textLayout(
@@ -563,7 +578,7 @@ public final class DaemonApp {
     private func openKeyboard() {
         guard keyboard == nil else { return }
         do {
-            keyboard = try UInputKeyboard()
+            keyboard = try io.makeKeyboard()
             reporter?.resolve(.keyboardUnavailable)
         } catch {
             log("cannot create the virtual keyboard: \(error)")
@@ -593,13 +608,18 @@ public final class DaemonApp {
     }
 
     private func shutdown() -> Never {
+        stop()
+        exit(0)
+    }
+
+    /// Gives back everything `start` opened.
+    func stop() {
         controller?.deactivate()
         permissionObserver?.stop()
         agent?.stop()
         desktop.stop()
         sync?.stop()
         closeKeyboard()
-        exit(0)
     }
 }
 #endif
