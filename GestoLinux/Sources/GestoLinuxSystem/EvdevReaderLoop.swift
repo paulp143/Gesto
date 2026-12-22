@@ -277,7 +277,8 @@ struct EvdevReaderLoop {
             // What is already finished goes out first, so a new press never overtakes an end.
             deliverEnds()
             apply(message)
-            reportKeyStroke()
+            collectKeyStroke()
+            deliverProgress()
         }
         controlMessages.removeAll(keepingCapacity: true)
     }
@@ -317,17 +318,38 @@ struct EvdevReaderLoop {
         }
     }
 
-    /// Reports what the stroke of a key or modifier trigger has new, as for the stroke of a mouse button. Its press
-    /// and its end come with no mouse event, so it does not wait for a served device.
-    private mutating func reportKeyStroke() {
+    /// Collects what the stroke of a key or modifier trigger has new, as for the stroke of a mouse button. It goes
+    /// out through `deliverProgress()`: after the twin was written for a served device, and at once for a key event,
+    /// which comes with no mouse event.
+    private mutating func collectKeyStroke() {
         // Always taken, so no stale progress waits in the engine; reported only when wanted.
         let pressed = keyStroke.takePressed()
         let progress = keyStroke.takeProgress()
         let tick = keyStroke.takeTrailTick()
+        collect(pressed: pressed, progress: progress, tick: tick)
+    }
+
+    private mutating func collect(pressed: Bool, progress: StrokeProgress?, tick: Bool) {
         guard configuration.reportsProgress else { return }
-        if pressed { configuration.onStrokeProgress(.pressed) }
-        if let progress, progress != .pressed { configuration.onStrokeProgress(progress) }
-        if tick { configuration.onTrailTick() }
+        if pressed { pendingPressed = true }
+        if let progress, progress != .pressed { pendingProgress = progress }
+        if tick { pendingTrailTick = true }
+    }
+
+    /// Reports the collected progress, at most once per batch: the press first, then the progress, then the tick.
+    private mutating func deliverProgress() {
+        if pendingPressed {
+            configuration.onStrokeProgress(.pressed)
+            pendingPressed = false
+        }
+        if let progress = pendingProgress {
+            configuration.onStrokeProgress(progress)
+            pendingProgress = nil
+        }
+        if pendingTrailTick {
+            configuration.onTrailTick()
+            pendingTrailTick = false
+        }
     }
 
     /// Switches every stroke engine to `newTrigger`. Strokes in progress end without a gesture.
@@ -371,18 +393,7 @@ struct EvdevReaderLoop {
                 }
             }
             forward(from: device)
-            if pendingPressed {
-                configuration.onStrokeProgress(.pressed)
-                pendingPressed = false
-            }
-            if let progress = pendingProgress {
-                configuration.onStrokeProgress(progress)
-                pendingProgress = nil
-            }
-            if pendingTrailTick {
-                configuration.onTrailTick()
-                pendingTrailTick = false
-            }
+            deliverProgress()
             deliverEnds()
         } else if revents & Int32(POLLERR | POLLHUP | POLLNVAL) != 0 {
             isAlive = false
@@ -417,18 +428,14 @@ struct EvdevReaderLoop {
                 pendingEnds.append(end)
             }
             // The motion of a key stroke: its first movement, new directions and trail ticks.
-            if keyStroke.isStrokeActive { reportKeyStroke() }
+            if keyStroke.isStrokeActive { collectKeyStroke() }
             // Always taken, so no stale progress waits in the engine; reported only when wanted.
             let pressed = device.engine.takePressed()
             let progress = device.engine.takeProgress()
             let tick = device.engine.takeTrailTick()
             // A press must not be lost when the first motion shares its frame or its batch (issue #177):
             // the engine reports it apart from the progress, and it is sent before the progress.
-            if configuration.reportsProgress {
-                if pressed { pendingPressed = true }
-                if let progress, progress != .pressed { pendingProgress = progress }
-                if tick { pendingTrailTick = true }
-            }
+            collect(pressed: pressed, progress: progress, tick: tick)
             device.assembler.clear()
         case .dropped:
             // The kernel buffer overflowed: the stroke state cannot be trusted and a button-up may be
