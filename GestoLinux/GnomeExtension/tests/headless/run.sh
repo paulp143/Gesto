@@ -17,7 +17,7 @@
 # GESTO_HEADLESS_INPUT=1 (needs a testbed) also tests the triggers with input. It is off by default. Then, and only
 # then, the test shell loads a second extension of this folder, input-extension/, which creates a virtual keyboard
 # and a virtual pointer with Clutter inside the headless shell and takes commands over the private session bus. The
-# section presses Alt, Ctrl, Shift, F9, A, C, T, Tab, Left, Down, Enter, Esc and the left mouse button, moves the
+# section presses Alt, Ctrl, Shift, F9, A, C, T, Tab, Left, Down, Enter, Esc and the left mouse button (and the right one in the Brave section), moves the
 # pointer and opens and closes the clock menu of the shell, in that shell only:
 # the headless shell has its own virtual monitor and seat, so nothing reaches the running desktop, no input
 # device of the machine is opened and no uinput device is created. The test windows then print the keys and clicks
@@ -1436,6 +1436,42 @@ site_block_tests() {
     sleep 1
     [[ "$(stroke_count)" == "$number" && "$(reload_count)" == "$number" ]] \
         || die "a gesture ran on a blocked page after a pause"
+    stop_daemon
+    net_sample
+
+    # A real right click on the blocked page opens the context menu of the browser, a window of its own without a
+    # document, which becomes the active one. The testbed reads no devices, so the click reaches only the browser; the
+    # scripted press that follows is the one the daemon sees, and it makes the daemon ask again while the menu is open.
+    # The block has to stay, also after the menu closed, which raises no event.
+    echo "== a blocked page: the context menu of a right click keeps the block"
+    start_blocking_testbed blocked-menu '"secondaryButtonDrag"'
+    wait_until "the page in front is blocked" grep -qxF "testbed: gestures blocked true" "$daemon_log"
+    move 640 500
+    test_input SecondaryButton true
+    test_input SecondaryButton false
+    sleep 1
+    echo "left up" >"$strokes"
+    testbed_logged "testbed: press passed through" 1
+    sleep 2
+    echo "MEASURED: the windows while the context menu of the page is open (roles and state bits, no texts):"
+    python3 "$(dirname "$script")/a11y-dump.py" --windows || die "the windows could not be read"
+    picture blocked-context-menu
+    # Without this the check below could pass because the click opened nothing: said, not asserted, because what the
+    # agent sees while the menu is open is what this section is there to find out.
+    if grep -qE "page-diagnostic read reason=(kept-page|no-document)|active-windows=[2-9]" "$daemon_log"; then
+        echo "MEASURED: the agent saw the context menu (a read without a document, or a second active window)"
+    else
+        echo "MEASURED: the agent saw NOTHING of a context menu: check the picture, the click may have missed"
+    fi
+    tap 1
+    sleep 2
+    echo "MEASURED: what the agent and the daemon said:"
+    grep -F "page-diagnostic" "$daemon_log" || echo "(no diagnostic line)"
+    lines "$daemon_log" "testbed: gestures blocked false" 0 || die "the context menu took the block away"
+    echo "left up" >"$strokes"
+    testbed_logged "testbed: press passed through" 2
+    sleep 1
+    [[ "$(stroke_count)" == 0 ]] || die "a gesture ran on a blocked page after its context menu"
     stop_daemon
     net_sample
 

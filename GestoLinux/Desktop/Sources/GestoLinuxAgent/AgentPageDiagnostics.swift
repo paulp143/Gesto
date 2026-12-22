@@ -17,7 +17,8 @@ enum AgentPageDiagnostics {
     /// How a read ended. `pauseMilliseconds`: the pause that led to the read (100 up to 1000 while events keep coming).
     static func read(_ outcome: AtspiPageQuery.Outcome, foundPage: Bool, pauseMilliseconds: Int) {
         write("read reason=\(outcome.reason) active-windows=\(outcome.activeWindows) nodes=\(outcome.nodesRead) "
-            + "web-pages=\(outcome.webPages) page=\(foundPage ? "found" : "none") pause=\(pauseMilliseconds)")
+            + "web-pages=\(outcome.webPages) window-role=\(outcome.windowRole ?? "not-read") "
+            + "page=\(foundPage ? "found" : "none") pause=\(pauseMilliseconds)")
     }
 
     /// A quick check after a changed name of the page: confirmed (nothing read in full) or not.

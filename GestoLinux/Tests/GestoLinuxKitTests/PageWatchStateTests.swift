@@ -334,6 +334,37 @@ struct PageWatchStateTests {
         #expect(connecting.rereadOnce().isEmpty)
     }
 
+    /// A question of the daemon can come at a bad moment (a menu is open, the window change is not through): when the
+    /// answer and the read after it both find no page, one more read follows, and no more.
+    @Test func noPageAfterAQuestionIsReadOnceMoreAndNoMore() {
+        var state = PageWatchState()
+        _ = state.watch(true)
+        _ = state.connected(true)
+        #expect(state.finished(nil) == [.send(nil)])
+        #expect(state.rereadOnce() == [.schedule])
+        #expect(state.timerFired() == [.query])
+        #expect(state.finished(nil) == [.schedule])
+        #expect(state.timerFired() == [.query])
+        #expect(state.finished(nil).isEmpty)
+    }
+
+    @Test func aPageFoundByTheReadAfterTheAnswerNeedsNoFurtherRead() {
+        var state = PageWatchState()
+        _ = state.watch(true)
+        _ = state.connected(true)
+        _ = state.finished(nil)
+        _ = state.rereadOnce()
+        _ = state.timerFired()
+        #expect(state.finished(first) == [.send(first)])
+    }
+
+    @Test func aReadAfterAnEventThatFindsNoPageIsNotRepeated() {
+        var state = watching()
+        _ = state.event()
+        _ = state.timerFired()
+        #expect(state.finished(nil) == [.send(nil)])
+    }
+
     // MARK: Constant events slow the reads down
 
     @Test func theSamePageAgainAndAgainLengthensThePauseUpToASecond() {

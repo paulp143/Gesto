@@ -589,12 +589,142 @@ struct AtspiPageTests {
         let none = FakeBackend()
         _ = none.window(active: false)
         #expect(Self.runWithOutcome(none).outcome?.reason == "no-active-window")
+        // Several active windows are all read; without a document in any of them that is the reason.
         let several = FakeBackend()
         _ = several.window()
         _ = several.window()
         let outcome = Self.runWithOutcome(several).outcome
-        #expect(outcome?.reason == "several-active-windows")
+        #expect(outcome?.reason == "no-document")
         #expect(outcome?.activeWindows == 2)
+    }
+
+    // MARK: Several active windows
+
+    @Test func theOnlyWebPageOfSeveralActiveWindowsIsThePage() {
+        let backend = FakeBackend()
+        _ = backend.window()
+        let other = backend.window()
+        backend.add("document web", under: other, state: Self.shown, uri: "https://example.com/only")
+        let (page, outcome) = Self.runWithOutcome(backend)
+        #expect(page == PageAddress(host: "example.com", path: "/only"))
+        #expect(outcome?.activeWindows == 2)
+    }
+
+    @Test func aWindowAndItsMenuThatAreBothActiveGiveThePageOfTheWindow() {
+        let backend = FakeBackend()
+        let application = backend.add("application", under: backend.root)
+        let window = backend.add("frame", under: application, state: AtspiState.active)
+        backend.add("document web", under: window, state: Self.shown, uri: "https://example.com/a")
+        let menu = backend.add("window", under: application, state: AtspiState.active)
+        backend.add("section", under: menu)
+        #expect(Self.run(backend).page == PageAddress(host: "example.com", path: "/a"))
+    }
+
+    // MARK: The menu of the page (a popup window of its own)
+
+    private struct Popup {
+        let backend: FakeBackend
+        let application: AtspiNodeRef
+        let window: AtspiNodeRef
+        let document: AtspiNodeRef
+        let previous: AtspiPageSnapshot
+    }
+
+    /// A page was read; then its context menu opened: a window of the same app with no document that is the active one,
+    /// while the browser window is not any more.
+    private func popup(role: String = "window") throws -> Popup {
+        let backend = FakeBackend()
+        let application = backend.add("application", under: backend.root)
+        let window = backend.add("frame", under: application, state: AtspiState.active)
+        let document = backend.add("document web", under: window, state: Self.shown, uri: "https://example.com/a")
+        let first = AtspiPageQuery(backend: backend)
+        first.start { _ in }
+        let previous = try #require(first.snapshot)
+        backend.entries[window]?.state = 0
+        let menu = backend.add(role, under: application, state: AtspiState.active)
+        backend.add("section", under: menu)
+        return Popup(backend: backend, application: application, window: window, document: document, previous: previous)
+    }
+
+    private func read(_ popup: Popup, previous: AtspiPageSnapshot?) -> (page: PageAddress?, query: AtspiPageQuery) {
+        let query = AtspiPageQuery(backend: popup.backend, previous: previous)
+        var page: PageAddress?
+        query.start { page = $0 }
+        return (page, query)
+    }
+
+    @Test(arguments: ["window", "menu", "popup menu"])
+    func aMenuOfTheBrowserKeepsThePageThatIsShownBehindIt(_ role: String) throws {
+        let popup = try popup(role: role)
+        let (page, query) = read(popup, previous: popup.previous)
+        #expect(page == PageAddress(host: "example.com", path: "/a"))
+        #expect(query.outcome?.reason == "kept-page")
+        #expect(query.outcome?.windowRole == role)
+        #expect(query.snapshot == popup.previous, "kept for the next read, also after the menu")
+        #expect(query.successfulBus == popup.window.bus)
+    }
+
+    /// A browser window of its own (role `frame`, and anything unknown) does not inherit the page: in doubt no page.
+    @Test(arguments: ["frame", "dialog", "panel"])
+    func anotherWindowWithoutADocumentDoesNotInheritThePage(_ role: String) throws {
+        let popup = try popup(role: role)
+        let (page, query) = read(popup, previous: popup.previous)
+        #expect(page == nil)
+        #expect(query.outcome?.reason == "no-document")
+        #expect(query.snapshot == nil)
+    }
+
+    @Test func withoutAPageReadBeforeAMenuGivesNoPage() throws {
+        let popup = try popup()
+        #expect(read(popup, previous: nil).page == nil)
+    }
+
+    @Test func aMenuOfAnotherAppDoesNotKeepThePage() throws {
+        let popup = try popup()
+        let other = popup.backend.add("application", under: popup.backend.root)
+        popup.backend.entries[popup.previous.window]?.state = 0
+        for child in popup.backend.entries[popup.application]?.children ?? [] { popup.backend.entries[child]?.state = 0 }
+        let menu = popup.backend.add("menu", under: other, state: AtspiState.active)
+        popup.backend.add("section", under: menu)
+        #expect(read(popup, previous: popup.previous).page == nil)
+    }
+
+    @Test func aPageThatIsNotShownOrHasAnotherAddressOrCannotBeReadIsNotKept() throws {
+        let hidden = try popup()
+        hidden.backend.entries[hidden.document]?.state = 0
+        #expect(read(hidden, previous: hidden.previous).page == nil)
+        let other = try popup()
+        other.backend.entries[other.document]?.uri = "https://example.com/b"
+        #expect(read(other, previous: other.previous).page == nil)
+        let failing = try popup()
+        failing.backend.entries[failing.document]?.failsURI = true
+        #expect(read(failing, previous: failing.previous).page == nil)
+        let stateless = try popup()
+        stateless.backend.entries[stateless.document]?.failsState = true
+        #expect(read(stateless, previous: stateless.previous).page == nil)
+    }
+
+    /// The other explanation of the same symptom: the browser window itself shows no document for a moment (its tree
+    /// is being built again). The document read before is asked directly.
+    @Test func theWindowOfThePageThatShowsNoDocumentForAMomentKeepsIt() throws {
+        let popup = try popup()
+        for child in popup.backend.entries[popup.application]?.children ?? [] { popup.backend.entries[child]?.state = 0 }
+        popup.backend.entries[popup.window]?.state = AtspiState.active
+        popup.backend.entries[popup.window]?.children = []
+        let (page, query) = read(popup, previous: popup.previous)
+        #expect(page == PageAddress(host: "example.com", path: "/a"))
+        #expect(query.outcome?.reason == "kept-page")
+    }
+
+    @Test func theKeptPageEndsWithTheTimeLimitIfTheDocumentDoesNotAnswer() throws {
+        let popup = try popup()
+        popup.backend.entries[popup.document]?.isURIPending = true
+        var result: PageAddress??
+        let query = AtspiPageQuery(backend: popup.backend, previous: popup.previous)
+        query.start { result = .some($0) }
+        #expect(result == nil)
+        query.expire()
+        #expect(result == .some(nil))
     }
 
     // MARK: A browser that is slow at first
@@ -869,6 +999,20 @@ struct AtspiPageTests {
         #expect(!source.contains("registration_failed"))
         let watch = try String(contentsOf: Self.packageRoot.appendingPathComponent("Desktop/Sources/GestoLinuxAgent/AgentPageWatch.swift"), encoding: .utf8)
         #expect(watch.contains("case .registerMissingEvents: bus?.registerMissingEvents()"))
+    }
+
+    /// The agent hands the last page to the next read, so a menu of the browser can keep it, and forgets it with the
+    /// watch; the daemon names its verdict only with the test switch.
+    @Test func theAgentKeepsTheLastPageForTheNextReadAndTheDaemonNamesTheVerdictOnlyWithTheSwitch() throws {
+        let watch = try String(contentsOf: Self.packageRoot.appendingPathComponent("Desktop/Sources/GestoLinuxAgent/AgentPageWatch.swift"), encoding: .utf8)
+        #expect(watch.contains("previous: lastPageSnapshot"))
+        #expect(watch.contains("if let snapshot { lastPageSnapshot = snapshot }"))
+        #expect(watch.contains("lastPageSnapshot = nil"))
+        let daemon = try String(contentsOf: Self.packageRoot.appendingPathComponent("Sources/GestoLinuxSystem/DaemonApp.swift"), encoding: .utf8)
+        let guarded = try #require(daemon.range(of: "environment[\"GESTO_PAGE_DIAGNOSTICS\"] != nil"))
+        let line = try #require(daemon.range(of: "page-diagnostic blocked="))
+        #expect(guarded.upperBound < line.lowerBound)
+        #expect(daemon.components(separatedBy: "page-diagnostic").count == 2, "one line, the verdict only")
     }
 
     /// Events of other apps are dropped in C, unread, once the browser of the page is known; a "none" that was lost

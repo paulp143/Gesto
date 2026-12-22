@@ -57,6 +57,8 @@ public struct PageWatchState: Sendable {
     private var isQuickDue = false
     /// A title event came while a full read was running.
     private var nameEventDuringQuery = false
+    /// Further reads still allowed while the reads after an answer find no page.
+    private var emptyRetries = 0
     private var isWatching = false
     private var isTimerPending = false
     /// An event came while a read was running: its result may be old.
@@ -86,6 +88,7 @@ public struct PageWatchState: Sendable {
         }
         isWatching = true
         mustReport = true
+        emptyRetries = 0
         pauseMilliseconds = Self.settleMilliseconds
         switch phase {
         case .idle:
@@ -125,6 +128,9 @@ public struct PageWatchState: Sendable {
     /// is told only if it differs. Called once per answer, so it is no polling.
     public mutating func rereadOnce() -> [Action] {
         guard isWatching, phase == .ready || phase == .querying || phase == .confirming else { return [] }
+        // A bad moment (a menu just opened, the window change not through) may outlast this read: one more if it
+        // finds no page either. Bounded, so no polling.
+        emptyRetries = 1
         if phase == .confirming {
             isFullDue = true
             return []
@@ -248,6 +254,12 @@ public struct PageWatchState: Sendable {
             // Only a title came meanwhile: a quick check is enough if the page can be confirmed.
             nameEventDuringQuery = false
             actions.append(contentsOf: schedule(full: !self.canConfirm))
+        }
+        if page != nil {
+            emptyRetries = 0
+        } else if emptyRetries > 0 {
+            emptyRetries -= 1
+            actions.append(contentsOf: schedule(full: true))
         }
         return actions
     }

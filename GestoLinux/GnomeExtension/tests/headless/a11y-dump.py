@@ -81,7 +81,39 @@ def agent_walk(window):
     return reads, documents
 
 
+def print_tree(node, depth, left):
+    """Role and state bits of `node` and below it, at most `left[0]` lines; never below a document or a closed role."""
+    if left[0] <= 0:
+        return
+    left[0] -= 1
+    print("%s%s" % ("  " * depth, describe(node)))
+    role = node.get_role_name()
+    if role == "document web" or role in CLOSED_ROLES or depth >= AGENT_MAXIMUM_DEPTH:
+        return
+    for child in children(node):
+        if child is not None:
+            print_tree(child, depth + 1, left)
+
+
+def windows():
+    """Every window of every application that has an active one: roles, state bits and counts, no names, no texts.
+    For the moment a menu of the browser is open, when `main` finds no document to describe."""
+    Atspi.init()
+    for application in children(Atspi.get_desktop(0)):
+        own = [window for window in children(application) if window is not None]
+        if not any(window.get_state_set().contains(Atspi.StateType.ACTIVE) for window in own):
+            continue
+        print("application with an active window: %d windows" % len(own))
+        for number, window in enumerate(own, 1):
+            reads, documents = agent_walk(window)
+            print("window %d: %d nodes for the agent, %d documents" % (number, reads, len(documents)))
+            print_tree(window, 1, [40])
+    return 0
+
+
 def main():
+    if "--windows" in sys.argv:
+        return windows()
     started = time.monotonic()
     Atspi.init()
     desktop = Atspi.get_desktop(0)

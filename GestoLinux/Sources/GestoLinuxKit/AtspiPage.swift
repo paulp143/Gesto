@@ -172,12 +172,15 @@ public final class AtspiPageQuery {
     /// Why a read ended, with counts and nothing else: no address, no name, no text. Only for the diagnostic line
     /// that the test switch of the agent prints, and for the tests.
     public struct Outcome: Equatable, Sendable {
-        /// `registry`, `no-active-window`, `several-active-windows`, `no-document`, `walk-ended`, `node-limit`,
-        /// `deadline` or `cancelled`.
+        /// `registry`, `no-active-window`, `no-document`, `walk-ended`, `node-limit`, `kept-page`, `deadline` or
+        /// `cancelled`.
         public let reason: String
         public let activeWindows: Int
         public let nodesRead: Int
         public let webPages: Int
+        /// The role of an active window without a document that was asked about its page before, as one of a fixed
+        /// set of names (`other` for any other role); `nil` if the role was not read.
+        public let windowRole: String?
     }
 
     /// `nil` until the read has ended.
@@ -199,11 +202,22 @@ public final class AtspiPageQuery {
     /// A document could not be read: the state or the address call failed.
     private var isDoubtful = false
 
+    /// The page read before, which a menu or a moment without a document may keep (`keepPreviousPage`).
+    private let previous: AtspiPageSnapshot?
+    private var windowRole: String?
+
+    /// The roles of a window that is a menu of its app and not a window of its own. A browser window is a `frame`; any
+    /// role that is not listed here counts as a window of its own, so in doubt there is no page.
+    private static let popupRoles: Set<String> = ["window", "menu", "popup menu"]
+    /// The roles the outcome names; a fixed set, so that nothing an app chooses reaches the diagnostic line.
+    private static let namedRoles: Set<String> = ["frame", "window", "menu", "popup menu", "dialog"]
+
     /// `preferredBus`: the bus name of the app that held the page last time. If its window is the active one, the
-    /// other apps are not asked at all.
-    public init(backend: any AtspiBackend, preferredBus: String? = nil) {
+    /// other apps are not asked at all. `previous`: the page of the last read that found one.
+    public init(backend: any AtspiBackend, preferredBus: String? = nil, previous: AtspiPageSnapshot? = nil) {
         self.backend = backend
         self.preferredBus = preferredBus
+        self.previous = previous
     }
 
     /// Starts the read; `completion` runs once, with the page or with `nil`.
@@ -257,13 +271,13 @@ public final class AtspiPageQuery {
         scan(unanswered, timeoutMilliseconds: Self.callMilliseconds) { found, _ in self.decide(found) }
     }
 
-    /// Exactly one active window; none or several is a doubt.
+    /// No active window is a doubt. Several active windows (a menu besides its window, or an app that keeps the
+    /// state) are all read: exactly one web page among all of them is the page.
     private func decide(_ active: [AtspiNodeRef]) {
         activeWindows = active
-        guard active.count == 1 else {
-            return finish(nil, because: active.isEmpty ? "no-active-window" : "several-active-windows")
-        }
-        beginWalk(in: active[0])
+        guard !active.isEmpty else { return finish(nil, because: "no-active-window") }
+        window = active.count == 1 ? active[0] : nil
+        startWalk()
     }
 
     /// The active windows among the windows of `applications`, and the applications that did not answer (their windows
@@ -326,14 +340,8 @@ public final class AtspiPageQuery {
 
     // MARK: Finding the document
 
-    private func beginWalk(in window: AtspiNodeRef) {
-        self.window = window
-        startWalk()
-    }
-
     private func startWalk() {
-        guard let window else { return finish(nil, because: "no-window") }
-        expandLevel([window], depth: 0)
+        expandLevel(activeWindows, depth: 0)
     }
 
     /// The tree is read level by level, all the nodes of a level at the same time (up to `maximumConcurrentCalls`):
@@ -453,10 +461,51 @@ public final class AtspiPageQuery {
     /// window is asked once and read again. A tree that stays empty is no page.
     private func walkEnded() {
         if sawDocument { return finishWithPages(because: "walk-ended") }
-        guard !didTouch, let window else { return finish(nil, because: "no-document") }
+        guard !didTouch else { return keepPreviousPage() }
         didTouch = true
-        backend.touch(window) { _ in
-            self.answered { self.startWalk() }
+        let windows = activeWindows
+        forEachConcurrently(windows.count, { index, done in
+            self.backend.touch(windows[index]) { _ in done() }
+        }, then: {
+            self.startWalk()
+        })
+    }
+
+    /// The active window holds no document. If it belongs to the app of the page read before, and it is that window
+    /// itself (its tree is being built again) or a menu of it (the context menu that a right click opens is a window
+    /// of its own, and closing it raises no event), then the document read before is asked: still shown, with the same
+    /// address, it is still the page. A window of its own never inherits a page.
+    private func keepPreviousPage() {
+        guard let previous, let window, window.bus == previous.window.bus else {
+            return finish(nil, because: "no-document")
+        }
+        if window == previous.window { return confirm(previous) }
+        backend.roleName(of: window) { result in
+            self.answered {
+                guard case .success(let role) = result else { return self.finish(nil, because: "no-document") }
+                self.windowRole = Self.namedRoles.contains(role) ? role : "other"
+                guard Self.popupRoles.contains(role) else { return self.finish(nil, because: "no-document") }
+                self.confirm(previous)
+            }
+        }
+    }
+
+    private func confirm(_ previous: AtspiPageSnapshot) {
+        backend.state(of: previous.document) { state in
+            self.answered {
+                guard case .success(let bits) = state, bits & AtspiState.showing != 0 else {
+                    return self.finish(nil, because: "no-document")
+                }
+                self.backend.uri(of: previous.document) { reply in
+                    self.answered {
+                        guard case .success(let uri?) = reply, PageAddress(uri: uri) == previous.address else {
+                            return self.finish(nil, because: "no-document")
+                        }
+                        self.snapshot = previous
+                        self.finish(previous.address, because: "kept-page")
+                    }
+                }
+            }
         }
     }
 
@@ -466,10 +515,15 @@ public final class AtspiPageQuery {
         guard !isFinished else { return }
         isFinished = true
         outcome = Outcome(
-            reason: reason, activeWindows: activeWindows.count, nodesRead: nodesRead, webPages: pages.count
+            reason: reason, activeWindows: activeWindows.count, nodesRead: nodesRead, webPages: pages.count,
+            windowRole: windowRole
         )
         steps = []
-        if page != nil { successfulBus = window?.bus }
+        if page != nil {
+            // Several active windows of one app still name that app.
+            let buses = Set(activeWindows.map(\.bus))
+            successfulBus = buses.count == 1 ? buses.first : nil
+        }
         let done = completion
         completion = nil
         done?(page)

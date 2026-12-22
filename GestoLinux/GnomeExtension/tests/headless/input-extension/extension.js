@@ -14,6 +14,7 @@ const INTERFACE = `
   <interface name="io.github.paulp143.GestoTestInput">
     <method name="Key"><arg type="u" direction="in"/><arg type="b" direction="in"/></method>
     <method name="Button"><arg type="b" direction="in"/></method>
+    <method name="SecondaryButton"><arg type="b" direction="in"/></method>
     <method name="Move"><arg type="d" direction="in"/><arg type="d" direction="in"/></method>
     <method name="Sweep"><arg type="u" direction="in"/><arg type="u" direction="in"/></method>
     <method name="Menu"><arg type="b" direction="in"/></method>
@@ -72,6 +73,12 @@ export default class GestoTestInput extends Extension {
     /** The left mouse button. */
     Button(isPressed) {
         this._pointer.notify_button(GLib.get_monotonic_time(), Clutter.BUTTON_PRIMARY,
+            isPressed ? Clutter.ButtonState.PRESSED : Clutter.ButtonState.RELEASED);
+    }
+
+    /** The right mouse button: in an app it opens the context menu. */
+    SecondaryButton(isPressed) {
+        this._pointer.notify_button(GLib.get_monotonic_time(), Clutter.BUTTON_SECONDARY,
             isPressed ? Clutter.ButtonState.PRESSED : Clutter.ButtonState.RELEASED);
     }
 
