@@ -4,10 +4,19 @@ import GestoCore
 import GestoLinuxKit
 import GestoLinuxSystem
 
-/// The accessibility services of this account, over the session bus (issue #336). Only `IsEnabled`.
+/// The accessibility services of this account, over the session bus (issue #336). Only `IsEnabled` is set; the
+/// value for a screen reader is read, never set.
 private struct GtkAccessibilityBus: AccessibilityStatusBus {
     func isEnabled() -> Bool? {
         switch gesto_a11y_status_get() {
+        case 1: true
+        case 0: false
+        default: nil
+        }
+    }
+
+    func isScreenReaderRunning() -> Bool? {
+        switch gesto_a11y_status_screen_reader_get() {
         case 1: true
         case 0: false
         default: nil
@@ -73,6 +82,9 @@ final class SitesPane {
         rebuild()
         updateEmptyHint(controller.settings)
         controller.onChange { [unowned self] settings in self.settingsChanged(settings) }
+        if controller.settings.linuxSiteBlockingEnabled {
+            afterCurrentEvent { [unowned self] in self.checkServices() }
+        }
     }
 
     // MARK: The switch (accessibility services)
@@ -95,7 +107,10 @@ final class SitesPane {
     private func turnDetectionOn() {
         switch AccessibilitySwitch.prepare(bus: statusBus) {
         case .alreadyOn:
-            if !controller.change({ $0.linuxSiteBlockingEnabled = true }) { revertSwitch() }
+            if !controller.change({ $0.linuxSiteBlockingEnabled = true }) {
+                revertSwitch()
+                show(SitesPaneModel.saveFailedMessage)
+            }
         case .unavailable:
             revertSwitch()
             show(SitesPaneModel.accessibilityUnavailableMessage)
@@ -113,13 +128,14 @@ final class SitesPane {
 
     private func finishTurningOn() {
         switch AccessibilitySwitch.enable(bus: statusBus, store: stateFile) {
-        case .enabled:
+        case .enabled, .wasAlreadyOn:
             if controller.change({ $0.linuxSiteBlockingEnabled = true }) {
                 show(SitesPaneModel.restartBrowserMessage)
             } else {
                 // The setting could not be saved: the services go back as they were.
-                _ = AccessibilitySwitch.resetIfOurs(bus: statusBus, store: stateFile)
+                let reset = AccessibilitySwitch.resetIfOurs(bus: statusBus, store: stateFile)
                 revertSwitch()
+                show(reset == .failed ? SitesPaneModel.resetFailedMessage : SitesPaneModel.saveFailedMessage)
             }
         case .failed:
             show(SitesPaneModel.enableFailedMessage)
@@ -128,10 +144,22 @@ final class SitesPane {
 
     /// Turning off: the setting first, then the services, but only if Gesto switched them on.
     private func turnDetectionOff() {
-        guard controller.change({ $0.linuxSiteBlockingEnabled = false }) else { return revertSwitch() }
+        guard controller.change({ $0.linuxSiteBlockingEnabled = false }) else {
+            revertSwitch()
+            return show(SitesPaneModel.saveFailedMessage)
+        }
         if AccessibilitySwitch.resetIfOurs(bus: statusBus, store: stateFile) == .failed {
             show(SitesPaneModel.resetFailedMessage)
         }
+    }
+
+    /// Once, when the tab is built with the switch on: the services may have been turned off by someone else or by a
+    /// new session. Only a hint; nothing is changed, and the question is not asked again by itself. The call waits up
+    /// to 3 seconds, so it runs after the window is up. Limit (O5, left as it is): it is a synchronous call on the
+    /// main loop, as the calls of a click are.
+    private func checkServices() {
+        guard controller.settings.linuxSiteBlockingEnabled, statusBus.isEnabled() == false else { return }
+        show(SitesPaneModel.servicesOffMessage)
     }
 
     private func updateEmptyHint(_ settings: GestoSettings) {

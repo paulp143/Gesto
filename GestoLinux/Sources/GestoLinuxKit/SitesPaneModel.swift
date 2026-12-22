@@ -80,6 +80,14 @@ public enum SitesPaneModel {
             en: "The accessibility services could not be turned on. Website blocking stays off."
         )
     }
+    /// Shown once when the tab opens with the switch on while the accessibility services are off (they were turned
+    /// off by someone else, or by a restart of the session); nothing is changed by itself.
+    public static var servicesOffMessage: String {
+        Localization.text(
+            de: "Die Bedienungshilfen sind aus, obwohl die Website-Sperre eingeschaltet ist. Schalte die Sperre aus und wieder ein, dann fragt Gesto erneut.",
+            en: "The accessibility services are off although website blocking is on. Turn blocking off and on again, and Gesto asks again."
+        )
+    }
     public static var resetFailedMessage: String {
         Localization.text(
             de: "Die Bedienungshilfen ließen sich nicht wieder ausschalten. Gesto versucht es beim nächsten Ausschalten noch einmal.",

@@ -100,7 +100,7 @@ struct SitesPaneModelTests {
                 SitesPaneModel.emptyListHint, SitesPaneModel.restartBrowserMessage, SitesPaneModel.confirmationTitle,
                 SitesPaneModel.confirmationMessage, SitesPaneModel.confirmationAction,
                 SitesPaneModel.accessibilityUnavailableMessage, SitesPaneModel.enableFailedMessage,
-                SitesPaneModel.resetFailedMessage,
+                SitesPaneModel.resetFailedMessage, SitesPaneModel.servicesOffMessage,
             ]
         }
         let german = Localization.$override.withValue(.german) { texts() }
