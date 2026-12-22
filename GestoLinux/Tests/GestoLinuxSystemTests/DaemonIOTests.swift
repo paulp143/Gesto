@@ -217,6 +217,24 @@ struct DaemonIOTests {
         #expect(daemon.desktop.sent.contains(.strokeBegin))
     }
 
+    /// A pause in the middle of a stroke takes the HUD and the line down; nothing would end the stroke afterwards.
+    @Test func aPauseInTheMiddleOfAStrokeHidesTheHudAndTheLine() throws {
+        let daemon = try Daemon()
+        defer { daemon.tearDown() }
+        daemon.shellBecomesReady()
+        let arguments = try #require(daemon.source.arguments)
+        arguments.onStrokeProgress(.pressed)
+        arguments.onStrokeProgress(.visible)
+        #expect(daemon.desktop.sent.contains(.hudShow))
+        #expect(!daemon.desktop.sent.contains(.hudHide))
+        daemon.desktop.events?.overlayReply(.togglePause)
+        #expect(daemon.desktop.sent.filter { $0 == .hudHide }.count == 1)
+        // The stroke is over for the HUD: late progress does not bring it back.
+        let shown = daemon.desktop.sent.filter { $0 == .hudShow }.count
+        arguments.onStrokeProgress(.directions(Gesture(.left)))
+        #expect(daemon.desktop.sent.filter { $0 == .hudShow }.count == shown)
+    }
+
     @Test func theSystemUsesEvdevAndTheRealAccessChecks() {
         let io = DaemonIO.system
         let source = io.makeSource(DaemonIO.SourceArguments(

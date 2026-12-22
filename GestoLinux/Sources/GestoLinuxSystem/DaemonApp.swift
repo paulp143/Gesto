@@ -222,6 +222,8 @@ public final class DaemonApp {
                 self.searchMenu?.stop()
                 self.functionMenu?.stop()
                 self.closeKeyboard()
+                // A stroke that was under way ends with no further word of the reader: the HUD and the line go now.
+                hud.strokeEnded(.withoutGesture)
             }
             self.sendTrayState()
         }
