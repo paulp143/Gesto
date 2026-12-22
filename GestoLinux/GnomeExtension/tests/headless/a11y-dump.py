@@ -22,7 +22,7 @@ from gi.repository import Atspi  # noqa: E402
 
 MAXIMUM_NODES = 400
 # The same as AtspiPageQuery: its limits and the roles it never opens.
-AGENT_MAXIMUM_NODES = 120
+AGENT_MAXIMUM_NODES = 400
 AGENT_MAXIMUM_DEPTH = 10
 CLOSED_ROLES = {"password text", "entry", "page tab list", "tool bar", "menu bar"}
 
@@ -118,7 +118,9 @@ def main():
     print("nodes looked at for the path: %d (breadth first, nothing left out)" % seen)
 
     reads, documents = agent_walk(window)
-    print("the agent reads %d nodes (limit %d) and finds %d documents" % (reads, AGENT_MAXIMUM_NODES, len(documents)))
+    # The whole window, with the exclusions of the agent (closed roles, nothing below a document), no limit applied.
+    print("the whole window has %d nodes for the agent (its limit is %d) and %d documents"
+          % (reads, AGENT_MAXIMUM_NODES, len(documents)))
     for number, document in enumerate(documents, 1):
         print("document %d: %s, URI attribute: %s" % (number, describe(document), local_uri(document)))
     print("walk took %d ms" % int((time.monotonic() - started) * 1000))

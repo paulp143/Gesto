@@ -18,6 +18,7 @@ const INTERFACE = `
     <method name="Sweep"><arg type="u" direction="in"/><arg type="u" direction="in"/></method>
     <method name="Menu"><arg type="b" direction="in"/></method>
     <method name="Describe"><arg type="s" direction="out"/></method>
+    <method name="FocusedWindow"><arg type="s" direction="out"/></method>
     <method name="Shot"><arg type="s" direction="in"/></method>
     <method name="Text"><arg type="s" direction="in"/><arg type="u" direction="in"/></method>
     <method name="FrameTimes"><arg type="b" direction="in"/><arg type="s" direction="out"/></method>
@@ -112,6 +113,16 @@ export default class GestoTestInput extends Extension {
         const help = isShown('gesto-help') ? 'visible' : 'none';
         return `pieces=${pieces.length} hud=${hud ? shown : 'none'} menu=${menu} help=${help} `
             + `style=${pieces[0]?.style ?? 'none'}`;
+    }
+
+    /** The window in focus, by its class and kind only (never its title, which may hold an address). */
+    FocusedWindow() {
+        const window = global.display.focus_window;
+        const windows = global.get_window_actors().map(actor => actor.meta_window)
+            .filter(candidate => candidate.get_window_type() === 0);
+        return window
+            ? `class=${window.get_wm_class()} type=${window.get_window_type()} normal-windows=${windows.length}`
+            : `none normal-windows=${windows.length}`;
     }
 
     /**

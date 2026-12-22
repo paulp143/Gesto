@@ -1129,10 +1129,30 @@ driver_get() {
 # page_is <wanted line without "got: ">: asks for the page and waits at most 3 s for the answer. The first answers
 # may be "page-none" while the browser still builds its tree, so the caller asks again.
 page_is() {
-    local line
     driver_send 'send page-watch\t1\t1'
-    line="$(driver_get 3)"
-    [[ "$line" == "got: $1" ]]
+    last_driver_line="$(driver_get 3)"
+    [[ "$last_driver_line" == "got: $1" ]]
+}
+last_driver_line=""
+
+# report_page_failure <requests>: what is known when the first page was not reported, printed only now, because the
+# tree dump may wake the tree of the browser itself and so spoil what it is meant to find out. No address of a page
+# but the local test page's, no text of any node.
+report_page_failure() {
+    echo "--- the first page was not reported after $1 requests" >&2
+    echo "last answer of the driver: $last_driver_line" >&2
+    echo "--- the agent's reasons and counts (connection, events missing as a bit mask, reason of each read)" >&2
+    grep -F "page-diagnostic" "$GESTO_HEADLESS_ROOT/agent.log" | tail -n 30 >&2 || true
+    echo "--- the rest of agent.log" >&2
+    grep -vF "page-diagnostic" "$GESTO_HEADLESS_ROOT/agent.log" | tail -n 30 >&2 || true
+    echo "--- brave.log" >&2
+    tail -n 40 "$GESTO_HEADLESS_ROOT/brave.log" >&2 || true
+    echo "--- the window in focus of the shell" >&2
+    gdbus call --session --timeout 5 --dest org.gnome.Shell --object-path /io/github/paulp143/GestoTestInput \
+        --method io.github.paulp143.GestoTestInput.FocusedWindow >&2 || true
+    echo "--- the tree of the active window (a11y-dump: application, state bits, node count of the whole window)" >&2
+    timeout 30 python3 "$(dirname "$script")/a11y-dump.py" >&2 || echo "the tree dump failed ($?)" >&2
+    echo "--- end" >&2
 }
 
 # net_sample: looks at the connections of the processes of this run, now. Every connected socket whose peer is not
@@ -1222,6 +1242,7 @@ start_blocking_testbed() {
     daemon_log="$GESTO_HEADLESS_ROOT/$1.log"
     XDG_CURRENT_DESKTOP=GNOME WAYLAND_DISPLAY=wayland-0 GESTO_DATA_DIR="$extension_source/../Resources" \
         GESTO_TESTBED_STROKES="$GESTO_HEADLESS_ROOT/strokes" GESTO_TESTBED_AGENT="$GESTO_HEADLESS_AGENT" \
+        GESTO_PAGE_DIAGNOSTICS=1 \
         "$GESTO_HEADLESS_TESTBED" --print-active-app --timeout 120 2>"$daemon_log" &
     daemon_pid=$!
     wait_until "the testbed runs" grep -qF "status: running" "$daemon_log"
@@ -1233,6 +1254,19 @@ stroke_count() {
     local found
     found="$(grep -c '^testbed: stroke ' "$daemon_log")" || true
     echo "$found"
+}
+
+# stroke_count_at_least <n>: a function, so that wait_until counts again at every try (a command substitution in its
+# arguments would be evaluated once, before the first try).
+stroke_count_at_least() {
+    [[ "$(stroke_count)" -ge "$1" ]]
+}
+
+# blocked_reports_at_least <n>: the testbed said "gestures blocked true" at least n times; counted anew at every call.
+blocked_reports_at_least() {
+    local found
+    found="$(grep -cxF 'testbed: gestures blocked true' "$daemon_log")" || true
+    [[ "$found" -ge "$1" ]]
 }
 
 # The daemon with the real agent and the real Brave: a blocked page gives back the mouse button and the key, the
@@ -1251,11 +1285,11 @@ site_block_tests() {
     open_brave_page "/one.html?n=2" "n=2"
     wait_until "the page in front is allowed" grep -qxF "testbed: gestures blocked false" "$daemon_log"
     echo "down up" >"$strokes"
-    wait_until "a gesture ran" test "$(stroke_count)" -ge 1
+    wait_until "a gesture ran" stroke_count_at_least 1
 
     echo "== a pause and its resume keep the block"
     open_brave_page "/blocked/page.html?n=3" "n=3"
-    wait_until "the page in front is blocked again" test "$(grep -cxF 'testbed: gestures blocked true' "$daemon_log")" -ge 2
+    wait_until "the page in front is blocked again" blocked_reports_at_least 2
     number="$(stroke_count)"
     printf '{"gestureTrigger":"secondaryButtonDrag","disabledSites":[{"host":"127.0.0.1","path":"/blocked"}],"linuxSiteBlockingEnabled":true,"gesturesEnabled":false%s}\n' \
         "$(language_setting)" >"$XDG_CONFIG_HOME/gesto/settings.json"
@@ -1354,7 +1388,10 @@ brave_tests() {
     attempts=0
     until page_is 'page\t1\t127.0.0.1\t/one.html'; do
         attempts=$((attempts + 1))
-        [[ "$attempts" -lt 10 ]] || die "the first page was not reported after $attempts requests"
+        if [[ "$attempts" -ge 10 ]]; then
+            report_page_failure "$attempts"
+            die "the first page was not reported after $attempts requests"
+        fi
     done
     echo "MEASURED: the first page was reported after $((attempts + 1)) requests of page-watch 1"
     driver_send "pss"
@@ -1396,8 +1433,8 @@ brave_tests() {
         done
     fi
 
-    # How many nodes the walk of the agent needs in a window with about 15 tabs; the limit is 120 and a window that
-    # needs more counts as "page unknown", so the block would fall away without a word. Only the numbers.
+    # How many nodes the walk of the agent needs in a window with about 15 tabs; the limit is 400. A window that needs
+    # more is still read: the page found by then is reported if it is the only one. Only the numbers.
     echo "== a window with about 15 tabs"
     local tab
     for tab in $(seq 13); do

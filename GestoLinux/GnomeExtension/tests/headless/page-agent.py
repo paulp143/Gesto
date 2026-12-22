@@ -11,10 +11,12 @@ takes commands on its own standard input, one per line:
     pss             prints "pss: <Pss_Anon kB> <Pss kB>" of the agent, read from /proc
     quit            ends the agent and this program
 
-The agent's standard error goes to the file named by the second argument. Only the standard library is used. Nothing
+The agent's standard error goes to the file named by the second argument; the agent runs with GESTO_PAGE_DIAGNOSTICS
+set, so that file holds the reason and the counts of every read (never an address). Only the standard library is used. Nothing
 is printed but what these commands ask for; the lines of the agent carry the host and path of the page, which is
 what the test looks at.
 """
+import os
 import select
 import socket
 import subprocess
@@ -26,7 +28,10 @@ def main():
     agent_path, log_path = sys.argv[1], sys.argv[2]
     ours, theirs = socket.socketpair()
     with open(log_path, "wb") as log:
-        agent = subprocess.Popen([agent_path], stdin=theirs, stdout=subprocess.DEVNULL, stderr=log)
+        # The test switch makes the agent write one line per connection and per read with a reason and counts (no
+        # address, no text) to its log, which says why a page was not reported.
+        environment = dict(os.environ, GESTO_PAGE_DIAGNOSTICS="1")
+        agent = subprocess.Popen([agent_path], stdin=theirs, stdout=subprocess.DEVNULL, stderr=log, env=environment)
     theirs.close()
     buffer = b""
 
