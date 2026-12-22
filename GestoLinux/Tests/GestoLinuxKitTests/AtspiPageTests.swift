@@ -191,6 +191,44 @@ struct AtspiPageTests {
         #expect(Self.run(backend).page == PageAddress(host: "shown.example.com", path: "/a"))
     }
 
+    // MARK: More than one document
+
+    /// DevTools, a side panel or a split view show a second document: the page is the one web page among them.
+    @Test func aDocumentThatIsNoWebPageIsSkipped() {
+        let backend = FakeBackend()
+        let window = backend.window()
+        backend.add("document web", under: window, state: Self.shown, uri: "devtools://devtools/bundled/inspector.html")
+        backend.add("document web", under: window, state: Self.shown, uri: "https://example.com/a")
+        backend.add("document web", under: window, state: Self.shown, uri: "chrome-extension://abc/panel.html")
+        backend.add("document web", under: window, state: Self.shown, uri: nil)
+        #expect(Self.run(backend).page == PageAddress(host: "example.com", path: "/a"))
+    }
+
+    @Test func twoWebPagesAreADoubt() {
+        let backend = FakeBackend()
+        let window = backend.window()
+        backend.add("document web", under: window, state: Self.shown, uri: "https://example.com/a")
+        backend.add("document web", under: window, state: Self.shown, uri: "https://example.org/b")
+        #expect(Self.run(backend).page == nil)
+    }
+
+    @Test func theSameAddressTwiceIsStillTwoDocuments() {
+        let backend = FakeBackend()
+        let window = backend.window()
+        backend.add("document web", under: window, state: Self.shown, uri: "https://example.com/a")
+        backend.add("document web", under: window, state: Self.shown, uri: "https://example.com/a")
+        #expect(Self.run(backend).page == nil)
+    }
+
+    @Test func theFirstShownWebPageDoesNotHideALaterOne() {
+        let backend = FakeBackend()
+        let window = backend.window()
+        let section = backend.add("section", under: window)
+        backend.add("document web", under: section, state: Self.shown, uri: "https://example.com/a")
+        backend.add("document web", under: window, state: Self.shown, uri: "https://example.org/b")
+        #expect(Self.run(backend).page == nil)
+    }
+
     @Test func aDocumentBelowSeveralLevelsIsFound() {
         let backend = FakeBackend()
         var parent = backend.window()

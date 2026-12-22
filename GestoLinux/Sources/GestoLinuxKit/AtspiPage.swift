@@ -149,6 +149,8 @@ public final class AtspiPageQuery {
     private var queueIndex = 0
     private var nodesRead = 0
     private var sawDocument = false
+    /// The web pages of the shown documents found so far.
+    private var pages: [PageAddress] = []
     private var didTouch = false
 
     public init(backend: any AtspiBackend) {
@@ -263,7 +265,10 @@ public final class AtspiPageQuery {
                 guard case .success(let bits) = result, bits & AtspiState.showing != 0 else { return self.nextNode() }
                 self.backend.uri(of: node) { reply in
                     self.answered {
-                        if case .success(let uri?) = reply { self.finish(PageAddress(uri: uri)) } else { self.finish(nil) }
+                        // Every shown document is looked at: DevTools or a side panel is one too. What is no web
+                        // page (devtools://, chrome-extension://, no address) is skipped; the page is the only one.
+                        if case .success(let uri?) = reply, let page = PageAddress(uri: uri) { self.pages.append(page) }
+                        self.nextNode()
                     }
                 }
             }
@@ -273,7 +278,9 @@ public final class AtspiPageQuery {
     /// The walk found no (shown) document. Chromium fills its tree only after something asked for it, so the
     /// window is asked once and read again. A tree that stays empty is no page.
     private func walkEnded() {
-        guard !sawDocument, !didTouch, let window else { return finish(nil) }
+        // Exactly one web page among the shown documents is the page; none or several is a doubt.
+        if sawDocument { return finish(pages.count == 1 ? pages[0] : nil) }
+        guard !didTouch, let window else { return finish(nil) }
         didTouch = true
         backend.touch(window) { _ in
             self.answered { self.startWalk() }
