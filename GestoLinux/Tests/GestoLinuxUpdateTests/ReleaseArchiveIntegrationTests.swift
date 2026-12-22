@@ -49,7 +49,8 @@ struct ReleaseArchiveIntegrationTests {
     private static let extensionFiles = [
         "metadata.json", "extension.js", "lib/connection.js", "lib/launcher.js", "lib/menus.js", "lib/overlay.js", "lib/reporter.js",
         "lib/selection.js", "lib/trigger.js", "lib/logic/focus.js", "lib/logic/geometry.js", "lib/logic/menu-state.js",
-        "lib/logic/modifiers.js", "lib/logic/trigger-state.js", "lib/logic/utf8-cut.js", "lib/logic/wire.js",
+        "lib/logic/modifiers.js", "lib/logic/trigger-state.js", "lib/logic/unredirect.js", "lib/logic/utf8-cut.js",
+        "lib/logic/wire.js",
     ]
 
     private func runScript(stage: URL, version: String, output: URL) throws -> URL {

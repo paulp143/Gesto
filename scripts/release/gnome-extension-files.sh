@@ -17,6 +17,7 @@ gnome_extension_files=(
     lib/logic/menu-state.js
     lib/logic/modifiers.js
     lib/logic/trigger-state.js
+    lib/logic/unredirect.js
     lib/logic/utf8-cut.js
     lib/logic/wire.js
 )

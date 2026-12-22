@@ -4,11 +4,13 @@
 
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
+import Meta from 'gi://Meta';
 import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {TrailPath, monitorAt, overlayOrigin} from './logic/geometry.js';
+import {UnredirectGuard} from './logic/unredirect.js';
 
 /** As under X11: GNOME blue for the accent colour, 85 % opacity. */
 const ACCENT = '3584E4';
@@ -39,6 +41,12 @@ export class Overlay {
         this._textTimer = 0;
         this._helpBar = null;
         this._helpTimer = 0;
+        // Over a fullscreen window Mutter may hand the window to the screen directly and paint none of our actors.
+        // While anything of ours is visible it must not, as the shell's own on-screen display does.
+        this._unredirect = new UnredirectGuard({
+            disable: () => Meta.disable_unredirect_for_display(global.display),
+            enable: () => Meta.enable_unredirect_for_display(global.display),
+        });
     }
 
     handle(message) {
@@ -86,6 +94,7 @@ export class Overlay {
             offscreen_redirect: Clutter.OffscreenRedirect.AUTOMATIC_FOR_OPACITY,
         });
         Main.uiGroup.add_child(this._trail);
+        this._unredirect.set('trail', true);
         this._addPoint();
     }
 
@@ -127,6 +136,7 @@ export class Overlay {
         // Above the line, which may have been added after the HUD of the last stroke.
         Main.uiGroup.set_child_above_sibling(this._hud, null);
         this._hud.show();
+        this._unredirect.set('hud', true);
 
         this._place(this._hud, this._style.hud, pointer ?? this._pointer());
     }
@@ -152,6 +162,7 @@ export class Overlay {
         });
         this._helpBar.add_child(grid);
         Main.uiGroup.add_child(this._helpBar);
+        this._unredirect.set('help', true);
         this._place(this._helpBar, this._style.helpBar, this._pointer());
         this._helpTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, seconds * 1000, () => {
             this._helpTimer = 0;
@@ -166,7 +177,11 @@ export class Overlay {
         this._helpTimer = 0;
         const helpBar = this._helpBar;
         this._helpBar = null;
-        helpBar?.destroy();
+        try {
+            helpBar?.destroy();
+        } finally {
+            this._unredirect.set('help', false);
+        }
     }
 
     /** A short message outside a stroke, at the pointer of now, which goes by itself. */
@@ -188,6 +203,7 @@ export class Overlay {
     _hideHud() {
         this._stopTextTimer();
         this._hud?.hide();
+        this._unredirect.set('hud', false);
     }
 
     _stopTextTimer() {
@@ -200,20 +216,29 @@ export class Overlay {
         const trail = this._trail;
         this._trail = null;
         this._segments = [];
-        // Takes its pieces with it.
-        trail?.destroy();
+        try {
+            // Takes its pieces with it.
+            trail?.destroy();
+        } finally {
+            this._unredirect.set('trail', false);
+        }
     }
 
     _removeAll() {
-        this._start = null;
-        this._stopTextTimer();
-        this._removeTrail();
-        this._removeHelpBar();
-        const hud = this._hud;
-        this._hud = null;
-        this._arrows = null;
-        this._label = null;
-        hud?.destroy();
+        try {
+            this._start = null;
+            this._stopTextTimer();
+            this._removeTrail();
+            this._removeHelpBar();
+            const hud = this._hud;
+            this._hud = null;
+            this._arrows = null;
+            this._label = null;
+            hud?.destroy();
+        } finally {
+            // Whatever failed above, the screen is given back to Mutter.
+            this._unredirect.reset();
+        }
     }
 
     _pointer() {
