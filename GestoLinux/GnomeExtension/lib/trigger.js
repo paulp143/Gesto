@@ -13,7 +13,7 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {ALT, CONTROL, SHIFT, SUPER, matches} from './logic/modifiers.js';
-import {TriggerState, XKB_OFFSET} from './logic/trigger-state.js';
+import {TriggerState, WAIT_ACTION_MODE, XKB_OFFSET} from './logic/trigger-state.js';
 
 const ACCELERATOR_NAMES = [[CONTROL, '<Control>'], [ALT, '<Alt>'], [SHIFT, '<Shift>'], [SUPER, '<Super>']];
 
@@ -33,7 +33,7 @@ export class TriggerControl {
         this._motionSignal = 0;
         this._keyboard = null;
         this._state = new TriggerState({
-            grab: () => this._takeGrab(),
+            grab: isStroke => this._takeGrab(isStroke),
             release: () => this._releaseGrab(),
             startTimer: milliseconds => this._startTimer(milliseconds),
             stopTimer: () => this._stopTimer(),
@@ -98,7 +98,7 @@ export class TriggerControl {
 
     // The grab
 
-    _takeGrab() {
+    _takeGrab(isStroke) {
         this._releaseGrab();
         this._element = new St.Widget({reactive: true, can_focus: true, width: 1, height: 1});
         Main.uiGroup.add_child(this._element);
@@ -106,8 +106,10 @@ export class TriggerControl {
             this._guard(() => this._onEvent(event));
             return Clutter.EVENT_STOP;
         });
-        // No action mode: a shortcut of the shell, such as the window switcher, must not open above the grab.
-        this._grab = Main.pushModal(this._element, {actionMode: Shell.ActionMode.NONE});
+        // No action mode for a stroke: a shortcut of the shell, such as the window switcher, must not open above the
+        // grab. A wait has a mode of its own (see WAIT_ACTION_MODE): there the own binding and the bindings for every
+        // mode work, and the second press of a trigger key with modifiers, which are still held, is not lost.
+        this._grab = Main.pushModal(this._element, {actionMode: isStroke ? Shell.ActionMode.NONE : WAIT_ACTION_MODE});
         // The first grab on the stage takes the seat and every later one, also above an open menu of the shell,
         // reports the same state. Without the keyboard no release would arrive.
         if ((this._grab.get_seat_state() & Clutter.GrabState.KEYBOARD) === 0) {
@@ -120,7 +122,9 @@ export class TriggerControl {
     _onEvent(event) {
         if (event.type() === Clutter.EventType.KEY_RELEASE)
             this._state.keyReleased(this._modifierState(), event.get_key_symbol(), event.get_key_code());
-        else if (event.type() !== Clutter.EventType.KEY_PRESS)
+        else if (event.type() === Clutter.EventType.KEY_PRESS)
+            this._state.keyPressed(this._modifierState(), event.get_key_code());
+        else
             this._state.movedInGrab(this._modifierState());
     }
 
@@ -168,8 +172,8 @@ export class TriggerControl {
             return false;
         this._action = action;
         this._bindingName = Meta.external_binding_name_for_action(action);
-        // Without this the shell filters the key out.
-        Main.wm.allowKeybinding(this._bindingName, Shell.ActionMode.NORMAL);
+        // Without this the shell filters the key out. Also for the grab of a wait, which has a mode of its own.
+        Main.wm.allowKeybinding(this._bindingName, Shell.ActionMode.NORMAL | WAIT_ACTION_MODE);
         this._activationSignal = global.display.connect('accelerator-activated', (_display, activated) => {
             if (activated === this._action)
                 this._guard(() => this._state.activated());

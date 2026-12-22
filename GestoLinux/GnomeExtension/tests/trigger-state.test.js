@@ -1,8 +1,9 @@
 // The trigger in the extension, and above all its grab: whatever happens, it is given back.
 
-import {MAXIMUM_GRAB_MILLISECONDS, REPLAY_MILLISECONDS, TriggerState} from '../lib/logic/trigger-state.js';
+import {MAXIMUM_GRAB_MILLISECONDS, REPLAY_MILLISECONDS, TriggerState, WAIT_ACTION_MODE} from '../lib/logic/trigger-state.js';
 import {assert, assertEqual, test} from './harness.js';
 
+const CONTROL = 2;
 const ALT = 4;
 const CONTROL_ALT = 6;
 const HELD = 8;
@@ -15,10 +16,13 @@ const F9 = 67;
 const F9_KEYCODE = 75;
 
 function setup({grabs = true, failingTimer = false, taken = false} = {}) {
-    const world = {sent: [], grabbed: 0, timer: null, bound: null, tracking: false, played: [], rebind: null, state: 0};
+    const world = {sent: [], grabbed: 0, timer: null, bound: null, tracking: false, played: [], rebind: null, state: 0,
+        modes: []};
     world.taken = taken;
     world.trigger = new TriggerState({
-        grab: () => {
+        // `isStroke` says who takes the grab: a stroke, or the wait for a release.
+        grab: isStroke => {
+            world.modes.push(isStroke);
             if (grabs)
                 world.grabbed += 1;
             return grabs;
@@ -187,12 +191,71 @@ test('a key pressed while a mouse button is held takes no grab and is played bac
 
 test('a key pressed with a held button also ends a wait', () => {
     const world = setup();
-    world.trigger.watch('key', F9, 0);
-    world.trigger.wait('1', ALT, HELD);
-    world.state = BUTTON;
-    world.trigger.activated();
+    world.trigger.watch('key', F9, CONTROL);
+    world.trigger.wait('1', CONTROL, CONTROL_HELD);
+    assertEqual(world.grabbed, 1, 'waiting');
+    world.state = CONTROL_HELD | BUTTON;
+    // The press arrives at the grab itself: the shell filters the binding while the wait holds the keyboard.
+    world.trigger.keyPressed(CONTROL_HELD | BUTTON, F9_KEYCODE);
     assertEqual(world.grabbed, 0, 'no grab');
     assertEqual(world.played, [F9], 'played to the app');
+    assertEqual(world.sent, [], 'no stroke');
+});
+
+test('the trigger key pressed again during a wait ends it and starts the next stroke', () => {
+    const world = setup();
+    world.trigger.watch('key', F9, CONTROL);
+    world.trigger.wait('1', CONTROL, CONTROL_HELD);
+    world.state = CONTROL_HELD;
+    world.trigger.keyPressed(CONTROL_HELD, F9_KEYCODE);
+    // Both the binding and the press may report it; the stroke starts once.
+    world.trigger.activated();
+    assertEqual(world.sent, [DOWN], 'one press');
+    assertEqual(world.grabbed, 1, 'the grab of the stroke');
+    assertEqual(world.modes, [false, true], 'the wait and then the stroke took it');
+    world.trigger.keyReleased(CONTROL_HELD, 0xffc6, F9_KEYCODE);
+    assertEqual(world.sent, [DOWN, UP], 'released');
+    assertEqual(world.grabbed, 0, 'given back');
+});
+
+test('another key, other modifiers, or no wait: a key press at the grab starts nothing', () => {
+    const world = setup();
+    world.trigger.watch('key', F9, CONTROL);
+    // No grab at all.
+    world.trigger.keyPressed(CONTROL_HELD, F9_KEYCODE);
+    world.trigger.wait('1', CONTROL, CONTROL_HELD);
+    world.trigger.keyPressed(CONTROL_HELD, 54);
+    world.trigger.keyPressed(CONTROL_HELD | SHIFT_HELD, F9_KEYCODE);
+    world.trigger.keyPressed(0, F9_KEYCODE);
+    assertEqual(world.sent, [], 'nothing sent');
+    assertEqual(world.grabbed, 1, 'the wait goes on');
+    // A stroke ignores presses, the key repeats while it is held.
+    world.trigger.keyReleased(0, 0xffe3, 37);
+    world.trigger.activated();
+    world.trigger.keyPressed(CONTROL_HELD, F9_KEYCODE);
+    assertEqual(world.sent, [{type: 'modifiers-released', id: '1'}, DOWN], 'only the one stroke');
+});
+
+test('only a key trigger takes a key press at the grab', () => {
+    const world = setup();
+    world.trigger.watch('modifiers', 0, CONTROL);
+    world.trigger.wait('1', CONTROL, CONTROL_HELD);
+    world.trigger.keyPressed(CONTROL_HELD, F9_KEYCODE);
+    assertEqual(world.sent, [], 'nothing sent');
+    assertEqual(world.grabbed, 1, 'the wait goes on');
+});
+
+test('a wait takes the keyboard in the action mode that lets the own binding through, a stroke does not', () => {
+    const world = setup();
+    world.trigger.wait('1', ALT, HELD);
+    world.trigger.cancelWait('1');
+    world.trigger.watch('key', F9, 0);
+    world.trigger.activated();
+    assertEqual(world.modes, [false, true], 'wait, then stroke');
+    // One bit of its own, away from the bits of Shell.ActionMode (NONE to POPUP, bit 0 to 7 in GNOME 46), so a
+    // binding for ALL passes and the window switcher, which is bound for NORMAL, does not.
+    assert(WAIT_ACTION_MODE > 0 && (WAIT_ACTION_MODE & (WAIT_ACTION_MODE - 1)) === 0, 'one bit');
+    assert((WAIT_ACTION_MODE & 0xffff) === 0, 'none of the low bits that the shell uses');
 });
 
 test('a taken key is reported and nothing stays bound', () => {

@@ -15,12 +15,20 @@ export const REPLAY_MILLISECONDS = 20;
 export const START_DISTANCE = 8;
 /** An xkb keycode is the evdev code plus this. */
 export const XKB_OFFSET = 8;
+/**
+ * The action mode of the keyboard grab while a wait for a release holds it. A mode of its own, one bit away from the
+ * bits of Shell.ActionMode (NORMAL to POPUP are bits 0 to 7 in GNOME 46): a binding that is allowed for every mode
+ * passes, such as the switch to a text console, the window switcher (bound for NORMAL) stays filtered, and the own
+ * binding is allowed for this mode too, so its second press is not lost while the modifiers are still held. The
+ * stroke keeps Shell.ActionMode.NONE.
+ */
+export const WAIT_ACTION_MODE = 1 << 20;
 
 const NOTHING = Object.freeze({kind: 'none', code: 0, mask: 0});
 
 export class TriggerState {
     /**
-     * `effects`: `grab()` (false if it did not work), `release()`, `startTimer(milliseconds)`, `stopTimer()`,
+     * `effects`: `grab(isStroke)` (false if it did not work), `release()`, `startTimer(milliseconds)`, `stopTimer()`,
      * `bind(code, mask)` (false if the key is taken), `unbind()`, `track()`, `untrack()`, `playKey(code)`,
      * `startRebindTimer(milliseconds)`, `stopRebindTimer()`, `modifierState()` and `send(message)`.
      */
@@ -79,6 +87,17 @@ export class TriggerState {
             this.replay();
         else
             this._startStroke();
+    }
+
+    /**
+     * A key press at the grab of a wait; `keyCode` is the xkb keycode. The bound key pressed again while its
+     * modifiers are still held starts the next stroke, also where the shell filters the binding for the grab.
+     */
+    keyPressed(state, keyCode) {
+        if (this._watch.kind !== 'key' || this._grab === null || this._grab.isStroke)
+            return;
+        if (keyCode === this._watch.code + XKB_OFFSET && matches(state, this._watch.mask))
+            this.activated();
     }
 
     /** A movement while nothing is grabbed, watched only for modifiers alone. */
@@ -208,7 +227,7 @@ export class TriggerState {
     }
 
     _begin(use) {
-        if (!this._effects.grab())
+        if (!this._effects.grab(use.isStroke === true))
             return false;
         this._grab = use;
         try {
