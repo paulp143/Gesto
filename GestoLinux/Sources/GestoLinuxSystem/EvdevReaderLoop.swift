@@ -276,7 +276,10 @@ struct EvdevReaderLoop {
             controlDecoder.append(chunk[0..<count], into: &controlMessages)
         }
         for message in controlMessages {
+            // What is already finished goes out first, so a new press never overtakes an end.
+            deliverEnds()
             apply(message)
+            reportKeyStroke()
         }
         controlMessages.removeAll(keepingCapacity: true)
     }
@@ -314,6 +317,19 @@ struct EvdevReaderLoop {
         case .cancelKeyStroke:
             if keyStroke.cancelStroke() { pendingEnds.append(.withoutGesture) }
         }
+    }
+
+    /// Reports what the stroke of a key or modifier trigger has new, as for the stroke of a mouse button. Its press
+    /// and its end come with no mouse event, so it does not wait for a served device.
+    private mutating func reportKeyStroke() {
+        // Always taken, so no stale progress waits in the engine; reported only when wanted.
+        let pressed = keyStroke.takePressed()
+        let progress = keyStroke.takeProgress()
+        let tick = keyStroke.takeTrailTick()
+        guard configuration.reportsProgress else { return }
+        if pressed { configuration.onStrokeProgress(.pressed) }
+        if let progress, progress != .pressed { configuration.onStrokeProgress(progress) }
+        if tick { configuration.onTrailTick() }
     }
 
     /// Switches every stroke engine to `newTrigger`. Strokes in progress end without a gesture.
@@ -402,6 +418,8 @@ struct EvdevReaderLoop {
             if keyStroke.isStrokeActive, let end = keyStroke.observe(device.assembler.frame) {
                 pendingEnds.append(end)
             }
+            // The motion of a key stroke: its first movement, new directions and trail ticks.
+            if keyStroke.isStrokeActive { reportKeyStroke() }
             // Always taken, so no stale progress waits in the engine; reported only when wanted.
             let pressed = device.engine.takePressed()
             let progress = device.engine.takeProgress()
