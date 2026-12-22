@@ -273,12 +273,14 @@ struct PageWatchStateTests {
         #expect(state.finished(first, canConfirm: true) == [.send(first)])
     }
 
-    @Test func aFullEventDuringACheckReadsInFullAfterIt() {
+    /// An event during a check is looked at after the pause, like any event, not at once.
+    @Test func aFullEventDuringACheckReadsAgainAfterThePause() {
         var state = confirmable()
         _ = state.nameEvent()
         _ = state.timerFired()
         #expect(state.event().isEmpty)
-        #expect(state.quickCheckFinished(confirmed: true) == [.query])
+        #expect(state.quickCheckFinished(confirmed: true) == [.schedule])
+        #expect(state.timerFired() == [.query], "without a kept page the event reads in full")
     }
 
     @Test func titleEventsDuringACheckAreCoveredByTheNextOne() {
@@ -511,6 +513,75 @@ struct PageWatchStateTests {
         _ = state.watch(true, isRecheck: true)
         #expect(state.finished(first, snapshot: snapshot) == [.query])
         #expect(state.previousPage == snapshot)
+    }
+
+    // MARK: Events with a kept page
+
+    @Test func anEventWithAKeptPageChecksTheWayInsteadOfReading() {
+        var state = checkable()
+        #expect(state.event() == [.schedule])
+        #expect(state.event().isEmpty, "bundled into the one check")
+        #expect(state.timerFired() == [.verify])
+        #expect(state.readCause == .event)
+        #expect(state.verifyFinished(confirmed: true).isEmpty)
+        #expect(state.pauseMilliseconds > PageWatchState.settleMilliseconds, "events that change nothing slow down")
+    }
+
+    @Test func aCheckAfterAnEventThatFailsReadsInFull() {
+        var state = checkable()
+        _ = state.event()
+        _ = state.timerFired()
+        #expect(state.verifyFinished(confirmed: false) == [.query])
+        #expect(state.finished(second) == [.send(second)])
+    }
+
+    /// The window is not the active one under a menu, so the quick check fails there: the way is checked next, not the
+    /// whole tree, and later titles go by the way as well.
+    @Test func aQuickCheckThatFailsChecksTheWayNext() {
+        var state = PageWatchState()
+        let kept = AtspiPageSnapshot(
+            window: snapshot.window, document: snapshot.document, address: first,
+            path: [AtspiPathStep(node: snapshot.window, children: [snapshot.document])]
+        )
+        _ = state.watch(true)
+        _ = state.connected(true)
+        _ = state.finished(first, canConfirm: true, snapshot: kept)
+        _ = state.rereadOnce()
+        _ = state.timerFired()
+        _ = state.finished(first, canConfirm: true, snapshot: kept)
+        _ = state.nameEvent()
+        #expect(state.timerFired() == [.quickCheck])
+        #expect(state.quickCheckFinished(confirmed: false) == [.verify])
+        #expect(state.verifyFinished(confirmed: true).isEmpty)
+        #expect(state.nameEvent() == [.schedule])
+        #expect(state.timerFired() == [.verify])
+    }
+
+    @Test func anEventDuringACheckOfTheWayChecksAgainAfterThePause() {
+        var state = checkable()
+        _ = state.event()
+        _ = state.timerFired()
+        #expect(state.event().isEmpty)
+        #expect(state.verifyFinished(confirmed: true) == [.schedule])
+        #expect(state.timerFired() == [.verify])
+    }
+
+    /// Without a page that was told and confirmed there is nothing to check by: the event reads in full. That is the
+    /// right click before the read once more: the menu read finds none, and the window that becomes active again reads
+    /// the page anew.
+    @Test func anEventWithoutATellingKeptPageReadsInFull() {
+        var state = PageWatchState()
+        _ = state.watch(true)
+        _ = state.connected(true)
+        _ = state.finished(first, snapshot: snapshot)
+        _ = state.rereadOnce()
+        _ = state.timerFired()
+        _ = state.finished(nil)
+        _ = state.timerFired()
+        _ = state.finished(nil)
+        #expect(state.event() == [.schedule])
+        #expect(state.timerFired() == [.query])
+        #expect(state.finished(first, snapshot: snapshot) == [.send(first)])
     }
 
     // MARK: No read without an end

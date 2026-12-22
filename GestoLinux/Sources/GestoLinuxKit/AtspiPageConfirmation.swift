@@ -32,7 +32,8 @@ public struct AtspiPageSnapshot: Equatable, Sendable {
 /// active window (kind `path`: the children of every node from the window to the document, the state of the document
 /// and its address, asked at the same time, about ten calls instead of a few hundred). The document is still shown and
 /// its `URI` still gives the same host and path. In the recorded trees only the document of the active tab is in the
-/// tree, so another tab changes the children on the way. It can only confirm. Every failure, every
+/// tree, so another tab takes the document off the way. A second document that appears beside the way is not seen: the
+/// page confirmed is still shown, so at most a block lasts, never a page that is gone. It can only confirm. Every failure, every
 /// time-out and every difference counts as "not confirmed", and the caller then reads in full, so the check never
 /// claims anything new: a second document, a window that was exchanged or a changed address are all found by the
 /// full read that follows.
@@ -73,9 +74,13 @@ public final class AtspiPageConfirmation {
             // Without a way to the document there is nothing to check it by.
             guard !snapshot.path.isEmpty else { return finish(false) }
             waiting = 2 + snapshot.path.count
-            for step in snapshot.path {
+            // Every node on the way still holds the next one, the last one the document. Lists beside the way change
+            // (opening a menu changes the number of nodes), so they are not compared; a tab or a part of the page
+            // that left its place breaks the way.
+            for (index, step) in snapshot.path.enumerated() {
+                let next = index + 1 < snapshot.path.count ? snapshot.path[index + 1].node : snapshot.document
                 backend.children(of: step.node) { result in
-                    if case .success(let found) = result, found == step.children { self.answered(true) } else { self.answered(false) }
+                    if case .success(let found) = result, found.contains(next) { self.answered(true) } else { self.answered(false) }
                 }
             }
         }

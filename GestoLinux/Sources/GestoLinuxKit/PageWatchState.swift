@@ -42,6 +42,8 @@ public struct PageWatchState: Sendable {
     /// The check by the way to the document that answers a recheck, and the one after the pause that follows it.
     private var isAnsweringCheck = false
     private var isVerifyDue = false
+    /// An event came while a check ran.
+    private var isEventDue = false
     /// Reports in a row that did not go into the socket.
     private var sendFailures = 0
     /// After that many the report is left until the daemon asks again: no read without an end.
@@ -54,6 +56,21 @@ public struct PageWatchState: Sendable {
 
     /// The check by the way to the document ended. Confirmed, it answers a recheck with the kept page, and once more
     /// after the pause it checks again; anything else reads in full at once.
+    /// The page that an event may be checked against instead of a whole read: kept, told to the daemon, with a way to
+    /// its document, and no report owed. A change of the page shows in the way, the state or the address; a change of
+    /// the window comes from the daemon.
+    private var pageToCheck: AtspiPageSnapshot? {
+        guard !mustReport, let kept = previousPage, !kept.path.isEmpty, lastSent == .some(kept.address) else { return nil }
+        return kept
+    }
+
+    /// An event came while a check ran: it is looked at after the pause.
+    private mutating func scheduleWhatCameDuringTheCheck() -> [Action] {
+        guard isEventDue else { return [] }
+        isEventDue = false
+        return schedule(full: true)
+    }
+
     public mutating func verifyFinished(confirmed: Bool) -> [Action] {
         guard isWatching, phase == .verifying else { return [] }
         if !confirmed || isFullDue {
@@ -61,6 +78,7 @@ public struct PageWatchState: Sendable {
             isFullDue = false
             isQuickDue = false
             isVerifyDue = false
+            isEventDue = false
             changedDuringQuery = false
             isSettledRead = false
             phase = .querying
@@ -72,8 +90,14 @@ public struct PageWatchState: Sendable {
             isAnsweringCheck = false
             mustReport = false
             isVerifyDue = true
-            return [.send(previousPage?.address)] + arm()
+            return [.send(previousPage?.address)] + arm() + scheduleWhatCameDuringTheCheck()
         }
+        // Events that change nothing slow the checks down, as they slow the reads.
+        if readCause == .event {
+            pauseMilliseconds = min(pauseMilliseconds * 2, Self.maximumSettleMilliseconds)
+        }
+        let again = scheduleWhatCameDuringTheCheck()
+        if !again.isEmpty { return again }
         return isQuickDue ? schedule(full: false) : []
     }
 
@@ -252,7 +276,7 @@ public struct PageWatchState: Sendable {
             return []
         }
         if phase == .confirming || phase == .verifying {
-            isFullDue = true
+            isEventDue = true
             return []
         }
         return schedule(full: true)
@@ -280,16 +304,26 @@ public struct PageWatchState: Sendable {
     public mutating func quickCheckFinished(confirmed: Bool) -> [Action] {
         guard isWatching, phase == .confirming else { return [] }
         if !confirmed || isFullDue {
+            // Under a menu the window is not the active one: the check by the way decides then, and later titles go
+            // by the way at once.
             canConfirm = false
-            isFullDue = false
             isQuickDue = false
             changedDuringQuery = false
+            if !isFullDue, pageToCheck != nil {
+                phase = .verifying
+                readCause = .afterCheck
+                return [.verify]
+            }
+            isFullDue = false
+            isEventDue = false
             phase = .querying
             isSettledRead = false
             readCause = .afterCheck
             return [.query]
         }
         phase = .ready
+        let again = scheduleWhatCameDuringTheCheck()
+        if !again.isEmpty { return again }
         if isQuickDue {
             isQuickDue = false
             return schedule(full: false)
@@ -313,6 +347,14 @@ public struct PageWatchState: Sendable {
             return [.verify]
         }
         isVerifyDue = false
+        // An event with a kept page: the way first, the whole read only if that does not confirm.
+        if isFullDue, scheduledCause == .event, pageToCheck != nil {
+            isFullDue = false
+            isQuickDue = false
+            phase = .verifying
+            readCause = .event
+            return [.verify]
+        }
         if canConfirm, isQuickDue, !isFullDue {
             isQuickDue = false
             phase = .confirming

@@ -636,7 +636,9 @@ struct AtspiPageTests {
         let backend = FakeBackend()
         let application = backend.add("application", under: backend.root)
         let window = backend.add("frame", under: application, state: AtspiState.active)
-        let document = backend.add("document web", under: window, state: Self.shown, uri: "https://example.com/a")
+        // A panel between the window and the document, as the recorded tree has several.
+        let panel = backend.add("panel", under: window)
+        let document = backend.add("document web", under: panel, state: Self.shown, uri: "https://example.com/a")
         let first = AtspiPageQuery(backend: backend)
         first.start { _ in }
         let previous = try #require(first.snapshot)
@@ -688,15 +690,28 @@ struct AtspiPageTests {
 
     @Test func twoShownDocumentsBehindTheMenuGiveNoPage() throws {
         let popup = try popup(role: "frame")
+        // The way to the old document is broken, so the window is read, and it shows two pages.
+        popup.backend.entries[popup.window]?.children = []
+        popup.backend.add("document web", under: popup.window, state: Self.shown, uri: "https://example.com/a")
         popup.backend.add("document web", under: popup.window, state: Self.shown, uri: "https://example.com/b")
         let (page, query) = read(popup, previous: popup.previous)
         #expect(page == nil)
         #expect(query.outcome?.reason == "window-below")
     }
 
+    /// A second document beside a way that still holds is not seen by the check. The page it confirms is still shown,
+    /// so this can only keep a block, never claim a page that is gone.
+    @Test func aSecondDocumentBesideTheWayKeepsThePageThatIsStillShown() throws {
+        let popup = try popup(role: "frame")
+        popup.backend.add("document web", under: popup.window, state: Self.shown, uri: "https://example.com/b")
+        #expect(read(popup, previous: popup.previous).page == PageAddress(host: "example.com", path: "/a"))
+    }
+
     /// The node limit holds for the whole read, the menu and the window below it together.
     @Test func theNodeLimitCountsTheMenuAndTheWindowBelowTogether() throws {
         let popup = try popup(role: "frame")
+        // The way is broken, so the window is walked.
+        popup.backend.entries[popup.window]?.children = []
         for _ in 0..<AtspiPageQuery.maximumNodes { popup.backend.add("section", under: popup.window) }
         popup.backend.calls = []
         _ = read(popup, previous: popup.previous)
@@ -749,11 +764,31 @@ struct AtspiPageTests {
         #expect(below.isEmpty, "the document is not looked for again")
     }
 
-    @Test func aChangedWayToTheDocumentReadsTheWindowInFull() throws {
+    /// Brave changes lists beside the way (measured: opening a menu changes the number of nodes): what matters is
+    /// that every node on the way still holds the next one.
+    @Test func aNodeAddedOrMovedBesideTheWayStillConfirms() throws {
         let popup = try popup(role: "frame")
         popup.backend.add("section", under: popup.window)
+        let children = popup.backend.entries[popup.window]?.children ?? []
+        popup.backend.entries[popup.window]?.children = children.reversed()
         let (page, query) = read(popup, previous: popup.previous)
-        #expect(page == PageAddress(host: "example.com", path: "/a"), "found by the walk, not taken on trust")
+        #expect(page == PageAddress(host: "example.com", path: "/a"))
+        #expect(query.outcome?.reason == "path-check")
+    }
+
+    /// The tab of the page is gone from its place (recorded trees hold only the document of the active tab): the
+    /// way is broken, and the window is read in full.
+    @Test(arguments: [true, false])
+    func aNodeThatLeftTheWayReadsTheWindowInFull(documentItself: Bool) throws {
+        let popup = try popup(role: "frame")
+        let node = documentItself ? popup.document : popup.previous.path[popup.previous.path.count - 1].node
+        for (parent, entry) in popup.backend.entries where entry.children.contains(node) {
+            popup.backend.entries[parent]?.children.removeAll { $0 == node }
+        }
+        if !documentItself {
+            popup.backend.add("document web", under: popup.window, state: Self.shown, uri: "https://example.com/a")
+        }
+        let (_, query) = read(popup, previous: popup.previous)
         #expect(query.outcome?.reason == "window-below")
     }
 
@@ -1222,7 +1257,7 @@ struct AtspiPageTests {
 
     /// The bus can go away while the watch runs. The code in C that cannot be run here is pinned by its source: the
     /// `closed` signal of the connection is connected and taken off before the own close, a connection counts as open
-    /// only after the four `RegisterEvent` calls were answered, and the agent turns the loss into `connectionLost`.
+    /// only after the five `RegisterEvent` calls were answered, and the agent turns the loss into `connectionLost`.
     @Test func aLostBusAndFailedRegistrationsAreNoticed() throws {
         let source = try String(contentsOf: Self.packageRoot.appendingPathComponent("Desktop/Sources/CGestoGtk/gesto_atspi.c"), encoding: .utf8)
         #expect(source.contains("g_signal_connect(atspi->connection, \"closed\""))
@@ -1274,6 +1309,17 @@ struct AtspiPageTests {
         #expect(watch.contains("state.timerMilliseconds"))
         #expect(watch.contains("case Int32(GESTO_ATSPI_NAME_EVENT): perform(state.nameEvent())"))
         #expect(source.contains("strcmp(signal, \"PropertyChange\")"), "the name of the signal alone tells a new title")
+    }
+
+    /// The fifth event: a window became active (the browser's, after its menu closed). Without a known browser it is
+    /// dropped, so window changes of other apps cost nothing.
+    @Test func aWindowThatBecameActiveIsHeardOnlyFromTheBrowser() throws {
+        let source = try String(contentsOf: Self.packageRoot.appendingPathComponent("Desktop/Sources/CGestoGtk/gesto_atspi.c"), encoding: .utf8)
+        #expect(source.contains("{\"org.a11y.atspi.Event.Window\", \"Activate\", NULL, \"window:activate\"}"))
+        #expect(source.contains("atspi_events[GESTO_ATSPI_EVENTS]"))
+        #expect(source.contains("#define GESTO_ATSPI_EVENTS 5"))
+        #expect(source.contains("atspi->event_sender == NULL && strcmp(signal, \"Activate\") == 0"))
+        #expect(!source.contains("index < 4"), "every loop goes over all the events")
     }
 
     /// The diagnostic line exists for the tests of a whole desktop only: without the switch it writes nothing, and its

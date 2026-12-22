@@ -24,13 +24,15 @@
 /* The registry may answer RegisterEvent more slowly than a read (the calls use NO_AUTO_START, so nothing is started
    for them: a registry that is not running fails them at once). */
 #define GESTO_ATSPI_REGISTER_TIMEOUT_MS 1500
+/* The events that are subscribed (`atspi_events`). */
+#define GESTO_ATSPI_EVENTS 5
 
 struct gesto_atspi {
     gint refs;
     gboolean closed;
     GCancellable *cancellable;
     GDBusConnection *connection;
-    guint subscriptions[4];
+    guint subscriptions[GESTO_ATSPI_EVENTS];
     /* The handler of "closed" of the connection, 0 once it is taken off. */
     gulong closed_handler;
     /* RegisterEvent calls that are not answered yet. */
@@ -94,6 +96,11 @@ static void atspi_event(GDBusConnection *connection, const gchar *sender, const 
     if (atspi->event_sender != NULL && (sender == NULL || strcmp(sender, atspi->event_sender) != 0)) {
         return;
     }
+    /* A window that became active matters only for the browser of the page (its menu closed). Without a known browser
+       it is dropped, so changing windows of other apps costs nothing. */
+    if (atspi->event_sender == NULL && strcmp(signal, "Activate") == 0) {
+        return;
+    }
     if (!atspi->closed && atspi->event != NULL) {
         /* Only the name of the signal tells a new title (PropertyChange, subscribed for "accessible-name" only) from
            the others; what the signal carries is never looked at. */
@@ -114,19 +121,21 @@ static void atspi_connection_closed(GDBusConnection *connection, gboolean remote
     }
 }
 
-/* Only these four events say that the visible page may have changed: a tab or a selection in a list changed, a
-   title changed, a document finished loading. The registry is told which events are wanted, and the match rules
+/* Only these five events say that the visible page may have changed: a tab or a selection in a list changed, a
+   title changed, a document finished loading, a window became active (the browser's, after its menu closed; only the
+   name of the event is used). The registry is told which events are wanted, and the match rules
    keep the rest away from this process. */
 static const struct {
     const char *interface;
     const char *member;
     const char *argument;
     const char *registered;
-} atspi_events[4] = {
+} atspi_events[GESTO_ATSPI_EVENTS] = {
     {"org.a11y.atspi.Event.Object", "StateChanged", "selected", "object:state-changed:selected"},
     {"org.a11y.atspi.Event.Object", "SelectionChanged", NULL, "object:selection-changed"},
     {"org.a11y.atspi.Event.Object", "PropertyChange", "accessible-name", "object:property-change:accessible-name"},
     {"org.a11y.atspi.Event.Document", "LoadComplete", NULL, "document:load-complete"},
+    {"org.a11y.atspi.Event.Window", "Activate", NULL, "window:activate"},
 };
 
 typedef struct {
@@ -136,7 +145,7 @@ typedef struct {
 
 /* The answer to one RegisterEvent call. A failed one does not end the connection: the page can still be read on
    request, only the events are missing, and `gesto_atspi_register_missing` asks for them again. The caller hears
-   "connected" (1: all events registered, 2: some are missing) when the first four calls were answered. */
+   "connected" (1: all events registered, 2: some are missing) when the first five calls were answered. */
 static void atspi_register_ready(GObject *source, GAsyncResult *result, gpointer data) {
     atspi_registration *registration = data;
     gesto_atspi *atspi = registration->atspi;
@@ -174,8 +183,8 @@ static void atspi_register(gesto_atspi *atspi, int index) {
 }
 
 static void atspi_subscribe(gesto_atspi *atspi) {
-    atspi->registering = 4;
-    for (int index = 0; index < 4; index++) {
+    atspi->registering = GESTO_ATSPI_EVENTS;
+    for (int index = 0; index < GESTO_ATSPI_EVENTS; index++) {
         atspi->subscriptions[index] = g_dbus_connection_signal_subscribe(
             atspi->connection, NULL, atspi_events[index].interface, atspi_events[index].member, NULL,
             atspi_events[index].argument, G_DBUS_SIGNAL_FLAGS_NONE, atspi_event, atspi, NULL);
@@ -188,7 +197,7 @@ void gesto_atspi_register_missing(void *handle) {
     if (atspi == NULL || atspi->closed || atspi->connection == NULL || atspi->registering != 0) {
         return;
     }
-    for (int index = 0; index < 4; index++) {
+    for (int index = 0; index < GESTO_ATSPI_EVENTS; index++) {
         if ((atspi->failed_mask & (1 << index)) != 0) {
             atspi->registering++;
             atspi_register(atspi, index);
@@ -211,7 +220,7 @@ int gesto_atspi_failed_events(void *handle) {
 }
 
 static void atspi_unsubscribe(gesto_atspi *atspi) {
-    for (int index = 0; index < 4; index++) {
+    for (int index = 0; index < GESTO_ATSPI_EVENTS; index++) {
         if (atspi->subscriptions[index] != 0 && atspi->connection != NULL) {
             g_dbus_connection_signal_unsubscribe(atspi->connection, atspi->subscriptions[index]);
         }
