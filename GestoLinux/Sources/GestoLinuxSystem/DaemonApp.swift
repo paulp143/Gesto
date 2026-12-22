@@ -38,6 +38,8 @@ public final class DaemonApp {
     private var pageWatchNumber = 0
     /// A stroke is under way, as far as the progress tells. A block that comes during it waits for its end.
     private var isStrokeRunning = false
+    /// Counts the recognized gestures, so of several waiting actions only the newest may open a menu.
+    private var gestureNumber = 0
     /// What `updateTriggerActivity` last gave to the desktop: `true` if the trigger runs. `nil` before the first time.
     private var triggerIsActive: Bool?
     private var launcher: ProcessLauncher?
@@ -180,7 +182,7 @@ public final class DaemonApp {
                     self.isStrokeRunning = true
                     searchMenu.strokePressed()
                     functionMenu.strokePressed()
-                    // A new press runs a waiting action at once (issue #282).
+                    // Waiting actions stay waiting: a modifier of the trigger is still held (issue #282).
                     self.desktop.strokePressed()
                 }
                 hud.handle(progress)
@@ -195,10 +197,15 @@ public final class DaemonApp {
                 switch end {
                 case .gesture(let gesture):
                     // A trigger with modifiers waits until they are up, so the shortcut of the action does not merge with them.
+                    self.gestureNumber += 1
+                    let number = self.gestureNumber
                     self.runWhenTriggerModifiersReleased {
                         let resolution = dispatcher.dispatch(gesture)
                         // Gestures and resolutions only; coordinates never reach the log.
                         log("\(gesture) -> \(resolution)")
+                        // Of several actions that waited, only the last may open a menu: the keys of the ones
+                        // after it would go into the menu.
+                        guard number == self.gestureNumber else { return }
                         if resolution.opensSearchMenu { searchMenu.requestOpen(settings()) }
                         if resolution.opensFunctionMenu { functionMenu.requestOpen(profile: self.switcher?.activeProfile) }
                     }
@@ -208,6 +215,8 @@ public final class DaemonApp {
                 case .withoutGesture:
                     dispatcher.cancelPendingConfirmation()
                 }
+                // A backend whose wait for the release the press ended waits again, also after no gesture.
+                self.desktop.strokeEnded()
             },
             // One hop per coalesced trail tick (at most ~60 a second, only while a stroke is visible).
             onTrailTick: { hud.trailMoved() },
@@ -358,7 +367,7 @@ public final class DaemonApp {
     }
 
     /// Whether something draws the HUD and the trail of a stroke: the agent, or the Shell extension. Under GNOME
-    /// Wayland the press also runs a waiting action (issue #282), so it is reported there without an agent too.
+    /// Wayland the press ends the extension's wait for a release (issue #282), so it is reported there without an agent too.
     static func reportsProgress(for session: LinuxSession, startsAgent: Bool) -> Bool {
         session == .gnomeWayland || session.supportsOverlay && startsAgent
     }

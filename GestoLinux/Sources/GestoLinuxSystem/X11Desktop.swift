@@ -83,9 +83,11 @@ final class X11Desktop: DesktopBackend {
         keys?.resume()
     }
 
-    func strokePressed() {
-        keys?.flushPendingRelease()
-    }
+    /// The waiting actions stay waiting: the modifiers are still held, and X would merge them with the keys sent.
+    func strokePressed() {}
+
+    /// The wait goes on across strokes: it follows the raw key events.
+    func strokeEnded() {}
 
     func whenReleased(_ modifiers: PointerModifiers, _ action: @escaping @MainActor () -> Void) {
         guard let keys else {

@@ -60,7 +60,10 @@ public final class X11TriggerKeySource {
     private var trigger: GestureTrigger = .secondaryButtonDrag
     private var isSuspended = false
     private var gate = ModifierReleaseGate()
-    private var pendingAction: (@MainActor () -> Void)?
+    /// The actions that wait for the modifiers to come up. After the time limit the wait ends with them.
+    private lazy var releases = ReleaseQueue(makeTimer: { TaskOneShotTimer() }, onTimeout: { [weak self] in
+        self?.endWait()
+    })
     /// Keycode of each modifier key to its X mask bit, from the server's modifier mapping (issue #282).
     private var modifierBits: [UInt32: UInt16] = [:]
     /// X mask bits of the modifiers held now, from the raw key events; valid while the raw events are selected.
@@ -137,13 +140,17 @@ public final class X11TriggerKeySource {
     /// Makes the grabs match `trigger`. A key trigger gets grabs; other triggers have none (modifier-only triggers
     /// follow in the raw-event slice).
     public func configure(_ trigger: GestureTrigger) {
+        // Actions of another trigger wait for other modifiers.
+        if trigger != self.trigger { dropActions() }
         self.trigger = trigger
         applyGrabs()
     }
 
-    /// Releases every grab while a pause is active (issue #282): the trigger key then reaches the apps again.
+    /// Releases every grab while a pause is active (issue #282): the trigger key then reaches the apps again. Waiting
+    /// actions are dropped: nothing is sent once gestures are paused or the page is blocked.
     public func suspend() {
         isSuspended = true
+        dropActions()
         releaseGrabs()
         updateRawSelection()
     }
@@ -153,25 +160,27 @@ public final class X11TriggerKeySource {
         applyGrabs()
     }
 
-    /// Runs `action` once the trigger's modifiers are up. Runs at once if no modifier is held. A key release of the
+    /// Runs `action` once the trigger's modifiers are up, after the actions that already wait. Runs at once if no
+    /// modifier is held. A key release of the
     /// trigger re-checks the modifiers; releases of the modifiers themselves follow in the raw-event slice.
     public func waitForRelease(of modifiers: PointerModifiers, then action: @escaping @MainActor () -> Void) {
         guard isAvailable else {
             action()
             return
         }
-        if gate.begin(required: modifiers, held: heldModifiers()) == .runNow {
-            action()
-            return
-        }
-        pendingAction = action
+        releases.append(action)
+        if gate.begin(required: modifiers, held: heldModifiers()) == .runNow { releases.run() }
     }
 
-    /// Runs a waiting action now, for example when a new trigger press starts.
-    public func flushPendingRelease() {
-        guard gate.flush(), let action = pendingAction else { return }
-        pendingAction = nil
-        action()
+    private func dropActions() {
+        releases.drop()
+        endWait()
+    }
+
+    /// Stops watching for the release.
+    private func endWait() {
+        _ = gate.flush()
+        updateRawSelection()
     }
 
     public func stop() {
@@ -188,7 +197,8 @@ public final class X11TriggerKeySource {
         }
         connection = nil
         isAvailable = false
-        pendingAction = nil
+        releases.drop()
+        _ = gate.flush()
     }
 
     // MARK: Grabs
@@ -372,10 +382,7 @@ public final class X11TriggerKeySource {
             if heldMask != before {
                 onInput(.modifiersChanged(heldPointerModifiers))
             }
-            if !isPress, gate.isWaiting, gate.modifiersChanged(held: heldPointerModifiers), let action = pendingAction {
-                pendingAction = nil
-                action()
-            }
+            if !isPress, gate.isWaiting, gate.modifiersChanged(held: heldPointerModifiers) { releases.run() }
         } else if isPress, case .modifiers = trigger.input,
                   heldMask == LinuxTriggerMapping.xMask(for: trigger.modifiers) {
             onInput(.keyDown(code: TriggerKeyInput.unidentifiedKeyCode, modifiers: heldPointerModifiers, isRepeat: false))
@@ -417,9 +424,8 @@ public final class X11TriggerKeySource {
             onInput(.keyDown(code: code, modifiers: modifiers, isRepeat: key.flags & Self.keyRepeatFlag != 0))
         } else {
             onInput(.keyUp(code: code))
-            if gate.isWaiting, gate.modifiersChanged(held: rawSelected ? heldPointerModifiers : heldModifiers()), let action = pendingAction {
-                pendingAction = nil
-                action()
+            if gate.isWaiting, gate.modifiersChanged(held: rawSelected ? heldPointerModifiers : heldModifiers()) {
+                releases.run()
             }
         }
     }

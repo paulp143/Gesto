@@ -365,7 +365,9 @@ struct GnomeDesktopTests {
         #expect(released == 1)
     }
 
-    @Test func aNewPressRunsAWaitingActionAndEndsTheWait() async throws {
+    /// A new press neither runs nor drops the waiting action: a modifier is still held, and the extension holds the
+    /// grab of the new stroke, which would swallow its keys.
+    @Test func aNewPressRunsNothingAndKeepsTheWaitingAction() async throws {
         let setup = try Setup()
         defer { setup.tearDown() }
         let client = try await setup.connect()
@@ -374,25 +376,18 @@ struct GnomeDesktopTests {
         setup.desktop.whenReleased([.control, .option]) { released += 1 }
         #expect(await client.receives("modifiers-wait\t1\t6"))
         setup.desktop.strokePressed()
-        // The cancel travels over the socket, the action's keys over uinput: they run only after the answer to a
-        // question behind the cancel on the same connection.
-        #expect(released == 0)
         #expect(await client.receives("modifiers-wait-cancel\t1"))
-        #expect(await client.receives("modifiers-query\t2\t0"))
-        // A third press does not wait for the answer: the action is older than it.
         setup.desktop.strokePressed()
-        #expect(released == 1)
-        client.report(.modifiersMatch(id: 2, matches: true))
+        // Neither the answer to the old wait nor a focus report runs it.
         client.report(.modifiersReleased(id: 1))
         client.report(.focusNone)
         client.report(window(5, "Code"))
-        #expect(await eventually { setup.events.focus.count == 2 })
-        #expect(released == 1)
+        #expect(await eventually { setup.events.focus.count >= 1 })
+        #expect(released == 0)
     }
 
-    /// Yes or no, the action runs: the grab is over either way.
-    @Test(arguments: [true, false])
-    func theActionOfACancelledWaitRunsOnEitherAnswer(matches: Bool) async throws {
+    /// The stroke that the new press started ends, with a gesture or without: the extension is asked again.
+    @Test func theEndOfTheNextStrokeWaitsAgainAlsoWithoutAGesture() async throws {
         let setup = try Setup()
         defer { setup.tearDown() }
         let client = try await setup.connect()
@@ -401,52 +396,14 @@ struct GnomeDesktopTests {
         setup.desktop.whenReleased([.option]) { released += 1 }
         #expect(await client.receives("modifiers-wait\t1\t4"))
         setup.desktop.strokePressed()
-        #expect(await client.receives("modifiers-query\t2\t0"))
-        client.report(.modifiersMatch(id: 2, matches: matches))
+        #expect(await client.receives("modifiers-wait-cancel\t1"))
+        setup.desktop.strokeEnded()
+        #expect(await client.receives("modifiers-wait\t2\t4"))
+        client.report(.modifiersReleased(id: 2))
         #expect(await eventually { released == 1 })
-        client.report(.modifiersMatch(id: 2, matches: matches))
-        setup.desktop.strokePressed()
-        #expect(released == 1)
     }
 
-    @Test func theActionOfACancelledWaitRunsWhenTheTimeLimitIsOver() async throws {
-        let setup = try Setup()
-        defer { setup.tearDown() }
-        let client = try await setup.connect()
-        defer { client.disconnect() }
-        var released = 0
-        setup.desktop.whenReleased([.option]) { released += 1 }
-        #expect(await client.receives("modifiers-wait\t1\t4"))
-        setup.desktop.strokePressed()
-        #expect(await client.receives("modifiers-query\t2\t0"))
-        #expect(setup.timers.all.last?.milliseconds == GnomeDesktop.modifierTimeoutMilliseconds)
-        setup.timers.all.last?.fire()
-        #expect(released == 1)
-    }
-
-    @Test(arguments: ["disconnect", "stop"])
-    func theActionOfACancelledWaitIsDroppedWithTheConnection(reason: String) async throws {
-        let setup = try Setup()
-        defer { setup.tearDown() }
-        let client = try await setup.connect()
-        var released = 0
-        setup.desktop.whenReleased([.option]) { released += 1 }
-        #expect(await client.receives("modifiers-wait\t1\t4"))
-        setup.desktop.strokePressed()
-        #expect(await client.receives("modifiers-query\t2\t0"))
-        if reason == "stop" {
-            setup.desktop.stop()
-        } else {
-            client.disconnect()
-            #expect(await eventually { setup.desktop.triggerAvailability == .pending })
-        }
-        #expect(released == 0)
-        setup.timers.all.last?.fire()
-        #expect(released == 0)
-    }
-
-    /// The second gesture's action must not overtake the first one's, which is still waiting for its answer.
-    @Test func aSecondGestureRunsAfterTheFirstActionOfACancelledWait() async throws {
+    @Test func theActionsOfSeveralGesturesRunInTheirOrderAfterTheRelease() async throws {
         let setup = try Setup()
         defer { setup.tearDown() }
         let client = try await setup.connect()
@@ -455,16 +412,52 @@ struct GnomeDesktopTests {
         setup.desktop.whenReleased([.option]) { order.append("first") }
         #expect(await client.receives("modifiers-wait\t1\t4"))
         setup.desktop.strokePressed()
-        #expect(await client.receives("modifiers-query\t2\t0"))
         setup.desktop.whenReleased([.option]) { order.append("second") }
-        #expect(order == ["first"])
-        #expect(await client.receives("modifiers-wait\t3\t4"))
-        client.report(.modifiersReleased(id: 3))
+        setup.desktop.strokeEnded()
+        #expect(order.isEmpty, "nothing runs while the modifier is held")
+        #expect(await client.receives("modifiers-wait\t2\t4"))
+        client.report(.modifiersReleased(id: 2))
         #expect(await eventually { order == ["first", "second"] })
     }
 
+    @Test func theEndOfAStrokeWithNothingWaitingAsksNothing() async throws {
+        let setup = try Setup()
+        defer { setup.tearDown() }
+        let client = try await setup.connect()
+        defer { client.disconnect() }
+        setup.desktop.strokePressed()
+        setup.desktop.strokeEnded()
+        setup.desktop.modifiersHeld { _ in }
+        // The next line is the question: nothing was sent before it.
+        #expect(await client.receives("modifiers-query\t1\t0"))
+    }
+
+    @Test(arguments: ["disconnect", "stop", "another trigger", "pause", "time limit"])
+    func theWaitingActionsOfSeveralGesturesAreDropped(reason: String) async throws {
+        let setup = try Setup()
+        defer { setup.tearDown() }
+        let client = try await setup.connect()
+        defer { client.disconnect() }
+        var released = 0
+        setup.desktop.whenReleased([.option]) { released += 1 }
+        #expect(await client.receives("modifiers-wait\t1\t4"))
+        setup.desktop.strokePressed()
+        switch reason {
+        case "disconnect":
+            client.disconnect()
+            #expect(await eventually { setup.desktop.triggerAvailability == .pending })
+        case "stop": setup.desktop.stop()
+        case "another trigger": setup.desktop.useTrigger(try #require(GestureTrigger(button: .middle, modifiers: [.control])))
+        case "pause": setup.desktop.suspendTrigger()
+        default: setup.timers.all.last?.fire()
+        }
+        setup.desktop.strokeEnded()
+        setup.desktop.whenReleased([.option]) {}
+        #expect(released == 0)
+    }
+
     /// Whatever ends the wait, the extension is told to release its grab.
-    @Test(arguments: ["pause", "timeout", "another action", "stop"])
+    @Test(arguments: ["pause", "timeout", "stop"])
     func aDroppedWaitReleasesTheGrabOfTheExtension(reason: String) async throws {
         let setup = try Setup()
         defer { setup.tearDown() }
@@ -476,7 +469,6 @@ struct GnomeDesktopTests {
         switch reason {
         case "pause": setup.desktop.suspendTrigger()
         case "timeout": setup.timers.all.last?.fire()
-        case "another action": setup.desktop.whenReleased([.option]) {}
         default: setup.desktop.stop()
         }
         #expect(await client.receives("modifiers-wait-cancel\t1"))

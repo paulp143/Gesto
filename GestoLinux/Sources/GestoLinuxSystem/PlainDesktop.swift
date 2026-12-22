@@ -18,6 +18,7 @@ final class PlainDesktop: DesktopBackend {
     func suspendTrigger() {}
     func resumeTrigger() {}
     func strokePressed() {}
+    func strokeEnded() {}
     func whenReleased(_ modifiers: PointerModifiers, _ action: @escaping @MainActor () -> Void) { action() }
     func replayTriggerKey() -> Bool { false }
 }

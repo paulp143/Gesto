@@ -66,6 +66,7 @@ private final class RecordingDesktop: DesktopBackend {
     }
     func resumeTrigger() { isTriggerSuspended = false }
     func strokePressed() {}
+    func strokeEnded() {}
     func whenReleased(_ modifiers: PointerModifiers, _ action: @escaping @MainActor () -> Void) {}
     func replayTriggerKey() -> Bool { false }
 

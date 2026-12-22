@@ -17,14 +17,8 @@ final class GnomeDesktop: DesktopBackend {
         let completion: @MainActor (Bool) -> Void
     }
 
-    private struct PendingRelease {
-        let id: Int
-        let timer: any LinuxOneShotTimer
-        let action: @MainActor () -> Void
-    }
-
-    /// As long as the extension holds its grab for the release at most; after that the action is dropped.
-    static let releaseTimeoutMilliseconds = 10_000
+    /// As long as the extension holds its grab for a held key at most.
+    static let releaseTimeoutMilliseconds = ReleaseQueue.timeoutMilliseconds
 
     private let environment: [String: String]
     private let log: @Sendable (String) -> Void
@@ -45,10 +39,10 @@ final class GnomeDesktop: DesktopBackend {
     private var layout: DesktopKeyboardLayout?
     private var queries: [Int: Query] = [:]
     private var lastQueryID = 0
-    /// An action waiting for the modifiers of its trigger to come up.
-    private var release: PendingRelease?
-    /// Actions whose wait was cancelled by a new press, by the id of the question that lets them run.
-    private var settling: [Int: @MainActor () -> Void] = [:]
+    /// The actions waiting for the modifiers of their trigger to come up, and the extension's open wait for them.
+    private lazy var releases = ReleaseQueue(makeTimer: makeTimer, onTimeout: { [weak self] in self?.endWait() })
+    private var waitID: Int?
+    private var waitModifiers: PointerModifiers = []
     /// The trigger the daemon runs, and what the extension was last told to watch for it.
     private var trigger = GestureTrigger.secondaryButtonDrag
     private var watched = ShellTriggerWatch.off
@@ -104,9 +98,8 @@ final class GnomeDesktop: DesktopBackend {
     func stop() {
         isConnected = false
         // The grab of the extension is gone with the connection: waiting actions are dropped, not run.
-        settling.removeAll()
         answerQueries()
-        dropRelease()
+        dropActions()
         watch(.off)
         hub?.stop()
         hub = nil
@@ -157,6 +150,8 @@ final class GnomeDesktop: DesktopBackend {
     }
 
     func useTrigger(_ trigger: GestureTrigger) {
+        // Actions of another trigger wait for other modifiers.
+        if trigger != self.trigger { dropActions() }
         self.trigger = trigger
         updateWatch()
     }
@@ -164,7 +159,7 @@ final class GnomeDesktop: DesktopBackend {
     /// A pause releases every grab and binding of the extension; nothing waits any more.
     func suspendTrigger() {
         isTriggerSuspended = true
-        dropRelease()
+        dropActions()
         updateWatch()
     }
 
@@ -173,36 +168,34 @@ final class GnomeDesktop: DesktopBackend {
         updateWatch()
     }
 
-    /// A new press runs a waiting action as soon as the extension let go of its grab, as under X11. The cancel goes
-    /// over the socket and the keys of the action over uinput, so the keys could still meet the grab. A question
-    /// behind the cancel on the same connection tells: the action runs with the answer, whatever it is, or when the
-    /// time limit of every query is over. Without a connection the action is dropped.
+    /// The extension takes its grab for the new stroke, which ends its wait without an answer and would swallow any
+    /// keys sent now. The waiting actions stay; the end of the stroke waits again.
     func strokePressed() {
         // The extension closes its menus at a new stroke; the selected text must not stay here either.
         searchMenu.close()
-        runSettling()
-        guard let pending = endRelease() else { return }
-        hub?.send(.modifiersWaitCancel(id: pending.id))
-        guard isConnected, hub != nil else { return }
-        let id = lastQueryID + 1
-        settling[id] = pending.action
-        ask { [weak self] _ in self?.settled(id) }
+        endWait()
+    }
+
+    func strokeEnded() {
+        guard !releases.isEmpty, waitID == nil else { return }
+        wait()
     }
 
     /// Without a connection the action is dropped: nothing may be sent without knowing that the modifiers are up.
     func whenReleased(_ modifiers: PointerModifiers, _ action: @escaping @MainActor () -> Void) {
-        // The action of the gesture before is older and goes first.
-        runSettling()
-        dropRelease()
+        guard isConnected, hub != nil else { return }
+        releases.append(action)
+        waitModifiers = modifiers
+        wait()
+    }
+
+    /// Asks the extension to tell once the modifiers are up, in place of a wait that is open.
+    private func wait() {
+        endWait()
         guard isConnected, let hub else { return }
         lastQueryID += 1
-        let id = lastQueryID
-        let timer = makeTimer()
-        release = PendingRelease(id: id, timer: timer, action: action)
-        timer.schedule(afterMilliseconds: Self.releaseTimeoutMilliseconds) { [weak self] in
-            self?.dropRelease()
-        }
-        hub.send(.modifiersWait(id: id, mask: Int(modifiers.rawValue)))
+        waitID = lastQueryID
+        hub.send(.modifiersWait(id: lastQueryID, mask: Int(waitModifiers.rawValue)))
     }
 
     /// The extension plays the key itself: it has to release its binding for that moment.
@@ -271,34 +264,23 @@ final class GnomeDesktop: DesktopBackend {
 
     // MARK: Waiting for the release
 
-    private func endRelease() -> PendingRelease? {
-        guard let pending = release else { return nil }
-        release = nil
-        pending.timer.cancel()
-        return pending
+    /// Ends the open wait of the extension, which releases its grab; the actions stay.
+    private func endWait() {
+        guard let id = waitID else { return }
+        waitID = nil
+        hub?.send(.modifiersWaitCancel(id: id))
     }
 
-    private func dropRelease() {
-        guard let pending = endRelease() else { return }
-        hub?.send(.modifiersWaitCancel(id: pending.id))
-    }
-
-    /// The question behind a cancel was answered, or its time is over.
-    private func settled(_ id: Int) {
-        settling.removeValue(forKey: id)?()
-    }
-
-    /// Runs the actions that still wait for the answer to their question, oldest first, and drops the questions.
-    private func runSettling() {
-        for id in settling.keys.sorted() {
-            if let query = queries.removeValue(forKey: id) { query.timer.cancel() }
-            settled(id)
-        }
+    /// Nothing waits any more.
+    private func dropActions() {
+        releases.drop()
+        endWait()
     }
 
     private func released(_ id: Int) {
-        guard release?.id == id else { return }
-        endRelease()?.action()
+        guard waitID == id else { return }
+        waitID = nil
+        releases.run()
     }
 
     // MARK: Extension
@@ -313,11 +295,10 @@ final class GnomeDesktop: DesktopBackend {
         if !connected {
             // Also a locked screen: nothing of the selection is kept.
             searchMenu.close()
-            // Also the actions that wait for the answer to their question.
-            settling.removeAll()
             answerQueries()
-            // The extension is gone and with it its grab; the action is dropped.
-            _ = endRelease()
+            // The extension is gone and with it its grab; the waiting actions are dropped.
+            releases.drop()
+            waitID = nil
             watch(.off)
             window = nil
             identifier = nil
@@ -337,7 +318,7 @@ final class GnomeDesktop: DesktopBackend {
         case .focus(let focused):
             apply(focused)
         case .focusNone:
-            if window != nil { dropRelease() }
+            if window != nil { dropActions() }
             window = nil
             changeApp(to: nil)
         case .layout(let name, let variant):
@@ -374,7 +355,7 @@ final class GnomeDesktop: DesktopBackend {
         let isNewWindow = next.id != window?.id
         window = next
         // A waiting action was meant for the window before.
-        if isNewWindow { dropRelease() }
+        if isNewWindow { dropActions() }
         // The same order as under X11: the window first, then the app.
         if isNewWindow { events?.windowChanged(next) }
         changeApp(to: app)

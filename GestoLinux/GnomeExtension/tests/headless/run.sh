@@ -25,7 +25,7 @@
 # they receive into window.log of the temporary folder. It covers: Alt and click (the question and the wait for the
 # release, two strokes while Alt stays held), F9 (press, release, tap, Alt+Tab during the grab, a held mouse button,
 # an open shell menu, the grab limit, disabling while held), Ctrl+F9 pressed twice with Ctrl held (the second press
-# during the wait for the release, both actions, no grab left), Ctrl+Alt (start after 8 px, release, an open shell menu)
+# during the wait for the release: nothing before Ctrl is up, then both actions in order, no grab left), Ctrl+Alt (start after 8 px, release, an open shell menu)
 # and what a single modifier and a combination leave to the app.
 # It also measures and prints, without judging: the time the extension takes to answer 1000 modifier questions of the
 # testbed, and the CPU time of the test shell for 500 pointer movements without and with modifiers alone as the
@@ -1028,18 +1028,26 @@ input_tests() {
     echo "down up" >"$GESTO_HEADLESS_ROOT/strokes"
     sleep 0.5
     lines "$daemon_log" "$shortcut" 0 || die "the shortcut ran while Ctrl was held"
-    # The second press of F9, Ctrl still held, reaches the extension while the wait holds the keyboard: the first
-    # action runs and the second stroke begins.
+    # The second press of F9, Ctrl still held, reaches the extension while the wait holds the keyboard: the second
+    # stroke begins, and nothing is sent, because Ctrl is still held.
     press 67
     testbed_logged "testbed: trigger down" 2
-    testbed_logged "$shortcut" 1
+    sleep 0.5
+    lines "$daemon_log" "$shortcut" 0 || die "the first shortcut ran while Ctrl was held"
     release 67
     testbed_logged "testbed: trigger up" 2
-    echo "down up" >"$GESTO_HEADLESS_ROOT/strokes"
+    # Another gesture, so that the order shows: Copy (Ctrl+C) of the Files profile.
+    local copy="testbed: stroke modifiers=29 key=46"
+    echo "left down" >"$GESTO_HEADLESS_ROOT/strokes"
     sleep 0.5
-    lines "$daemon_log" "$shortcut" 1 || die "the second shortcut ran while Ctrl was held"
+    lines "$daemon_log" "$shortcut" 0 || die "a shortcut ran while Ctrl was held"
+    lines "$daemon_log" "$copy" 0 || die "the second shortcut ran while Ctrl was held"
     release 29
-    testbed_logged "$shortcut" 2
+    testbed_logged "$shortcut" 1
+    testbed_logged "$copy" 1
+    local order
+    order="$(grep -nxF -e "$shortcut" -e "$copy" "$daemon_log" | cut -d: -f2- | paste -sd '|' -)"
+    [[ "$order" == "$shortcut|$copy" ]] || die "the shortcuts ran in the wrong order: $order"
     # No grab is left: the keys reach the app.
     tap 46
     window_got "key 99" 1

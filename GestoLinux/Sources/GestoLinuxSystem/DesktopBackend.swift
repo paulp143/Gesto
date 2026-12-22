@@ -54,10 +54,12 @@ protocol DesktopBackend: AnyObject {
     func useTrigger(_ trigger: GestureTrigger)
     func suspendTrigger()
     func resumeTrigger()
-    /// The trigger was pressed again: an action still waiting for a release runs at once.
+    /// The trigger was pressed again. Waiting actions neither run nor go: a modifier is still held.
     func strokePressed()
-    /// Runs `action` once `modifiers` are up, at most once. If the connection breaks while it waits, the action is
-    /// dropped: nothing may be sent without knowing that the modifiers are up.
+    /// The stroke ended, with a gesture or without: a backend whose wait the press ended waits again.
+    func strokeEnded()
+    /// Runs `action` once `modifiers` are up, at most once, after the actions that already wait. If the connection
+    /// breaks while it waits, the actions are dropped: nothing may be sent without knowing that the modifiers are up.
     func whenReleased(_ modifiers: PointerModifiers, _ action: @escaping @MainActor () -> Void)
     /// `false`: the daemon replays the key itself through uinput.
     func replayTriggerKey() -> Bool
