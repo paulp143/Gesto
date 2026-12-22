@@ -236,6 +236,31 @@ int gesto_open_web_uri(const char *uri, gesto_cb failed, void *ctx, gesto_releas
 int gesto_open_files_window(const char *display_name);
 
 /*
+ * Gesto's GNOME Shell extension in the settings window (gesto_shell_settings.c): the extension lists of
+ * `org.gnome.shell` and what the running shell says over D-Bus.
+ */
+/* 1 if the schema of GNOME Shell and the three extension keys exist; nothing below ends the process without them. */
+int gesto_shell_settings_available(void);
+/* The list of `key` ("enabled-extensions" or "disabled-extensions"), NULL-terminated, or NULL without the schema.
+   Free it with gesto_shell_free_list. */
+char **gesto_shell_get_list(const char *key);
+void gesto_shell_free_list(char **list);
+/* 1 if the NULL-terminated list was written; 0 without the schema or for a locked key. */
+int gesto_shell_set_list(const char *key, const char *const *values);
+/* 1 if "disable-user-extensions" is set. */
+int gesto_shell_user_extensions_disabled(void);
+/* `shell_version` is NULL if it could not be read. `answered` is 0 without an answer about the extension, `known` is
+   0 for an empty one (the shell does not know it). `state` is the shell's number, `version_name` the loaded version or
+   NULL. The strings are valid during the call only. */
+typedef void (*gesto_shell_answer_cb)(void *context, const char *shell_version, int answered, int known, int state,
+                                      const char *version_name);
+/* Asks asynchronously, each call with `timeout_ms`. Calls `done` once, unless cancelled (then never); `release` runs
+   when the query is over. A new query cancels the running one. */
+void gesto_shell_query(const char *uuid, unsigned timeout_ms, gesto_shell_answer_cb done, void *ctx,
+                       gesto_release release);
+void gesto_shell_query_cancel(void);
+
+/*
  * Tray icon and notifications over D-Bus on the session bus (GDBus, which ships with GLib).
  * The icon is a StatusNotifierItem with a small dbusmenu; hosts are the KDE tray and the GNOME
  * "AppIndicator" extension.

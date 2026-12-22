@@ -102,7 +102,7 @@ final class SettingsApp {
             launchLanguage: launchLanguage
         )
         generalPane = general
-        let appearance = AppearancePane(controller: controller, isWayland: LinuxSession(environment: environment).isWayland)
+        let appearance = AppearancePane(controller: controller, session: LinuxSession(environment: environment))
         appearancePane = appearance
 
         let gestures = GesturesPane(controller: controller)
@@ -145,6 +145,15 @@ final class SettingsApp {
         // A downloaded update waits for the user's answer: its tab comes to the front, with the dialog on top.
         general.updateSection.onConfirmationNeeded = { gesto_notebook_select(notebook, generalIndex) }
         general.updateSection.parentWindow = window
+        if let gnome = general.gnomeSection {
+            gnome.onStateChange = { [unowned general, unowned appearance] state in
+                general.gnomeStateChanged(state)
+                appearance.gnomeStateChanged(state)
+            }
+            // A question that is still running when the window closes is dropped.
+            gesto_signal_connect(window, "destroy", { _ in gesto_shell_query_cancel() }, nil, nil)
+            gnome.refresh()
+        }
         gesto_window_present(window)
     }
 }

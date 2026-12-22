@@ -8,13 +8,17 @@ import GestoLinuxKit
 /// the minimum stroke segment. The same options and texts as on macOS; the texts come from
 /// `AppearancePaneModel`, the placement maths from GestoCore.
 ///
-/// Under Wayland the agent draws nothing, so the HUD, trail and help bar sections are greyed out with a
-/// hint. The tolerance stays usable: the recognition runs there as well.
+/// Under Wayland nothing is drawn yet, so the HUD, trail and help bar sections are greyed out with a
+/// hint (`GnomeSectionModel` decides). The tolerance stays usable: the recognition runs there as well.
 final class AppearancePane {
     /// The page: a scrolled window around the sections.
     let root: Widget
 
     private let controller: SettingsController
+    private let session: LinuxSession
+    private let waylandHint: Widget
+    /// The HUD, trail and help bar sections: locked where nothing draws them.
+    private var drawingSections: [Widget] = []
     private let hudPreview: Widget
     private let hudDropdown: Widget
     private let helpBarPreview: Widget
@@ -31,15 +35,15 @@ final class AppearancePane {
     /// How long the tolerance scale must rest before its value is written.
     private static let scaleSettleMilliseconds: UInt32 = 250
 
-    init(controller: SettingsController, isWayland: Bool) {
+    init(controller: SettingsController, session: LinuxSession) {
         self.controller = controller
+        self.session = session
         let content = gesto_box_new(1, 12)!
         gesto_widget_set_margins(content, 16)
         root = gesto_scrolled_new(content)!
 
-        if isWayland {
-            gesto_box_append(content, hint(AppearancePaneModel.waylandHint))
-        }
+        waylandHint = hint("")
+        gesto_box_append(content, waylandHint)
 
         // HUD.
         let hudSection = gesto_box_new(1, 8)!
@@ -106,15 +110,23 @@ final class AppearancePane {
         gesto_box_append(toleranceRow, toleranceSpin)
         gesto_box_append(content, toleranceRow)
 
-        if isWayland {
-            for section in [hudSection, trailSection, helpBarSection] {
-                gesto_widget_set_sensitive(section, 0)
-            }
-        }
+        drawingSections = [hudSection, trailSection, helpBarSection]
+        gnomeStateChanged(nil)
 
         connectSignals()
         apply(controller.settings)
         controller.onChange { [unowned self] settings in self.apply(settings) }
+    }
+
+    /// Locks or unlocks what is drawn, after the session and the state of the GNOME extension.
+    func gnomeStateChanged(_ state: GnomeExtensionState?) {
+        let isEditable = GnomeSectionModel.drawingSettingsAreEditable(session: session, state: state)
+        for section in drawingSections {
+            gesto_widget_set_sensitive(section, isEditable ? 1 : 0)
+        }
+        let text = GnomeSectionModel.appearanceHint(session: session, state: state)
+        gesto_label_set_text(waylandHint, text ?? "")
+        gesto_widget_set_visible(waylandHint, text == nil ? 0 : 1)
     }
 
     // MARK: Building

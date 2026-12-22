@@ -12,6 +12,8 @@ final class GeneralPane {
     let root: Widget
     /// The update section; `SettingsApp` reacts when it finds an update (issue #208).
     let updateSection: UpdateSection
+    /// The GNOME Shell extension, only in a GNOME Wayland session.
+    let gnomeSection: GnomeSection?
 
     private let controller: SettingsController
     private let autostart: AutostartFile?
@@ -120,7 +122,12 @@ final class GeneralPane {
         gesto_box_append(root, terminalHint)
         gesto_box_append(root, terminalCommand)
 
-        if LinuxSession(environment: environment).isWayland {
+        let session = LinuxSession(environment: environment)
+        gnomeSection = session == .gnomeWayland
+            ? GnomeSection(environment: environment, executablePath: executablePath) : nil
+        if let gnomeSection {
+            gesto_box_append(root, gnomeSection.root)
+        } else if session.isWayland {
             gesto_box_append(root, heading(Localization.text(de: "Sitzung", en: "Session")))
             gesto_box_append(root, hint(
                 Localization.text(
@@ -143,6 +150,11 @@ final class GeneralPane {
             ("/dev/uinput", UInt32(IN_ATTRIB)),
             ("/dev", UInt32(IN_CREATE)),
         ]) { [unowned self] _ in self.refreshAccess() }
+    }
+
+    /// What the GNOME extension's state means for this pane.
+    func gnomeStateChanged(_ state: GnomeExtensionState?) {
+        triggerSection.gnomeStateChanged(state)
     }
 
     /// Whether the settings window should open on this tab: the rights are missing.

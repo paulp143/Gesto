@@ -34,6 +34,8 @@ final class TriggerSection {
     private let summaryLabel: Widget
     private let hintLabel: Widget
     private let warningsLabel: Widget
+    private let session: LinuxSession
+    private let waylandHint: Widget
     private var recorder = TriggerRecorder()
     /// The capture token while recording, `nil` otherwise.
     private var capture: UnsafeMutableRawPointer?
@@ -61,14 +63,21 @@ final class TriggerSection {
         warningsLabel = gesto_label_new("")!
         gesto_label_set_wrap(warningsLabel, 1)
         gesto_box_append(root, warningsLabel)
-        if LinuxSession(environment: environment).isWayland {
-            gesto_box_append(root, hint(LinuxTriggerPresentation.waylandHint))
-        }
+        session = LinuxSession(environment: environment)
+        waylandHint = hint(LinuxTriggerPresentation.waylandHint)
+        gesto_box_append(root, waylandHint)
+        gnomeStateChanged(nil)
 
         onDropdownSelected(dropdown) { [unowned self] index in self.dropdownChanged(index) }
         onClicked(recordButton) { [unowned self] in self.toggleRecording() }
         controller.onChange { [unowned self] settings in self.apply(settings) }
         apply(controller.settings)
+    }
+
+    /// Shows or hides the hint that only mouse buttons work.
+    func gnomeStateChanged(_ state: GnomeExtensionState?) {
+        let shows = GnomeSectionModel.showsWaylandTriggerHint(session: session, state: state)
+        gesto_widget_set_visible(waylandHint, shows ? 1 : 0)
     }
 
     /// The dropdown texts: the presets, then the custom entry. The strings are copied by GTK, so they are freed here.
