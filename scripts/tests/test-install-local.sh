@@ -60,9 +60,23 @@ else
     # shellcheck source=../release/gnome-extension-files.sh
     source "$scripts_dir/release/gnome-extension-files.sh"
     for file in "${gnome_extension_files[@]}"; do
-        assert_exit 0 cmp "$fake/GestoLinux/GnomeExtension/$file" "$shipped/$file"
+        if [ "$file" = metadata.json ]; then
+            # A source install adds only its version-name line.
+            assert_exit 0 cmp "$fake/GestoLinux/GnomeExtension/$file" <(grep -v '"version-name"' "$shipped/$file")
+        else
+            assert_exit 0 cmp "$fake/GestoLinux/GnomeExtension/$file" "$shipped/$file"
+        fi
         assert_exit 0 test "$(stat -c '%a' "$shipped/$file")" = 644
     done
+    # The version-name follows the content, so the daemon renews the user's copy after a change and only then.
+    version_name() { sed -n 's/^ *"version-name": "\(.*\)",$/\1/p' "$shipped/metadata.json"; }
+    first=$(version_name)
+    assert_exit 0 grep -qxE 'dev\.[0-9a-f]{12}' <<<"$first"
+    assert_exit 0 "${sandbox[@]}" "${install_local[@]}"
+    assert_exit 0 test "$(version_name)" = "$first"
+    echo '// changed' >> "$fake/GestoLinux/GnomeExtension/lib/reporter.js"
+    assert_exit 0 "${sandbox[@]}" "${install_local[@]}"
+    assert_exit 1 test "$(version_name)" = "$first"
     assert_exit 1 test -e "$shipped/tests"
     assert_exit 1 test -e "$home/.local/share/gnome-shell"
     # A file that is gone from the sources does not stay behind.

@@ -201,6 +201,15 @@ rm -rf -- "${extension:?}"
 while IFS= read -r -d '' file; do
     install -D -m 0644 -- "$package/GnomeExtension/$file" "$extension/${file#./}"
 done < <(cd -- "$package/GnomeExtension" && find . -type f ! -path './tests/*' -print0)
+# A source build has no release version, so its version-name is a checksum over the extension's files: it changes
+# with the content and only then, which is when the daemon renews the user's copy. GNOME allows letters, digits,
+# spaces and periods, at most 16 characters.
+if [ "$(head -n 1 -- "$extension/metadata.json")" != "{" ] || grep -q '"version-name"' "$extension/metadata.json"; then
+    echo "error: metadata.json must start with a line holding only '{' and name no version-name" >&2
+    exit 1
+fi
+checksum=$(cd -- "$extension" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum)
+sed -i "1a\\    \"version-name\": \"dev.${checksum:0:12}\"," "$extension/metadata.json"
 echo "installed the profiles, the permission setup script and the GNOME Shell extension in $prefix/share/gesto"
 
 echo
