@@ -113,6 +113,29 @@ struct LinuxTriggerMappingTests {
         #expect(LinuxTriggerMapping.effective(.optionPrimaryButtonDrag, availability: none) == fallback)
     }
 
+    /// GNOME takes the release of Super alone and opens the overview, so no trigger with Super is offered there.
+    @Test func underGnomeWaylandNoTriggerWithSuperIsOffered() throws {
+        let all = TriggerAvailability.available([.modifiedButtons, .keys])
+        let withSuper = [
+            try #require(GestureTrigger(holding: [.command])),
+            try #require(GestureTrigger(holding: [.command, .option])),
+            try #require(GestureTrigger(button: .primary, modifiers: [.command])),
+            GestureTrigger(key: try #require(TriggerKey(code: 67, label: "F9")), modifiers: [.command]),
+            GestureTrigger(key: try #require(TriggerKey(code: 125, label: "Super"))),
+            GestureTrigger(key: try #require(TriggerKey(code: 126, label: "Super"))),
+        ]
+        for trigger in withSuper {
+            #expect(!LinuxTriggerMapping.isOffered(trigger, session: .gnomeWayland))
+            #expect(LinuxTriggerMapping.effective(trigger, availability: all, session: .gnomeWayland)
+                == EffectiveTrigger(trigger: .secondaryButtonDrag, reportsProblem: true))
+            #expect(LinuxTriggerMapping.effective(trigger, availability: all, session: .x11)
+                == EffectiveTrigger(trigger: trigger, reportsProblem: false))
+            #expect(LinuxTriggerMapping.effective(trigger, availability: all)
+                == EffectiveTrigger(trigger: trigger, reportsProblem: false))
+        }
+        #expect(LinuxTriggerMapping.isOffered(.optionPrimaryButtonDrag, session: .gnomeWayland))
+    }
+
     /// A provider that is not connected yet (start, locked screen) is no problem the user has to see.
     @Test func aPendingProviderFallsBackSilently() throws {
         let key = GestureTrigger(key: try #require(TriggerKey(code: 67, label: "F9")))

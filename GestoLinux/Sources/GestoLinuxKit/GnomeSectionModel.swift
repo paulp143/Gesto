@@ -257,6 +257,9 @@ public enum GnomeSectionModel {
         session: LinuxSession, state: GnomeExtensionState?, trigger: GestureTrigger,
         abilities: GnomeExtensionAbilities = .current
     ) -> String? {
+        guard LinuxTriggerMapping.isOffered(trigger, session: session) else {
+            return LinuxTriggerPresentation.waylandSuperNote
+        }
         guard showsWaylandTriggerHint(session: session, state: state, abilities: abilities) else {
             return session == .gnomeWayland ? LinuxTriggerPresentation.waylandNote(trigger) : nil
         }

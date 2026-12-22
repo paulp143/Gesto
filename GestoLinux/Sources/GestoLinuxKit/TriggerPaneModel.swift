@@ -29,7 +29,7 @@ public enum TriggerPaneModel {
     public static func warnings(_ trigger: GestureTrigger, session: LinuxSession = .x11) -> [String] {
         var lines = TriggerConflicts.conflicts(for: trigger, on: .linux, isTypingKey: LinuxTriggerMapping.isTypingKey)
             .map(LinuxTriggerPresentation.message)
-        if session == .gnomeWayland || session == .wayland {
+        if session == .gnomeWayland || session == .wayland, LinuxTriggerMapping.isOffered(trigger, session: session) {
             lines.append(LinuxTriggerPresentation.waylandSingleModifierWarning(trigger) ?? "")
         }
         return lines.filter { !$0.isEmpty }

@@ -25,6 +25,14 @@ public enum LinuxTriggerPresentation {
         )
     }
 
+    /// For a trigger with Super under GNOME Wayland, where it is not offered.
+    public static var waylandSuperNote: String {
+        Localization.text(
+            de: "Auslöser mit der Super-Taste gibt es unter GNOME-Wayland derzeit nicht: GNOME beansprucht die Taste selbst, Gesto erkennt ihr Loslassen nicht zuverlässig. Es gilt Rechtsklick ziehen.",
+            en: "Triggers with the Super key are currently not available under GNOME Wayland: GNOME uses the key itself, and Gesto cannot reliably see its release. Right-click and drag applies instead."
+        )
+    }
+
     /// What a key or modifier trigger does differently under Wayland; `nil` for a mouse button.
     public static func waylandNote(_ trigger: GestureTrigger) -> String? {
         let drawing = Localization.text(

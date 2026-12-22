@@ -165,6 +165,16 @@ struct DaemonIOTests {
         }
     }
 
+    @Test func underGnomeATriggerWithSuperIsNotApplied() throws {
+        let trigger = try #require(GestureTrigger(holding: [.command, .option]))
+        let daemon = try Daemon(trigger: trigger)
+        defer { daemon.tearDown() }
+        daemon.desktop.triggerAvailability = .available([.modifiedButtons, .keys])
+        try #require(daemon.desktop.events).capabilitiesChanged()
+        #expect(daemon.desktop.triggers.last == .secondaryButtonDrag)
+        #expect(!daemon.desktop.triggers.contains(trigger))
+    }
+
     @Test func theProbeConnectionAndACancelledStrokeReachTheSource() throws {
         let daemon = try Daemon()
         defer { daemon.tearDown() }

@@ -257,6 +257,19 @@ struct GnomeSectionModelTests {
         #expect(note(.gnomeWayland, .active, key)?.contains("virtuelle Maschinen") == true)
     }
 
+    @Test func aTriggerWithSuperSaysWhyItDoesNotApplyUnderGnomeWayland() throws {
+        let trigger = try #require(GestureTrigger(holding: [.command, .option]))
+        for state in [GnomeExtensionState.active, .off] {
+            #expect(GnomeSectionModel.triggerNote(session: .gnomeWayland, state: state, trigger: trigger)
+                == "Auslöser mit der Super-Taste gibt es unter GNOME-Wayland derzeit nicht: GNOME beansprucht die Taste selbst, Gesto erkennt ihr Loslassen nicht zuverlässig. Es gilt Rechtsklick ziehen.")
+        }
+        Localization.$override.withValue(.english) {
+            #expect(GnomeSectionModel.triggerNote(session: .gnomeWayland, state: .active, trigger: trigger)
+                == "Triggers with the Super key are currently not available under GNOME Wayland: GNOME uses the key itself, and Gesto cannot reliably see its release. Right-click and drag applies instead.")
+        }
+        #expect(GnomeSectionModel.triggerNote(session: .x11, state: nil, trigger: trigger) == nil)
+    }
+
     /// Task 12 only changes `GnomeExtensionAbilities.current`; this is what follows from it.
     @Test func anExtensionThatCanDoMoreUnlocksWhileItIsActive() {
         let abilities = GnomeExtensionAbilities(drawsOverlay: true, offersExtendedTriggers: true)

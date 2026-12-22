@@ -525,7 +525,9 @@ public final class DaemonApp {
             return
         }
         refusedTrigger = nil
-        let effective = LinuxTriggerMapping.effective(wanted, availability: desktop.triggerAvailability)
+        let effective = LinuxTriggerMapping.effective(
+            wanted, availability: desktop.triggerAvailability, session: session
+        )
         reporter?.triggerApplied(effective, wanted: wanted)
         useTrigger(effective.trigger)
     }
