@@ -15,6 +15,7 @@ const probeHello = 'shell-hello\t1\tprobe\t1.4.0\t46.0';
 /** A fake daemon as a process of its own; `lines` is what it reports. */
 class FakeDaemon {
     constructor(socketPath, options = []) {
+        this.socketPath = socketPath;
         this.lines = [];
         this._process = Gio.Subprocess.new(
             ['gjs', '-m', fakeDaemon, socketPath, ...options], Gio.SubprocessFlags.STDOUT_PIPE);
@@ -47,17 +48,22 @@ class FakeDaemon {
     }
 }
 
+const SECOND = 1000000;
+
 async function withLink(body) {
     const directory = GLib.Dir.make_tmp('gesto-link-XXXXXX');
     const socketPath = GLib.build_filenamev([directory, 'gesto-shell.sock']);
     const errors = [];
     const messages = [];
+    // Microseconds like GLib.get_monotonic_time(); a test moves it by hand.
+    const clock = {time: 0};
     const link = new DaemonLink({
         socketPath,
         extensionVersion: '1.4.0',
         shellVersion: '46.0',
         onMessage: message => messages.push(message),
         onError: error => errors.push(error),
+        now: () => clock.time,
     });
     const daemons = [];
     const startDaemon = options => {
@@ -66,7 +72,7 @@ async function withLink(body) {
         return daemon;
     };
     try {
-        await body({link, startDaemon, messages});
+        await body({link, startDaemon, messages, clock});
         assertEqual(errors.map(error => error.message), [], 'errors in the link');
     } finally {
         link.disable();
@@ -132,7 +138,62 @@ test('a rejected extension stays away until the next socket', () => withLink(asy
     await isConnected(startDaemon());
 }));
 
-test('messages reach the handler and answers go back', () => withLink(async ({link, startDaemon, messages}) => {
+test('disable right after enable leaves nothing open', () => withLink(async ({link, startDaemon}) => {
+    const daemon = startDaemon();
+    await waitFor(() => GLib.file_test(daemon.socketPath, GLib.FileTest.EXISTS), 'socket');
+    link.enable();
+    link.disable();
+    await sleep(200);
+    assertEqual(daemon.connections(probeHello).length, 0, 'probe hellos');
+    for (const connection of daemon.connections(mainHello))
+        assert(daemon.isClosed(connection), 'the main connection stays open');
+    link.enable();
+    await waitFor(() => daemon.connections(probeHello).length === 1, 'probe hello after enable');
+}));
+
+/** The daemon closes the main connection when it receives this message. */
+const dropMessage = {type: 'focus-none'};
+const dropOptions = ['--drop-main-on', 'focus-none'];
+
+test('a daemon that drops a connection of five seconds is connected again at once', () =>
+    withLink(async ({link, startDaemon, clock}) => {
+        const daemon = startDaemon(dropOptions);
+        link.enable();
+        await isConnected(daemon);
+        clock.time += 5 * SECOND;
+        link.send(dropMessage);
+        await isConnected(daemon, 2);
+        // The new connection is younger than five seconds: no second try, so no loop.
+        clock.time += 5 * SECOND - 1;
+        link.send(dropMessage);
+        await waitFor(() => daemon.isClosed(daemon.connections(mainHello)[1]), 'second main closed');
+        await sleep(200);
+        assertEqual(daemon.connections(mainHello).length, 2, 'main hellos');
+    }));
+
+test('a connection that is dropped early stays away until the next socket', () =>
+    withLink(async ({link, startDaemon}) => {
+        const daemon = startDaemon(dropOptions);
+        link.enable();
+        await isConnected(daemon);
+        link.send(dropMessage);
+        await waitFor(() => daemon.isClosed(daemon.connections(mainHello)[0]), 'main closed');
+        await sleep(200);
+        assertEqual(daemon.connections(mainHello).length, 1, 'main hellos');
+        daemon.stop();
+        await isConnected(startDaemon());
+    }));
+
+test('a reject is not tried again, however long it took', () => withLink(async ({link, startDaemon, clock}) => {
+    const rejecting = startDaemon(['--reject']);
+    clock.time += 60 * SECOND;
+    link.enable();
+    await waitFor(() => rejecting.isClosed('1'), 'closed after the reject');
+    await sleep(200);
+    assertEqual(rejecting.connections(mainHello).length, 1, 'main hellos');
+}));
+
+test('messages reach the handler and answers go back',() => withLink(async ({link, startDaemon, messages}) => {
     const daemon = startDaemon(['--send', 'hud-show']);
     link.enable();
     await waitFor(() => messages.length === 1, 'hud-show');

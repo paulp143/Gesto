@@ -1,23 +1,26 @@
 // Stands in for the daemon at the extension's socket; it never acts on anything. Used by run.sh and by
 // tests/connection.test.js.
 //
-//   gjs -m fake-daemon.js <socket path> [--reject] [--drop-probes] [--send <line>]
+//   gjs -m fake-daemon.js <socket path> [--reject] [--drop-probes] [--drop-main-on <line>] [--send <line>]
 //
 // Like the daemon, it sets the socket up at <socket path>.new and renames it. It reports on standard output, one
 // line each: "<connection> <received line>" and "<connection> closed". It answers a hello with shell-welcome.
 //   --reject       answers every hello with shell-reject and disconnects
 //   --drop-probes  disconnects a probe connection right after the welcome
 //   --send <line>  sends this line on a main connection after the welcome
+//   --drop-main-on <line>  disconnects the connection that sends this line
 
 import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
 
 const [socketPath, ...options] = ARGV;
 if (!socketPath)
-    throw new Error('usage: gjs -m fake-daemon.js <socket path> [--reject] [--drop-probes] [--send <line>]');
+    throw new Error('usage: gjs -m fake-daemon.js <socket path> [options]');
 const reject = options.includes('--reject');
 const dropProbes = options.includes('--drop-probes');
-const lineToSend = options.includes('--send') ? options[options.indexOf('--send') + 1] : null;
+const valueOf = option => options.includes(option) ? options[options.indexOf(option) + 1] : null;
+const lineToSend = valueOf('--send');
+const lineThatDrops = valueOf('--drop-main-on');
 
 const temporaryPath = `${socketPath}.new`;
 GLib.unlink(temporaryPath);
@@ -39,6 +42,10 @@ function close(connection) {
 
 function handle(connection, id, line) {
     print(`${id} ${line}`);
+    if (line === lineThatDrops) {
+        close(connection);
+        return;
+    }
     const fields = line.split('\t');
     if (fields[0] !== 'shell-hello')
         return;

@@ -3,7 +3,8 @@
 // GNOME Shell.
 //
 // Nothing here blocks the shell, and there are no timers: while no daemon listens, a file monitor waits for the
-// daemon to create its socket.
+// daemon to create its socket. A daemon that keeps running but drops the main connection (say, because the socket
+// was full) makes no new socket, so then the link connects again once by itself.
 
 import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
@@ -124,12 +125,21 @@ class Channel {
     }
 }
 
+/**
+ * A dropped main connection is opened again at once only if it was welcomed at least this long ago, in the
+ * microseconds of `GLib.get_monotonic_time()`. A younger one would let a daemon that keeps dropping it loop.
+ */
+const MINIMUM_AGE_FOR_RECONNECT = 5 * 1000000;
+
 export class DaemonLink {
     /**
      * `onMessage(message)` gets every message of the daemon except the handshake; `onError(error)` every error
-     * inside a callback.
+     * inside a callback. `now` gives monotonic microseconds; tests replace it.
      */
-    constructor({socketPath, extensionVersion, shellVersion, onMessage = () => {}, onError}) {
+    constructor({socketPath, extensionVersion, shellVersion, onMessage = () => {}, onError,
+        now = () => GLib.get_monotonic_time()}) {
+        this._now = now;
+        this._welcomedAt = 0;
         this._socketPath = socketPath;
         this._extensionVersion = extensionVersion;
         this._shellVersion = shellVersion;
@@ -188,7 +198,7 @@ export class DaemonLink {
         const channel = new Channel({
             opened: () => channel.send(this._hello('main')),
             line: line => this._onMainLine(line),
-            closed: () => this._drop(),
+            closed: () => this._onMainClosed(),
             error: this._onError,
         });
         this._main = channel;
@@ -217,6 +227,15 @@ export class DaemonLink {
         channel.open(this._socketPath);
     }
 
+    /** The daemon ended the connection, or it broke; a reject goes through `_drop` and is never tried again. */
+    _onMainClosed() {
+        const wasEstablished = this._isWelcomed && this._now() - this._welcomedAt >= MINIMUM_AGE_FOR_RECONNECT;
+        if (wasEstablished)
+            this._connect();
+        else
+            this._drop();
+    }
+
     _onMainLine(line) {
         const message = decodeDaemonMessage(line);
         if (this._isWelcomed) {
@@ -224,6 +243,7 @@ export class DaemonLink {
                 this._onMessage(message);
         } else if (message?.type === 'shell-welcome' && message.protocol === PROTOCOL_VERSION) {
             this._isWelcomed = true;
+            this._welcomedAt = this._now();
             this._connectProbe();
         } else {
             // A reject, or a daemon that does not greet: nothing more until a new socket or enable().
