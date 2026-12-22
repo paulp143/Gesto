@@ -73,7 +73,8 @@ export class TriggerState {
         if (this._watch.kind !== 'key' || this._grab?.isStroke)
             return;
         this._end();
-        // With a mouse button held the pointer belongs to the app's drag: no grab, and the key is the app's.
+        // With a mouse button held the pointer belongs to the app's drag: no grab, and the key is played back as a
+        // tap is. Mutter counts the held keys of the seat and may drop that second press of a key still held.
         if (buttonIsPressed(this._effects.modifierState()))
             this.replay();
         else

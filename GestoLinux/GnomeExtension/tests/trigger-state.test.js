@@ -174,7 +174,7 @@ test('a key alone: down at the press, up at the release of that key only', () =>
     assertEqual(world.grabbed, 0, 'given back');
 });
 
-test('a key pressed while a mouse button is held takes no grab and reaches the app', () => {
+test('a key pressed while a mouse button is held takes no grab and is played back', () => {
     const world = setup();
     world.trigger.watch('key', F9, 0);
     world.state = BUTTON;
