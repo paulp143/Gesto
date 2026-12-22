@@ -16,8 +16,11 @@ parts itself and marks them "harness":
 
 - the trees of the other browsers, and the identifiers of the other Chromium browsers (`ChromiumBrowsers` knows
   only `brave-browser` from a recording),
-- a window with several tabs and the document of an inactive tab (the Brave section prints both; they are to be
-  recorded from its output),
+- the document of an inactive tab. It was recorded that there is none: in a window with several tabs (two, and
+  fifteen) the tree holds only the document of the active tab, and the inactive tabs do not show up as documents
+  (the whole window has 141 nodes with one tab and 133 with two and with 15 tabs, for the agent's walk; a read takes
+  about 30 ms). The tests with a document that is not shown (`SHOWING` missing) are therefore a precaution that no
+  recording backs, and `AtspiPageTests` marks them "harness",
 - the tree before it is filled (S4 only says that it is empty at first, and that it appeared once after
   `GetRelationSet` on the window, as a hint and not as a proof),
 - the event signatures (`object:state-changed:selected`, `object:selection-changed`,

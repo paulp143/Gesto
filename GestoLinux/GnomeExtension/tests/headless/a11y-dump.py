@@ -9,6 +9,7 @@ document that the window holds with its state bits, how many nodes the agent's w
 
 It is meant for the local test pages of run.sh only and prints no text of any node: only role names, numbers, the
 name of the application that holds the active window, and the address of a document if it is a page of 127.0.0.1.
+The address of the local test page is printed with its query part (for example "?n=1"); that is the test page's own.
 
 Uses the Atspi library of the system (python3-gi and gir1.2-atspi-2.0), on the session bus of the run.
 """

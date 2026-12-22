@@ -348,6 +348,9 @@ wait_until() {
     cat "$daemon_log" >&2 || true
     echo "--- end of the shell log" >&2
     tail -n 60 "$shell_log" >&2 || true
+    # Not only the end: a warning about an actor of Gesto may be far above it.
+    echo "--- every line of the whole shell log that names gesto-" >&2
+    grep -F "gesto-" "$shell_log" >&2 || echo "(none)" >&2
     echo "--- window log" >&2
     cat "$GESTO_HEADLESS_ROOT/window.log" >&2 || true
     echo "--- OverviewActive: $(overview_active 2>&1 || true)" >&2
@@ -1256,10 +1259,17 @@ stroke_count() {
     echo "$found"
 }
 
-# stroke_count_at_least <n>: a function, so that wait_until counts again at every try (a command substitution in its
+# reload_count: the times the testbed sent Ctrl+R (modifier 29, key 19), the shortcut of Reload in the Brave profile.
+reload_count() {
+    local found
+    found="$(grep -cxF 'testbed: stroke modifiers=29 key=19' "$daemon_log")" || true
+    echo "$found"
+}
+
+# reload_count_is <n>: a function, so that wait_until counts again at every try (a command substitution in its
 # arguments would be evaluated once, before the first try).
-stroke_count_at_least() {
-    [[ "$(stroke_count)" -ge "$1" ]]
+reload_count_is() {
+    [[ "$(reload_count)" == "$1" ]]
 }
 
 # blocked_reports_at_least <n>: the testbed said "gestures blocked true" at least n times; counted anew at every call.
@@ -1273,19 +1283,29 @@ blocked_reports_at_least() {
 # next tab brings the gestures back, and a pause and its resume keep the block. Local test pages only.
 site_block_tests() {
     local strokes="$GESTO_HEADLESS_ROOT/strokes" number=0
+    # "left up" is Reload in the profile of Brave (Ctrl+R: modifier 29, key 19). "down up" has no action there, so it
+    # would never show anything; every check below counts exactly this shortcut and no other one.
+    echo "== control: the stroke runs on a page that is not blocked"
+    start_blocking_testbed blocked-button '"secondaryButtonDrag"'
+    wait_until "the profile of the browser" grep -qiF "profile: brave" "$daemon_log"
+    echo "left up" >"$strokes"
+    wait_until "Reload ran on a page that is not blocked" reload_count_is 1
+    [[ "$(stroke_count)" == 1 ]] || die "another shortcut than Reload was sent"
+
     echo "== a blocked page: the mouse button goes through"
     open_brave_page "/blocked/page.html?n=1" "n=1"
-    start_blocking_testbed blocked-button '"secondaryButtonDrag"'
     wait_until "the page in front is blocked" grep -qxF "testbed: gestures blocked true" "$daemon_log"
-    echo "down up" >"$strokes"
+    echo "left up" >"$strokes"
     testbed_logged "testbed: press passed through" 1
-    [[ "$(stroke_count)" == 0 ]] || die "a gesture ran on a blocked page"
+    sleep 1
+    [[ "$(stroke_count)" == 1 ]] || die "a gesture ran on a blocked page"
 
     echo "== the next tab brings the gestures back"
     open_brave_page "/one.html?n=2" "n=2"
     wait_until "the page in front is allowed" grep -qxF "testbed: gestures blocked false" "$daemon_log"
-    echo "down up" >"$strokes"
-    wait_until "a gesture ran" stroke_count_at_least 1
+    echo "left up" >"$strokes"
+    wait_until "Reload ran again on the page that is not blocked" reload_count_is 2
+    [[ "$(stroke_count)" == 2 ]] || die "another shortcut than Reload was sent"
 
     echo "== a pause and its resume keep the block"
     open_brave_page "/blocked/page.html?n=3" "n=3"
@@ -1297,9 +1317,11 @@ site_block_tests() {
     printf '{"gestureTrigger":"secondaryButtonDrag","disabledSites":[{"host":"127.0.0.1","path":"/blocked"}],"linuxSiteBlockingEnabled":true%s}\n' \
         "$(language_setting)" >"$XDG_CONFIG_HOME/gesto/settings.json"
     testbed_logged "status: running" 2
-    echo "down up" >"$strokes"
+    echo "left up" >"$strokes"
     testbed_logged "testbed: press passed through" 2
-    [[ "$(stroke_count)" == "$number" ]] || die "a gesture ran on a blocked page after a pause"
+    sleep 1
+    [[ "$(stroke_count)" == "$number" && "$(reload_count)" == "$number" ]] \
+        || die "a gesture ran on a blocked page after a pause"
     stop_daemon
 
     echo "== a blocked page: the key goes through"
