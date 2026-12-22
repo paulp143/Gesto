@@ -174,6 +174,27 @@ test('a key alone: down at the press, up at the release of that key only', () =>
     assertEqual(world.grabbed, 0, 'given back');
 });
 
+test('a key pressed while a mouse button is held takes no grab and reaches the app', () => {
+    const world = setup();
+    world.trigger.watch('key', F9, 0);
+    world.state = BUTTON;
+    world.trigger.activated();
+    assertEqual(world.sent, [], 'no stroke');
+    assertEqual(world.grabbed, 0, 'no grab');
+    assertEqual(world.played, [F9], 'played to the app');
+    assertEqual(world.rebind, REPLAY_MILLISECONDS, 'bound again later');
+});
+
+test('a key pressed with a held button also ends a wait', () => {
+    const world = setup();
+    world.trigger.watch('key', F9, 0);
+    world.trigger.wait('1', ALT, HELD);
+    world.state = BUTTON;
+    world.trigger.activated();
+    assertEqual(world.grabbed, 0, 'no grab');
+    assertEqual(world.played, [F9], 'played to the app');
+});
+
 test('a taken key is reported and nothing stays bound', () => {
     const world = setup({taken: true});
     world.trigger.watch('key', F9, 0);

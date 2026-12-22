@@ -73,7 +73,11 @@ export class TriggerState {
         if (this._watch.kind !== 'key' || this._grab?.isStroke)
             return;
         this._end();
-        this._startStroke();
+        // With a mouse button held the pointer belongs to the app's drag: no grab, and the key is the app's.
+        if (buttonIsPressed(this._effects.modifierState()))
+            this.replay();
+        else
+            this._startStroke();
     }
 
     /** A movement while nothing is grabbed, watched only for modifiers alone. */
