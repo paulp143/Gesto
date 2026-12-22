@@ -320,7 +320,14 @@ typedef void (*gesto_atspi_reply_cb)(void *context, int ok, unsigned long long n
    `event(ctx, GESTO_ATSPI_EVENT)` for each of those events, `event(ctx, GESTO_ATSPI_LOST)` once if the connection ends
    by itself, and `event(ctx, GESTO_ATSPI_EVENTS_COMPLETE)` when `gesto_atspi_register_missing` got the missing events
    registered, on the main loop. Both releases run once. The handle is valid until `gesto_atspi_close`. */
-enum { GESTO_ATSPI_EVENT = 0, GESTO_ATSPI_LOST = 1, GESTO_ATSPI_EVENTS_COMPLETE = 2 };
+/* GESTO_ATSPI_NAME_EVENT: an event that only reports a new title (PropertyChange of "accessible-name"), told by the
+   name of the signal alone; GESTO_ATSPI_EVENT: any of the other three. */
+enum {
+    GESTO_ATSPI_EVENT = 0,
+    GESTO_ATSPI_LOST = 1,
+    GESTO_ATSPI_EVENTS_COMPLETE = 2,
+    GESTO_ATSPI_NAME_EVENT = 3
+};
 /* Asks the registry again for the events whose registration failed; nothing if none failed or a try is under way. */
 void gesto_atspi_register_missing(void *handle);
 /* From now on only the events whose sender is the bus name `bus` (the browser of the page) are reported; the others

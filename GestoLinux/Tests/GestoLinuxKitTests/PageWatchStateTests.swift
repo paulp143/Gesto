@@ -205,6 +205,114 @@ struct PageWatchStateTests {
         #expect(state.watch(true) == [.connect])
     }
 
+    // MARK: The quick check for events that only report a new title
+
+    /// Connected, read once with a page that a quick check can confirm, and reported.
+    private func confirmable() -> PageWatchState {
+        var state = PageWatchState()
+        _ = state.watch(true)
+        _ = state.connected(true)
+        _ = state.finished(first, canConfirm: true)
+        return state
+    }
+
+    @Test func aTitleEventAfterAConfirmablePageStartsAQuickCheckAfterItsOwnShortPause() {
+        var state = confirmable()
+        #expect(state.nameEvent() == [.schedule])
+        #expect(state.timerMilliseconds == PageWatchState.quickCheckMilliseconds)
+        #expect(state.timerFired() == [.quickCheck])
+        // Confirmed: nothing is told, nothing is read in full.
+        #expect(state.quickCheckFinished(confirmed: true).isEmpty)
+        #expect(state.nameEvent() == [.schedule])
+    }
+
+    @Test func aCheckThatDoesNotConfirmFallsBackToTheFullReadAtOnce() {
+        var state = confirmable()
+        _ = state.nameEvent()
+        _ = state.timerFired()
+        #expect(state.quickCheckFinished(confirmed: false) == [.query])
+        // The full read tells what it found, like any read after a change.
+        #expect(state.finished(second, canConfirm: true) == [.send(second)])
+    }
+
+    @Test func otherEventsAndQuestionsAlwaysReadInFull() {
+        var state = confirmable()
+        #expect(state.event() == [.schedule])
+        #expect(state.timerMilliseconds == state.pauseMilliseconds)
+        #expect(state.timerFired() == [.query])
+        _ = state.finished(first, canConfirm: true)
+        #expect(state.watch(true) == [.query])
+    }
+
+    @Test func aFullEventBesideATitleEventWinsAndReadsInFull() {
+        var state = confirmable()
+        _ = state.nameEvent()
+        #expect(state.event().isEmpty, "the timer is pending already")
+        #expect(state.timerFired() == [.query])
+    }
+
+    @Test func withoutAConfirmablePageATitleEventReadsInFull() {
+        var state = PageWatchState()
+        _ = state.watch(true)
+        _ = state.connected(true)
+        _ = state.finished(first)
+        #expect(state.nameEvent() == [.schedule])
+        #expect(state.timerFired() == [.query])
+        // A read that found no page cannot be confirmed either.
+        _ = state.finished(nil, canConfirm: true)
+        #expect(state.nameEvent() == [.schedule])
+        #expect(state.timerFired() == [.query])
+    }
+
+    @Test func aQuestionDuringACheckReadsInFullAfterIt() {
+        var state = confirmable()
+        _ = state.nameEvent()
+        _ = state.timerFired()
+        #expect(state.watch(true).isEmpty)
+        #expect(state.quickCheckFinished(confirmed: true) == [.query])
+        #expect(state.finished(first, canConfirm: true) == [.send(first)])
+    }
+
+    @Test func aFullEventDuringACheckReadsInFullAfterIt() {
+        var state = confirmable()
+        _ = state.nameEvent()
+        _ = state.timerFired()
+        #expect(state.event().isEmpty)
+        #expect(state.quickCheckFinished(confirmed: true) == [.query])
+    }
+
+    @Test func titleEventsDuringACheckAreCoveredByTheNextOne() {
+        var state = confirmable()
+        _ = state.nameEvent()
+        _ = state.timerFired()
+        #expect(state.nameEvent().isEmpty)
+        #expect(state.quickCheckFinished(confirmed: true) == [.schedule])
+    }
+
+    @Test func aTitleEventDuringAFullReadChecksQuicklyAfterwardsIfItCanBeConfirmed() {
+        var state = confirmable()
+        _ = state.watch(true)
+        #expect(state.nameEvent().isEmpty)
+        #expect(state.finished(first, canConfirm: true) == [.send(first), .schedule])
+        #expect(state.timerMilliseconds == PageWatchState.quickCheckMilliseconds)
+        #expect(state.timerFired() == [.quickCheck])
+    }
+
+    @Test func theQuickPauseIsShorterThanTheDeadlineAndNotShorterThan200() {
+        #expect(PageWatchState.quickCheckMilliseconds == 200)
+        #expect(PageWatchState.quickCheckMilliseconds < AtspiPageQuery.deadlineMilliseconds)
+    }
+
+    @Test func aLostConnectionForgetsWhatCouldBeConfirmed() {
+        var state = confirmable()
+        _ = state.connectionLost()
+        _ = state.watch(true)
+        _ = state.connected(true)
+        _ = state.finished(first)
+        #expect(state.nameEvent() == [.schedule])
+        #expect(state.timerFired() == [.query])
+    }
+
     // MARK: One more read after an answer
 
     @Test func rereadingOnceAfterAnAnswerStartsATimerAndReadsAgainAfterIt() {

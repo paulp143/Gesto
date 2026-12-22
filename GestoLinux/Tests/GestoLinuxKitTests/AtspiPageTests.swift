@@ -819,6 +819,7 @@ struct AtspiPageTests {
 
     private static let pageReadingFiles = [
         "Sources/GestoLinuxKit/AtspiPage.swift",
+        "Sources/GestoLinuxKit/AtspiPageConfirmation.swift",
         "Sources/GestoLinuxKit/ChromiumBrowsers.swift",
         "Sources/GestoLinuxKit/PageWatchState.swift",
         "Desktop/Sources/CGestoGtk/gesto_atspi.c",
@@ -879,7 +880,9 @@ struct AtspiPageTests {
         #expect(watch.contains("bus?.setEventSender(lastPageBus)"))
         #expect(watch.contains("sendNoneAgainOnce()"))
         #expect(watch.contains("retryRegistrationOnce()"))
-        #expect(watch.contains("state.pauseMilliseconds"))
+        #expect(watch.contains("state.timerMilliseconds"))
+        #expect(watch.contains("case Int32(GESTO_ATSPI_NAME_EVENT): perform(state.nameEvent())"))
+        #expect(source.contains("strcmp(signal, \"PropertyChange\")"), "the name of the signal alone tells a new title")
     }
 
     /// The diagnostic line exists for the tests of a whole desktop only: without the switch it writes nothing, and its

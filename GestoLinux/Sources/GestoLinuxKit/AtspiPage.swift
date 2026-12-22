@@ -188,6 +188,11 @@ public final class AtspiPageQuery {
     private var sawDocument = false
     /// The web pages of the shown documents found so far.
     private var pages: [PageAddress] = []
+    /// The document node of each page in `pages`.
+    private var pageDocuments: [AtspiNodeRef] = []
+    /// What a quick check needs: the window, the document and the address of the page that this read found. `nil`
+    /// unless the read ended with a page.
+    public private(set) var snapshot: AtspiPageSnapshot?
     private var didTouch = false
     /// A document is being read (its state or address was asked for and not answered yet).
     private var documentsOpen = 0
@@ -396,7 +401,11 @@ public final class AtspiPageQuery {
                 guard bits & AtspiState.showing != 0 else { return closeDocument() }
                 self.backend.uri(of: documents[index]) { reply in
                     switch reply {
-                    case .success(let uri?): if let page = PageAddress(uri: uri) { self.pages.append(page) }
+                    case .success(let uri?):
+                        if let page = PageAddress(uri: uri) {
+                            self.pages.append(page)
+                            self.pageDocuments.append(documents[index])
+                        }
                     case .success(nil): break
                     case .failure: self.isDoubtful = true
                     }
@@ -434,6 +443,9 @@ public final class AtspiPageQuery {
     /// is a doubt as well: it could be a second page.
     private func finishWithPages(because reason: String) {
         let isSure = pages.count == 1 && !isDoubtful && documentsOpen == 0
+        if isSure, let window {
+            snapshot = AtspiPageSnapshot(window: window, document: pageDocuments[0], address: pages[0])
+        }
         finish(isSure ? pages[0] : nil, because: reason)
     }
 

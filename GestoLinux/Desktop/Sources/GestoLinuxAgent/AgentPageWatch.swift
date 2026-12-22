@@ -20,6 +20,10 @@ final class AgentPageWatch {
     private var state = PageWatchState()
     private var bus: AgentAtspiBus?
     private var query: AtspiPageQuery?
+    /// What a quick check needs of the page of the last full read; `nil` without a page. Host and path only (in the
+    /// address of the snapshot), kept only while the watch runs.
+    private var snapshot: AtspiPageSnapshot?
+    private var confirmation: AtspiPageConfirmation?
     /// Timers cannot be taken back; one that runs after its time has changed (its token differs) does nothing.
     private var settleToken = 0
     private var queryToken = 0
@@ -57,6 +61,7 @@ final class AgentPageWatch {
             case .connect: connect()
             case .disconnect: disconnect()
             case .query: startQuery()
+            case .quickCheck: startQuickCheck()
             case .registerMissingEvents: bus?.registerMissingEvents()
             case .schedule: scheduleSettle()
             case .send(let page):
@@ -90,6 +95,7 @@ final class AgentPageWatch {
                 switch kind {
                 case Int32(GESTO_ATSPI_LOST): perform(state.connectionLost())
                 case Int32(GESTO_ATSPI_EVENTS_COMPLETE): state.eventsComplete()
+                case Int32(GESTO_ATSPI_NAME_EVENT): perform(state.nameEvent())
                 default: perform(state.event())
                 }
             }
@@ -128,10 +134,14 @@ final class AgentPageWatch {
         lastPageBus = nil
         let running = query
         query = nil
+        let checking = confirmation
+        confirmation = nil
+        snapshot = nil
         let closing = bus
         bus = nil
         // Cancelled first: its end reports into a state that no longer waits for it.
         running?.cancel()
+        checking?.cancel()
         closing?.close()
     }
 
@@ -153,7 +163,8 @@ final class AgentPageWatch {
             if let outcome = running.outcome {
                 AgentPageDiagnostics.read(outcome, foundPage: page != nil, pauseMilliseconds: state.pauseMilliseconds)
             }
-            perform(state.finished(page))
+            snapshot = page == nil ? nil : running.snapshot
+            perform(state.finished(page, canConfirm: snapshot != nil))
         }
         // The whole read has a limit; a browser that hangs ends it as "no page" until the next event.
         guard query === running else { return }
@@ -164,11 +175,36 @@ final class AgentPageWatch {
         }
     }
 
+    /// The quick check after an event that only reports a new title: three calls about the page of the last full read.
+    /// Not confirmed (also by a time-out) reads in full at once.
+    private func startQuickCheck() {
+        guard let bus, let snapshot else {
+            perform(state.quickCheckFinished(confirmed: false))
+            return
+        }
+        queryToken += 1
+        let token = queryToken
+        let check = AtspiPageConfirmation(backend: bus, snapshot: snapshot)
+        confirmation = check
+        check.start { [unowned self] confirmed in
+            guard token == queryToken else { return }
+            queryToken += 1
+            confirmation = nil
+            AgentPageDiagnostics.quickCheck(confirmed: confirmed)
+            perform(state.quickCheckFinished(confirmed: confirmed))
+        }
+        guard confirmation === check else { return }
+        after(milliseconds: UInt32(AtspiPageQuery.deadlineMilliseconds)) { [weak self] in
+            guard let self, token == self.queryToken else { return }
+            self.confirmation?.expire()
+        }
+    }
+
     private func scheduleSettle() {
         settleToken += 1
         let token = settleToken
-        // Longer while events keep coming and nothing changes (the state decides).
-        after(milliseconds: UInt32(state.pauseMilliseconds)) { [weak self] in
+        // Longer while events keep coming and nothing changes (the state decides); short for a quick check.
+        after(milliseconds: UInt32(state.timerMilliseconds)) { [weak self] in
             guard let self, token == self.settleToken else { return }
             self.perform(self.state.timerFired())
         }

@@ -20,6 +20,11 @@ enum AgentPageDiagnostics {
             + "web-pages=\(outcome.webPages) page=\(foundPage ? "found" : "none") pause=\(pauseMilliseconds)")
     }
 
+    /// A quick check after a changed name of the page: confirmed (nothing read in full) or not.
+    static func quickCheck(confirmed: Bool) {
+        write("quick-check confirmed=\(confirmed ? "yes" : "no")")
+    }
+
     private static func write(_ text: String) {
         guard isOn else { return }
         FileHandle.standardError.write(Data("page-diagnostic \(text)\n".utf8))

@@ -19,6 +19,19 @@ public struct PageWatchState: Sendable {
         case send(PageAddress?)
         /// Ask the registry again for the events whose registration failed; the answer is `eventsComplete`.
         case registerMissingEvents
+        /// Check that the page read last is still the page (the window active, the document shown, the same
+        /// address): three calls instead of a whole read. Answer with `quickCheckFinished`.
+        case quickCheck
+    }
+
+    /// The pause before a quick check: its own and short, because a check is cheap, but not shorter than this, so a
+    /// title that changes five times a second costs at most five checks a second.
+    public static let quickCheckMilliseconds = 200
+
+    /// The time to give the next `.schedule`: the pause of the full reads while one is due, otherwise the pause of
+    /// the quick check.
+    public var timerMilliseconds: Int {
+        isFullDue ? pauseMilliseconds : Self.quickCheckMilliseconds
     }
 
     /// How long events are collected before the page is read: the address is right once the load is complete.
@@ -33,9 +46,17 @@ public struct PageWatchState: Sendable {
     /// question of the daemon start it again.
     public private(set) var pauseMilliseconds = PageWatchState.settleMilliseconds
 
-    private enum Phase { case idle, connecting, ready, querying }
+    private enum Phase { case idle, connecting, ready, querying, confirming }
 
     private var phase = Phase.idle
+    /// The page read last can be confirmed by a quick check (the read found one page, and the agent kept what the
+    /// check needs). Only a full read sets it; every event except a new title, and every question, reads in full.
+    private var canConfirm = false
+    /// A full read is due (an event, a question or a failed check), or only a quick check (titles).
+    private var isFullDue = false
+    private var isQuickDue = false
+    /// A title event came while a full read was running.
+    private var nameEventDuringQuery = false
     private var isWatching = false
     private var isTimerPending = false
     /// An event came while a read was running: its result may be old.
@@ -78,6 +99,10 @@ public struct PageWatchState: Sendable {
         case .querying:
             askedDuringQuery = true
             return isMissingEvents ? [.registerMissingEvents] : []
+        case .confirming:
+            // A check cannot answer a question: a full read follows it.
+            isFullDue = true
+            return isMissingEvents ? [.registerMissingEvents] : []
         }
     }
 
@@ -99,8 +124,12 @@ public struct PageWatchState: Sendable {
     /// places, the state `ACTIVE` can still be the old one at the first read; the second read finds the right one. It
     /// is told only if it differs. Called once per answer, so it is no polling.
     public mutating func rereadOnce() -> [Action] {
-        guard isWatching, phase == .ready || phase == .querying else { return [] }
-        return schedule()
+        guard isWatching, phase == .ready || phase == .querying || phase == .confirming else { return [] }
+        if phase == .confirming {
+            isFullDue = true
+            return []
+        }
+        return schedule(full: true)
     }
 
     /// A later try got the missing events registered.
@@ -117,12 +146,53 @@ public struct PageWatchState: Sendable {
 
     /// One of the events that can change the page.
     public mutating func event() -> [Action] {
-        guard isWatching, phase == .ready || phase == .querying else { return [] }
+        guard isWatching, phase == .ready || phase == .querying || phase == .confirming else { return [] }
         if phase == .querying {
             changedDuringQuery = true
             return []
         }
-        return schedule()
+        if phase == .confirming {
+            isFullDue = true
+            return []
+        }
+        return schedule(full: true)
+    }
+
+    /// An event that only reports a new title (`object:property-change:accessible-name`). It cannot change the page
+    /// by itself: a navigation also raises the load, tab or selection events, which read in full. So with a page that
+    /// can be confirmed, a quick check is enough; the check can only confirm, and anything else reads in full.
+    public mutating func nameEvent() -> [Action] {
+        guard isWatching, phase == .ready || phase == .querying || phase == .confirming else { return [] }
+        switch phase {
+        case .querying:
+            nameEventDuringQuery = true
+            return []
+        case .confirming:
+            isQuickDue = true
+            return []
+        default:
+            return schedule(full: !canConfirm)
+        }
+    }
+
+    /// The quick check ended: `confirmed` only if the window is still active, the document still shown and the
+    /// address the same. Anything else (also an error or a time-out) reads in full at once.
+    public mutating func quickCheckFinished(confirmed: Bool) -> [Action] {
+        guard isWatching, phase == .confirming else { return [] }
+        if !confirmed || isFullDue {
+            canConfirm = false
+            isFullDue = false
+            isQuickDue = false
+            changedDuringQuery = false
+            phase = .querying
+            return [.query]
+        }
+        phase = .ready
+        if isQuickDue {
+            isQuickDue = false
+            return schedule(full: false)
+        }
+        return []
     }
 
     /// The pause timer ran out.
@@ -131,16 +201,26 @@ public struct PageWatchState: Sendable {
         isTimerPending = false
         guard phase == .ready else {
             if phase == .querying { changedDuringQuery = true }
+            if phase == .confirming { isFullDue = true }
             return []
         }
+        if canConfirm, isQuickDue, !isFullDue {
+            isQuickDue = false
+            phase = .confirming
+            return [.quickCheck]
+        }
+        isQuickDue = false
+        isFullDue = false
         phase = .querying
         return [.query]
     }
 
-    /// The read ended, with the page or with `nil` (not found, failed or cancelled at the time limit).
-    public mutating func finished(_ page: PageAddress?) -> [Action] {
+    /// The read ended, with the page or with `nil` (not found, failed or cancelled at the time limit). `canConfirm`:
+    /// the agent kept what a quick check needs for this page.
+    public mutating func finished(_ page: PageAddress?, canConfirm: Bool = false) -> [Action] {
         guard isWatching, phase == .querying else { return [] }
         phase = .ready
+        self.canConfirm = canConfirm && page != nil
         if askedDuringQuery {
             // The question came after this read began: its answer may belong to an older window, so it is not told.
             askedDuringQuery = false
@@ -162,7 +242,12 @@ public struct PageWatchState: Sendable {
             // What was read may be old already; the read after the pause says what is true. The result above is told
             // all the same: if events never stop, an old block would otherwise stay for good.
             changedDuringQuery = false
-            actions.append(contentsOf: schedule())
+            nameEventDuringQuery = false
+            actions.append(contentsOf: schedule(full: true))
+        } else if nameEventDuringQuery {
+            // Only a title came meanwhile: a quick check is enough if the page can be confirmed.
+            nameEventDuringQuery = false
+            actions.append(contentsOf: schedule(full: !self.canConfirm))
         }
         return actions
     }
@@ -170,13 +255,18 @@ public struct PageWatchState: Sendable {
     /// The last `send` did not go into the socket (it was full, or only part of the line went). It counts as not told:
     /// it is owed again, and a read after the pause brings it.
     public mutating func sendFailed() -> [Action] {
-        guard isWatching, phase == .ready || phase == .querying else { return [] }
+        guard isWatching, phase == .ready || phase == .querying || phase == .confirming else { return [] }
         lastSent = nil
         mustReport = true
-        return schedule()
+        if phase == .confirming {
+            isFullDue = true
+            return []
+        }
+        return schedule(full: true)
     }
 
-    private mutating func schedule() -> [Action] {
+    private mutating func schedule(full: Bool) -> [Action] {
+        if full { isFullDue = true } else { isQuickDue = true }
         guard !isTimerPending else { return [] }
         isTimerPending = true
         return [.schedule]

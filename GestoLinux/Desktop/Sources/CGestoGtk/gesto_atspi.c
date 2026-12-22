@@ -87,7 +87,6 @@ static void atspi_event(GDBusConnection *connection, const gchar *sender, const 
     (void)connection;
     (void)path;
     (void)interface;
-    (void)signal;
     (void)parameters;
     gesto_atspi *atspi = data;
     /* Once the browser of the page is known, the changes that other apps and elements report are dropped here,
@@ -96,7 +95,10 @@ static void atspi_event(GDBusConnection *connection, const gchar *sender, const 
         return;
     }
     if (!atspi->closed && atspi->event != NULL) {
-        atspi->event(atspi->event_ctx, GESTO_ATSPI_EVENT);
+        /* Only the name of the signal tells a new title (PropertyChange, subscribed for "accessible-name" only) from
+           the others; what the signal carries is never looked at. */
+        int kind = (signal != NULL && strcmp(signal, "PropertyChange") == 0) ? GESTO_ATSPI_NAME_EVENT : GESTO_ATSPI_EVENT;
+        atspi->event(atspi->event_ctx, kind);
     }
 }
 
