@@ -28,6 +28,11 @@
 # It also measures and prints, without judging: the time the extension takes to answer 1000 modifier questions of the
 # testbed, and the CPU time of the test shell for 500 pointer movements without and with modifiers alone as the
 # trigger (about 10 s together).
+# The same section checks the line and the HUD of a stroke: what is on screen during and after it, that a click goes
+# through, the teardown at disable() and the style after a new connection.
+# GESTO_HEADLESS_SCREENSHOTS=<existing folder> (needs GESTO_HEADLESS_INPUT) puts PNG pictures of the virtual monitor
+# with line and HUD there, to be looked at: overlay-stroke.png and overlay-reconnected.png. Nothing else is written
+# outside the temporary folder.
 #
 # What is kept apart from the running session:
 # - the environment is built from nothing, so no display, session bus or desktop variable of the session gets in;
@@ -140,6 +145,12 @@ outer() {
         testbed="$(cd "$(dirname "$testbed")" && pwd)/$(basename "$testbed")"
     fi
     [[ -z "${GESTO_HEADLESS_INPUT:-}" || -n "$testbed" ]] || die "GESTO_HEADLESS_INPUT needs GESTO_HEADLESS_TESTBED"
+    local screenshots="${GESTO_HEADLESS_SCREENSHOTS:-}"
+    if [[ -n "$screenshots" ]]; then
+        [[ -n "${GESTO_HEADLESS_INPUT:-}" ]] || die "GESTO_HEADLESS_SCREENSHOTS needs GESTO_HEADLESS_INPUT"
+        [[ -d "$screenshots" ]] || die "GESTO_HEADLESS_SCREENSHOTS is not a folder: $screenshots"
+        screenshots="$(cd "$screenshots" && pwd)"
+    fi
     trap finish EXIT
     trap 'exit 129' HUP
     trap 'exit 130' INT
@@ -159,7 +170,7 @@ outer() {
         DBUS_SYSTEM_BUS_ADDRESS="unix:path=$root/system-bus" \
         GESTO_HEADLESS_ROOT="$root" GESTO_HEADLESS_XWAYLAND="${GESTO_HEADLESS_XWAYLAND:-}" \
         GESTO_HEADLESS_SHOW_LOG="${GESTO_HEADLESS_SHOW_LOG:-}" GESTO_HEADLESS_TESTBED="$testbed" \
-        GESTO_HEADLESS_INPUT="${GESTO_HEADLESS_INPUT:-}" \
+        GESTO_HEADLESS_INPUT="${GESTO_HEADLESS_INPUT:-}" GESTO_HEADLESS_SCREENSHOTS="$screenshots" \
         timeout --kill-after=10 "$limit_seconds" dbus-run-session -- "$script" --inside &
     runner_pid=$!
 
@@ -396,10 +407,11 @@ window_got() { wait_until "the window got $1 ($2)" lines "$GESTO_HEADLESS_ROOT/w
 window_still_has() { lines "$GESTO_HEADLESS_ROOT/window.log" "$1" "$2" || die "the window should have $2 times $1"; }
 testbed_logged() { wait_until "the testbed logged $1 ($2)" lines "$daemon_log" "$1" "$2"; }
 
-# start_testbed <log name> <gestureTrigger as JSON>: the testbed with that trigger and a fresh, focused window.
+# start_testbed <log name> <gestureTrigger as JSON> [more settings, each with a leading comma]: the testbed with
+# that trigger and a fresh, focused window.
 start_testbed() {
     mkdir -p "$XDG_CONFIG_HOME/gesto"
-    printf '{"gestureTrigger":%s}\n' "$2" >"$XDG_CONFIG_HOME/gesto/settings.json"
+    printf '{"gestureTrigger":%s%s}\n' "$2" "${3:-}" >"$XDG_CONFIG_HOME/gesto/settings.json"
     daemon_log="$GESTO_HEADLESS_ROOT/$1.log"
     XDG_CURRENT_DESKTOP=GNOME WAYLAND_DISPLAY=wayland-0 GESTO_DATA_DIR="$extension_source/../Resources" \
         GESTO_TESTBED_STROKES="$GESTO_HEADLESS_ROOT/strokes" \
@@ -442,6 +454,71 @@ measure_motion() {
         "$(((after - before) * 1000 / $(getconf CLK_TCK))) ms"
 }
 
+# stroke_step <line>: one step of a scripted stroke of the testbed.
+stroke_step() {
+    echo "$1" >"$GESTO_HEADLESS_ROOT/strokes"
+    sleep 0.3
+}
+
+# overlay_has <text>: what the input extension finds on screen of Gesto's overlay.
+overlay_has() {
+    gdbus call --session --timeout 5 --dest org.gnome.Shell --object-path /io/github/paulp143/GestoTestInput \
+        --method io.github.paulp143.GestoTestInput.Describe | grep -qF -- "$1"
+}
+
+# picture <name>: with GESTO_HEADLESS_SCREENSHOTS, a PNG of the virtual monitor in that folder.
+picture() {
+    [[ -n "${GESTO_HEADLESS_SCREENSHOTS:-}" ]] || return 0
+    local file="$GESTO_HEADLESS_ROOT/$1.png"
+    test_input Shot "$file"
+    wait_until "the picture $1" test -s "$file"
+    cp -- "$file" "$GESTO_HEADLESS_SCREENSHOTS/$1.png"
+}
+
+# A stroke down and to the right, as far as a HUD and a line of two pieces.
+draw_stroke() {
+    move 300 200
+    stroke_step "begin"
+    stroke_step "show down"
+    move 300 500
+    stroke_step "point"
+    move 700 500
+    stroke_step "point"
+    stroke_step "show down right"
+    wait_until "the line and the HUD" overlay_has "pieces=2 hud=visible"
+}
+
+overlay_tests() {
+    echo "== the line and the HUD"
+    start_testbed overlay '"secondaryButtonDrag"' ',"trailStyle":{"width":12,"color":"#E01B24"}'
+    draw_stroke
+    overlay_has "background-color: #E01B24" || die "the line does not have the set colour"
+    picture overlay-stroke
+    # Line and HUD take no clicks.
+    test_input Button true
+    test_input Button false
+    window_got "click" 1
+    stroke_step "end down right"
+    wait_until "nothing left after the stroke" overlay_has "pieces=0 hud=hidden"
+
+    echo "== disable() in the middle of a stroke"
+    draw_stroke
+    gnome-extensions disable "$uuid"
+    wait_until "nothing left after disable()" overlay_has "pieces=0 hud=none"
+    stroke_step "end down right"
+    gnome-extensions enable "$uuid"
+    testbed_logged "testbed: probe ready" 2
+    sleep 1
+
+    echo "== the style after a new connection"
+    draw_stroke
+    overlay_has "background-color: #E01B24" || die "the new connection did not get the style"
+    picture overlay-reconnected
+    stroke_step "end down right"
+    wait_until "nothing left after the stroke" overlay_has "pieces=0 hud=hidden"
+    stop_testbed
+}
+
 # The triggers with real input from virtual devices of the test shell. Keyvals: F9 65478, c 99, t 116, Left 65361.
 input_tests() {
     local f9='{"key":67,"label":"F9"}' shortcut="testbed: stroke modifiers=29 key=23"
@@ -449,6 +526,8 @@ input_tests() {
     [[ -p "$GESTO_HEADLESS_ROOT/strokes" ]] || mkfifo "$GESTO_HEADLESS_ROOT/strokes"
     wait_until "the end of the startup animation" grep -qF "GNOME Shell started at" "$shell_log"
     wait_until "the overview is closed" set_overview false
+
+    overlay_tests
 
     echo "== Alt and click"
     start_testbed alt-click '"optionPrimaryButtonDrag"'

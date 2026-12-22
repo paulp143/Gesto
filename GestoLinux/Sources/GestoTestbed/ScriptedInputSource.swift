@@ -118,6 +118,7 @@ final class ScriptedInputSource: DaemonInputSource {
             measureModifierQuestions(1_000)
             return
         }
+        if playStep(line) { return }
         let words = line.split(separator: " ")
         let directions = words.compactMap { Direction(rawValue: String($0)) }
         guard !directions.isEmpty, directions.count == words.count else {
@@ -132,6 +133,27 @@ final class ScriptedInputSource: DaemonInputSource {
         report(.pressed)
         report(.directions(gesture))
         arguments.onStrokeEnd(.gesture(gesture))
+    }
+
+    /// A stroke in steps, so that a test can move the pointer and look at the screen in between: `begin`,
+    /// `show <directions>`, `point` for one trail tick, `end <directions>`. `false` for any other line.
+    private func playStep(_ line: String) -> Bool {
+        let words = line.split(separator: " ")
+        let directions = words.dropFirst().compactMap { Direction(rawValue: String($0)) }
+        let areDirections = !directions.isEmpty && directions.count == words.count - 1
+        switch words.first {
+        case "begin" where words.count == 1:
+            report(.pressed)
+        case "show" where areDirections:
+            report(.directions(Gesture(directions)))
+        case "point" where words.count == 1:
+            arguments.onTrailTick()
+        case "end" where areDirections:
+            arguments.onStrokeEnd(.gesture(Gesture(directions)))
+        default:
+            return false
+        }
+        return true
     }
 
     /// How long the extension takes to answer the reader's question at a press, over the real probe.

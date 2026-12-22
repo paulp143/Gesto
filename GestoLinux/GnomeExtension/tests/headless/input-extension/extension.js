@@ -4,6 +4,7 @@
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
+import Shell from 'gi://Shell';
 
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
@@ -16,6 +17,8 @@ const INTERFACE = `
     <method name="Move"><arg type="d" direction="in"/><arg type="d" direction="in"/></method>
     <method name="Sweep"><arg type="u" direction="in"/><arg type="u" direction="in"/></method>
     <method name="Menu"><arg type="b" direction="in"/></method>
+    <method name="Describe"><arg type="s" direction="out"/></method>
+    <method name="Shot"><arg type="s" direction="in"/></method>
   </interface>
 </node>`;
 
@@ -77,6 +80,26 @@ export default class GestoTestInput extends Extension {
             menu.open();
         else
             menu.close();
+    }
+
+    /** What Gesto's extension has on screen, found by the names of its actors. */
+    Describe() {
+        const find = name => Main.uiGroup.get_children().find(child => child.name === name);
+        const pieces = find('gesto-trail')?.get_children() ?? [];
+        const hud = find('gesto-hud');
+        const shown = hud?.visible ? 'visible' : 'hidden';
+        return `pieces=${pieces.length} hud=${hud ? shown : 'none'} style=${pieces[0]?.style ?? 'none'}`;
+    }
+
+    /** The virtual monitor as a PNG, only into the folder of the run; the file appears once it is complete. */
+    Shot(path) {
+        if (!path.startsWith(`${GLib.getenv('GESTO_HEADLESS_ROOT')}/`))
+            return;
+        const stream = Gio.File.new_for_path(path).replace(null, false, Gio.FileCreateFlags.NONE, null);
+        new Shell.Screenshot().screenshot(false, stream, (screenshot, result) => {
+            screenshot.screenshot_finish(result);
+            stream.close(null);
+        });
     }
 
     _stopSweep() {
