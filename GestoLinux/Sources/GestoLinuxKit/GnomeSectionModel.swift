@@ -40,6 +40,7 @@ public enum GnomeSectionModel {
 
     /// The copy of the extension and the two settings.
     public struct Desktop {
+        let isInstalled: () -> Bool
         let install: () throws -> Void
         let remove: () throws -> Void
         let enabled: () -> [String]
@@ -49,10 +50,12 @@ public enum GnomeSectionModel {
         let setDisabled: ([String]) -> Bool
 
         public init(
+            isInstalled: @escaping () -> Bool,
             install: @escaping () throws -> Void, remove: @escaping () throws -> Void,
             enabled: @escaping () -> [String], disabled: @escaping () -> [String],
             setEnabled: @escaping ([String]) -> Bool, setDisabled: @escaping ([String]) -> Bool
         ) {
+            self.isInstalled = isInstalled
             self.install = install
             self.remove = remove
             self.enabled = enabled
@@ -66,8 +69,10 @@ public enum GnomeSectionModel {
         case copyFailed, settingFailed, removeFailed
     }
 
-    /// Copies first: without a copy no setting changes.
+    /// Copies first: without a copy no setting changes. If a setting then cannot be written, a copy that was made here
+    /// goes again.
     public static func turnOn(_ desktop: Desktop) -> Failure? {
+        let hadCopy = desktop.isInstalled()
         do {
             try desktop.install()
         } catch {
@@ -76,8 +81,12 @@ public enum GnomeSectionModel {
         let enabled = desktop.enabled()
         let disabled = desktop.disabled()
         let next = enabling(enabled: enabled, disabled: disabled)
-        if next.disabled != disabled, !desktop.setDisabled(next.disabled) { return .settingFailed }
-        if next.enabled != enabled, !desktop.setEnabled(next.enabled) { return .settingFailed }
+        let written = (next.disabled == disabled || desktop.setDisabled(next.disabled))
+            && (next.enabled == enabled || desktop.setEnabled(next.enabled))
+        guard written else {
+            if !hadCopy { try? desktop.remove() }
+            return .settingFailed
+        }
         return nil
     }
 
@@ -180,7 +189,10 @@ public enum GnomeSectionModel {
                 en: "Log out and back in once so GNOME loads the extension."
             )
         case .active:
-            Localization.text(de: "Aktiv. App-Profile wirken.", en: "Active. App profiles work.")
+            Localization.text(
+                de: "Aktiv. App-Profile wirken, solange Gesto läuft.",
+                en: "Active. App profiles work while Gesto is running."
+            )
         case .failed:
             Localization.text(
                 de: "GNOME konnte die Erweiterung nicht laden. Schalte sie aus und wieder ein und melde dich dann neu an.",

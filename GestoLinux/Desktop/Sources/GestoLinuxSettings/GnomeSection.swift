@@ -86,6 +86,7 @@ final class GnomeSection {
     private var desktop: GnomeSectionModel.Desktop {
         let installer = installer
         return GnomeSectionModel.Desktop(
+            isInstalled: { installer.isInstalled },
             install: { try installer.install() },
             remove: { try installer.remove() },
             enabled: { Self.list("enabled-extensions") },

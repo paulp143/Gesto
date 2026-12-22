@@ -9,6 +9,7 @@ private final class Recorder {
     var steps: [String] = []
     var enabled = ["a@x", "b@x"]
     var disabled = ["c@x", uuid]
+    var hasCopy = false
     var copyFails = false
     var removeFails = false
     var refusedKeys: Set<String> = []
@@ -17,6 +18,7 @@ private final class Recorder {
 
     var desktop: GnomeSectionModel.Desktop {
         GnomeSectionModel.Desktop(
+            isInstalled: { self.hasCopy },
             install: {
                 self.steps.append("install")
                 if self.copyFails { throw Failed() }
@@ -103,6 +105,17 @@ struct GnomeSectionModelTests {
         let recorder = Recorder()
         recorder.refusedKeys = [key]
         #expect(GnomeSectionModel.turnOn(recorder.desktop) == .settingFailed)
+        // The copy made just now goes again.
+        #expect(recorder.steps.last == "remove")
+    }
+
+    @Test(arguments: ["disabled", "enabled"])
+    func aCopyThatWasThereStaysWhenASettingIsRefused(key: String) {
+        let recorder = Recorder()
+        recorder.hasCopy = true
+        recorder.refusedKeys = [key]
+        #expect(GnomeSectionModel.turnOn(recorder.desktop) == .settingFailed)
+        #expect(!recorder.steps.contains("remove"))
     }
 
     @Test func turningOffRemovesTheEntryAndThenTheCopy() {
@@ -144,7 +157,7 @@ struct GnomeSectionModelTests {
         let relogin = content(facts(answer: .unknownExtension))
         #expect(relogin.state == .needsRelogin && relogin.isSwitchOn)
         #expect(relogin.status == "Melde dich einmal ab und wieder an, damit GNOME die Erweiterung lädt.")
-        #expect(content(facts()).status == "Aktiv. App-Profile wirken.")
+        #expect(content(facts()).status == "Aktiv. App-Profile wirken, solange Gesto läuft.")
         #expect(content(facts(answer: .extensionInfo(state: 3, version: "1.0.0"))).status
             == "GNOME konnte die Erweiterung nicht laden. Schalte sie aus und wieder ein und melde dich dann neu an.")
         let unsupported = content(facts(version: "47.1"))
@@ -185,7 +198,7 @@ struct GnomeSectionModelTests {
             #expect(content(nil).status == "Checking status…")
             #expect(content(facts(installed: false, enabled: false)).status == "Off. Gestures work the same in all apps.")
             #expect(content(facts(answer: nil)).status == "Log out and back in once so GNOME loads the extension.")
-            #expect(content(facts()).status == "Active. App profiles work.")
+            #expect(content(facts()).status == "Active. App profiles work while Gesto is running.")
             #expect(content(facts(answer: .extensionInfo(state: 4, version: "1.0.0"))).status
                 == "GNOME could not load the extension. Turn it off and on again, then log in again.")
             #expect(content(facts(version: "45.2")).status == "Gesto supports GNOME Shell 46. This is GNOME Shell 45.2.")
