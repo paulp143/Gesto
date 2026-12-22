@@ -3,11 +3,19 @@
 # A fake daemon stands in for Gesto; Gesto itself is never started.
 #
 # Usage: GestoLinux/GnomeExtension/tests/headless/run.sh
-# Needs gnome-shell, dbus-run-session, gsettings, gnome-extensions and gjs.
+# Needs gnome-shell, dbus-daemon, dbus-run-session, gsettings, gnome-extensions and gjs.
+# GESTO_HEADLESS_XWAYLAND=1 lets the shell start XWayland (for tests with X11 apps); without it there is none.
 #
-# The shell gets a home, runtime, config, data and cache folder of its own inside one temporary folder, a message
-# bus of its own and no display of the running session, so nothing of the user's settings or apps is touched.
-# Only processes started here are ended, and only the temporary folder made here is deleted.
+# What is kept apart from the running session:
+# - the environment is built from nothing, so no display, session bus or desktop variable of the session gets in;
+# - home, runtime, config, data, cache and state folders are inside one temporary folder;
+# - the session bus and the system bus are private daemons of this run. There is no fall back to the real system
+#   bus: if the shell does not start without it, the script fails.
+# This is not a sandbox: files and sockets outside those variables stay reachable.
+#
+# Only processes of this run are ended: the process group of `timeout`, which runs everything, and this user's
+# processes whose environment holds this run's XDG_RUNTIME_DIR (services that left the group). Nothing is ended by
+# name. Only the temporary folder made here is deleted, and it stays if a process of the run is still there.
 set -euo pipefail
 
 uuid="gesto@paulp143.github.io"
@@ -20,40 +28,140 @@ die() {
     exit 1
 }
 
+# The process group of a process, from /proc: the third field behind the command name, which may hold spaces.
+process_group() {
+    local stat
+    stat="$(cat "/proc/$1/stat" 2>/dev/null)" || return 1
+    # shellcheck disable=SC2086  # The fields are split on purpose; they are a letter and numbers.
+    set -- ${stat##*) }
+    echo "$3"
+}
+
+root=""
+runner_pid=""
+runner_group=""
+
+# Ends what is left of the group of `timeout`: services that the buses or the shell started and did not stop.
+end_runner_group() {
+    [[ -n "$runner_group" ]] || return 0
+    kill -TERM -- "-$runner_group" 2>/dev/null || return 0
+    for _ in $(seq 50); do
+        kill -0 -- "-$runner_group" 2>/dev/null || return 0
+        sleep 0.1
+    done
+    kill -KILL -- "-$runner_group" 2>/dev/null || true
+}
+
+# Whether /proc/<pid>/environ holds exactly this run's runtime folder; the entries are separated by zero bytes.
+belongs_to_run() {
+    [[ -O "/proc/$1" ]] && grep -qzxF -- "XDG_RUNTIME_DIR=$root/runtime" "/proc/$1/environ" 2>/dev/null
+}
+
+processes_of_run() {
+    local file pid
+    while IFS= read -r file; do
+        pid="${file#/proc/}"
+        pid="${pid%/environ}"
+        [[ ! -O "/proc/$pid" ]] || echo "$pid"
+    done < <(grep -lzxF -- "XDG_RUNTIME_DIR=$root/runtime" /proc/[0-9]*/environ 2>/dev/null)
+}
+
+# D-Bus services and their helpers can leave the group (a session of their own), so the group is not enough.
+end_run_processes() {
+    local signal pid
+    for signal in TERM KILL; do
+        for pid in $(processes_of_run); do
+            # Checked again right before the signal: the number may belong to someone else by now.
+            if belongs_to_run "$pid"; then
+                kill "-$signal" "$pid" 2>/dev/null || true
+            fi
+        done
+        for _ in $(seq 30); do
+            [[ -n "$(processes_of_run)" ]] || return 0
+            sleep 0.1
+        done
+    done
+    return 1
+}
+
+finish() {
+    local status=$?
+    trap '' INT TERM HUP
+    if [[ -n "$runner_pid" ]] && kill -TERM "$runner_pid" 2>/dev/null; then
+        # `timeout` passes TERM on to everything and kills after its grace period.
+        wait "$runner_pid" 2>/dev/null || true
+    fi
+    end_runner_group
+    # The folder goes last, when nothing writes into it any more.
+    if [[ -n "$root" ]]; then
+        if end_run_processes; then
+            rm -rf --one-file-system -- "$root"
+        else
+            echo "FAIL: processes of this run are still there, so $root is kept. PIDs:" \
+                "$(processes_of_run | tr '\n' ' ')" >&2
+            status=1
+        fi
+    fi
+    exit "$status"
+}
+
 outer() {
-    local tool root status=0
-    for tool in gnome-shell dbus-run-session gsettings gnome-extensions gjs timeout mktemp; do
+    local tool own_group found status=0
+    for tool in gnome-shell dbus-daemon dbus-run-session gsettings gnome-extensions gjs timeout mktemp; do
         command -v "$tool" >/dev/null || die "$tool is missing"
     done
+    trap finish EXIT
+    trap 'exit 129' HUP
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
     # /tmp keeps the socket paths short (108 bytes at most).
     root="$(mktemp -d /tmp/gesto-headless.XXXXXX)"
-    # shellcheck disable=SC2064  # $root is expanded now, on purpose: exactly the folder made here.
-    trap "rm -rf --one-file-system -- '$root'" EXIT
     mkdir "$root/home" "$root/runtime" "$root/config" "$root/data" "$root/cache" "$root/state"
     chmod 0700 "$root/runtime"
 
-    env -u DISPLAY -u WAYLAND_DISPLAY -u DBUS_SESSION_BUS_ADDRESS -u XAUTHORITY -u SESSION_MANAGER \
-        -u XDG_CURRENT_DESKTOP -u XDG_SESSION_DESKTOP -u XDG_SESSION_ID -u DESKTOP_SESSION \
-        -u GNOME_SHELL_SESSION_MODE -u NOTIFY_SOCKET \
+    # An allow list: nothing else of the calling environment gets in.
+    env -i \
+        PATH="$PATH" USER="${USER:-}" LOGNAME="${LOGNAME:-}" LANG=C.UTF-8 LC_ALL=C.UTF-8 \
         HOME="$root/home" XDG_RUNTIME_DIR="$root/runtime" XDG_CONFIG_HOME="$root/config" \
         XDG_DATA_HOME="$root/data" XDG_CACHE_HOME="$root/cache" XDG_STATE_HOME="$root/state" \
+        XDG_DATA_DIRS="${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" \
         XDG_SESSION_TYPE=wayland GSETTINGS_BACKEND=keyfile GIO_USE_VFS=local GVFS_DISABLE_FUSE=1 \
-        GESTO_HEADLESS_ROOT="$root" \
-        timeout --kill-after=10 "$limit_seconds" dbus-run-session -- "$script" --inside || status=$?
+        DBUS_SYSTEM_BUS_ADDRESS="unix:path=$root/system-bus" \
+        GESTO_HEADLESS_ROOT="$root" GESTO_HEADLESS_XWAYLAND="${GESTO_HEADLESS_XWAYLAND:-}" \
+        timeout --kill-after=10 "$limit_seconds" dbus-run-session -- "$script" --inside &
+    runner_pid=$!
+
+    # `timeout` makes a group of its own, right after it starts. Only that group is ever signalled, never ours.
+    own_group="$(process_group $$)"
+    for _ in $(seq 100); do
+        found="$(process_group "$runner_pid")" || break
+        if [[ "$found" == "$runner_pid" && "$found" != "$own_group" ]]; then
+            runner_group="$found"
+            break
+        fi
+        sleep 0.01
+    done
+
+    wait "$runner_pid" || status=$?
+    runner_pid=""
     return "$status"
 }
 
-# Everything below runs on the private message bus with the isolated environment.
+# Everything below runs on the private session bus with the isolated environment.
 
 shell_pid=""
 daemon_pid=""
+system_bus_pid=""
 
 stop_process() {
     local pid="$1"
     [[ -n "$pid" ]] || return 0
     kill "$pid" 2>/dev/null || return 0
     for _ in $(seq 50); do
-        kill -0 "$pid" 2>/dev/null || break
+        if ! kill -0 "$pid" 2>/dev/null; then
+            wait "$pid" 2>/dev/null || true
+            return 0
+        fi
         sleep 0.1
     done
     kill -KILL "$pid" 2>/dev/null || true
@@ -63,6 +171,7 @@ stop_process() {
 cleanup() {
     stop_process "$daemon_pid"
     stop_process "$shell_pid"
+    stop_process "$system_bus_pid"
 }
 
 # wait_until <description> <command...>
@@ -80,6 +189,33 @@ wait_until() {
     echo "--- end of the shell log" >&2
     tail -n 60 "$shell_log" >&2 || true
     die "timed out: $description"
+}
+
+# A bus of this run in the place of the system bus. It has no service folders, so nothing is started on it.
+start_system_bus() {
+    local config="$GESTO_HEADLESS_ROOT/system-bus.conf" socket="$GESTO_HEADLESS_ROOT/system-bus"
+    cat >"$config" <<EOF
+<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">
+<busconfig>
+  <type>system</type>
+  <listen>unix:path=$socket</listen>
+  <auth>EXTERNAL</auth>
+  <policy context="default">
+    <allow own="*"/>
+    <allow send_destination="*"/>
+    <allow receive_sender="*"/>
+  </policy>
+</busconfig>
+EOF
+    dbus-daemon --config-file="$config" --nofork --nopidfile >"$GESTO_HEADLESS_ROOT/system-bus.log" 2>&1 &
+    system_bus_pid=$!
+    for _ in $(seq 50); do
+        [[ -S "$socket" ]] && return 0
+        sleep 0.1
+    done
+    cat "$GESTO_HEADLESS_ROOT/system-bus.log" >&2 || true
+    die "the private system bus did not start"
 }
 
 # start_daemon <log name> [fake daemon options...]
@@ -120,9 +256,8 @@ extension_is_active() {
 # Every installed extension but ours; "disabled-extensions" also overrides the ones a session mode switches on.
 other_extensions() {
     local directory entry names=""
-    local data_directories="${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
     local IFS=:
-    for directory in $data_directories; do
+    for directory in $XDG_DATA_DIRS; do
         for entry in "$directory"/gnome-shell/extensions/*/; do
             [[ -d "$entry" ]] || continue
             entry="$(basename "$entry")"
@@ -134,14 +269,28 @@ other_extensions() {
     echo "[${names%, }]"
 }
 
+# The extension must not have logged anything, and no script error of the shell may come from it.
+check_shell_log() {
+    if grep -F "Gesto: " "$shell_log" >&2; then
+        die "the extension reported errors"
+    fi
+    if grep -A15 -F "JS ERROR" "$shell_log" | grep -qF "$uuid"; then
+        grep -A15 -F "JS ERROR" "$shell_log" >&2
+        die "a script error of the shell names the extension"
+    fi
+}
+
 inside() {
-    [[ -n "${GESTO_HEADLESS_ROOT:-}" && "$HOME" == "$GESTO_HEADLESS_ROOT/home" ]] \
+    [[ -n "${GESTO_HEADLESS_ROOT:-}" && "$HOME" == "$GESTO_HEADLESS_ROOT/home" \
+        && "${DBUS_SYSTEM_BUS_ADDRESS:-}" == "unix:path=$GESTO_HEADLESS_ROOT/system-bus" ]] \
         || die "--inside is only for run.sh itself"
     trap cleanup EXIT
-    trap 'exit 1' INT TERM
+    trap 'exit 1' TERM HUP
     shell_log="$GESTO_HEADLESS_ROOT/shell.log"
     daemon_log="$GESTO_HEADLESS_ROOT/daemon.log"
     : >"$daemon_log"
+    : >"$shell_log"
+    start_system_bus
 
     local installed="$XDG_DATA_HOME/gnome-shell/extensions/$uuid"
     mkdir -p "$installed"
@@ -150,10 +299,15 @@ inside() {
     gsettings set org.gnome.shell enabled-extensions "['$uuid']"
     gsettings set org.gnome.shell disabled-extensions "$(other_extensions)"
     gsettings set org.gnome.shell welcome-dialog-last-shown-version '999'
+    # Without this the Control key alone starts the pointer locator, which later tests would trigger.
+    gsettings set org.gnome.mutter locate-pointer-key ""
 
-    gnome-shell --headless --wayland --virtual-monitor 1280x720 >"$shell_log" 2>&1 &
+    local options=(--headless --wayland --virtual-monitor 1280x720)
+    [[ -n "${GESTO_HEADLESS_XWAYLAND:-}" ]] || options+=(--no-x11)
+    gnome-shell "${options[@]}" >"$shell_log" 2>&1 &
     shell_pid=$!
-    wait_until "the extension is active" extension_is_active
+    wait_until "the extension is active (did gnome-shell start with the private system bus? see the shell log; \
+this script never uses the real system bus)" extension_is_active
 
     echo "== a daemon that starts later"
     start_daemon later
@@ -178,10 +332,7 @@ inside() {
     hello_count probe 2 || die "the probe connection is opened again and again"
     hello_count main 1 || die "the main connection was opened again"
 
-    if grep -E "JS ERROR|Gesto: " "$shell_log" | grep -qi gesto; then
-        grep -E -A5 "JS ERROR|Gesto: " "$shell_log" >&2
-        die "the extension reported errors"
-    fi
+    check_shell_log
     echo "OK: all headless tests passed"
 }
 
