@@ -39,7 +39,8 @@ protocol DesktopBackend: AnyObject {
     /// Asked right before something is sent into a window, so it reads the window as it is now.
     func activeWindow() -> ActiveWindow?
     func keyboardLayout() -> DesktopKeyboardLayout?
-    /// `true` also when the state is unknown.
+    /// `true` also when the state is unknown. The completion is called exactly once, at once or later: if the
+    /// connection breaks or `stop` is called while the answer is open, it is called with `true`.
     func modifiersHeld(_ completion: @escaping @MainActor (Bool) -> Void)
     /// Which triggers beyond a plain mouse button work right now.
     var triggerAvailability: TriggerAvailability { get }
@@ -50,7 +51,8 @@ protocol DesktopBackend: AnyObject {
     func resumeTrigger()
     /// The trigger was pressed again: an action still waiting for a release runs at once.
     func strokePressed()
-    /// Runs `action` once `modifiers` are up.
+    /// Runs `action` once `modifiers` are up, at most once. If the connection breaks while it waits, the action is
+    /// dropped: nothing may be sent without knowing that the modifiers are up.
     func whenReleased(_ modifiers: PointerModifiers, _ action: @escaping @MainActor () -> Void)
     /// `false`: the daemon replays the key itself through uinput.
     func replayTriggerKey() -> Bool

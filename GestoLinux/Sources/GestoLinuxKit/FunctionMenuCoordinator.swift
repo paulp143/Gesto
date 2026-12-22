@@ -19,8 +19,10 @@ public final class FunctionMenuCoordinator {
     public var isEnabled = false
 
     private var nextID = 0
-    /// Raised by everything that makes a chosen row outdated: a new menu, a new stroke or a stop. A late modifier
-    /// answer for an older generation is dropped.
+    /// Raised by everything that makes a chosen row outdated: a new menu, a new stroke, a stop, or the answer that
+    /// already used it. A modifier answer for an older generation is dropped. An app switch deliberately does not
+    /// raise it: under GNOME a closing menu can report focus changes by itself, so the window check after the answer
+    /// decides.
     private var generation = 0
     /// The entries of the shown menu, in the order the agent got them.
     private var entries: [FunctionMenuEntry] = []
@@ -77,12 +79,14 @@ public final class FunctionMenuCoordinator {
         let asked = generation
         modifiersHeld { [weak self] held in
             guard let self, self.generation == asked else { return }
-            self.send(entry.action, into: source, modifiersHeld: held)
+            // A second answer for the same choice must not send the shortcut again.
+            self.generation &+= 1
+            self.performChoice(entry.action, into: source, modifiersHeld: held)
         }
     }
 
     /// The answer is in: look at the window as it is now, then send the shortcut.
-    private func send(_ action: CustomAction, into source: UInt32, modifiersHeld: Bool) {
+    private func performChoice(_ action: CustomAction, into source: UInt32, modifiersHeld: Bool) {
         guard source != 0, activeWindow()?.id == source else {
             send(.hudText(LinuxFunctionMenu.windowChangedHint, milliseconds: LinuxFunctionMenu.hintMilliseconds))
             return

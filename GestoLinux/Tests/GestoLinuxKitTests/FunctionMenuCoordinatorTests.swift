@@ -13,7 +13,7 @@ private final class FunctionRecorder {
     var modifiersHeld = false
     /// `true`: the modifier query is only answered by `answerModifierQueries`, as a backend that has to ask does.
     var delaysModifierAnswer = false
-    private var waiting: [@MainActor (Bool) -> Void] = []
+    private(set) var waiting: [@MainActor (Bool) -> Void] = []
 
     func queryModifiers(_ completion: @escaping @MainActor (Bool) -> Void) {
         if delaysModifierAnswer {
@@ -198,6 +198,30 @@ struct FunctionMenuCoordinatorTests {
         recorder.answerModifierQueries()
         #expect(recorder.performed.isEmpty)
         #expect(coordinator.state != .idle)
+    }
+
+    @Test func aSecondAnswerDoesNotSendTheShortcutAgain() throws {
+        let recorder = FunctionRecorder()
+        let coordinator = chooseWithDelayedAnswer(recorder)
+        let answer = try #require(recorder.waiting.first)
+        answer(false)
+        answer(false)
+        #expect(recorder.performed == [reply.action])
+        #expect(coordinator.state == .idle)
+    }
+
+    /// Deliberate: an app switch does not drop a pending choice, because closing a menu can report focus changes by
+    /// itself. The window as it is after the answer decides.
+    @Test func leavingTheAppAndComingBackBeforeTheAnswerStillSends() {
+        let recorder = FunctionRecorder()
+        let coordinator = chooseWithDelayedAnswer(recorder)
+        let source = recorder.active
+        recorder.active = ActiveWindow(id: 99, appIdentifier: "firefox")
+        coordinator.appSwitched()
+        recorder.active = source
+        coordinator.appSwitched()
+        recorder.answerModifierQueries()
+        #expect(recorder.performed == [reply.action])
     }
 
     @Test func appSwitchClosesOpenMenu() {

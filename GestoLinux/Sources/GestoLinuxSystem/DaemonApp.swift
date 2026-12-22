@@ -39,7 +39,8 @@ public final class DaemonApp {
     private var helpBar: HelpBarPresenter?
     /// Input source, kept to hand it a new tolerance on settings changes (issue #177).
     private var source: LinuxGestureInputSource?
-    /// The trigger the user chose, and the one the daemon runs: they differ when X11 cannot provide the chosen one.
+    /// The trigger the user chose, and the one the daemon runs: they differ when the session cannot provide the
+    /// chosen one.
     private var wantedTrigger: GestureTrigger = .secondaryButtonDrag
     private var appliedTrigger: GestureTrigger = .secondaryButtonDrag
     /// Sends HUD, help bar and trail settings to the agent (issue #177).
@@ -438,7 +439,7 @@ public final class DaemonApp {
         }
     }
 
-    /// Chooses the trigger the user set, or the right-button drag when X11 cannot provide it (issue #282).
+    /// Chooses the trigger the user set, or the right-button drag when the session cannot provide it (issue #282).
     private func applyTrigger(_ wanted: GestureTrigger) {
         wantedTrigger = wanted
         let effective = LinuxTriggerMapping.effective(wanted, availability: desktop.triggerAvailability)
