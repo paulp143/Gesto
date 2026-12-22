@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 """Prints what the accessibility tree of the run looks like on the way to the page of the browser in front (issue #336).
 
-It is the data that the fixtures of GestoLinux/Tests/Fixtures/atspi do not have yet: the path from the registry
-through the application and the window to the node "document web", with the role and the state bits of every
-node on it, the number of applications and of active windows, and how long the walk took. It is meant for the local
-test page of run.sh only and prints no text of any node: only role names, numbers, the name of the application that
-holds the active window, and the address of the document (the local test page).
+It is the data that the fixtures of GestoLinux/Tests/Fixtures/atspi do not hold yet, and the number of nodes that the
+agent reads for it: the path from the registry through the application and the window to the first node "document
+web", with the role and the state bits of every node on it, the number of applications and of active windows, every
+document that the window holds with its state bits, how many nodes the agent's walk reads (the walk of
+`AtspiPageQuery`: no node below an entry, a password field or a bar, nothing below a document), and how long it took.
+
+It is meant for the local test pages of run.sh only and prints no text of any node: only role names, numbers, the
+name of the application that holds the active window, and the address of a document if it is a page of 127.0.0.1.
 
 Uses the Atspi library of the system (python3-gi and gir1.2-atspi-2.0), on the session bus of the run.
 """
@@ -18,6 +21,10 @@ gi.require_version("Atspi", "2.0")
 from gi.repository import Atspi  # noqa: E402
 
 MAXIMUM_NODES = 400
+# The same as AtspiPageQuery: its limits and the roles it never opens.
+AGENT_MAXIMUM_NODES = 120
+AGENT_MAXIMUM_DEPTH = 10
+CLOSED_ROLES = {"password text", "entry", "page tab list", "tool bar", "menu bar"}
 
 
 def bits(node):
@@ -48,6 +55,29 @@ def children(node):
         return [node.get_child_at_index(index) for index in range(node.get_child_count())]
     except Exception:
         return []
+
+
+def local_uri(document):
+    uri = Atspi.Document.get_document_attribute_value(document, "URI") or ""
+    return uri if uri.startswith("http://127.0.0.1:") else "(not a page of this run)"
+
+
+def agent_walk(window):
+    """The nodes the agent reads: role of every node below the window, not below closed roles or a document."""
+    queue = [(child, 1) for child in children(window) if child is not None]
+    index = 0
+    reads = 0
+    documents = []
+    while index < len(queue):
+        node, depth = queue[index]
+        index += 1
+        reads += 1
+        role = node.get_role_name()
+        if role == "document web":
+            documents.append(node)
+        elif role not in CLOSED_ROLES and depth < AGENT_MAXIMUM_DEPTH:
+            queue.extend((child, depth + 1) for child in children(node) if child is not None)
+    return reads, documents
 
 
 def main():
@@ -85,10 +115,13 @@ def main():
         print("no document web within %d nodes" % seen)
         return 1
     print("path: " + " > ".join(describe(node) for node in found))
-    document = found[-1]
-    uri = Atspi.Document.get_document_attribute_value(document, "URI")
-    print("document URI attribute: %s" % uri)
-    print("nodes looked at: %d, walk took %d ms" % (seen, int((time.monotonic() - started) * 1000)))
+    print("nodes looked at for the path: %d (breadth first, nothing left out)" % seen)
+
+    reads, documents = agent_walk(window)
+    print("the agent reads %d nodes (limit %d) and finds %d documents" % (reads, AGENT_MAXIMUM_NODES, len(documents)))
+    for number, document in enumerate(documents, 1):
+        print("document %d: %s, URI attribute: %s" % (number, describe(document), local_uri(document)))
+    print("walk took %d ms" % int((time.monotonic() - started) * 1000))
     return 0
 
 

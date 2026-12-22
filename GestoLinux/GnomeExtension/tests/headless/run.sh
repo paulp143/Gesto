@@ -59,6 +59,15 @@
 # It prints once, for the local test page only and without any text of a node, what the fixtures do not hold yet: the
 # path from the registry through the application and the window to the document, with role and state bits of every
 # node on it, the number of applications and active windows, how long one read takes, and how long the walk took.
+# The same for two tabs (the document of the inactive tab) and for a window with about 15 tabs, with the number of
+# nodes the agent's walk reads there (its limit is 120) and one read of the page.
+# Brave's temporary files go to a short folder of the run (TMPDIR), not to /tmp.
+# With GESTO_HEADLESS_TESTBED and GESTO_HEADLESS_INPUT it also tests the blocking of gestures (Task 17) with the real
+# daemon code and the real agent (GESTO_TESTBED_AGENT): a page of the test server's folder /blocked is the only
+# entry. On it the mouse button goes through (the scripted stroke does not run), the key F9 stays with the browser,
+# the next tab brings the gestures back, and a pause with its resume keeps the block. The logs of those daemons must
+# not hold the address.
+# The section runs before the testbed section, which ends the session of the test shell.
 # It checks: no answer before page-watch 1 (that the agent opens no connection to the accessibility bus before is
 # pinned by the source rule in AtspiPageTests, not looked at here); host and path of the first page (without the query);
 # the second page after a new tab, without asking again; that no page is reported after page-watch 0; that neither
@@ -1182,16 +1191,116 @@ check_no_outside_connections() {
 # The page reading of the agent over AT-SPI with a real Brave (issue #336). Only with GESTO_HEADLESS_BRAVE and
 # GESTO_HEADLESS_AGENT. The test pages come from a web server of this run on 127.0.0.1, the browser has a profile
 # folder of its own, and accessibility is switched on only on the private session bus, before the browser starts.
+brave_flags=()
+brave_tmp=""
+
+# run_brave <address>...: Brave with the flags of the run, on the display of the test shell, and its temporary files in
+# a short folder of the run: Brave makes /tmp/org.chromium.Chromium.* otherwise, outside the run's folder, and its
+# sockets have to stay within the 108 bytes of a socket path.
+run_brave() {
+    TMPDIR="$brave_tmp" WAYLAND_DISPLAY=wayland-0 "$GESTO_HEADLESS_BRAVE" "${brave_flags[@]}" "$@"
+}
+
+# open_brave_page <path and query> <text that the web server logs for it>: a new tab in the running Brave, which
+# becomes the active one, once the browser has asked the server for it. `site_port` is the port of the test server.
+site_port=""
+open_brave_page() {
+    run_brave "http://127.0.0.1:$site_port$1" >/dev/null 2>&1 &
+    local opener=$!
+    wait_until "the browser asked for $2" grep -qF -- "$2" "$GESTO_HEADLESS_ROOT/web.log"
+    wait "$opener" 2>/dev/null || true
+}
+
+# start_blocking_testbed <log name> <gestureTrigger as JSON>: the testbed with the real agent next to it (the agent is
+# what reads the page), the switch on, and the link of the test server's folder /blocked as the only entry. No window
+# of its own is opened: the browser in front is the window the daemon sees.
+start_blocking_testbed() {
+    mkdir -p "$XDG_CONFIG_HOME/gesto"
+    printf '{"gestureTrigger":%s,"disabledSites":[{"host":"127.0.0.1","path":"/blocked"}],"linuxSiteBlockingEnabled":true%s}\n' \
+        "$2" "$(language_setting)" >"$XDG_CONFIG_HOME/gesto/settings.json"
+    [[ -p "$GESTO_HEADLESS_ROOT/strokes" ]] || mkfifo "$GESTO_HEADLESS_ROOT/strokes"
+    daemon_log="$GESTO_HEADLESS_ROOT/$1.log"
+    XDG_CURRENT_DESKTOP=GNOME WAYLAND_DISPLAY=wayland-0 GESTO_DATA_DIR="$extension_source/../Resources" \
+        GESTO_TESTBED_STROKES="$GESTO_HEADLESS_ROOT/strokes" GESTO_TESTBED_AGENT="$GESTO_HEADLESS_AGENT" \
+        "$GESTO_HEADLESS_TESTBED" --print-active-app --timeout 120 2>"$daemon_log" &
+    daemon_pid=$!
+    wait_until "the testbed runs" grep -qF "status: running" "$daemon_log"
+    wait_until "the probe connection" grep -qF "testbed: probe ready" "$daemon_log"
+}
+
+# stroke_count: the shortcuts that the testbed sent (an action ran).
+stroke_count() {
+    local found
+    found="$(grep -c '^testbed: stroke ' "$daemon_log")" || true
+    echo "$found"
+}
+
+# The daemon with the real agent and the real Brave: a blocked page gives back the mouse button and the key, the
+# next tab brings the gestures back, and a pause and its resume keep the block. Local test pages only.
+site_block_tests() {
+    local strokes="$GESTO_HEADLESS_ROOT/strokes" number=0
+    echo "== a blocked page: the mouse button goes through"
+    open_brave_page "/blocked/page.html?n=1" "n=1"
+    start_blocking_testbed blocked-button '"secondaryButtonDrag"'
+    wait_until "the page in front is blocked" grep -qxF "testbed: gestures blocked true" "$daemon_log"
+    echo "down up" >"$strokes"
+    testbed_logged "testbed: press passed through" 1
+    [[ "$(stroke_count)" == 0 ]] || die "a gesture ran on a blocked page"
+
+    echo "== the next tab brings the gestures back"
+    open_brave_page "/one.html?n=2" "n=2"
+    wait_until "the page in front is allowed" grep -qxF "testbed: gestures blocked false" "$daemon_log"
+    echo "down up" >"$strokes"
+    wait_until "a gesture ran" test "$(stroke_count)" -ge 1
+
+    echo "== a pause and its resume keep the block"
+    open_brave_page "/blocked/page.html?n=3" "n=3"
+    wait_until "the page in front is blocked again" test "$(grep -cxF 'testbed: gestures blocked true' "$daemon_log")" -ge 2
+    number="$(stroke_count)"
+    printf '{"gestureTrigger":"secondaryButtonDrag","disabledSites":[{"host":"127.0.0.1","path":"/blocked"}],"linuxSiteBlockingEnabled":true,"gesturesEnabled":false%s}\n' \
+        "$(language_setting)" >"$XDG_CONFIG_HOME/gesto/settings.json"
+    testbed_logged "status: paused" 1
+    printf '{"gestureTrigger":"secondaryButtonDrag","disabledSites":[{"host":"127.0.0.1","path":"/blocked"}],"linuxSiteBlockingEnabled":true%s}\n' \
+        "$(language_setting)" >"$XDG_CONFIG_HOME/gesto/settings.json"
+    testbed_logged "status: running" 2
+    echo "down up" >"$strokes"
+    testbed_logged "testbed: press passed through" 2
+    [[ "$(stroke_count)" == "$number" ]] || die "a gesture ran on a blocked page after a pause"
+    stop_daemon
+
+    echo "== a blocked page: the key goes through"
+    start_blocking_testbed blocked-key '{"key":67,"label":"F9"}'
+    wait_until "the page in front is blocked" grep -qxF "testbed: gestures blocked true" "$daemon_log"
+    # The key is given back to the browser: the daemon does not see it.
+    tap 67
+    sleep 1
+    lines "$daemon_log" "testbed: trigger down" 0 || die "the key started a stroke on a blocked page"
+    open_brave_page "/one.html?n=4" "n=4"
+    wait_until "the page in front is allowed" grep -qxF "testbed: gestures blocked false" "$daemon_log"
+    # Bound again after the switch: the key starts a stroke.
+    sleep 1
+    tap 67
+    testbed_logged "testbed: trigger down" 1
+    stop_daemon
+    local log
+    for log in "$GESTO_HEADLESS_ROOT"/blocked-*.log; do
+        if grep -qF -e "/blocked/page" -e "127.0.0.1" "$log"; then
+            die "the address of the page is in the log $(basename "$log")"
+        fi
+    done
+}
+
 brave_tests() {
     local root="$GESTO_HEADLESS_ROOT" site="$GESTO_HEADLESS_ROOT/site" profile="$GESTO_HEADLESS_ROOT/brave-profile"
     local web_log="$GESTO_HEADLESS_ROOT/web.log" brave_log="$GESTO_HEADLESS_ROOT/brave.log"
     local agent_log="$GESTO_HEADLESS_ROOT/agent.log" port line attempts
-    local -a brave_flags
     [[ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ]] || die "there is no private session bus"
     echo "== Brave: the page of the window in front, read by the agent"
     wait_until "the end of the startup animation" grep -qF "GNOME Shell started at" "$shell_log"
     wait_until "the overview is closed" set_overview false
-    mkdir -p "$site" "$profile"
+    brave_tmp="$root/t"
+    mkdir -p "$site/blocked" "$profile" "$brave_tmp"
+    printf '<!doctype html><title>Gesto blocked</title><h1>blocked</h1>\n' >"$site/blocked/page.html"
     printf '<!doctype html><title>Gesto page one</title><h1>one</h1><a href="login.html">two</a>\n' >"$site/one.html"
     printf '<!doctype html><title>Gesto login</title><input id="u" value="gestoentrytext">%s\n' \
         '<input id="p" type="password" value="gestopassword">' >"$site/login.html"
@@ -1202,6 +1311,7 @@ brave_tests() {
     port="$(sed -n 's/.*port \([0-9][0-9]*\).*/\1/p' "$web_log" | head -n 1)"
     [[ -n "$port" ]] || die "no port of the web server"
     brave_web_port="$port"
+    site_port="$port"
 
     # Only on the private bus: the setting goes to the keyfile of this run's folder. Before the browser starts,
     # because Brave builds its tree for AT-SPI only when it starts with accessibility on.
@@ -1218,8 +1328,7 @@ brave_tests() {
         --no-pings --disable-brave-update --ozone-platform=wayland
         --host-resolver-rules="MAP * ~NOTFOUND , EXCLUDE 127.0.0.1" --proxy-server="socks5://127.0.0.1:9")
     : >"$GESTO_HEADLESS_ROOT/net-offenders"
-    WAYLAND_DISPLAY=wayland-0 "$GESTO_HEADLESS_BRAVE" "${brave_flags[@]}" "http://127.0.0.1:$port/one.html" \
-        >"$brave_log" 2>&1 &
+    run_brave "http://127.0.0.1:$port/one.html" >"$brave_log" 2>&1 &
     brave_pid=$!
     wait_until "the browser asked for the first page" grep -q "GET /one.html" "$web_log"
     sleep 2
@@ -1263,17 +1372,17 @@ brave_tests() {
     net_sample
 
     echo "== a new tab is reported without asking again"
-    "$GESTO_HEADLESS_BRAVE" "${brave_flags[@]}" "http://127.0.0.1:$port/login.html?secret=gestoquery" \
-        >/dev/null 2>&1 &
-    local opener=$!
-    wait_until "the browser asked for the second page" grep -q "GET /login.html" "$web_log"
+    open_brave_page "/login.html?secret=gestoquery" "GET /login.html"
     attempts=0
     until [[ "$(driver_get 3)" == 'got: page\t1\t127.0.0.1\t/login.html' ]]; do
         attempts=$((attempts + 1))
         [[ "$attempts" -lt 5 ]] || die "the second page was not reported"
     done
-    wait "$opener" 2>/dev/null || true
     net_sample
+    # With two tabs the inactive tab's document is on record too (its state bits, no texts).
+    echo "--- the tree with two tabs (the local test pages; no texts)"
+    timeout 30 python3 "$(dirname "$script")/a11y-dump.py" || echo "MEASURED: the tree dump failed ($?)"
+    echo "--- end of the tree"
 
     if [[ -n "${GESTO_HEADLESS_INPUT:-}" ]]; then
         echo "== back to the first tab (Ctrl+PageUp)"
@@ -1287,15 +1396,38 @@ brave_tests() {
         done
     fi
 
+    # How many nodes the walk of the agent needs in a window with about 15 tabs; the limit is 120 and a window that
+    # needs more counts as "page unknown", so the block would fall away without a word. Only the numbers.
+    echo "== a window with about 15 tabs"
+    local tab
+    for tab in $(seq 13); do
+        open_brave_page "/one.html?tab=$tab" "tab=$tab"
+    done
+    sleep 1
+    echo "--- the tree with 15 tabs (the local test pages; no texts)"
+    timeout 30 python3 "$(dirname "$script")/a11y-dump.py" || echo "MEASURED: the tree dump failed ($?)"
+    echo "--- end of the tree"
+    driver_send "ask 5"
+    driver_read line 10
+    echo "MEASURED: one read of the page with 15 tabs, $line"
+
     echo "== no page after page-watch 0"
     driver_send 'send page-watch\t0\t2'
     sleep 1
-    "$GESTO_HEADLESS_BRAVE" "${brave_flags[@]}" "http://127.0.0.1:$port/one.html?again=1" >/dev/null 2>&1 &
-    opener=$!
-    wait_until "the browser asked for the third page" grep -q "again=1" "$web_log"
+    open_brave_page "/one.html?again=1" "again=1"
     [[ "$(driver_get 4)" == "got: none" ]] || die "a page was reported after page-watch 0"
-    wait "$opener" 2>/dev/null || true
     net_sample
+
+    # The driver and its agent are done; the blocking cases start the agent through the daemon.
+    driver_send "quit"
+    wait "$driver_pid" 2>/dev/null || true
+    driver_pid=""
+    exec 8>&- 9<&-
+    if [[ -n "${GESTO_HEADLESS_TESTBED:-}" && -n "${GESTO_HEADLESS_INPUT:-}" ]]; then
+        site_block_tests
+    else
+        echo "NOT TESTED: gestures on a blocked page with the daemon (needs GESTO_HEADLESS_TESTBED and GESTO_HEADLESS_INPUT)"
+    fi
 
     echo "== neither the address nor the text of an entry is in a log"
     for secret in "login.html" "gestoquery" "gestoentrytext" "gestopassword"; do
@@ -1306,10 +1438,6 @@ brave_tests() {
 
     net_sample
     check_no_outside_connections
-    driver_send "quit"
-    wait "$driver_pid" 2>/dev/null || true
-    driver_pid=""
-    exec 8>&- 9<&-
     stop_process "$brave_pid"
     brave_pid=""
     stop_process "$web_pid"
@@ -1406,17 +1534,20 @@ this script never uses the real system bus)" extension_is_active
         echo "NOT TESTED: triggers with input (GESTO_HEADLESS_INPUT is not set)"
     fi
 
+    # The Brave section needs the test shell and its session, so it comes before `testbed_tests`, which ends the
+    # session of the shell at its end. What ends the shell, or only looks at a line of its log that was written at
+    # the start, must be the last.
+    if [[ -n "${GESTO_HEADLESS_BRAVE:-}" ]]; then
+        brave_tests
+    else
+        echo "NOT TESTED: the page of the browser over AT-SPI (GESTO_HEADLESS_BRAVE and GESTO_HEADLESS_AGENT are not set)"
+    fi
+
     if [[ -n "${GESTO_HEADLESS_TESTBED:-}" ]]; then
         echo "== the testbed"
         testbed_tests
     else
         echo "NOT TESTED: focus, profile and stroke with the real daemon code (GESTO_HEADLESS_TESTBED is not set)"
-    fi
-
-    if [[ -n "${GESTO_HEADLESS_BRAVE:-}" ]]; then
-        brave_tests
-    else
-        echo "NOT TESTED: the page of the browser over AT-SPI (GESTO_HEADLESS_BRAVE and GESTO_HEADLESS_AGENT are not set)"
     fi
 
     if [[ -n "${GESTO_HEADLESS_SHOW_LOG:-}" ]]; then
