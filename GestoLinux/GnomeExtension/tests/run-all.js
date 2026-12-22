@@ -14,6 +14,8 @@ import './geometry.test.js';
 import './menu-state.test.js';
 import './utf8-cut.test.js';
 import './unredirect.test.js';
+import './selection-state.test.js';
+import './uri.test.js';
 
 const loop = new GLib.MainLoop(null, false);
 let failures = 1;

@@ -4,6 +4,8 @@
 import Gio from 'gi://Gio';
 import Shell from 'gi://Shell';
 
+import {isWebAddress} from './logic/uri.js';
+
 const FILES_APP = 'org.gnome.Nautilus.desktop';
 
 export class Launcher {
@@ -23,7 +25,7 @@ export class Launcher {
     _openAddress(url) {
         const failed = () => this._send({type: 'uri-launch-failed'});
         try {
-            if (!/^https?:\/\//i.test(url)) {
+            if (!isWebAddress(url)) {
                 failed();
                 return;
             }
