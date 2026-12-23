@@ -442,18 +442,50 @@ struct GnomeDesktopTests {
         setup.desktop.whenReleased([.option]) { released += 1 }
         #expect(await client.receives("modifiers-wait\t1\t4"))
         setup.desktop.strokePressed()
+        var current = client
         switch reason {
         case "disconnect":
             client.disconnect()
             #expect(await eventually { setup.desktop.triggerAvailability == .pending })
-        case "stop": setup.desktop.stop()
+            current = try await setup.connect()
+        case "stop":
+            setup.desktop.stop()
+            setup.desktop.start(setup.events.handlers)
+            current = try await setup.connect()
         case "another trigger": setup.desktop.useTrigger(try #require(GestureTrigger(button: .middle, modifiers: [.control])))
         case "pause": setup.desktop.suspendTrigger()
         default: setup.timers.all.last?.fire()
         }
+        defer { current.disconnect() }
         setup.desktop.strokeEnded()
-        setup.desktop.whenReleased([.option]) {}
+        // A later action is released: a dropped one must not run with it.
+        var later = 0
+        setup.desktop.whenReleased([.option]) { later += 1 }
+        #expect(await current.receives("modifiers-wait\t2\t4"))
+        current.report(.modifiersReleased(id: 2))
+        #expect(await eventually { later == 1 })
         #expect(released == 0)
+    }
+
+    /// A failure in the extension ends its wait without an answer: nothing stays queued. With a mouse button as the
+    /// trigger no key is watched, so the trigger stays as it is.
+    @Test func aFailureOfTheExtensionDropsAnOpenWaitWithoutGivingUpTheTrigger() async throws {
+        let setup = try Setup()
+        defer { setup.tearDown() }
+        let client = try await setup.connect()
+        defer { client.disconnect() }
+        var released = 0
+        setup.desktop.whenReleased([.option]) { released += 1 }
+        #expect(await client.receives("modifiers-wait\t1\t4"))
+        client.report(.triggerUnavailable)
+        #expect(await client.receives("modifiers-wait-cancel\t1"))
+        var later = 0
+        setup.desktop.whenReleased([.option]) { later += 1 }
+        #expect(await client.receives("modifiers-wait\t2\t4"))
+        client.report(.modifiersReleased(id: 2))
+        #expect(await eventually { later == 1 })
+        #expect(released == 0)
+        #expect(!setup.events.all.contains("trigger unavailable"))
     }
 
     /// Whatever ends the wait, the extension is told to release its grab.

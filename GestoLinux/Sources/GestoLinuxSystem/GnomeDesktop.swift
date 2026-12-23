@@ -334,6 +334,9 @@ final class GnomeDesktop: DesktopBackend {
         case .triggerUp:
             triggerUp()
         case .triggerUnavailable:
+            // A failure of the extension may have left the open wait without an answer: nothing stays queued for it.
+            if waitID != nil { dropActions() }
+            // With a mouse button as the trigger nothing is watched, so the trigger stays.
             if watched != .off { events?.triggerUnavailable() }
         case .functionMenuChoose(let menuID, let row):
             events?.overlayReply(.functionMenuChoose(id: menuID, index: row))
