@@ -30,6 +30,14 @@ With Homebrew: `brew install --cask paulp143/gesto/gesto`. The [first-launch ste
 3. Open the `.dmg` and drag Gesto into your Applications folder.
 4. Start Gesto from Applications. Because Gesto is not notarized, macOS blocks the first start; see [First launch](#first-launch).
 
+Optional, for releases after 1.5.0: check that the file was built by the release workflow of this repository. This needs the [GitHub CLI](https://cli.github.com/), signed in to a GitHub account.
+
+```sh
+gh attestation verify Gesto-X.Y.Z.dmg --repo paulp143/Gesto --signer-workflow paulp143/Gesto/.github/workflows/release.yml --source-ref refs/tags/vX.Y.Z
+```
+
+This shows where the file comes from. It does not show that the code is harmless, and it does not replace notarization.
+
 ### Linux (X11 or Wayland with GNOME 46, amd64)
 
 Ubuntu 22.04+ or Zorin OS 17+, in an X11 session, or, since 1.4.0, in a Wayland session with GNOME 46 (tested only on Zorin OS 18 with Brave; Ubuntu 24.04 and other setups are not tested). Under Wayland, turn on the included GNOME extension in Settings › General › GNOME Extension (“GNOME-Erweiterung”) and log in again once; without it, Gesto runs the right-button drag only. See [Wayland with GNOME 46](INSTALLING.md#wayland-with-gnome-46). Download `gesto_X.Y.Z_amd64.deb` from the [releases page](https://github.com/paulp143/Gesto/releases/latest), then:
@@ -57,14 +65,6 @@ Every release includes a checksum file next to the disk image. Put `Gesto-X.Y.Z.
 ```sh
 shasum -a 256 -c Gesto-X.Y.Z.dmg.sha256
 ```
-
-Optional, for releases after 1.5.0: check that the file was built by the release workflow of this repository. This needs the [GitHub CLI](https://cli.github.com/), signed in to a GitHub account.
-
-```sh
-gh attestation verify Gesto-X.Y.Z.dmg --repo paulp143/Gesto --signer-workflow paulp143/Gesto/.github/workflows/release.yml --source-ref refs/tags/vX.Y.Z
-```
-
-This shows where the file comes from. It does not show that the code is harmless, and it does not replace notarization.
 
 ### Install
 
