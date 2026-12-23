@@ -376,6 +376,9 @@ public struct PageWatchState: Sendable {
     ) -> [Action] {
         guard isWatching, phase == .querying else { return [] }
         phase = .ready
+        // The daemon was told a page before this read: a read that now finds none gets one more try, see below.
+        let wasKnownPage: Bool
+        if case .some(.some) = lastSent { wasKnownPage = true } else { wasKnownPage = false }
         self.canConfirm = canConfirm && page != nil
         if askedDuringQuery {
             // The question came after this read began: its answer may belong to an older window, so it is not told.
@@ -425,9 +428,14 @@ public struct PageWatchState: Sendable {
         }
         if page != nil {
             emptyRetries = 0
-        } else if emptyRetries > 0 {
-            emptyRetries -= 1
-            actions.append(contentsOf: schedule(full: true, cause: .retry))
+        } else {
+            // A page the daemon knows that an event read now finds gone: one more read after the pause, once. The
+            // window may only be changing; a second "none" is then taken as it is.
+            if wasKnownPage, readCause == .event, emptyRetries == 0 { emptyRetries = 1 }
+            if emptyRetries > 0 {
+                emptyRetries -= 1
+                actions.append(contentsOf: schedule(full: true, cause: .retry))
+            }
         }
         return actions
     }

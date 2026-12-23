@@ -133,7 +133,8 @@ struct PageWatchStateTests {
         #expect(state.finished(first).isEmpty)
         _ = state.event()
         _ = state.timerFired()
-        #expect(state.finished(nil) == [.send(nil)])
+        // The page is gone after an event: one more read follows (see aKnownPageLostByAnEventIsReadOnceMoreAndNoMore).
+        #expect(state.finished(nil) == [.send(nil), .schedule])
         _ = state.event()
         _ = state.timerFired()
         #expect(state.finished(nil).isEmpty)
@@ -259,8 +260,9 @@ struct PageWatchStateTests {
         #expect(state.nameEvent() == [.schedule])
         #expect(state.timerFired() == [.query])
         // A read that found no page cannot be confirmed either.
-        _ = state.finished(nil, canConfirm: true)
-        #expect(state.nameEvent() == [.schedule])
+        // The known page is gone after an event read: the one more read is already due, in full, and covers the title.
+        #expect(state.finished(nil, canConfirm: true) == [.send(nil), .schedule])
+        #expect(state.nameEvent().isEmpty)
         #expect(state.timerFired() == [.query])
     }
 
@@ -360,10 +362,33 @@ struct PageWatchStateTests {
         #expect(state.finished(first) == [.send(first)])
     }
 
-    @Test func aReadAfterAnEventThatFindsNoPageIsNotRepeated() {
+    /// A known page that an event read finds gone gets exactly one more read, and a second "none" is final.
+    @Test func aKnownPageLostByAnEventIsReadOnceMoreAndNoMore() {
         var state = watching()
         _ = state.event()
         _ = state.timerFired()
+        #expect(state.finished(nil) == [.send(nil), .schedule])
+        #expect(state.timerFired() == [.query])
+        #expect(state.finished(nil).isEmpty)
+        _ = state.event()
+        _ = state.timerFired()
+        #expect(state.finished(nil).isEmpty)
+    }
+
+    /// The one more read finds the page again: it is told, and the earlier "none" stays as it was sent.
+    @Test func thePageFoundByTheRetryAfterAnEventIsTold() {
+        var state = watching()
+        _ = state.event()
+        _ = state.timerFired()
+        #expect(state.finished(nil) == [.send(nil), .schedule])
+        #expect(state.timerFired() == [.query])
+        #expect(state.finished(second) == [.send(second)])
+    }
+
+    /// A question that finds no page is not retried by the state: the daemon asks again when it needs the page.
+    @Test func aQuestionLosingTheKnownPageIsNotRetried() {
+        var state = watching()
+        #expect(state.watch(true) == [.query])
         #expect(state.finished(nil) == [.send(nil)])
     }
 
