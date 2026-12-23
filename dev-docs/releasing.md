@@ -54,7 +54,7 @@ Nicht dazu gehören: Oberfläche, Texte, interne Swift-APIs von `GestoCore`, Bui
 
 - Ein Abschnitt je Version, neueste oben: `## X.Y.Z` (ohne `v`, ohne führende Nullen).
 - Darunter höchstens je eine Gruppe in dieser Reihenfolge: `### Neu`, `### Verbessert`, `### Behoben` (englisch `### New`, `### Improved`, `### Fixed`). Jede Gruppe hat mindestens einen Eintrag `- Text`.
-- Nutzersichtbare Änderungen, kurz, auf Deutsch. Plattformbezogene Punkte enden mit „(nur macOS)“ oder „(nur Linux)“ (englisch „(macOS only)“ oder „(Linux only)“). Reine CI-, Test-, Doku- und Release-Technik gehört nicht hinein.
+- Nutzersichtbare Änderungen, kurz, auf Deutsch. Plattformbezogene Punkte beginnen mit „(nur macOS)“ oder „(nur Linux)“ (englisch „(macOS only)“ oder „(Linux only)“), ab 1.5.0; bis 1.4.0 stand der Hinweis am Ende. Reine CI-, Test-, Doku- und Release-Technik gehört nicht hinein.
 - Die englische Datei hat dieselben Versionen, in jeder Version dieselben Gruppen und in jeder Gruppe gleich viele Einträge wie die deutsche. Titelzeile `# What's New in Gesto`. Englisch nach dem Glossar in `dev-docs/localization.md`, sobald es existiert (Phase 16).
 - Keine Formatierung im Text: kein `**`, `__`, Backticks und keine Links `](`.
 

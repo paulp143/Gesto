@@ -3,19 +3,19 @@
 ## 1.5.0
 
 ### Neu
-- Neue Gesten legen Sie jetzt in den Einstellungen an: im Tab Gesten und in jedem App-Profil über „Geste hinzufügen“, mit einer Aktion oder einer eigenen Tastenkombination (nur Linux)
-- Gesten lassen sich im Dialog mit der Maus zeichnen, mit jeder Maustaste (nur Linux)
-- App-Profile bearbeiten, zurücksetzen und löschen Sie im Tab Apps. Ein neues Profil entsteht über „App hinzufügen“ aus den installierten Programmen, unter X11 auch aus den offenen Fenstern (nur Linux)
-- Die Linie zeigt an ihrer Spitze einen Pfeil und kann leuchten. Der Pfeil ist eingeschaltet, das Leuchten aus; beides finden Sie unter Darstellung › Linie › Erweitert. Das Leuchten braucht spürbar mehr Rechenzeit. Mit der GNOME-Erweiterung erscheint der Pfeil erst, nachdem Sie sich einmal ab- und wieder angemeldet haben (nur Linux)
+- (nur Linux) Neue Gesten legen Sie jetzt in den Einstellungen an: im Tab Gesten und in jedem App-Profil über „Geste hinzufügen“, mit einer Aktion oder einer eigenen Tastenkombination
+- (nur Linux) Gesten lassen sich im Dialog mit der Maus zeichnen, mit jeder Maustaste
+- (nur Linux) App-Profile bearbeiten, zurücksetzen und löschen Sie im Tab Apps. Ein neues Profil entsteht über „App hinzufügen“ aus den installierten Programmen, unter X11 auch aus den offenen Fenstern
+- (nur Linux) Die Linie zeigt an ihrer Spitze einen Pfeil und kann leuchten. Der Pfeil ist eingeschaltet, das Leuchten aus; beides finden Sie unter Darstellung › Linie › Erweitert. Das Leuchten braucht spürbar mehr Rechenzeit. Mit der GNOME-Erweiterung erscheint der Pfeil erst, nachdem Sie sich einmal ab- und wieder angemeldet haben
 
 ### Verbessert
-- Die Tabs der Einstellungen stehen wie auf dem Mac, der Tab „Websites“ heißt jetzt „Gesperrt“ (nur Linux)
-- Entfernte Standardgesten bleiben in der Liste und lassen sich wiederherstellen (nur Linux)
-- Solange ein Dialog der Einstellungen offen ist, löst der Auslöser keine Gesten aus (nur Linux)
+- (nur Linux) Die Tabs der Einstellungen stehen wie auf dem Mac, der Tab „Websites“ heißt jetzt „Gesperrt“
+- (nur Linux) Entfernte Standardgesten bleiben in der Liste und lassen sich wiederherstellen
+- (nur Linux) Solange ein Dialog der Einstellungen offen ist, löst der Auslöser keine Gesten aus
 
 ### Behoben
-- Wer eine Standardgeste geändert und die neue Zeile zurückgesetzt hat, verlor die Aktion, ohne sie noch zu sehen (nur Linux)
-- Auf kleinen Bildschirmen wurde das Einstellungsfenster unten abgeschnitten (nur Linux)
+- (nur Linux) Wer eine Standardgeste geändert und die neue Zeile zurückgesetzt hat, verlor die Aktion, ohne sie noch zu sehen
+- (nur Linux) Auf kleinen Bildschirmen wurde das Einstellungsfenster unten abgeschnitten
 
 ## 1.4.0
 
