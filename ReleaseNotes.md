@@ -1,6 +1,10 @@
 # Neuerungen in Gesto
 
-## 1.5.1
+## 1.6.0
+
+### Verbessert
+- (nur macOS) Die Statistik zählt keine Websites mehr. Bereits gespeicherte Domains löscht Gesto beim nächsten Start, die Zählungen bleiben erhalten
+- (nur macOS) Der Browser-Titel in Gesto Wrapped zählt jetzt alle Gesten in Safari, Chrome und Brave
 
 ### Behoben
 - Beim langen Kritzeln zog sich die Linie zusammen und wurde eckig. Kehren und Ecken bleiben jetzt deutlich länger erhalten
