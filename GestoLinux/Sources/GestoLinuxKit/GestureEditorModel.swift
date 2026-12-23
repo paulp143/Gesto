@@ -166,6 +166,10 @@ public struct GestureEditorModel: Sendable {
         guard canSave else {
             return .refused(message: Localization.text(de: "Wähle eine Geste und eine Aktion.", en: "Choose a gesture and an action."))
         }
+        guard scope.isStorable(in: settings) else {
+            return .refused(message: Localization.text(
+                de: "Dieses Profil kann nicht geändert werden.", en: "This profile cannot be changed."))
+        }
         let original: Gesture? = if case .change(let gesture) = mode { gesture } else { nil }
         if gesture != original, let taken = scope.performableReference(for: gesture, in: settings),
            let bound = scope.boundAction(for: taken, in: settings) {

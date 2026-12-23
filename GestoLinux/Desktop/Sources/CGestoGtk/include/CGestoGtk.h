@@ -159,10 +159,10 @@ void gesto_stroke_area_connect(void *area, gesto_stroke_cb cb, void *ctx, gesto_
 int gesto_x11_layout_rules(unsigned char *buffer, int size);
 int gesto_gnome_input_source(char *buffer, int size);
 
-/* The installed programs (issue #347), synchronously; the strings are valid during the call only, `wm_class` and
-   `executable` may be NULL. `shown` is 0 for entries the desktop hides. */
+/* The installed programs (issue #347), synchronously; the strings are valid during the call only, `wm_class`,
+   `executable` and `command_line` may be NULL. `shown` is 0 for entries the desktop hides. */
 typedef void (*gesto_app_cb)(void *context, const char *desktop_id, const char *name, const char *wm_class,
-                             const char *executable, int shown);
+                             const char *executable, const char *command_line, int shown);
 void gesto_installed_apps(gesto_app_cb cb, void *context);
 
 /* The WM_CLASS bytes of every open window (issue #348), no titles. 0 without X11. */

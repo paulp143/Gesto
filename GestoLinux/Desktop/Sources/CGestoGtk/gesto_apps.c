@@ -26,7 +26,7 @@ void gesto_installed_apps(gesto_app_cb cb, void *context) {
             continue;
         }
         cb(context, id, name, g_desktop_app_info_get_startup_wm_class(G_DESKTOP_APP_INFO(info)),
-           g_app_info_get_executable(info), g_app_info_should_show(info) ? 1 : 0);
+           g_app_info_get_executable(info), g_app_info_get_commandline(info), g_app_info_should_show(info) ? 1 : 0);
     }
     g_list_free_full(apps, g_object_unref);
 }

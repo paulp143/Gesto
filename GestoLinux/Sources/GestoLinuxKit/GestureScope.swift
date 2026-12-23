@@ -41,6 +41,25 @@ public enum GestureScope: Equatable, Sendable {
         return settings.activateBundledTemplate(for: gesture, base: base)
     }
 
+    /// Why a profile cannot be changed.
+    public static var notStorableMessage: String {
+        Localization.text(
+            de: "Nicht änderbar: Die Kennung des Profils enthält ein Leerzeichen.",
+            en: "Cannot be changed: the profile identifier contains a space.")
+    }
+
+    /// `false` if the settings cannot keep a change of this scope: a profile with an identifier the core does not
+    /// store, or one that is deleted or gone.
+    func isStorable(in settings: GestoSettings) -> Bool {
+        switch self {
+        case .global: true
+        case .bundledProfile(let base):
+            Self.canStore(base.bundleIdentifier) && !settings.isBundledProfileDeleted(base)
+        case .ownProfile(let identifier):
+            settings.appProfile(forBundleIdentifier: identifier)?.isDeleted == false
+        }
+    }
+
     /// The action a reference stands for in this scope; a profile shortcut only exists in its profile.
     func boundAction(for reference: ActionReference, in settings: GestoSettings) -> BoundAction? {
         if case .bundledProfile(let base) = self { return settings.boundAction(for: reference, base: base) }
@@ -79,7 +98,7 @@ public enum GestureScope: Equatable, Sendable {
     // MARK: Rows
 
     /// `false` for a profile whose identifier the settings file cannot store (only a hand-written file has one).
-    private static func canStore(_ identifier: String) -> Bool {
+    static func canStore(_ identifier: String) -> Bool {
         LauncherApp(bundleIdentifier: identifier, name: identifier) != nil
     }
 
@@ -161,9 +180,7 @@ public enum GestureScope: Equatable, Sendable {
             }
             if !storable {
                 state = .unavailable
-                caption = Localization.text(
-                    de: "Nicht änderbar: Die Kennung des Profils enthält ein Leerzeichen.",
-                    en: "Cannot be changed: the profile identifier contains a space.")
+                caption = Self.notStorableMessage
             }
             let isChanged = entry.origin != .standard && state != .template
             return Self.row(

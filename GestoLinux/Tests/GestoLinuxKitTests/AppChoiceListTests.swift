@@ -5,9 +5,12 @@ import Testing
 @Suite("App choice list")
 struct AppChoiceListTests {
     private func program(
-        _ desktopID: String, _ name: String, wmClass: String? = nil, executable: String? = nil, shown: Bool = true
+        _ desktopID: String, _ name: String, wmClass: String? = nil, executable: String? = nil, shown: Bool = true,
+        command: String? = nil
     ) -> InstalledProgram {
-        InstalledProgram(desktopID: desktopID, name: name, startupWMClass: wmClass, executable: executable, isShown: shown)
+        InstalledProgram(
+            desktopID: desktopID, name: name, startupWMClass: wmClass, executable: executable, isShown: shown,
+            commandLine: command)
     }
 
     private func choices(
@@ -119,5 +122,31 @@ struct AppChoiceListTests {
     @Test func anOpenWindowOfAKnownProfileSaysSo() {
         let found = choices([], windows: ["Firefox"], bases: [firefoxBase])
         #expect(found.first?.hasProfile == true)
+    }
+
+    // MARK: Entries that only run another program
+
+    /// A web app of Brave runs the Brave program but has a window class of its own.
+    @Test func aWebAppKeepsItsOwnClassAndDoesNotReplaceItsBrowser() {
+        let brave = BundledProfileBase(ActionProfile(
+            bundleIdentifier: "brave-browser", source: "b.json", bindings: ActionBindings([Gesture(.up): .builtIn(.copy)])))
+        let found = choices([
+            program("brave-abc-Default.desktop", "Mail", wmClass: "crx_abc", executable: "/usr/bin/brave-browser",
+                    command: "/usr/bin/brave-browser --app-id=abc"),
+            program("brave-browser.desktop", "Brave", executable: "/usr/bin/brave-browser"),
+        ], windows: ["Brave-browser"], bases: [brave])
+        #expect(found.map(\.name) == ["Brave", "Mail"])
+        #expect(found.map(\.identifier) == ["Brave-browser", "crx_abc"])
+    }
+
+    /// Games of a launcher run the launcher with an address.
+    @Test func aGameIsNotTakenForItsLauncher() {
+        let found = choices([
+            program("Portal.desktop", "Portal", executable: "steam", command: "steam steam://rungameid/400"),
+            program("steam.desktop", "Steam", executable: "steam", command: "/usr/games/steam %U"),
+        ], windows: ["steam"])
+        #expect(found.first { $0.name == "Steam" }?.isOpen == true)
+        #expect(found.first { $0.name == "Portal" }?.identifier == "Portal")
+        #expect(found.first { $0.name == "Portal" }?.isOpen == false)
     }
 }

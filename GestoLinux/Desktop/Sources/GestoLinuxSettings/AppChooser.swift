@@ -77,12 +77,12 @@ final class AppChooser {
             var programs: [InstalledProgram] = []
         }
         let collector = Collector()
-        gesto_installed_apps({ context, id, name, wmClass, executable, shown in
+        gesto_installed_apps({ context, id, name, wmClass, executable, commandLine, shown in
             guard let context, let id, let name else { return }
             Unmanaged<Collector>.fromOpaque(context).takeUnretainedValue().programs.append(InstalledProgram(
                 desktopID: String(cString: id), name: String(cString: name),
                 startupWMClass: wmClass.map { String(cString: $0) }, executable: executable.map { String(cString: $0) },
-                isShown: shown != 0
+                isShown: shown != 0, commandLine: commandLine.map { String(cString: $0) }
             ))
         }, Unmanaged.passUnretained(collector).toOpaque())
         return collector.programs

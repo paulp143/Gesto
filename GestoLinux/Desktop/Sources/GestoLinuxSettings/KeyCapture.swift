@@ -9,19 +9,26 @@ import CGestoGtk
 final class KeyCapture {
     private final class Box {
         let action: (Int, UInt32, UInt32, String) -> Void
+        /// The capture, so that its token is forgotten when C releases the context (the window closed).
+        weak var capture: KeyCapture?
         init(_ action: @escaping (Int, UInt32, UInt32, String) -> Void) { self.action = action }
     }
 
     private var token: UnsafeMutableRawPointer?
 
     init(surface: Widget, onInput: @escaping (Int, UInt32, UInt32, String) -> Void) {
-        let context = Unmanaged.passRetained(Box(onInput)).toOpaque()
+        let box = Box(onInput)
+        box.capture = self
+        let context = Unmanaged.passRetained(box).toOpaque()
         token = gesto_trigger_capture_start(surface, { context, kind, code, modifiers, label in
             guard let context else { return }
             let box = Unmanaged<Box>.fromOpaque(context).takeUnretainedValue()
             box.action(Int(kind), code, modifiers, label.map { String(cString: $0) } ?? "")
         }, context, { context in
-            if let context { Unmanaged<Box>.fromOpaque(context).release() }
+            guard let context else { return }
+            let box = Unmanaged<Box>.fromOpaque(context)
+            box.takeUnretainedValue().capture?.token = nil
+            box.release()
         })
     }
 

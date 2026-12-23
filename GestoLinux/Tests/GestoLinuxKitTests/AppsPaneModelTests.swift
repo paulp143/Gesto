@@ -89,4 +89,13 @@ struct AppsPaneModelTests {
         AppsPaneModel.delete("firefox", bases: bases, in: &settings)
         #expect(AppsPaneModel.scope(for: "firefox", settings: settings, bases: bases) == nil)
     }
+
+    @Test func aProfileWithASpaceInItsIdentifierCannotBeChanged() {
+        let spaced = BundledProfileBase(ActionProfile(
+            bundleIdentifier: "my app", source: "a.json", bindings: ActionBindings()))
+        let row = AppsPaneModel.rows(.default, bases: [spaced]).first
+        #expect(row?.isStorable == false)
+        let unstorable = AppsPaneModel.rows(.default, bases: Self.bases).filter { !$0.isStorable }
+        #expect(unstorable.isEmpty)
+    }
 }

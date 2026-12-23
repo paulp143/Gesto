@@ -7,13 +7,17 @@ public struct InstalledProgram: Equatable, Sendable {
     public let startupWMClass: String?
     public let executable: String?
     public let isShown: Bool
+    /// With its arguments, which tell an entry that only runs another program (a web app, a game).
+    public let commandLine: String?
 
-    public init(desktopID: String, name: String, startupWMClass: String?, executable: String?, isShown: Bool) {
+    public init(desktopID: String, name: String, startupWMClass: String?, executable: String?, isShown: Bool,
+                commandLine: String? = nil) {
         self.desktopID = desktopID
         self.name = name
         self.startupWMClass = startupWMClass
         self.executable = executable
         self.isShown = isShown
+        self.commandLine = commandLine
     }
 }
 
@@ -111,20 +115,28 @@ public enum AppChoiceList {
     private static func matchingWindow(
         _ program: InstalledProgram, identifier: String, _ classes: [String: String]
     ) -> (key: String, value: String)? {
-        for name in [identifier, derived(program.desktopID), program.startupWMClass ?? "", executableName(program)] {
+        // An entry that states its class has windows of that class only, not those of the program it runs.
+        let declared = program.startupWMClass?.trimmingWhitespace() ?? ""
+        let others = declared.isEmpty ? [derived(program.desktopID), executableName(program)] : [declared]
+        for name in [identifier] + others {
             let key = name.lowercased()
             if let window = classes[key] { return (key, window) }
         }
         return nil
     }
 
+    /// Empty for an entry that runs another program with an address or as a web app: a game of a launcher or a web
+    /// app of a browser is not that program.
     private static func executableName(_ program: InstalledProgram) -> String {
-        program.executable?.split(separator: "/").last.map(String.init) ?? ""
+        let command = program.commandLine ?? ""
+        if command.contains("://") || command.contains("--app") { return "" }
+        return program.executable?.split(separator: "/").last.map(String.init) ?? ""
     }
 
     /// The identifier of a bundled profile this program belongs to, matched by class, entry id or executable name.
     private static func knownIdentifier(_ program: InstalledProgram, declared: String, _ bases: [BundledProfileBase]) -> String? {
-        let names = [declared, derived(program.desktopID), executableName(program)].map { $0.lowercased() }.filter { !$0.isEmpty }
+        let others = declared.isEmpty ? [derived(program.desktopID), executableName(program)] : [declared]
+        let names = others.map { $0.lowercased() }.filter { !$0.isEmpty }
         return names.lazy.compactMap { name in bases.first { $0.key == name }?.bundleIdentifier }.first
     }
 

@@ -60,6 +60,11 @@ final class AppProfileView {
         gesto_box_append(actions, delete)
         gesto_box_append(root, actions)
 
+        if !row.isStorable {
+            gesto_box_append(root, hint(GestureScope.notStorableMessage))
+            for control in [add, delete, resetButton, toggle] { gesto_widget_set_sensitive(control, 0) }
+        }
+
         list = GestureListView(scope: scope, controller: controller) { [unowned self] gestureRow in
             openEditor(.change(gestureRow.gesture))
         }
@@ -89,7 +94,7 @@ final class AppProfileView {
         gesto_label_set_text(caption, differs
             ? Localization.text(de: "Gegenüber dem Standard geändert", en: "Changed from the default") : "")
         gesto_widget_set_visible(caption, differs ? 1 : 0)
-        gesto_widget_set_sensitive(resetButton, next.canReset ? 1 : 0)
+        gesto_widget_set_sensitive(resetButton, next.canReset && next.isStorable ? 1 : 0)
         list.update(scope.rows(controller.settings))
     }
 
@@ -108,7 +113,7 @@ final class AppProfileView {
                 en: "All changed, added and removed gestures of this profile will be lost. The profile is turned on again."
             ),
             actionTitle: Localization.text(de: "Zurücksetzen", en: "Reset")
-        ) { [unowned self] in
+        ) { [controller, identifier, bases] in
             controller.change { AppsPaneModel.reset(identifier, bases: bases, in: &$0) }
         }
     }
@@ -123,7 +128,7 @@ final class AppProfileView {
                 en: "The gestures of this profile will be lost. In \(row.name), the global gestures apply again afterwards."
             ),
             actionTitle: Localization.text(de: "Löschen", en: "Delete")
-        ) { [unowned self] in
+        ) { [controller, identifier, bases] in
             controller.change { AppsPaneModel.delete(identifier, bases: bases, in: &$0) }
         }
     }

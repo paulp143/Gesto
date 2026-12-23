@@ -16,6 +16,8 @@ public struct AppProfileRow: Equatable, Sendable {
     public let caption: String
     /// The gestures the profile has right now, in hint order.
     public let entries: [HelpBarRow]
+    /// `false`: the settings cannot keep a change of this profile.
+    public let isStorable: Bool
 }
 
 /// The rows of the "Apps" tab and what the profile buttons do. Deleted profiles are not listed.
@@ -48,7 +50,8 @@ public enum AppsPaneModel {
                 isCustomized: isCustomized,
                 canReset: settings.bundledProfileHasChanges(base),
                 caption: caption(isEnabled: isEnabled, isCustomized: isCustomized),
-                entries: entries(.bundledProfile(base), settings)
+                entries: entries(.bundledProfile(base), settings),
+                isStorable: GestureScope.canStore(base.bundleIdentifier)
             )
         }
         let taken = Set(bases.map(\.key))
@@ -61,7 +64,8 @@ public enum AppsPaneModel {
                 isCustomized: false,
                 canReset: false,
                 caption: "",
-                entries: entries(.ownProfile(bundleIdentifier: profile.bundleIdentifier), settings)
+                entries: entries(.ownProfile(bundleIdentifier: profile.bundleIdentifier), settings),
+                isStorable: true
             )
         }
         return bundled + own

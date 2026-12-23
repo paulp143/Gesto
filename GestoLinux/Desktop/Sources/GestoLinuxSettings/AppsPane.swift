@@ -120,6 +120,7 @@ final class AppsPane {
             let toggle = gesto_switch_new()!
             gesto_switch_set_active(toggle, row.isEnabled ? 1 : 0)
             switches[row.identifier] = toggle
+            gesto_widget_set_sensitive(toggle, row.isStorable ? 1 : 0)
             gesto_box_append(header, toggle)
             onSwitchChanged(toggle) { [unowned self] isOn in
                 guard !isApplying, let base = bases.first(where: { $0.bundleIdentifier == row.identifier }) else { return }
