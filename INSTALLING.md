@@ -187,6 +187,8 @@ Detected are Chromium browsers (Brave, Chrome, Chromium, Edge, Vivaldi and Opera
 
 Bundled app profiles are in `/usr/share/gesto/profiles` (for example Brave and VS Code). Your own profiles go into `~/.config/gesto/profiles` as JSON files. Profiles are plain JSON; the window class of an application selects its profile.
 
+Since 1.5.0 you do not have to write JSON: in the settings, the **Apps** tab edits the bundled profiles and creates new ones from the installed programs (under X11 also from the open windows), and **Gestures** adds gestures with an action or a key combination. Changes apply at once. JSON files you put into the folder are read when Gesto starts; the settings never change them. A profile created from a program entry may need another identifier: if the help bar shows “Gestures · identifier” when you switch to the app, it is right.
+
 ## Update
 
 For the Debian package, Gesto tells you when a newer version exists (see "Update hint" below) and shows the command. Install the newer package over the old one, then restart Gesto:
@@ -273,6 +275,8 @@ Then follow steps 2 to 4 above.
 - The limits of the Wayland triggers are listed under "Wayland with GNOME 46": no Super trigger, a single modifier key costs its other uses while held, other keys and clicks do not reach the app during a key or modifier trigger, the trigger key does nothing while a mouse button is held, and apps that take over shortcuts do not pass a single-key trigger on.
 - Website blocking needs a restart of the browser after turning it on, and detects only Chromium browsers (tested: Brave).
 - Mouse only: no touchpad gestures. Keys work only as triggers.
+- A recorded key combination needs Ctrl for letters, digits, Tab, Space and Backspace. Super, AltGr, function keys, Delete and Return cannot be recorded, and combinations the desktop uses itself do not arrive.
+- The glow of the line (off by default) needs noticeably more processing power than the line alone.
 - Memory: the background service uses about 18–25 MB. The tray and settings process (`gesto-agent`) measured about 100 MB on a test laptop; the target is 35 MB and is not met yet.
 
 ## Reporting problems

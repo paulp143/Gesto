@@ -121,12 +121,12 @@ Eine Aktion, die Gesto nicht kennt, ist ein Fehler dieses Eintrags. Systemfunkti
 | `showsHelpBarOnActivation` | Wahrheitswert | `true` | 0.0.4 |
 | `globalBindingOverrides` | Liste, siehe unten | `[]` | 0.0.4 |
 | `userShortcuts` | Liste `{"id", "title", "shortcut": {"key", "modifiers"}}` | `[]` | 0.0.4 |
-| `appProfiles` | Liste `{"bundleIdentifier", "name", "isEnabled"?, "bindingOverrides"}` | `[]` | 0.0.4 |
+| `appProfiles` | Liste `{"bundleIdentifier", "name", "isEnabled"?, "deleted"?, "bindingOverrides"}`. `deleted: true` (ab 1.5.0, nur geschrieben, wenn gesetzt) steht für ein gelöschtes mitgeliefertes Profil, immer mit `isEnabled: false` und ohne Überschreibungen; ältere Versionen lesen „abgeschaltet“. Fixture `settings-v1.5.0.json` | `[]` | 0.0.4 |
 | `quitConfirmation` | `{"enabled", "gesture"}` | an, `["up","down","up","right"]` | 0.0.4 |
 | `hudPosition` | `{"mode":"pointer"}` oder `{"mode":"screen","x","y"}` (Tausendstel) | Bildschirmmitte unten, `500/1000` | 0.0.4 |
 | `helpBarPosition` | wie `hudPosition` | `500/1000` | 0.0.4 |
 | `trailStyle` | `{"color": "accent" oder "#RRGGBB", "width"}` | `accent`, `4` | 0.0.4 |
-| `trailEffects` | `{"glow"?, "arrow"?: Wahrheitswert, "arrowSize"?: Ganzzahl 50–200 (Prozent)}`, Schlüssel und jedes Feld nur geschrieben, wenn abweichend; nur macOS nutzt ihn | Leuchten aus, Pfeil an, `100` | 1.1.0 |
+| `trailEffects` | `{"glow"?, "arrow"?: Wahrheitswert, "arrowSize"?: Ganzzahl 50–200 (Prozent)}`, Schlüssel und jedes Feld nur geschrieben, wenn abweichend; macOS, ab 1.5.0 auch Linux | Leuchten aus, Pfeil an, `100` | 1.1.0 |
 | `directionTolerance` | Ganzzahl, begrenzt auf den zulässigen Bereich | `20` | 0.0.4 |
 | `gestureTrigger` | 0.5.0: Vorgabename als Text (z. B. `"middleButtonDrag"`); ab 0.6.0: Objekt, für eine Taste `{"key", "label", "modifiers"}` (Beispiel in `settings-v0.6.0.json`) | Rechtsklick ziehen | 0.5.0 |
 | `searchMenuEntries` | Liste `{"id", "kind": "web"/"spotlight"/"finder", "name", "url"?, "enabled"}`, nur geschrieben, wenn abweichend | Standardliste | 0.0.9 |
@@ -187,6 +187,7 @@ Gelockt durch `GestoLinux/Tests/GestoAgentProtocolTests/WireContractTests.swift`
 | | `problem` | Titel, Text |
 | | `overlay-style` | 8 Felder: HUD-Anker (3), Hilfeleisten-Anker (3), Linienbreite, Farbe (`RRGGBB` oder `accent`) |
 | | `update-setting` | `1` oder `0` |
+| | `trail-effects` (ab 1.5.0) | Leuchten `1`/`0`, Pfeil `1`/`0`, Pfeilgröße in Prozent (50–200). Folgt auf `overlay-style`; ohne diese Nachricht zeichnet der Empfänger ohne Effekte |
 | | `search-menu-open` | Dreiergruppen `web` oder `files`, Titel, Vorlage (leer bei `files`) |
 | | `function-menu-open` (ab 1.3.0) | Menü-Nummer, dann Dreiergruppen: GTK-Symbolname (leer für keins), Titel, Kürzel-Text |
 | | `function-menu-close` (ab 1.3.0) | keine |
@@ -201,7 +202,7 @@ Gelockt durch `GestoLinux/Tests/GestoAgentProtocolTests/WireContractTests.swift`
 
 **Seitenadresse (ab 1.4.0).** Der Daemon zählt bei jedem `page-watch` (auch beim Beenden) und jedem `page-recheck` die Nummer hoch und nimmt nur Antworten mit der aktuellen Nummer an; ältere Antworten werden verworfen. `page-watch 1` ist eine neue Frage (anderes Fenster vorn, Agent-Neustart, Einstellungen, Fortsetzen): Der Agent vergisst dabei die zuvor gelesene Seite. `page-recheck` wird wie `page-watch 1` beantwortet, behält sie aber. Ob das Fenster ein Chromium-Browser ist, entscheidet der Daemon, nicht der Agent. `page-none` heißt immer „erlaubt“. Der Agent liest die Adresse nur nach `page-watch 1` und meldet bei jeder Änderung `page` oder `page-none`; Nachrichten des Agenten tragen nie Abfrage, Anker, Titel oder Text von Eingabefeldern.
 
-**Shell-Socket (ab 1.4.0).** Nur für die GNOME-Erweiterung unter Wayland. Der Daemon lauscht auf `$XDG_RUNTIME_DIR/gesto-shell.sock` (kein Rückfall auf einen anderen Ordner), nur in GNOME-Wayland-Sitzungen, Rechte 0600, und prüft per `SO_PEERCRED`, dass die Gegenseite derselbe Nutzer ist. Das ist die Grenze: Der Socket trennt Nutzer, nicht Programme desselben Nutzers. Die erste Zeile muss `shell-hello` mit Protokollversion (`1`), Rolle (`main` oder `probe`), Version der Erweiterung und Version der Shell sein; der Daemon antwortet `shell-welcome` oder `shell-reject` und lehnt Shell-Versionen außer 46 ab. Zeilenformat wie beim Agent-Socket, längste Zeile 16 384 Byte, Auswahltext höchstens 4096 Byte. Die Zeichen-Nachrichten (`hud-*`, `help-bar*`, `stroke-begin`, `trail-point`, `overlay-style`, `function-menu-*`, `launch-files`) sind Byte für Byte die des Agent-Sockets.
+**Shell-Socket (ab 1.4.0).** Nur für die GNOME-Erweiterung unter Wayland. Der Daemon lauscht auf `$XDG_RUNTIME_DIR/gesto-shell.sock` (kein Rückfall auf einen anderen Ordner), nur in GNOME-Wayland-Sitzungen, Rechte 0600, und prüft per `SO_PEERCRED`, dass die Gegenseite derselbe Nutzer ist. Das ist die Grenze: Der Socket trennt Nutzer, nicht Programme desselben Nutzers. Die erste Zeile muss `shell-hello` mit Protokollversion (`1`), Rolle (`main` oder `probe`), Version der Erweiterung und Version der Shell sein; der Daemon antwortet `shell-welcome` oder `shell-reject` und lehnt Shell-Versionen außer 46 ab. Zeilenformat wie beim Agent-Socket, längste Zeile 16 384 Byte, Auswahltext höchstens 4096 Byte. Die Zeichen-Nachrichten (`hud-*`, `help-bar*`, `stroke-begin`, `trail-point`, `overlay-style`, `trail-effects`, `function-menu-*`, `launch-files`) sind Byte für Byte die des Agent-Sockets.
 
 | Richtung | Art | Felder nach der Art |
 |---|---|---|

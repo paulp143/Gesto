@@ -1,7 +1,7 @@
-/// Glow and arrow of the macOS trail (issues #303, #304, #306). Stored under "trailEffects" as
+/// Glow and arrow of the trail (issues #303, #304, #306). Stored under "trailEffects" as
 /// {"glow"?: Bool, "arrow"?: Bool, "arrowSize"?: percent}. The key, and each field inside it, is written
 /// only when it differs from the default, so unchanged settings follow the defaults of future versions.
-/// Linux reads and keeps the value but does not use it.
+/// Linux uses it since 1.5.0 (#350).
 public struct TrailEffects: Hashable, Sendable {
     /// Off: the measurement in issue #304 (18.12.2026) exceeded the threshold, about +2.4 percentage points
     /// CPU in Gesto and +6.2 in WindowServer while drawing. The user can turn it on in Appearance › Line › Advanced.
