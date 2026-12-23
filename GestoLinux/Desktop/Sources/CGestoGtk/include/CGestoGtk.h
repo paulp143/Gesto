@@ -154,6 +154,11 @@ typedef void (*gesto_stroke_cb)(void *context, int phase, double x, double y);
 void *gesto_stroke_area_new(int width, int height, int line_width, unsigned rgb);
 void gesto_stroke_area_connect(void *area, gesto_stroke_cb cb, void *ctx, gesto_release release);
 
+/* The keyboard layout for a recorded combination (issue #345): the length written, 0 if unknown. The first is the
+   bytes of _XKB_RULES_NAMES (X11), the second the active xkb input source of GNOME, such as "de+nodeadkeys". */
+int gesto_x11_layout_rules(unsigned char *buffer, int size);
+int gesto_gnome_input_source(char *buffer, int size);
+
 /*
  * Overlay (X11 only): the HUD and the help bar, placed by the daemon's settings. Both windows
  * are override-redirect, never take the keyboard focus and let clicks pass through.

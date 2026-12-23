@@ -676,6 +676,18 @@ static void trigger_click_pressed(GtkGestureClick *gesture, int n_press, double 
     capture->cb(capture->context, 0, button, modifiers, "");
 }
 
+static void trigger_capture_free(trigger_capture *capture) {
+    if (capture->release != NULL) {
+        capture->release(capture->context);
+    }
+    g_free(capture);
+}
+
+static void trigger_capture_window_gone(gpointer data, GObject *window) {
+    (void)window;
+    trigger_capture_free(data);
+}
+
 void *gesto_trigger_capture_start(void *window, gesto_trigger_cb cb, void *context, gesto_release release) {
     trigger_capture *capture = g_new0(trigger_capture, 1);
     capture->window = GTK_WIDGET(window);
@@ -694,6 +706,8 @@ void *gesto_trigger_capture_start(void *window, gesto_trigger_cb cb, void *conte
     gtk_event_controller_set_propagation_phase(GTK_EVENT_CONTROLLER(capture->click), GTK_PHASE_CAPTURE);
     g_signal_connect(capture->click, "pressed", G_CALLBACK(trigger_click_pressed), capture);
     gtk_widget_add_controller(capture->window, GTK_EVENT_CONTROLLER(capture->click));
+    /* A window that closes while recording releases the capture; its controllers go with it. */
+    g_object_weak_ref(G_OBJECT(capture->window), trigger_capture_window_gone, capture);
     return capture;
 }
 
@@ -702,9 +716,7 @@ void gesto_trigger_capture_stop(void *token) {
     if (capture == NULL) return;
     gtk_widget_remove_controller(capture->window, capture->keys);
     gtk_widget_remove_controller(capture->window, GTK_EVENT_CONTROLLER(capture->click));
-    if (capture->release != NULL) {
-        capture->release(capture->context);
-    }
-    g_free(capture);
+    g_object_weak_unref(G_OBJECT(capture->window), trigger_capture_window_gone, capture);
+    trigger_capture_free(capture);
 }
 

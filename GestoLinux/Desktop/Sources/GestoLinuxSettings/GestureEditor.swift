@@ -15,11 +15,17 @@ final class GestureEditor {
     private let window: Widget
     private let preview: Widget
     private let dropdown: Widget
+    private let recordButton: Widget
+    private let nameRow: Widget
+    private let nameEntry: Widget
     private let note: Widget
     private let message: Widget
     private let applyButton: Widget
     /// Set while the dropdown is updated from the model, so its signal does not write the value back.
     private var isApplying = false
+    /// The recording of a key combination, `nil` while none runs.
+    private var capture: KeyCapture?
+    private var shortcutCapture = ShortcutCapture(layout: .us)
 
     static func present(parent: Widget, scope: GestureScope, mode: GestureEditorModel.Mode, controller: SettingsController) {
         _ = GestureEditor(parent: parent, scope: scope, mode: mode, controller: controller)
@@ -32,6 +38,9 @@ final class GestureEditor {
         window = gesto_dialog_window_new(parent, model.windowTitle, 400, 600)
         preview = gesto_label_new("–")
         dropdown = Self.makeDropdown([Localization.text(de: "Aktion wählen …", en: "Choose an action …")] + model.choices.map(\.title))
+        recordButton = gesto_button_new(Self.recordTitle)
+        nameEntry = gesto_entry_new(Localization.text(de: "Name", en: "Name"))
+        nameRow = settingsRow(Localization.text(de: "Name", en: "Name"), control: nameEntry)
         note = hint("")
         message = hint("")
         applyButton = gesto_button_new(Localization.text(de: "Übernehmen", en: "Apply"))
@@ -81,12 +90,21 @@ final class GestureEditor {
             refresh()
         }
 
+        gesto_box_append(content, recordButton)
+        onClicked(recordButton) { [self] in
+            if capture == nil { startRecording() } else { stopRecording(); refresh() }
+        }
+        gesto_box_append(content, nameRow)
+
         gesto_box_append(content, note)
         gesto_box_append(content, message)
 
         let actions = gesto_box_new(0, 6)!
         let cancel = gesto_button_new(Localization.text(de: "Abbrechen", en: "Cancel"))!
-        onClicked(cancel) { [self] in gesto_window_close(window) }
+        onClicked(cancel) { [self] in
+            stopRecording()
+            gesto_window_close(window)
+        }
         onClicked(applyButton) { [self] in save() }
         gesto_box_append(actions, cancel)
         gesto_box_append(actions, applyButton)
@@ -107,15 +125,62 @@ final class GestureEditor {
 
     private func save() {
         var outcome = GestureSaveOutcome.saved
+        let name = gesto_entry_get_text(nameEntry).map { String(cString: $0) } ?? ""
         let written = controller.change { [self] settings in
-            outcome = model.save(shortcutTitle: "", in: &settings)
+            outcome = model.save(shortcutTitle: name, in: &settings)
         }
         if !written {
             show(message: Localization.text(de: "Konnte nicht gespeichert werden.", en: "Could not save."))
         } else if case .refused(let text) = outcome {
             show(message: text)
         } else {
+            stopRecording()
             gesto_window_close(window)
+        }
+    }
+
+    private static var recordTitle: String {
+        Localization.text(de: "Tastenkombination aufnehmen …", en: "Record Key Combination …")
+    }
+
+    private func startRecording() {
+        shortcutCapture = ShortcutCapture(layout: ActiveLayout.current(environment: ProcessInfo.processInfo.environment))
+        capture = KeyCapture(surface: window) { [self] kind, code, modifiers, label in
+            recordedInput(kind: kind, code: code, modifiers: modifiers, label: label)
+        }
+        gesto_button_set_label(recordButton, Localization.text(de: "Aufnahme abbrechen", en: "Stop Recording"))
+        show(message: Localization.text(de: "Drücke die Kombination. Escape bricht ab.", en: "Press the combination. Escape cancels."))
+    }
+
+    private func stopRecording() {
+        capture?.stop()
+        capture = nil
+        gesto_button_set_label(recordButton, Self.recordTitle)
+    }
+
+    private func recordedInput(kind: Int, code: UInt32, modifiers: UInt32, label: String) {
+        guard capture != nil else { return }
+        switch shortcutCapture.handle(kind: Int32(kind), code: code, modifiers: modifiers, label: label) {
+        case .waiting:
+            return
+        case .rejected(let reason):
+            show(message: reason)
+        case .cancelled:
+            end { [self] in refresh() }
+        case .recorded(let shortcut):
+            end { [self] in
+                model.record(shortcut)
+                gesto_entry_set_text(nameEntry, shortcut.suggestedTitle)
+                refresh()
+            }
+        }
+    }
+
+    /// Stops the recording after the current event: the capture's callback must not release its own context.
+    private func end(_ then: @escaping () -> Void) {
+        afterCurrentEvent { [self] in
+            stopRecording()
+            then()
         }
     }
 
@@ -134,6 +199,7 @@ final class GestureEditor {
         gesto_widget_set_visible(note, model.note == nil ? 0 : 1)
         show(message: model.message)
         gesto_widget_set_sensitive(applyButton, model.canSave ? 1 : 0)
+        gesto_widget_set_visible(nameRow, model.recorded == nil ? 0 : 1)
     }
 }
 #endif
