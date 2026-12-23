@@ -936,9 +936,10 @@ input_tests() {
     echo "down up" >"$GESTO_HEADLESS_ROOT/strokes"
     sleep 0.5
     lines "$daemon_log" "$shortcut" 1 || die "the shortcut ran while Alt was held"
-    # The second press runs the first action at once; the second one waits.
+    # A second press runs nothing: both actions wait until Alt comes up, and then run.
     echo "down up" >"$GESTO_HEADLESS_ROOT/strokes"
-    testbed_logged "$shortcut" 2
+    sleep 0.5
+    lines "$daemon_log" "$shortcut" 1 || die "the first shortcut ran while Alt was held"
     release 56
     testbed_logged "$shortcut" 3
 
