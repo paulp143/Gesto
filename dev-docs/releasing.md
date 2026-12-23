@@ -76,7 +76,7 @@ Zuerst ein Release-Issue aus der Vorlage „Release“ anlegen und darin die [Re
 3. Den Abschnitt `## X.Y.Z` in `ReleaseNotes.md` und `ReleaseNotes.en.md` schreiben (siehe „Neuerungen schreiben“), den Nutzer beide gegenlesen lassen und per PR nach `main` bringen. `scripts/release/check-release-notes.sh --version X.Y.Z` muss grün sein. Der Workflow bricht sonst vor dem Build ab.
 4. Tag setzen und pushen: `git tag vX.Y.Z && git push origin vX.Y.Z`.
 5. Den Workflow „Release“ abwarten. Er prüft zuerst `ReleaseNotes.md` und `ReleaseNotes.en.md`, baut danach die universelle App, signiert sie, erzeugt `Gesto-X.Y.Z.dmg` und `Gesto-X.Y.Z.zip` (das Archiv für das In-App-Update) samt `.sha256`-Dateien und legt einen Entwurf an. Unter Linux kommen das `.deb` und, wenn der Signaturschlüssel im Repo liegt, `gesto-X.Y.Z-linux-amd64.tar.gz` mit `.sha256` und `.sig` dazu (siehe „Linux-Update-Archiv“). Das Linux-Archiv und das `.deb` enthalten `share/gesto/ReleaseNotes.md` und `share/gesto/ReleaseNotes.en.md`.
-6. Den Entwurf auf GitHub prüfen und den Smoke-Test nach [smoke-test.md](smoke-test.md) durchführen.
+6. Den Entwurf auf GitHub prüfen, die Herkunftsnachweise kontrollieren (Release-Checkliste, Punkt 6) und den Smoke-Test nach [smoke-test.md](smoke-test.md) durchführen.
 7. Erst danach veröffentlichen und den Homebrew-Tap aktualisieren.
 
 ## Linux-Update-Archiv
@@ -133,6 +133,7 @@ Diese Liste ist die einzige Stelle; die Issue-Vorlage `.github/ISSUE_TEMPLATE/re
 4. Coverage geprüft: Die Job-Zusammenfassungen von `core-linux` und `app-macos` liegen auf oder über `scripts/ci/coverage-threshold.txt`, und jede neue Logikdatei unter 60 % ist begründet (siehe [coverage-baseline.md](coverage-baseline.md)).
 5. Tag gepusht und das Environment `release` freigegeben.
 6. Smoke-Test nach [smoke-test.md](smoke-test.md) mit der `.dmg` aus dem Entwurf durchgeführt: der Standardlauf immer, die Erweiterte Prüfung vor öffentlichen Releases und bei Änderungen an Onboarding, Berechtigung, Anmeldestart oder Einstellungen. Ergebnis im Release-Issue festgehalten (Version, Datum, macOS-Version, Befund).
+   Vorher die Herkunftsnachweise prüfen: die Dateien des Entwurfs in einen leeren Ordner laden (`gh release download vX.Y.Z --dir <Ordner>`), und für jede `.dmg`, `.zip`, `.deb` und `.tar.gz` muss `gh attestation verify <Datei> --repo paulp143/Gesto --signer-workflow paulp143/Gesto/.github/workflows/release.yml` bestehen. Die Nachweise kommen aus dem Job `attest` in `release.yml` und sind öffentlich, auch die von Testtags.
 7. Erst danach den Entwurf veröffentlichen. Testreleases bleiben Entwürfe und werden gelöscht (siehe „Testreleases“).
 8. Nach dem Veröffentlichen sofort den Homebrew-Tap aktualisieren (siehe „Homebrew-Tap aktualisieren“), dann das Release-Issue schließen. Entfällt bei Testreleases.
 

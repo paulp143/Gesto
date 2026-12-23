@@ -330,13 +330,58 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  release:
-    name: Create draft GitHub release
+  # Signed build provenance (GitHub artifact attestations) for every release file, so anyone can check that a
+  # download was built by this workflow. Its own job: the right to sign attestations and the third-party action
+  # never run next to the signing secrets. No environment, no secrets.
+  attest:
+    name: Attest the release files
     needs: [build, build-linux, sign-linux]
-    # sign-linux is skipped while there is no update key; then the release goes out without a Linux update archive.
-    # A failed or cancelled signing never publishes, and a signed build never publishes without its signature.
+    # The same condition as the release job: a skipped sign-linux must not skip this job.
     if: >-
       always() && needs.build.result == 'success' && needs.build-linux.result == 'success'
+      && (needs.sign-linux.result == 'success'
+      || (needs.sign-linux.result == 'skipped' && needs.build-linux.outputs.signed != 'true'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: gesto-release
+          path: dist
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: gesto-release-linux
+          path: dist
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        if: needs.build-linux.outputs.signed == 'true'
+        with:
+          name: gesto-release-linux-archive
+          path: dist
+
+      - name: Attest build provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            dist/Gesto-*.dmg
+            dist/Gesto-*.zip
+            dist/gesto_*.deb
+            ${{ needs.build-linux.outputs.signed == 'true' && 'dist/gesto-*-linux-amd64.tar.gz' || '' }}
+
+  release:
+    name: Create draft GitHub release
+    needs: [build, build-linux, sign-linux, attest]
+    # sign-linux is skipped while there is no update key; then the release goes out without a Linux update archive.
+    # A failed or cancelled signing never publishes, and a signed build never publishes without its signature.
+    # Without the attestations there is no draft either.
+    if: >-
+      always() && needs.build.result == 'success' && needs.build-linux.result == 'success'
+      && needs.attest.result == 'success'
       && (needs.sign-linux.result == 'success'
       || (needs.sign-linux.result == 'skipped' && needs.build-linux.outputs.signed != 'true'))
     runs-on: ubuntu-latest

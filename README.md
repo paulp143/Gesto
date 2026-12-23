@@ -58,6 +58,14 @@ Every release includes a checksum file next to the disk image. Put `Gesto-X.Y.Z.
 shasum -a 256 -c Gesto-X.Y.Z.dmg.sha256
 ```
 
+Optional, for releases after 1.5.0: check that the file was built by the release workflow of this repository. This needs the [GitHub CLI](https://cli.github.com/), signed in to a GitHub account.
+
+```sh
+gh attestation verify Gesto-X.Y.Z.dmg --repo paulp143/Gesto --signer-workflow paulp143/Gesto/.github/workflows/release.yml
+```
+
+This shows where the file comes from. It does not show that the code is harmless, and it does not replace notarization.
+
 ### Install
 
 - Open the `.dmg` file.
