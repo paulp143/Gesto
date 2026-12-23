@@ -264,6 +264,11 @@ struct PageWatchStateTests {
         #expect(state.finished(nil, canConfirm: true) == [.send(nil), .schedule])
         #expect(state.nameEvent().isEmpty)
         #expect(state.timerFired() == [.query])
+        // Also with `canConfirm` the read without a page leaves nothing for a quick check.
+        #expect(state.finished(nil, canConfirm: true).isEmpty)
+        #expect(state.nameEvent() == [.schedule])
+        #expect(state.timerMilliseconds == state.pauseMilliseconds)
+        #expect(state.timerFired() == [.query])
     }
 
     @Test func aQuestionDuringACheckReadsInFullAfterIt() {
@@ -385,6 +390,45 @@ struct PageWatchStateTests {
         #expect(state.finished(second) == [.send(second)])
     }
 
+    /// An event with a kept page runs a check first; the full read after a failed one is still the event's read.
+    @Test func aKnownPageLostThroughAFailedCheckOfTheWayIsReadOnceMoreAndNoMore() {
+        var state = checkable()
+        _ = state.event()
+        #expect(state.timerFired() == [.verify])
+        #expect(state.verifyFinished(confirmed: false) == [.query])
+        #expect(state.finished(nil) == [.send(nil), .schedule])
+        #expect(state.timerFired() == [.query])
+        #expect(state.finished(nil).isEmpty)
+        #expect(state.timerFired().isEmpty)
+    }
+
+    @Test func aKnownPageLostThroughAFailedQuickCheckIsReadOnceMoreAndNoMore() {
+        var state = checkable(canConfirm: true)
+        _ = state.nameEvent()
+        #expect(state.timerFired() == [.quickCheck])
+        #expect(state.quickCheckFinished(confirmed: false) == [.query])
+        #expect(state.finished(nil) == [.send(nil), .schedule])
+        #expect(state.timerFired() == [.query])
+        #expect(state.finished(nil).isEmpty)
+        #expect(state.timerFired().isEmpty)
+    }
+
+    @Test func aPageLostThroughAFailedRecheckIsNotRetried() {
+        var state = checkable()
+        #expect(state.watch(true, isRecheck: true) == [.verify])
+        #expect(state.verifyFinished(confirmed: false) == [.query])
+        #expect(state.finished(nil) == [.send(nil)])
+    }
+
+    @Test func aPageLostAfterAQuestionThatCameDuringAnEventCheckIsNotRetried() {
+        var state = checkable()
+        _ = state.event()
+        _ = state.timerFired()
+        #expect(state.watch(true).isEmpty)
+        #expect(state.verifyFinished(confirmed: true) == [.query])
+        #expect(state.finished(nil) == [.send(nil)])
+    }
+
     /// A question that finds no page is not retried by the state: the daemon asks again when it needs the page.
     @Test func aQuestionLosingTheKnownPageIsNotRetried() {
         var state = watching()
@@ -476,7 +520,7 @@ struct PageWatchStateTests {
     // MARK: Cheap rechecks
 
     /// A page that can be checked without a whole read, confirmed as kept.
-    private func checkable() -> PageWatchState {
+    private func checkable(canConfirm: Bool = false) -> PageWatchState {
         var state = PageWatchState()
         let kept = AtspiPageSnapshot(
             window: snapshot.window, document: snapshot.document, address: first,
@@ -484,10 +528,10 @@ struct PageWatchStateTests {
         )
         _ = state.watch(true)
         _ = state.connected(true)
-        _ = state.finished(first, snapshot: kept)
+        _ = state.finished(first, canConfirm: canConfirm, snapshot: kept)
         _ = state.rereadOnce()
         _ = state.timerFired()
-        _ = state.finished(first, snapshot: kept)
+        _ = state.finished(first, canConfirm: canConfirm, snapshot: kept)
         return state
     }
 

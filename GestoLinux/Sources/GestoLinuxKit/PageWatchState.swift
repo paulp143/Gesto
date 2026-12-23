@@ -44,6 +44,10 @@ public struct PageWatchState: Sendable {
     private var isVerifyDue = false
     /// An event came while a check ran.
     private var isEventDue = false
+    /// The running check was started by an event, not by a question of the daemon; and the full read after a failed
+    /// one of these still is the event's read.
+    private var isCheckForEvent = false
+    private var isReadAfterEventCheck = false
     /// Reports in a row that did not go into the socket.
     private var sendFailures = 0
     /// After that many the report is left until the daemon asks again: no read without an end.
@@ -87,6 +91,7 @@ public struct PageWatchState: Sendable {
             isSettledRead = false
             phase = .querying
             readCause = .afterCheck
+            isReadAfterEventCheck = isCheckForEvent
             return [.query]
         }
         phase = .ready
@@ -210,6 +215,7 @@ public struct PageWatchState: Sendable {
                lastSent == .some(kept.address) {
                 phase = .verifying
                 isAnsweringCheck = true
+                isCheckForEvent = false
                 isVerifyDue = false
                 readCause = cause
                 return [.verify]
@@ -226,6 +232,7 @@ public struct PageWatchState: Sendable {
         case .confirming, .verifying:
             // A check cannot answer a question: a full read follows it.
             isFullDue = true
+            isCheckForEvent = false
             return isMissingEvents ? [.registerMissingEvents] : []
         }
     }
@@ -319,6 +326,7 @@ public struct PageWatchState: Sendable {
             phase = .querying
             isSettledRead = false
             readCause = .afterCheck
+            isReadAfterEventCheck = isCheckForEvent
             return [.query]
         }
         phase = .ready
@@ -343,6 +351,7 @@ public struct PageWatchState: Sendable {
         if isVerifyDue, !isFullDue, previousPage != nil {
             isVerifyDue = false
             phase = .verifying
+            isCheckForEvent = false
             readCause = .reread
             return [.verify]
         }
@@ -352,11 +361,14 @@ public struct PageWatchState: Sendable {
             isFullDue = false
             isQuickDue = false
             phase = .verifying
+            isCheckForEvent = true
             readCause = .event
             return [.verify]
         }
         if canConfirm, isQuickDue, !isFullDue {
             isQuickDue = false
+            // A quick check only follows a title, which is an event.
+            isCheckForEvent = true
             phase = .confirming
             return [.quickCheck]
         }
@@ -379,6 +391,8 @@ public struct PageWatchState: Sendable {
         // The daemon was told a page before this read: a read that now finds none gets one more try, see below.
         let wasKnownPage: Bool
         if case .some(.some) = lastSent { wasKnownPage = true } else { wasKnownPage = false }
+        let isForEvent = readCause == .event || isReadAfterEventCheck
+        isReadAfterEventCheck = false
         self.canConfirm = canConfirm && page != nil
         if askedDuringQuery {
             // The question came after this read began: its answer may belong to an older window, so it is not told.
@@ -431,7 +445,7 @@ public struct PageWatchState: Sendable {
         } else {
             // A page the daemon knows that an event read now finds gone: one more read after the pause, once. The
             // window may only be changing; a second "none" is then taken as it is.
-            if wasKnownPage, readCause == .event, emptyRetries == 0 { emptyRetries = 1 }
+            if wasKnownPage, isForEvent, emptyRetries == 0 { emptyRetries = 1 }
             if emptyRetries > 0 {
                 emptyRetries -= 1
                 actions.append(contentsOf: schedule(full: true, cause: .retry))
