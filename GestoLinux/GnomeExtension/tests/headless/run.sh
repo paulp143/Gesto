@@ -674,19 +674,20 @@ frame_times_warm_up() {
     local redirected
     for redirected in true false; do
         gdbus call --session --timeout 8 --dest org.gnome.Shell --object-path /io/github/paulp143/GestoTestInput \
-            --method io.github.paulp143.GestoTestInput.FrameTimes "$redirected" >/dev/null || die "no warm-up frames"
+            --method io.github.paulp143.GestoTestInput.FrameTimes "$redirected" glow >/dev/null || die "no warm-up frames"
     done
 }
 
-# frame_times <true|false> <label>: the paint times of 64 frames with 8 new pieces each, up to 512 pieces across the
-# whole monitor, with or without the offscreen redirect of the line. The target is p99 below 16 ms.
+# frame_times <true|false> <none|arrow|glow> <label>: the paint times of 64 frames with 8 new pieces each, up to 512 pieces across the
+# whole monitor, with or without the offscreen redirect of the line, and without effects, with the arrow or with
+# arrow and glow. The target is p99 below 16 ms.
 frame_times() {
     local answer
     answer="$(gdbus call --session --timeout 8 --dest org.gnome.Shell \
         --object-path /io/github/paulp143/GestoTestInput \
-        --method io.github.paulp143.GestoTestInput.FrameTimes "$1")" || die "no frame times $2"
+        --method io.github.paulp143.GestoTestInput.FrameTimes "$1" "$2")" || die "no frame times $3"
     answer="${answer#"('"}"
-    echo "MEASURED: paint time of the line $2: ${answer%"',)"}"
+    echo "MEASURED: paint time of the line $3: ${answer%"',)"}"
 }
 
 # A short message goes by itself, and a newer one replaces the wait of the older one.
@@ -934,8 +935,10 @@ input_tests() {
     overlay_tests
     text_tests
     frame_times_warm_up
-    frame_times true "with offscreen redirect"
-    frame_times false "without offscreen redirect"
+    frame_times true none "with offscreen redirect"
+    frame_times false none "without offscreen redirect"
+    frame_times true arrow "with the arrow"
+    frame_times true glow "with arrow and glow"
 
     echo "== Alt and click"
     start_testbed alt-click '"optionPrimaryButtonDrag"'

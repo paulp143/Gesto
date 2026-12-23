@@ -22,7 +22,7 @@ const INTERFACE = `
     <method name="FocusedWindow"><arg type="s" direction="out"/></method>
     <method name="Shot"><arg type="s" direction="in"/></method>
     <method name="Text"><arg type="s" direction="in"/><arg type="u" direction="in"/></method>
-    <method name="FrameTimes"><arg type="b" direction="in"/><arg type="s" direction="out"/></method>
+    <method name="FrameTimes"><arg type="b" direction="in"/><arg type="s" direction="in"/><arg type="s" direction="out"/></method>
   </interface>
 </node>`;
 
@@ -160,14 +160,16 @@ export default class GestoTestInput extends Extension {
     /**
      * Draws the longest line with Gesto's own overlay and returns how long the frames with new pieces took to paint,
      * until the GPU had finished them. Without `redirected` the line is painted piece by piece, to show what the
-     * redirect costs; only this test can switch that.
+     * redirect costs; only this test can switch that. `effects` is "none", "arrow" or "glow" (arrow and glow): set
+     * here, or the line would keep the effects of the last daemon.
      */
-    FrameTimesAsync([redirected], invocation) {
+    FrameTimesAsync([redirected, effects], invocation) {
         this._stopMeasuring();
         const overlay = gestoOverlay();
         let index = 0;
         overlay._pointer = () => measuredPoint(index);
         overlay.handle({type: 'overlay-style', hud: {mode: 'screen', x: 500, y: 1000}, width: 4, color: 'accent'});
+        overlay.handle({type: 'trail-effects', glow: effects === 'glow', arrow: effects !== 'none', arrowPercent: 100});
         overlay.handle({type: 'stroke-begin'});
         overlay.handle({type: 'hud-show'});
         if (!redirected)

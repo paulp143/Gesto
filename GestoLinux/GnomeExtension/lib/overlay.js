@@ -27,6 +27,8 @@ const LABEL_STYLE = 'font-size: 11pt; text-align: center;';
 const HELP_TITLE_STYLE = 'font-weight: bold; margin-bottom: 6px;';
 const HELP_ARROWS_STYLE = 'font-weight: bold; margin-right: 12px;';
 /** Until the daemon sends one: both at the bottom center and a 4 px line in the accent colour. */
+/** Until the daemon tells: no glow and no arrow, as with a daemon that does not know them. */
+const NO_EFFECTS = {glow: false, arrow: false, arrowPercent: 100};
 const DEFAULT_STYLE = {
     hud: {mode: 'screen', x: 500, y: 1000}, helpBar: {mode: 'screen', x: 500, y: 1000}, width: 4, color: 'accent',
 };
@@ -37,8 +39,7 @@ export class Overlay {
         this._style = DEFAULT_STYLE;
         this._path = new TrailPath();
         this._arrowPath = new ArrowTrail();
-        /** Until the daemon tells: no arrow, as an older daemon would have it. */
-        this._effects = {glow: false, arrow: false, arrowPercent: 100};
+        this._effects = NO_EFFECTS;
         /** The effects of the running stroke. */
         this._strokeEffects = this._effects;
         this._trail = null;
@@ -120,6 +121,8 @@ export class Overlay {
 
     /** The daemon is gone, or the extension is disabled: nothing stays on screen. */
     clear() {
+        // The next daemon may not know the effects and would never send any.
+        this._effects = NO_EFFECTS;
         this._guard(() => this._removeAll());
     }
 
