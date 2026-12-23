@@ -146,6 +146,12 @@ void *gesto_position_preview_new(int width, int height);
 void gesto_position_preview_set_box(void *preview, int x, int y, int width, int height, int at_pointer);
 void gesto_position_preview_connect_drop(void *preview, gesto_point_cb cb, void *ctx, gesto_release release);
 
+/* The drawing area of the gesture dialog (issue #343). `phase` 0 begin, 1 move, 2 end, 3 cancel; x and y in the
+   widget's pixels. Every mouse button draws. The area shows the stroke; `release(ctx)` runs when it is destroyed. */
+typedef void (*gesto_stroke_cb)(void *context, int phase, double x, double y);
+void *gesto_stroke_area_new(int width, int height, int line_width, unsigned rgb);
+void gesto_stroke_area_connect(void *area, gesto_stroke_cb cb, void *ctx, gesto_release release);
+
 /*
  * Overlay (X11 only): the HUD and the help bar, placed by the daemon's settings. Both windows
  * are override-redirect, never take the keyboard focus and let clicks pass through.
