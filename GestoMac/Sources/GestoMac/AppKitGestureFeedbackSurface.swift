@@ -8,24 +8,26 @@ final class AppKitGestureFeedbackSurface: GestureFeedbackSurface {
     private(set) var trailPanel: OverlayPanel?
     private(set) var hudPanel: OverlayPanel?
     private(set) var trailLayer: CAShapeLayer?
+    /// Holds line and arrow and carries their transparency, so their overlap is not darker than the line.
+    private(set) var strokeGroup: CALayer?
     /// Blurred glow below the line (issue #304): draws nothing itself, only a shadow of `shadowPath`, the
     /// outline of the whole trail. One blur pass for the whole trail; hidden while glow is off.
     private(set) var glowLayer: CAShapeLayer?
     /// Filled arrow head at the tip (issue #303), above the line. Hidden while the arrow is off.
     private(set) var arrowLayer: CAShapeLayer?
+    /// The arrow of the current stroke; its heading stays while no new one can be measured.
+    private var arrow: TrailArrow?
     /// HUD position and trail look (issue #177). Set by `AppDelegate` when settings change, never read from
     /// `GestoSettings` here, so a stroke costs nothing extra.
     var appearance: FeedbackAppearance = .default {
         didSet {
-            customTrailColor = TrailColorConversion.cgColor(appearance.trailColor)
-            customGlowColor = TrailColorConversion.cgColor(appearance.trailColor, opacity: 1)
+            customColor = TrailColorConversion.cgColor(appearance.trailColor, opacity: 1)
             applyEffectVisibility()
         }
     }
-    /// `appearance.trailColor` converted once; `nil` means the system accent colour (issue #177).
-    private var customTrailColor: CGColor?
-    /// Glow colour converted once; `nil` means the system accent colour.
-    private var customGlowColor: CGColor?
+    /// `appearance.trailColor` converted once, opaque, for line, arrow and glow; `nil` means the system
+    /// accent colour (issue #177).
+    private var customColor: CGColor?
     /// Width of the blurred outline as a multiple of the line width.
     static let glowOutlineFactor: CGFloat = 1.5
     /// Blur radius: `max(glowMinimumRadius, glowRadiusFactor · line width)`.
@@ -63,6 +65,7 @@ final class AppKitGestureFeedbackSurface: GestureFeedbackSurface {
     private static let unconstrained = CGSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
 
     func beginStroke(at origin: GesturePoint) {
+        arrow = nil
         let screens = NSScreen.screens
         guard let primary = screens.first else { return }
         primaryScreenHeight = primary.frame.height
@@ -81,19 +84,18 @@ final class AppKitGestureFeedbackSurface: GestureFeedbackSurface {
         if let layer = trailLayer {
             CATransaction.begin()
             CATransaction.setDisableActions(true)
-            let accent = NSColor.controlAccentColor
-            let lineColor = customTrailColor ?? accent.withAlphaComponent(TrailStyle.opacity).cgColor
-            let glowColor = customGlowColor ?? accent.withAlphaComponent(1).cgColor
+            let color = customColor ?? NSColor.controlAccentColor.withAlphaComponent(1).cgColor
             let bounds = CGRect(origin: .zero, size: screen.frame.size)
+            strokeGroup?.frame = bounds
             for effectLayer in [glowLayer, layer, arrowLayer].compactMap({ $0 }) {
                 effectLayer.frame = bounds
                 effectLayer.contentsScale = screen.backingScaleFactor
             }
             layer.lineWidth = appearance.trailWidth
-            layer.strokeColor = lineColor
-            glowLayer?.shadowColor = glowColor
+            layer.strokeColor = color
+            glowLayer?.shadowColor = color
             glowLayer?.shadowRadius = max(Self.glowMinimumRadius, appearance.trailWidth * Self.glowRadiusFactor)
-            arrowLayer?.fillColor = lineColor
+            arrowLayer?.fillColor = color
             CATransaction.commit()
         }
         panel.orderFrontRegardless()
@@ -104,8 +106,11 @@ final class AppKitGestureFeedbackSurface: GestureFeedbackSurface {
     func setTrail(_ points: [GesturePoint]) {
         guard let panel = trailPanel, let layer = trailLayer else { return }
         let effects = appearance.trailEffects
-        let head = effects.showsArrow
-            ? TrailArrowHead(points: points, lineWidth: Double(appearance.trailWidth), scale: effects.arrowScale)
+        arrow = effects.showsArrow
+            ? TrailArrow(
+                points: points, lineWidth: Double(appearance.trailWidth), scale: effects.arrowScale,
+                previousHeading: arrow?.heading
+            )
             : nil
         let frame = panel.frame
         let height = primaryScreenHeight
@@ -113,9 +118,8 @@ final class AppKitGestureFeedbackSurface: GestureFeedbackSurface {
             OverlayGeometry.localPoint(point, primaryScreenHeight: height, in: frame)
         }
         let path = CGMutablePath()
-        let lastIndex = head?.lineEndIndex ?? (points.count - 1)
         var index = 0
-        while index <= lastIndex {
+        while index < points.count {
             let point = local(points[index])
             if index == 0 {
                 path.move(to: point)
@@ -125,12 +129,12 @@ final class AppKitGestureFeedbackSurface: GestureFeedbackSurface {
             index += 1
         }
         var arrowPath: CGMutablePath?
-        if let head {
-            path.addLine(to: local(head.lineEnd))
+        if let arrow {
+            // This corner order winds like the line outline, so the glow has no hole where they overlap.
             let triangle = CGMutablePath()
-            triangle.move(to: local(head.tip))
-            triangle.addLine(to: local(head.baseLeft))
-            triangle.addLine(to: local(head.baseRight))
+            triangle.move(to: local(arrow.tip))
+            triangle.addLine(to: local(arrow.baseLeft))
+            triangle.addLine(to: local(arrow.baseRight))
             triangle.closeSubpath()
             arrowPath = triangle
         }
@@ -284,6 +288,7 @@ final class AppKitGestureFeedbackSurface: GestureFeedbackSurface {
             arrowLayer?.path = nil
             CATransaction.commit()
         }
+        arrow = nil
         trailPanel?.orderOut(nil)
     }
 
@@ -302,9 +307,14 @@ final class AppKitGestureFeedbackSurface: GestureFeedbackSurface {
             glowLayer.isHidden = !effects.showsGlow
             if !effects.showsGlow { glowLayer.shadowPath = nil }
         }
+        // Without the arrow nothing overlaps the line, and the group needs no offscreen pass.
+        strokeGroup?.allowsGroupOpacity = effects.showsArrow
         if let arrowLayer {
             arrowLayer.isHidden = !effects.showsArrow
-            if !effects.showsArrow { arrowLayer.path = nil }
+            if !effects.showsArrow {
+                arrowLayer.path = nil
+                arrow = nil
+            }
         }
         CATransaction.commit()
     }
@@ -353,9 +363,16 @@ final class AppKitGestureFeedbackSurface: GestureFeedbackSurface {
             "contentsScale": NSNull(),
             "hidden": NSNull(),
         ]
+        // Line and arrow are opaque and fade together; the glow stays outside, with its own opacity.
+        let stroke = CALayer()
+        stroke.opacity = Float(TrailStyle.opacity)
+        stroke.allowsGroupOpacity = appearance.trailEffects.showsArrow
+        stroke.actions = ["bounds": NSNull(), "position": NSNull()]
+        stroke.addSublayer(layer)
+        stroke.addSublayer(arrow)
         panel.contentView?.layer?.addSublayer(glow)
-        panel.contentView?.layer?.addSublayer(layer)
-        panel.contentView?.layer?.addSublayer(arrow)
+        panel.contentView?.layer?.addSublayer(stroke)
+        strokeGroup = stroke
         trailPanel = panel
         glowLayer = glow
         trailLayer = layer
