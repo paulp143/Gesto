@@ -6,16 +6,16 @@ import Testing
 /// reads too (issue #350), so both draw the same arrow.
 @Suite("Trail arrow fixtures")
 struct TrailArrowFixtureTests {
-    struct Head: Decodable {
-        let lineEndIndex: Int
-        let lineEnd, tip, baseLeft, baseRight: [Double]
+    struct Arrow: Decodable {
+        let heading, tip, baseLeft, baseRight: [Double]
     }
 
     struct Case: Decodable {
         let name: String
         let points: [[Double]]
         let lineWidth, scale: Double
-        let head: Head?
+        let previousHeading: [Double]?
+        let arrow: Arrow?
     }
 
     private static let cases: [Case] = {
@@ -37,20 +37,23 @@ struct TrailArrowFixtureTests {
     @Test func theCoreGivesTheExpectedArrow() {
         for entry in Self.cases {
             let points = entry.points.map { GesturePoint(x: $0[0], y: $0[1], timestamp: 0) }
-            let head = TrailArrowHead(points: points, lineWidth: entry.lineWidth, scale: entry.scale)
-            guard let expected = entry.head else {
-                #expect(head == nil, "\(entry.name)")
+            let previous = entry.previousHeading.map { TrailArrow.Heading(dx: $0[0], dy: $0[1]) }
+            let arrow = TrailArrow(
+                points: points, lineWidth: entry.lineWidth, scale: entry.scale, previousHeading: previous
+            )
+            guard let expected = entry.arrow else {
+                #expect(arrow == nil, "\(entry.name)")
                 continue
             }
-            guard let head else {
+            guard let arrow else {
                 Issue.record("\(entry.name): no arrow")
                 continue
             }
-            #expect(head.lineEndIndex == expected.lineEndIndex, "\(entry.name)")
-            #expect(close(head.lineEnd, expected.lineEnd), "\(entry.name)")
-            #expect(close(head.tip, expected.tip), "\(entry.name)")
-            #expect(close(head.baseLeft, expected.baseLeft), "\(entry.name)")
-            #expect(close(head.baseRight, expected.baseRight), "\(entry.name)")
+            let heading = GesturePoint(x: arrow.heading.dx, y: arrow.heading.dy, timestamp: 0)
+            #expect(close(heading, expected.heading), "\(entry.name)")
+            #expect(close(arrow.tip, expected.tip), "\(entry.name)")
+            #expect(close(arrow.baseLeft, expected.baseLeft), "\(entry.name)")
+            #expect(close(arrow.baseRight, expected.baseRight), "\(entry.name)")
         }
     }
 }

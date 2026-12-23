@@ -1,5 +1,12 @@
 # Neuerungen in Gesto
 
+## 1.5.1
+
+### Behoben
+- Beim langen Kritzeln zog sich die Linie zusammen und wurde eckig. Kehren und Ecken bleiben jetzt deutlich länger erhalten
+- In engen Drehungen verschwand der Pfeil kurz oder veränderte die Linie. Er liegt jetzt auf der Linie und dreht sich mit
+- (nur Linux) Mit der GNOME-Erweiterung verschwand bei langen Strichen der Anfang der Linie. Die Korrekturen wirken dort erst, nachdem Sie sich einmal ab- und wieder angemeldet haben
+
 ## 1.5.0
 
 ### Neu

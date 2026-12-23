@@ -1,5 +1,12 @@
 # What's New in Gesto
 
+## 1.5.1
+
+### Fixed
+- When scribbling for a long time, the line shrank and became angular. Reversals and corners now stay much longer
+- In tight turns the arrow disappeared for a moment or changed the line. It now lies on the line and turns with it
+- (Linux only) With the GNOME extension, the beginning of long strokes disappeared. The fixes take effect there after you log out and back in once
+
 ## 1.5.0
 
 ### New

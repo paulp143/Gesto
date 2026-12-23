@@ -32,7 +32,7 @@
 # trigger (about 10 s together).
 # The same section checks the line and the HUD of a stroke: what is on screen during and after it, that a click goes
 # through, the teardown at disable() and the style after a new connection, and that a short message goes by itself.
-# It measures and prints the paint time of a line of 512 pieces across the whole monitor, with and without the
+# It measures and prints the paint time of a line of 1536 points across the whole monitor, with and without the
 # offscreen redirect (switched by the input extension only), about 3 s together.
 # It also covers the help bar and the function menu (opening, Esc, a choice, the screen edge, a new stroke, the window
 # going away, disable(), a pause, the daemon going away) and the search menu: a made-up word is selected in a window
@@ -678,9 +678,9 @@ frame_times_warm_up() {
     done
 }
 
-# frame_times <true|false> <none|arrow|glow> <label>: the paint times of 64 frames with 8 new pieces each, up to 512 pieces across the
+# frame_times <true|false> <none|arrow|glow> <label>: the times to place and paint of 192 frames with 8 new points each, up to 1536 points across the
 # whole monitor, with or without the offscreen redirect of the line, and without effects, with the arrow or with
-# arrow and glow. The target is p99 below 16 ms.
+# arrow and glow. The target is p99 and the slowest frame with thinning below 16 ms (with glow only reported).
 frame_times() {
     local answer
     answer="$(gdbus call --session --timeout 8 --dest org.gnome.Shell \

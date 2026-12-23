@@ -86,22 +86,22 @@
    ],
    "lineWidth": 4,
    "scale": 1.0,
-   "head": {
-    "lineEndIndex": 15,
-    "lineEnd": [
-     79.0,
+   "previousHeading": null,
+   "arrow": {
+    "heading": [
+     1.0,
      0.0
     ],
     "tip": [
-     95,
-     0
+     99.0,
+     0.0
     ],
     "baseLeft": [
-     81.0,
+     85.0,
      9.1
     ],
     "baseRight": [
-     81.0,
+     85.0,
      -9.1
     ]
    }
@@ -232,23 +232,23 @@
    ],
    "lineWidth": 12,
    "scale": 2.0,
-   "head": {
-    "lineEndIndex": 13,
-    "lineEnd": [
-     52.36039,
-     52.36039
+   "previousHeading": null,
+   "arrow": {
+    "heading": [
+     0.707107,
+     0.707107
     ],
     "tip": [
-     116,
-     116
+     124.485281,
+     124.485281
     ],
     "baseLeft": [
-     17.995,
-     95.211061
+     26.480282,
+     103.696342
     ],
     "baseRight": [
-     95.211061,
-     17.995
+     103.696342,
+     26.480282
     ]
    }
   },
@@ -418,60 +418,93 @@
    ],
    "lineWidth": 4,
    "scale": 1.0,
-   "head": {
-    "lineEndIndex": 36,
-    "lineEnd": [
-     47.298866,
-     71.862843
+   "previousHeading": null,
+   "arrow": {
+    "heading": [
+     0.611798,
+     -0.791014
     ],
     "tip": [
-     56.444,
-     58.734
+     58.891192,
+     55.569944
     ],
     "baseLeft": [
-     55.909038,
-     75.423033
+     57.524246,
+     72.211502
     ],
     "baseRight": [
-     40.974978,
-     65.020443
+     43.127792,
+     61.076777
     ]
    }
   },
   {
-   "name": "too-short",
+   "name": "tight-circle",
    "points": [
     [
-     0,
-     0
+     104.0,
+     100.0
     ],
     [
-     5,
-     0
+     102.875,
+     102.781
     ],
     [
-     10,
-     0
+     100.133,
+     103.998
+    ],
+    [
+     97.316,
+     102.966
+    ],
+    [
+     96.009,
+     100.265
+    ],
+    [
+     96.947,
+     97.416
+    ],
+    [
+     99.602,
+     96.02
+    ],
+    [
+     102.481,
+     96.863
+    ],
+    [
+     103.965,
+     99.47
     ]
    ],
    "lineWidth": 4,
    "scale": 1.0,
-   "head": null
-  },
-  {
-   "name": "single-point",
-   "points": [
-    [
-     3,
-     3
-    ]
+   "previousHeading": [
+    1,
+    0
    ],
-   "lineWidth": 4,
-   "scale": 1.0,
-   "head": null
+   "arrow": {
+    "heading": [
+     0.99503,
+     -0.099576
+    ],
+    "tip": [
+     107.94512,
+     99.071696
+    ],
+    "baseLeft": [
+     94.920841,
+     109.520532
+    ],
+    "baseRight": [
+     93.10856,
+     91.410986
+    ]
+   }
   },
   {
-   "name": "reversal",
+   "name": "reversal-held",
    "points": [
     [
      0,
@@ -523,54 +556,166 @@
     ],
     [
      60,
-     1
-    ],
-    [
-     54,
-     1
-    ],
-    [
-     48,
-     1
-    ],
-    [
-     42,
-     1
-    ],
-    [
-     36,
-     1
-    ],
-    [
-     30,
-     1
-    ],
-    [
-     24,
-     1
+     0
     ]
    ],
    "lineWidth": 4,
    "scale": 1.0,
-   "head": {
-    "lineEndIndex": 15,
-    "lineEnd": [
-     40.0,
-     1.0
+   "previousHeading": [
+    1,
+    0
+   ],
+   "arrow": {
+    "heading": [
+     1,
+     0
     ],
     "tip": [
-     24,
-     1
+     64,
+     0
     ],
     "baseLeft": [
-     38.0,
-     -8.1
+     50.0,
+     9.1
     ],
     "baseRight": [
-     38.0,
-     10.1
+     50.0,
+     -9.1
     ]
    }
+  },
+  {
+   "name": "reversal-without-previous",
+   "points": [
+    [
+     0,
+     0
+    ],
+    [
+     6,
+     0
+    ],
+    [
+     12,
+     0
+    ],
+    [
+     18,
+     0
+    ],
+    [
+     24,
+     0
+    ],
+    [
+     30,
+     0
+    ],
+    [
+     36,
+     0
+    ],
+    [
+     42,
+     0
+    ],
+    [
+     48,
+     0
+    ],
+    [
+     54,
+     0
+    ],
+    [
+     60,
+     0
+    ],
+    [
+     66,
+     0
+    ],
+    [
+     60,
+     0
+    ]
+   ],
+   "lineWidth": 4,
+   "scale": 1.0,
+   "previousHeading": null,
+   "arrow": null
+  },
+  {
+   "name": "sparse-segment",
+   "points": [
+    [
+     0,
+     0
+    ],
+    [
+     100,
+     0
+    ],
+    [
+     100,
+     9
+    ]
+   ],
+   "lineWidth": 4,
+   "scale": 1.0,
+   "previousHeading": null,
+   "arrow": {
+    "heading": [
+     0.316228,
+     0.948683
+    ],
+    "tip": [
+     101.264911,
+     12.794733
+    ],
+    "baseLeft": [
+     88.204704,
+     2.39084
+    ],
+    "baseRight": [
+     105.47074,
+     -3.364506
+    ]
+   }
+  },
+  {
+   "name": "too-short",
+   "points": [
+    [
+     0,
+     0
+    ],
+    [
+     3,
+     0
+    ],
+    [
+     6,
+     0
+    ]
+   ],
+   "lineWidth": 4,
+   "scale": 1.0,
+   "previousHeading": null,
+   "arrow": null
+  },
+  {
+   "name": "single-point",
+   "points": [
+    [
+     3,
+     3
+    ]
+   ],
+   "lineWidth": 4,
+   "scale": 1.0,
+   "previousHeading": null,
+   "arrow": null
   }
  ]
 }

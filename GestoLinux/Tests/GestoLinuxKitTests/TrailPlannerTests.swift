@@ -1,5 +1,6 @@
 import Foundation
 import GestoAgentProtocol
+import GestoCore
 import Testing
 @testable import GestoLinuxKit
 
@@ -107,10 +108,11 @@ struct TrailPlannerTests {
         #expect(repaint.area.y + repaint.area.height >= 100 + 2 + 6)
     }
 
-    /// The trail keeps at most 512 points and drops every second one; the picture must still match.
-    @Test func thinningOutAVeryLongStrokeRepaintsIt() throws {
-        let long = (0...700).map { (Double($0 % 60) * 4 + 20, Double($0 / 60) * 8 + Double($0 % 7) + 20) }
-        try checkRaster(long, effects: Self.arrowOnly)
+    /// The trail keeps a bounded number of points and thins them out; the picture must still match.
+    @Test(arguments: [TrailPlannerTests.arrowOnly, TrailPlannerTests.glowing])
+    func thinningOutAVeryLongStrokeRepaintsIt(effects: TrailEffectsMessage) throws {
+        let long = (0...(StrokeTrail.defaultMaximumPoints + 200)).map { (Double($0 % 60) * 4 + 20, Double($0 / 60) * 8 + Double($0 % 7) + 20) }
+        try checkRaster(long, effects: effects)
     }
 
     @Test func aShortLineHasNoArrow() throws {
@@ -127,9 +129,36 @@ struct TrailPlannerTests {
         let repaintResult = planner.add(x: 60, y: 0)
         let repaint = try #require(repaintResult)
         #expect(repaint.replacesArea)
-        #expect(repaint.arrow?.prefix(2) == [60, 0])
-        // The line stops at the base of the arrow, not at the tip.
-        #expect(repaint.coordinates.dropLast().last! < 60)
+        // One line width ahead of the pointer; the line runs through the arrow to the pointer.
+        #expect(repaint.arrow?.prefix(2) == [64, 0])
+        #expect(repaint.coordinates == [0, 0, 60, 0])
+    }
+
+    /// A circle of 10 pixels across, three turns: the arrow lies across its own line all the time.
+    @Test(arguments: [TrailPlannerTests.arrowOnly, TrailPlannerTests.large, TrailPlannerTests.glowing])
+    func aTightCircleLeavesNothingBehind(effects: TrailEffectsMessage) throws {
+        var circle: [(Double, Double)] = []
+        for step in 0...40 {
+            let angle: Double = Double(step) * 0.6
+            circle.append((200 + 5 * cos(angle), 200 + 5 * sin(angle)))
+        }
+        try checkRaster([(150, 200)] + circle, effects: effects)
+    }
+
+    @Test func anExactReversalLeavesNothingBehind() throws {
+        let there = (0...30).map { (Double(100 + $0 * 3), 100.0) }
+        let back = (1...30).map { (Double(190 - $0 * 3), 100.0) }
+        try checkRaster(there + back, effects: Self.arrowOnly)
+    }
+
+    @Test func aNewStrokeDoesNotInheritTheArrowDirection() throws {
+        var planner = TrailPlanner(lineWidth: 4, effects: Self.arrowOnly)
+        planner.begin(x: 0, y: 0)
+        _ = planner.add(x: 60, y: 0)
+        planner.begin(x: 0, y: 0)
+        let repaintResult = planner.add(x: 5, y: 0)
+        let repaint = try #require(repaintResult)
+        #expect(repaint.arrow == nil)
     }
 }
 

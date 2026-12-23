@@ -1,3 +1,4 @@
+import Foundation
 import XCTest
 @testable import GestoCore
 
@@ -74,6 +75,20 @@ final class StrokeTrackerPerformanceTests: XCTestCase {
             var trail = StrokeTrail()
             for index in 0..<100_000 {
                 trail.append(GesturePoint(x: Double(index % 1000) * 5, y: Double(index / 1000) * 5, timestamp: 0))
+            }
+        }
+    }
+
+    /// Scribbling in loops: no flat points to drop, so thinning has to raise its tolerance.
+    func testTrailScribblePerformance() {
+        let points = (0..<100_000).map { index in
+            let angle = Double(index) * 0.2
+            return GesturePoint(x: 500 + 40 * cos(angle) + Double(index % 500), y: 500 + 40 * sin(angle), timestamp: 0)
+        }
+        measure {
+            var trail = StrokeTrail()
+            for point in points {
+                trail.append(point)
             }
         }
     }

@@ -7,7 +7,7 @@ public struct TrailEffects: Hashable, Sendable {
     /// CPU in Gesto and +6.2 in WindowServer while drawing. The user can turn it on in Appearance › Line › Advanced.
     public static let defaultShowsGlow = false
     public static let defaultShowsArrow = true
-    /// Arrow size in percent of the base length (`TrailArrowHead.length(lineWidth:scale:)`).
+    /// Arrow size in percent of the base length (`TrailArrow.length(lineWidth:scale:)`).
     public static let arrowScaleRange: ClosedRange<Int> = 50...200
     public static let arrowScaleStep = 10
     public static let defaultArrowScalePercent = 100

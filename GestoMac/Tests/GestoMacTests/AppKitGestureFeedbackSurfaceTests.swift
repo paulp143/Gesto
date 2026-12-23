@@ -125,7 +125,7 @@ struct AppKitGestureFeedbackSurfaceTests {
         let surface = AppKitGestureFeedbackSurface()
         defer { surface.hideTrail() }
         guard let origin = primaryCenter() else { return }
-        // With the arrow on, the line ends at the arrow base (issue #303); this test checks the full line.
+        // The arrow lies on the line and never changes it; off here so only the line is measured.
         surface.appearance = effects(arrow: false)
         surface.beginStroke(at: origin)
         surface.setTrail([origin, GesturePoint(x: origin.x + 100, y: origin.y, timestamp: 0.1)])
@@ -302,7 +302,8 @@ struct AppKitGestureFeedbackSurfaceTests {
         let parts = components(layer?.strokeColor)
         #expect(parts.count == 4)
         #expect(abs(parts[0] - 1) < 1e-6 && abs(parts[1]) < 1e-6 && abs(parts[2]) < 1e-6)
-        #expect(abs(parts[3] - TrailStyle.opacity) < 1e-6)
+        #expect(abs(parts[3] - 1) < 1e-6)
+        #expect(abs(Double(surface.strokeGroup?.opacity ?? 0) - TrailStyle.opacity) < 1e-6)
         surface.hideTrail()
     }
 
@@ -310,8 +311,9 @@ struct AppKitGestureFeedbackSurfaceTests {
         guard !NSScreen.screens.isEmpty else { return }
         let surface = AppKitGestureFeedbackSurface()
         surface.beginStroke(at: strokeStart)
-        let expected = NSColor.controlAccentColor.withAlphaComponent(TrailStyle.opacity).cgColor
+        let expected = NSColor.controlAccentColor.withAlphaComponent(1).cgColor
         #expect(surface.trailLayer?.strokeColor == expected)
+        #expect(surface.arrowLayer?.fillColor == expected)
         #expect(surface.trailLayer?.lineWidth == CGFloat(TrailStyle.defaultWidth))
         surface.hideTrail()
     }
@@ -436,10 +438,13 @@ struct AppKitGestureFeedbackSurfaceTests {
         }
         surface.beginStroke(at: center)
         let sublayers = try #require(surface.trailPanel?.contentView?.layer?.sublayers)
-        #expect(sublayers.count == 3)
+        #expect(sublayers.count == 2)
         #expect(sublayers[0] === surface.glowLayer)
-        #expect(sublayers[1] === surface.trailLayer)
-        #expect(sublayers[2] === surface.arrowLayer)
+        #expect(sublayers[1] === surface.strokeGroup)
+        let stroke = try #require(surface.strokeGroup?.sublayers)
+        #expect(stroke.count == 2)
+        #expect(stroke[0] === surface.trailLayer)
+        #expect(stroke[1] === surface.arrowLayer)
     }
 
     @Test func glowOffHidesItImmediately() throws {
@@ -477,7 +482,29 @@ struct AppKitGestureFeedbackSurfaceTests {
         #expect(abs(end.x - last.x) < 0.01 && abs(end.y - last.y) < 0.01)
     }
 
-    @Test func arrowOnCutsTheLineAtTheBase() throws {
+    @Test func theLineIsTheSameWithAndWithoutTheArrow() throws {
+        guard let center = primaryCenter(), !NSScreen.screens.isEmpty else { return }
+        let surface = AppKitGestureFeedbackSurface()
+        defer {
+            surface.hideTrail()
+            surface.hideHUD()
+        }
+        // A sharp corner at the end: the arrow lies across the line.
+        var trail = rightwardTrail(from: center, length: 40)
+        let end = trail[trail.count - 1]
+        trail.append(GesturePoint(x: end.x, y: end.y + 5, timestamp: 50))
+        trail.append(GesturePoint(x: end.x, y: end.y + 10, timestamp: 51))
+        surface.appearance = effects(arrow: false)
+        surface.beginStroke(at: center)
+        surface.setTrail(trail)
+        let plain = try #require(surface.trailLayer?.path)
+        surface.appearance = effects(arrow: true)
+        surface.setTrail(trail)
+        #expect(surface.arrowLayer?.path != nil)
+        #expect(surface.trailLayer?.path == plain)
+    }
+
+    @Test func lineAndArrowFadeAsOneOnlyWhileTheArrowIsOn() throws {
         guard let center = primaryCenter(), !NSScreen.screens.isEmpty else { return }
         let surface = AppKitGestureFeedbackSurface()
         defer {
@@ -485,14 +512,48 @@ struct AppKitGestureFeedbackSurfaceTests {
             surface.hideHUD()
         }
         surface.beginStroke(at: center)
-        let trail = rightwardTrail(from: center, length: 40)
-        surface.setTrail(trail)
-        let head = try #require(TrailArrowHead(points: trail, lineWidth: 4, scale: 1))
-        let panel = try #require(surface.trailPanel)
-        let height = try #require(NSScreen.screens.first).frame.height
-        let expected = OverlayGeometry.localPoint(head.lineEnd, primaryScreenHeight: height, in: panel.frame)
-        let end = try #require(surface.trailLayer?.path?.currentPoint)
-        #expect(abs(end.x - expected.x) < 0.01 && abs(end.y - expected.y) < 0.01)
+        let group = try #require(surface.strokeGroup)
+        #expect(group.allowsGroupOpacity)
+        surface.appearance = effects(arrow: false)
+        #expect(!group.allowsGroupOpacity)
+        surface.appearance = effects(arrow: true)
+        #expect(group.allowsGroupOpacity)
+    }
+
+    @Test func aNewStrokeDoesNotInheritTheArrowDirection() {
+        guard let center = primaryCenter(), !NSScreen.screens.isEmpty else { return }
+        let surface = AppKitGestureFeedbackSurface()
+        defer {
+            surface.hideTrail()
+            surface.hideHUD()
+        }
+        surface.beginStroke(at: center)
+        surface.setTrail(rightwardTrail(from: center, length: 40))
+        // Too short for a direction of its own: the arrow keeps the one of this stroke.
+        surface.setTrail(rightwardTrail(from: center, length: 3))
+        #expect(surface.arrowLayer?.path != nil)
+        surface.beginStroke(at: center)
+        surface.setTrail(rightwardTrail(from: center, length: 3))
+        #expect(surface.arrowLayer?.path == nil)
+    }
+
+    @Test func theGlowHasNoHoleWhereArrowAndLineOverlap() throws {
+        guard let center = primaryCenter(), !NSScreen.screens.isEmpty else { return }
+        let surface = AppKitGestureFeedbackSurface()
+        defer {
+            surface.hideTrail()
+            surface.hideHUD()
+        }
+        surface.appearance = effects()
+        for direction in [1.0, -1] {
+            surface.beginStroke(at: center)
+            let trail = rightwardTrail(from: center, length: 40).map {
+                GesturePoint(x: center.x + ($0.x - center.x) * direction, y: $0.y, timestamp: $0.timestamp)
+            }
+            surface.setTrail(trail)
+            let under = try #require(surface.trailLayer?.path?.currentPoint)
+            #expect(try #require(surface.glowLayer?.shadowPath).contains(under, using: .winding))
+        }
     }
 
     @Test func shortTrailShowsNoArrow() throws {
