@@ -1,6 +1,8 @@
 // Where the overlays of a stroke go, and the pieces of its line.
 
-import {MAXIMUM_SEGMENTS, TrailPath, monitorAt, overlayOrigin} from '../lib/logic/geometry.js';
+import {ArrowTrail, MAXIMUM_SEGMENTS, TrailPath, arrowHead, monitorAt, overlayOrigin} from '../lib/logic/geometry.js';
+import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
 import {assert, assertEqual, test} from './harness.js';
 
 const SCREEN = {x: 0, y: 0, width: 1280, height: 720};
@@ -67,3 +69,59 @@ test('the line never has more pieces than were measured, the oldest are used aga
     assert(MAXIMUM_SEGMENTS === 512, 'the number of spike S6');
     assertEqual(path.add(0, 0, 4).slot, 2, 'the third oldest next');
 });
+
+const arrowFixture = () => {
+    const path = Gio.File.new_for_uri(import.meta.url).get_parent()
+        .resolve_relative_path('../../Tests/Fixtures/trail-arrow.json').get_path();
+    const [, bytes] = GLib.file_get_contents(path);
+    return JSON.parse(new TextDecoder().decode(bytes));
+};
+
+const close = (point, expected) => Math.abs(point[0] - expected[0]) < 0.001 && Math.abs(point[1] - expected[1]) < 0.001;
+
+test('the arrow is the same as the one of the core', () => {
+    const {cases} = arrowFixture();
+    assert(cases.length >= 5, 'the fixture has no cases');
+    for (const {name, points, lineWidth, scale, head} of cases) {
+        const actual = arrowHead(points, lineWidth, scale);
+        if (head === null) {
+            assert(actual === null, `${name}: no arrow`);
+            continue;
+        }
+        assert(actual !== null, `${name}: an arrow`);
+        assertEqual(actual.lineEndIndex, head.lineEndIndex, `${name}: index`);
+        for (const corner of ['lineEnd', 'tip', 'baseLeft', 'baseRight'])
+            assert(close(actual[corner], head[corner]), `${name}: ${corner}`);
+    }
+});
+
+test('a short line has no arrow yet, only a tail', () => {
+    const trail = new ArrowTrail();
+    trail.begin(0, 0);
+    const step = trail.add(6, 0, 4, 1, 1);
+    assertEqual(step.arrow, null, 'arrow');
+    assertEqual(step.pieces.length, 0, 'nothing committed');
+    assertEqual(step.tail.length, 1, 'one tail piece');
+});
+
+test('a long line has the arrow at the pointer and ends at its base', () => {
+    const trail = new ArrowTrail();
+    trail.begin(0, 0);
+    let step = null;
+    for (let x = 4; x <= 80; x += 4)
+        step = trail.add(x, 0, 4, 1, 1) ?? step;
+    assertEqual([step.arrow.x, step.arrow.y, step.arrow.angle], [80, 0, 0], 'tip');
+    assert(step.arrow.length === 14, 'arrow length');
+    const end = step.tail[step.tail.length - 1];
+    assert(end.x + end.length - end.height / 2 < 80 - step.arrow.length + 0.01, 'the line stops before the arrow');
+});
+
+test('the arrow grows with the scale factor of the shell', () => {
+    const trail = new ArrowTrail();
+    trail.begin(0, 0);
+    let step = null;
+    for (let x = 8; x <= 160; x += 8)
+        step = trail.add(x, 0, 8, 1, 2) ?? step;
+    assert(step.arrow.length === 28, 'twice the logical length');
+});
+

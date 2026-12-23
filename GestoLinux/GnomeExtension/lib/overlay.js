@@ -9,13 +9,15 @@ import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import {TrailPath, monitorAt, overlayOrigin} from './logic/geometry.js';
+import {ArrowTrail, TrailPath, monitorAt, overlayOrigin} from './logic/geometry.js';
 import {Retirement} from './logic/retirement.js';
 import {UnredirectGuard} from './logic/unredirect.js';
 
 /** As under X11: GNOME blue for the accent colour, 85 % opacity. */
 const ACCENT = '3584E4';
 const TRAIL_OPACITY = 217;
+/** Half the base width of the arrow as a share of its length, as in the core. */
+const ARROW_HALF_WIDTH = 0.65;
 /** The look of the agent's windows under X11. */
 const HUD_STYLE = 'background-color: rgba(30, 30, 30, 0.88); color: #ffffff; border-radius: 12px; padding: 10px 14px;';
 const ARROWS_STYLE = 'font-size: 22pt; font-weight: bold; text-align: center;';
@@ -32,8 +34,16 @@ export class Overlay {
         this._onError = onError;
         this._style = DEFAULT_STYLE;
         this._path = new TrailPath();
+        this._arrowPath = new ArrowTrail();
+        /** Until the daemon tells: no arrow, as an older daemon would have it. */
+        this._effects = {glow: false, arrow: false, arrowPercent: 100};
+        /** The effects of the running stroke. */
+        this._strokeEffects = this._effects;
         this._trail = null;
         this._segments = [];
+        /** The bars of the end that moves with the arrow. */
+        this._tail = [];
+        this._arrow = null;
         /** Where the running stroke began, `null` without one. */
         this._start = null;
         this._hud = null;
@@ -87,6 +97,8 @@ export class Overlay {
         this._guard(() => {
             if (message.type === 'overlay-style')
                 this._style = message;
+            else if (message.type === 'trail-effects')
+                this._effects = message;
             else if (message.type === 'stroke-begin')
                 this._beginStroke();
             else if (message.type === 'trail-point')
@@ -115,7 +127,9 @@ export class Overlay {
         this._removeTrail();
         this._hideHud();
         this._start = this._pointer();
+        this._strokeEffects = this._effects;
         this._path.begin(...this._start);
+        this._arrowPath.begin(...this._start);
     }
 
     /** The stroke is visible from here on; the line so far goes from its start to the pointer. */
@@ -135,23 +149,74 @@ export class Overlay {
     _addPoint() {
         if (this._trail === null)
             return;
+        if (this._strokeEffects.arrow) {
+            this._addArrowPoint();
+            return;
+        }
         const scale = this._scale();
         const piece = this._path.add(...this._pointer(), this._style.width * scale);
-        if (piece === null)
+        if (piece !== null)
+            this._placeSegment(this._segments, piece.slot, piece);
+    }
+
+    /** The committed bars stay, the tail is drawn anew and the arrow moves to the pointer. */
+    _addArrowPoint() {
+        const scale = this._scale();
+        const [x, y] = this._pointer();
+        const step = this._arrowPath.add(x, y, this._style.width * scale, this._strokeEffects.arrowPercent / 100, scale);
+        if (step === null)
             return;
-        let segment = this._segments[piece.slot];
+        for (const piece of step.pieces)
+            this._placeSegment(this._segments, piece.slot, piece);
+        step.tail.forEach((piece, index) => this._placeSegment(this._tail, index, piece));
+        for (let index = step.tail.length; index < this._tail.length; index += 1)
+            this._tail[index].hide();
+        this._placeArrow(step.arrow);
+    }
+
+    /** Puts `piece` into the bar `slot` of `bars`, which is made if it is missing. */
+    _placeSegment(bars, slot, piece) {
+        let segment = bars[slot];
         if (segment === undefined) {
             segment = new St.Widget();
-            this._segments[piece.slot] = segment;
+            bars[slot] = segment;
             this._trail.add_child(segment);
         }
-        const color = this._style.color === 'accent' ? ACCENT : this._style.color;
         // St scales the lengths of a style itself.
-        segment.set_style(`background-color: #${color}; border-radius: ${this._style.width / 2}px;`);
+        segment.set_style(`background-color: #${this._color()}; border-radius: ${this._style.width / 2}px;`);
         segment.set_position(piece.x, piece.y);
         segment.set_size(piece.length, piece.height);
         segment.set_pivot_point(piece.pivotX, 0.5);
         segment.rotation_angle_z = piece.angle;
+        segment.show();
+    }
+
+    _placeArrow(arrow) {
+        if (arrow === null) {
+            this._arrow?.hide();
+            return;
+        }
+        if (this._arrow === null) {
+            const color = this._color();
+            this._arrow = new St.DrawingArea();
+            this._arrow.connect('repaint', area => this._guard(() => paintArrow(area, color)));
+            this._trail.add_child(this._arrow);
+        }
+        const height = 2 * arrow.length * ARROW_HALF_WIDTH;
+        if (this._arrow.width !== arrow.length || this._arrow.height !== height) {
+            this._arrow.set_size(arrow.length, height);
+            this._arrow.queue_repaint();
+        }
+        this._arrow.set_position(arrow.x - arrow.length, arrow.y - height / 2);
+        this._arrow.set_pivot_point(1, 0.5);
+        this._arrow.rotation_angle_z = arrow.angle;
+        // Above the bars that were added since.
+        this._trail.set_child_above_sibling(this._arrow, null);
+        this._arrow.show();
+    }
+
+    _color() {
+        return this._style.color === 'accent' ? ACCENT : this._style.color;
     }
 
     _showHud(arrows, label, pointer) {
@@ -250,6 +315,8 @@ export class Overlay {
         const trail = this._trail;
         this._trail = null;
         this._segments = [];
+        this._tail = [];
+        this._arrow = null;
         try {
             // Takes its pieces with it.
             this._retirement.retire(trail);
@@ -302,4 +369,18 @@ export class Overlay {
             }
         }
     }
+}
+
+/** The arrow points right: its tip is the middle of the right edge. `color` is `RRGGBB`. */
+function paintArrow(area, color) {
+    const [width, height] = area.get_surface_size();
+    const context = area.get_context();
+    const channel = index => parseInt(color.slice(index, index + 2), 16) / 255;
+    context.setSourceRGB(channel(0), channel(2), channel(4));
+    context.moveTo(width, height / 2);
+    context.lineTo(0, 0);
+    context.lineTo(0, height);
+    context.closePath();
+    context.fill();
+    context.$dispose();
 }
