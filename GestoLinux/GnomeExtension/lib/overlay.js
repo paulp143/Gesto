@@ -9,7 +9,7 @@ import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import {ArrowTrail, TrailPath, glowRadius, monitorAt, overlayOrigin, widened} from './logic/geometry.js';
+import {StrokeLine, glowRadius, monitorAt, overlayOrigin, widened} from './logic/geometry.js';
 import {Retirement} from './logic/retirement.js';
 import {UnredirectGuard} from './logic/unredirect.js';
 
@@ -37,8 +37,7 @@ export class Overlay {
     constructor({onError}) {
         this._onError = onError;
         this._style = DEFAULT_STYLE;
-        this._path = new TrailPath();
-        this._arrowPath = new ArrowTrail();
+        this._line = new StrokeLine();
         this._effects = NO_EFFECTS;
         /** The effects of the running stroke. */
         this._strokeEffects = this._effects;
@@ -131,8 +130,7 @@ export class Overlay {
         this._hideHud();
         this._start = this._pointer();
         this._strokeEffects = this._effects;
-        this._path.begin(...this._start);
-        this._arrowPath.begin(...this._start);
+        this._line.begin(...this._start, this._scale());
     }
 
     /** The stroke is visible from here on; the line so far goes from its start to the pointer. */
@@ -163,31 +161,21 @@ export class Overlay {
         return {actor, extra, segments: [], arrow: null};
     }
 
+    /** The new bar is added, or all after thinning, and the arrow moves onto the tip of the line. */
     _addPoint() {
         if (this._trail === null)
             return;
-        if (this._strokeEffects.arrow) {
-            this._addArrowPoint();
-            return;
-        }
         const scale = this._scale();
-        const piece = this._path.add(...this._pointer(), this._style.width * scale);
-        if (piece === null)
-            return;
-        for (const layer of this._layers)
-            this._placeSegment(layer, layer.segments, piece.slot, piece);
-    }
-
-    /** The new bar is added and the arrow moves onto the tip of the line. */
-    _addArrowPoint() {
-        const scale = this._scale();
-        const [x, y] = this._pointer();
-        const step = this._arrowPath.add(x, y, this._style.width * scale, this._strokeEffects.arrowPercent / 100, scale);
+        const {arrow, arrowPercent} = this._strokeEffects;
+        const step = this._line.add(...this._pointer(), this._style.width * scale, arrow ? arrowPercent / 100 : null,
+            scale);
         if (step === null)
             return;
         for (const layer of this._layers) {
-            for (const piece of step.pieces)
+            for (const piece of step.bars)
                 this._placeSegment(layer, layer.segments, piece.slot, piece);
+            for (let slot = step.count; slot < layer.segments.length; slot += 1)
+                layer.segments[slot].hide();
             this._placeArrow(layer, step.arrow);
         }
     }

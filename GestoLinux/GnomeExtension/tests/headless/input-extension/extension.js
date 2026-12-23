@@ -26,15 +26,16 @@ const INTERFACE = `
   </interface>
 </node>`;
 
-/** The measured line: as many pieces as it holds, so many per frame as fast pointer movement gives. */
-const MEASURED_PIECES = 512;
+/** The measured line: three times what it holds, so it is thinned out, so many per frame as fast movement gives. */
+const MEASURED_PIECES = 1536;
 const PIECES_PER_FRAME = 8;
 
 /** Point `index` of a path in rows across the whole monitor of 1280x720. */
 function measuredPoint(index) {
     const column = index % 64;
     const row = Math.floor(index / 64);
-    return [10 + 20 * (row % 2 === 0 ? column : 63 - column), 20 + 97 * row];
+    // The zigzag leaves no point flat, as a scribble does.
+    return [10 + 20 * (row % 2 === 0 ? column : 63 - column), 20 + 28 * row + 8 * (column % 2)];
 }
 
 /** Gesto's own overlay, in this shell. */
@@ -176,6 +177,9 @@ export default class GestoTestInput extends Extension {
             overlay._trail.offscreen_redirect = 0;
 
         const times = [];
+        // The frames that had to place all bars again.
+        const thinningTimes = [];
+        let isThinned = false;
         let isPending = false;
         let start = 0;
         let isFinished = true;
@@ -191,7 +195,11 @@ export default class GestoTestInput extends Extension {
             } catch (error) {
                 isFinished = false;
             }
-            times.push(GLib.get_monotonic_time() - start);
+            const time = GLib.get_monotonic_time() - start;
+            times.push(time);
+            if (isThinned)
+                thinningTimes.push(time);
+            isThinned = false;
             start = 0;
             isPending = false;
         });
@@ -199,7 +207,9 @@ export default class GestoTestInput extends Extension {
             if (index < MEASURED_PIECES) {
                 for (let piece = 0; piece < PIECES_PER_FRAME; piece++) {
                     index += 1;
+                    const before = overlay._line.count;
                     overlay.handle({type: 'trail-point'});
+                    isThinned ||= overlay._line.count < before;
                 }
                 isPending = true;
                 return GLib.SOURCE_CONTINUE;
@@ -213,8 +223,10 @@ export default class GestoTestInput extends Extension {
 
             times.sort((a, b) => a - b);
             const at = percent => (times[Math.floor((times.length - 1) * percent / 100)] / 1000).toFixed(1);
+            const thinning = thinningTimes.length === 0 ? 'none'
+                : `${thinningTimes.length} max=${(Math.max(...thinningTimes) / 1000).toFixed(1)}`;
             const summary = `pieces=${pieces} frames=${times.length} p50=${at(50)} p95=${at(95)} p99=${at(99)} `
-                + `max=${at(100)} ms gpu-finished=${isFinished}`;
+                + `max=${at(100)} thinning=${thinning} ms gpu-finished=${isFinished}`;
             invocation.return_value(new GLib.Variant('(s)', [summary]));
             return GLib.SOURCE_REMOVE;
         });

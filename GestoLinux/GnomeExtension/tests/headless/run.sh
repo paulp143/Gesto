@@ -678,9 +678,9 @@ frame_times_warm_up() {
     done
 }
 
-# frame_times <true|false> <none|arrow|glow> <label>: the paint times of 64 frames with 8 new pieces each, up to 512 pieces across the
+# frame_times <true|false> <none|arrow|glow> <label>: the paint times of 192 frames with 8 new points each, up to 1536 points across the
 # whole monitor, with or without the offscreen redirect of the line, and without effects, with the arrow or with
-# arrow and glow. The target is p99 below 16 ms.
+# arrow and glow. The target is p99 and the slowest frame with thinning below 16 ms (with glow only reported).
 frame_times() {
     local answer
     answer="$(gdbus call --session --timeout 8 --dest org.gnome.Shell \

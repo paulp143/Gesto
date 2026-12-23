@@ -4,8 +4,8 @@
 /** As OverlayPlacement of GestoCore, in logical pixels: both grow with the scale factor of the shell. */
 export const MARGIN = 24;
 export const POINTER_OFFSET = 24;
-/** The line never has more actors; spike S6 measured the frame times with this many. */
-export const MAXIMUM_SEGMENTS = 512;
+/** The line never has more points, so never more actors; spike S6 measured the frame times with this many. */
+export const MAXIMUM_POINTS = 512;
 const PERMILLE = 1000;
 const BOTTOM_CENTER = {x: 500, y: 1000};
 
@@ -38,46 +38,15 @@ export function monitorAt(monitors, x, y) {
     return Math.max(index, 0);
 }
 
-/** The line of one stroke as a chain of rotated bars, one for every new pointer position. */
-export class TrailPath {
-    constructor() {
-        this._last = [0, 0];
-        this._count = 0;
-    }
-
-    begin(x, y) {
-        this._last = [x, y];
-        this._count = 0;
-    }
-
-    /**
-     * The bar from the last position to this one, `null` without movement: where it starts, how long and high it is,
-     * its angle in degrees around the pivot (a fraction of the length, the middle of the height), and which of the
-     * `MAXIMUM_SEGMENTS` actors shows it. Both ends reach half the line width further, for round caps.
-     */
-    add(x, y, width) {
-        const [fromX, fromY] = this._last;
-        const distance = Math.hypot(x - fromX, y - fromY);
-        if (distance === 0)
-            return null;
-        this._last = [x, y];
-        const slot = this._count % MAXIMUM_SEGMENTS;
-        this._count += 1;
-        const length = distance + width;
-        return {
-            slot, x: fromX - width / 2, y: fromY - width / 2, length, height: width,
-            angle: Math.atan2(y - fromY, x - fromX) * 180 / Math.PI, pivotX: width / 2 / length,
-        };
-    }
-}
-
 /** As `TrailArrow` of GestoCore: the path length that gives the direction, and the straight distance it needs. */
 const HEADING_ARC = 12;
 const MINIMUM_FIRST_CHORD = 9;
 const MINIMUM_CHORD = 5;
 const MAXIMUM_LOOKBACK = 64;
-/** Points closer than this are not stored (`StrokeTrail.defaultMinimumDistance`). */
+/** As `StrokeTrail` of GestoCore: closer points are not stored, and what thinning starts with and leaves alone. */
 const MINIMUM_DISTANCE = 3;
+const INITIAL_TOLERANCE = 0.25;
+const PROTECTED_NEWEST_POINTS = 8;
 const HALF_WIDTH_RATIO = 0.65;
 
 /** `[dx, dy]` from the point `HEADING_ARC` back along the line to the last point, `null` if too close. */
@@ -131,42 +100,120 @@ export function trailArrow(points, lineWidth, scale, previousHeading) {
 }
 
 /**
- * The line of a stroke with an arrow on its tip: every point gets its bar at once, the arrow lies on the line. Points
- * come in stage pixels; the arrow is measured in logical pixels.
+ * The points of a stroke, the same as `StrokeTrail` of GestoCore: a full trail is thinned out, the flattest points
+ * first, so turns and reversals of a long stroke stay.
  */
-export class ArrowTrail {
+export class StrokeTrail {
+    constructor(maximumPoints = MAXIMUM_POINTS) {
+        this._maximumPoints = maximumPoints;
+        this.reset();
+    }
+
+    reset() {
+        this.points = [];
+        this._tolerance = INITIAL_TOLERANCE ** 2;
+    }
+
+    /** `true` if `[x, y]` was stored. */
+    append([x, y]) {
+        const last = this.points[this.points.length - 1];
+        if (last !== undefined && (x - last[0]) ** 2 + (y - last[1]) ** 2 < MINIMUM_DISTANCE ** 2)
+            return false;
+        if (this.points.length === this._maximumPoints)
+            this._thinOut();
+        this.points.push([x, y]);
+        return true;
+    }
+
+    /** Removes at least a quarter of the points: one pass from the start, never two neighbours. */
+    _thinOut() {
+        const count = this.points.length;
+        const end = count - Math.max(1, Math.min(PROTECTED_NEWEST_POINTS, Math.floor(count / 4)));
+        let removed = this._removable(end);
+        while (removed.size < Math.floor(count / 4)) {
+            this._tolerance *= 2;
+            removed = this._removable(end);
+        }
+        this.points = this.points.filter((point, index) => !removed.has(index));
+    }
+
+    /** The indices before `end` that are flat enough to go. */
+    _removable(end) {
+        const removed = new Set();
+        for (let index = 1; index < end; index += 1) {
+            if (!removed.has(index - 1) && this._isFlat(index))
+                removed.add(index);
+        }
+        return removed;
+    }
+
+    /** Whether the point lies within the tolerance of the segment between its neighbours. */
+    _isFlat(index) {
+        const [previousX, previousY] = this.points[index - 1];
+        const [x, y] = this.points[index];
+        const [dx, dy] = [this.points[index + 1][0] - previousX, this.points[index + 1][1] - previousY];
+        const lengthSquared = dx * dx + dy * dy;
+        let along = lengthSquared > 0 ? ((x - previousX) * dx + (y - previousY) * dy) / lengthSquared : 0;
+        along = Math.min(1, Math.max(0, along));
+        const [offX, offY] = [x - previousX - along * dx, y - previousY - along * dy];
+        return !(offX * offX + offY * offY > this._tolerance);
+    }
+}
+
+/**
+ * The line of one stroke as a chain of rotated bars, one per point, with the arrow lying on its tip. Points come in
+ * stage pixels and are kept in logical pixels, as the core keeps them.
+ */
+export class StrokeLine {
     constructor() {
-        this._path = new TrailPath();
-        this._points = [];
+        this._trail = new StrokeTrail();
         this._heading = null;
     }
 
-    begin(x, y) {
-        this._path.begin(x, y);
-        this._points = [[x, y]];
+    /** The bars of the line. */
+    get count() {
+        return Math.max(0, this._trail.points.length - 1);
+    }
+
+    begin(x, y, scale) {
+        this._trail.reset();
+        this._trail.append([x / scale, y / scale]);
         this._heading = null;
     }
 
     /**
-     * `{pieces, arrow}` for this pointer position, `null` if it is too close to the last one: the new bars, and
-     * `{x, y, angle, length}` of the arrow, whose tip is at `x, y`, or `null`.
+     * `{bars, count, arrow}` for this pointer position, `null` if it is too close to the last one. `bars` are the
+     * bars to place, each with its `slot`: the new one, or all of them after thinning; slots from `count` up are not
+     * used. `arrow` is `{x, y, angle, length}` with its tip at `x, y`, or `null`; `arrowScale` is `null` without one.
      */
     add(x, y, width, arrowScale, scale) {
-        const last = this._points[this._points.length - 1];
-        if (Math.hypot(x - last[0], y - last[1]) < MINIMUM_DISTANCE * scale)
+        const before = this._trail.points.length;
+        if (before === 0 || !this._trail.append([x / scale, y / scale]))
             return null;
-        this._points.push([x, y]);
-        // Older points are not looked at again.
-        if (this._points.length > MAXIMUM_LOOKBACK + 1)
-            this._points.shift();
-        const piece = this._path.add(x, y, width);
-        const logical = this._points.map(point => [point[0] / scale, point[1] / scale]);
-        const head = trailArrow(logical, width / scale, arrowScale, this._heading);
+        const points = this._trail.points;
+        const bars = [];
+        for (let slot = points.length <= before ? 0 : points.length - 2; slot < points.length - 1; slot += 1)
+            bars.push(bar(slot, points[slot], points[slot + 1], width, scale));
+        const head = arrowScale === null ? null : trailArrow(points, width / scale, arrowScale, this._heading);
         this._heading = head?.heading ?? null;
         const arrow = head === null ? null
             : {x: head.tip[0] * scale, y: head.tip[1] * scale, angle: head.angle, length: head.length * scale};
-        return {pieces: piece === null ? [] : [piece], arrow};
+        return {bars, count: this.count, arrow};
     }
+}
+
+/**
+ * The bar from `from` to `to`: where it starts, how long and high it is, its angle in degrees around the pivot (a
+ * fraction of the length, the middle of the height), and which actor shows it. Both ends reach half the line width
+ * further, for round caps.
+ */
+function bar(slot, [fromX, fromY], [toX, toY], width, scale) {
+    const [dx, dy] = [(toX - fromX) * scale, (toY - fromY) * scale];
+    const length = Math.hypot(dx, dy) + width;
+    return {
+        slot, x: fromX * scale - width / 2, y: fromY * scale - width / 2, length, height: width,
+        angle: Math.atan2(dy, dx) * 180 / Math.PI, pivotX: width / 2 / length,
+    };
 }
 
 /** Radius of the glow around a line of `width` logical pixels, as under X11. */
