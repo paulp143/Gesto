@@ -43,7 +43,7 @@ export class Overlay {
         /** The effects of the running stroke. */
         this._strokeEffects = this._effects;
         this._trail = null;
-        /** The line itself and, under it, the layers of the glow: `{actor, extra, segments, tail, arrow}`. */
+        /** The line itself and, under it, the layers of the glow: `{actor, extra, segments, arrow}`. */
         this._layers = [];
         /** Where the running stroke began, `null` without one. */
         this._start = null;
@@ -160,7 +160,7 @@ export class Overlay {
             offscreen_redirect: Clutter.OffscreenRedirect.AUTOMATIC_FOR_OPACITY,
         });
         Main.uiGroup.add_child(actor);
-        return {actor, extra, segments: [], tail: [], arrow: null};
+        return {actor, extra, segments: [], arrow: null};
     }
 
     _addPoint() {
@@ -178,7 +178,7 @@ export class Overlay {
             this._placeSegment(layer, layer.segments, piece.slot, piece);
     }
 
-    /** The committed bars stay, the tail is drawn anew and the arrow moves to the pointer. */
+    /** The new bar is added and the arrow moves onto the tip of the line. */
     _addArrowPoint() {
         const scale = this._scale();
         const [x, y] = this._pointer();
@@ -188,9 +188,6 @@ export class Overlay {
         for (const layer of this._layers) {
             for (const piece of step.pieces)
                 this._placeSegment(layer, layer.segments, piece.slot, piece);
-            step.tail.forEach((piece, index) => this._placeSegment(layer, layer.tail, index, piece));
-            for (let index = step.tail.length; index < layer.tail.length; index += 1)
-                layer.tail[index].hide();
             this._placeArrow(layer, step.arrow);
         }
     }
@@ -204,8 +201,8 @@ export class Overlay {
             layer.actor.add_child(segment);
         }
         const shape = layer.extra === 0 ? piece : widened(piece, layer.extra * this._scale());
-        // St scales the lengths of a style itself. A style is expensive to apply, and the tail is placed again for
-        // every movement, so it is set only when it changes.
+        // St scales the lengths of a style itself. A style is expensive to apply, and bars are used again, so it is
+        // set only when it changes.
         const style = `background-color: #${this._color()}; border-radius: ${(this._style.width + layer.extra) / 2}px;`;
         if (segment._gestoStyle !== style) {
             segment._gestoStyle = style;
