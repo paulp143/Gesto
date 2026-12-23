@@ -113,6 +113,7 @@ struct ShellWireContractTests {
             hud: .pointer, helpBar: .screen(xPermille: 100, yPermille: 200), trailWidth: 12, trailColor: 0x00FF80
         ))),
         "overlay-style-accent": .overlay(.overlayStyle(.default)),
+        "trail-effects": .overlay(.trailEffects(TrailEffectsMessage(showsGlow: true, showsArrow: false, arrowPercent: 150))),
         "function-menu-open": .overlay(.functionMenuOpen(id: 7, items: [
             FunctionMenuItem(iconName: "mail-reply-sender-symbolic", title: "Reply", shortcutLabel: "Ctrl+R"),
             FunctionMenuItem(iconName: "", title: "Archive", shortcutLabel: ""),

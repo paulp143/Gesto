@@ -25,6 +25,17 @@ extension OverlayStyleMessage {
     }
 }
 
+extension TrailEffectsMessage {
+    /// The message for `settings` (issue #350).
+    public init(_ settings: GestoSettings) {
+        self.init(
+            showsGlow: settings.trailEffects.showsGlow,
+            showsArrow: settings.trailEffects.showsArrow,
+            arrowPercent: settings.trailEffects.arrowScalePercent
+        )
+    }
+}
+
 /// Integer rectangle in X11 device pixels.
 public struct DeviceRect: Equatable, Sendable {
     public var x: Int
@@ -85,8 +96,8 @@ public enum AgentOverlayLayout {
     }
 }
 
-/// Sends `overlay-style` to the agent only when it changed (issue #177). Settings changes are rare, so
-/// this costs nothing while the mouse moves.
+/// Sends `overlay-style` and `trail-effects` to the agent, each only when it changed (issues #177, #350). Settings
+/// changes are rare, so this costs nothing while the mouse moves.
 @MainActor
 public final class OverlayStylePresenter {
     /// Set once the agent reports it can draw (`ready(hud: true)`). Off: nothing is sent.
@@ -95,8 +106,10 @@ public final class OverlayStylePresenter {
     private let send: @MainActor (DaemonToAgent) -> Void
     /// The style of the latest settings, sent or not; the agent gets it when it becomes ready.
     private var latest: OverlayStyleMessage?
+    private var latestEffects: TrailEffectsMessage?
     /// What the agent knows, to skip a message that changes nothing.
     private var sent: OverlayStyleMessage?
+    private var sentEffects: TrailEffectsMessage?
 
     public init(send: @escaping @MainActor (DaemonToAgent) -> Void) {
         self.send = send
@@ -105,10 +118,18 @@ public final class OverlayStylePresenter {
     /// Derives the style from `settings` and sends it if it differs from the one the agent has.
     public func apply(_ settings: GestoSettings) {
         let message = OverlayStyleMessage(settings)
+        let effects = TrailEffectsMessage(settings)
         latest = message
-        guard isEnabled, message != sent else { return }
-        sent = message
-        send(.overlayStyle(message))
+        latestEffects = effects
+        guard isEnabled else { return }
+        if message != sent {
+            sent = message
+            send(.overlayStyle(message))
+        }
+        if effects != sentEffects {
+            sentEffects = effects
+            send(.trailEffects(effects))
+        }
     }
 
     /// The agent (re)started and reported ready: it knows nothing yet, so send the style again, or the
@@ -116,8 +137,11 @@ public final class OverlayStylePresenter {
     public func agentReady() {
         guard isEnabled else { return }
         let message = latest ?? .default
+        let effects = latestEffects ?? TrailEffectsMessage(.default)
         sent = message
+        sentEffects = effects
         send(.overlayStyle(message))
+        send(.trailEffects(effects))
     }
 }
 

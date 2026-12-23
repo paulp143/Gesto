@@ -166,7 +166,7 @@ final class AgentApp {
             searchMenu.close()
             overlay.handle(message)
         case .hudShow, .hudUpdate, .hudHide, .hudText, .helpBar, .helpBarHide,
-             .trailPoint, .overlayStyle:
+             .trailPoint, .overlayStyle, .trailEffects:
             overlay.handle(message)
         case .tray(let state):
             switch state {

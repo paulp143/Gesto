@@ -111,6 +111,11 @@
       "message": { "type": "overlay-style", "hud": { "mode": "pointer", "x": 0, "y": 0 }, "helpBar": { "mode": "screen", "x": 100, "y": 200 }, "width": 12, "color": "00FF80" }
     },
     {
+      "name": "trail-effects",
+      "line": "trail-effects\t1\t0\t150",
+      "message": { "type": "trail-effects", "glow": true, "arrow": false, "arrowPercent": 150 }
+    },
+    {
       "name": "overlay-style-accent",
       "line": "overlay-style\tscreen\t500\t1000\tscreen\t500\t1000\t4\taccent",
       "message": { "type": "overlay-style", "hud": { "mode": "screen", "x": 500, "y": 1000 }, "helpBar": { "mode": "screen", "x": 500, "y": 1000 }, "width": 4, "color": "accent" }
@@ -174,6 +179,10 @@
     "nonsense",
     "shell-welcome",
     "shell-reject\tx",
+    "trail-effects\t1\t1",
+    "trail-effects\t1\t1\t49",
+    "trail-effects\t1\t1\t201",
+    "trail-effects\tx\t1\t100",
     "modifiers-query\t1\t16",
     "modifiers-wait\t1",
     "modifiers-wait-cancel\t",

@@ -53,6 +53,8 @@ public enum AgentWireFormat {
             fields.append(String(style.trailWidth))
             fields.append(style.trailColor.map(hex) ?? "accent")
             return line(fields)
+        case .trailEffects(let effects):
+            return line(["trail-effects", effects.showsGlow ? "1" : "0", effects.showsArrow ? "1" : "0", String(effects.arrowPercent)])
         case .updateSetting(let enabled):
             return line(["update-setting", enabled ? "1" : "0"])
         case .searchMenuOpen(let items):
@@ -164,6 +166,12 @@ public enum AgentWireFormat {
                 color = parsed
             }
             return .overlayStyle(OverlayStyleMessage(hud: hud, helpBar: helpBar, trailWidth: width, trailColor: color))
+        case ("trail-effects", 3):
+            let start = arguments.startIndex
+            guard let glow = flag(arguments[start]), let arrow = flag(arguments[start + 1]),
+                  let percent = number(arguments[start + 2]),
+                  TrailEffectsMessage.arrowPercentRange.contains(percent) else { return nil }
+            return .trailEffects(TrailEffectsMessage(showsGlow: glow, showsArrow: arrow, arrowPercent: percent))
         case ("update-setting", 1):
             guard let enabled = flag(arguments[arguments.startIndex]) else { return nil }
             return .updateSetting(enabled: enabled)

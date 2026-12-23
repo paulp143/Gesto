@@ -21,6 +21,7 @@ struct AgentWireFormatTests {
         .strokeBegin,
         .trailPoint,
         .overlayStyle(.default),
+        .trailEffects(TrailEffectsMessage(showsGlow: true, showsArrow: false, arrowPercent: 200)),
         .overlayStyle(OverlayStyleMessage(hud: .pointer, helpBar: .screen(xPermille: 250, yPermille: 100), trailWidth: 7, trailColor: 0xFF8800)),
         .overlayStyle(OverlayStyleMessage(hud: .screen(xPermille: 0, yPermille: 1000), helpBar: .pointer, trailWidth: 1, trailColor: 0x00000A)),
         // Issue #207: the update setting.
@@ -185,6 +186,10 @@ struct AgentWireFormatTests {
 
     @Test(arguments: [
         "overlay-style\tscreen\t1001\t0\tpointer\t0\t0\t4\taccent",
+        "trail-effects\t1\t1",
+        "trail-effects\t2\t1\t100",
+        "trail-effects\t1\t1\t49",
+        "trail-effects\t1\t1\t201",
         "overlay-style\tscreen\t0\t1001\tpointer\t0\t0\t4\taccent",
         "overlay-style\tpointer\t0\t0\tpointer\t0\t0\t0\taccent",
         "overlay-style\tpointer\t0\t0\tpointer\t0\t0\t33\taccent",

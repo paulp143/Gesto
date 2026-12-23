@@ -196,7 +196,7 @@ public enum ShellWireFormat {
     private static func goesToShell(_ message: DaemonToAgent) -> Bool {
         switch message {
         case .hudShow, .hudUpdate, .hudHide, .hudText, .helpBar, .helpBarHide, .strokeBegin, .trailPoint,
-             .overlayStyle, .launchFiles, .functionMenuOpen, .functionMenuClose:
+             .overlayStyle, .trailEffects, .launchFiles, .functionMenuOpen, .functionMenuClose:
             true
         case .tray, .problem, .updateSetting, .searchMenuOpen, .searchMenuClose, .pageWatch, .pageRecheck:
             false

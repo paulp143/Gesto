@@ -32,7 +32,7 @@ struct OverlayRouterTests {
         case .tray, .problem, .updateSetting, .pageWatch, .pageRecheck:
             true
         case .hudShow, .hudUpdate, .hudHide, .hudText, .helpBar, .helpBarHide, .strokeBegin, .trailPoint,
-             .overlayStyle, .searchMenuOpen, .searchMenuClose, .launchFiles, .functionMenuOpen, .functionMenuClose:
+             .overlayStyle, .trailEffects, .searchMenuOpen, .searchMenuClose, .launchFiles, .functionMenuOpen, .functionMenuClose:
             false
         }
     }

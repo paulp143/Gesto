@@ -27,6 +27,8 @@ struct WireContractTests {
         (.overlayStyle(.default), "overlay-style\tscreen\t500\t1000\tscreen\t500\t1000\t4\taccent"),
         (.overlayStyle(OverlayStyleMessage(hud: .pointer, helpBar: .screen(xPermille: 100, yPermille: 200), trailWidth: 12, trailColor: 0x00FF80)),
          "overlay-style\tpointer\t0\t0\tscreen\t100\t200\t12\t00FF80"),
+        (.trailEffects(.none), "trail-effects\t0\t0\t100"),
+        (.trailEffects(TrailEffectsMessage(showsGlow: true, showsArrow: true, arrowPercent: 150)), "trail-effects\t1\t1\t150"),
         (.updateSetting(enabled: true), "update-setting\t1"),
         (.updateSetting(enabled: false), "update-setting\t0"),
         (.searchMenuOpen([SearchMenuItem(title: "Google", kind: .web(urlTemplate: "https://www.google.com/search?q=%s")),
@@ -126,6 +128,7 @@ struct WireContractTests {
         case .strokeBegin: "strokeBegin"
         case .trailPoint: "trailPoint"
         case .overlayStyle: "overlayStyle"
+        case .trailEffects: "trailEffects"
         case .updateSetting: "updateSetting"
         case .searchMenuOpen: "searchMenuOpen"
         case .searchMenuClose: "searchMenuClose"
@@ -207,7 +210,7 @@ struct WireContractTests {
     func everyKindHasAGoldenLine() {
         #expect(Set(Self.daemonToAgent.map { Self.kind($0.0) }) == [
             "hudShow", "hudUpdate", "hudHide", "hudText", "helpBar", "helpBarHide", "tray", "problem", "strokeBegin",
-            "trailPoint", "overlayStyle", "updateSetting", "searchMenuOpen", "searchMenuClose", "launchFiles",
+            "trailPoint", "overlayStyle", "trailEffects", "updateSetting", "searchMenuOpen", "searchMenuClose", "launchFiles",
             "functionMenuOpen", "functionMenuClose", "pageWatch", "pageRecheck",
         ])
         #expect(Set(Self.agentToDaemon.map { Self.kind($0.0) }) == [

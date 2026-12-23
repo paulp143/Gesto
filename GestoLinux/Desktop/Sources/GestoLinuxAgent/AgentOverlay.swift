@@ -41,6 +41,9 @@ final class AgentOverlay {
                     Self.trailOpacityPermille
                 )
             }
+        case .trailEffects:
+            // The effects are not drawn yet (issue #350).
+            break
         case .strokeBegin:
             guard canDrawOverlay else { return }
             strokePointer = currentPointer()
