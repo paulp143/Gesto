@@ -216,6 +216,26 @@ struct WrappedCoordinatorTests {
         #expect(harness.errors.messages == [WrappedCoordinator.failureText])
     }
 
+    @Test("gestures in the supported browsers give the browser title")
+    func browserTitleUsesTheSupportedBrowsers() async throws {
+        #expect(SupportedBrowser.bundleIdentifiers == ["com.apple.Safari", "com.google.Chrome", "com.brave.Browser"])
+        // Two directions and an action without a title group, so only the share of the browsers can decide.
+        // No app has more than 60 %, so the title is not the one for a single favourite app either.
+        let march = Self.day(2027, 3, 10)
+        let shares = ["com.apple.Safari": 20, "com.google.Chrome": 20, "com.brave.Browser": 15, "com.example.editor": 45]
+        let counts = shares.map { app, count in
+            (UsageKey(day: march, gesture: Gesture(.down, .left), action: .builtIn(.save), bundleIdentifier: app), count)
+        }
+        let usage = UsageYear(year: 2027, counts: Dictionary(uniqueKeysWithValues: counts))
+        let harness = try Harness.make(usage: usage, now: Self.day(2027, 12, 3), status: .denied)
+        defer { harness.cleanUp() }
+
+        await harness.coordinator.openWrapped(year: 2027)
+
+        #expect(harness.errors.messages.isEmpty)
+        #expect(harness.windows.made.first?.shownModels.first?.report.title == .browserNative)
+    }
+
     @Test("a failed post does not mark the year, so the next refresh tries again")
     func failedPostNotMarked() async throws {
         let harness = try Harness.make(

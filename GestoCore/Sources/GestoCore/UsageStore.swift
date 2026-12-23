@@ -18,11 +18,6 @@ public protocol UsageStore: Sendable {
     func removeStoredSites() throws
 }
 
-extension UsageStore {
-    /// For stores that never held domains.
-    public func removeStoredSites() throws {}
-}
-
 /// One-shot timer on the main actor, same shape as `GestoMac`'s `OneShotTimer`, so the Mac
 /// timer can conform without a wrapper.
 @MainActor

@@ -216,9 +216,16 @@ attest_covers_every_file() {
         && attest_job | grep -q -F 'dist/Gesto-*.zip' \
         && attest_job | grep -q -F 'dist/gesto_*.deb' \
         && attest_job | grep -q -F "needs.build-linux.outputs.signed == 'true' && 'dist/gesto-*-linux-amd64.tar.gz'" \
-        && attest_job | grep -q -F 'name: gesto-release' \
-        && attest_job | grep -q -F 'name: gesto-release-linux' \
-        && attest_job | grep -q -F 'name: gesto-release-linux-archive'
+        && attest_downloads gesto-release && attest_downloads gesto-release-linux \
+        && attest_downloads gesto-release-linux-archive \
+        && [ "$(attest_job | grep -c -x -E ' *path: dist')" -eq 3 ]
+}
+# attest_downloads <artifact>: whole line, because the artifact names are prefixes of each other.
+attest_downloads() { attest_job | grep -q -x -E " *name: $1"; }
+# A failed attestation must fail the job and block the draft.
+attest_failure_blocks_the_release() {
+    ! attest_job | grep -q -F 'continue-on-error' \
+        && release_job | grep -q -x -F "      && needs.attest.result == 'success'"
 }
 
 check "attest job found" test -n "$(attest_job)"
@@ -228,5 +235,6 @@ check "attest has no environment and no secrets" attest_has_no_environment_or_se
 check "the attest action is pinned to its commit" attest_action_is_pinned
 check "attest runs under the same condition as the release" attest_runs_when_the_release_does
 check "attest covers every kind of release file" attest_covers_every_file
+check "a failed attestation blocks the release" attest_failure_blocks_the_release
 
 finish

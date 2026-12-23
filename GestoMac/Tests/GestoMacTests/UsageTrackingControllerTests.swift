@@ -23,6 +23,7 @@ private struct DelayedUsageStore: UsageStore {
     func years() throws -> [Int] { try inner.years() }
     func earliestDay() throws -> UsageDay? { try inner.earliestDay() }
     func deleteAll() throws { try inner.deleteAll() }
+    func removeStoredSites() throws { try inner.removeStoredSites() }
 }
 
 /// Store double whose merge takes longer than the termination timeout. Touches no disk.
@@ -32,6 +33,7 @@ private struct SlowUsageStore: UsageStore {
     func years() throws -> [Int] { [] }
     func earliestDay() throws -> UsageDay? { nil }
     func deleteAll() throws {}
+    func removeStoredSites() throws {}
 }
 
 @MainActor

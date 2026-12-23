@@ -61,7 +61,7 @@ shasum -a 256 -c Gesto-X.Y.Z.dmg.sha256
 Optional, for releases after 1.5.0: check that the file was built by the release workflow of this repository. This needs the [GitHub CLI](https://cli.github.com/), signed in to a GitHub account.
 
 ```sh
-gh attestation verify Gesto-X.Y.Z.dmg --repo paulp143/Gesto --signer-workflow paulp143/Gesto/.github/workflows/release.yml
+gh attestation verify Gesto-X.Y.Z.dmg --repo paulp143/Gesto --signer-workflow paulp143/Gesto/.github/workflows/release.yml --source-ref refs/tags/vX.Y.Z
 ```
 
 This shows where the file comes from. It does not show that the code is harmless, and it does not replace notarization.
@@ -118,7 +118,7 @@ To revoke it, remove or switch off Gesto in the same list. Gestures then stop wo
 
 ## Privacy
 
-Gesto does not collect or transmit any data. The app makes no network connections, with one optional exception described below. Gesture data stays on your machine. Gesto keeps local statistics for Gesto Wrapped: per day, how often each gesture was used, which action it triggered, in which app, and which apps you launched from the app ring. It counts no websites: no domains and no URLs are stored, and no times of day. Versions up to 1.5.0 counted the domain of the page while something was blocked; Gesto removes those domains from its statistics files at the next start. A statistics file that cannot be read is left as it is. It stores and the titles of shortcuts from app profiles are cut at 64 characters. The statistics are kept in `~/Library/Application Support/com.gesto.app/Statistics`, readable by you only, excluded from Time Machine backups, and never leave this Mac. You can switch them off and delete them under Settings › General › Statistik. Gesto Wrapped sends one notification on 1 December, which contains no data, and writes a PNG only to a place you choose when you save it. Of the websites, only the domains and links you block yourself are stored, on this Mac.
+Gesto does not collect or transmit any data. The app makes no network connections, with one optional exception described below. Gesture data stays on your machine. Gesto keeps local statistics for Gesto Wrapped: per day, how often each gesture was used, which action it triggered, in which app, and which apps you launched from the app ring. It counts no websites: it records no domains, no URLs and no times of day. Versions up to 1.5.0 counted the domain of the page while something was blocked; Gesto removes those domains from its statistics files at the next start. A damaged statistics file that cannot be read, or a copy of one that Gesto set aside, is left as it is and may still hold old domains until you delete the statistics. The titles of shortcuts from app profiles are cut at 64 characters. The statistics are kept in `~/Library/Application Support/com.gesto.app/Statistics`, readable by you only, excluded from Time Machine backups, and never leave this Mac. You can switch them off and delete them under Settings › General › Statistik. Gesto Wrapped sends one notification on 1 December, which contains no data, and writes a PNG only to a place you choose when you save it. Of the websites, only the domains and links you block yourself are stored, on this Mac.
 
 The search menu is the other exception in a sense: selecting text and choosing a web search sends the search text to your default browser, as part of the search address you chose. It happens only after a click, and Gesto itself makes no request for it. Spotlight and Finder get the text as keystrokes, never through the clipboard.
 

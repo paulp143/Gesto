@@ -139,7 +139,7 @@ enum WrappedPresentation {
         case .shortcutSmith: "Your own shortcuts make up most of your gestures."
         case .longReach: "You draw long, complicated gestures."
         case .oneStroke: "A single straight line is all you need."
-        case .browserNative: "Many of your gestures happen on websites."
+        case .browserNative: "Many of your gestures happen in a web browser."
         case .appHopper: "You move between many different apps."
         case .loyalist: "Most of your gestures happen in one app."
         case .streakKeeper: "You gestured on 30 days in a row or more."

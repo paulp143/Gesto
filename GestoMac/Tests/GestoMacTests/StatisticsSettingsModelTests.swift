@@ -22,6 +22,7 @@ private struct DeleteFailingStore: UsageStore {
     func years() throws -> [Int] { [] }
     func earliestDay() throws -> UsageDay? { nil }
     func deleteAll() throws { throw DeleteFailure() }
+    func removeStoredSites() throws {}
 }
 
 /// Timer that never fires.

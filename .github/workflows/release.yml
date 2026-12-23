@@ -331,7 +331,7 @@ jobs:
           retention-days: 7
 
   # Signed build provenance (GitHub artifact attestations) for every release file, so anyone can check that a
-  # download was built by this workflow. Its own job: the right to sign attestations and the third-party action
+  # download was built by this workflow. Its own job: the right to sign attestations and the attest action
   # never run next to the signing secrets. No environment, no secrets.
   attest:
     name: Attest the release files

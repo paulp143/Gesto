@@ -35,6 +35,7 @@ struct FailingUsageStore: UsageStore {
     func years() throws -> [Int] { throw UsageFileError.malformed }
     func earliestDay() throws -> UsageDay? { throw UsageFileError.malformed }
     func deleteAll() throws { throw UsageFileError.malformed }
+    func removeStoredSites() throws { throw UsageFileError.malformed }
 }
 
 /// Store double that records the order of the calls, the most calls that ran at once and the counts it
@@ -108,6 +109,11 @@ private final class OrderRecordingStore: UsageStore, @unchecked Sendable {
 
     func deleteAll() throws {
         begin("deleteAll")
+        end()
+    }
+
+    func removeStoredSites() throws {
+        begin("removeStoredSites")
         end()
     }
 }
@@ -274,6 +280,40 @@ struct UsageRecorderTests {
 
             #expect(!String(decoding: try Data(contentsOf: file), as: UTF8.self).contains("a.example"))
         }
+    }
+
+    @Test("removing the stored domains waits for the pending writes, and later writes wait for it")
+    func removingStoredSitesKeepsTheOrder() async throws {
+        let store = OrderRecordingStore(mergeDuration: 0.05)
+        let recorder = Self.makeRecorder(store: store, timer: FakeFlushTimer(), context: ContextBox())
+        recorder.record(gesture: Gesture(.left), action: .builtIn(.back))
+        recorder.flush()
+        recorder.removeStoredSites()
+        recorder.record(gesture: Gesture(.right), action: .builtIn(.forward))
+        recorder.flush()
+        try await recorder.deleteAll()
+
+        let result = store.snapshot
+        #expect(result.calls == ["merge", "removeStoredSites", "merge", "deleteAll"])
+        #expect(result.maximumRunning == 1)
+        #expect(result.mergedTotal == 2)
+    }
+
+    @Test("a failed removal of the stored domains is reported once through onWriteError")
+    func removeStoredSitesErrorForwarded() async {
+        let recorder = Self.makeRecorder(store: FailingUsageStore(), timer: FakeFlushTimer(), context: ContextBox())
+        var reported: [String] = []
+        // Set after the call, as the app does: the controller starts the removal in its initializer.
+        recorder.removeStoredSites()
+        recorder.onWriteError = { error in reported.append(String(describing: error)) }
+
+        await recorder.flushAndWait()
+        await Self.settle { !reported.isEmpty }
+        // Give a wrongly repeated report a chance to show up too.
+        for _ in 0..<50 {
+            await Task.yield()
+        }
+        #expect(reported == ["malformed"])
     }
 
     @Test("a ring launch is keyed with the empty gesture and the ringLaunch action")
