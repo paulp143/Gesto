@@ -204,8 +204,13 @@ export class Overlay {
             layer.actor.add_child(segment);
         }
         const shape = layer.extra === 0 ? piece : widened(piece, layer.extra * this._scale());
-        // St scales the lengths of a style itself.
-        segment.set_style(`background-color: #${this._color()}; border-radius: ${(this._style.width + layer.extra) / 2}px;`);
+        // St scales the lengths of a style itself. A style is expensive to apply, and the tail is placed again for
+        // every movement, so it is set only when it changes.
+        const style = `background-color: #${this._color()}; border-radius: ${(this._style.width + layer.extra) / 2}px;`;
+        if (segment._gestoStyle !== style) {
+            segment._gestoStyle = style;
+            segment.set_style(style);
+        }
         segment.set_position(shape.x, shape.y);
         segment.set_size(shape.length, shape.height);
         segment.set_pivot_point(shape.pivotX, 0.5);
@@ -227,15 +232,20 @@ export class Overlay {
         }
         const height = 2 * arrow.length * ARROW_HALF_WIDTH;
         const [width, total] = [arrow.length + 2 * grow, height + 2 * grow];
-        if (layer.arrow.width !== width || layer.arrow.height !== total) {
+        // Compared with what was set, not with the allocation, which may differ by rounding and would repaint the
+        // arrow for every movement.
+        const size = `${width}x${total}`;
+        if (layer.arrow._gestoSize !== size) {
+            layer.arrow._gestoSize = size;
             layer.arrow.set_size(width, total);
             layer.arrow.queue_repaint();
         }
         layer.arrow.set_position(arrow.x - arrow.length - grow, arrow.y - height / 2 - grow);
         layer.arrow.set_pivot_point((arrow.length + grow) / width, 0.5);
         layer.arrow.rotation_angle_z = arrow.angle;
-        // Above the bars that were added since.
-        layer.actor.set_child_above_sibling(layer.arrow, null);
+        // Above the bars that were added since; restacking is skipped if none was.
+        if (layer.actor.get_last_child() !== layer.arrow)
+            layer.actor.set_child_above_sibling(layer.arrow, null);
         layer.arrow.show();
     }
 
