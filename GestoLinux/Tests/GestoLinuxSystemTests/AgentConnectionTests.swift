@@ -104,6 +104,20 @@ struct AgentConnectionTests {
         #expect(!connection.isRunning)
     }
 
+    @Test func sendTellsWhetherTheWholeMessageWentIn() {
+        let connection = Self.connection("sleep 5", inbox: Inbox())
+        defer { connection.stop() }
+        #expect(!connection.send(.hudHide), "no agent yet")
+        #expect(connection.start())
+        #expect(connection.send(.hudHide))
+        // The agent reads nothing: the socket fills, and what no longer fits is told as not sent.
+        let large = DaemonToAgent.problem(title: "t", body: String(repeating: "a", count: 4096))
+        var sawRefusal = false
+        for _ in 0..<10_000 where !sawRefusal { sawRefusal = !connection.send(large) }
+        #expect(sawRefusal)
+        #expect(!connection.send(large))
+    }
+
     /// The agent that ends at once is started once more, and then given up (the daemon goes on without it).
     @Test func eofRestartsOnce() async {
         let inbox = Inbox()

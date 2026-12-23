@@ -36,6 +36,12 @@ public final class DaemonApp {
     private var pageGate = PageGate()
     /// The number of the last `page-watch` that was sent; only reports with it are taken.
     private var pageWatchNumber = 0
+    /// Runs while the last page question did not go into the agent's socket and is to be sent again.
+    private var pageResendTimer: (any LinuxOneShotTimer)?
+    private var pageResends = 0
+    private static let maximumPageResends = 5
+    /// The first pause before sending again; doubled each time.
+    private static let pageResendMilliseconds = 100
     /// A stroke is under way, as far as the progress tells. A block that comes during it waits for its end.
     private var isStrokeRunning = false
     /// Counts the recognized gestures, so of several waiting actions only the newest may open a menu.
@@ -350,7 +356,11 @@ public final class DaemonApp {
             onMessage: { [unowned self] in self.handleReply($0) }
         ))
         // What the agent knew goes with it: nothing stays blocked, and the restarted one is asked again at `ready`.
-        agent.onEnded = { [unowned self] in self.applyGate(self.pageGate.agentGone()) }
+        agent.onEnded = { [unowned self] in
+            self.applyGate(self.pageGate.agentGone())
+            // The next agent is asked anew.
+            self.cancelPageResend()
+        }
         guard agent.start() else {
             log("the agent is not available; there is no tray, HUD or notification")
             return
@@ -361,7 +371,7 @@ public final class DaemonApp {
     /// The one way out for the messages: the router decides whether the agent or the shell gets them.
     private func send(_ message: DaemonToAgent) {
         switch router.target(for: message) {
-        case .agent: agent?.send(message)
+        case .agent: _ = agent?.send(message)
         case .shell: desktop.sendOverlay(message)
         }
     }
@@ -580,10 +590,10 @@ public final class DaemonApp {
             case .watch(let isOn):
                 // A new number for every question, also for "stop": a late answer is then no answer.
                 pageWatchNumber += 1
-                send(.pageWatch(enabled: isOn, number: pageWatchNumber))
+                sendPageQuestion(.pageWatch(enabled: isOn, number: pageWatchNumber))
             case .recheck:
                 pageWatchNumber += 1
-                send(.pageRecheck(number: pageWatchNumber))
+                sendPageQuestion(.pageRecheck(number: pageWatchNumber))
             case .blocked(let isBlocked):
                 // Only with the test switch of the page watch: the verdict alone, never an address.
                 if environment["GESTO_PAGE_DIAGNOSTICS"] != nil {
@@ -593,6 +603,34 @@ public final class DaemonApp {
                 updateTriggerActivity()
             }
         }
+    }
+
+    /// Sends a `page-watch` or `page-recheck`. Only the newest one counts, so it replaces one that waits.
+    private func sendPageQuestion(_ message: DaemonToAgent) {
+        cancelPageResend()
+        deliverPageQuestion(message)
+    }
+
+    /// A full socket must not lose it: without "stop" the agent would go on reading pages, and the reports to a lost
+    /// question carry an older number and count for nothing. Sent again a few times, then left.
+    private func deliverPageQuestion(_ message: DaemonToAgent) {
+        guard let agent, !agent.send(message) else { return }
+        guard pageResends < Self.maximumPageResends else {
+            log("the agent does not take the page watch")
+            return
+        }
+        let timer = io.makeTimer()
+        pageResendTimer = timer
+        timer.schedule(afterMilliseconds: Self.pageResendMilliseconds << pageResends) { [weak self] in
+            self?.deliverPageQuestion(message)
+        }
+        pageResends += 1
+    }
+
+    private func cancelPageResend() {
+        pageResendTimer?.cancel()
+        pageResendTimer = nil
+        pageResends = 0
     }
 
     /// The one place that decides whether the trigger works: gestures run, and the page in front is not blocked.
@@ -747,6 +785,7 @@ public final class DaemonApp {
     func stop() {
         controller?.deactivate()
         permissionObserver?.stop()
+        cancelPageResend()
         agent?.stop()
         desktop.stop()
         sync?.stop()

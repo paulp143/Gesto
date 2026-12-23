@@ -67,8 +67,16 @@ private final class RecordingDesktop: DesktopBackend {
     func resumeTrigger() { isTriggerSuspended = false }
     func strokePressed() {}
     func strokeEnded() {}
-    func whenReleased(_ modifiers: PointerModifiers, _ action: @escaping @MainActor () -> Void) {}
+    /// Kept until the test lets the modifiers go.
+    var waiting: [@MainActor () -> Void] = []
+    func whenReleased(_ modifiers: PointerModifiers, _ action: @escaping @MainActor () -> Void) {
+        waiting.append(action)
+    }
     func replayTriggerKey() -> Bool { false }
+
+    var searchMenuOpenings: Int {
+        sent.filter { if case .searchMenuOpen = $0 { true } else { false } }.count
+    }
 
     var styles: Int {
         sent.filter { if case .overlayStyle = $0 { true } else { false } }.count
@@ -91,7 +99,18 @@ private final class FakeAgent: AgentLink {
         isStarted = true
         return true
     }
-    func send(_ message: DaemonToAgent) { sent.append(message) }
+    /// So many of the next messages do not fit into the socket; `sent` holds only the ones that did.
+    var refusals = 0
+    private(set) var refused: [DaemonToAgent] = []
+    func send(_ message: DaemonToAgent) -> Bool {
+        guard refusals == 0 else {
+            refusals -= 1
+            refused.append(message)
+            return false
+        }
+        sent.append(message)
+        return true
+    }
     func stop() { isStarted = false }
 
     var pageWatches: [Bool] {
@@ -122,6 +141,33 @@ private final class FakeAgent: AgentLink {
     func end() { onEnded?() }
 }
 
+@MainActor
+private final class ManualTimer: LinuxOneShotTimer {
+    private(set) var milliseconds: Int?
+    private var action: (@MainActor () -> Void)?
+
+    var isPending: Bool { action != nil }
+
+    func schedule(afterMilliseconds: Int, _ action: @escaping @MainActor () -> Void) {
+        milliseconds = afterMilliseconds
+        self.action = action
+    }
+
+    func cancel() { action = nil }
+
+    func fire() {
+        let pending = action
+        action = nil
+        pending?()
+    }
+}
+
+@MainActor
+private final class ManualTimers {
+    var all: [ManualTimer] = []
+    var pending: [ManualTimer] { all.filter(\.isPending) }
+}
+
 /// The real `DaemonApp` on a GNOME Wayland session with everything that touches the machine replaced.
 @MainActor
 private struct Daemon {
@@ -131,6 +177,7 @@ private struct Daemon {
     let desktop = RecordingDesktop()
     /// Only when the test asks for an agent; the daemon then starts it.
     let agent: FakeAgent?
+    let timers = ManualTimers()
     let app: DaemonApp
 
     /// `oldExtension`: a copy of the extension in the home folder that an earlier version installed. `blocking`:
@@ -179,6 +226,12 @@ private struct Daemon {
             makeKeyboard: { keyboard }
         )
         io.makeDesktop = { _, _, _, _, _ in desktop }
+        let timers = timers
+        io.makeTimer = {
+            let timer = ManualTimer()
+            timers.all.append(timer)
+            return timer
+        }
         let agent = agent
         io.makeAgent = { arguments in
             // A daemon without a test agent never gets here: it starts none.
@@ -452,6 +505,111 @@ struct DaemonIOTests {
         arguments.onStrokeEnd(.gesture(Gesture(.left)))
         #expect(daemon.desktop.isTriggerSuspended)
         #expect(daemon.source.gesturesBlocked)
+    }
+
+    /// The gesture of a stroke that was under way when the block came still runs: the stroke is not cancelled.
+    @Test func theGestureOfAStrokeUnderWayAtABlockStillRuns() throws {
+        let daemon = try Daemon(blocking: Self.blockingSettings())
+        defer { daemon.tearDown() }
+        let agent = try #require(daemon.agent)
+        daemon.focus(Self.brave)
+        daemon.source.press()
+        agent.reportPage("blocked.example", "/")
+        daemon.source.finish([.left])
+        #expect(daemon.source.gesturesBlocked)
+        #expect(!daemon.keyboard.strokes.isEmpty)
+    }
+
+    /// "Stop" that does not fit into the socket is sent again, or the agent would go on reading pages.
+    @Test func aPageWatchThatDidNotGoInIsSentAgain() throws {
+        let daemon = try Daemon(blocking: Self.blockingSettings())
+        defer { daemon.tearDown() }
+        let agent = try #require(daemon.agent)
+        daemon.focus(Self.brave)
+        agent.refusals = 2
+        daemon.focus("org.gnome.Nautilus")
+        #expect(agent.pageWatches.last == true)
+        let first = try #require(daemon.timers.pending.first)
+        first.fire()
+        let second = try #require(daemon.timers.pending.first)
+        #expect((second.milliseconds ?? 0) > (first.milliseconds ?? 0))
+        second.fire()
+        #expect(agent.pageWatches.last == false)
+        #expect(agent.sent.last == agent.refused.last, "the same message with the same number")
+        #expect(daemon.timers.pending.isEmpty)
+    }
+
+    @Test func aPageWatchIsSentAgainFiveTimesAndThenLeft() throws {
+        let daemon = try Daemon(blocking: Self.blockingSettings())
+        defer { daemon.tearDown() }
+        let agent = try #require(daemon.agent)
+        daemon.focus(Self.brave)
+        agent.refusals = 100
+        daemon.focus("org.gnome.Nautilus")
+        var fired = 0
+        while let timer = daemon.timers.pending.first, fired < 20 {
+            timer.fire()
+            fired += 1
+        }
+        #expect(fired == 5)
+        #expect(agent.refused.count == 6)
+    }
+
+    /// Only the latest state counts: an older message that waits is not sent after a newer one.
+    @Test func aNewerPageWatchReplacesTheOneThatWaits() throws {
+        let daemon = try Daemon(blocking: Self.blockingSettings())
+        defer { daemon.tearDown() }
+        let agent = try #require(daemon.agent)
+        daemon.focus(Self.brave)
+        agent.refusals = 1
+        daemon.focus("org.gnome.Nautilus")
+        daemon.focus(Self.brave, window: 2)
+        #expect(daemon.timers.pending.isEmpty)
+        #expect(agent.pageWatches.last == true)
+    }
+
+    /// The agent answers with the number of the last question it got, so a lost recheck would leave every later
+    /// report unheard.
+    @Test func aRecheckThatDidNotGoInIsSentAgain() throws {
+        let daemon = try Daemon(blocking: Self.blockingSettings())
+        defer { daemon.tearDown() }
+        let agent = try #require(daemon.agent)
+        daemon.focus(Self.brave)
+        agent.reportPage("blocked.example", "/")
+        agent.refusals = 1
+        try #require(daemon.source.arguments).onBlockedPress()
+        #expect(agent.rechecks == 0)
+        try #require(daemon.timers.pending.first).fire()
+        #expect(agent.rechecks == 1)
+    }
+
+    @Test func nothingIsSentAgainToAnAgentThatEnded() throws {
+        let daemon = try Daemon(blocking: Self.blockingSettings())
+        defer { daemon.tearDown() }
+        let agent = try #require(daemon.agent)
+        daemon.focus(Self.brave)
+        agent.refusals = 1
+        daemon.focus("org.gnome.Nautilus")
+        agent.end()
+        #expect(daemon.timers.pending.isEmpty)
+    }
+
+    // MARK: Gestures that wait for the modifiers
+
+    /// Of several actions that waited only the last may open a menu: the keys of later ones would go into it.
+    @Test(arguments: [true, false])
+    func onlyTheLastOfTheWaitingActionsOpensAMenu(menuLast: Bool) throws {
+        let trigger = try #require(GestureTrigger(button: .middle, modifiers: [.control]))
+        let daemon = try Daemon(trigger: trigger)
+        defer { daemon.tearDown() }
+        daemon.desktop.triggerAvailability = .available([.modifiedButtons, .keys])
+        try #require(daemon.desktop.events).capabilitiesChanged()
+        daemon.shellBecomesReady()
+        daemon.source.finish([.down, .right])
+        daemon.source.finish(menuLast ? [.down, .right] : [.left])
+        #expect(daemon.desktop.waiting.count == 2)
+        for action in daemon.desktop.waiting { action() }
+        #expect(daemon.desktop.searchMenuOpenings == (menuLast ? 1 : 0))
     }
 
     @Test func aLostAgentAllowsAndAFreshOneIsAskedAgain() throws {

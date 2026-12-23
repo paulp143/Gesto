@@ -35,7 +35,9 @@ package protocol AgentLink: AnyObject {
     /// Called at every end of the agent that nobody asked for.
     var onEnded: (@MainActor () -> Void)? { get set }
     func start() -> Bool
-    func send(_ message: DaemonToAgent)
+    /// `false` if the whole message did not go to the agent.
+    @discardableResult
+    func send(_ message: DaemonToAgent) -> Bool
     func stop()
 }
 
@@ -94,6 +96,8 @@ package struct DaemonIO {
     package var makeAgent: @MainActor (AgentArguments) -> any AgentLink = {
         AgentConnection(executablePath: $0.executablePath, enablesHUD: $0.enablesHUD, log: $0.log, onMessage: $0.onMessage)
     }
+    /// The timers of the daemon's own delays; tests fire them by hand.
+    package var makeTimer: @MainActor () -> any LinuxOneShotTimer = { TaskOneShotTimer() }
     /// The same for every program; tests replace it to see what the desktop is told.
     var makeDesktop: DesktopFactory = {
         DaemonApp.makeDesktop(for: $0, log: $1, dumpsWMClass: $2, environment: $3, hasProfile: $4)

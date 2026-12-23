@@ -107,18 +107,20 @@ public final class AgentConnection {
     }
 
     /// Sends `message`; a no-op without a connected agent. Never blocks: if the socket is full the
-    /// message is dropped.
-    public func send(_ message: DaemonToAgent) {
-        guard isRunning, descriptor >= 0 else { return }
+    /// message is dropped. `false` unless the whole message went in.
+    @discardableResult
+    public func send(_ message: DaemonToAgent) -> Bool {
+        guard isRunning, descriptor >= 0 else { return false }
         var bytes = Array(AgentWireFormat.encode(message).utf8)
         if needsLineBreak {
             bytes.insert(0x0A, at: 0)
-            needsLineBreak = false
         }
         let written = Self.transmit(bytes, on: descriptor)
-        if written > 0, written < bytes.count {
-            needsLineBreak = true
+        // With nothing written the broken line is still open.
+        if written > 0 {
+            needsLineBreak = written < bytes.count
         }
+        return written == bytes.count
     }
 
     /// Ends the connection and the agent. Idempotent; does not wait. The agent would also end by itself
