@@ -70,7 +70,7 @@ final class AppsPane {
     /// Same rows apart from the on/off state.
     private static func sameStructure(_ a: [AppProfileRow], _ b: [AppProfileRow]) -> Bool {
         a.count == b.count && zip(a, b).allSatisfy {
-            $0.identifier == $1.identifier && $0.hasChanges == $1.hasChanges && $0.entries == $1.entries
+            $0.identifier == $1.identifier && $0.canReset == $1.canReset && $0.entries == $1.entries
         }
     }
 
@@ -99,7 +99,7 @@ final class AppsPane {
         gesto_switch_set_active(toggle, row.isEnabled ? 1 : 0)
         switches[row.identifier] = toggle
         gesto_box_append(header, toggle)
-        if row.hasChanges {
+        if row.canReset {
             let reset = gesto_button_new("↺")!
             gesto_box_append(header, reset)
             onClicked(reset) { [unowned self] in

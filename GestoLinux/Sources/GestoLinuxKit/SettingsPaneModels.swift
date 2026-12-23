@@ -1,4 +1,3 @@
-import GestoAgentProtocol
 import GestoCore
 
 /// One row of the "Gesten" tab (issue #172): a global gesture and what it does.
@@ -60,40 +59,6 @@ public enum GesturesPaneModel {
     /// a gesture that does nothing.
     public static func rows(_ settings: GestoSettings, defaults: ActionMap) -> [GestureRow] {
         GestureScope.globalRows(settings, defaults: defaults)
-    }
-}
-
-/// One profile in the "Apps" tab.
-public struct AppProfileRow: Equatable, Sendable {
-    public let identifier: String
-    public let isEnabled: Bool
-    /// `true` if the user switched the profile off or changed one of its gestures.
-    public let hasChanges: Bool
-    /// The gestures the profile has right now, in hint order.
-    public let entries: [HelpBarRow]
-}
-
-/// The rows of the "Apps" tab.
-public enum AppsPaneModel {
-    /// One row per profile, in the order of `bases`. Templates (inactive entries) and removed gestures
-    /// are not listed.
-    public static func rows(_ settings: GestoSettings, bases: [BundledProfileBase]) -> [AppProfileRow] {
-        bases.map { base in
-            let entries = settings.bundledProfileEntries(base).compactMap { entry -> HelpBarRow? in
-                guard let reference = entry.reference,
-                      let bound = settings.boundAction(for: reference, base: base) else { return nil }
-                return HelpBarRow(
-                    arrows: LinuxActionPresentation.arrows(entry.gesture),
-                    label: LinuxActionPresentation.title(for: bound)
-                )
-            }
-            return AppProfileRow(
-                identifier: base.bundleIdentifier,
-                isEnabled: settings.isBundledProfileEnabled(base),
-                hasChanges: settings.bundledProfileHasChanges(base),
-                entries: entries
-            )
-        }
     }
 }
 

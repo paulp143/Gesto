@@ -182,4 +182,25 @@ struct GestureEditorModelTests {
         model.draw(.cancelled, x: 0, y: 0)
         #expect(model.displayedGesture == Gesture(.left))
     }
+
+    @Test func inAProfileTheGlobalGestureIsOnlyANote() throws {
+        var settings = GestoSettings.default
+        settings.createAppProfile(LauncherApp(bundleIdentifier: "org.example.a", name: "A")!, bundled: [])
+        var model = GestureEditorModel(
+            scope: .ownProfile(bundleIdentifier: "org.example.a"), mode: .add, settings: settings)
+        model.append(.left)
+        model.choose(try index(of: .builtIn(.copy), in: model))
+        #expect(model.note == "ersetzt global: Zurück")
+        #expect(model.save(shortcutTitle: "", in: &settings) == .saved)
+        #expect(settings.appProfileReference(for: Gesture(.left), bundleIdentifier: "org.example.a") == .builtIn(.copy))
+    }
+
+    @Test func aBundledProfileOffersItsOwnShortcuts() throws {
+        let base = try #require(
+            try ProfileCatalog.load(LinuxProfilesTests.files(), global: Self.defaults).catalog.profiles
+                .map(BundledProfileBase.init).first { $0.bundleIdentifier == "firefox" })
+        let model = GestureEditorModel(scope: .bundledProfile(base), mode: .change(Gesture(.up, .left)), settings: .default)
+        let previous = try index(of: .profileShortcut(title: "Previous Tab"), in: model)
+        #expect(model.selectedChoice == previous)
+    }
 }
