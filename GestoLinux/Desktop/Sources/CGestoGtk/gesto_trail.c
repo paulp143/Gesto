@@ -225,6 +225,29 @@ static void add_runs(const double *xy, const int *run_lengths, int runs) {
     }
 }
 
+/* The line with `line_width` and the arrow grown by `arrow_grow` on each side, all in one colour and alpha. */
+static void draw_layer(const double *xy, const int *run_lengths, int runs, const double *arrow_xy, double line_width,
+                       double arrow_grow, double alpha) {
+    cairo_set_line_width(trail_cr, line_width);
+    cairo_set_source_rgba(trail_cr, style_red, style_green, style_blue, alpha);
+    add_runs(xy, run_lengths, runs);
+    cairo_stroke(trail_cr);
+    if (arrow_xy == NULL) {
+        return;
+    }
+    cairo_move_to(trail_cr, arrow_xy[0], arrow_xy[1]);
+    cairo_line_to(trail_cr, arrow_xy[2], arrow_xy[3]);
+    cairo_line_to(trail_cr, arrow_xy[4], arrow_xy[5]);
+    cairo_close_path(trail_cr);
+    if (arrow_grow > 0) {
+        cairo_fill_preserve(trail_cr);
+        cairo_set_line_width(trail_cr, 2 * arrow_grow);
+        cairo_stroke(trail_cr);
+    } else {
+        cairo_fill(trail_cr);
+    }
+}
+
 void gesto_trail_paint(int x, int y, int width, int height, int replaces, const double *xy, const int *run_lengths,
                        int runs, const double *arrow_xy, double glow_radius) {
     if (!trail_shown) {
@@ -239,17 +262,13 @@ void gesto_trail_paint(int x, int y, int width, int height, int replaces, const 
         cairo_push_group(trail_cr);
     }
     cairo_set_operator(trail_cr, CAIRO_OPERATOR_SOURCE);
-    cairo_set_line_width(trail_cr, style_width);
-    cairo_set_source_rgba(trail_cr, style_red, style_green, style_blue, style_alpha);
-    add_runs(xy, run_lengths, runs);
-    cairo_stroke(trail_cr);
-    if (arrow_xy != NULL) {
-        cairo_move_to(trail_cr, arrow_xy[0], arrow_xy[1]);
-        cairo_line_to(trail_cr, arrow_xy[2], arrow_xy[3]);
-        cairo_line_to(trail_cr, arrow_xy[4], arrow_xy[5]);
-        cairo_close_path(trail_cr);
-        cairo_fill(trail_cr);
+    /* The glow: two wider, faint layers under the line. Each layer is drawn whole and with SOURCE, so crossings do
+       not add up. */
+    if (glow_radius > 0) {
+        draw_layer(xy, run_lengths, runs, arrow_xy, style_width + 2 * glow_radius, glow_radius, 0.12);
+        draw_layer(xy, run_lengths, runs, arrow_xy, style_width + glow_radius, glow_radius / 2, 0.24);
     }
+    draw_layer(xy, run_lengths, runs, arrow_xy, style_width, 0, style_alpha);
     if (replaces) {
         cairo_pop_group_to_source(trail_cr);
         cairo_set_operator(trail_cr, CAIRO_OPERATOR_SOURCE);

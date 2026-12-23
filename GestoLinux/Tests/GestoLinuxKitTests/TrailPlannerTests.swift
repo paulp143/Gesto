@@ -89,6 +89,24 @@ struct TrailPlannerTests {
         try checkRaster(there + back, effects: Self.arrowOnly)
     }
 
+    private static let glowing = TrailEffectsMessage(showsGlow: true, showsArrow: true, arrowPercent: 100)
+    private static let glowOnly = TrailEffectsMessage(showsGlow: true, showsArrow: false, arrowPercent: 100)
+
+    @Test(arguments: [TrailPlannerTests.glowing, TrailPlannerTests.glowOnly])
+    func theGlowLeavesNothingBehind(effects: TrailEffectsMessage) throws {
+        try checkRaster(tangledPath, effects: effects)
+    }
+
+    @Test func theAreaHoldsTheWholeGlow() throws {
+        var planner = TrailPlanner(lineWidth: 4, effects: Self.glowOnly)
+        planner.begin(x: 100, y: 100)
+        let repaintResult = planner.add(x: 140, y: 100)
+        let repaint = try #require(repaintResult)
+        #expect(repaint.glowRadius == 6)
+        #expect(repaint.area.y <= 100 - 2 - 6)
+        #expect(repaint.area.y + repaint.area.height >= 100 + 2 + 6)
+    }
+
     /// The trail keeps at most 512 points and drops every second one; the picture must still match.
     @Test func thinningOutAVeryLongStrokeRepaintsIt() throws {
         let long = (0...700).map { (Double($0 % 60) * 4 + 20, Double($0 / 60) * 8 + Double($0 % 7) + 20) }
@@ -142,7 +160,7 @@ private struct Raster {
             for index in start..<(start + Int(length) - 1) {
                 let a = (repaint.coordinates[2 * index], repaint.coordinates[2 * index + 1])
                 let b = (repaint.coordinates[2 * index + 2], repaint.coordinates[2 * index + 3])
-                if distance((x, y), a, b) <= width / 2 { return true }
+                if distance((x, y), a, b) <= width / 2 + repaint.glowRadius { return true }
             }
             start += Int(length)
         }
@@ -152,6 +170,10 @@ private struct Raster {
             }
             let sides = [side(0, 1), side(1, 2), side(2, 0)]
             if sides.allSatisfy({ $0 >= 0 }) || sides.allSatisfy({ $0 <= 0 }) { return true }
+            let corners = (0..<3).map { (arrow[2 * $0], arrow[2 * $0 + 1]) }
+            for index in 0..<3 where distance((x, y), corners[index], corners[(index + 1) % 3]) <= repaint.glowRadius {
+                return true
+            }
         }
         return false
     }
