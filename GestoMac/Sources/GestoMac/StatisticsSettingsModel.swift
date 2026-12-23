@@ -18,8 +18,8 @@ final class StatisticsSettingsModel {
     static var toggleTitle: String { Localization.text(de: "Statistik erfassen", en: "Collect statistics") }
     static var toggleHint: String {
         Localization.text(
-            de: "Zählt auf diesem Mac pro Tag, welche Geste welche Aktion in welcher App auslöst, auch gestartete Apps. Solange in „Gesperrt“ etwas eingetragen ist, zählt Gesto auch die Domain der Seite, auf der du die Geste nutzt, soweit sie lesbar ist, auch in privaten Fenstern. Keine Uhrzeiten, keine Adressen, nichts verlässt den Mac. Grundlage für dein Gesto Wrapped.",
-            en: "Counts per day on this Mac which gesture triggers which action in which app, including launched apps. As long as anything is listed under Blocked, Gesto also counts the domain of the page where you use the gesture, where it can be read, including in private windows. No times, no addresses, nothing leaves the Mac. The basis for your Gesto Wrapped."
+            de: "Zählt auf diesem Mac pro Tag, welche Geste welche Aktion in welcher App auslöst, auch gestartete Apps. Keine Uhrzeiten, keine Domains oder Adressen, nichts verlässt den Mac. Grundlage für dein Gesto Wrapped.",
+            en: "Counts per day on this Mac which gesture triggers which action in which app, including launched apps. No times, no domains or addresses, nothing leaves the Mac. The basis for your Gesto Wrapped."
         )
     }
     static var deleteTitle: String { Localization.text(de: "Statistik löschen …", en: "Delete Statistics …") }

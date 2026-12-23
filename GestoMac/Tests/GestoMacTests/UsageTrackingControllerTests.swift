@@ -3,14 +3,6 @@ import Foundation
 import GestoCore
 import Testing
 
-/// Site source double: a host the test sets, read through the remembering wrapper.
-@MainActor
-private final class StubSiteSource: ActiveSiteSource {
-    var host: String?
-
-    func currentHost() -> String? { host }
-}
-
 /// Timer that never fires: the tests flush explicitly.
 @MainActor
 private final class IdleFlushTimer: UsageFlushTimer {
@@ -31,6 +23,7 @@ private struct DelayedUsageStore: UsageStore {
     func years() throws -> [Int] { try inner.years() }
     func earliestDay() throws -> UsageDay? { try inner.earliestDay() }
     func deleteAll() throws { try inner.deleteAll() }
+    func removeStoredSites() throws { try inner.removeStoredSites() }
 }
 
 /// Store double whose merge takes longer than the termination timeout. Touches no disk.
@@ -40,6 +33,7 @@ private struct SlowUsageStore: UsageStore {
     func years() throws -> [Int] { [] }
     func earliestDay() throws -> UsageDay? { nil }
     func deleteAll() throws {}
+    func removeStoredSites() throws {}
 }
 
 @MainActor
@@ -61,7 +55,6 @@ struct UsageTrackingControllerTests {
 
     private static func makeController(
         store: any UsageStore,
-        site: StubSiteSource,
         app: AppBox,
         isEnabled: Bool = true,
         center: NotificationCenter = NotificationCenter()
@@ -70,7 +63,6 @@ struct UsageTrackingControllerTests {
         calendar.timeZone = TimeZone(identifier: "Europe/Berlin")!
         return UsageTrackingController(
             store: store,
-            siteSource: site,
             frontmostBundleIdentifier: { app.bundleIdentifier },
             isEnabled: isEnabled,
             timer: IdleFlushTimer(),
@@ -84,38 +76,37 @@ struct UsageTrackingControllerTests {
         try await controller.recorder.read { try $0.load(year: 2027).counts }
     }
 
-    @Test("triggering a press forgets the remembered host")
-    func triggerPressedForgetsHost() {
-        let site = StubSiteSource()
-        site.host = "github.com"
-        let controller = Self.makeController(store: DirectoryUsageStore(directory: FileManager.default.temporaryDirectory), site: site, app: AppBox())
-        _ = controller.siteMemory.currentHost()
-        #expect(controller.siteMemory.lastHost == "github.com")
-        controller.triggerPressed()
-        #expect(controller.siteMemory.lastHost == nil)
+    @Test("starting removes the domains older versions counted, also with the statistics off")
+    func startRemovesStoredSites() async throws {
+        try await Self.withTemporaryDirectory { root in
+            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+            let file = root.appendingPathComponent("usage-2027.json")
+            try Data(#"{"format":1,"year":2027,"gestures":["l"],"actions":["builtIn:back"],"apps":[],"sites":["a.example"],"days":{"01-05":[[0,0,-1,0,2]]}}"#.utf8).write(to: file)
+
+            let controller = Self.makeController(store: DirectoryUsageStore(directory: root), app: AppBox(), isEnabled: false)
+            await controller.recorder.flushAndWait()
+
+            #expect(!String(decoding: try Data(contentsOf: file), as: UTF8.self).contains("a.example"))
+        }
     }
 
-    @Test("a performed gesture is recorded with the frontmost app and the remembered host")
-    func gesturePerformedRecordsAppAndRememberedHost() async throws {
+    @Test("a performed gesture is recorded with the frontmost app")
+    func gesturePerformedRecordsApp() async throws {
         try await Self.withTemporaryDirectory { root in
-            let site = StubSiteSource()
-            site.host = "github.com"
-            let controller = Self.makeController(store: DirectoryUsageStore(directory: root), site: site, app: AppBox())
-            _ = controller.siteMemory.currentHost()
+            let controller = Self.makeController(store: DirectoryUsageStore(directory: root), app: AppBox())
             controller.gesturePerformed(Gesture(.left), .builtIn(.back))
 
             let keys = Array(try await Self.counts(controller).keys)
             #expect(keys.count == 1)
             #expect(keys.first?.action == .builtIn(.back))
             #expect(keys.first?.bundleIdentifier == "com.apple.Safari")
-            #expect(keys.first?.site == "github.com")
         }
     }
 
     @Test("opening the app menu is recorded as openAppMenu")
     func menuOpenedRecordsOpenAppMenu() async throws {
         try await Self.withTemporaryDirectory { root in
-            let controller = Self.makeController(store: DirectoryUsageStore(directory: root), site: StubSiteSource(), app: AppBox())
+            let controller = Self.makeController(store: DirectoryUsageStore(directory: root), app: AppBox())
             controller.menuOpened(by: Gesture(.down))
 
             let keys = Array(try await Self.counts(controller).keys)
@@ -127,7 +118,7 @@ struct UsageTrackingControllerTests {
     @Test("opening the search menu is recorded as searchMenu, under the gesture that opened it")
     func searchMenuOpenedRecordsSearchMenu() async throws {
         try await Self.withTemporaryDirectory { root in
-            let controller = Self.makeController(store: DirectoryUsageStore(directory: root), site: StubSiteSource(), app: AppBox())
+            let controller = Self.makeController(store: DirectoryUsageStore(directory: root), app: AppBox())
             controller.searchMenuOpened(by: Gesture(.down, .right))
 
             let keys = Array(try await Self.counts(controller).keys)
@@ -139,7 +130,7 @@ struct UsageTrackingControllerTests {
     @Test("opening the function menu is recorded as appFunctionMenu, under the gesture that opened it (issue #318)")
     func functionMenuOpenedRecordsFunctionMenu() async throws {
         try await Self.withTemporaryDirectory { root in
-            let controller = Self.makeController(store: DirectoryUsageStore(directory: root), site: StubSiteSource(), app: AppBox())
+            let controller = Self.makeController(store: DirectoryUsageStore(directory: root), app: AppBox())
             controller.functionMenuOpened(by: Gesture(.down, .right, .down))
 
             let keys = Array(try await Self.counts(controller).keys)
@@ -151,7 +142,7 @@ struct UsageTrackingControllerTests {
     @Test("an app picked in the ring is recorded as a ring launch")
     func ringLaunchedRecordsRingLaunch() async throws {
         try await Self.withTemporaryDirectory { root in
-            let controller = Self.makeController(store: DirectoryUsageStore(directory: root), site: StubSiteSource(), app: AppBox())
+            let controller = Self.makeController(store: DirectoryUsageStore(directory: root), app: AppBox())
             let mail = try #require(LauncherApp(bundleIdentifier: "com.apple.mail", name: "Mail"))
             controller.ringLaunched(mail)
 
@@ -163,7 +154,7 @@ struct UsageTrackingControllerTests {
     @Test("applying settings switches the recorder with the statistics switch")
     func applyTogglesRecorder() async throws {
         try await Self.withTemporaryDirectory { root in
-            let controller = Self.makeController(store: DirectoryUsageStore(directory: root), site: StubSiteSource(), app: AppBox())
+            let controller = Self.makeController(store: DirectoryUsageStore(directory: root), app: AppBox())
             #expect(controller.recorder.isEnabled)
             controller.apply(GestoSettings(collectsStatistics: false))
             #expect(!controller.recorder.isEnabled)
@@ -176,7 +167,7 @@ struct UsageTrackingControllerTests {
     func sleepNotificationFlushes() async throws {
         try await Self.withTemporaryDirectory { root in
             let center = NotificationCenter()
-            let controller = Self.makeController(store: DirectoryUsageStore(directory: root), site: StubSiteSource(), app: AppBox(), center: center)
+            let controller = Self.makeController(store: DirectoryUsageStore(directory: root), app: AppBox(), center: center)
             controller.gesturePerformed(Gesture(.left), .builtIn(.back))
             #expect(controller.hasPendingCounts)
 
@@ -193,7 +184,6 @@ struct UsageTrackingControllerTests {
         calendar.timeZone = TimeZone(identifier: "Europe/Berlin")!
         let controller = UsageTrackingController(
             store: SlowUsageStore(),
-            siteSource: StubSiteSource(),
             frontmostBundleIdentifier: { "com.apple.Safari" },
             isEnabled: true,
             timer: IdleFlushTimer(),
@@ -219,7 +209,6 @@ struct UsageTrackingControllerTests {
         try await Self.withTemporaryDirectory { root in
             let controller = Self.makeController(
                 store: DelayedUsageStore(inner: DirectoryUsageStore(directory: root)),
-                site: StubSiteSource(),
                 app: AppBox()
             )
             controller.gesturePerformed(Gesture(.left), .builtIn(.back))
@@ -238,7 +227,7 @@ struct UsageTrackingControllerTests {
     @Test("termination returns at once when nothing is pending")
     func flushBeforeTerminationReturnsImmediatelyWhenIdle() async throws {
         try await Self.withTemporaryDirectory { root in
-            let controller = Self.makeController(store: DirectoryUsageStore(directory: root), site: StubSiteSource(), app: AppBox())
+            let controller = Self.makeController(store: DirectoryUsageStore(directory: root), app: AppBox())
             let elapsed = await ContinuousClock().measure {
                 await controller.flushBeforeTermination()
             }
@@ -251,7 +240,7 @@ struct UsageTrackingControllerTests {
     func sleepNotificationFromAnotherThreadFlushes() async throws {
         try await Self.withTemporaryDirectory { root in
             let center = NotificationCenter()
-            let controller = Self.makeController(store: DirectoryUsageStore(directory: root), site: StubSiteSource(), app: AppBox(), center: center)
+            let controller = Self.makeController(store: DirectoryUsageStore(directory: root), app: AppBox(), center: center)
             controller.gesturePerformed(Gesture(.left), .builtIn(.back))
 
             await Task.detached {
@@ -273,7 +262,7 @@ struct UsageTrackingControllerTests {
     func invalidateRemovesObserver() async throws {
         try await Self.withTemporaryDirectory { root in
             let center = NotificationCenter()
-            let controller = Self.makeController(store: DirectoryUsageStore(directory: root), site: StubSiteSource(), app: AppBox(), center: center)
+            let controller = Self.makeController(store: DirectoryUsageStore(directory: root), app: AppBox(), center: center)
             controller.gesturePerformed(Gesture(.left), .builtIn(.back))
             controller.invalidate()
 

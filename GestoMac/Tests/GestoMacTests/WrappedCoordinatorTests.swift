@@ -48,7 +48,7 @@ private struct Harness {
             timer: NoopUsageFlushTimer(),
             calendar: calendar,
             now: { date },
-            context: { UsageContext(bundleIdentifier: nil, siteHost: nil) },
+            context: { UsageContext(bundleIdentifier: nil) },
             isEnabled: true
         )
         let windows = RecordingWrappedWindowFactory()
@@ -105,8 +105,8 @@ struct WrappedCoordinatorTests {
     private static func usage2027() -> UsageYear {
         let march = day(2027, 3, 10)
         return UsageYear(year: 2027, counts: [
-            UsageKey(day: march, gesture: Gesture(.left), action: .builtIn(.back), bundleIdentifier: "com.apple.Safari", site: nil): 5,
-            UsageKey(day: march, gesture: Gesture.empty, action: .ringLaunch(bundleIdentifier: "com.apple.Safari"), bundleIdentifier: "com.apple.Safari", site: nil): 2,
+            UsageKey(day: march, gesture: Gesture(.left), action: .builtIn(.back), bundleIdentifier: "com.apple.Safari"): 5,
+            UsageKey(day: march, gesture: Gesture.empty, action: .ringLaunch(bundleIdentifier: "com.apple.Safari"), bundleIdentifier: "com.apple.Safari"): 2,
         ])
     }
 
@@ -214,6 +214,26 @@ struct WrappedCoordinatorTests {
         await harness.coordinator.openWrapped(year: 2027)
         #expect(harness.windows.made.isEmpty)
         #expect(harness.errors.messages == [WrappedCoordinator.failureText])
+    }
+
+    @Test("gestures in the supported browsers give the browser title")
+    func browserTitleUsesTheSupportedBrowsers() async throws {
+        #expect(SupportedBrowser.bundleIdentifiers == ["com.apple.Safari", "com.google.Chrome", "com.brave.Browser"])
+        // Two directions and an action without a title group, so only the share of the browsers can decide.
+        // No app has more than 60 %, so the title is not the one for a single favourite app either.
+        let march = Self.day(2027, 3, 10)
+        let shares = ["com.apple.Safari": 20, "com.google.Chrome": 20, "com.brave.Browser": 15, "com.example.editor": 45]
+        let counts = shares.map { app, count in
+            (UsageKey(day: march, gesture: Gesture(.down, .left), action: .builtIn(.save), bundleIdentifier: app), count)
+        }
+        let usage = UsageYear(year: 2027, counts: Dictionary(uniqueKeysWithValues: counts))
+        let harness = try Harness.make(usage: usage, now: Self.day(2027, 12, 3), status: .denied)
+        defer { harness.cleanUp() }
+
+        await harness.coordinator.openWrapped(year: 2027)
+
+        #expect(harness.errors.messages.isEmpty)
+        #expect(harness.windows.made.first?.shownModels.first?.report.title == .browserNative)
     }
 
     @Test("a failed post does not mark the year, so the next refresh tries again")

@@ -151,7 +151,7 @@ Systemweite Mausgesten-App für macOS und Linux (X11). Zeichne eine Geste mit de
 
 Lokaler Jahresrückblick auf die Gestennutzung, nur macOS, englische Oberfläche (bleibt auch bei deutscher Systemsprache englisch, Phase 16). Alle Daten bleiben auf dem Mac.
 
-- **12a Tracking (umgesetzt):** Zählung je Tag, Geste, Aktion, App und – solange in „Gesperrt“ etwas steht, also wo Gesto die Domain ohnehin liest – Domain. Eine Datei pro Jahr. Schalter „Statistik erfassen“ (Standard an) und „Statistik löschen …“ im Tab „Allgemein“.
+- **12a Tracking (umgesetzt):** Zählung je Tag, Geste, Aktion und App. Keine Domains (bis 1.5.0 gezählt, solange etwas in „Gesperrt“ stand; beim Start aus dem Altbestand entfernt). Eine Datei pro Jahr. Schalter „Statistik erfassen“ (Standard an) und „Statistik löschen …“ im Tab „Allgemein“.
 - **12b Wrapped (umgesetzt, Ausslieferung mit dem nächsten regulären Release):** Auswertung, Fenster, PNG 1080×1920, Benachrichtigung am 1. Dezember, Titel und Tipps. Nur ein Jahres-Wrapped (1. Januar bis 30. November), Monatsansichten darin. Die echte Mitteilung ist erst am 1. Dezember 2027 prüfbar.
 
 ## Such-Menü (Issue #229)

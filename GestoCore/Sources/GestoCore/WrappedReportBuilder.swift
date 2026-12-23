@@ -4,13 +4,15 @@ public enum WrappedReportBuilder {
     public static let topGestureLimit = 5
     public static let topAppLimit = 3
 
-    /// `nil` if the period has no counted gesture.
+    /// `nil` if the period has no counted gesture. `browserBundleIdentifiers` names the apps whose gestures
+    /// count as browser gestures.
     public static func build(
         usage: UsageYear,
         period: WrappedPeriod,
         trackingStart: UsageDay?,
         bindings: ActionBindings,
-        disabledActions: Set<GestureAction>
+        disabledActions: Set<GestureAction>,
+        browserBundleIdentifiers: Set<String>
     ) -> WrappedReport? {
         let inPeriod = usage.counts.filter { period.contains($0.key.day) }
         let gestures = inPeriod.filter { $0.key.action.countsAsGesture }
@@ -29,7 +31,7 @@ public enum WrappedReportBuilder {
             groupCounts: groupCounts(gestures),
             longGestureCount: sum(gestures) { $0.gesture.directions.count >= 3 },
             singleDirectionCount: sum(gestures) { $0.gesture.directions.count == 1 },
-            siteCount: sum(gestures) { $0.site != nil },
+            browserCount: sum(gestures) { key in key.bundleIdentifier.map(browserBundleIdentifiers.contains) ?? false },
             topAppCount: topApps.first?.count ?? 0,
             distinctAppCount: Set(gestures.keys.compactMap(\.bundleIdentifier)).count,
             longestStreak: streak?.length ?? 0,

@@ -62,11 +62,7 @@ public struct DirectoryUsageStore: UsageStore {
         guard FileManager.default.fileExists(atPath: url.path) else {
             return UsageYear(year: year)
         }
-        let size = (try FileManager.default.attributesOfItem(atPath: url.path)[.size] as? NSNumber)?.intValue ?? 0
-        guard size <= maximumFileSize else {
-            throw UsageFileError.malformed
-        }
-        return try UsageFileFormat.decode(try Data(contentsOf: url), expectedYear: year)
+        return try UsageFileFormat.decode(try contents(of: url), expectedYear: year)
     }
 
     public func years() throws -> [Int] {
@@ -102,7 +98,37 @@ public struct DirectoryUsageStore: UsageStore {
         }
     }
 
+    /// Every year is tried. A file that is not readable as this format stays byte for byte as it is, without
+    /// being moved aside; other errors are thrown at the end, the first one.
+    public func removeStoredSites() throws {
+        var firstError: (any Error)?
+        for year in try years() {
+            do {
+                let data = try contents(of: fileURL(year: year))
+                guard UsageFileFormat.holdsSites(data) else { continue }
+                // Decoding drops the domains and adds up the rows that only differed by them.
+                try write(try UsageFileFormat.decode(data, expectedYear: year))
+            } catch is UsageFileError {
+                continue
+            } catch {
+                firstError = firstError ?? error
+            }
+        }
+        if let firstError {
+            throw firstError
+        }
+    }
+
     // MARK: - Helpers
+
+    /// The bytes of a year file; `UsageFileError.malformed` for a file too big to be one of this app.
+    private func contents(of url: URL) throws -> Data {
+        let size = (try FileManager.default.attributesOfItem(atPath: url.path)[.size] as? NSNumber)?.intValue ?? 0
+        guard size <= maximumFileSize else {
+            throw UsageFileError.malformed
+        }
+        return try Data(contentsOf: url)
+    }
 
     private func fileURL(year: Int) -> URL {
         directory.appendingPathComponent(UsageFileFormat.fileName(year: year))
@@ -111,9 +137,14 @@ public struct DirectoryUsageStore: UsageStore {
     private func merge(_ batch: [UsageKey: Int], intoYear year: Int) throws {
         var usage = try loadForMerge(year: year)
         usage.add(batch)
+        try write(usage)
+    }
+
+    /// Writes one year atomically, readable by the owner only, in a folder excluded from backups.
+    private func write(_ usage: UsageYear) throws {
         let data = try UsageFileFormat.encode(usage)
         try createDirectoryIfNeeded()
-        let url = fileURL(year: year)
+        let url = fileURL(year: usage.year)
         try data.write(to: url, options: .atomic)
         try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
     }

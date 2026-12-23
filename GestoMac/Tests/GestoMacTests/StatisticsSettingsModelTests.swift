@@ -22,6 +22,7 @@ private struct DeleteFailingStore: UsageStore {
     func years() throws -> [Int] { [] }
     func earliestDay() throws -> UsageDay? { nil }
     func deleteAll() throws { throw DeleteFailure() }
+    func removeStoredSites() throws {}
 }
 
 /// Timer that never fires.
@@ -59,7 +60,7 @@ struct StatisticsSettingsModelTests {
             timer: NoFlushTimer(),
             calendar: Calendar(identifier: .gregorian),
             now: { Date() },
-            context: { UsageContext(bundleIdentifier: nil, siteHost: nil) },
+            context: { UsageContext(bundleIdentifier: nil) },
             isEnabled: true
         )
         let model = StatisticsSettingsModel(delete: { try await recorder.deleteAll() }, onDeleted: {})
@@ -105,9 +106,10 @@ struct StatisticsSettingsModelTests {
         #expect(StatisticsSettingsModel.toggleTitle == "Statistik erfassen")
         #expect(StatisticsSettingsModel.deleteTitle == "Statistik löschen …")
         // The hint names what is stored, so the switch is an informed choice.
-        for word in ["Geste", "Aktion", "App", "Domain", "Gesperrt", "nichts verlässt den Mac", "Wrapped"] {
+        for word in ["Geste", "Aktion", "App", "keine Domains", "nichts verlässt den Mac", "Wrapped"] {
             #expect(StatisticsSettingsModel.toggleHint.contains(word), "the hint should mention \(word)")
         }
+        #expect(!StatisticsSettingsModel.toggleHint.contains("Gesperrt"))
         for text in [
             StatisticsSettingsModel.toggleHint,
             StatisticsSettingsModel.deleteConfirmTitle,

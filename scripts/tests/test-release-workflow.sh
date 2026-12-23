@@ -122,11 +122,12 @@ secrets_only_in_sign_job() {
 
 # The release waits for the signing and also runs when it was skipped for lack of a key, but never after a failure.
 release_condition_has_the_skipped_branch() {
-    release_job | grep -q -F 'needs: [build, build-linux, sign-linux]' \
+    release_job | grep -q -F 'needs: [build, build-linux, sign-linux, attest]' \
         && release_job | grep -q -F "needs.sign-linux.result == 'success'" \
         && release_job | grep -q -F "needs.sign-linux.result == 'skipped' && needs.build-linux.outputs.signed != 'true'" \
         && release_job | grep -q -F "needs.build.result == 'success'" \
-        && release_job | grep -q -F "needs.build-linux.result == 'success'"
+        && release_job | grep -q -F "needs.build-linux.result == 'success'" \
+        && release_job | grep -q -F "needs.attest.result == 'success'"
 }
 
 # The archive and its signature are fetched, and --require-linux-update passed, only in the signed case.
@@ -183,5 +184,57 @@ check "the release-notes job runs the check for the tag" release_notes_runs_the_
 check "the release-notes job has no environment and no secrets" release_notes_has_no_environment_or_secrets
 check "the build jobs wait for the release-notes check" build_and_linux_wait_for_the_check
 check "every action is pinned to a commit" actions_pinned
+
+# Build provenance for every release file, in a job that never runs next to the signing secrets.
+attest_job() { awk '/^  attest:$/ { on = 1; print; next } on && /^  [a-z][a-z-]*:$/ { exit } on' "$workflow"; }
+# The permissions block of the attest job, without comments: exactly these three rights.
+attest_permissions() {
+    attest_job | awk '/^    permissions:$/ { on = 1; next } on && !/^      / { exit } on { print $1, $2 }'
+}
+attest_has_exactly_its_rights() {
+    [ "$(attest_permissions)" = "$(printf '%s\n' 'contents: read' 'id-token: write' 'attestations: write')" ]
+}
+# No other job may request a signing token or write attestations.
+attest_rights_nowhere_else() {
+    [ "$(grep -c -E '^[[:space:]]*id-token:' "$workflow")" -eq 1 ] \
+        && [ "$(grep -c -E '^[[:space:]]*attestations:' "$workflow")" -eq 1 ]
+}
+attest_has_no_environment_or_secrets() { ! attest_job | grep -q -E 'environment:|secrets\.'; }
+attest_action_is_pinned() {
+    attest_job | grep -q -F 'uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2'
+}
+# The condition of a job, from its "if:" line to "runs-on:".
+condition_of() { awk '/^    if: >-$/ { on = 1; next } on && /^    runs-on:/ { exit } on' | grep -v -F 'needs.attest.'; }
+attest_runs_when_the_release_does() {
+    attest_job | grep -q -F 'needs: [build, build-linux, sign-linux]' \
+        && attest_job | grep -q -F 'always() &&' \
+        && [ "$(attest_job | condition_of)" = "$(release_job | condition_of)" ]
+}
+# Every kind of release file is a subject; the Linux archive only in the signed case.
+attest_covers_every_file() {
+    attest_job | grep -q -F 'dist/Gesto-*.dmg' \
+        && attest_job | grep -q -F 'dist/Gesto-*.zip' \
+        && attest_job | grep -q -F 'dist/gesto_*.deb' \
+        && attest_job | grep -q -F "needs.build-linux.outputs.signed == 'true' && 'dist/gesto-*-linux-amd64.tar.gz'" \
+        && attest_downloads gesto-release && attest_downloads gesto-release-linux \
+        && attest_downloads gesto-release-linux-archive \
+        && [ "$(attest_job | grep -c -x -E ' *path: dist')" -eq 3 ]
+}
+# attest_downloads <artifact>: whole line, because the artifact names are prefixes of each other.
+attest_downloads() { attest_job | grep -q -x -E " *name: $1"; }
+# A failed attestation must fail the job and block the draft.
+attest_failure_blocks_the_release() {
+    ! attest_job | grep -q -F 'continue-on-error' \
+        && release_job | grep -q -x -F "      && needs.attest.result == 'success'"
+}
+
+check "attest job found" test -n "$(attest_job)"
+check "attest has exactly the rights to read, sign and store attestations" attest_has_exactly_its_rights
+check "only the attest job has these rights" attest_rights_nowhere_else
+check "attest has no environment and no secrets" attest_has_no_environment_or_secrets
+check "the attest action is pinned to its commit" attest_action_is_pinned
+check "attest runs under the same condition as the release" attest_runs_when_the_release_does
+check "attest covers every kind of release file" attest_covers_every_file
+check "a failed attestation blocks the release" attest_failure_blocks_the_release
 
 finish

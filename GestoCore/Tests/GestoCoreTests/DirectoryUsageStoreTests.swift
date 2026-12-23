@@ -13,7 +13,7 @@ struct DirectoryUsageStoreTests {
 
     private static func key(year: Int = 2027, month: Int, day: Int, count: Int = 1) -> (UsageKey, Int) {
         let key = UsageKey(day: UsageDay(year: year, month: month, day: day)!, gesture: Gesture(.left),
-                           action: .builtIn(.back), bundleIdentifier: "com.apple.Safari", site: nil)
+                           action: .builtIn(.back), bundleIdentifier: "com.apple.Safari")
         return (key, count)
     }
 
@@ -316,6 +316,120 @@ struct DirectoryUsageStoreTests {
             #expect(try store.load(year: 2027).counts == [key: 2])
             let folder = try FileManager.default.attributesOfItem(atPath: root.path)
             #expect((folder[.posixPermissions] as? NSNumber)?.intValue == 0o700)
+        }
+    }
+
+    // MARK: - Old domains
+
+    private static func fileWithSites(year: Int) -> Data {
+        Data(#"{"format":1,"year":\#(year),"gestures":["l"],"actions":["builtIn:back"],"apps":["com.apple.Safari"],"sites":["a.example","b.example"],"days":{"01-05":[[0,0,0,0,3],[0,0,0,1,4]]}}"#.utf8)
+    }
+
+    @Test("removing the stored domains rewrites the file without them, readable by the owner only")
+    func removeStoredSitesRewritesTheFile() throws {
+        try Self.withTemporaryDirectory { root in
+            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+            let file = root.appendingPathComponent("usage-2027.json")
+            try Self.fileWithSites(year: 2027).write(to: file)
+
+            let store = DirectoryUsageStore(directory: root)
+            try store.removeStoredSites()
+
+            let text = String(decoding: try Data(contentsOf: file), as: UTF8.self)
+            #expect(!text.contains("example"))
+            let (key, _) = Self.key(month: 1, day: 5)
+            #expect(try store.load(year: 2027).counts == [key: 7])
+            let attributes = try FileManager.default.attributesOfItem(atPath: file.path)
+            #expect((attributes[.posixPermissions] as? NSNumber)?.intValue == 0o600)
+        }
+    }
+
+    @Test("a file without domains is not written again")
+    func removeStoredSitesLeavesACleanFile() throws {
+        try Self.withTemporaryDirectory { root in
+            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+            let file = root.appendingPathComponent("usage-2027.json")
+            // Spacing the encoder never writes, so a rewrite would show.
+            let bytes = Data(#"{ "format":1,"year":2027,"gestures":[],"actions":[],"apps":[],"sites":[],"days":{} }"#.utf8)
+            try bytes.write(to: file)
+
+            try DirectoryUsageStore(directory: root).removeStoredSites()
+
+            #expect(try Data(contentsOf: file) == bytes)
+        }
+    }
+
+    @Test("broken and newer files stay byte for byte, and the other years are still cleaned")
+    func removeStoredSitesLeavesUnreadableFiles() throws {
+        try Self.withTemporaryDirectory { root in
+            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+            let broken = Data(#"{"format":1,"year":2025,"sites":["a.example"],"#.utf8)
+            let newer = Data(#"{"format":2,"year":2026,"sites":["a.example"]}"#.utf8)
+            try broken.write(to: root.appendingPathComponent("usage-2025.json"))
+            try newer.write(to: root.appendingPathComponent("usage-2026.json"))
+            try Self.fileWithSites(year: 2027).write(to: root.appendingPathComponent("usage-2027.json"))
+
+            try DirectoryUsageStore(directory: root).removeStoredSites()
+
+            #expect(try Data(contentsOf: root.appendingPathComponent("usage-2025.json")) == broken)
+            #expect(try Data(contentsOf: root.appendingPathComponent("usage-2026.json")) == newer)
+            let names = try FileManager.default.contentsOfDirectory(atPath: root.path).sorted()
+            #expect(names == ["usage-2025.json", "usage-2026.json", "usage-2027.json"])
+            let cleaned = try Data(contentsOf: root.appendingPathComponent("usage-2027.json"))
+            #expect(!String(decoding: cleaned, as: UTF8.self).contains("example"))
+        }
+    }
+
+    @Test("a year that cannot be opened is reported, stays untouched and does not stop the other years")
+    func removeStoredSitesReportsAnUnreadableYear() throws {
+        // Root ignores file permissions, so there is nothing to test as root (the Linux container).
+        guard getuid() != 0 else { return }
+        try Self.withTemporaryDirectory { root in
+            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+            for year in [2025, 2026, 2027] {
+                try Self.fileWithSites(year: year).write(to: root.appendingPathComponent("usage-\(year).json"))
+            }
+            let locked = root.appendingPathComponent("usage-2026.json")
+            try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: locked.path)
+            defer { try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: locked.path) }
+
+            #expect(throws: (any Error).self) {
+                try DirectoryUsageStore(directory: root).removeStoredSites()
+            }
+            try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: locked.path)
+
+            #expect(try Data(contentsOf: locked) == Self.fileWithSites(year: 2026))
+            // One year before and one after the locked one, so the order of the years does not matter.
+            for year in [2025, 2027] {
+                let cleaned = try Data(contentsOf: root.appendingPathComponent("usage-\(year).json"))
+                #expect(!String(decoding: cleaned, as: UTF8.self).contains("example"))
+            }
+        }
+    }
+
+    @Test("a file for another year and a file over the size limit stay byte for byte")
+    func removeStoredSitesLeavesForeignFiles() throws {
+        try Self.withTemporaryDirectory { root in
+            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+            let file = root.appendingPathComponent("usage-2027.json")
+            let otherYear = Self.fileWithSites(year: 2026)
+            try otherYear.write(to: file)
+            try DirectoryUsageStore(directory: root).removeStoredSites()
+            #expect(try Data(contentsOf: file) == otherYear)
+            #expect(try FileManager.default.contentsOfDirectory(atPath: root.path) == ["usage-2027.json"])
+
+            let tooBig = Self.fileWithSites(year: 2027)
+            try tooBig.write(to: file)
+            try DirectoryUsageStore(directory: root, maximumFileSize: tooBig.count - 1).removeStoredSites()
+            #expect(try Data(contentsOf: file) == tooBig)
+        }
+    }
+
+    @Test("removing the stored domains without a folder does nothing")
+    func removeStoredSitesWithoutFolder() throws {
+        try Self.withTemporaryDirectory { root in
+            try DirectoryUsageStore(directory: root).removeStoredSites()
+            #expect(!FileManager.default.fileExists(atPath: root.path))
         }
     }
 }

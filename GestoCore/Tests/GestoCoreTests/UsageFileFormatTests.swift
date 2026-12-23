@@ -9,8 +9,8 @@ struct UsageFileFormatTests {
         return try Data(contentsOf: directory.appendingPathComponent("\(name).json"))
     }
 
-    private static func key(_ month: Int, _ day: Int, gesture: Gesture, action: UsageAction, app: String?, site: String? = nil) -> UsageKey {
-        UsageKey(day: UsageDay(year: 2027, month: month, day: day)!, gesture: gesture, action: action, bundleIdentifier: app, site: site)
+    private static func key(_ month: Int, _ day: Int, gesture: Gesture, action: UsageAction, app: String?) -> UsageKey {
+        UsageKey(day: UsageDay(year: 2027, month: month, day: day)!, gesture: gesture, action: action, bundleIdentifier: app)
     }
 
     @Test("file names carry the year and parse back")
@@ -43,7 +43,7 @@ struct UsageFileFormatTests {
 
     @Test("encode then decode returns the same counts, including unknown actions")
     func roundTrip() throws {
-        let known = Self.key(1, 5, gesture: Gesture(.left), action: .builtIn(.back), app: "com.apple.Safari", site: "github.com")
+        let known = Self.key(1, 5, gesture: Gesture(.left), action: .builtIn(.back), app: "com.apple.Safari")
         let unknown = Self.key(2, 1, gesture: Gesture.empty, action: .unrecognized("future:thing"), app: nil)
         let original = UsageYear(year: 2027, counts: [known: 17, unknown: 3])
         let data = try UsageFileFormat.encode(original)
@@ -54,10 +54,23 @@ struct UsageFileFormatTests {
     @Test("the valid fixture decodes to its counts")
     func validFixture() throws {
         let year = try UsageFileFormat.decode(try Self.fixture("usage-2027-valid"), expectedYear: 2027)
-        // Row indices: the first row names the site table entry 0; gesture index 2 is the empty gesture.
-        let back = Self.key(1, 5, gesture: Gesture(.left), action: .builtIn(.back), app: "com.apple.Safari", site: "github.com")
+        // Row indices: the first row names the site table entry 0, an old domain that is dropped; gesture index 2
+        // is the empty gesture.
+        let back = Self.key(1, 5, gesture: Gesture(.left), action: .builtIn(.back), app: "com.apple.Safari")
         let userShortcut = Self.key(1, 5, gesture: Gesture.empty, action: .userShortcut(id: "6F1C2A90-0000-4000-8000-000000000001"), app: "com.apple.Safari")
         #expect(year.counts == [back: 17, userShortcut: 1])
+    }
+
+    @Test("rows that differ only by an old domain become one counter with the sum")
+    func oldDomainsAreAddedUp() throws {
+        let text = #"{"format":1,"year":2027,"gestures":["l"],"actions":["builtIn:back"],"apps":["com.apple.Safari"],"sites":["a.example","b.example"],"days":{"01-05":[[0,0,0,0,3],[0,0,0,1,4],[0,0,0,-1,1]]}}"#
+        let year = try UsageFileFormat.decode(Data(text.utf8), expectedYear: 2027)
+        let key = Self.key(1, 5, gesture: Gesture(.left), action: .builtIn(.back), app: "com.apple.Safari")
+        #expect(year.counts == [key: 8])
+
+        let rewritten = String(decoding: try UsageFileFormat.encode(year), as: UTF8.self)
+        #expect(!rewritten.contains("example"))
+        #expect(rewritten.contains(#""sites":[]"#))
     }
 
     @Test("lossy rows are dropped while the valid rows are kept")
@@ -110,7 +123,7 @@ struct UsageFileFormatTests {
         for _ in 0..<365 {
             for index in 0..<20 {
                 let key = UsageKey(day: day, gesture: Gesture(.left), action: .builtIn(.back),
-                                   bundleIdentifier: "com.example.app\(index)", site: nil)
+                                   bundleIdentifier: "com.example.app\(index)")
                 counts[key] = 17
             }
             day = day.adding(days: 1)
@@ -126,7 +139,7 @@ struct UsageFileFormatTests {
         #expect(String(decoding: data, as: UTF8.self) == expected)
     }
 
-    @Test("a canonical file survives decode and encode byte for byte, with site, ring launch and shortcut rows")
+    @Test("a canonical file survives decode and encode byte for byte, with ring launch and shortcut rows")
     func canonicalFixtureIsStable() throws {
         let fixture = try Self.fixture("usage-2027-canonical")
         let year = try UsageFileFormat.decode(fixture, expectedYear: 2027)
@@ -143,8 +156,7 @@ struct UsageFileFormatTests {
                     day: UsageDay(year: 2027, month: 1 + day % 12, day: day)!,
                     gesture: Gesture(direction),
                     action: .builtIn(index.isMultiple(of: 2) ? .back : .forward),
-                    bundleIdentifier: "com.example.app\(index)",
-                    site: index == 3 ? "example.org" : nil
+                    bundleIdentifier: "com.example.app\(index)"
                 )
                 entries.append((key, day + index))
             }
@@ -180,7 +192,7 @@ struct UsageFileFormatTests {
     @Test("a count of Int.max and a leap day round-trip through the file")
     func extremeValuesRoundTrip() throws {
         let leap = UsageKey(day: UsageDay(year: 2028, month: 2, day: 29)!, gesture: Gesture(.right),
-                            action: .builtIn(.forward), bundleIdentifier: nil, site: nil)
+                            action: .builtIn(.forward), bundleIdentifier: nil)
         let original = UsageYear(year: 2028, counts: [leap: Int.max])
         let decoded = try UsageFileFormat.decode(try UsageFileFormat.encode(original), expectedYear: 2028)
         #expect(decoded == original)

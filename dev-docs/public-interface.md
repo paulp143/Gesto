@@ -86,7 +86,7 @@ Eine Aktion, die Gesto nicht kennt, ist ein Fehler dieses Eintrags. Systemfunkti
 
 - macOS: UserDefaults-Schlüssel `settings`, Wert sind die JSON-Bytes von `GestoSettings.encodedData()`.
 - Linux: `$XDG_CONFIG_HOME/gesto/settings.json` (gleiche Bytes, Standard `~/.config/gesto/settings.json`). Sperre `settings.lock` (`flock`). Eine Datei, die nicht als JSON-Objekt lesbar ist, wird vor dem nächsten Schreiben nach `settings.json.invalid` umbenannt und nicht still überschrieben.
-- Statistik (nur macOS): `usage-JJJJ.json` je Jahr im Ordner `Statistics` unter Application Support der Bundle-ID. Feld `format` mit Wert `1` (`UsageFileFormat.currentFormat`). Linux hat keine Statistik.
+- Statistik (nur macOS): `usage-JJJJ.json` je Jahr im Ordner `Statistics` unter Application Support der Bundle-ID. Feld `format` mit Wert `1` (`UsageFileFormat.currentFormat`). `sites` bleibt als leere Liste und jede Zeile trägt dort den Index `-1`, damit ältere Versionen die Datei lesen. Linux hat keine Statistik.
 
 **Weitere gespeicherte Werte**
 

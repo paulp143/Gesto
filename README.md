@@ -30,6 +30,14 @@ With Homebrew: `brew install --cask paulp143/gesto/gesto`. The [first-launch ste
 3. Open the `.dmg` and drag Gesto into your Applications folder.
 4. Start Gesto from Applications. Because Gesto is not notarized, macOS blocks the first start; see [First launch](#first-launch).
 
+Optional, for releases after 1.5.0: check that the file was built by the release workflow of this repository. This needs the [GitHub CLI](https://cli.github.com/), signed in to a GitHub account.
+
+```sh
+gh attestation verify Gesto-X.Y.Z.dmg --repo paulp143/Gesto --signer-workflow paulp143/Gesto/.github/workflows/release.yml --source-ref refs/tags/vX.Y.Z
+```
+
+This shows where the file comes from. It does not show that the code is harmless, and it does not replace notarization.
+
 ### Linux (X11 or Wayland with GNOME 46, amd64)
 
 Ubuntu 22.04+ or Zorin OS 17+, in an X11 session, or, since 1.4.0, in a Wayland session with GNOME 46 (tested only on Zorin OS 18 with Brave; Ubuntu 24.04 and other setups are not tested). Under Wayland, turn on the included GNOME extension in Settings › General › GNOME Extension (“GNOME-Erweiterung”) and log in again once; without it, Gesto runs the right-button drag only. See [Wayland with GNOME 46](INSTALLING.md#wayland-with-gnome-46). Download `gesto_X.Y.Z_amd64.deb` from the [releases page](https://github.com/paulp143/Gesto/releases/latest), then:
@@ -110,7 +118,7 @@ To revoke it, remove or switch off Gesto in the same list. Gestures then stop wo
 
 ## Privacy
 
-Gesto does not collect or transmit any data. The app makes no network connections, with one optional exception described below. Gesture data stays on your machine. Gesto keeps local statistics for Gesto Wrapped: per day, how often each gesture was used, which action it triggered, in which app, and which apps you launched from the app ring. While anything is listed under “Gesperrt” (blocked apps, websites or links), it also counts the domain of the page you used a gesture on, including private windows where Gesto can read them. It stores no times of day and no URLs, and the titles of shortcuts from app profiles are cut at 64 characters. The statistics are kept in `~/Library/Application Support/com.gesto.app/Statistics`, readable by you only, excluded from Time Machine backups, and never leave this Mac. You can switch them off and delete them under Settings › General › Statistik. Gesto Wrapped sends one notification on 1 December, which contains no data, and writes a PNG only to a place you choose when you save it. Of the websites, only the domains and links you block yourself and the domains counted in these statistics are stored, on this Mac.
+Gesto does not collect or transmit any data. The app makes no network connections, with one optional exception described below. Gesture data stays on your machine. Gesto keeps local statistics for Gesto Wrapped: per day, how often each gesture was used, which action it triggered, in which app, and which apps you launched from the app ring. It counts no websites: it records no domains, no URLs and no times of day. Versions up to 1.5.0 counted the domain of the page while something was blocked; Gesto removes those domains from its statistics files at the next start. A damaged statistics file that cannot be read, or a copy of one that Gesto set aside, is left as it is and may still hold old domains until you delete the statistics. The titles of shortcuts from app profiles are cut at 64 characters. The statistics are kept in `~/Library/Application Support/com.gesto.app/Statistics`, readable by you only, excluded from Time Machine backups, and never leave this Mac. You can switch them off and delete them under Settings › General › Statistik. Gesto Wrapped sends one notification on 1 December, which contains no data, and writes a PNG only to a place you choose when you save it. Of the websites, only the domains and links you block yourself are stored, on this Mac.
 
 The search menu is the other exception in a sense: selecting text and choosing a web search sends the search text to your default browser, as part of the search address you chose. It happens only after a click, and Gesto itself makes no request for it. Spotlight and Finder get the text as keystrokes, never through the clipboard.
 

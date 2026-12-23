@@ -211,7 +211,8 @@ final class WrappedCoordinator {
                 period: period,
                 trackingStart: earliest,
                 bindings: actionBindings,
-                disabledActions: disabled
+                disabledActions: disabled,
+                browserBundleIdentifiers: SupportedBrowser.bundleIdentifiers
             ) else {
                 showError(Self.noDataText)
                 return
