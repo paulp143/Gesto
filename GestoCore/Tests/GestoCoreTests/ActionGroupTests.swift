@@ -5,7 +5,7 @@ import GestoCore
 struct ActionGroupTests {
     private static func key(_ month: Int, _ day: Int, year: Int = 2027, action: UsageAction) -> UsageKey {
         UsageKey(day: UsageDay(year: year, month: month, day: day)!, gesture: Gesture(.left), action: action,
-                 bundleIdentifier: "com.apple.Safari", site: nil)
+                 bundleIdentifier: "com.apple.Safari")
     }
 
     @Test("every GestureAction has a group, as listed in the plan")

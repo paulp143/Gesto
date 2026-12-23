@@ -8,8 +8,8 @@ public struct WrappedTitleProfile: Equatable, Sendable {
     public var longGestureCount: Int
     /// Gestures with exactly one direction.
     public var singleDirectionCount: Int
-    /// Gestures that happened on a website (browser host recorded).
-    public var siteCount: Int
+    /// Gestures in a web browser.
+    public var browserCount: Int
     /// Gestures in the most used app.
     public var topAppCount: Int
     /// Number of different apps with at least one counted gesture.
@@ -24,7 +24,7 @@ public struct WrappedTitleProfile: Equatable, Sendable {
         groupCounts: [ActionGroup: Int] = [:],
         longGestureCount: Int = 0,
         singleDirectionCount: Int = 0,
-        siteCount: Int = 0,
+        browserCount: Int = 0,
         topAppCount: Int = 0,
         distinctAppCount: Int = 0,
         longestStreak: Int = 0,
@@ -34,7 +34,7 @@ public struct WrappedTitleProfile: Equatable, Sendable {
         self.groupCounts = groupCounts
         self.longGestureCount = longGestureCount
         self.singleDirectionCount = singleDirectionCount
-        self.siteCount = siteCount
+        self.browserCount = browserCount
         self.topAppCount = topAppCount
         self.distinctAppCount = distinctAppCount
         self.longestStreak = longestStreak
@@ -69,7 +69,7 @@ public enum WrappedTitle: String, CaseIterable, Sendable {
     public static let longReachShare = 0.50
     /// Share of single-direction gestures for "One-Stroke".
     public static let oneStrokeShare = 0.50
-    /// Share of gestures on websites for "Browser Native".
+    /// Share of gestures in a web browser for "Browser Native".
     public static let browserNativeShare = 0.50
     /// Number of different apps for "App Hopper".
     public static let appHopperApps = 10
@@ -99,7 +99,7 @@ public enum WrappedTitle: String, CaseIterable, Sendable {
         if Double(profile.singleDirectionCount) / total >= oneStrokeShare {
             return .oneStroke
         }
-        if Double(profile.siteCount) / total >= browserNativeShare {
+        if Double(profile.browserCount) / total >= browserNativeShare {
             return .browserNative
         }
         if profile.distinctAppCount >= appHopperApps {

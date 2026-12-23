@@ -9,6 +9,8 @@ enum SupportedBrowser: String, CaseIterable, Sendable {
     case chrome = "com.google.Chrome"
     case brave = "com.brave.Browser"
 
+    static var bundleIdentifiers: Set<String> { Set(allCases.map(\.rawValue)) }
+
     /// `true`: Chromium builds its Accessibility tree only for assistive apps; Gesto sets
     /// `AXManualAccessibility` once per process when a read fails. Switch off here if manual
     /// test #114 shows side effects or no need.

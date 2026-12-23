@@ -396,7 +396,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let directory = StatisticsLocation.live() {
             let tracking = UsageTrackingController(
                 store: DirectoryUsageStore(directory: directory),
-                siteSource: siteSource,
                 frontmostBundleIdentifier: { frontmostApps.frontmostBundleIdentifier },
                 isEnabled: settingsModel.settings.collectsStatistics
             )
@@ -413,11 +412,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             wrappedCoordinator = makeWrappedCoordinator(recorder: tracking.recorder)
         }
         dispatcher.onPerform = { gesture, action in tracking?.gesturePerformed(gesture, action) }
-        // The gate reads the host through the remembering wrapper, so the statistics reuse that read.
-        var gateSource: any ActiveSiteSource = siteSource
-        if let tracking {
-            gateSource = tracking.siteMemory
-        }
         // Local references for the escaping closures below (issue #229).
         let searchController = searchMenuController
         let searchLaunch = searchLauncher
@@ -447,12 +441,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // The function menu uses the same resolver, so its switch and profile overrides apply (issue #318).
             opensFunctionMenu: { gesture in dispatcher.preview(gesture).opensFunctionMenu },
             onFunctionMenuRequest: { gesture, point in functionController.requestOpen(for: gesture, at: point) },
-            siteSource: gateSource,
+            siteSource: siteSource,
             blockState: gestureBlockState(for: settingsModel.settings),
             // Any press of the gesture trigger (gesture, capture, app menu, context menu) closes the help bar (issue #260).
             onTriggerPress: { [weak self] in
-                // A new press starts a new gesture: the host of the previous page must not leak into it.
-                tracking?.triggerPressed()
                 searchController.cancelPendingOpen()
                 functionController.cancelPendingOpen()
                 searchLaunch.cancelPendingTyping()

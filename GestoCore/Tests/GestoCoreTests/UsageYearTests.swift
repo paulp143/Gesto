@@ -9,7 +9,7 @@ struct UsageYearTests {
         action: UsageAction = .builtIn(.back),
         app: String? = "com.apple.Safari"
     ) -> UsageKey {
-        UsageKey(day: UsageDay(year: year, month: month, day: day)!, gesture: gesture, action: action, bundleIdentifier: app, site: nil)
+        UsageKey(day: UsageDay(year: year, month: month, day: day)!, gesture: gesture, action: action, bundleIdentifier: app)
     }
 
     @Test("a year with only ring launches has no gestures")

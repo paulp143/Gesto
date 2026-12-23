@@ -48,7 +48,7 @@ private struct Harness {
             timer: NoopUsageFlushTimer(),
             calendar: calendar,
             now: { date },
-            context: { UsageContext(bundleIdentifier: nil, siteHost: nil) },
+            context: { UsageContext(bundleIdentifier: nil) },
             isEnabled: true
         )
         let windows = RecordingWrappedWindowFactory()
@@ -105,8 +105,8 @@ struct WrappedCoordinatorTests {
     private static func usage2027() -> UsageYear {
         let march = day(2027, 3, 10)
         return UsageYear(year: 2027, counts: [
-            UsageKey(day: march, gesture: Gesture(.left), action: .builtIn(.back), bundleIdentifier: "com.apple.Safari", site: nil): 5,
-            UsageKey(day: march, gesture: Gesture.empty, action: .ringLaunch(bundleIdentifier: "com.apple.Safari"), bundleIdentifier: "com.apple.Safari", site: nil): 2,
+            UsageKey(day: march, gesture: Gesture(.left), action: .builtIn(.back), bundleIdentifier: "com.apple.Safari"): 5,
+            UsageKey(day: march, gesture: Gesture.empty, action: .ringLaunch(bundleIdentifier: "com.apple.Safari"), bundleIdentifier: "com.apple.Safari"): 2,
         ])
     }
 

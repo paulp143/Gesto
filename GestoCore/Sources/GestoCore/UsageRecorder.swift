@@ -88,6 +88,20 @@ public final class UsageRecorder {
         await tail?.value
     }
 
+    /// Rewrites the files that still hold the domains an earlier version counted, after the pending writes and
+    /// off the main actor. Runs whether the statistics are on or off. Errors go to `onWriteError`.
+    public func removeStoredSites() {
+        let store = self.store
+        let task = enqueue { try store.removeStoredSites() }
+        Task { @MainActor [weak self] in
+            do {
+                try await task.value
+            } catch {
+                self?.onWriteError?(error)
+            }
+        }
+    }
+
     /// Drops the buffer, then deletes all files after the pending writes. Store errors are thrown, not reported.
     public func deleteAll() async throws {
         generation += 1
@@ -112,8 +126,7 @@ public final class UsageRecorder {
             day: day,
             gesture: gesture,
             action: action,
-            bundleIdentifier: context.bundleIdentifier,
-            site: Self.site(from: context.siteHost)
+            bundleIdentifier: context.bundleIdentifier
         )
         let wasEmpty = buffer.isEmpty
         let current = buffer[key, default: 0]
@@ -128,12 +141,6 @@ public final class UsageRecorder {
         timer.schedule(after: Self.flushDelay) { [weak self] in
             self?.flush()
         }
-    }
-
-    /// The normalized host, or `nil` for no host and for IP addresses.
-    private static func site(from host: String?) -> String? {
-        guard let host, let normalized = DisabledSites.normalized(host), !normalized.isIPAddress else { return nil }
-        return normalized.host
     }
 
     /// Appends `work` to the chain. The task starts after the previous one has finished.

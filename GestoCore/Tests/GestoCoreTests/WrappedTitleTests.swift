@@ -9,7 +9,7 @@ struct WrappedTitleTests {
         groups: [ActionGroup: Int] = [:],
         longGestures: Int = 0,
         singleDirection: Int = 0,
-        sites: Int = 0,
+        browser: Int = 0,
         topApp: Int = 0,
         distinctApps: Int = 1,
         streak: Int = 0,
@@ -17,7 +17,7 @@ struct WrappedTitleTests {
     ) -> WrappedTitleProfile {
         WrappedTitleProfile(
             total: total, groupCounts: groups, longGestureCount: longGestures,
-            singleDirectionCount: singleDirection, siteCount: sites, topAppCount: topApp,
+            singleDirectionCount: singleDirection, browserCount: browser, topAppCount: topApp,
             distinctAppCount: distinctApps, longestStreak: streak, weekendCount: weekend
         )
     }
@@ -79,9 +79,9 @@ struct WrappedTitleTests {
     func shareTraits() {
         #expect(WrappedTitle.title(for: Self.profile(longGestures: 50)) == .longReach)
         #expect(WrappedTitle.title(for: Self.profile(singleDirection: 50)) == .oneStroke)
-        #expect(WrappedTitle.title(for: Self.profile(sites: 50)) == .browserNative)
+        #expect(WrappedTitle.title(for: Self.profile(browser: 50)) == .browserNative)
         #expect(WrappedTitle.title(for: Self.profile(weekend: 40)) == .weekender)
-        #expect(WrappedTitle.title(for: Self.profile(longGestures: 49, singleDirection: 49, sites: 49, weekend: 39)) == .allRounder)
+        #expect(WrappedTitle.title(for: Self.profile(longGestures: 49, singleDirection: 49, browser: 49, weekend: 39)) == .allRounder)
     }
 
     @Test("ten different apps give App Hopper")
