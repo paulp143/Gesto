@@ -87,14 +87,19 @@ jobs:
     # jammy (Ubuntu 22.04, GTK 4.6) matches Zorin OS 17, the oldest supported desktop.
     name: GestoLinux (Linux)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # A manual run also makes a release build for the test .deb.
+    timeout-minutes: 30
     container:
       image: swift:6.0-jammy
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install GTK 4, xcb and GnuPG
-        run: apt-get update && apt-get install -y --no-install-recommends libgtk-4-dev libxcb1-dev libxcb-xinput-dev libxext-dev libcairo2-dev pkg-config gnupg gpgv
+      - name: Install GTK 4, xcb, GnuPG and gjs
+        run: apt-get update && apt-get install -y --no-install-recommends libgtk-4-dev libxcb1-dev libxcb-xinput-dev libxext-dev libcairo2-dev pkg-config gnupg gpgv gjs
+
+      # Runs before the Swift steps: it is quick. Without a GNOME Shell, only code without shell modules runs.
+      - name: Test the GNOME Shell extension
+        run: gjs -m GestoLinux/GnomeExtension/tests/run-all.js
 
       - name: Build
         working-directory: GestoLinux
@@ -109,6 +114,10 @@ jobs:
         # instance and end cleanly (issue #172).
         run: scripts/ci/smoke-daemon.sh GestoLinux/.build/debug/gesto
 
+      - name: Smoke-test the testbed
+        # The daemon code with a scripted stroke and no input devices, as the headless GNOME Shell tests use it.
+        run: bash scripts/ci/smoke-testbed.sh GestoLinux/.build/debug/gesto-testbed GestoLinux/Resources
+
       - name: Build desktop package
         # GTK processes (issue #172); a separate package so macOS builds of GestoLinux need no pkg-config.
         working-directory: GestoLinux/Desktop
@@ -119,9 +128,28 @@ jobs:
           bash scripts/tests/test-build-linux.sh
           bash scripts/tests/test-make-deb.sh
           bash scripts/tests/test-install-user.sh
+          bash scripts/tests/test-install-local.sh
           bash scripts/tests/test-make-linux-archive.sh
           bash scripts/tests/test-sign-linux.sh
           bash scripts/tests/test-publish-draft.sh
+
+      # A .deb of the branch for the acceptance test on a real machine, only when the workflow is started by hand.
+      # It is unsigned and no release: version 0.0.<run number> stays below every published package, and each run is a
+      # new version, so the daemon renews the copy of the GNOME Shell extension in the home folder.
+      - name: Build an unsigned .deb for testing
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          scripts/release/build-linux.sh --version 0.0.${{ github.run_number }} --output build/linux-stage
+          scripts/release/make-deb.sh --stage build/linux-stage --version 0.0.${{ github.run_number }} --output build/test-linux
+
+      - name: Upload the test .deb
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: gesto-test-deb
+          path: build/test-linux/gesto_*.deb
+          if-no-files-found: error
+          retention-days: 7
 
   app-macos:
     # macos-15 runs the tests on an OS without Liquid Glass (issues #38, #39): the fallback paths

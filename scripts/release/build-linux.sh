@@ -157,4 +157,26 @@ if [ -n "$version" ]; then
     chmod 0644 "$output/share/gesto/version"
 fi
 
+# The GNOME Shell extension ships with every install but is not switched on (Phase 20). Its folder is not named after
+# the UUID: the update helper refuses an "@" in an archive path. Its tests do not ship.
+extension_source="$package_dir/GnomeExtension"
+extension="$output/share/gesto/gnome-extension"
+# shellcheck source=gnome-extension-files.sh
+source "$repo_root/scripts/release/gnome-extension-files.sh"
+for file in "${gnome_extension_files[@]}"; do
+    [ -f "$extension_source/$file" ] || { echo "error: missing $extension_source/$file" >&2; exit 1; }
+done
+while IFS= read -r -d '' file; do
+    install -D -m 0644 -- "$extension_source/$file" "$extension/${file#./}"
+done < <(cd -- "$extension_source" && find . -type f ! -path './tests/*' -print0)
+find "$extension" -type d -exec chmod 0755 {} +
+# A release names its version in metadata.json, where the extension reads what it tells the daemon.
+if [ -n "$version" ]; then
+    if [ "$(head -n 1 -- "$extension/metadata.json")" != "{" ] || grep -q '"version-name"' "$extension/metadata.json"; then
+        echo "error: metadata.json must start with a line holding only '{' and name no version-name" >&2
+        exit 1
+    fi
+    sed -i "1a\\    \"version-name\": \"$version\"," "$extension/metadata.json"
+fi
+
 echo "$output"

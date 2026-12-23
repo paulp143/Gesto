@@ -13,7 +13,8 @@ public struct DaemonOptions: Equatable, Sendable {
     /// Dead-man timer in seconds (`--timeout`); the kernel ends the process afterwards and releases
     /// every grab. `0` switches it off, which is the default for the daemon (the spike used 120 s).
     public var timeoutSeconds: UInt32 = 0
-    /// `--print-active-app`: logs the WM_CLASS of every activated window (X11), for writing profiles.
+    /// `--print-active-app`: logs what names every activated window, for writing profiles: the WM_CLASS under X11,
+    /// the identifiers the Shell extension reports under GNOME Wayland.
     public var printsActiveApp = false
     /// `false` with `--no-agent`: run without the tray, HUD and help bar process.
     public var startsAgent = true
@@ -60,7 +61,7 @@ public struct DaemonOptions: Equatable, Sendable {
       --no-grab               Read only; do not grab or mirror the mouse (default: grab)
       --segment-length <n>    Minimum stroke segment in raw counts, 1-10000 (default: from the settings, 80 = 20 px)
       --timeout <seconds>     Dead-man timer, 0 = off (default: 0)
-      --print-active-app      Log the WM_CLASS of every activated window (X11), for profiles
+      --print-active-app      Log the app of every activated window (X11, GNOME Wayland), for profiles
       --no-agent              Run without tray, HUD and help bar
       -h, --help              Show this help
 

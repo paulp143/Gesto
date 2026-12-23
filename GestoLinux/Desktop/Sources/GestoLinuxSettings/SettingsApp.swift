@@ -54,6 +54,7 @@ final class SettingsApp {
     private var gesturesPane: GesturesPane?
     private var appsPane: AppsPane?
     private var searchMenuPane: SearchMenuPane?
+    private var sitesPane: SitesPane?
     private var appearancePane: AppearancePane?
     private var aboutPane: AboutPane?
 
@@ -102,7 +103,7 @@ final class SettingsApp {
             launchLanguage: launchLanguage
         )
         generalPane = general
-        let appearance = AppearancePane(controller: controller, isWayland: LinuxSession(environment: environment) == .wayland)
+        let appearance = AppearancePane(controller: controller, session: LinuxSession(environment: environment))
         appearancePane = appearance
 
         let gestures = GesturesPane(controller: controller)
@@ -113,6 +114,9 @@ final class SettingsApp {
             dataDirectory: LinuxPaths.dataDirectory(environment: environment, executablePath: SettingsMain.executablePath())
         )
         appsPane = apps
+        // `SitesPaneModel.isTabVisible` alone decides whether the tab is built and shown (issue #336).
+        let sites = SitesPaneModel.isTabVisible ? SitesPane(controller: controller, environment: environment) : nil
+        sitesPane = sites
         let searchMenu = SearchMenuPane(controller: controller)
         searchMenuPane = searchMenu
         let about = AboutPane(executablePath: SettingsMain.executablePath(), showReleaseNotes: { [weak self] in
@@ -124,16 +128,18 @@ final class SettingsApp {
         let notebook = gesto_notebook_new()!
         gesto_notebook_insert(notebook, gestures.root, Localization.text(de: "Gesten", en: "Gestures"), -1)
         gesto_notebook_insert(notebook, apps.root, "Apps", -1)
+        if let sites { gesto_notebook_insert(notebook, sites.root, SitesPaneModel.tabTitle, -1) }
         gesto_notebook_insert(notebook, searchMenu.root, SearchMenuPaneModel.tabTitle, -1)
         gesto_notebook_insert(notebook, appearance.root, Localization.text(de: "Darstellung", en: "Appearance"), -1)
-        let generalIndex: Int32 = 4
+        let generalIndex: Int32 = sites == nil ? 4 : 5
         gesto_notebook_insert(notebook, general.root, Localization.text(de: "Allgemein", en: "General"), -1)
-        // Last, so generalIndex stays 4.
+        // Last, so generalIndex stays the position of "Allgemein".
         gesto_notebook_insert(notebook, about.root, AboutPaneModel.tabTitle, -1)
         let window = gesto_window_new(application, Localization.text(de: "Gesto Einstellungen", en: "Gesto Settings"), 600, 680)!
         gesto_window_set_child(window, notebook)
         gestures.parentWindow = window
         searchMenu.parentWindow = window
+        sites?.parentWindow = window
         self.window = window
         // The daemon status row (issue #252) is refreshed whenever the settings window gains focus.
         onWindowActiveChanged(window) { [unowned general] isActive in
@@ -145,6 +151,15 @@ final class SettingsApp {
         // A downloaded update waits for the user's answer: its tab comes to the front, with the dialog on top.
         general.updateSection.onConfirmationNeeded = { gesto_notebook_select(notebook, generalIndex) }
         general.updateSection.parentWindow = window
+        if let gnome = general.gnomeSection {
+            gnome.onStateChange = { [unowned general, unowned appearance] state in
+                general.gnomeStateChanged(state)
+                appearance.gnomeStateChanged(state)
+            }
+            // A question that is still running when the window closes is dropped.
+            gesto_signal_connect(window, "destroy", { _ in gesto_shell_query_cancel() }, nil, nil)
+            gnome.refresh()
+        }
         gesto_window_present(window)
     }
 }

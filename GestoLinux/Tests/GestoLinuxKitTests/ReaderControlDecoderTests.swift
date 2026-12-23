@@ -82,6 +82,26 @@ struct ReaderControlDecoderTests {
         #expect(spec.trigger() == trigger)
     }
 
+    @Test func theProbeConnectionAndTheCancelRoundTrip() {
+        let messages: [ReaderControlMessage] = [.shellProbe(7), .shellProbe(-1), .cancelKeyStroke, .shellProbe(1_000_000)]
+        #expect(Self.decode(messages.flatMap { ReaderControlDecoder.encode($0) }) == messages)
+    }
+
+    @Test(arguments: [true, false])
+    func theBlockRoundTrips(_ blocked: Bool) {
+        let bytes = ReaderControlDecoder.encode(.gesturesBlocked(blocked))
+        #expect(bytes.count == ReaderControlDecoder.messageSize)
+        #expect(bytes[0] == 6)
+        #expect(Self.decode(bytes) == [.gesturesBlocked(blocked)])
+    }
+
+    @Test func theBlockKeepsItsPlaceBetweenOtherMessages() {
+        let bytes = ReaderControlDecoder.encode(.tolerance(40))
+            + ReaderControlDecoder.encode(.gesturesBlocked(true))
+            + ReaderControlDecoder.encode(.cancelKeyStroke)
+        #expect(Self.decode(bytes) == [.tolerance(40), .gesturesBlocked(true), .cancelKeyStroke])
+    }
+
     @Test func keyInputsRoundTrip() {
         let inputs: [TriggerKeyInput] = [
             .keyDown(code: 67, modifiers: [.shift], isRepeat: true),

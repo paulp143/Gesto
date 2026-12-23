@@ -104,6 +104,20 @@ struct AgentConnectionTests {
         #expect(!connection.isRunning)
     }
 
+    @Test func sendTellsWhetherTheWholeMessageWentIn() {
+        let connection = Self.connection("sleep 5", inbox: Inbox())
+        defer { connection.stop() }
+        #expect(!connection.send(.hudHide), "no agent yet")
+        #expect(connection.start())
+        #expect(connection.send(.hudHide))
+        // The agent reads nothing: the socket fills, and what no longer fits is told as not sent.
+        let large = DaemonToAgent.problem(title: "t", body: String(repeating: "a", count: 4096))
+        var sawRefusal = false
+        for _ in 0..<10_000 where !sawRefusal { sawRefusal = !connection.send(large) }
+        #expect(sawRefusal)
+        #expect(!connection.send(large))
+    }
+
     /// The agent that ends at once is started once more, and then given up (the daemon goes on without it).
     @Test func eofRestartsOnce() async {
         let inbox = Inbox()
@@ -113,6 +127,31 @@ struct AgentConnectionTests {
         #expect(await eventually { !connection.isRunning && inbox.messages.count == 2 })
         #expect(inbox.messages == [.ready(hud: false, trail: false), .ready(hud: false, trail: false)])
         #expect(await eventually { inbox.logs.contains { $0.contains("stopped twice") } })
+    }
+
+    /// What the agent knew (the page it watched) ends with it: the owner is told at every unexpected end, before the
+    /// restart, and not at `stop()`.
+    @Test func everyUnexpectedEndIsReportedBeforeTheRestart() async {
+        let inbox = Inbox()
+        let connection = Self.connection(#"printf 'ready\t0\n' >&0"#, inbox: inbox)
+        var ended = 0
+        connection.onEnded = { ended += 1 }
+        defer { connection.stop() }
+        #expect(connection.start())
+        #expect(await eventually { !connection.isRunning && inbox.messages.count == 2 })
+        #expect(ended == 2)
+    }
+
+    @Test func stopIsNotAnUnexpectedEnd() async {
+        let inbox = Inbox()
+        let connection = Self.connection(#"printf 'ready\t1\n' >&0; cat >/dev/null"#, inbox: inbox)
+        var ended = 0
+        connection.onEnded = { ended += 1 }
+        #expect(connection.start())
+        #expect(await eventually { inbox.messages.count == 1 })
+        connection.stop()
+        _ = await eventually(timeoutMilliseconds: 300) { false }
+        #expect(ended == 0)
     }
 
     /// An agent that ran for a while before it ended is a crash, not a start-up failure: the restart budget

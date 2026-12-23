@@ -36,8 +36,22 @@ struct ReleaseArchiveIntegrationTests {
         try "# What's New in Gesto\n\n## \(version)\n".write(
             to: stage.appendingPathComponent("share/gesto/ReleaseNotes.en.md"), atomically: true, encoding: .utf8
         )
+        // The shipped files of the GNOME Shell extension, as build-linux.sh stages them.
+        for name in Self.extensionFiles {
+            let target = stage.appendingPathComponent("share/gesto/gnome-extension/\(name)")
+            try files.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try files.copyItem(at: repositoryRoot.appendingPathComponent("GestoLinux/GnomeExtension/\(name)"), to: target)
+        }
         return stage
     }
+
+    /// Must hold everything `scripts/release/gnome-extension-files.sh` lists: the script refuses the stage otherwise.
+    private static let extensionFiles = [
+        "metadata.json", "extension.js", "lib/connection.js", "lib/launcher.js", "lib/menus.js", "lib/overlay.js", "lib/reporter.js",
+        "lib/selection.js", "lib/trigger.js", "lib/logic/focus.js", "lib/logic/geometry.js", "lib/logic/menu-state.js",
+        "lib/logic/modifiers.js", "lib/logic/replay.js", "lib/logic/retirement.js", "lib/logic/selection-state.js", "lib/logic/trigger-state.js",
+        "lib/logic/unredirect.js", "lib/logic/uri.js", "lib/logic/utf8-cut.js", "lib/logic/wire.js",
+    ]
 
     private func runScript(stage: URL, version: String, output: URL) throws -> URL {
         let process = Process()
@@ -85,6 +99,11 @@ struct ReleaseArchiveIntegrationTests {
         #expect(FileManager.default.fileExists(atPath: update.appURL.appendingPathComponent("share/gesto/profiles/a.json").path))
         #expect(FileManager.default.fileExists(atPath: update.appURL.appendingPathComponent("share/gesto/ReleaseNotes.md").path))
         #expect(FileManager.default.fileExists(atPath: update.appURL.appendingPathComponent("share/gesto/ReleaseNotes.en.md").path))
+        for name in Self.extensionFiles {
+            let path = update.appURL.appendingPathComponent("share/gesto/gnome-extension/\(name)").path
+            let mode = try FileManager.default.attributesOfItem(atPath: path)[.posixPermissions] as? Int
+            #expect(mode == 0o644, "\(name)")
+        }
     }
 }
 #endif

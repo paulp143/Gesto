@@ -88,20 +88,60 @@ struct LinuxTriggerMappingTests {
         #expect(LinuxTriggerMapping.recorderInput(kind: 0, code: 13, modifiers: 0, label: "") == nil)
     }
 
-    @Test func requiresX11ForKeysAndModifiers() throws {
-        #expect(!LinuxTriggerMapping.requiresX11(.secondaryButtonDrag))
-        #expect(!LinuxTriggerMapping.requiresX11(.middleButtonDrag))
-        #expect(LinuxTriggerMapping.requiresX11(.optionPrimaryButtonDrag))
-        #expect(LinuxTriggerMapping.requiresX11(GestureTrigger(key: try #require(TriggerKey(code: 67, label: "F9")))))
+    @Test func plainButtonsNeedNoCapability() {
+        for availability in [TriggerAvailability.pending, .available([])] {
+            for trigger in [GestureTrigger.secondaryButtonDrag, .middleButtonDrag] {
+                let effective = LinuxTriggerMapping.effective(trigger, availability: availability)
+                #expect(effective == EffectiveTrigger(trigger: trigger, reportsProblem: false))
+            }
+        }
     }
 
     @Test func effectiveFallsBackToRightDrag() throws {
         let key = GestureTrigger(key: try #require(TriggerKey(code: 67, label: "F9")))
-        #expect(LinuxTriggerMapping.effective(key, hasX11: true, hasXInput: true) == key)
-        #expect(LinuxTriggerMapping.effective(key, hasX11: true, hasXInput: false) == .secondaryButtonDrag)
-        #expect(LinuxTriggerMapping.effective(key, hasX11: false, hasXInput: true) == .secondaryButtonDrag)
-        #expect(LinuxTriggerMapping.effective(.optionPrimaryButtonDrag, hasX11: true, hasXInput: false) == .optionPrimaryButtonDrag)
-        #expect(LinuxTriggerMapping.effective(.optionPrimaryButtonDrag, hasX11: false, hasXInput: false) == .secondaryButtonDrag)
-        #expect(LinuxTriggerMapping.effective(.middleButtonDrag, hasX11: false, hasXInput: false) == .middleButtonDrag)
+        let all = TriggerAvailability.available([.modifiedButtons, .keys])
+        let buttonsOnly = TriggerAvailability.available([.modifiedButtons])
+        let keysOnly = TriggerAvailability.available([.keys])
+        let none = TriggerAvailability.available([])
+        let fallback = EffectiveTrigger(trigger: .secondaryButtonDrag, reportsProblem: true)
+        #expect(LinuxTriggerMapping.effective(key, availability: all) == EffectiveTrigger(trigger: key, reportsProblem: false))
+        #expect(LinuxTriggerMapping.effective(key, availability: buttonsOnly) == fallback)
+        #expect(LinuxTriggerMapping.effective(key, availability: none) == fallback)
+        #expect(LinuxTriggerMapping.effective(.optionPrimaryButtonDrag, availability: buttonsOnly)
+            == EffectiveTrigger(trigger: .optionPrimaryButtonDrag, reportsProblem: false))
+        #expect(LinuxTriggerMapping.effective(.optionPrimaryButtonDrag, availability: keysOnly) == fallback)
+        #expect(LinuxTriggerMapping.effective(.optionPrimaryButtonDrag, availability: none) == fallback)
+    }
+
+    /// GNOME takes the release of Super alone and opens the overview, so no trigger with Super is offered there.
+    @Test func underGnomeWaylandNoTriggerWithSuperIsOffered() throws {
+        let all = TriggerAvailability.available([.modifiedButtons, .keys])
+        let withSuper = [
+            try #require(GestureTrigger(holding: [.command])),
+            try #require(GestureTrigger(holding: [.command, .option])),
+            try #require(GestureTrigger(button: .primary, modifiers: [.command])),
+            GestureTrigger(key: try #require(TriggerKey(code: 67, label: "F9")), modifiers: [.command]),
+            GestureTrigger(key: try #require(TriggerKey(code: 125, label: "Super"))),
+            GestureTrigger(key: try #require(TriggerKey(code: 126, label: "Super"))),
+        ]
+        for trigger in withSuper {
+            #expect(!LinuxTriggerMapping.isOffered(trigger, session: .gnomeWayland))
+            #expect(LinuxTriggerMapping.effective(trigger, availability: all, session: .gnomeWayland)
+                == EffectiveTrigger(trigger: .secondaryButtonDrag, reportsProblem: true))
+            #expect(LinuxTriggerMapping.effective(trigger, availability: all, session: .x11)
+                == EffectiveTrigger(trigger: trigger, reportsProblem: false))
+            #expect(LinuxTriggerMapping.effective(trigger, availability: all)
+                == EffectiveTrigger(trigger: trigger, reportsProblem: false))
+        }
+        #expect(LinuxTriggerMapping.isOffered(.optionPrimaryButtonDrag, session: .gnomeWayland))
+    }
+
+    /// A provider that is not connected yet (start, locked screen) is no problem the user has to see.
+    @Test func aPendingProviderFallsBackSilently() throws {
+        let key = GestureTrigger(key: try #require(TriggerKey(code: 67, label: "F9")))
+        for trigger in [key, .optionPrimaryButtonDrag] {
+            #expect(LinuxTriggerMapping.effective(trigger, availability: .pending)
+                == EffectiveTrigger(trigger: .secondaryButtonDrag, reportsProblem: false))
+        }
     }
 }

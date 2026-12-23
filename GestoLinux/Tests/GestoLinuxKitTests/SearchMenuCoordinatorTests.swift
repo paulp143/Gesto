@@ -43,6 +43,9 @@ private final class Harness {
     var active: ActiveWindow? = Harness.source
     var typingSucceeds = true
     var modifiersHeld = false
+    /// `true`: the modifier query is only answered by `answerModifierQueries`, as a backend that has to ask does.
+    var delaysModifierAnswer = false
+    private(set) var unansweredQueries: [@MainActor (Bool) -> Void] = []
     let coordinator: SearchMenuCoordinator
 
     init() {
@@ -56,7 +59,13 @@ private final class Harness {
                 box.harness?.typed.append(strokes)
                 return box.harness?.typingSucceeds ?? false
             },
-            modifiersHeld: { box.harness?.modifiersHeld ?? true },
+            modifiersHeld: { completion in
+                if let harness = box.harness {
+                    harness.queryModifiers(completion)
+                } else {
+                    completion(true)
+                }
+            },
             timer: timer,
             log: { box.harness?.logs.append($0) }
         )
@@ -66,6 +75,29 @@ private final class Harness {
     }
 
     @MainActor final class Box { weak var harness: Harness? }
+
+    func queryModifiers(_ completion: @escaping @MainActor (Bool) -> Void) {
+        if delaysModifierAnswer {
+            unansweredQueries.append(completion)
+        } else {
+            completion(modifiersHeld)
+        }
+    }
+
+    func answerModifierQueries() {
+        let answers = unansweredQueries
+        unansweredQueries = []
+        for answer in answers { answer(modifiersHeld) }
+    }
+
+    /// A settled Files window whose modifier query is still unanswered.
+    func settleWithDelayedAnswer() {
+        delaysModifierAnswer = true
+        requestFiles()
+        active = Harness.files
+        coordinator.activeWindowChanged(Harness.files)
+        timer.fire()
+    }
 
     /// Opens the menu and chooses „Dateien" with `query`; the Files window was requested afterwards.
     func requestFiles(_ query: String = "hello") {
@@ -89,7 +121,7 @@ struct SearchMenuCoordinatorTests {
         harness.coordinator.requestOpen(.default)
         #expect(harness.sent.isEmpty)
         #expect(harness.coordinator.state == .idle)
-        #expect(harness.logs == ["search menu needs the X11 overlay"])
+        #expect(harness.logs == ["search menu needs an overlay"])
     }
 
     @Test func openSendsTheRowsAndRemembersTheSourceWindow() {
@@ -468,6 +500,69 @@ struct SearchMenuCoordinatorTests {
         let harness = Harness()
         harness.coordinator.strokePressed()
         #expect(harness.sent.isEmpty)
+    }
+
+    // MARK: Delayed modifier answer
+
+    @Test func aDelayedAnswerTypesOnceItArrives() {
+        let harness = Harness()
+        harness.settleWithDelayedAnswer()
+        #expect(harness.typed.isEmpty)
+        harness.answerModifierQueries()
+        #expect(harness.typed.count == 1)
+        #expect(harness.coordinator.state == .idle)
+    }
+
+    @Test func aWindowChangeBeforeTheAnswerTypesNothing() {
+        let harness = Harness()
+        harness.settleWithDelayedAnswer()
+        harness.active = ActiveWindow(id: 40, appIdentifier: "firefox")
+        harness.coordinator.activeWindowChanged(ActiveWindow(id: 40, appIdentifier: "firefox"))
+        harness.answerModifierQueries()
+        #expect(harness.typed.isEmpty)
+        #expect(harness.hints == [LinuxSearchMenu.filesNotReadyHint])
+    }
+
+    /// The window can change before the change is reported, so the answer is checked against a fresh read.
+    @Test func anUnreportedWindowChangeBeforeTheAnswerTypesNothing() {
+        let harness = Harness()
+        harness.settleWithDelayedAnswer()
+        harness.active = ActiveWindow(id: 40, appIdentifier: "firefox")
+        harness.answerModifierQueries()
+        #expect(harness.typed.isEmpty)
+        #expect(harness.hints == [LinuxSearchMenu.filesNotReadyHint])
+        #expect(harness.coordinator.state == .idle)
+    }
+
+    @Test func aStrokeBeforeTheAnswerTypesNothing() {
+        let harness = Harness()
+        harness.settleWithDelayedAnswer()
+        harness.coordinator.strokePressed()
+        harness.answerModifierQueries()
+        #expect(harness.typed.isEmpty)
+    }
+
+    @Test func aStopBeforeTheAnswerTypesNothing() {
+        let harness = Harness()
+        harness.settleWithDelayedAnswer()
+        harness.coordinator.stop()
+        harness.answerModifierQueries()
+        #expect(harness.typed.isEmpty)
+    }
+
+    /// An old answer must not type the text of a newer request, even when that one has settled on the same window.
+    @Test func anAnswerForAnOlderRequestIsDropped() throws {
+        let harness = Harness()
+        harness.settleWithDelayedAnswer()
+        let oldAnswer = try #require(harness.unansweredQueries.first)
+        harness.active = Harness.source
+        harness.requestFiles()
+        harness.active = Harness.files
+        harness.coordinator.activeWindowChanged(Harness.files)
+        harness.timer.fire()
+        oldAnswer(false)
+        #expect(harness.typed.isEmpty)
+        #expect(harness.coordinator.state == .settling(window: Harness.filesID))
     }
 
     // MARK: Privacy

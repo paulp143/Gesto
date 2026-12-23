@@ -17,6 +17,13 @@ struct ReaderLoopConfiguration: Sendable {
     let recognizer: RecognizerConfiguration
     /// The trigger to start with; later values arrive through the control pipe (issue #282).
     let trigger: GestureTrigger
+    /// Whether the page in front is blocked at the start (issue #336); later values arrive through the control pipe.
+    let gesturesBlocked: Bool
+    /// Where the modifiers of a button trigger are asked.
+    let modifierProbeKind: ModifierProbeKind
+    /// A duplicate of the extension's probe connection, owned by the reader; later ones arrive through the control
+    /// pipe. Only for `.shell`.
+    let shellProbe: Int32?
     let grabsDevices: Bool
     let log: @Sendable (String) -> Void
     /// Called on the reader thread for every finished stroke.
@@ -29,6 +36,9 @@ struct ReaderLoopConfiguration: Sendable {
     /// Called on the reader thread after the batch was written, at most once per batch, when a coalesced
     /// trail tick is due (issue #177). Only with `reportsProgress`.
     let onTrailTick: @Sendable () -> Void
+    /// Called on the reader thread after the batch was written, at most once per batch, when a press of the trigger
+    /// button passed through because the page is blocked (issue #336).
+    let onBlockedPress: @Sendable () -> Void
     /// Called on the reader thread when `run()` returns, for a requested stop and for a fatal error alike.
     let onExit: @Sendable () -> Void
 }
@@ -80,15 +90,18 @@ struct EvdevReaderLoop {
     private var pendingPressed = false
     /// A coalesced trail tick of the batch being served (issue #177).
     private var pendingTrailTick = false
+    /// A press of the batch that was let through on a blocked page.
+    private var pendingBlockedPress = false
     /// The tolerance for strokes that start now; changed through the control pipe (issue #177).
     private var recognizer: RecognizerConfiguration
     /// The trigger the devices and the key-stroke engine follow (issue #282).
     private var trigger: GestureTrigger
+    /// The page in front is blocked: a press of the trigger button passes through (issue #336). Read at the press only.
+    private var gesturesBlocked: Bool
     /// Strokes of a held key or modifier trigger, fed with the key events and the frames of every mouse.
     private var keyStroke: KeyStrokeEngine
-    /// Reads the modifiers at a press of a button trigger with modifiers; `nil` when none is needed or no X server
-    /// is available (issue #282).
-    private var modifierProbe: X11ModifierProbe?
+    /// Reads the modifiers at a press of a button trigger with modifiers (issue #282).
+    private var modifiers: ModifierProbeSlot
     /// `false` once the control pipe hung up; its poll entry is then ignored instead of spinning.
     private var controlIsOpen = true
     /// Turns the bytes of the control pipe into tolerances.
@@ -104,6 +117,10 @@ struct EvdevReaderLoop {
         self.configuration = configuration
         self.recognizer = configuration.recognizer
         self.trigger = configuration.trigger
+        self.gesturesBlocked = configuration.gesturesBlocked
+        self.modifiers = ModifierProbeSlot(
+            kind: configuration.modifierProbeKind, shellDescriptor: configuration.shellProbe
+        )
         self.keyStroke = KeyStrokeEngine(tracker: StrokeTracker(trigger: configuration.trigger, configuration: configuration.recognizer))
         output.reserveCapacity(Self.bufferCapacity)
         pendingEnds.reserveCapacity(4)
@@ -112,7 +129,7 @@ struct EvdevReaderLoop {
     /// Returns after a stop request or a fatal poll error. Ungrabs, destroys the twins and logs the
     /// latency summary on the way out.
     mutating func run() {
-        updateModifierProbe()
+        modifiers.follow(trigger)
         let buffer = UnsafeMutableBufferPointer<input_event>.allocate(capacity: Self.bufferCapacity)
         buffer.initialize(repeating: input_event())
         defer { buffer.deallocate() }
@@ -139,6 +156,9 @@ struct EvdevReaderLoop {
                 if revents == 0 { continue }
                 if !serve(devices[index], revents: revents, buffer: buffer) { gone.append(index) }
             }
+            // A key or modifier stroke ends through the control pipe, often with every mouse at rest: without
+            // this its action would wait for the next mouse event. A served device has emptied the list already.
+            deliverEnds()
             for index in gone.reversed() { remove(at: index) }
 
             let hotplug = watcher != nil && Int32(pollFDs[2].revents) & Int32(POLLIN) != 0
@@ -146,8 +166,7 @@ struct EvdevReaderLoop {
             if !gone.isEmpty || hotplug { rebuildPollFDs() }
         }
 
-        modifierProbe?.close()
-        modifierProbe = nil
+        closeProbeDescriptors()
         for device in devices { release(device) }
         devices.removeAll()
         watcher?.close()
@@ -265,9 +284,29 @@ struct EvdevReaderLoop {
             controlDecoder.append(chunk[0..<count], into: &controlMessages)
         }
         for message in controlMessages {
+            // What is already finished goes out first, so a new press never overtakes an end.
+            deliverEnds()
             apply(message)
+            collectKeyStroke()
+            deliverProgress()
         }
         controlMessages.removeAll(keepingCapacity: true)
+    }
+
+    /// Closes the held probe connection and every one still waiting in the control pipe, which would leak otherwise.
+    private mutating func closeProbeDescriptors() {
+        var chunk = [UInt8](repeating: 0, count: 64)
+        while controlIsOpen {
+            let count = chunk.withUnsafeMutableBytes { Glibc.read(configuration.controlReadFD, $0.baseAddress, $0.count) }
+            if count < 0, errno == EINTR { continue }
+            if count <= 0 { break }
+            controlDecoder.append(chunk[0..<count], into: &controlMessages)
+        }
+        for case .shellProbe(let descriptor) in controlMessages where descriptor >= 0 {
+            _ = Glibc.close(descriptor)
+        }
+        controlMessages.removeAll()
+        modifiers.close()
     }
 
     private mutating func apply(_ message: ReaderControlMessage) {
@@ -282,6 +321,51 @@ struct EvdevReaderLoop {
             if let end = keyStroke.handle(input, timestamp: Self.now()) {
                 pendingEnds.append(end)
             }
+        case .shellProbe(let descriptor):
+            modifiers.replaceShellDescriptor(descriptor >= 0 ? descriptor : nil)
+        case .cancelKeyStroke:
+            if keyStroke.cancelStroke() { pendingEnds.append(.withoutGesture) }
+        case .gesturesBlocked(let blocked):
+            // Only the next press looks at it; a stroke that is running is not cancelled.
+            gesturesBlocked = blocked
+        }
+    }
+
+    /// Collects what the stroke of a key or modifier trigger has new, as for the stroke of a mouse button. It goes
+    /// out through `deliverProgress()`: after the twin was written for a served device, and at once for a key event,
+    /// which comes with no mouse event.
+    private mutating func collectKeyStroke() {
+        // Always taken, so no stale progress waits in the engine; reported only when wanted.
+        let pressed = keyStroke.takePressed()
+        let progress = keyStroke.takeProgress()
+        let tick = keyStroke.takeTrailTick()
+        collect(pressed: pressed, progress: progress, tick: tick)
+    }
+
+    private mutating func collect(pressed: Bool, progress: StrokeProgress?, tick: Bool) {
+        guard configuration.reportsProgress else { return }
+        if pressed { pendingPressed = true }
+        if let progress, progress != .pressed { pendingProgress = progress }
+        if tick { pendingTrailTick = true }
+    }
+
+    /// Reports the collected progress, at most once per batch: the press first, then the progress, then the tick.
+    private mutating func deliverProgress() {
+        if pendingPressed {
+            configuration.onStrokeProgress(.pressed)
+            pendingPressed = false
+        }
+        if let progress = pendingProgress {
+            configuration.onStrokeProgress(progress)
+            pendingProgress = nil
+        }
+        if pendingTrailTick {
+            configuration.onTrailTick()
+            pendingTrailTick = false
+        }
+        if pendingBlockedPress {
+            configuration.onBlockedPress()
+            pendingBlockedPress = false
         }
     }
 
@@ -295,18 +379,7 @@ struct EvdevReaderLoop {
         }
         if keyStroke.cancelStroke() { pendingEnds.append(.withoutGesture) }
         keyStroke = KeyStrokeEngine(tracker: StrokeTracker(trigger: newTrigger, configuration: recognizer))
-        updateModifierProbe()
-    }
-
-    /// Opens the probe for a button trigger with modifiers, closes it otherwise (issue #282).
-    private mutating func updateModifierProbe() {
-        let needed = trigger.button != nil && trigger.requiredModifiers != nil
-        if needed, modifierProbe == nil {
-            modifierProbe = X11ModifierProbe.connect()
-        } else if !needed {
-            modifierProbe?.close()
-            modifierProbe = nil
-        }
+        modifiers.follow(newTrigger)
     }
 
     /// Monotonic seconds for the trail throttle of key strokes; the key events carry no kernel time.
@@ -337,24 +410,17 @@ struct EvdevReaderLoop {
                 }
             }
             forward(from: device)
-            if pendingPressed {
-                configuration.onStrokeProgress(.pressed)
-                pendingPressed = false
-            }
-            if let progress = pendingProgress {
-                configuration.onStrokeProgress(progress)
-                pendingProgress = nil
-            }
-            if pendingTrailTick {
-                configuration.onTrailTick()
-                pendingTrailTick = false
-            }
-            for end in pendingEnds { configuration.onStrokeEnd(end) }
-            pendingEnds.removeAll(keepingCapacity: true)
+            deliverProgress()
+            deliverEnds()
         } else if revents & Int32(POLLERR | POLLHUP | POLLNVAL) != 0 {
             isAlive = false
         }
         return isAlive
+    }
+
+    private mutating func deliverEnds() {
+        for end in pendingEnds { configuration.onStrokeEnd(end) }
+        pendingEnds.removeAll(keepingCapacity: true)
     }
 
     private mutating func accept(_ raw: input_event, from device: MouseDevice) {
@@ -366,24 +432,29 @@ struct EvdevReaderLoop {
         case .incomplete:
             break
         case .complete:
-            let probe = modifierProbe
-            if let end = device.engine.process(device.assembler.frame, into: &output, readModifiers: { probe?.currentModifiers() }) {
+            let probe = modifiers.probe
+            let wanted = trigger.requiredModifiers
+            if let end = device.engine.process(device.assembler.frame, into: &output, readModifiers: {
+                // Yes is the wanted set, no is none, unknown lets the press pass through.
+                guard let wanted, let matches = probe?.matches(wanted) else { return nil }
+                return matches ? wanted : []
+            }, isBlocked: gesturesBlocked) {
                 pendingEnds.append(end)
             }
             if keyStroke.isStrokeActive, let end = keyStroke.observe(device.assembler.frame) {
                 pendingEnds.append(end)
             }
+            // The motion of a key stroke: its first movement, new directions and trail ticks.
+            if keyStroke.isStrokeActive { collectKeyStroke() }
             // Always taken, so no stale progress waits in the engine; reported only when wanted.
             let pressed = device.engine.takePressed()
             let progress = device.engine.takeProgress()
             let tick = device.engine.takeTrailTick()
-            if configuration.reportsProgress {
-                // A press must not be lost when the first motion shares its frame or its batch (issue #177):
-                // the engine reports it apart from the progress, and it is sent before the progress.
-                if pressed { pendingPressed = true }
-                if let progress, progress != .pressed { pendingProgress = progress }
-                if tick { pendingTrailTick = true }
-            }
+            // A press must not be lost when the first motion shares its frame or its batch (issue #177):
+            // the engine reports it apart from the progress, and it is sent before the progress.
+            collect(pressed: pressed, progress: progress, tick: tick)
+            // Reported whatever `reportsProgress` says: it is not about drawing.
+            if device.engine.takeBlockedPress() { pendingBlockedPress = true }
             device.assembler.clear()
         case .dropped:
             // The kernel buffer overflowed: the stroke state cannot be trusted and a button-up may be

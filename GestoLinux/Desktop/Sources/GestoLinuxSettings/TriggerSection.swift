@@ -34,6 +34,9 @@ final class TriggerSection {
     private let summaryLabel: Widget
     private let hintLabel: Widget
     private let warningsLabel: Widget
+    private let session: LinuxSession
+    private let waylandHint: Widget
+    private var gnomeState: GnomeExtensionState?
     private var recorder = TriggerRecorder()
     /// The capture token while recording, `nil` otherwise.
     private var capture: UnsafeMutableRawPointer?
@@ -61,14 +64,27 @@ final class TriggerSection {
         warningsLabel = gesto_label_new("")!
         gesto_label_set_wrap(warningsLabel, 1)
         gesto_box_append(root, warningsLabel)
-        if environment["XDG_SESSION_TYPE"] == "wayland" {
-            gesto_box_append(root, hint(LinuxTriggerPresentation.waylandHint))
-        }
+        session = LinuxSession(environment: environment)
+        waylandHint = hint(LinuxTriggerPresentation.waylandHint)
+        gesto_box_append(root, waylandHint)
+        gnomeStateChanged(nil)
 
         onDropdownSelected(dropdown) { [unowned self] index in self.dropdownChanged(index) }
         onClicked(recordButton) { [unowned self] in self.toggleRecording() }
         controller.onChange { [unowned self] settings in self.apply(settings) }
         apply(controller.settings)
+    }
+
+    /// Shows or hides the hint that only mouse buttons work, or the note on the trigger under Wayland.
+    func gnomeStateChanged(_ state: GnomeExtensionState?) {
+        gnomeState = state
+        showWaylandNote(for: controller.settings.gestureTrigger)
+    }
+
+    private func showWaylandNote(for trigger: GestureTrigger) {
+        let note = GnomeSectionModel.triggerNote(session: session, state: gnomeState, trigger: trigger)
+        gesto_label_set_text(waylandHint, note ?? "")
+        gesto_widget_set_visible(waylandHint, note == nil ? 0 : 1)
     }
 
     /// The dropdown texts: the presets, then the custom entry. The strings are copied by GTK, so they are freed here.
@@ -87,7 +103,8 @@ final class TriggerSection {
         let index = capture != nil ? TriggerPaneModel.customIndex : TriggerPaneModel.selectedIndex(for: trigger)
         gesto_dropdown_set_selected(dropdown, Int32(index))
         gesto_label_set_text(summaryLabel, TriggerPaneModel.summary(trigger))
-        gesto_label_set_text(warningsLabel, TriggerPaneModel.warnings(trigger).joined(separator: "\n"))
+        gesto_label_set_text(warningsLabel, TriggerPaneModel.warnings(trigger, session: session).joined(separator: "\n"))
+        showWaylandNote(for: trigger)
         gesto_widget_set_visible(recordButton, index == TriggerPaneModel.customIndex ? 1 : 0)
         gesto_widget_set_visible(hintLabel, capture != nil ? 1 : 0)
     }

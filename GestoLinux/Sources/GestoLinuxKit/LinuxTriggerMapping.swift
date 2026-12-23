@@ -111,17 +111,40 @@ public enum LinuxTriggerMapping {
         }
     }
 
-    /// `true` if the trigger needs X11: a key trigger, or a button trigger with modifiers (the modifiers are read
-    /// with an X11 query).
-    public static func requiresX11(_ trigger: GestureTrigger) -> Bool {
-        trigger.isKeyTrigger || !trigger.modifiers.isEmpty
+    /// What the session must provide for a trigger: keys for a key trigger, modified buttons for a button with
+    /// modifiers (the modifiers are asked from the desktop), nothing for a plain button.
+    private static func requiredCapabilities(for trigger: GestureTrigger) -> TriggerCapabilities {
+        if trigger.isKeyTrigger { return .keys }
+        return trigger.modifiers.isEmpty ? [] : .modifiedButtons
     }
 
-    /// The trigger the daemon can run: the chosen one, or the right-button drag if the session or the input
-    /// extension cannot provide what it needs (issue #282).
-    public static func effective(_ trigger: GestureTrigger, hasX11: Bool, hasXInput: Bool) -> GestureTrigger {
-        if requiresX11(trigger), !hasX11 { return .secondaryButtonDrag }
-        if trigger.isKeyTrigger, !hasXInput { return .secondaryButtonDrag }
-        return trigger
+    /// Whether the session offers the trigger at all. Provisional and the only place of the rule: under GNOME
+    /// Wayland Mutter takes the release of Super pressed alone and opens the overview, so a grab of the extension
+    /// would wait for the next motion. No trigger with Super is offered there; X11 is not concerned.
+    public static func isOffered(_ trigger: GestureTrigger, session: LinuxSession) -> Bool {
+        guard session == .gnomeWayland else { return true }
+        if trigger.modifiers.contains(.command) { return false }
+        guard case .key(let key) = trigger.input else { return true }
+        return key.code != LinuxKeyCode.leftMeta && key.code != LinuxKeyCode.rightMeta
+    }
+
+    /// The trigger the daemon can run: the chosen one, or the right-button drag if the session does not offer it or
+    /// cannot provide what it needs (issue #282).
+    public static func effective(
+        _ trigger: GestureTrigger, availability: TriggerAvailability, session: LinuxSession = .x11
+    ) -> EffectiveTrigger {
+        guard isOffered(trigger, session: session) else {
+            return EffectiveTrigger(trigger: .secondaryButtonDrag, reportsProblem: true)
+        }
+        let needed = requiredCapabilities(for: trigger)
+        let chosen = EffectiveTrigger(trigger: trigger, reportsProblem: false)
+        if needed.isEmpty { return chosen }
+        switch availability {
+        case .pending:
+            return EffectiveTrigger(trigger: .secondaryButtonDrag, reportsProblem: false)
+        case .available(let capabilities):
+            if capabilities.isSuperset(of: needed) { return chosen }
+            return EffectiveTrigger(trigger: .secondaryButtonDrag, reportsProblem: true)
+        }
     }
 }

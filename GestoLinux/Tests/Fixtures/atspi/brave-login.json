@@ -1,0 +1,1 @@
+{"role":"document web","name":"Spike login","children":[{"role":"section","children":[{"role":"label","text":"User"},{"role":"entry","name":"User","text":"demo","attrs":{"tag":"input","id":"u","text-input-type":"text"}},{"role":"label","text":"Password"},{"role":"password text","name":"Password","text":"•••","attrs":{"tag":"input","id":"p","text-input-type":"password"}}]}]}

@@ -43,8 +43,8 @@ public enum LinuxProblem: Hashable, Sendable {
             )
         case .triggerUnavailable:
             Localization.text(
-                de: "Die gewählte Taste ist von einem anderen Programm belegt, XInput2 fehlt oder die Sitzung ist kein X11. Bis dahin gilt Rechtsklick ziehen.",
-                en: "The chosen key is taken by another program, XInput2 is missing, or the session is not X11. Until then, right-click and drag applies."
+                de: "Die gewählte Taste ist von einem anderen Programm belegt oder diese Sitzung unterstützt den gewählten Auslöser nicht. Bis dahin gilt Rechtsklick ziehen.",
+                en: "The chosen key is taken by another program, or this session does not support the chosen trigger. Until then, right-click and drag applies."
             )
         }
     }
@@ -69,6 +69,16 @@ public final class ProblemReporter {
 
     public func resolve(_ problem: LinuxProblem) {
         active.remove(problem)
+    }
+
+    /// Reports or resolves `.triggerUnavailable` after the daemon chose the trigger to run. A silent fallback
+    /// (`pending`) leaves an open report as it is, so it is not delivered a second time.
+    public func triggerApplied(_ effective: EffectiveTrigger, wanted: GestureTrigger) {
+        if effective.reportsProblem {
+            report(.triggerUnavailable)
+        } else if effective.trigger == wanted {
+            resolve(.triggerUnavailable)
+        }
     }
 
     /// Resolves every `.inputAccessMissing` case.

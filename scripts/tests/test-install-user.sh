@@ -6,6 +6,8 @@ source "$(dirname "$0")/lib.sh"
 
 script="$scripts_dir/../GestoLinux/scripts/install-user.sh"
 local_script="$scripts_dir/../GestoLinux/scripts/install-local.sh"
+# shellcheck source=../release/gnome-extension-files.sh
+source "$scripts_dir/release/gnome-extension-files.sh"
 
 assert_exit 0 bash "$script" --help
 assert_output_contains "Never uses sudo"
@@ -29,6 +31,11 @@ for name in gesto gesto-agent gesto-settings gesto-update; do
 done
 echo "1.2.3" > "$release/share/gesto/version"
 echo "{}" > "$release/share/gesto/profiles/a.json"
+mkdir -p "$release/share/gesto/gnome-extension/lib/logic"
+for file in "${gnome_extension_files[@]}"; do
+    echo "// $file" > "$release/share/gesto/gnome-extension/$file"
+    chmod 0644 "$release/share/gesto/gnome-extension/$file"
+done
 printf '#!/bin/sh\n' > "$release/share/gesto/setup-permissions.sh"
 chmod 0755 "$release/share/gesto/setup-permissions.sh"
 cp "$script" "$release/install-user.sh"
@@ -48,6 +55,11 @@ assert_output_contains "Beim Anmelden starten"
 assert_exit 0 test -x "$prefix/bin/gesto-update"
 assert_exit 0 test -f "$prefix/share/gesto/profiles/a.json"
 assert_file_contains "$prefix/share/gesto/version" "1.2.3"
+# The GNOME Shell extension is installed with Gesto but not switched on: nothing goes to the user's extension folder
+# (the listing of the home folder below proves that).
+for file in "${gnome_extension_files[@]}"; do
+    assert_exit 0 test "$(stat -c '%a' "$prefix/share/gesto/gnome-extension/$file")" = 644
+done
 assert_exit 0 bash -c "ls -A '$home/opt' | grep -q '^\\.gesto-install-' && exit 1 || exit 0"
 
 # The menu entry is the one install-local.sh prints.

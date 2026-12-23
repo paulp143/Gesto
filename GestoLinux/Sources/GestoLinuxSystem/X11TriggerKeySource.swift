@@ -59,8 +59,10 @@ public final class X11TriggerKeySource {
     private var grabs: [Grab] = []
     private var trigger: GestureTrigger = .secondaryButtonDrag
     private var isSuspended = false
-    private var gate = ModifierReleaseGate()
-    private var pendingAction: (@MainActor () -> Void)?
+    /// The actions that wait for the modifiers to come up. After the time limit the raw key events may go too.
+    lazy var releases = ModifierReleaseWait(makeTimer: { TaskOneShotTimer() }, onTimeout: { [weak self] in
+        self?.updateRawSelection()
+    })
     /// Keycode of each modifier key to its X mask bit, from the server's modifier mapping (issue #282).
     private var modifierBits: [UInt32: UInt16] = [:]
     /// X mask bits of the modifiers held now, from the raw key events; valid while the raw events are selected.
@@ -137,13 +139,18 @@ public final class X11TriggerKeySource {
     /// Makes the grabs match `trigger`. A key trigger gets grabs; other triggers have none (modifier-only triggers
     /// follow in the raw-event slice).
     public func configure(_ trigger: GestureTrigger) {
+        // Actions of another trigger wait for other modifiers.
+        if trigger != self.trigger { dropActions() }
         self.trigger = trigger
         applyGrabs()
     }
 
-    /// Releases every grab while a pause is active (issue #282): the trigger key then reaches the apps again.
+    /// Releases every grab while a pause is active (issue #282): the trigger key then reaches the apps again. Actions
+    /// that wait are dropped; the gesture of a stroke that was under way when the page became blocked comes after
+    /// this and still runs.
     public func suspend() {
         isSuspended = true
+        dropActions()
         releaseGrabs()
         updateRawSelection()
     }
@@ -153,25 +160,23 @@ public final class X11TriggerKeySource {
         applyGrabs()
     }
 
-    /// Runs `action` once the trigger's modifiers are up. Runs at once if no modifier is held. A key release of the
+    /// Runs `action` once the trigger's modifiers are up, after the actions that already wait. Runs at once if no
+    /// modifier is held. A key release of the
     /// trigger re-checks the modifiers; releases of the modifiers themselves follow in the raw-event slice.
     public func waitForRelease(of modifiers: PointerModifiers, then action: @escaping @MainActor () -> Void) {
         guard isAvailable else {
             action()
             return
         }
-        if gate.begin(required: modifiers, held: heldModifiers()) == .runNow {
-            action()
-            return
-        }
-        pendingAction = action
+        releases.wait(for: modifiers, held: heldModifiers(), then: action)
+        // While suspended the raw events are off until something waits.
+        updateRawSelection()
     }
 
-    /// Runs a waiting action now, for example when a new trigger press starts.
-    public func flushPendingRelease() {
-        guard gate.flush(), let action = pendingAction else { return }
-        pendingAction = nil
-        action()
+    /// Nothing waits any more.
+    func dropActions() {
+        releases.drop()
+        updateRawSelection()
     }
 
     public func stop() {
@@ -188,7 +193,7 @@ public final class X11TriggerKeySource {
         }
         connection = nil
         isAvailable = false
-        pendingAction = nil
+        releases.drop()
     }
 
     // MARK: Grabs
@@ -304,10 +309,21 @@ public final class X11TriggerKeySource {
 
     // MARK: Modifiers (issue #282)
 
-    /// Selects the raw key events while a trigger with modifiers is set and the source is not paused, and drops them
-    /// otherwise. Raw events carry no grab, so they are read from every master device.
+    /// Raw key events are needed with modifiers in the trigger, while the source is not paused or an action still
+    /// waits for them to come up.
+    nonisolated static func needsRawKeys(
+        isAvailable: Bool, isSuspended: Bool, hasModifiers: Bool, isWaiting: Bool
+    ) -> Bool {
+        isAvailable && hasModifiers && (!isSuspended || isWaiting)
+    }
+
+    /// Selects or drops the raw key events (`needsRawKeys`). Raw events carry no grab, so they are read from every
+    /// master device.
     private func updateRawSelection() {
-        let wanted = isAvailable && !isSuspended && !trigger.modifiers.isEmpty
+        let wanted = Self.needsRawKeys(
+            isAvailable: isAvailable, isSuspended: isSuspended, hasModifiers: !trigger.modifiers.isEmpty,
+            isWaiting: releases.isWaiting
+        )
         if wanted, !rawSelected {
             loadModifierMap()
             heldMask = queryHeldMask()
@@ -369,14 +385,15 @@ public final class X11TriggerKeySource {
             } else {
                 heldMask &= ~bit
             }
-            if heldMask != before {
+            // While suspended the keys are only followed for a waiting action.
+            if heldMask != before, !isSuspended {
                 onInput(.modifiersChanged(heldPointerModifiers))
             }
-            if !isPress, gate.isWaiting, gate.modifiersChanged(held: heldPointerModifiers), let action = pendingAction {
-                pendingAction = nil
-                action()
+            if !isPress, releases.isWaiting {
+                releases.modifiersChanged(held: heldPointerModifiers)
+                updateRawSelection()
             }
-        } else if isPress, case .modifiers = trigger.input,
+        } else if isPress, !isSuspended, case .modifiers = trigger.input,
                   heldMask == LinuxTriggerMapping.xMask(for: trigger.modifiers) {
             onInput(.keyDown(code: TriggerKeyInput.unidentifiedKeyCode, modifiers: heldPointerModifiers, isRepeat: false))
         }
@@ -417,9 +434,9 @@ public final class X11TriggerKeySource {
             onInput(.keyDown(code: code, modifiers: modifiers, isRepeat: key.flags & Self.keyRepeatFlag != 0))
         } else {
             onInput(.keyUp(code: code))
-            if gate.isWaiting, gate.modifiersChanged(held: rawSelected ? heldPointerModifiers : heldModifiers()), let action = pendingAction {
-                pendingAction = nil
-                action()
+            if releases.isWaiting {
+                releases.modifiersChanged(held: rawSelected ? heldPointerModifiers : heldModifiers())
+                updateRawSelection()
             }
         }
     }

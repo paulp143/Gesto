@@ -17,6 +17,56 @@ public enum LinuxTriggerPresentation {
         )
     }
 
+    /// Under GNOME Wayland as long as the extension is not active.
+    public static var waylandExtensionHint: String {
+        Localization.text(
+            de: "Tasten und Zusatztasten gehen unter Wayland nur, wenn die GNOME-Erweiterung aktiv ist (Abschnitt „GNOME-Erweiterung“). Bis dahin gelten nur Maustasten ohne Zusatztasten.",
+            en: "Under Wayland, keys and modifier keys only work while the GNOME extension is active (section “GNOME Extension”). Until then only mouse buttons without modifier keys work."
+        )
+    }
+
+    /// For a trigger with Super under GNOME Wayland, where it is not offered.
+    public static var waylandSuperNote: String {
+        Localization.text(
+            de: "Auslöser mit der Super-Taste gibt es unter GNOME-Wayland derzeit nicht: GNOME beansprucht die Taste selbst, Gesto erkennt ihr Loslassen nicht zuverlässig. Es gilt Rechtsklick ziehen.",
+            en: "Triggers with the Super key are currently not available under GNOME Wayland: GNOME uses the key itself, and Gesto cannot reliably see its release. Right-click and drag applies instead."
+        )
+    }
+
+    /// What a trigger with modifiers or a key does differently under Wayland; `nil` for a plain mouse button.
+    public static func waylandNote(_ trigger: GestureTrigger) -> String? {
+        let drawing = Localization.text(
+            de: "Während die Geste gezeichnet wird und bis die Taste losgelassen wird, erreichen andere Tasten und Klicks die App nicht.",
+            en: "While the gesture is drawn and until the key is released, other keys and clicks do not reach the app."
+        )
+        switch trigger.input {
+        case .button:
+            // The extension holds the keyboard while it waits for the release of the modifiers.
+            guard !trigger.modifiers.isEmpty else { return nil }
+            return Localization.text(
+                de: "Nach der Geste erreichen andere Tasten und Klicks die App erst, wenn die Zusatztaste losgelassen ist.",
+                en: "After the gesture, other keys and clicks only reach the app once the modifier key is released."
+            )
+        case .modifiers:
+            return drawing
+        case .key:
+            return drawing + " " + Localization.text(
+                de: "In Apps, die Tastenkürzel selbst abfangen (virtuelle Maschinen, Remote-Desktop), wirkt die Taste nicht.",
+                en: "In apps that take over keyboard shortcuts (virtual machines, remote desktop) the key does not work."
+            )
+        }
+    }
+
+    /// The warning for exactly one modifier as the whole trigger under GNOME Wayland: the app never sees its release.
+    public static func waylandSingleModifierWarning(_ trigger: GestureTrigger) -> String? {
+        guard case .modifiers = trigger.input, trigger.modifiers.rawValue.nonzeroBitCount == 1 else { return nil }
+        let name = modifierNames(trigger.modifiers)
+        return Localization.text(
+            de: "Wer \(name) hält und die Maus bewegt, verliert danach Klick, Mausrad, Ziehen und Kürzel mit dieser Taste, zum Beispiel \(name)+Klick. Besser ist eine Kombination wie Strg+Alt.",
+            en: "After holding \(name) and moving the mouse, clicking, the scroll wheel, dragging and shortcuts with that key are lost, for example \(name)+click. A combination such as Ctrl+Alt is better."
+        )
+    }
+
     /// Name of the trigger in the dropdown and in the summary.
     public static func displayName(_ trigger: GestureTrigger) -> String {
         let names = modifierNames(trigger.modifiers)

@@ -7,6 +7,10 @@ public enum AgentWireFormat {
     /// Longest selected text in UTF-8 bytes that `search-files` carries (issue #230). The core cuts a query to 200
     /// characters, so this only bounds a damaged or hostile line.
     public static let maximumQueryBytes = 1024
+    /// Longest host and longest path that `page` carries (issue #336), in UTF-8 bytes. The agent drops a longer path
+    /// before it sends; these only bound a damaged or hostile line.
+    public static let maximumPageHostBytes = 255
+    public static let maximumPagePathBytes = 8192
 
     // MARK: Encoding
 
@@ -72,6 +76,10 @@ public enum AgentWireFormat {
             return line(fields)
         case .functionMenuClose:
             return line(["function-menu-close"])
+        case .pageWatch(let enabled, let number):
+            return line(["page-watch", enabled ? "1" : "0", String(number)])
+        case .pageRecheck(let number):
+            return line(["page-recheck", String(number)])
         }
     }
 
@@ -85,6 +93,8 @@ public enum AgentWireFormat {
         case .searchFiles(let query): line(["search-files", escaped(query)])
         case .filesLaunchFailed: line(["files-launch-failed"])
         case .functionMenuChoose(let id, let index): line(["function-menu-choose", String(id), String(index)])
+        case .page(let number, let host, let path): line(["page", String(number), escaped(host), escaped(path)])
+        case .pageNone(let number): line(["page-none", String(number)])
         }
     }
 
@@ -169,6 +179,13 @@ public enum AgentWireFormat {
             return .functionMenuOpen(id: items.id, items: items.rows)
         case ("function-menu-close", 0):
             return .functionMenuClose
+        case ("page-watch", 2):
+            guard let enabled = flag(arguments[arguments.startIndex]),
+                  let number = number(arguments[arguments.startIndex + 1]) else { return nil }
+            return .pageWatch(enabled: enabled, number: number)
+        case ("page-recheck", 1):
+            guard let number = number(arguments[arguments.startIndex]) else { return nil }
+            return .pageRecheck(number: number)
         default:
             return nil
         }
@@ -200,6 +217,14 @@ public enum AgentWireFormat {
         case ("function-menu-choose", 2):
             guard let id = number(fields[1]), let index = number(fields[2]) else { return nil }
             return .functionMenuChoose(id: id, index: index)
+        case ("page", 3):
+            // A page has a number and a host; the path may be empty (the root page). Both are bounded.
+            guard let number = number(fields[1]),
+                  let host = unescaped(fields[2]), !host.isEmpty, host.utf8.count <= maximumPageHostBytes,
+                  let path = unescaped(fields[3]), path.utf8.count <= maximumPagePathBytes else { return nil }
+            return .page(number: number, host: host, path: path)
+        case ("page-none", 1):
+            return number(fields[1]).map { .pageNone(number: $0) }
         default: return nil
         }
     }
@@ -305,8 +330,8 @@ public enum AgentWireFormat {
     }
 
     /// Works on Unicode scalars: Swift treats "\r\n" as one Character, so a comparison with "\n" would let
-    /// that newline through and break the framing.
-    private static func escaped(_ text: String) -> String {
+    /// that newline through and break the framing. Internal: `ShellWireFormat` shares it.
+    static func escaped(_ text: String) -> String {
         var result = String.UnicodeScalarView()
         for scalar in text.unicodeScalars {
             switch scalar {
@@ -319,8 +344,8 @@ public enum AgentWireFormat {
         return String(result)
     }
 
-    /// `nil` for an escape other than `\\`, `\t`, `\n` or a trailing backslash.
-    private static func unescaped(_ field: Substring) -> String? {
+    /// `nil` for an escape other than `\\`, `\t`, `\n` or a trailing backslash. Internal: `ShellWireFormat` shares it.
+    static func unescaped(_ field: Substring) -> String? {
         var result = String.UnicodeScalarView()
         var iterator = field.unicodeScalars.makeIterator()
         while let scalar = iterator.next() {
@@ -350,6 +375,8 @@ public enum AgentWireFormat {
 public struct LineSplitter {
     private var pending: [UInt8] = []
     private var isDiscarding = false
+    /// `true` once a line was dropped for its length, for a receiver that ends the connection then.
+    public private(set) var hasDroppedLine = false
 
     public init() {
         pending.reserveCapacity(256)
@@ -364,16 +391,24 @@ public struct LineSplitter {
                 } else {
                     lines.append(Substring(String(decoding: pending, as: UTF8.self)))
                 }
-                pending.removeAll(keepingCapacity: true)
+                forgetPending()
             } else if !isDiscarding {
                 if pending.count >= AgentWireFormat.maximumLineBytes {
                     isDiscarding = true
-                    pending.removeAll(keepingCapacity: true)
+                    hasDroppedLine = true
+                    forgetPending()
                 } else {
                     pending.append(byte)
                 }
             }
         }
         return lines
+    }
+
+    /// Empties the line buffer and keeps its capacity. The bytes are overwritten first: a line can carry the
+    /// selected text, which must not stay in the buffer until a later line happens to cover it.
+    private mutating func forgetPending() {
+        for index in pending.indices { pending[index] = 0 }
+        pending.removeAll(keepingCapacity: true)
     }
 }

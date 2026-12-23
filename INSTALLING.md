@@ -1,6 +1,6 @@
 # Installing Gesto on Linux
 
-This guide covers the Linux version of Gesto for Ubuntu 22.04+ and Zorin OS 17+ (`amd64`). There are two ways to install it:
+This guide covers the Linux version of Gesto for Ubuntu 22.04+ and Zorin OS 17+ (`amd64`) under X11, and since 1.4.0 under Wayland with GNOME 46 (see "Wayland with GNOME 46" below). There are two ways to install it:
 
 - the **Debian package** (`gesto_X.Y.Z_amd64.deb`), updated with `apt` (sections 1 to 4), or
 - the **home folder install** (`gesto-X.Y.Z-linux-amd64.tar.gz`) in `~/.local/opt/gesto`, which can **update itself** (section "Home folder install").
@@ -10,8 +10,9 @@ For macOS, see [README.md](README.md#macos).
 ## Requirements
 
 - Ubuntu 22.04 or later, or Zorin OS 17 or later (GTK 4.6+). Other distributions are not tested.
-- An **X11 session**. Check with `echo $XDG_SESSION_TYPE`; it must print `x11`. Wayland is not supported.
-- Mouse gestures only: right-button drag, no touchpad gestures, no media keys.
+- An **X11 session** (check with `echo $XDG_SESSION_TYPE`; it prints `x11`), or a **Wayland session with GNOME 46** (it prints `wayland`; see "Wayland with GNOME 46"). Other Wayland desktops (KDE, Sway and others) are not supported with their own features; there Gesto runs the right-button drag only.
+- Mouse gestures only: no touchpad gestures, no media keys.
+- Tested (1.4.0): Zorin OS 18 only, under X11 and under Wayland with GNOME 46.0, with the Brave browser. Everything else, including Ubuntu 24.04, other distributions and other browsers, is **not tested**.
 
 ## 1. Download and verify
 
@@ -143,6 +144,45 @@ An update installed with **Jetzt installieren** does not add the **Gesto** menu 
 
 Your own profiles in `~/.config/gesto/` are kept.
 
+## Wayland with GNOME 46
+
+Since 1.4.0 Gesto also runs in a Wayland session with **GNOME 46** (for example Zorin OS 18). GNOME does not let a program draw on the screen or see the active window, so Gesto brings a small **GNOME Shell extension** for that. It is tested only on Zorin OS 18 with GNOME 46.0; other GNOME versions are refused (an older one such as GNOME 42 gets a hint and runs the right-button drag only), and Ubuntu 24.04 is **not tested**. Check your session with `echo $XDG_SESSION_TYPE` and your version with `gnome-shell --version`.
+
+**Without the extension**, under Wayland, gestures work with the right mouse button (or another mouse button without modifier keys) and mean the same in every app. There are no app profiles, no HUD, no trail line, no help bar and no menus, and no key or modifier triggers.
+
+**With the extension**, app profiles, HUD, trail line, help bar, function menu and search menu work as under X11, and so do the custom triggers: a mouse button with modifier keys, a single key, and modifier keys alone.
+
+### Turn it on, step by step
+
+1. Install and start Gesto as described above.
+2. Open **Gesto Einstellungen › Allgemein**. At the bottom is the section **GNOME-Erweiterung**, shown only in a GNOME Wayland session.
+3. Turn on **GNOME-Erweiterung verwenden**. Gesto copies the extension to `~/.local/share/gnome-shell/extensions/gesto@paulp143.github.io` and adds only its own entry to the list of enabled extensions. Your other extensions and the global switch for extensions are not touched.
+4. **Log out and log in again.** GNOME loads extensions only at login. Afterwards the status line says **Aktiv**.
+5. If the status says that extensions are turned off in GNOME, turn them on in the **Extensions** app and log in again.
+
+Turning the switch off removes the entry and the copy again. The extension only talks to Gesto on your computer, through a socket in `$XDG_RUNTIME_DIR` that only your account can open. It reads selected text (the primary selection, never the clipboard) only for the search menu. It is not active while the screen is locked and works again after unlocking.
+
+### Limits under Wayland
+
+- **Super as a trigger is not available.** GNOME uses the key itself, and Gesto cannot see its release reliably. Gesto runs the right-button drag instead and says so in the settings.
+- **A single modifier key** (for example Alt alone) as the trigger works, but after holding it and moving the mouse, clicking, the scroll wheel, dragging and shortcuts with that key are lost, for example Alt+click. The settings warn about this; a combination such as Ctrl+Alt is better.
+- **While a gesture is drawn with a key or modifier trigger, and until the key is released, other keys and clicks do not reach the app.** After a gesture with a modifier key plus a mouse button, other keys and clicks reach the app only once the modifier key is released.
+- **While a mouse button is held, the trigger key does nothing.** If you press the trigger key while a mouse button is held down, no gesture starts, and the key does not reach the app either.
+- **Apps that take over keyboard shortcuts** (virtual machines, remote desktop) do not pass a single-key trigger to Gesto. It does not work there.
+- Under other Wayland desktops (KDE, Sway and others) only the right-button drag works, without profiles or overlay.
+
+## Blocking gestures on websites
+
+Since 1.4.0 gestures can be turned off on single websites on Linux, too, under X11 and under Wayland with GNOME. It is off by default; without turning it on, nothing changes.
+
+1. Open **Gesto Einstellungen › Websites**.
+2. Add a domain (`example.com`, which blocks the site with all its subdomains) or a link (blocks only that page and the pages below it).
+3. Turn on **Gesten auf diesen Websites abschalten**. Gesto reads the address of the page in front for this, and only while a Chromium browser is in front. Of that address only host and path are read, and none of it is stored or logged.
+4. The detection needs the **accessibility services of the desktop** (AT-SPI). If they are off, Gesto asks first and turns them on for all apps of your account, which can cost memory and processing time. When you turn the blocking off again, Gesto turns them off again, but only if it turned them on itself and no screen reader runs. If they were already on, Gesto never changes them.
+5. **Restart your browser** afterwards. Chromium builds the information that Gesto reads only when it starts with the accessibility services on, so the blocking works only after the restart.
+
+Detected are Chromium browsers (Brave, Chrome, Chromium, Edge, Vivaldi and Opera). **Only Brave is tested**; the other browsers are not tested. Firefox is not detected.
+
 ## Profiles
 
 Bundled app profiles are in `/usr/share/gesto/profiles` (for example Brave and VS Code). Your own profiles go into `~/.config/gesto/profiles` as JSON files. Profiles are plain JSON; the window class of an application selects its profile.
@@ -159,11 +199,27 @@ gesto
 
 If autostart is on, logging out and back in does the same. Only one `gesto` process runs at a time; if it does not restart, log out and back in.
 
+Under Wayland with GNOME 46 and the GNOME Shell extension, a later update of the extension takes effect only after you restart Gesto and then log out and back in: first quit and start Gesto, then log out and back in, because GNOME loads the extension only at login.
+
 ### Update hint (optional)
 
 In **Gesto Einstellungen → Allgemein → Updates**, **Nach Updates suchen** is off by default. When you turn it on, Gesto asks GitHub once at start and when you click **Jetzt prüfen** whether a newer version exists (GitHub sees your IP address; nothing else is sent). If there is one, the tray menu gets an entry at the top and the Updates section shows a link to the release page. For the Debian package it also shows the `apt` command above, and Gesto installs nothing itself. A home folder install (above) can install the update with **Jetzt installieren**, and downloads only after you click it. The check runs in the helper `gesto-update`, which starts only while the setting is on and a check runs; it needs `libcurl4`, which `apt` installs with the package. With the setting off, no network access happens at all.
 
 ## Uninstall
+
+**Before you remove Gesto (both installs), turn off two things in Gesto Einstellungen**, because removing the program does not undo them:
+
+- **Website blocking** (tab **Websites**). If Gesto turned on the accessibility services of the desktop for it, turning the blocking off turns them off again. `apt remove` does not, and then they stay on.
+- **GNOME-Erweiterung verwenden** (tab **Allgemein**, Wayland with GNOME only). The extension is a copy in your home folder, `~/.local/share/gnome-shell/extensions/gesto@paulp143.github.io`, so the package does not remove it either. Turning the switch off removes the entry and the copy.
+
+If Gesto is already gone, do it by hand:
+
+```sh
+gnome-extensions disable gesto@paulp143.github.io
+rm -rf ~/.local/share/gnome-shell/extensions/gesto@paulp143.github.io
+```
+
+If the file `~/.config/gesto/accessibility-enabled-by-gesto` exists, Gesto turned the accessibility services on, and they may still be on. If you use a screen reader, leave them on. Otherwise turn them off with `gsettings set org.gnome.desktop.interface toolkit-accessibility false` and delete that file. If the file does not exist, the services were on before Gesto and are not Gesto's to change.
 
 ### Debian package
 
@@ -213,8 +269,10 @@ Then follow steps 2 to 4 above.
 
 ## Known limits
 
-- X11 only. Wayland is not supported and was not tested. Under Wayland, app profiles and the overlay are not available.
-- Mouse only: no touchpad gestures and no keyboard input.
+- X11, and Wayland with GNOME 46 (since 1.4.0, tested only on Zorin OS 18 with Brave). Other Wayland desktops get the right-button drag only, without profiles or overlay. Ubuntu 24.04 and other distributions are not tested.
+- The limits of the Wayland triggers are listed under "Wayland with GNOME 46": no Super trigger, a single modifier key costs its other uses while held, other keys and clicks do not reach the app during a key or modifier trigger, the trigger key does nothing while a mouse button is held, and apps that take over shortcuts do not pass a single-key trigger on.
+- Website blocking needs a restart of the browser after turning it on, and detects only Chromium browsers (tested: Brave).
+- Mouse only: no touchpad gestures. Keys work only as triggers.
 - Memory: the background service uses about 18–25 MB. The tray and settings process (`gesto-agent`) measured about 100 MB on a test laptop; the target is 35 MB and is not met yet.
 
 ## Reporting problems

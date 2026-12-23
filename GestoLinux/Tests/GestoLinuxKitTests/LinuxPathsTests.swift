@@ -115,6 +115,12 @@ struct LinuxPathsTests {
         #expect(LinuxPaths.updateSocket(environment: ["HOME": "/h"]) == nil)
     }
 
+    @Test func shellSocketNeedsXdgRuntimeDir() {
+        #expect(LinuxPaths.shellSocket(environment: ["XDG_RUNTIME_DIR": "/run/user/1000/"]) == "/run/user/1000/gesto-shell.sock")
+        #expect(LinuxPaths.shellSocket(environment: ["XDG_RUNTIME_DIR": "run", "HOME": "/h"]) == nil)
+        #expect(LinuxPaths.shellSocket(environment: ["HOME": "/h"]) == nil)
+    }
+
     @Test func updateKeyFileIgnoresGestoDataDir() {
         #expect(
             LinuxPaths.updateKeyFile(executablePath: "/x/bin/gesto-update") == "/x/bin/../share/gesto/update-key.gpg"

@@ -5,6 +5,8 @@ source "$(dirname "$0")/lib.sh"
 
 make_deb="$scripts_dir/release/make-deb.sh"
 checksum="$scripts_dir/release/checksum.sh"
+# shellcheck source=../release/gnome-extension-files.sh
+source "$scripts_dir/release/gnome-extension-files.sh"
 
 # The menu entry of the .deb is a heredoc in make-deb.sh. Compare its text on every host (issue #252), not only where
 # dpkg-deb exists, with the text install-local.sh prints for the same path.
@@ -69,6 +71,14 @@ if [ "$(uname -s)" = "Linux" ] && command -v dpkg-deb >/dev/null 2>&1; then
     chmod 0755 "$stage/share/gesto/setup-permissions.sh"
     printf '# Neuerungen in Gesto\n\n## 9.9.9\n' > "$stage/share/gesto/ReleaseNotes.md"
     printf "# What's New in Gesto\n\n## 9.9.9\n" > "$stage/share/gesto/ReleaseNotes.en.md"
+    # The GNOME Shell extension, plus what must not get into the package.
+    extension="$stage/share/gesto/gnome-extension"
+    mkdir -p "$extension/lib/logic" "$extension/tests"
+    for file in "${gnome_extension_files[@]}" tests/wire.test.js; do
+        echo "// $file" > "$extension/$file"
+    done
+    printf '#!/bin/sh\n' > "$stage/bin/gesto-testbed"
+    chmod 0755 "$stage/bin/gesto-testbed"
 
     out1="$TEST_TMP/dist1"
     out2="$TEST_TMP/dist2"
@@ -84,6 +94,13 @@ if [ "$(uname -s)" = "Linux" ] && command -v dpkg-deb >/dev/null 2>&1; then
         assert_exit 1 "$make_deb" --stage "$incomplete" --version 9.9.9 --output "$TEST_TMP/dist-without-${notes//./_}" --epoch 1700000000
         assert_output_contains "$notes"
     done
+
+    # A stage without a file of the extension is refused.
+    incomplete="$TEST_TMP/stage-without-extension"
+    cp -R "$stage" "$incomplete"
+    rm "$incomplete/share/gesto/gnome-extension/lib/logic/wire.js"
+    assert_exit 1 "$make_deb" --stage "$incomplete" --version 9.9.9 --output "$TEST_TMP/dist-without-extension" --epoch 1700000000
+    assert_output_contains "gnome-extension/lib/logic/wire.js"
 
     deb1="$out1/gesto_9.9.9_amd64.deb"
     deb2="$out2/gesto_9.9.9_amd64.deb"
@@ -114,6 +131,23 @@ if [ "$(uname -s)" = "Linux" ] && command -v dpkg-deb >/dev/null 2>&1; then
                 failures=$((failures + 1))
             fi
         done
+
+        # The extension is only shipped, never required: no new dependency.
+        expected_depends="libc6 (>= 2.35), libgtk-4-1 (>= 4.6), libxcb1, libxcb-xinput0, libx11-6, libxext6, libcairo2, libcurl4"
+        if [ "$pkg_deps" != "$expected_depends" ]; then
+            echo "FAIL: Depends changed ($pkg_deps)"
+            failures=$((failures + 1))
+        fi
+        contents="$TEST_TMP/deb-extension.txt"
+        dpkg-deb -c "$deb1" > "$contents"
+        for file in "${gnome_extension_files[@]}"; do
+            if ! grep -q -- "^-rw-r--r-- .* \./usr/share/gesto/gnome-extension/$file\$" "$contents"; then
+                echo "FAIL: the .deb does not hold gnome-extension/$file with mode 0644"
+                failures=$((failures + 1))
+            fi
+        done
+        assert_file_lacks "$contents" "gnome-extension/tests"
+        assert_file_lacks "$contents" "gesto-testbed"
 
         # The release notes ship in the package (issue #243).
         for notes in ReleaseNotes.md ReleaseNotes.en.md; do

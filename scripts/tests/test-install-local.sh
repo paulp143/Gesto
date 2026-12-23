@@ -39,5 +39,49 @@ assert_exit 64 bash "$script" --print-launcher relative/gesto-settings
 if [ "$(uname -s)" != "Linux" ]; then
     assert_exit 1 bash "$script"
     assert_output_contains "needs Linux"
+else
+    # An install with --skip-build from a throw-away tree: the GNOME Shell extension comes along, without its tests.
+    fake="$TEST_TMP/repo"
+    mkdir -p "$fake/GestoLinux/scripts" "$fake/GestoLinux/.build/release" "$fake/GestoLinux/Resources/profiles"
+    cp "$script" "$fake/GestoLinux/scripts/install-local.sh"
+    cp /bin/true "$fake/GestoLinux/.build/release/gesto"
+    echo '{}' > "$fake/GestoLinux/Resources/profiles/a.json"
+    printf '#!/bin/sh\n' > "$fake/GestoLinux/Resources/setup-permissions.sh"
+    echo notes > "$fake/ReleaseNotes.md"
+    echo notes > "$fake/ReleaseNotes.en.md"
+    cp -R "$scripts_dir/../GestoLinux/GnomeExtension" "$fake/GestoLinux/GnomeExtension"
+    home="$TEST_TMP/home"
+    mkdir -p "$home"
+    prefix="$home/opt/gesto"
+    sandbox=(env HOME="$home" XDG_DATA_HOME="$home/.local/share")
+    install_local=(bash "$fake/GestoLinux/scripts/install-local.sh" --skip-build --prefix "$prefix")
+    assert_exit 0 "${sandbox[@]}" "${install_local[@]}"
+    shipped="$prefix/share/gesto/gnome-extension"
+    # shellcheck source=../release/gnome-extension-files.sh
+    source "$scripts_dir/release/gnome-extension-files.sh"
+    for file in "${gnome_extension_files[@]}"; do
+        if [ "$file" = metadata.json ]; then
+            # A source install adds only its version-name line.
+            assert_exit 0 cmp "$fake/GestoLinux/GnomeExtension/$file" <(grep -v '"version-name"' "$shipped/$file")
+        else
+            assert_exit 0 cmp "$fake/GestoLinux/GnomeExtension/$file" "$shipped/$file"
+        fi
+        assert_exit 0 test "$(stat -c '%a' "$shipped/$file")" = 644
+    done
+    # The version-name follows the content, so the daemon renews the user's copy after a change and only then.
+    version_name() { sed -n 's/^ *"version-name": "\(.*\)",$/\1/p' "$shipped/metadata.json"; }
+    first=$(version_name)
+    assert_exit 0 grep -qxE 'dev\.[0-9a-f]{12}' <<<"$first"
+    assert_exit 0 "${sandbox[@]}" "${install_local[@]}"
+    assert_exit 0 test "$(version_name)" = "$first"
+    echo '// changed' >> "$fake/GestoLinux/GnomeExtension/lib/reporter.js"
+    assert_exit 0 "${sandbox[@]}" "${install_local[@]}"
+    assert_exit 1 test "$(version_name)" = "$first"
+    assert_exit 1 test -e "$shipped/tests"
+    assert_exit 1 test -e "$home/.local/share/gnome-shell"
+    # A file that is gone from the sources does not stay behind.
+    echo stale > "$shipped/lib/stale.js"
+    assert_exit 0 "${sandbox[@]}" "${install_local[@]}"
+    assert_exit 1 test -e "$shipped/lib/stale.js"
 fi
 finish

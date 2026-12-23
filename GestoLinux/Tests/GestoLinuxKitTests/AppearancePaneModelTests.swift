@@ -19,7 +19,7 @@ struct AppearancePaneModelTests {
         #expect(AppearancePaneModel.toleranceSubtitle
             == "Strecke, die die Maus zurücklegen muss, bevor eine neue Richtung zählt. Kürzere Bewegungen gelten als Klick.")
         #expect(AppearancePaneModel.waylandHint
-            == "Unter Wayland erscheinen kein HUD, keine Linie und keine Hilfeleiste. Diese Einstellungen wirken nur unter X11.")
+            == "Unter Wayland erscheinen HUD, Linie und Hilfeleiste nur mit GNOME. Hier wirken diese Einstellungen nur unter X11.")
     }
 
     @Test func presetTitlesFollowThePresetsThenTheCustomEntry() {

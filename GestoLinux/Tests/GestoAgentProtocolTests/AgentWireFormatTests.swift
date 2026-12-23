@@ -37,12 +37,15 @@ struct AgentWireFormatTests {
         .functionMenuOpen(id: 1, items: [FunctionMenuItem(iconName: "", title: "A\tB", shortcutLabel: "Strg+R")]),
         .functionMenuOpen(id: 2, items: (0..<FunctionMenuItem.maximumCount).map { FunctionMenuItem(iconName: "x-symbolic", title: "Eintrag \($0)", shortcutLabel: "") }),
         .functionMenuClose,
+        .pageWatch(enabled: true, number: 1), .pageWatch(enabled: false, number: 7), .pageRecheck(number: 8),
     ]
 
     static let agentMessages: [AgentToDaemon] = [
         .ready(hud: true, trail: true), .ready(hud: true, trail: false), .ready(hud: false, trail: false), .openSettings, .togglePause, .quit,
         .searchFiles(query: "Straße ü"), .filesLaunchFailed,
         .functionMenuChoose(id: 3, index: 0),
+        .page(number: 1, host: "example.com", path: "/a/b"), .page(number: 2, host: "example.com", path: ""),
+        .pageNone(number: 3),
     ]
 
     private static func line(_ encoded: String) -> Substring {
@@ -292,6 +295,47 @@ struct AgentWireFormatTests {
     @Test func functionMenuChooseRejectsNonNumbers() {
         #expect(AgentWireFormat.decodeAgentMessage("function-menu-choose\ta\t1") == nil)
         #expect(AgentWireFormat.decodeAgentMessage("function-menu-choose\t1") == nil)
+    }
+
+    /// The number of the question goes with it and comes back with the answer (issue #336).
+    @Test(arguments: [
+        "page-watch", "page-watch\t1", "page-watch\t2\t1", "page-watch\t\t1", "page-watch\t1\t", "page-watch\t1\t-1",
+        "page-watch\t1\tx", "page-watch\ttrue\t1", "page-watch\t1\t1\t1",
+    ])
+    func pageWatchRejectsBadLines(line: String) {
+        #expect(AgentWireFormat.decodeDaemonMessage(Substring(line)) == nil)
+    }
+
+    @Test(arguments: [
+        "page-recheck", "page-recheck\t", "page-recheck\tx", "page-recheck\t-1", "page-recheck\t1\t1",
+    ])
+    func pageRecheckRejectsBadLines(line: String) {
+        #expect(AgentWireFormat.decodeDaemonMessage(Substring(line)) == nil)
+    }
+
+    /// A page needs a number and a host; the address is bounded so a damaged line is not taken whole.
+    @Test(arguments: [
+        "page", "page\t", "page\t1", "page\t1\texample.com", "page\t1\t\t/a", "page\t1\texample.com\t/a\textra",
+        "page\texample.com\t/a", "page\tx\texample.com\t/a", "page\t-1\texample.com\t/a", "page-none", "page-none\tx",
+        "page-none\t1\textra", "page\t1\texample.com\t/bad\\x",
+    ])
+    func pageRejectsDamagedLines(line: String) {
+        #expect(AgentWireFormat.decodeAgentMessage(Substring(line)) == nil)
+    }
+
+    @Test func pageRejectsOverlongHostAndPath() {
+        let host = String(repeating: "a", count: AgentWireFormat.maximumPageHostBytes + 1)
+        #expect(AgentWireFormat.decodeAgentMessage(Substring("page\t1\t\(host)\t/")) == nil)
+        let path = "/" + String(repeating: "a", count: AgentWireFormat.maximumPagePathBytes)
+        #expect(AgentWireFormat.decodeAgentMessage(Substring("page\t1\texample.com\t\(path)")) == nil)
+        let longest = "/" + String(repeating: "a", count: AgentWireFormat.maximumPagePathBytes - 1)
+        #expect(AgentWireFormat.decodeAgentMessage(Substring("page\t1\texample.com\t\(longest)")) != nil)
+    }
+
+    @Test func theNumberComesBackWithTheAnswer() {
+        #expect(AgentWireFormat.decodeAgentMessage("page\t42\texample.com\t/a") == .page(number: 42, host: "example.com", path: "/a"))
+        #expect(AgentWireFormat.decodeAgentMessage("page-none\t42") == .pageNone(number: 42))
+        #expect(AgentWireFormat.decodeDaemonMessage("page-watch\t1\t42") == .pageWatch(enabled: true, number: 42))
     }
 
     @Test func functionMenuOpenEscapesTitles() {

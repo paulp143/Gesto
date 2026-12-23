@@ -19,6 +19,41 @@ struct LinuxGestureInputSourceTests {
         )
     }
 
+    /// The block of the page in front (issue #336) is kept like the trigger and the tolerance: it is stored before the
+    /// start, goes to a running reader once per change, and a reader that starts again gets it with its configuration.
+    @Test func theBlockIsStoredBeforeTheStartAndSentOncePerChange() throws {
+        let source = Self.source()
+        #expect(!source.gesturesBlocked)
+        source.setGesturesBlocked(true)
+        #expect(source.gesturesBlocked)
+        #expect(source.gesturesBlockedWriteCount == 0)
+        try source.start()
+        defer { source.stop() }
+        source.setGesturesBlocked(true)
+        #expect(source.gesturesBlockedWriteCount == 0)
+        source.setGesturesBlocked(false)
+        source.setGesturesBlocked(false)
+        #expect(source.gesturesBlockedWriteCount == 1)
+        source.setGesturesBlocked(true)
+        #expect(source.gesturesBlockedWriteCount == 2)
+    }
+
+    @Test func theBlockSurvivesAStopAndANewStart() throws {
+        let source = Self.source()
+        try source.start()
+        source.setGesturesBlocked(true)
+        source.stop()
+        #expect(source.gesturesBlocked)
+        try source.start()
+        defer { source.stop() }
+        #expect(source.gesturesBlocked)
+        // The new reader got it with its configuration: setting the same value again writes nothing.
+        let writes = source.gesturesBlockedWriteCount
+        source.setGesturesBlocked(true)
+        #expect(source.gesturesBlockedWriteCount == writes)
+        #expect(source.startedWithBlock == true)
+    }
+
     @Test func stopBeforeStartIsANoOp() {
         let source = Self.source()
         source.stop()
@@ -39,6 +74,85 @@ struct LinuxGestureInputSourceTests {
         // `stop()` hides the 2 s timeout; this one reports it.
         #expect(source.stopAndReportTimeout())
         #expect(!source.isRunning)
+    }
+
+    /// Descriptors of this process that lead to the same socket as `descriptor`: the original and its duplicates.
+    private static func references(to inode: ino_t) throws -> Int {
+        try FileManager.default.contentsOfDirectory(atPath: "/proc/self/fd").compactMap { Int32($0) }.filter {
+            var status = stat()
+            return fstat($0, &status) == 0 && status.st_ino == inode && status.st_mode & S_IFMT == S_IFSOCK
+        }.count
+    }
+
+    private static func socketEnd() throws -> (descriptor: Int32, peer: Int32, inode: ino_t) {
+        var ends: [Int32] = [0, 0]
+        try #require(socketpair(AF_UNIX, Int32(SOCK_STREAM.rawValue), 0, &ends) == 0)
+        var status = stat()
+        try #require(fstat(ends[0], &status) == 0)
+        return (ends[0], ends[1], status.st_ino)
+    }
+
+    private static func shellSource() -> LinuxGestureInputSource {
+        LinuxGestureInputSource(
+            configuration: RecognizerConfiguration(), grabsDevices: false, reportsProgress: false,
+            modifierProbeKind: .shell, log: { _ in }, onStrokeProgress: { _ in }, onStrokeEnd: { _ in }
+        )
+    }
+
+    /// Pause and resume, rights gone and back, and a change of the trigger keep the connection: every reader gets its
+    /// own duplicate and closes only that.
+    @Test func theProbeConnectionOutlivesTheReaders() async throws {
+        let end = try Self.socketEnd()
+        defer { _ = close(end.peer) }
+        let source = Self.shellSource()
+        source.setShellProbe(end.descriptor)
+        #expect(try Self.references(to: end.inode) == 1)
+        try source.start()
+        #expect(try Self.references(to: end.inode) == 2)
+        source.stop()
+        #expect(try Self.references(to: end.inode) == 1)
+        try source.start()
+        source.setTrigger(try #require(GestureTrigger(button: .primary, modifiers: [.option])))
+        source.setTrigger(.secondaryButtonDrag)
+        #expect(try Self.references(to: end.inode) == 2)
+        source.stop()
+        for _ in 0..<100 {
+            try source.start()
+            source.stop()
+        }
+        #expect(try Self.references(to: end.inode) == 1)
+        source.setShellProbe(nil)
+        #expect(try Self.references(to: end.inode) == 0)
+    }
+
+    @Test func aConnectionThatArrivesWhileTheReaderRunsReachesIt() async throws {
+        let first = try Self.socketEnd()
+        let second = try Self.socketEnd()
+        defer {
+            _ = close(first.peer)
+            _ = close(second.peer)
+        }
+        let source = Self.shellSource()
+        try source.start()
+        source.setShellProbe(first.descriptor)
+        #expect(await eventually { (try? Self.references(to: first.inode)) == 2 })
+        source.setShellProbe(second.descriptor)
+        #expect(await eventually { (try? Self.references(to: first.inode)) == 0 })
+        #expect(try Self.references(to: second.inode) == 2)
+        source.setShellProbe(nil)
+        #expect(await eventually { (try? Self.references(to: second.inode)) == 0 })
+        source.stop()
+    }
+
+    @Test func aStoppedSourceKeepsTheConnectionUntilItGoesAway() throws {
+        let end = try Self.socketEnd()
+        defer { _ = close(end.peer) }
+        var source: LinuxGestureInputSource? = Self.shellSource()
+        source?.setShellProbe(end.descriptor)
+        #expect(try Self.references(to: end.inode) == 1)
+        source = nil
+        #expect(source == nil)
+        #expect(try Self.references(to: end.inode) == 0)
     }
 
     @Test func stoppingANeverStartedSourceReportsSuccess() {

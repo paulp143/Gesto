@@ -41,6 +41,21 @@ public enum LinuxPaths {
         absolute(environment["XDG_RUNTIME_DIR"]).map { $0 + "/gesto-update.sock" }
     }
 
+    /// Absolute $XDG_RUNTIME_DIR + "/gesto-shell.sock": the socket the GNOME Shell extension connects to. `nil`
+    /// without an absolute runtime directory, for the same reason as `updateSocket`.
+    public static func shellSocket(environment: [String: String]) -> String? {
+        absolute(environment["XDG_RUNTIME_DIR"]).map { $0 + "/gesto-shell.sock" }
+    }
+
+    public static let gnomeExtensionUUID = "gesto@paulp143.github.io"
+
+    /// Where GNOME Shell looks for the user's copy of the extension: absolute $XDG_DATA_HOME, else absolute
+    /// $HOME + "/.local/share"; plus "/gnome-shell/extensions/<uuid>". `nil` without an absolute base.
+    public static func gnomeExtensionDirectory(environment: [String: String]) -> String? {
+        let data = absolute(environment["XDG_DATA_HOME"]) ?? absolute(environment["HOME"]).map { $0 + "/.local/share" }
+        return data.map { $0 + "/gnome-shell/extensions/" + gnomeExtensionUUID }
+    }
+
     /// Path to the public key of the running install (`<directory>/../share/gesto/update-key.gpg`), or `nil`
     /// for an unsafe path. The environment is deliberately not consulted: a key from elsewhere must not
     /// be able to vouch for an update.
@@ -100,6 +115,12 @@ public enum LinuxPaths {
     /// Last release notes version the user has seen: "release-notes-seen" in the config folder (issue #243).
     public static func releaseNotesStateFile(environment: [String: String]) -> String? {
         configDirectory(environment: environment).map { $0 + "/release-notes-seen" }
+    }
+
+    /// The file that says that Gesto switched the accessibility services on for the website list (issue #336):
+    /// "accessibility-enabled-by-gesto" in the config folder. Only its existence matters.
+    public static func accessibilityStateFile(environment: [String: String]) -> String? {
+        configDirectory(environment: environment).map { $0 + "/accessibility-enabled-by-gesto" }
     }
 
     /// Trims `fileText` and returns it if it is a valid `X.Y.Z` release version; otherwise returns `fallback`.

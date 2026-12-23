@@ -8,6 +8,7 @@ let package = Package(
     platforms: [.macOS(.v14)], // must match GestoCore, otherwise the macOS build fails
     products: [
         .executable(name: "gesto", targets: ["GestoLinuxDaemon"]),
+        .executable(name: "gesto-testbed", targets: ["GestoTestbed"]),
         // Used by the desktop package (GTK agent and settings window), see Desktop/Package.swift.
         .library(name: "GestoAgentProtocol", targets: ["GestoAgentProtocol"]),
         .library(name: "GestoLinuxKit", targets: ["GestoLinuxKit"]),
@@ -32,9 +33,13 @@ let package = Package(
         ]),
         .target(
             name: "GestoLinuxSystem",
-            dependencies: ["GestoLinuxKit", "GestoAgentProtocol", "CLinuxInput", .target(name: "CXCB", condition: .when(platforms: [.linux])), core]
+            // CLinuxUpdate is one system call, the atomic exchange of two folders, also used for the GNOME Shell
+            // extension; it has no network code.
+            dependencies: ["GestoLinuxKit", "GestoAgentProtocol", "CLinuxInput", .target(name: "CXCB", condition: .when(platforms: [.linux])), .target(name: "CLinuxUpdate", condition: .when(platforms: [.linux])), core]
         ),
         .executableTarget(name: "GestoLinuxDaemon", dependencies: ["GestoLinuxSystem", "GestoLinuxKit"]),
+        // The daemon with scripted strokes and no input devices, for the tests in a headless GNOME Shell. Never shipped.
+        .executableTarget(name: "GestoTestbed", dependencies: ["GestoLinuxSystem", "GestoLinuxKit", core]),
         // The update helper's code (issue #207): the only place with network code. The daemon does not depend
         // on it (`NetworkFreeDaemonTests`), so the daemon never touches the network.
         // Atomic directory exchange (renameat2) for the self-install; Swift's Glibc does not expose it.

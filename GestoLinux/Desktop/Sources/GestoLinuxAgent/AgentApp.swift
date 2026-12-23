@@ -42,6 +42,8 @@ final class AgentApp {
     private var searchMenu = AgentSearchMenu(isAvailable: false, send: { _ in }, hint: { _ in })
     /// The function menu (issue #318); unavailable until `start` knows whether X11 is in use.
     private var functionMenu = AgentFunctionMenu(isAvailable: false, send: { _ in })
+    /// The page of the browser (issue #336). Holds nothing, and opens no connection, until the daemon asks.
+    private lazy var pageWatch = AgentPageWatch(send: { [unowned self] in send($0) })
 
     func start() {
         guard gesto_init() == 1 else {
@@ -104,6 +106,7 @@ final class AgentApp {
     /// Ends what the agent started; called when the main loop is over.
     func stop() {
         updateHub?.stop()
+        pageWatch.stop()
     }
 
     /// The icon asks the agent, not the daemon, to react to clicks: they become messages to the daemon.
@@ -190,15 +193,32 @@ final class AgentApp {
             functionMenu.open(id: id, items: items)
         case .functionMenuClose:
             functionMenu.close()
+        case .pageWatch(let enabled, let number):
+            pageWatch.watch(enabled, number: number)
+        case .pageRecheck(let number):
+            pageWatch.watch(true, number: number, isRecheck: true)
         }
     }
 
     // MARK: Messages to the daemon
 
-    /// Written to the same socket; failures are ignored (the daemon is gone and the agent ends with it).
-    private func send(_ message: AgentToDaemon) {
-        let bytes = Array(AgentWireFormat.encode(message).utf8)
-        _ = bytes.withUnsafeBytes { Glibc.send(0, $0.baseAddress, $0.count, Int32(MSG_NOSIGNAL)) }
+    /// A write that stopped halfway left a broken line in the socket; the next message starts with a newline so the
+    /// daemon drops that line instead of gluing it to the next one.
+    private var needsLineBreak = false
+
+    /// Written to the same socket. `false` if the line did not go in whole (the socket is full, or the daemon is
+    /// gone and the agent ends with it); a message that matters is then owed again by its sender.
+    @discardableResult
+    private func send(_ message: AgentToDaemon) -> Bool {
+        var bytes = Array(AgentWireFormat.encode(message).utf8)
+        if needsLineBreak { bytes.insert(0x0A, at: 0) }
+        let written = bytes.withUnsafeBytes { Glibc.send(0, $0.baseAddress, $0.count, Int32(MSG_NOSIGNAL)) }
+        if written == bytes.count {
+            needsLineBreak = false
+            return true
+        }
+        if written > 0 { needsLineBreak = true }
+        return false
     }
 
     /// Path of the running executable; `gesto-update` is found next to it.

@@ -558,6 +558,94 @@ struct GestureFrameEngineTests {
         #expect(!engine.isStrokeActive)
     }
 
+    /// A blocked page (issue #336): the press of the trigger button passes through as if no trigger was set, also
+    /// without modifiers to read, and no stroke starts.
+    @Test func aBlockedPressPassesThroughWithoutReadingAnything() {
+        var engine = Self.engine()
+        var output: [InputEvent] = []
+        _ = engine.process(Self.frame([Self.scan(), Self.button(EventCode.btnRight, 1)]), into: &output, isBlocked: true)
+        _ = engine.process(Self.frame(Self.rel(40, 0)), into: &output, isBlocked: true)
+        let end = engine.process(Self.frame([Self.button(EventCode.btnRight, 0)]), into: &output, isBlocked: true)
+        #expect(output.contains(Self.button(EventCode.btnRight, 1)))
+        #expect(output.contains(Self.button(EventCode.btnRight, 0)))
+        #expect(output.contains(Self.scan()))
+        #expect(!engine.isStrokeActive)
+        #expect(end == nil)
+        #expect(engine.takePressed() == false)
+        // The press that was let through is reported once, so the daemon can ask the agent again.
+        #expect(engine.takeBlockedPress() == true)
+        #expect(engine.takeBlockedPress() == false)
+    }
+
+    @Test func aPressThatStartsAStrokeIsNoBlockedPress() {
+        var engine = Self.engine()
+        var output: [InputEvent] = []
+        _ = engine.process(Self.frame([Self.scan(), Self.button(EventCode.btnRight, 1)]), into: &output, isBlocked: false)
+        #expect(engine.takeBlockedPress() == false)
+        // Other buttons are not the trigger: no report either.
+        var other = Self.engine()
+        _ = other.process(Self.frame([Self.button(EventCode.btnLeft, 1)]), into: &output, isBlocked: true)
+        #expect(other.takeBlockedPress() == false)
+    }
+
+    @Test func aBlockedPressOfAButtonWithModifiersPassesThroughAndAsksNobody() throws {
+        var engine = Self.engine(trigger: try #require(GestureTrigger(button: .primary, modifiers: [.option])))
+        var output: [InputEvent] = []
+        var reads = 0
+        _ = engine.process(Self.frame([Self.button(EventCode.btnLeft, 1)]), into: &output, readModifiers: { reads += 1; return [.option] }, isBlocked: true)
+        #expect(output.contains(Self.button(EventCode.btnLeft, 1)))
+        #expect(!engine.isStrokeActive)
+        #expect(reads == 0)
+    }
+
+    /// With a key or modifier trigger the engine never sees the trigger, but a press of any mouse button on a blocked
+    /// page is a sign that the user is working on the page: the daemon asks the agent again, once for every press.
+    @Test func withAKeyTriggerEveryMousePressOnABlockedPageIsReported() throws {
+        var engine = Self.engine(trigger: GestureTrigger(key: try #require(TriggerKey(code: 67, label: "F9"))))
+        var output: [InputEvent] = []
+        for code in [EventCode.btnLeft, EventCode.btnRight, EventCode.btnMiddle, EventCode.btnSide] {
+            _ = engine.process(Self.frame([Self.button(code, 1)]), into: &output, isBlocked: true)
+            #expect(engine.takeBlockedPress() == true, "button \(code)")
+            #expect(engine.takeBlockedPress() == false)
+            #expect(output.contains(Self.button(code, 1)), "the press is forwarded as always")
+        }
+        // The release, motion and wheels are no presses; a page that is not blocked reports nothing.
+        _ = engine.process(Self.frame([Self.button(EventCode.btnLeft, 0)]), into: &output, isBlocked: true)
+        _ = engine.process(Self.frame(Self.rel(30, 0)), into: &output, isBlocked: true)
+        #expect(engine.takeBlockedPress() == false)
+        _ = engine.process(Self.frame([Self.button(EventCode.btnLeft, 1)]), into: &output, isBlocked: false)
+        #expect(engine.takeBlockedPress() == false)
+    }
+
+    @Test func withModifiersOnlyEveryMousePressOnABlockedPageIsReported() throws {
+        var engine = Self.engine(trigger: try #require(GestureTrigger(holding: [.control, .option])))
+        var output: [InputEvent] = []
+        _ = engine.process(Self.frame([Self.button(EventCode.btnLeft, 1)]), into: &output, isBlocked: true)
+        #expect(engine.takeBlockedPress() == true)
+    }
+
+    /// The block is looked at only at the press: a stroke that is running goes on and ends as usual.
+    @Test func aStrokeThatIsRunningIsNotInterruptedByABlock() {
+        var engine = Self.engine()
+        var output: [InputEvent] = []
+        _ = engine.process(Self.frame([Self.scan(), Self.button(EventCode.btnRight, 1)]), into: &output, isBlocked: false)
+        _ = engine.process(Self.frame(Self.rel(0, 45)), into: &output, isBlocked: true)
+        #expect(engine.isStrokeActive)
+        let end = engine.process(Self.frame([Self.button(EventCode.btnRight, 0)]), into: &output, isBlocked: true)
+        #expect(end == .gesture(Gesture(.down)))
+        #expect(!Self.containsRightButton(output))
+    }
+
+    /// Nothing is held back from the next press: the block ends with the page.
+    @Test func thePressAfterTheBlockStartsAStrokeAgain() {
+        var engine = Self.engine()
+        var output: [InputEvent] = []
+        _ = engine.process(Self.frame([Self.button(EventCode.btnRight, 1)]), into: &output, isBlocked: true)
+        _ = engine.process(Self.frame([Self.button(EventCode.btnRight, 0)]), into: &output, isBlocked: true)
+        _ = engine.process(Self.frame([Self.scan(), Self.button(EventCode.btnRight, 1)]), into: &output, isBlocked: false)
+        #expect(engine.isStrokeActive)
+    }
+
     @Test func keyTriggerForwardsEverything() throws {
         var engine = Self.engine(trigger: GestureTrigger(key: try #require(TriggerKey(code: 67, label: "F9"))))
         let result = Self.run(&engine, [Self.frame([Self.button(EventCode.btnRight, 1)]), Self.frame([Self.button(EventCode.btnRight, 0)])])

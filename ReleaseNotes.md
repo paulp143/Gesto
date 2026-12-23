@@ -1,5 +1,23 @@
 # Neuerungen in Gesto
 
+## 1.4.0
+
+### Neu
+- Gesto unterstützt jetzt Wayland mit GNOME 46, zum Beispiel Zorin OS 18. Schalten Sie dafür unter Allgemein › GNOME-Erweiterung die mitgelieferte Erweiterung ein und melden Sie sich einmal ab und wieder an (nur Linux)
+- Mit der Erweiterung wirken unter Wayland App-Profile, HUD, Linie, Hilfeleiste, Funktionsmenü und Such-Menü wie unter X11. Ohne sie bleibt es beim Rechtsklick-Ziehen mit denselben Gesten in allen Apps (nur Linux)
+- Auch eigene Auslöser gehen unter Wayland: eine Maustaste mit Zusatztasten, eine einzelne Taste und Zusatztasten allein. Auslöser mit der Super-Taste gibt es dort noch nicht (nur Linux)
+- Das Such-Menü liest unter Wayland nur markierten Text und nie die Zwischenablage. Der Text bleibt auf Ihrem Gerät, bis Sie eine Websuche anklicken (nur Linux)
+- Gesten lassen sich jetzt auch unter Linux auf einzelnen Websites abschalten: im neuen Tab „Websites“, unter X11 und unter Wayland mit GNOME. Erkannt werden Chromium-Browser, getestet ist Brave. Standardmäßig ist das aus (nur Linux)
+- Für die Website-Sperre braucht Gesto die Bedienungshilfen des Desktops. Sind sie aus, fragt Gesto vorher und schaltet sie beim Ausschalten der Sperre wieder aus. Gelesen werden nur Host und Pfad der Seite, gespeichert wird davon nichts. Danach müssen Sie den Browser einmal neu starten (nur Linux)
+
+### Verbessert
+- Mit einer Taste als Auslöser wird jede Aktion ausgeführt, wenn Sie die Zusatztaste gedrückt halten und mehrere Gesten nacheinander zeichnen (nur Linux)
+
+### Behoben
+- Mit einer Taste oder Zusatztasten als Auslöser kam die Aktion erst bei der nächsten Mausbewegung, wenn die Maus beim Loslassen ruhte (nur Linux)
+- Mit einer Taste oder Zusatztasten als Auslöser fehlten HUD und Linie (nur Linux)
+- Wurde Gesto mitten in einer Geste pausiert, blieben HUD und Linie stehen (nur Linux)
+
 ## 1.3.0
 
 ### Neu

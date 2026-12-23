@@ -214,8 +214,24 @@ Auf dem Laptop unter X11, mit einer Maus mit Seitentaste. Vorher `echo $XDG_SESS
 75. [Nutzer] Super allein aufnehmen. — **Erwartet:** Warnung zur GNOME-Übersicht.
 76. [Nutzer] Den Auslöser F9 aktiv lassen, in einer Textanwendung F9 drücken. — **Erwartet:** Die App bekommt F9 nicht, solange Gesto den Auslöser hält. Nach dem Pausieren über das Tray-Menü kommt F9 an.
 77. [Nutzer] Eine USB-Tastatur einstecken, während Gesto läuft, dann F9 halten und bewegen. — **Erwartet:** Der Grab sitzt auch auf der neuen Tastatur, die Geste wirkt.
-78. [Nutzer] Unter Wayland anmelden, Auslöser Alt + Linksklick wählen. — **Erwartet:** Hinweis „Unter Wayland gelten nur Maustasten ohne Zusatztasten.“ Der Daemon fällt auf den Rechtsklick zurück, und „Der Auslöser funktioniert nicht“ erscheint.
+78. [Nutzer] Unter Wayland mit GNOME 46 anmelden, die GNOME-Erweiterung ausgeschaltet lassen, Auslöser Alt + Linksklick wählen. — **Erwartet:** Hinweis „Tasten und Zusatztasten gehen unter Wayland nur, wenn die GNOME-Erweiterung aktiv ist …“. Der Daemon fällt auf den Rechtsklick zurück, und „Der Auslöser funktioniert nicht“ erscheint. (Mit aktiver Erweiterung siehe den Abschnitt „Linux: Wayland mit GNOME 46“.)
 79. [Nutzer] Latenz messen: `GestoLinux/scripts/measure-daemon.sh --help` ausführen und danach mit Alt + Linksklick ziehen. — **Erwartet:** p99 unter 1 ms. Den Wert im Issue #282 eintragen.
+
+## Linux: Wayland mit GNOME 46 und Website-Sperre (Phase 20, #330)
+
+Auf dem Laptop (Zorin OS 18, GNOME 46.0, Brave), mit der `.deb` aus dem Release-Entwurf. Nicht nummeriert; die Gesamtabnahme steht im Plan der Phase. Ubuntu 24.04 und andere Browser sind nicht getestet und kommen nicht in die Release Notes.
+
+- [ ] **[Nutzer]** Am Anmeldebildschirm über das Zahnrad die Wayland-Sitzung wählen und anmelden. `echo $XDG_SESSION_TYPE`. — **Erwartet:** `wayland`.
+- [ ] **[Nutzer]** Einstellungen › Allgemein › „GNOME-Erweiterung verwenden“ einschalten, ab- und wieder anmelden. `gnome-extensions info gesto@paulp143.github.io`. — **Erwartet:** Zustand „aktiv“, in den Einstellungen „Aktiv“.
+- [ ] **[Nutzer]** Gesten in Brave, VS Code und Dateien. — **Erwartet:** Das Profil passt zur App; Linie, HUD und Hilfeleiste sind flüssig, auch mit mehreren Monitoren.
+- [ ] **[Nutzer]** Auslöser nacheinander: Rechtsklick, Alt + Linksklick, Taste allein, Strg + Alt; dazwischen normal tippen, kopieren, Strg+Klick und Strg+Mausrad; Gesto einmal pausieren und fortsetzen, danach Alt + Linksklick erneut. — **Erwartet:** Gesten wirken; alles andere funktioniert normal.
+- [ ] **[Nutzer]** ↓→↓ und ↓→ mit markiertem Text; „Dateien“ und eine Websuche. — **Erwartet:** Funktionsmenü und Such-Menü erscheinen und wirken wie unter X11.
+- [ ] **[Nutzer]** Bildschirm sperren und entsperren. — **Erwartet:** Alles geht weiter, keine Meldung „Der Auslöser funktioniert nicht“.
+- [ ] **[Nutzer]** Website-Sperre einschalten (Tab „Websites“), Bestätigung lesen, Brave neu starten, eine Seite sperren. — **Erwartet:** Rechtsklick und „Taste allein“ gehen dort normal durch, auch nach Pause und Fortsetzen; nach einem Tab-Wechsel wirken Gesten wieder. Danach ausschalten: die Bedienungshilfen sind wieder aus, wenn Gesto sie eingeschaltet hatte.
+- [ ] **[Nutzer]** Erweiterung in der GNOME-App „Erweiterungen“ ausschalten, dann in Gesto wieder einschalten, neu anmelden. — **Erwartet:** „Aktiv“.
+- [ ] **[Nutzer]** Abmelden und unter X11 anmelden; die Gesten- und Website-Sperre-Schritte wiederholen. — **Erwartet:** Gesto läuft, im Log steht kein „already running“, alles wie vor dem Update, dazu die Website-Sperre.
+- [ ] **[Nutzer]** Zurück unter Wayland die Erweiterung ausschalten, neu anmelden. — **Erwartet:** Rechtsklick-Gesten ohne Profile, mit Hinweis.
+- [ ] **[Agent]** `GestoLinux/scripts/measure-daemon.sh` nach Freigabe. — **Erwartet:** Daemon höchstens 25 MB.
 
 ## Sprache (Phase 16, #261)
 

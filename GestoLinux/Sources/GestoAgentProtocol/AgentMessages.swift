@@ -129,6 +129,15 @@ public enum DaemonToAgent: Equatable, Sendable {
     case functionMenuOpen(id: Int, items: [FunctionMenuItem])
     /// Close the function menu without a choice.
     case functionMenuClose
+    /// Start (`true`) or stop (`false`) reading the page of a Chromium browser (issue #336). Nothing is read, and no
+    /// connection to the accessibility bus exists, until the daemon asks. Every `true` is answered with a report.
+    /// `number` counts the questions of the daemon; every report carries the number of the last question, and the
+    /// daemon takes only the reports of its current number, so an old answer cannot block a new window.
+    case pageWatch(enabled: Bool, number: Int)
+    /// The same question while the window in front did not change (a press was let through on a blocked page). It
+    /// is answered like `pageWatch(enabled: true, …)` and counts in the same numbers, but the agent may keep the page
+    /// it read before, which a new `pageWatch` makes it forget.
+    case pageRecheck(number: Int)
 }
 
 /// Messages from the agent to the daemon.
@@ -146,4 +155,10 @@ public enum AgentToDaemon: Equatable, Sendable {
     case filesLaunchFailed
     /// The function menu row `index` of menu `id` was chosen (issue #318). The daemon checks both.
     case functionMenuChoose(id: Int, index: Int)
+    /// The page that the browser shows: its host and path, never the query or the fragment (issue #336). The path is
+    /// `""` for the root page. Only while the daemon asked for it with `pageWatch(enabled: true, …)`; `number` is the
+    /// one of the last question.
+    case page(number: Int, host: String, path: String)
+    /// There is no page to report: not readable, not a web page, or the read failed. Always means "allowed".
+    case pageNone(number: Int)
 }

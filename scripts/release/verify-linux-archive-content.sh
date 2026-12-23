@@ -50,7 +50,10 @@ work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 tar -xzf "$archive" -C "$work" --no-same-owner
 top="$work/gesto-$version"
-for name in share/gesto/update-key.gpg share/gesto/update-key.fingerprint share/gesto/version share/gesto/ReleaseNotes.md share/gesto/ReleaseNotes.en.md; do
+# shellcheck source=gnome-extension-files.sh
+source "$(dirname -- "$0")/gnome-extension-files.sh"
+for name in share/gesto/update-key.gpg share/gesto/update-key.fingerprint share/gesto/version share/gesto/ReleaseNotes.md share/gesto/ReleaseNotes.en.md \
+    "${gnome_extension_files[@]/#/share/gesto/gnome-extension/}"; do
     [ -f "$top/$name" ] || { echo "error: $name is missing from the archive." >&2; exit 1; }
 done
 
@@ -64,6 +67,10 @@ if [ "$(tr -d '[:space:]' < "$top/share/gesto/update-key.fingerprint")" != "$exp
 fi
 if [ "$(tr -d '\n' < "$top/share/gesto/version")" != "$version" ]; then
     echo "error: the archive's version file does not hold $version." >&2
+    exit 1
+fi
+if ! grep -qE -- "\"version-name\": \"${version//./\\.}\"" "$top/share/gesto/gnome-extension/metadata.json"; then
+    echo "error: the archive's GNOME Shell extension metadata.json does not name version $version." >&2
     exit 1
 fi
 # The parser accepts trailing spaces and CRLF, so the archive check accepts them too (issue #245). Both languages

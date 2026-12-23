@@ -16,6 +16,15 @@ public final class LinuxGestureInputSource: GestureInputSource {
     private(set) var recognizerConfiguration: RecognizerConfiguration
     /// The trigger the reader uses or will use at its next start (issue #282).
     private(set) var trigger: GestureTrigger = .secondaryButtonDrag
+    /// The page in front is blocked (issue #336): the reader lets a press of the trigger button through. Kept like the
+    /// trigger and the tolerance, so it survives a pause and a restart of the reader: it is part of the configuration
+    /// of every reader that starts.
+    private(set) var gesturesBlocked = false
+    /// Writes of the block that went through, and the value the last reader started with, for tests.
+    private(set) var gesturesBlockedWriteCount = 0
+    private(set) var startedWithBlock: Bool?
+    /// `true` while the last write of the block did not go through; the next call sends it again.
+    private var gesturesBlockedWriteIsPending = false
     /// Trigger and key-event writes that went through, for tests.
     private(set) var triggerWriteCount = 0
     private(set) var keyInputWriteCount = 0
@@ -24,11 +33,20 @@ public final class LinuxGestureInputSource: GestureInputSource {
     /// `true` while the last trigger write did not go through; the next call sends it again.
     private var triggerWriteIsPending = false
     private let grabsDevices: Bool
+    private let modifierProbeKind: ModifierProbeKind
+    /// The extension's probe connection (the original). It outlives the readers, each of which gets a duplicate; it
+    /// is closed only when replaced and when the source goes away.
+    private var shellProbe: Int32?
+    /// `true` while the reader has not heard of the last probe connection.
+    private var probeWriteIsPending = false
+    /// `true` while a cancelled key stroke did not fit into the control pipe.
+    private var cancelWriteIsPending = false
     private let log: @Sendable (String) -> Void
     private let reportsProgress: Bool
     private let onStrokeProgress: @MainActor @Sendable (StrokeProgress) -> Void
     private let onStrokeEnd: @MainActor @Sendable (StrokeEnd) -> Void
     private let onTrailTick: @MainActor @Sendable () -> Void
+    private let onBlockedPress: @MainActor @Sendable () -> Void
 
     /// How often a new tolerance was written to the reader, for tests.
     private(set) var recognizerWriteCount = 0
@@ -57,18 +75,64 @@ public final class LinuxGestureInputSource: GestureInputSource {
         configuration: RecognizerConfiguration,
         grabsDevices: Bool,
         reportsProgress: Bool,
+        modifierProbeKind: ModifierProbeKind = .x11,
         log: @escaping @Sendable (String) -> Void,
         onStrokeProgress: @escaping @MainActor @Sendable (StrokeProgress) -> Void,
         onStrokeEnd: @escaping @MainActor @Sendable (StrokeEnd) -> Void,
-        onTrailTick: @escaping @MainActor @Sendable () -> Void = {}
+        onTrailTick: @escaping @MainActor @Sendable () -> Void = {},
+        onBlockedPress: @escaping @MainActor @Sendable () -> Void = {}
     ) {
         self.recognizerConfiguration = configuration
         self.grabsDevices = grabsDevices
+        self.modifierProbeKind = modifierProbeKind
         self.reportsProgress = reportsProgress
         self.log = log
         self.onStrokeProgress = onStrokeProgress
         self.onStrokeEnd = onStrokeEnd
         self.onTrailTick = onTrailTick
+        self.onBlockedPress = onBlockedPress
+    }
+
+    deinit {
+        if let shellProbe { _ = Glibc.close(shellProbe) }
+    }
+
+    /// Takes ownership of the extension's probe connection; `nil` means there is none. A running reader gets a
+    /// duplicate, a stopped one at its start.
+    public func setShellProbe(_ descriptor: Int32?) {
+        if let shellProbe { _ = Glibc.close(shellProbe) }
+        shellProbe = descriptor
+        sendShellProbe()
+    }
+
+    /// A duplicate of the probe connection for a reader, `nil` without one.
+    private func duplicateOfShellProbe() -> Int32? {
+        guard let shellProbe else { return nil }
+        let duplicate = fcntl(shellProbe, F_DUPFD_CLOEXEC, 0)
+        return duplicate >= 0 ? duplicate : nil
+    }
+
+    /// Never blocks: a write that does not go through closes its duplicate, and the next call sends again.
+    private func sendShellProbe() {
+        // A reader that ended on its own never takes the descriptor out of the pipe again.
+        guard let control = controlPipe, isRunning else {
+            probeWriteIsPending = false
+            return
+        }
+        let duplicate = duplicateOfShellProbe()
+        let bytes = ReaderControlDecoder.encode(.shellProbe(duplicate ?? -1))
+        let written = bytes.withUnsafeBytes { Glibc.write(control.write, $0.baseAddress, $0.count) }
+        probeWriteIsPending = written != bytes.count
+        if probeWriteIsPending, let duplicate { _ = Glibc.close(duplicate) }
+    }
+
+    /// Ends the stroke of a key or modifier trigger without a gesture. Never blocks: a write that does not go
+    /// through is sent again by the next call.
+    public func cancelKeyStroke() {
+        guard let control = controlPipe else { return }
+        let bytes = ReaderControlDecoder.encode(.cancelKeyStroke)
+        let written = bytes.withUnsafeBytes { Glibc.write(control.write, $0.baseAddress, $0.count) }
+        cancelWriteIsPending = written != bytes.count
     }
 
     /// Hands a new tolerance to the reader thread (issue #177). Nothing happens if it did not change.
@@ -84,9 +148,24 @@ public final class LinuxGestureInputSource: GestureInputSource {
         if written == bytes.count { recognizerWriteCount += 1 }
     }
 
+    /// Tells the reader whether the page in front is blocked (issue #336). Nothing happens if it did not change.
+    /// Never blocks: a write that does not go through is sent again by the next call. Before the start the value is
+    /// only stored and handed to the reader at `start()`. A stroke that is running is not touched.
+    public func setGesturesBlocked(_ blocked: Bool) {
+        guard blocked != gesturesBlocked || gesturesBlockedWriteIsPending else { return }
+        gesturesBlocked = blocked
+        guard let control = controlPipe else { return }
+        let bytes = ReaderControlDecoder.encode(.gesturesBlocked(blocked))
+        let written = bytes.withUnsafeBytes { Glibc.write(control.write, $0.baseAddress, $0.count) }
+        gesturesBlockedWriteIsPending = written != bytes.count
+        if written == bytes.count { gesturesBlockedWriteCount += 1 }
+    }
+
     /// Hands the trigger to the reader thread (issue #282). Nothing happens if it did not change. Never blocks: a
     /// write that does not go through is sent again by the next call. Before the start the value is only stored.
     public func setTrigger(_ trigger: GestureTrigger) {
+        if probeWriteIsPending { sendShellProbe() }
+        if cancelWriteIsPending { cancelKeyStroke() }
         guard trigger != self.trigger || triggerWriteIsPending else { return }
         self.trigger = trigger
         guard let control = controlPipe else { return }
@@ -99,6 +178,8 @@ public final class LinuxGestureInputSource: GestureInputSource {
     /// Sends one key event of the trigger to the reader thread (issue #282). Never blocks: a full pipe drops the
     /// event and counts it.
     public func sendKeyInput(_ input: TriggerKeyInput) {
+        // Before the input: sent after it, the cancel would end the stroke this input starts.
+        if cancelWriteIsPending { cancelKeyStroke() }
         guard let control = controlPipe else { return }
         let bytes = ReaderControlDecoder.encode(.keyInput(input))
         let written = bytes.withUnsafeBytes { Glibc.write(control.write, $0.baseAddress, $0.count) }
@@ -140,6 +221,7 @@ public final class LinuxGestureInputSource: GestureInputSource {
         let handler = onStrokeEnd
         let progressHandler = onStrokeProgress
         let trailHandler = onTrailTick
+        let blockedPressHandler = onBlockedPress
         generation += 1
         let startedGeneration = generation
         let loopConfiguration = ReaderLoopConfiguration(
@@ -147,12 +229,16 @@ public final class LinuxGestureInputSource: GestureInputSource {
             controlReadFD: controlEnds.read,
             recognizer: recognizerConfiguration,
             trigger: trigger,
+            gesturesBlocked: gesturesBlocked,
+            modifierProbeKind: modifierProbeKind,
+            shellProbe: modifierProbeKind == .shell ? duplicateOfShellProbe() : nil,
             grabsDevices: grabsDevices,
             log: log,
             onStrokeEnd: { end in Task { @MainActor in handler(end) } },
             reportsProgress: reportsProgress,
             onStrokeProgress: { progress in Task { @MainActor in progressHandler(progress) } },
             onTrailTick: { Task { @MainActor in trailHandler() } },
+            onBlockedPress: { Task { @MainActor in blockedPressHandler() } },
             onExit: { [weak self] in
                 Task { @MainActor in self?.readerDidExit(generation: startedGeneration) }
             }
@@ -169,6 +255,10 @@ public final class LinuxGestureInputSource: GestureInputSource {
         stopPipe = pipeEnds
         controlPipe = controlEnds
         controlWriteIsPending = false
+        gesturesBlockedWriteIsPending = false
+        startedWithBlock = gesturesBlocked
+        probeWriteIsPending = false
+        cancelWriteIsPending = false
         finished = done
         readerEnded = false
     }

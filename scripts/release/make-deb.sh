@@ -68,6 +68,15 @@ for notes in ReleaseNotes.md ReleaseNotes.en.md; do
         exit 1
     fi
 done
+extension="$stage/share/gesto/gnome-extension"
+# shellcheck source=gnome-extension-files.sh
+source "$(dirname -- "$0")/gnome-extension-files.sh"
+for file in "${gnome_extension_files[@]}"; do
+    if [ ! -f "$extension/$file" ]; then
+        echo "error: missing staged file: $extension/$file" >&2
+        exit 1
+    fi
+done
 
 pkgroot=$(mktemp -d)
 trap 'rm -rf "$pkgroot"' EXIT
@@ -98,6 +107,10 @@ install -m 0644 -- "$stage/share/gesto/ReleaseNotes.md" "$pkgroot/usr/share/gest
 install -m 0644 -- "$stage/share/gesto/ReleaseNotes.en.md" "$pkgroot/usr/share/gesto/ReleaseNotes.en.md"
 printf '%s\n' "$version" > "$pkgroot/usr/share/gesto/version"
 chmod 0644 "$pkgroot/usr/share/gesto/version"
+# The GNOME Shell extension, shipped but not switched on (Phase 20); never its tests.
+while IFS= read -r -d '' file; do
+    install -D -m 0644 -- "$extension/$file" "$pkgroot/usr/share/gesto/gnome-extension/${file#./}"
+done < <(cd -- "$extension" && find . -type f ! -path './tests/*' -print0)
 
 cat > "$pkgroot/usr/share/applications/gesto-settings.desktop" <<'EOF'
 [Desktop Entry]
@@ -134,7 +147,7 @@ Architecture: $arch
 Maintainer: Gesto Contributors <283554802+paulp143@users.noreply.github.com>
 Homepage: https://github.com/paulp143/Gesto
 Depends: libc6 (>= 2.35), libgtk-4-1 (>= 4.6), libxcb1, libxcb-xinput0, libx11-6, libxext6, libcairo2, libcurl4
-Description: System-wide mouse gestures for Linux (X11)
+Description: System-wide mouse gestures for Linux (X11 and Wayland)
  Draw a gesture with the mouse and trigger an action in any app.
 EOF
 chmod 0644 "$pkgroot/DEBIAN/control"

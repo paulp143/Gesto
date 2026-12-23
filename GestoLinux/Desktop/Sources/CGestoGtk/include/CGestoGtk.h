@@ -236,6 +236,31 @@ int gesto_open_web_uri(const char *uri, gesto_cb failed, void *ctx, gesto_releas
 int gesto_open_files_window(const char *display_name);
 
 /*
+ * Gesto's GNOME Shell extension in the settings window (gesto_shell_settings.c): the extension lists of
+ * `org.gnome.shell` and what the running shell says over D-Bus.
+ */
+/* 1 if the schema of GNOME Shell and the three extension keys exist; nothing below ends the process without them. */
+int gesto_shell_settings_available(void);
+/* The list of `key` ("enabled-extensions" or "disabled-extensions"), NULL-terminated, or NULL without the schema.
+   Free it with gesto_shell_free_list. */
+char **gesto_shell_get_list(const char *key);
+void gesto_shell_free_list(char **list);
+/* 1 if the NULL-terminated list was written; 0 without the schema or for a locked key. */
+int gesto_shell_set_list(const char *key, const char *const *values);
+/* 1 if "disable-user-extensions" is set. */
+int gesto_shell_user_extensions_disabled(void);
+/* `shell_version` is NULL if it could not be read. `answered` is 0 without an answer about the extension, `known` is
+   0 for an empty one (the shell does not know it). `state` is the shell's number, `version_name` the loaded version or
+   NULL. The strings are valid during the call only. */
+typedef void (*gesto_shell_answer_cb)(void *context, const char *shell_version, int answered, int known, int state,
+                                      const char *version_name);
+/* Asks asynchronously, each call with `timeout_ms`. Calls `done` once, unless cancelled (then never); `release` runs
+   when the query is over. A new query cancels the running one. */
+void gesto_shell_query(const char *uuid, unsigned timeout_ms, gesto_shell_answer_cb done, void *ctx,
+                       gesto_release release);
+void gesto_shell_query_cancel(void);
+
+/*
  * Tray icon and notifications over D-Bus on the session bus (GDBus, which ships with GLib).
  * The icon is a StatusNotifierItem with a small dbusmenu; hosts are the KDE tray and the GNOME
  * "AppIndicator" extension.
@@ -259,6 +284,67 @@ void gesto_tray_set_state(int paused, const char *attention);
 void gesto_tray_set_update(const char *label);
 /* A desktop notification (org.freedesktop.Notifications), sent asynchronously; failures are ignored. */
 void gesto_notify(const char *summary, const char *body);
+
+/*
+ * The accessibility services of the account (issue #336): `IsEnabled` of `org.a11y.Status` on the session bus.
+ * Only that value is set; the one for a screen reader is only read, never set. The calls wait up to 3 seconds and are
+ * made only in the settings window: on a click, and once when the tab opens with the switch on.
+ */
+/* 1 on, 0 off, -1 if the bus does not answer. */
+int gesto_a11y_status_get(void);
+/* 1 if the value was set. */
+int gesto_a11y_status_set(int enabled);
+/* Whether a screen reader runs: 1 yes, 0 no, -1 if the bus does not answer. Only read, never set. */
+int gesto_a11y_status_screen_reader_get(void);
+
+/*
+ * The page of a browser over the accessibility bus (AT-SPI), with GDBus (issue #336). Nothing happens before
+ * `gesto_atspi_open`, which the agent calls only while the daemon asks for the page. The `Text` interface is never
+ * used (normal entries return their content through it), and no answer is stored or logged here.
+ */
+enum {
+    GESTO_ATSPI_CHILDREN = 0,     /* strings: bus and path of every child, one after the other; `count` is their number */
+    GESTO_ATSPI_ROLE_NAME = 1,    /* strings[0]: the role name */
+    GESTO_ATSPI_STATE = 2,        /* number: the state bits, bit n = state n of the first 64 */
+    GESTO_ATSPI_DOCUMENT_URI = 3, /* strings[0]: the attribute "URI" of the document, empty if there is none */
+    GESTO_ATSPI_RELATIONS = 4     /* only to wake the tree of an app; no answer data */
+};
+/* `ok` 0: the call failed, timed out or was refused; the other values are then empty. `strings` is valid for the
+   duration of the call only. */
+typedef void (*gesto_atspi_reply_cb)(void *context, int ok, unsigned long long number, unsigned count,
+                                     const char *const *strings);
+/* Connects to the accessibility bus and subscribes to the events that can change the visible page (a tab or a list
+   selection changed, a title changed, a document finished loading, a window became active). `connected(ctx, 1)` once it is ready (the
+   registry answered all five RegisterEvent calls and accepted them), `connected(ctx, 2)` if it answered but refused
+   or failed some (the connection works, only events are missing), `connected(ctx, 0)` if there is no connection.
+   `event(ctx, GESTO_ATSPI_EVENT)` for each of those events, `event(ctx, GESTO_ATSPI_LOST)` once if the connection ends
+   by itself, and `event(ctx, GESTO_ATSPI_EVENTS_COMPLETE)` when `gesto_atspi_register_missing` got the missing events
+   registered, on the main loop. Both releases run once. The handle is valid until `gesto_atspi_close`. */
+/* GESTO_ATSPI_NAME_EVENT: an event that only reports a new title (PropertyChange of "accessible-name"), told by the
+   name of the signal alone; GESTO_ATSPI_EVENT: any of the other four. */
+enum {
+    GESTO_ATSPI_EVENT = 0,
+    GESTO_ATSPI_LOST = 1,
+    GESTO_ATSPI_EVENTS_COMPLETE = 2,
+    GESTO_ATSPI_NAME_EVENT = 3
+};
+/* Asks the registry again for the events whose registration failed; nothing if none failed or a try is under way. */
+void gesto_atspi_register_missing(void *handle);
+/* From now on only the events whose sender is the bus name `bus` (the browser of the page) are reported; the others
+   are dropped unread. `NULL` reports all. Events carry no text of the page and are never looked at. */
+void gesto_atspi_set_event_sender(void *handle, const char *bus);
+/* Bit n (0 to 4) is set while the registration of event n is missing. Only for the diagnostic code of the test
+   switch: it says nothing about any page. */
+int gesto_atspi_failed_events(void *handle);
+void *gesto_atspi_open(gesto_int_cb connected, void *connected_ctx, gesto_release connected_release,
+                       gesto_int_cb event, void *event_ctx, gesto_release event_release);
+/* Cancels every call, ends the subscriptions and the connection. A callback that was not called yet never is. */
+void gesto_atspi_close(void *handle);
+/* One asynchronous call about the object `bus` / `path` (a bus name and an object path of the accessibility bus).
+   After `timeout_ms` without an answer the call fails (`ok` 0); 0 or less takes the default of 300 ms. `callback` runs
+   at most once, on the main loop; `release(ctx)` runs exactly once. */
+void gesto_atspi_call(void *handle, int kind, const char *bus, const char *path, int timeout_ms,
+                      gesto_atspi_reply_cb callback, void *ctx, gesto_release release);
 
 #endif
 

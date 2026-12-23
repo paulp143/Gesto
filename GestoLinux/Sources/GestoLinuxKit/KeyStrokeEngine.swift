@@ -42,6 +42,8 @@ public struct KeyStrokeEngine: Sendable {
         if outcome.feedback != .none {
             applyFeedback(outcome.feedback, timestamp: timestamp)
         }
+        // A foreign key interrupts the stroke: it is over now, and the release of the trigger reports nothing more.
+        if case .keyDown = input, wasActive, !tracker.isStrokeActive { return .withoutGesture }
         return Self.end(of: outcome, input: input, replays: tracker.trigger.replaysPress)
     }
 

@@ -1,0 +1,206 @@
+{
+  "protocolVersion": 1,
+  "maximumLineBytes": 16384,
+  "maximumSelectionBytes": 4096,
+  "shellToDaemon": [
+    {
+      "name": "hello-main",
+      "line": "shell-hello\t1\tmain\t1.4.0\t46.0",
+      "message": { "type": "shell-hello", "protocol": 1, "role": "main", "extensionVersion": "1.4.0", "shellVersion": "46.0" }
+    },
+    {
+      "name": "hello-probe",
+      "line": "shell-hello\t1\tprobe\t1.4.0\t46.0",
+      "message": { "type": "shell-hello", "protocol": 1, "role": "probe", "extensionVersion": "1.4.0", "shellVersion": "46.0" }
+    },
+    {
+      "name": "focus",
+      "line": "focus\t42\t1\tbrave-browser\tbrave-browser\t\t",
+      "message": { "type": "focus", "id": 42, "normal": true, "wmClass": "brave-browser", "instance": "brave-browser", "sandboxId": "", "gtkAppId": "" }
+    },
+    {
+      "name": "focus-dialog",
+      "line": "focus\t4294967295\t0\torg.gnome.Nautilus\t\torg.gnome.Nautilus\ta\\tb",
+      "message": { "type": "focus", "id": 4294967295, "normal": false, "wmClass": "org.gnome.Nautilus", "instance": "", "sandboxId": "org.gnome.Nautilus", "gtkAppId": "a\tb" }
+    },
+    { "name": "focus-none", "line": "focus-none", "message": { "type": "focus-none" } },
+    { "name": "layout", "line": "layout\tde\tnodeadkeys", "message": { "type": "layout", "name": "de", "variant": "nodeadkeys" } },
+    { "name": "layout-plain", "line": "layout\tus\t", "message": { "type": "layout", "name": "us", "variant": "" } },
+    {
+      "name": "modifiers-match",
+      "line": "modifiers-match\t9223372036854775807\t1",
+      "message": { "type": "modifiers-match", "id": "9223372036854775807", "matches": true }
+    },
+    { "name": "modifiers-mismatch", "line": "modifiers-match\t8\t0", "message": { "type": "modifiers-match", "id": "8", "matches": false } },
+    { "name": "modifiers-released", "line": "modifiers-released\t9", "message": { "type": "modifiers-released", "id": "9" } },
+    { "name": "trigger-down", "line": "trigger-down", "message": { "type": "trigger-down" } },
+    { "name": "trigger-up", "line": "trigger-up", "message": { "type": "trigger-up" } },
+    { "name": "trigger-unavailable", "line": "trigger-unavailable", "message": { "type": "trigger-unavailable" } },
+    {
+      "name": "selection",
+      "line": "selection\t3\tGrüße\\n\\tund \\\\n",
+      "message": { "type": "selection", "id": "3", "text": "Grüße\n\tund \\n" }
+    },
+    {
+      "name": "selection-emoji",
+      "line": "selection\t5\ta😀👨‍👩‍👧b",
+      "message": { "type": "selection", "id": "5", "text": "a😀👨‍👩‍👧b" }
+    },
+    {
+      "name": "selection-crlf",
+      "line": "selection\t6\tone\r\\ntwo",
+      "message": { "type": "selection", "id": "6", "text": "one\r\ntwo" }
+    },
+    { "name": "selection-none", "line": "selection-none\t4", "message": { "type": "selection-none", "id": "4" } },
+    { "name": "search-menu-choose", "line": "search-menu-choose\t3\t1", "message": { "type": "search-menu-choose", "id": "3", "row": 1 } },
+    { "name": "search-menu-closed", "line": "search-menu-closed\t3", "message": { "type": "search-menu-closed", "id": "3" } },
+    { "name": "uri-launch-failed", "line": "uri-launch-failed", "message": { "type": "uri-launch-failed" } },
+    { "name": "function-menu-choose", "line": "function-menu-choose\t7\t2", "message": { "type": "function-menu-choose", "menuId": 7, "row": 2 } },
+    { "name": "files-launch-failed", "line": "files-launch-failed", "message": { "type": "files-launch-failed" } }
+  ],
+  "daemonToShell": [
+    { "name": "welcome", "line": "shell-welcome\t1", "message": { "type": "shell-welcome", "protocol": 1 } },
+    { "name": "reject", "line": "shell-reject\t1", "message": { "type": "shell-reject", "protocol": 1 } },
+    {
+      "name": "modifiers-query",
+      "line": "modifiers-query\t9223372036854775807\t4",
+      "message": { "type": "modifiers-query", "id": "9223372036854775807", "mask": 4 }
+    },
+    { "name": "modifiers-query-none", "line": "modifiers-query\t1\t0", "message": { "type": "modifiers-query", "id": "1", "mask": 0 } },
+    { "name": "modifiers-wait", "line": "modifiers-wait\t2\t15", "message": { "type": "modifiers-wait", "id": "2", "mask": 15 } },
+    { "name": "modifiers-wait-cancel", "line": "modifiers-wait-cancel\t2", "message": { "type": "modifiers-wait-cancel", "id": "2" } },
+    { "name": "trigger-watch-none", "line": "trigger-watch\tnone\t0\t0", "message": { "type": "trigger-watch", "kind": "none", "code": 0, "mask": 0 } },
+    { "name": "trigger-watch-key", "line": "trigger-watch\tkey\t67\t2", "message": { "type": "trigger-watch", "kind": "key", "code": 67, "mask": 2 } },
+    {
+      "name": "trigger-watch-modifiers",
+      "line": "trigger-watch\tmodifiers\t0\t6",
+      "message": { "type": "trigger-watch", "kind": "modifiers", "code": 0, "mask": 6 }
+    },
+    { "name": "trigger-replay", "line": "trigger-replay", "message": { "type": "trigger-replay" } },
+    { "name": "selection-read", "line": "selection-read\t3", "message": { "type": "selection-read", "id": "3" } },
+    {
+      "name": "search-menu-show",
+      "line": "search-menu-show\t3\tGoogle\tDateien\\tx",
+      "message": { "type": "search-menu-show", "id": "3", "titles": ["Google", "Dateien\tx"] }
+    },
+    { "name": "search-menu-hide", "line": "search-menu-hide", "message": { "type": "search-menu-hide" } },
+    {
+      "name": "open-uri",
+      "line": "open-uri\thttps://example.org/?q=a%20b",
+      "message": { "type": "open-uri", "url": "https://example.org/?q=a%20b" }
+    },
+    { "name": "hud-show", "line": "hud-show", "message": { "type": "hud-show" } },
+    { "name": "hud-update", "line": "hud-update\t↑→\tCopy", "message": { "type": "hud-update", "arrows": "↑→", "label": "Copy" } },
+    { "name": "hud-update-empty", "line": "hud-update\t\t", "message": { "type": "hud-update", "arrows": "", "label": "" } },
+    { "name": "hud-update-emoji", "line": "hud-update\t↑\t📋 Copy", "message": { "type": "hud-update", "arrows": "↑", "label": "📋 Copy" } },
+    { "name": "hud-text-crlf", "line": "hud-text\ta\r\\nb\t10", "message": { "type": "hud-text", "text": "a\r\nb", "milliseconds": 10 } },
+    { "name": "hud-hide", "line": "hud-hide", "message": { "type": "hud-hide" } },
+    { "name": "hud-text", "line": "hud-text\tPaused\t1500", "message": { "type": "hud-text", "text": "Paused", "milliseconds": 1500 } },
+    {
+      "name": "help-bar",
+      "line": "help-bar\tFinder\t4\t←\tBack\t→\tForward",
+      "message": { "type": "help-bar", "title": "Finder", "seconds": 4, "rows": [{ "arrows": "←", "label": "Back" }, { "arrows": "→", "label": "Forward" }] }
+    },
+    { "name": "help-bar-empty", "line": "help-bar\tGesto\t3", "message": { "type": "help-bar", "title": "Gesto", "seconds": 3, "rows": [] } },
+    { "name": "help-bar-hide", "line": "help-bar-hide", "message": { "type": "help-bar-hide" } },
+    { "name": "stroke-begin", "line": "stroke-begin", "message": { "type": "stroke-begin" } },
+    { "name": "trail-point", "line": "trail-point", "message": { "type": "trail-point" } },
+    {
+      "name": "overlay-style",
+      "line": "overlay-style\tpointer\t0\t0\tscreen\t100\t200\t12\t00FF80",
+      "message": { "type": "overlay-style", "hud": { "mode": "pointer", "x": 0, "y": 0 }, "helpBar": { "mode": "screen", "x": 100, "y": 200 }, "width": 12, "color": "00FF80" }
+    },
+    {
+      "name": "overlay-style-accent",
+      "line": "overlay-style\tscreen\t500\t1000\tscreen\t500\t1000\t4\taccent",
+      "message": { "type": "overlay-style", "hud": { "mode": "screen", "x": 500, "y": 1000 }, "helpBar": { "mode": "screen", "x": 500, "y": 1000 }, "width": 4, "color": "accent" }
+    },
+    {
+      "name": "function-menu-open",
+      "line": "function-menu-open\t7\tmail-reply-sender-symbolic\tReply\tCtrl+R\t\tArchive\t",
+      "message": { "type": "function-menu-open", "menuId": 7, "items": [{ "icon": "mail-reply-sender-symbolic", "title": "Reply", "shortcut": "Ctrl+R" }, { "icon": "", "title": "Archive", "shortcut": "" }] }
+    },
+    { "name": "function-menu-close", "line": "function-menu-close", "message": { "type": "function-menu-close" } },
+    { "name": "launch-files", "line": "launch-files", "message": { "type": "launch-files" } }
+  ],
+  "rawShellLines": [
+    {
+      "name": "broken-utf8",
+      "hex": "6c61796f75740961ff09620a",
+      "message": { "type": "layout", "name": "a\uFFFD", "variant": "b" }
+    }
+  ],
+  "rawDaemonLines": [
+    {
+      "name": "broken-utf8",
+      "hex": "6875642d746578740961ff6209350a",
+      "message": { "type": "hud-text", "text": "a\uFFFDb", "milliseconds": 5 }
+    },
+    { "name": "byte-order-mark", "hex": "efbbbf6875642d73686f770a", "message": null }
+  ],
+  "invalidShellLines": [
+    "layout\ta\\\tb",
+    "selection\t1\ttrailing\\",
+    "",
+    "nonsense",
+    "shell-hello\t1\tother\t1.4.0\t46.0",
+    "shell-hello\t-1\tmain\t1.4.0\t46.0",
+    "shell-hello\t1\tmain\t1.4.0",
+    "focus\t0\t1\ta\tb\tc\td",
+    "focus\t4294967296\t1\ta\tb\tc\td",
+    "focus\t1\t2\ta\tb\tc\td",
+    "focus\t1\t1\ta\tb\tc",
+    "focus\t1\t1\ta\tb\tc\td\ttitle",
+    "focus-none\t1",
+    "layout\tus",
+    "modifiers-match\t1\t2",
+    "modifiers-match\t1",
+    "modifiers-released\t",
+    "modifiers-released\tx",
+    "trigger-down\textra",
+    "trigger-up\t67",
+    "selection\t1\t",
+    "selection\t1\tbad\\x",
+    "selection-none",
+    "search-menu-choose\t1",
+    "search-menu-closed\t-1",
+    "function-menu-choose\t1",
+    "files-launch-failed\tx",
+    "ready\t1\t1",
+    "search-files\tx"
+  ],
+  "invalidDaemonLines": [
+    "",
+    "nonsense",
+    "shell-welcome",
+    "shell-reject\tx",
+    "modifiers-query\t1\t16",
+    "modifiers-wait\t1",
+    "modifiers-wait-cancel\t",
+    "trigger-watch\tkey\t0\t0",
+    "trigger-watch\tkey\t768\t0",
+    "trigger-watch\tnone\t1\t0",
+    "trigger-watch\tmodifiers\t0\t0",
+    "trigger-watch\tother\t0\t0",
+    "trigger-replay\tx",
+    "selection-read\tx",
+    "search-menu-show\t1",
+    "search-menu-show\t1\t",
+    "search-menu-show\t1\ta\tb\tc\td\te\tf\tg\th\ti\tj\tk\tl\tm\tn\to\tp\tq",
+    "open-uri\t",
+    "tray\trunning",
+    "problem\tTitle\tBody",
+    "update-setting\t1",
+    "search-menu-open\tfiles\tFiles\t",
+    "search-menu-close",
+    "hud-text\tx",
+    "hud-text\tx\t-1",
+    "help-bar\tTitle\t3\t←",
+    "overlay-style\tscreen\t1001\t0\tpointer\t0\t0\t4\taccent",
+    "overlay-style\tpointer\t0\t0\tpointer\t0\t0\t33\taccent",
+    "overlay-style\tpointer\t0\t0\tpointer\t0\t0\t4\t00FF8",
+    "function-menu-open\t7",
+    "function-menu-open\t7\ticon\t\tCtrl+R",
+    "hud-update\ta\tbad\\x"
+  ]
+}

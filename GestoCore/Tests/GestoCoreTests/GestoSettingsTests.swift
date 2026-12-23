@@ -44,6 +44,31 @@ struct GestoSettingsTests {
         #expect(settings.gesturesEnabled == false)
     }
 
+    @Test("Linux site blocking defaults to off and is not written (issue #336)")
+    func linuxSiteBlockingDefaultsToOff() throws {
+        #expect(GestoSettings.default.linuxSiteBlockingEnabled == false)
+        #expect(decode("{}").linuxSiteBlockingEnabled == false)
+        let written = String(decoding: try GestoSettings.default.encodedData(), as: UTF8.self)
+        #expect(!written.contains("linuxSiteBlockingEnabled"))
+    }
+
+    @Test("Linux site blocking round-trips")
+    func linuxSiteBlockingRoundTrips() throws {
+        let settings = GestoSettings(linuxSiteBlockingEnabled: true)
+        #expect(GestoSettings.decoded(from: try settings.encodedData()).linuxSiteBlockingEnabled == true)
+    }
+
+    @Test("bad Linux site blocking values take the default and keep other fields", arguments: [
+        #"{"gesturesEnabled":false,"linuxSiteBlockingEnabled":null}"#,
+        #"{"gesturesEnabled":false,"linuxSiteBlockingEnabled":"yes"}"#,
+        #"{"gesturesEnabled":false,"linuxSiteBlockingEnabled":1}"#,
+    ])
+    func linuxSiteBlockingToleratesBadValues(_ json: String) {
+        let settings = decode(json)
+        #expect(settings.linuxSiteBlockingEnabled == false)
+        #expect(settings.gesturesEnabled == false)
+    }
+
     @Test("bad update check values take the default and keep other fields", arguments: [
         #"{"gesturesEnabled":false}"#,
         #"{"gesturesEnabled":false,"checksForUpdates":null}"#,

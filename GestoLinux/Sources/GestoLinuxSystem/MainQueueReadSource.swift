@@ -11,12 +11,12 @@ import Dispatch
 /// earlier breaks libdispatch's bookkeeping, and a reused descriptor number could then attach the next
 /// source to the dead registration. So the owner closes the descriptor in `onCancelled`.
 @MainActor
-public final class MainQueueReadSource {
+package final class MainQueueReadSource {
     private var source: (any DispatchSourceRead)?
 
     /// `onCancelled` runs on the main actor once the source is fully cancelled and will not touch
     /// `fileDescriptor` again: the place to close it.
-    public init(
+    package init(
         fileDescriptor: Int32,
         onReadable: @escaping @MainActor () -> Void,
         onCancelled: @escaping @MainActor () -> Void
@@ -38,7 +38,7 @@ public final class MainQueueReadSource {
     }
 
     /// Stops the callbacks. Idempotent. The descriptor stays open until `onCancelled` ran.
-    public func cancel() {
+    package func cancel() {
         source?.cancel()
         source = nil
     }

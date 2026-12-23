@@ -12,15 +12,6 @@ public protocol ActiveAppSource: AnyObject {
     func stop()
 }
 
-/// Wayland and unknown sessions: always `nil`, so the global bindings apply.
-@MainActor
-public final class NoActiveAppSource: ActiveAppSource {
-    public init() {}
-    public var currentAppIdentifier: String? { nil }
-    public func start(onChange: @escaping @MainActor (String?) -> Void) -> Bool { false }
-    public func stop() {}
-}
-
 /// The X11 `WM_CLASS` property of a window.
 public enum WMClass {
     /// WM_CLASS bytes "instance\0class\0" → class, else instance. Trimmed; `nil` if empty or not valid UTF-8.
@@ -40,10 +31,11 @@ public enum WMClass {
 
 /// The kind of graphical session Gesto runs in.
 public enum LinuxSession: Equatable, Sendable {
-    case x11, wayland, unknown
+    case x11, wayland, gnomeWayland, unknown
 
     /// XDG_SESSION_TYPE ("x11"/"wayland", case-insensitive), else WAYLAND_DISPLAY set → wayland,
-    /// else DISPLAY set → x11, else unknown.
+    /// else DISPLAY set → x11, else unknown. A Wayland session whose XDG_CURRENT_DESKTOP lists GNOME is
+    /// `gnomeWayland`.
     public init(environment: [String: String]) {
         switch environment["XDG_SESSION_TYPE"]?.lowercased() {
         case "x11": self = .x11
@@ -57,12 +49,27 @@ public enum LinuxSession: Equatable, Sendable {
                 self = .unknown
             }
         }
+        if case .wayland = self, Self.listsGnome(environment["XDG_CURRENT_DESKTOP"]) {
+            self = .gnomeWayland
+        }
     }
 
-    /// Only X11 tells which window is active; Wayland compositors keep that private.
-    public var supportsActiveApp: Bool { self == .x11 }
+    public var isWayland: Bool {
+        switch self {
+        case .wayland, .gnomeWayland: true
+        case .x11, .unknown: false
+        }
+    }
+
+    /// Wayland compositors keep the active window private; only GNOME's tells it, through Gesto's extension.
+    public var supportsActiveApp: Bool { self == .x11 || self == .gnomeWayland }
     /// Only X11 lets a client position an unmanaged overlay window.
     public var supportsOverlay: Bool { self == .x11 }
+
+    /// `desktop` is XDG_CURRENT_DESKTOP, a list separated by colons.
+    private static func listsGnome(_ desktop: String?) -> Bool {
+        (desktop ?? "").split(separator: ":").contains { $0.lowercased() == "gnome" }
+    }
 }
 
 public enum LinuxAppIdentity {
