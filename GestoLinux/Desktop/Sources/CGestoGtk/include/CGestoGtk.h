@@ -78,6 +78,8 @@ void gesto_widget_set_margins(void *widget, int margin);
 void gesto_widget_set_hexpand(void *widget, int expand);
 void gesto_widget_set_visible(void *widget, int visible);
 void gesto_widget_set_sensitive(void *widget, int sensitive);
+/* Also the accessible label, for buttons that show only a symbol. */
+void gesto_widget_set_tooltip(void *widget, const char *text);
 void *gesto_switch_new(void);
 void gesto_switch_set_active(void *gtk_switch, int active);
 void *gesto_spin_new(int minimum, int maximum);

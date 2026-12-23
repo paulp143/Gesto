@@ -137,6 +137,11 @@ void gesto_widget_set_sensitive(void *widget, int sensitive) {
     gtk_widget_set_sensitive(GTK_WIDGET(widget), sensitive != 0);
 }
 
+void gesto_widget_set_tooltip(void *widget, const char *text) {
+    gtk_widget_set_tooltip_text(GTK_WIDGET(widget), text);
+    gtk_accessible_update_property(GTK_ACCESSIBLE(widget), GTK_ACCESSIBLE_PROPERTY_LABEL, text, -1);
+}
+
 void *gesto_switch_new(void) {
     GtkWidget *toggle = gtk_switch_new();
     gtk_widget_set_valign(toggle, GTK_ALIGN_CENTER);
