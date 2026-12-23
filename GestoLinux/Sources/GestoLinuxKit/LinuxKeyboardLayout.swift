@@ -37,4 +37,16 @@ public enum LinuxKeyboardLayout: String, Sendable, CaseIterable {
             }
         }
     }
+
+    /// The character a shortcut names for the key with `code`, the inverse of `code(for:)`; `nil` if the key types
+    /// none of `KeyCombination.supportedKeys`. Where two characters lead to one key, the one of this layout wins: on
+    /// German QWERTZ code 53 is "-", not "/".
+    public func character(forKeyCode code: UInt16) -> Character? {
+        let own: [Character] = switch self {
+        case .us: []
+        case .german: ["y", "z", "-"]
+        }
+        return own.first { self.code(for: $0) == code }
+            ?? KeyCombination.supportedKeys.first { !own.contains($0) && self.code(for: $0) == code }
+    }
 }

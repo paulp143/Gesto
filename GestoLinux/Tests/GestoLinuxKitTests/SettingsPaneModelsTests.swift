@@ -72,10 +72,11 @@ struct SettingsPaneModelsTests {
         #expect(Self.row(for: gesture, in: Self.rows(settings)) == nil)
     }
 
-    @Test func removedDefaultIsNotListed() {
+    /// A removed default stays listed so that it can be restored.
+    @Test func removedDefaultIsListedAsRemoved() {
         var settings = GestoSettings.default
         settings.setGlobalBinding(nil, for: Gesture(.left), defaults: Self.defaults)
-        #expect(Self.row(for: Gesture(.left), in: Self.rows(settings)) == nil)
+        #expect(Self.row(for: Gesture(.left), in: Self.rows(settings))?.state == .removed)
     }
 
     @Test func systemFunctionRowHasNoSwitchableAction() throws {
@@ -94,14 +95,16 @@ struct SettingsPaneModelsTests {
         let firefox = try #require(bases.first { $0.bundleIdentifier == "firefox" })
         let before = try #require(AppsPaneModel.rows(.default, bases: bases).first { $0.identifier == "firefox" })
         #expect(before.isEnabled)
-        #expect(!before.hasChanges)
+        #expect(!before.canReset)
         #expect(before.entries.first == HelpBarRow(arrows: "↑←", label: "Previous Tab"))
 
         var settings = GestoSettings.default
         settings.setBundledProfileEnabled(false, base: firefox)
         let after = try #require(AppsPaneModel.rows(settings, bases: bases).first { $0.identifier == "firefox" })
         #expect(!after.isEnabled)
-        #expect(after.hasChanges)
+        // Switched off only: it can be reset, but its gestures do not differ (issue #346).
+        #expect(after.canReset)
+        #expect(!after.isCustomized)
     }
 
     @Test func appsRowsCoverEveryProfile() throws {

@@ -1,5 +1,15 @@
 import Foundation
 
+/// What `createAppProfile` did (issue #347).
+public enum AppProfileCreation: Equatable, Sendable {
+    case created(bundleIdentifier: String)
+    /// A deleted bundled profile came back with its default.
+    case restored(bundleIdentifier: String)
+    case alreadyExists(bundleIdentifier: String)
+    /// The app cannot be stored (see `StoredAppProfile`).
+    case rejected
+}
+
 /// One own binding of an app profile, for lists (issue #73).
 public struct AppProfileBindingEntry: Equatable, Sendable {
     public let gesture: Gesture
@@ -23,12 +33,30 @@ extension GestoSettings {
     @discardableResult
     public mutating func addAppProfile(_ app: LauncherApp, reservedBundleIdentifiers: [String]) -> Bool {
         let key = app.bundleIdentifier.lowercased()
-        guard appProfile(forBundleIdentifier: app.bundleIdentifier) == nil,
+        guard appProfile(forBundleIdentifier: app.bundleIdentifier)?.isDeleted != false,
               !reservedBundleIdentifiers.contains(where: { $0.lowercased() == key }),
               let profile = StoredAppProfile(bundleIdentifier: app.bundleIdentifier, name: app.name)
         else { return false }
+        // A deleted entry left behind by a profile that is gone is replaced.
+        appProfiles.removeAll { $0.key == key }
         appProfiles.append(profile)
         return true
+    }
+
+    /// Creates the profile of `app`, or brings a deleted bundled one back (issue #347). `bundled` are the profiles
+    /// that come with Gesto; their ids are matched without regard to case.
+    @discardableResult
+    public mutating func createAppProfile(_ app: LauncherApp, bundled: [BundledProfileBase]) -> AppProfileCreation {
+        if let base = bundled.first(where: { $0.key == app.bundleIdentifier.lowercased() }) {
+            guard isBundledProfileDeleted(base) else { return .alreadyExists(bundleIdentifier: base.bundleIdentifier) }
+            resetBundledProfile(base)
+            return .restored(bundleIdentifier: base.bundleIdentifier)
+        }
+        if let existing = appProfile(forBundleIdentifier: app.bundleIdentifier), !existing.isDeleted {
+            return .alreadyExists(bundleIdentifier: existing.bundleIdentifier)
+        }
+        guard addAppProfile(app, reservedBundleIdentifiers: []) else { return .rejected }
+        return .created(bundleIdentifier: app.bundleIdentifier)
     }
 
     /// Renames the profile. `false` for an unknown profile or a name rejected by
@@ -128,7 +156,7 @@ extension GestoSettings {
     public func appProfileActionProfiles(excludingBundleIdentifiers bundled: [String] = []) -> [ActionProfile] {
         let excluded = Set(bundled.map { $0.lowercased() })
         return appProfiles
-            .filter { !excluded.contains($0.key) }
+            .filter { !excluded.contains($0.key) && !$0.isDeleted }
             .map { profile in
                 let unbound = Set(profile.bindingOverrides.compactMap { gesture, override -> Gesture? in
                     guard case .bound(let reference) = override, boundAction(for: reference) == nil else { return nil }

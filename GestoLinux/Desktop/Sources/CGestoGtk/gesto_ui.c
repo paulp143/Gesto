@@ -613,7 +613,9 @@ typedef struct {
     unsigned modifiers;
 } trigger_capture;
 
-/* Gesto's modifier bits: shift 1, control 2, alt 4, super 8. */
+/* Gesto's modifier bits: shift 1, control 2, alt 4, super 8. 16 marks AltGr as held (issue #345). */
+#define GESTO_ALTGR_BIT 16
+
 static unsigned trigger_modifier_bit(guint keyval) {
     switch (keyval) {
     case GDK_KEY_Shift_L: case GDK_KEY_Shift_R: return 1;
@@ -643,7 +645,9 @@ static gboolean trigger_key_pressed(GtkEventControllerKey *controller, guint key
         capture->cb(capture->context, 2, 0, capture->modifiers, "");
         return TRUE;
     }
-    unsigned modifiers = trigger_bits_from_state(state);
+    /* GDK has no state bit for AltGr, so it is tracked here. The key itself is still reported: it may be a trigger. */
+    if (keyval == GDK_KEY_ISO_Level3_Shift) capture->modifiers |= GESTO_ALTGR_BIT;
+    unsigned modifiers = trigger_bits_from_state(state) | (capture->modifiers & GESTO_ALTGR_BIT);
     const char *name = gdk_keyval_name(gdk_keyval_to_upper(keyval));
     capture->cb(capture->context, 1, keycode, modifiers, name != NULL ? name : "");
     return TRUE;
@@ -655,6 +659,7 @@ static void trigger_key_released(GtkEventControllerKey *controller, guint keyval
     (void)keycode;
     (void)state;
     trigger_capture *capture = data;
+    if (keyval == GDK_KEY_ISO_Level3_Shift) capture->modifiers &= ~GESTO_ALTGR_BIT;
     unsigned bit = trigger_modifier_bit(keyval);
     if (bit != 0) {
         capture->modifiers &= ~bit;
@@ -677,6 +682,18 @@ static void trigger_click_pressed(GtkGestureClick *gesture, int n_press, double 
     capture->cb(capture->context, 0, button, modifiers, "");
 }
 
+static void trigger_capture_free(trigger_capture *capture) {
+    if (capture->release != NULL) {
+        capture->release(capture->context);
+    }
+    g_free(capture);
+}
+
+static void trigger_capture_window_gone(gpointer data, GObject *window) {
+    (void)window;
+    trigger_capture_free(data);
+}
+
 void *gesto_trigger_capture_start(void *window, gesto_trigger_cb cb, void *context, gesto_release release) {
     trigger_capture *capture = g_new0(trigger_capture, 1);
     capture->window = GTK_WIDGET(window);
@@ -695,6 +712,8 @@ void *gesto_trigger_capture_start(void *window, gesto_trigger_cb cb, void *conte
     gtk_event_controller_set_propagation_phase(GTK_EVENT_CONTROLLER(capture->click), GTK_PHASE_CAPTURE);
     g_signal_connect(capture->click, "pressed", G_CALLBACK(trigger_click_pressed), capture);
     gtk_widget_add_controller(capture->window, GTK_EVENT_CONTROLLER(capture->click));
+    /* A window that closes while recording releases the capture; its controllers go with it. */
+    g_object_weak_ref(G_OBJECT(capture->window), trigger_capture_window_gone, capture);
     return capture;
 }
 
@@ -703,9 +722,7 @@ void gesto_trigger_capture_stop(void *token) {
     if (capture == NULL) return;
     gtk_widget_remove_controller(capture->window, capture->keys);
     gtk_widget_remove_controller(capture->window, GTK_EVENT_CONTROLLER(capture->click));
-    if (capture->release != NULL) {
-        capture->release(capture->context);
-    }
-    g_free(capture);
+    g_object_weak_unref(G_OBJECT(capture->window), trigger_capture_window_gone, capture);
+    trigger_capture_free(capture);
 }
 

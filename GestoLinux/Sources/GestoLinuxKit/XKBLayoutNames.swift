@@ -9,6 +9,12 @@ public enum XKBLayoutNames {
         return splitList(String(decoding: fields[2], as: UTF8.self))
     }
 
+    /// The layout of a GNOME input source such as "de+nodeadkeys"; `nil` for an empty one.
+    public static func layoutName(fromInputSource id: String) -> String? {
+        let name = id.prefix { $0 != "+" }
+        return name.isEmpty ? nil : String(name)
+    }
+
     /// `_XKB_RULES_NAMES` bytes → the variant that belongs to the first layout: the fourth field split on "," with
     /// empty parts kept (so ",nodeadkeys" is the variant of the second layout, not the first), the first part trimmed.
     /// `""` if the field is missing or empty (issue #230).

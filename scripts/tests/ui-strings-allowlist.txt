@@ -20,3 +20,8 @@ GestoLinux/Sources/GestoLinuxKit/LinuxTextTyping.swift|case "ö"
 GestoLinux/Sources/GestoLinuxKit/LinuxTextTyping.swift|case "Ö"
 GestoLinux/Sources/GestoLinuxKit/LinuxTextTyping.swift|case "ä"
 GestoLinux/Sources/GestoLinuxKit/LinuxTextTyping.swift|case "Ä"
+# Labels of German keyboard keys, proposed as the name of a recorded shortcut: the key's name, not UI text.
+GestoLinux/Sources/GestoLinuxKit/ShortcutCapture.swift|case "adiaeresis"
+GestoLinux/Sources/GestoLinuxKit/ShortcutCapture.swift|case "odiaeresis"
+GestoLinux/Sources/GestoLinuxKit/ShortcutCapture.swift|case "udiaeresis"
+GestoLinux/Sources/GestoLinuxKit/ShortcutCapture.swift|case "ssharp"

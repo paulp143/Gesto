@@ -4,24 +4,6 @@ import Foundation
 import GestoCore
 import GestoLinuxKit
 
-/// Holds the Swift closure behind the recorder's callback. Retained while GTK can call the recorder, released by
-/// `gesto_trigger_capture_stop`.
-final class TriggerCaptureBox {
-    let action: (Int, UInt32, UInt32, String) -> Void
-    init(_ action: @escaping (Int, UInt32, UInt32, String) -> Void) { self.action = action }
-}
-
-private let releaseTriggerCaptureBox: gesto_release = { context in
-    if let context { Unmanaged<TriggerCaptureBox>.fromOpaque(context).release() }
-}
-
-private let triggerCaptureCallback: gesto_trigger_cb = { context, kind, code, modifiers, label in
-    guard let context else { return }
-    let box = Unmanaged<TriggerCaptureBox>.fromOpaque(context).takeUnretainedValue()
-    let text = label.map { String(cString: $0) } ?? ""
-    box.action(Int(kind), code, modifiers, text)
-}
-
 /// The "Auslöser" section of the general pane (issue #282): a dropdown with the presets and the custom entry, the
 /// summary and the warnings of the chosen trigger, and the recorder for a custom trigger. The recorder listens in
 /// the capture phase on the pane, so it sees the next button, key or modifier set while the settings are open.
@@ -38,8 +20,8 @@ final class TriggerSection {
     private let waylandHint: Widget
     private var gnomeState: GnomeExtensionState?
     private var recorder = TriggerRecorder()
-    /// The capture token while recording, `nil` otherwise.
-    private var capture: UnsafeMutableRawPointer?
+    /// The capture while recording, `nil` otherwise.
+    private var capture: KeyCapture?
     /// `true` once a recording ended and its capture is still to be released after the current event.
     private var isEnding = false
     /// Set while the widgets are updated from the settings, so their signals do not write back.
@@ -131,10 +113,9 @@ final class TriggerSection {
         guard capture == nil else { return }
         recorder = TriggerRecorder()
         isEnding = false
-        let context = Unmanaged.passRetained(TriggerCaptureBox { [unowned self] kind, code, modifiers, label in
+        capture = KeyCapture(surface: surface) { [unowned self] kind, code, modifiers, label in
             self.captured(kind: kind, code: code, modifiers: modifiers, label: label)
-        }).toOpaque()
-        capture = gesto_trigger_capture_start(surface, triggerCaptureCallback, context, releaseTriggerCaptureBox)
+        }
         gesto_button_set_label(recordButton, GeneralPaneTitles.cancelLabel)
         gesto_label_set_text(hintLabel, LinuxTriggerPresentation.recordingPrompt)
         gesto_widget_set_visible(hintLabel, 1)
@@ -143,9 +124,7 @@ final class TriggerSection {
 
     /// Ends the recording and releases its capture. `hint` is shown in place of the prompt (a refused press).
     private func stopRecording(hint: String?) {
-        if let capture {
-            gesto_trigger_capture_stop(capture)
-        }
+        capture?.stop()
         capture = nil
         isEnding = false
         gesto_button_set_label(recordButton, GeneralPaneTitles.recordLabel)

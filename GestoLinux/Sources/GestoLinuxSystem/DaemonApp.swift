@@ -44,6 +44,8 @@ public final class DaemonApp {
     private static let pageResendMilliseconds = 100
     /// A stroke is under way, as far as the progress tells. A block that comes during it waits for its end.
     private var isStrokeRunning = false
+    /// A dialog of the settings window is in front, so the trigger goes to it (issue #343).
+    private var isSettingsDialogActive = false
     /// Counts the recognized gestures, so of several waiting actions only the newest may open a menu.
     private var gestureNumber = 0
     /// What `updateTriggerActivity` last gave to the desktop: `true` if the trigger runs. `nil` before the first time.
@@ -521,6 +523,7 @@ public final class DaemonApp {
             appChanged: { [unowned self] in self.appChanged($0) },
             windowChanged: { [unowned self] in
                 self.searchMenu?.activeWindowChanged($0)
+                self.settingsDialogChanged(with: $0)
                 self.applyGate(self.pageGate.focusChanged(app: $0.appIdentifier))
             },
             layoutChanged: { [unowned self] in self.updateKeyboardLayout() },
@@ -548,7 +551,23 @@ public final class DaemonApp {
         updateKeyboardLayout()
     }
 
+    /// The change does not tell a dialog from a window under X11 (`X11DesktopObserver`), so for the settings app
+    /// alone the window is read once more.
+    private func settingsDialogChanged(with window: ActiveWindow) {
+        let isDialog = SettingsDialogRule.isSettingsApp(window.appIdentifier)
+            && SettingsDialogRule.blocksGestures(desktop.activeWindow())
+        setSettingsDialogActive(isDialog)
+    }
+
+    private func setSettingsDialogActive(_ isActive: Bool) {
+        guard isActive != isSettingsDialogActive else { return }
+        isSettingsDialogActive = isActive
+        updateTriggerActivity()
+    }
+
     private func appChanged(_ identifier: String?) {
+        // Without an active window there is no window change, so the block would stay.
+        if !SettingsDialogRule.isSettingsApp(identifier) { setSettingsDialogActive(false) }
         applyGate(pageGate.focusChanged(app: identifier))
         searchMenu?.appSwitched()
         functionMenu?.appSwitched()
@@ -633,12 +652,13 @@ public final class DaemonApp {
         pageResends = 0
     }
 
-    /// The one place that decides whether the trigger works: gestures run, and the page in front is not blocked.
+    /// The one place that decides whether the trigger works: gestures run, the page in front is not blocked and no
+    /// dialog of the settings is in front.
     /// A pause or a blocked page gives the trigger key back to the apps and lets a press of the mouse button
     /// through. A block that arrives during a stroke waits for its end, so the stroke is not cancelled. Called
     /// whenever one of the two changes; the desktop is told only when the answer changes.
     private func updateTriggerActivity() {
-        let isBlocked = pageGate.isBlocked && !isStrokeRunning
+        let isBlocked = (pageGate.isBlocked || isSettingsDialogActive) && !isStrokeRunning
         source?.setGesturesBlocked(isBlocked)
         let isActive = controller?.status == .running && !isBlocked
         guard isActive != triggerIsActive else { return }

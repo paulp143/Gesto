@@ -42,4 +42,18 @@ struct LinuxKeyboardLayoutTests {
     func xkbNameMapping(name: String, expected: LinuxKeyboardLayout) {
         #expect(LinuxKeyboardLayout(xkbLayoutName: name) == expected)
     }
+
+    @Test func theLayoutOfAnInputSourceIsItsNameWithoutTheVariant() {
+        #expect(XKBLayoutNames.layoutName(fromInputSource: "de+nodeadkeys") == "de")
+        #expect(XKBLayoutNames.layoutName(fromInputSource: "us") == "us")
+        #expect(XKBLayoutNames.layoutName(fromInputSource: "") == nil)
+    }
+
+    @Test(arguments: LinuxKeyboardLayout.allCases)
+    func theCharacterOfAKeyCodeIsTheInverseOfTheKeyCode(layout: LinuxKeyboardLayout) {
+        for code in UInt16(1)...248 {
+            guard let character = layout.character(forKeyCode: code) else { continue }
+            #expect(layout.code(for: character) == code)
+        }
+    }
 }

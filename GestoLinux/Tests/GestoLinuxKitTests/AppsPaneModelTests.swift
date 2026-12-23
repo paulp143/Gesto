@@ -1,0 +1,101 @@
+import GestoCore
+import Testing
+@testable import GestoLinuxKit
+
+@Suite("Apps pane model")
+struct AppsPaneModelTests {
+    private static let bases: [BundledProfileBase] =
+        (try? LinuxProfilesTests.files()).map {
+            ProfileCatalog.load($0, global: LinuxActionMap.defaults).catalog.profiles.map(BundledProfileBase.init)
+        } ?? []
+
+    private let editor = LauncherApp(bundleIdentifier: "org.example.editor", name: "Editor")!
+
+    private func firefox() throws -> BundledProfileBase {
+        try #require(Self.bases.first { $0.bundleIdentifier == "firefox" })
+    }
+
+    private func row(_ identifier: String, _ settings: GestoSettings) -> AppProfileRow? {
+        AppsPaneModel.rows(settings, bases: Self.bases).first { $0.identifier == identifier }
+    }
+
+    @Test func theBundledProfilesComeFirstThenTheOwnOnes() throws {
+        var settings = GestoSettings.default
+        settings.createAppProfile(editor, bundled: Self.bases)
+        let rows = AppsPaneModel.rows(settings, bases: Self.bases)
+        #expect(rows.map(\.identifier) == Self.bases.map(\.bundleIdentifier) + ["org.example.editor"])
+        #expect(rows.last?.isOwn == true)
+        #expect(rows.last?.name == "Editor")
+    }
+
+    @Test func bundledProfilesAreNamed() throws {
+        #expect(row("firefox", .default)?.name == "Firefox")
+        #expect(row("com.microsoft.VSCode", .default)?.name == "Visual Studio Code")
+    }
+
+    @Test func theCaptionSaysHowAProfileDiffers() throws {
+        let firefox = try firefox()
+        var settings = GestoSettings.default
+        #expect(row("firefox", settings)?.caption == "")
+        #expect(row("firefox", settings)?.canReset == false)
+        settings.setBundledProfileEnabled(false, base: firefox)
+        #expect(row("firefox", settings)?.caption == "Aus")
+        #expect(row("firefox", settings)?.isCustomized == false)
+        #expect(row("firefox", settings)?.canReset == true)
+        settings.setBundledProfileBinding(.builtIn(.copy), for: Gesture(.up, .up), base: firefox)
+        #expect(row("firefox", settings)?.caption == "Aus, angepasst")
+        settings.setBundledProfileEnabled(true, base: firefox)
+        #expect(row("firefox", settings)?.caption == "Angepasst")
+        #expect(row("firefox", settings)?.isCustomized == true)
+    }
+
+    @Test func resettingRemovesTheChanges() throws {
+        let firefox = try firefox()
+        var settings = GestoSettings.default
+        settings.setBundledProfileBinding(.builtIn(.copy), for: Gesture(.up, .up), base: firefox)
+        AppsPaneModel.reset("firefox", bases: Self.bases, in: &settings)
+        #expect(row("firefox", settings)?.caption == "")
+    }
+
+    @Test func aDeletedBundledProfileIsGoneAndItsAppUsesTheGlobalGestures() throws {
+        let firefox = try firefox()
+        var settings = GestoSettings.default
+        AppsPaneModel.delete("firefox", bases: Self.bases, in: &settings)
+        #expect(row("firefox", settings) == nil)
+        let catalog = settings.profileCatalog(
+            global: settings.globalBindings(defaults: LinuxActionMap.defaults), bundled: [firefox])
+        #expect(catalog.profile(forBundleIdentifier: "firefox") == nil)
+    }
+
+    @Test func deletingAnOwnProfileRemovesItAndItsUnusedShortcut() throws {
+        var settings = GestoSettings.default
+        settings.createAppProfile(editor, bundled: Self.bases)
+        settings.addUserShortcut(title: "K", keys: KeyCombination(key: "k", modifiers: .control)!, id: "k")
+        settings.setAppProfileBinding(.userShortcut(id: "k"), for: Gesture(.up), bundleIdentifier: editor.bundleIdentifier)
+        AppsPaneModel.delete(editor.bundleIdentifier, bases: Self.bases, in: &settings)
+        #expect(settings.appProfiles.isEmpty)
+        #expect(settings.userShortcuts.isEmpty)
+    }
+
+    @Test func theScopeOfAProfileFollowsItsKind() throws {
+        var settings = GestoSettings.default
+        settings.createAppProfile(editor, bundled: Self.bases)
+        let bases = Self.bases
+        let firefox = try firefox()
+        #expect(AppsPaneModel.scope(for: "firefox", settings: settings, bases: bases) == .bundledProfile(firefox))
+        #expect(AppsPaneModel.scope(for: editor.bundleIdentifier, settings: settings, bases: bases)
+            == .ownProfile(bundleIdentifier: editor.bundleIdentifier))
+        #expect(AppsPaneModel.scope(for: "nothing", settings: settings, bases: bases) == nil)
+        AppsPaneModel.delete("firefox", bases: bases, in: &settings)
+        #expect(AppsPaneModel.scope(for: "firefox", settings: settings, bases: bases) == nil)
+    }
+
+    @Test func aProfileWithASpaceInItsIdentifierCannotBeChanged() {
+        let spaced = BundledProfileBase(ActionProfile(
+            bundleIdentifier: "my app", source: "a.json", bindings: ActionBindings()))
+        let row = AppsPaneModel.rows(.default, bases: [spaced]).first
+        #expect(row?.isStorable == false)
+        let unstorable = AppsPaneModel.rows(.default, bases: Self.bases).filter { !$0.isStorable }
+        #expect(unstorable.isEmpty)
+    }
+}

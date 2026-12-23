@@ -135,7 +135,7 @@ void *gesto_entry_new(const char *placeholder);
 void gesto_window_set_default_button(void *window, void *button);
 
 /* The trigger recorder (issue #282). kind 0 button (code = GDK button), 1 key (code = X hardware keycode, label =
- * name of the key), 2 modifiers changed. modifiers: 1 shift, 2 control, 4 alt, 8 super. The recorder sees the
+ * name of the key), 2 modifiers changed. modifiers: 1 shift, 2 control, 4 alt, 8 super, 16 AltGr held. The recorder sees the
  * window's events in the capture phase; handled key events stop there, a plain left click is passed on. */
 typedef void (*gesto_trigger_cb)(void *context, int kind, unsigned code, unsigned modifiers, const char *label);
 void *gesto_trigger_capture_start(void *window, gesto_trigger_cb cb, void *context, gesto_release release);
@@ -149,6 +149,27 @@ void gesto_entry_set_text(void *entry, const char *text);
 void *gesto_position_preview_new(int width, int height);
 void gesto_position_preview_set_box(void *preview, int x, int y, int width, int height, int at_pointer);
 void gesto_position_preview_connect_drop(void *preview, gesto_point_cb cb, void *ctx, gesto_release release);
+
+/* The drawing area of the gesture dialog (issue #343). `phase` 0 begin, 1 move, 2 end, 3 cancel; x and y in the
+   widget's pixels. Every mouse button draws. The area shows the stroke; `release(ctx)` runs when it is destroyed. */
+typedef void (*gesto_stroke_cb)(void *context, int phase, double x, double y);
+void *gesto_stroke_area_new(int width, int height, int line_width, unsigned rgb);
+void gesto_stroke_area_connect(void *area, gesto_stroke_cb cb, void *ctx, gesto_release release);
+
+/* The keyboard layout for a recorded combination (issue #345): the length written, 0 if unknown. The first is the
+   bytes of _XKB_RULES_NAMES (X11), the second the active xkb input source of GNOME, such as "de+nodeadkeys". */
+int gesto_x11_layout_rules(unsigned char *buffer, int size);
+int gesto_gnome_input_source(char *buffer, int size);
+
+/* The installed programs (issue #347), synchronously; the strings are valid during the call only, `wm_class`,
+   `executable` and `command_line` may be NULL. `shown` is 0 for entries the desktop hides. */
+typedef void (*gesto_app_cb)(void *context, const char *desktop_id, const char *name, const char *wm_class,
+                             const char *executable, const char *command_line, int shown);
+void gesto_installed_apps(gesto_app_cb cb, void *context);
+
+/* The WM_CLASS bytes of every open window (issue #348), no titles. 0 without X11. */
+typedef void (*gesto_window_class_cb)(void *context, const unsigned char *bytes, int length);
+int gesto_x11_open_windows(gesto_window_class_cb cb, void *context);
 
 /*
  * Overlay (X11 only): the HUD and the help bar, placed by the daemon's settings. Both windows

@@ -30,6 +30,16 @@ final class PointClosureBox {
     init(_ action: @escaping (Int, Int) -> Void) { self.action = action }
 }
 
+/// Same for the drawing area: phase and point of the stroke.
+final class StrokeClosureBox {
+    let action: (Int32, Double, Double) -> Void
+    init(_ action: @escaping (Int32, Double, Double) -> Void) { self.action = action }
+}
+
+private let releaseStrokeClosureBox: gesto_release = { context in
+    if let context { Unmanaged<StrokeClosureBox>.fromOpaque(context).release() }
+}
+
 private let releaseTextClosureBox: gesto_release = { context in
     if let context { Unmanaged<TextClosureBox>.fromOpaque(context).release() }
 }
@@ -119,6 +129,15 @@ func onSearchChanged(_ entry: Widget, _ action: @escaping (String) -> Void) {
         guard let context else { return }
         Unmanaged<TextClosureBox>.fromOpaque(context).takeUnretainedValue().action(text.map { String(cString: $0) } ?? "")
     }, box, releaseTextClosureBox)
+}
+
+/// Every point of a stroke drawn into `area`; `phase` is a `GestureDrawing.Phase` raw value (issue #343).
+func onStrokeDrawn(_ area: Widget, _ action: @escaping (Int32, Double, Double) -> Void) {
+    let box = Unmanaged.passRetained(StrokeClosureBox(action)).toOpaque()
+    gesto_stroke_area_connect(area, { context, phase, x, y in
+        guard let context else { return }
+        Unmanaged<StrokeClosureBox>.fromOpaque(context).takeUnretainedValue().action(phase, x, y)
+    }, box, releaseStrokeClosureBox)
 }
 
 /// Called with the new top-left corner of the placeholder, in the preview's pixels, when a drag ends.
