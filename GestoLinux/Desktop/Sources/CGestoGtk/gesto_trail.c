@@ -234,11 +234,27 @@ void gesto_trail_paint(int x, int y, int width, int height, int replaces, const 
     cairo_scale(trail_cr, monitor_scale, monitor_scale);
     cairo_rectangle(trail_cr, x, y, width, height);
     cairo_clip(trail_cr);
+    /* A replaced area is built off screen and put down at once, so the old arrow never flickers. */
+    if (replaces) {
+        cairo_push_group(trail_cr);
+    }
     cairo_set_operator(trail_cr, CAIRO_OPERATOR_SOURCE);
     cairo_set_line_width(trail_cr, style_width);
     cairo_set_source_rgba(trail_cr, style_red, style_green, style_blue, style_alpha);
     add_runs(xy, run_lengths, runs);
     cairo_stroke(trail_cr);
+    if (arrow_xy != NULL) {
+        cairo_move_to(trail_cr, arrow_xy[0], arrow_xy[1]);
+        cairo_line_to(trail_cr, arrow_xy[2], arrow_xy[3]);
+        cairo_line_to(trail_cr, arrow_xy[4], arrow_xy[5]);
+        cairo_close_path(trail_cr);
+        cairo_fill(trail_cr);
+    }
+    if (replaces) {
+        cairo_pop_group_to_source(trail_cr);
+        cairo_set_operator(trail_cr, CAIRO_OPERATOR_SOURCE);
+        cairo_paint(trail_cr);
+    }
     cairo_restore(trail_cr);
     extend_box(x * monitor_scale, y * monitor_scale, 0);
     extend_box((x + width) * monitor_scale, (y + height) * monitor_scale, 0);
