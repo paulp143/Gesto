@@ -2,7 +2,7 @@
 
 Systemweite Mausgesten-App für macOS und Linux (X11, ab 1.4.0 auch Wayland mit GNOME 46). Eine Geste mit der Maus zeichnen, in jeder App eine Aktion auslösen, ohne Tastatur.
 
-**Status:** Veröffentlicht. Aktuelles Release ist `v1.1.1` (20.12.2026) für macOS und Linux (X11). Nicht notarisiert (kein bezahlter Apple-Developer-Account). Die Gestenerkennung im Kern, die Oberflächen und die Veröffentlichung sind umgesetzt; der Umfang steht in `gesto_features.md`.
+**Status:** Veröffentlicht. Aktuelles Release ist `v1.4.0` (23.12.2026) für macOS und Linux (X11 und Wayland mit GNOME 46). Nicht notarisiert (kein bezahlter Apple-Developer-Account). Die Gestenerkennung im Kern, die Oberflächen und die Veröffentlichung sind umgesetzt; der Umfang steht in `gesto_features.md`.
 
 Vollständiger Umfang und Reihenfolge stehen in [gesto_features.md](gesto_features.md). Diese Datei ist die Quelle für Gesten, Profile und offene Entscheidungen.
 
@@ -147,4 +147,4 @@ Diese Punkte sind noch nicht entschieden. Vor der Umsetzung nachfragen, nicht se
 
 ## Repo-Sichtbarkeit
 
-Das Repo ist **öffentlich** (seit 30.11.2026), ursprünglich damit CI kostenlos läuft. Seit 01.12.2026 gibt es veröffentlichte Releases (erstes: `v0.0.4`, aktuell: `v1.1.1`, Liste im Second Brain unter „Gesto – Veröffentlichung und Repo“). Alles im Repo, in Issues, PRs, Kommentaren und Commit-Nachrichten ist öffentlich: keine Geheimnisse und keine persönlichen Daten (private E-Mail-Adresse, absolute Pfade wie `/Users/…`, Hostnamen, Geräte-IDs). Persönliche Abläufe stehen in `CLAUDE.local.md`, nicht in dieser Datei. Releases laufen nach `dev-docs/releasing.md`; der Homebrew-Tap `paulp143/homebrew-gesto` wird mit jedem veröffentlichten Release direkt danach aktualisiert, ohne weitere Rückfrage (Ablauf dort). Die Website (GitHub Pages, Quelle `main` im Ordner `docs/`) ist an unter https://paulp143.github.io/Gesto/ und wird mit jedem Merge nach `main` ausgeliefert, der `docs/` ändert.
+Das Repo ist **öffentlich** (seit 30.11.2026), ursprünglich damit CI kostenlos läuft. Seit 01.12.2026 gibt es veröffentlichte Releases (erstes: `v0.0.4`, aktuell: `v1.4.0`, Liste im Second Brain unter „Gesto – Veröffentlichung und Repo“). Alles im Repo, in Issues, PRs, Kommentaren und Commit-Nachrichten ist öffentlich: keine Geheimnisse und keine persönlichen Daten (private E-Mail-Adresse, absolute Pfade wie `/Users/…`, Hostnamen, Geräte-IDs). Persönliche Abläufe stehen in `CLAUDE.local.md`, nicht in dieser Datei. Releases laufen nach `dev-docs/releasing.md`; der Homebrew-Tap `paulp143/homebrew-gesto` wird mit jedem veröffentlichten Release direkt danach aktualisiert, ohne weitere Rückfrage (Ablauf dort). Die Website (GitHub Pages, Quelle `main` im Ordner `docs/`) ist an unter https://paulp143.github.io/Gesto/ und wird mit jedem Merge nach `main` ausgeliefert, der `docs/` ändert.
