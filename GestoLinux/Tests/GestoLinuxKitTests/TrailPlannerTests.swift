@@ -1,5 +1,6 @@
 import Foundation
 import GestoAgentProtocol
+import GestoCore
 import Testing
 @testable import GestoLinuxKit
 
@@ -107,9 +108,9 @@ struct TrailPlannerTests {
         #expect(repaint.area.y + repaint.area.height >= 100 + 2 + 6)
     }
 
-    /// The trail keeps at most 512 points and drops every second one; the picture must still match.
+    /// The trail keeps a bounded number of points and thins them out; the picture must still match.
     @Test func thinningOutAVeryLongStrokeRepaintsIt() throws {
-        let long = (0...700).map { (Double($0 % 60) * 4 + 20, Double($0 / 60) * 8 + Double($0 % 7) + 20) }
+        let long = (0...(StrokeTrail.defaultMaximumPoints + 200)).map { (Double($0 % 60) * 4 + 20, Double($0 / 60) * 8 + Double($0 % 7) + 20) }
         try checkRaster(long, effects: Self.arrowOnly)
     }
 

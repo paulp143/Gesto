@@ -3,7 +3,7 @@
 /// Points closer than the minimum distance are dropped. When the buffer is full, the flattest points go
 /// first, so turns and reversals of a long stroke survive with bounded memory and amortized O(1) appends.
 public struct StrokeTrail: Sendable {
-    public static let defaultMaximumPoints = 512
+    public static let defaultMaximumPoints = 2048
     public static let defaultMinimumDistance: Double = 3
     /// Newest points that thinning never removes, fewer in a small buffer.
     private static let protectedNewestPoints = 8

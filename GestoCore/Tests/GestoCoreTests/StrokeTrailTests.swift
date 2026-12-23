@@ -64,8 +64,8 @@ struct StrokeTrailTests {
     @Test func aLongZigzagKeepsItsTurningPoints() {
         var trail = StrokeTrail()
         var turns: [GesturePoint] = []
-        // 100 teeth of 10 points each, more than the trail holds.
-        for tooth in 0..<100 {
+        // 300 teeth of 10 points each, more than the trail holds.
+        for tooth in 0..<300 {
             for step in 0..<10 {
                 let height = Double(tooth % 2 == 0 ? step : 10 - step) * 4
                 let next = point(Double(tooth * 10 + step), height)
@@ -73,7 +73,7 @@ struct StrokeTrailTests {
                 if step == 0 { turns.append(next) }
             }
         }
-        #expect(trail.points.count <= 512)
+        #expect(trail.points.count <= StrokeTrail.defaultMaximumPoints)
         #expect(turns.allSatisfy(trail.points.contains))
     }
 
@@ -128,7 +128,7 @@ struct StrokeTrailTests {
         #expect(trail.append(point(3)) == true)
     }
 
-    @Test(arguments: [(1, 4), (7, 6), (4, 4), (512, 512)])
+    @Test(arguments: [(1, 4), (7, 6), (4, 4), (2048, 2048)])
     func maximumPointsIsClamped(input: Int, expected: Int) {
         #expect(StrokeTrail(maximumPoints: input).maximumPoints == expected)
     }
