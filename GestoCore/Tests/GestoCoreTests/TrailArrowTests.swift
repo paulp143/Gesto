@@ -177,7 +177,9 @@ struct TrailArrowRecordedStrokeTests {
     func theFinalArrowFollowsTheLastDirection(name: String) throws {
         let fixture = try Fixtures.load(name)
         let (_, arrows) = try Self.arrows(for: name)
-        let arrow = try #require(arrows.last ?? nil)
+        // Two steps: the Linux toolchain cannot require a doubly optional value at once.
+        let last = try #require(arrows.last)
+        let arrow = try #require(last)
         let unit: (Double, Double)
         switch try #require(fixture.expected.last) {
         case .right: unit = (1, 0)
