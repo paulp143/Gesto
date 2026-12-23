@@ -54,6 +54,25 @@ public struct OverlayStyleMessage: Equatable, Sendable {
     }
 }
 
+/// Glow and arrow of the trail (issue #350), sent on their own so that a receiver that does not know them keeps
+/// drawing as before. The daemon derives it from `GestoSettings.trailEffects`.
+public struct TrailEffectsMessage: Equatable, Sendable {
+    /// What a receiver draws until it is told otherwise: no glow, no arrow.
+    public static let none = TrailEffectsMessage(showsGlow: false, showsArrow: false, arrowPercent: 100)
+    /// Arrow sizes on the wire, the range of GestoCore's `TrailEffects`.
+    public static let arrowPercentRange: ClosedRange<Int> = 50...200
+
+    public let showsGlow: Bool
+    public let showsArrow: Bool
+    public let arrowPercent: Int
+
+    public init(showsGlow: Bool, showsArrow: Bool, arrowPercent: Int) {
+        self.showsGlow = showsGlow
+        self.showsArrow = showsArrow
+        self.arrowPercent = arrowPercent
+    }
+}
+
 /// One search menu row on the wire (issue #230). No ids: the agent answers with the row index or the query.
 public struct SearchMenuItem: Equatable, Sendable {
     public enum Kind: Equatable, Sendable {
@@ -115,6 +134,8 @@ public enum DaemonToAgent: Equatable, Sendable {
     /// (issue #177).
     case trailPoint
     /// Overlay settings; sent when they change and after the agent became ready (issue #177).
+    /// Glow and arrow of the trail (issue #350); follows `overlayStyle`.
+    case trailEffects(TrailEffectsMessage)
     case overlayStyle(OverlayStyleMessage)
     /// The "check for updates" setting; sent when it changes and after the agent became ready (issue #207).
     /// The daemon only passes the flag on; the update helper that the agent starts does the network work.

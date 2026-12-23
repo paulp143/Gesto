@@ -133,6 +133,12 @@ void gesto_widget_set_visible(void *widget, int visible) {
     gtk_widget_set_visible(GTK_WIDGET(widget), visible != 0);
 }
 
+void *gesto_expander_new(const char *title, void *child) {
+    GtkWidget *expander = gtk_expander_new(title);
+    gtk_expander_set_child(GTK_EXPANDER(expander), GTK_WIDGET(child));
+    return expander;
+}
+
 void gesto_widget_set_sensitive(void *widget, int sensitive) {
     gtk_widget_set_sensitive(GTK_WIDGET(widget), sensitive != 0);
 }

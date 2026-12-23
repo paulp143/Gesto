@@ -27,6 +27,12 @@ final class AppearancePane {
     private let trailWidthSpin: Widget
     private let accentSwitch: Widget
     private let colorButton: Widget
+    private let glowSwitch: Widget
+    private let arrowSwitch: Widget
+    private let arrowSizeRow: Widget
+    private let arrowSizeScale: Widget
+    private let arrowSizeLabel: Widget
+    private let effectsReset: Widget
     private let toleranceScale: Widget
     private let toleranceSpin: Widget
     private let toleranceLabel: Widget
@@ -72,6 +78,26 @@ final class AppearancePane {
         gesto_box_append(trailSection, settingsRow(AppearancePaneModel.accentToggleTitle, control: accentSwitch))
         colorButton = gesto_color_button_new()
         gesto_box_append(trailSection, settingsRow(AppearancePaneModel.colorTitle, control: colorButton))
+
+        let advanced = gesto_box_new(1, 8)!
+        glowSwitch = gesto_switch_new()
+        gesto_box_append(advanced, settingsRow(AppearancePaneModel.glowTitle, control: glowSwitch))
+        gesto_box_append(advanced, hint(AppearancePaneModel.glowSubtitle))
+        arrowSwitch = gesto_switch_new()
+        gesto_box_append(advanced, settingsRow(AppearancePaneModel.arrowTitle, control: arrowSwitch))
+        gesto_box_append(advanced, hint(AppearancePaneModel.arrowSubtitle))
+        arrowSizeRow = gesto_box_new(1, 4)
+        arrowSizeLabel = gesto_label_new("")
+        gesto_box_append(arrowSizeRow, settingsRow(AppearancePaneModel.arrowSizeTitle, control: arrowSizeLabel))
+        arrowSizeScale = gesto_scale_new(
+            Int32(AppearancePaneModel.arrowScaleSteps.lowerBound), Int32(AppearancePaneModel.arrowScaleSteps.upperBound)
+        )
+        gesto_box_append(arrowSizeRow, arrowSizeScale)
+        gesto_box_append(advanced, arrowSizeRow)
+        effectsReset = gesto_button_new("↺")
+        gesto_widget_set_tooltip(effectsReset, Localization.text(de: "Auf Standard zurücksetzen", en: "Reset to Default"))
+        gesto_box_append(advanced, effectsReset)
+        gesto_box_append(trailSection, gesto_expander_new(AppearancePaneModel.advancedTitle, advanced))
         gesto_box_append(content, trailSection)
 
         // Help bar.
@@ -178,6 +204,27 @@ final class AppearancePane {
             guard !isApplying else { return }
             controller.change { $0.setTrailColor(usesAccent ? .accent : .rgb(AgentOverlayLayout.defaultTrailColor)) }
         }
+        onSwitchChanged(glowSwitch) { [unowned self] isOn in
+            guard !isApplying else { return }
+            controller.change { $0.trailEffects.showsGlow = isOn }
+        }
+        onSwitchChanged(arrowSwitch) { [unowned self] isOn in
+            guard !isApplying else { return }
+            controller.change { $0.trailEffects.showsArrow = isOn }
+        }
+        onScaleChanged(arrowSizeScale) { [unowned self] step in
+            gesto_label_set_text(arrowSizeLabel, AppearancePaneModel.percentText(AppearancePaneModel.arrowPercent(forStep: step)))
+        }
+        onScaleSettled(arrowSizeScale, milliseconds: Self.scaleSettleMilliseconds) { [unowned self] step in
+            // A value set by `apply` settles too; a stored value in between steps is left alone.
+            guard step != AppearancePaneModel.arrowStep(forPercent: controller.settings.trailEffects.arrowScalePercent) else {
+                return
+            }
+            controller.change { $0.trailEffects.setArrowScalePercent(AppearancePaneModel.arrowPercent(forStep: step)) }
+        }
+        onClicked(effectsReset) { [unowned self] in
+            controller.change { $0.trailEffects = .default }
+        }
         onColorChanged(colorButton) { [unowned self] rgb in
             guard !isApplying else { return }
             controller.change { $0.setTrailColor(.rgb(masking: rgb)) }
@@ -218,6 +265,15 @@ final class AppearancePane {
         } else {
             gesto_color_button_set_rgb(colorButton, AgentOverlayLayout.defaultTrailColor)
         }
+
+        let effects = settings.trailEffects
+        gesto_switch_set_active(glowSwitch, effects.showsGlow ? 1 : 0)
+        gesto_switch_set_active(arrowSwitch, effects.showsArrow ? 1 : 0)
+        gesto_widget_set_visible(arrowSizeRow, effects.showsArrow ? 1 : 0)
+        let step = AppearancePaneModel.arrowStep(forPercent: effects.arrowScalePercent)
+        if Int(gesto_scale_get_value(arrowSizeScale)) != step { gesto_scale_set_value(arrowSizeScale, Int32(step)) }
+        gesto_label_set_text(arrowSizeLabel, AppearancePaneModel.percentText(effects.arrowScalePercent))
+        gesto_widget_set_sensitive(effectsReset, effects == .default ? 0 : 1)
 
         let points = settings.directionTolerance
         // Moved only if it does not show this value already, so the thumb never jumps under the pointer.

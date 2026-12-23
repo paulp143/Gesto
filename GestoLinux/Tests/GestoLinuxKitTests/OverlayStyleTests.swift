@@ -143,13 +143,18 @@ struct OverlayStyleTests {
         presenter.isEnabled = true
         presenter.apply(.default)
         presenter.apply(.default)
-        #expect(sink.sent == [.overlayStyle(.default)])
+        let defaults: [DaemonToAgent] = [.overlayStyle(.default), .trailEffects(TrailEffectsMessage(.default))]
+        #expect(sink.sent == defaults)
         var changed = GestoSettings.default
         changed.setTrailWidth(9)
         presenter.apply(changed)
         presenter.apply(changed)
-        #expect(sink.sent.count == 2)
-        #expect(sink.sent.last == .overlayStyle(OverlayStyleMessage(changed)))
+        // Only what changed is sent again.
+        #expect(sink.sent == defaults + [.overlayStyle(OverlayStyleMessage(changed))])
+        changed.trailEffects.showsGlow = true
+        presenter.apply(changed)
+        #expect(sink.sent.count == 4)
+        #expect(sink.sent.last == .trailEffects(TrailEffectsMessage(changed)))
     }
 
     @MainActor @Test func nothingIsSentWhileDisabledAndTheLatestStyleFollowsOnReady() {
@@ -163,7 +168,7 @@ struct OverlayStyleTests {
         #expect(sink.sent.isEmpty)
         presenter.isEnabled = true
         presenter.agentReady()
-        #expect(sink.sent == [.overlayStyle(OverlayStyleMessage(changed))])
+        #expect(sink.sent == [.overlayStyle(OverlayStyleMessage(changed)), .trailEffects(TrailEffectsMessage(changed))])
     }
 
     @MainActor @Test func aRestartedAgentGetsTheStyleAgain() {
@@ -172,7 +177,8 @@ struct OverlayStyleTests {
         presenter.isEnabled = true
         presenter.apply(.default)
         presenter.agentReady()
-        #expect(sink.sent == [.overlayStyle(.default), .overlayStyle(.default)])
+        let pair: [DaemonToAgent] = [.overlayStyle(.default), .trailEffects(TrailEffectsMessage(.default))]
+        #expect(sink.sent == pair + pair)
     }
 
     @MainActor @Test func readyWithoutAnyStyleSendsTheDefault() {
@@ -180,6 +186,6 @@ struct OverlayStyleTests {
         let presenter = OverlayStylePresenter(send: { sink.sent.append($0) })
         presenter.isEnabled = true
         presenter.agentReady()
-        #expect(sink.sent == [.overlayStyle(.default)])
+        #expect(sink.sent == [.overlayStyle(.default), .trailEffects(TrailEffectsMessage(.default))])
     }
 }

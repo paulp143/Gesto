@@ -47,7 +47,7 @@ public struct OverlayRouter: Sendable {
         case .tray, .problem, .updateSetting, .pageWatch, .pageRecheck:
             .agent
         case .hudShow, .hudUpdate, .hudHide, .hudText, .helpBar, .helpBarHide, .strokeBegin, .trailPoint,
-             .overlayStyle, .searchMenuOpen, .searchMenuClose, .launchFiles, .functionMenuOpen, .functionMenuClose:
+             .overlayStyle, .trailEffects, .searchMenuOpen, .searchMenuClose, .launchFiles, .functionMenuOpen, .functionMenuClose:
             drawingTarget
         }
     }

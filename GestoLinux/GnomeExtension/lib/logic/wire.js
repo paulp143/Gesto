@@ -13,6 +13,9 @@ export const MAXIMUM_SELECTION_BYTES = 4096;
 const MAXIMUM_SEARCH_ROWS = 16;
 const MAXIMUM_FUNCTION_ROWS = 20;
 const MAXIMUM_PERMILLE = 1000;
+/** The arrow sizes of `trail-effects`, as `TrailEffectsMessage.arrowPercentRange`. */
+const MINIMUM_ARROW_PERCENT = 50;
+const MAXIMUM_ARROW_PERCENT = 200;
 const MAXIMUM_TRAIL_WIDTH = 32;
 const MAXIMUM_KEY_CODE = 767;
 const MODIFIER_MASK = 15;
@@ -63,6 +66,7 @@ const decoders = {
     'stroke-begin': empty,
     'trail-point': empty,
     'overlay-style': overlayStyle,
+    'trail-effects': trailEffects,
     'function-menu-open': functionMenu,
     'function-menu-close': empty,
     'launch-files': empty,
@@ -99,6 +103,20 @@ function helpBar(fields) {
     }
     return {title: text(fields[0]), seconds: number(fields[1]), rows};
 }
+
+/** Glow and arrow of the line; an extension that does not know this message keeps drawing as before. */
+function trailEffects(fields) {
+    if (fields.length !== 3)
+        return null;
+    const [glow, arrow] = [boolean(fields[0]), boolean(fields[1])];
+    const arrowPercent = number(fields[2]);
+    if (arrowPercent === null || arrowPercent < MINIMUM_ARROW_PERCENT || arrowPercent > MAXIMUM_ARROW_PERCENT)
+        return null;
+    return {glow, arrow, arrowPercent};
+}
+
+/** `null` for anything but '1' and '0'. */
+const boolean = field => field === '1' ? true : field === '0' ? false : null;
 
 function overlayStyle(fields) {
     if (fields.length !== 8)

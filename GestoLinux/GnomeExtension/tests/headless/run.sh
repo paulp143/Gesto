@@ -82,7 +82,7 @@
 # be asked for, and the memory (Pss_Anon and Pss) of the agent before and during the watch.
 # GESTO_HEADLESS_SCREENSHOTS=<existing folder> (needs GESTO_HEADLESS_INPUT) puts PNG pictures of the virtual monitor
 # with line and HUD, the help bar, the function menu and the search menu there, to be looked at: overlay-stroke.png,
-# overlay-reconnected.png, overlay-curve.png (a line of oblique and curved pieces), help-bar.png, function-menu.png,
+# overlay-reconnected.png, overlay-curve.png (a line of oblique and curved pieces), overlay-arrow-glow.png, help-bar.png, function-menu.png,
 # function-menu-corner.png and search-menu.png. A picture is written to a file of its own and renamed when complete. Nothing else
 # is written outside the temporary folder.
 #
@@ -674,19 +674,20 @@ frame_times_warm_up() {
     local redirected
     for redirected in true false; do
         gdbus call --session --timeout 8 --dest org.gnome.Shell --object-path /io/github/paulp143/GestoTestInput \
-            --method io.github.paulp143.GestoTestInput.FrameTimes "$redirected" >/dev/null || die "no warm-up frames"
+            --method io.github.paulp143.GestoTestInput.FrameTimes "$redirected" glow >/dev/null || die "no warm-up frames"
     done
 }
 
-# frame_times <true|false> <label>: the paint times of 64 frames with 8 new pieces each, up to 512 pieces across the
-# whole monitor, with or without the offscreen redirect of the line. The target is p99 below 16 ms.
+# frame_times <true|false> <none|arrow|glow> <label>: the paint times of 64 frames with 8 new pieces each, up to 512 pieces across the
+# whole monitor, with or without the offscreen redirect of the line, and without effects, with the arrow or with
+# arrow and glow. The target is p99 below 16 ms.
 frame_times() {
     local answer
     answer="$(gdbus call --session --timeout 8 --dest org.gnome.Shell \
         --object-path /io/github/paulp143/GestoTestInput \
-        --method io.github.paulp143.GestoTestInput.FrameTimes "$1")" || die "no frame times $2"
+        --method io.github.paulp143.GestoTestInput.FrameTimes "$1" "$2")" || die "no frame times $3"
     answer="${answer#"('"}"
-    echo "MEASURED: paint time of the line $2: ${answer%"',)"}"
+    echo "MEASURED: paint time of the line $3: ${answer%"',)"}"
 }
 
 # A short message goes by itself, and a newer one replaces the wait of the older one.
@@ -728,7 +729,8 @@ draw_curve() {
 
 overlay_tests() {
     echo "== the line and the HUD"
-    start_testbed overlay '"secondaryButtonDrag"' ',"trailStyle":{"width":12,"color":"#E01B24"}'
+    # Without the arrow, so that the pieces of the line can be counted; the arrow has its own section below.
+    start_testbed overlay '"secondaryButtonDrag"' ',"trailStyle":{"width":12,"color":"#E01B24"},"trailEffects":{"arrow":false}'
     draw_stroke
     overlay_has "background-color: #E01B24" || die "the line does not have the set colour"
     picture overlay-stroke
@@ -760,6 +762,25 @@ overlay_tests() {
     picture overlay-curve
     stroke_step "end down right"
     wait_until "nothing left after the curve" overlay_has "pieces=0 hud=hidden"
+    stop_testbed
+
+    echo "== the arrow and the glow"
+    start_testbed effects '"secondaryButtonDrag"' ',"trailEffects":{"glow":true}'
+    move 300 200
+    stroke_step "begin"
+    stroke_step "show down"
+    move 300 500
+    stroke_step "point"
+    move 700 500
+    stroke_step "point"
+    wait_until "the line with its two layers of glow" overlay_has "glow=2"
+    picture overlay-arrow-glow
+    gnome-extensions disable "$uuid"
+    wait_until "no glow left after disable()" overlay_has "glow=0"
+    overlay_has "pieces=0 hud=none" || die "the line stayed after disable()"
+    stroke_step "end down right"
+    gnome-extensions enable "$uuid"
+    testbed_logged "testbed: probe ready" 2
     stop_testbed
 }
 
@@ -914,8 +935,10 @@ input_tests() {
     overlay_tests
     text_tests
     frame_times_warm_up
-    frame_times true "with offscreen redirect"
-    frame_times false "without offscreen redirect"
+    frame_times true none "with offscreen redirect"
+    frame_times false none "without offscreen redirect"
+    frame_times true arrow "with the arrow"
+    frame_times true glow "with arrow and glow"
 
     echo "== Alt and click"
     start_testbed alt-click '"optionPrimaryButtonDrag"'
