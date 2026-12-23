@@ -13,6 +13,9 @@ public protocol UsageStore: Sendable {
     func earliestDay() throws -> UsageDay?
     /// Removes every usage file and every moved-aside corrupt copy. Other files stay.
     func deleteAll() throws
+    /// Removes the domains an earlier version counted from the stored years. Files without domains are not
+    /// written, and a file that cannot be read or has a newer format stays as it is.
+    func removeStoredSites() throws
 }
 
 /// One-shot timer on the main actor, same shape as `GestoMac`'s `OneShotTimer`, so the Mac

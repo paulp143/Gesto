@@ -5,13 +5,11 @@ import GestoCore
 extension TaskOneShotTimer: UsageFlushTimer {}
 
 /// Mac composition of the usage statistics (issues #214, #215). Counts what the dispatcher performs,
-/// remembers the host the block-list gate read, and writes the buffer when the Mac sleeps or Gesto quits.
+/// writes the buffer when the Mac sleeps or Gesto quits, and removes the domains older versions counted.
 /// Testable on its own, so `AppDelegate` stays a thin wiring layer.
 @MainActor
 final class UsageTrackingController {
     let recorder: UsageRecorder
-    /// Wraps the gate's site source; the recorder reads the host from here. Cleared on every trigger press.
-    let siteMemory: RememberingSiteSource
 
     private let sleepNotifications: NotificationCenter
     private var sleepObserver: (any NSObjectProtocol)?
@@ -25,7 +23,6 @@ final class UsageTrackingController {
 
     init(
         store: any UsageStore,
-        siteSource: any ActiveSiteSource,
         frontmostBundleIdentifier: @escaping @MainActor () -> String?,
         isEnabled: Bool,
         timer: any UsageFlushTimer = TaskOneShotTimer(),
@@ -33,16 +30,16 @@ final class UsageTrackingController {
         now: @escaping @MainActor () -> Date = { Date() },
         sleepNotifications: NotificationCenter = NSWorkspace.shared.notificationCenter
     ) {
-        let memory = RememberingSiteSource(wrapping: siteSource)
-        siteMemory = memory
         recorder = UsageRecorder(
             store: store,
             timer: timer,
             calendar: calendar,
             now: now,
-            context: { UsageContext(bundleIdentifier: frontmostBundleIdentifier(), siteHost: memory.lastHost) },
+            context: { UsageContext(bundleIdentifier: frontmostBundleIdentifier()) },
             isEnabled: isEnabled
         )
+        // Once per start, also with the statistics switched off.
+        recorder.removeStoredSites()
         self.sleepNotifications = sleepNotifications
         sleepObserver = sleepNotifications.addObserver(
             forName: NSWorkspace.willSleepNotification,
@@ -61,11 +58,6 @@ final class UsageTrackingController {
                 }
             }
         }
-    }
-
-    /// A trigger press starts a new gesture: the host of the previous page must not leak into it.
-    func triggerPressed() {
-        siteMemory.forget()
     }
 
     /// A gesture the dispatcher performed.

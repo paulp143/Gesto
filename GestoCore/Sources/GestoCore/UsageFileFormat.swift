@@ -10,8 +10,11 @@ public enum UsageFileError: Error, Equatable, Sendable {
 /// Codec for the yearly usage file `usage-YYYY.json` (issue #215).
 ///
 /// Format 1 stores each distinct string once in a table and each counter as a row of integers:
-/// `{"format":1,"year":2027,"gestures":["l","ul",""],"actions":["builtIn:back"],"apps":[...],"sites":[...],
-///   "days":{"01-05":[[gestureIndex, actionIndex, appIndex or -1, siteIndex or -1, count]]}}`.
+/// `{"format":1,"year":2027,"gestures":["l","ul",""],"actions":["builtIn:back"],"apps":[...],"sites":[],
+///   "days":{"01-05":[[gestureIndex, actionIndex, appIndex or -1, -1, count]]}}`.
+/// Versions up to 1.5.0 counted website domains in `sites` and named them with the fourth number of a row.
+/// Domains are no longer kept: reading drops them and writing leaves the table empty with index -1, which
+/// those versions still read.
 /// A gesture is a string of `u`, `d`, `l`, `r`; the empty string is `Gesture.empty` (ring launches).
 public enum UsageFileFormat {
     public static let currentFormat = 1
@@ -37,11 +40,9 @@ public enum UsageFileFormat {
         let gestures = Set(keys.map { encodeGesture($0.gesture) }).sorted()
         let actions = Set(keys.map { $0.action.storageKey }).sorted()
         let apps = Set(keys.compactMap(\.bundleIdentifier)).sorted()
-        let sites = Set(keys.compactMap(\.site)).sorted()
         let gestureIndex = indexMap(gestures)
         let actionIndex = indexMap(actions)
         let appIndex = indexMap(apps)
-        let siteIndex = indexMap(sites)
 
         var days: [String: [[Int]]] = [:]
         for key in keys {
@@ -50,7 +51,7 @@ public enum UsageFileFormat {
                 gestureIndex[encodeGesture(key.gesture)]!,
                 actionIndex[key.action.storageKey]!,
                 key.bundleIdentifier.map { appIndex[$0]! } ?? -1,
-                key.site.map { siteIndex[$0]! } ?? -1,
+                -1,
                 usage.counts[key]!,
             ]
             days[String(format: "%02d-%02d", key.day.month, key.day.day), default: []].append(row)
@@ -60,7 +61,7 @@ public enum UsageFileFormat {
         }
 
         let file = FileOut(format: currentFormat, year: usage.year, gestures: gestures, actions: actions,
-                           apps: apps, sites: sites, days: days)
+                           apps: apps, sites: [], days: days)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         return try encoder.encode(file)
@@ -100,6 +101,13 @@ public enum UsageFileFormat {
         return usage
     }
 
+    /// `true` if `data` is a JSON object whose `sites` table still holds domains. Does not check anything
+    /// else; `decode` does that.
+    static func holdsSites(_ data: Data) -> Bool {
+        guard let table = try? JSONDecoder().decode(SiteTable.self, from: data) else { return false }
+        return !table.sites.isEmpty
+    }
+
     // MARK: - Helpers
 
     private static func indexMap(_ values: [String]) -> [String: Int] {
@@ -113,10 +121,10 @@ public enum UsageFileFormat {
               body.actions.indices.contains(values[1]),
               let gesture = decodeGesture(body.gestures[values[0]]) else { return nil }
         let app = optionalEntry(values[2], in: body.apps)
-        let site = optionalEntry(values[3], in: body.sites)
-        guard app != .invalid, site != .invalid else { return nil }
+        // The domain is checked like every table reference, then dropped.
+        guard app != .invalid, optionalEntry(values[3], in: body.sites) != .invalid else { return nil }
         return UsageKey(day: day, gesture: gesture, action: UsageAction(storageKey: body.actions[values[1]]),
-                        bundleIdentifier: app.string, site: site.string)
+                        bundleIdentifier: app.string)
     }
 
     /// Lookup of an optional table entry: index -1 means no value, any other index must be valid.
@@ -177,6 +185,10 @@ private enum OptionalEntry: Equatable {
         if case .present(let value) = self { return value }
         return nil
     }
+}
+
+private struct SiteTable: Decodable {
+    let sites: [String]
 }
 
 private struct FileHeader: Decodable {

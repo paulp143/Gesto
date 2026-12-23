@@ -17,12 +17,13 @@ struct WrappedReportBuilderTests {
     private static func build(
         _ usage: UsageYear,
         year: Int = 2027,
-        trackingStart: UsageDay? = nil
+        trackingStart: UsageDay? = nil,
+        browsers: Set<String> = []
     ) throws -> WrappedReport {
         let period = try #require(WrappedPeriod(year: year))
         return try #require(WrappedReportBuilder.build(
             usage: usage, period: period, trackingStart: trackingStart,
-            bindings: ActionBindings(), disabledActions: []
+            bindings: ActionBindings(), disabledActions: [], browserBundleIdentifiers: browsers
         ))
     }
 
@@ -157,19 +158,29 @@ struct WrappedReportBuilderTests {
         #expect(profile.groupCounts[.tabs] == 10)
         #expect(profile.singleDirectionCount == 100)
         #expect(profile.longGestureCount == 0)
-        #expect(profile.siteCount == 0)
+        #expect(profile.browserCount == 0)
         #expect(profile.topAppCount == 50)
         #expect(profile.distinctAppCount == 2)
         #expect(profile.longestStreak == 1)
         #expect(profile.weekendCount == 0)
     }
 
+    @Test("gestures in a browser app give the browser title")
+    func browserTitle() throws {
+        let report = try Self.build(
+            try Self.fixture("wrapped-2027-all-rounder", year: 2027),
+            browsers: ["com.apple.Safari"]
+        )
+        #expect(report.titleProfile.browserCount == 30)
+        #expect(report.title == .browserNative)
+    }
+
     @Test("counts saturate at Int.max instead of trapping")
     func saturatingCounts() throws {
         let day = Self.day(2027, 3, 10)
         let usage = UsageYear(year: 2027, counts: [
-            UsageKey(day: day, gesture: Gesture(.left), action: .builtIn(.back), bundleIdentifier: "com.apple.Safari", site: nil): Int.max,
-            UsageKey(day: day, gesture: Gesture(.left), action: .builtIn(.back), bundleIdentifier: "com.apple.finder", site: nil): 1,
+            UsageKey(day: day, gesture: Gesture(.left), action: .builtIn(.back), bundleIdentifier: "com.apple.Safari"): Int.max,
+            UsageKey(day: day, gesture: Gesture(.left), action: .builtIn(.back), bundleIdentifier: "com.apple.finder"): 1,
         ])
         let report = try Self.build(usage)
         #expect(report.totalGestures == Int.max)
@@ -182,7 +193,7 @@ struct WrappedReportBuilderTests {
         let period = try #require(WrappedPeriod(year: 2027))
         let report = WrappedReportBuilder.build(
             usage: UsageYear(year: 2027), period: period, trackingStart: nil,
-            bindings: ActionBindings(), disabledActions: []
+            bindings: ActionBindings(), disabledActions: [], browserBundleIdentifiers: []
         )
         #expect(report == nil)
     }

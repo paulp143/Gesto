@@ -24,6 +24,12 @@ sha256sum -c gesto_X.Y.Z_amd64.deb.sha256
 
 The output must be `gesto_X.Y.Z_amd64.deb: OK`.
 
+Optional, for releases after 1.5.0: check that the file was built by the release workflow of this repository. This needs the [GitHub CLI](https://cli.github.com/), signed in to a GitHub account. It shows where the file comes from, not that the code is harmless.
+
+```sh
+gh attestation verify gesto_X.Y.Z_amd64.deb --repo paulp143/Gesto --signer-workflow paulp143/Gesto/.github/workflows/release.yml --source-ref refs/tags/vX.Y.Z
+```
+
 ## 2. Install
 
 ```sh
@@ -85,6 +91,12 @@ sha256sum -c gesto-X.Y.Z-linux-amd64.tar.gz.sha256
 ```
 
 The output must be `gesto-X.Y.Z-linux-amd64.tar.gz: OK`.
+
+Optional, for releases after 1.5.0, with the [GitHub CLI](https://cli.github.com/) signed in to a GitHub account: check that the archive was built by the release workflow of this repository.
+
+```sh
+gh attestation verify gesto-X.Y.Z-linux-amd64.tar.gz --repo paulp143/Gesto --signer-workflow paulp143/Gesto/.github/workflows/release.yml --source-ref refs/tags/vX.Y.Z
+```
 
 Then check the signature **before you unpack the archive**. Take the public key of the release from the repository at the same tag, and compare the signer with the fingerprint stored there:
 

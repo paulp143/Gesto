@@ -35,6 +35,7 @@ struct FailingUsageStore: UsageStore {
     func years() throws -> [Int] { throw UsageFileError.malformed }
     func earliestDay() throws -> UsageDay? { throw UsageFileError.malformed }
     func deleteAll() throws { throw UsageFileError.malformed }
+    func removeStoredSites() throws { throw UsageFileError.malformed }
 }
 
 /// Store double that records the order of the calls, the most calls that ran at once and the counts it
@@ -110,6 +111,11 @@ private final class OrderRecordingStore: UsageStore, @unchecked Sendable {
         begin("deleteAll")
         end()
     }
+
+    func removeStoredSites() throws {
+        begin("removeStoredSites")
+        end()
+    }
 }
 
 @MainActor
@@ -133,7 +139,7 @@ struct UsageRecorderTests {
 
     /// Mutable context for the recorder, read on each record.
     private final class ContextBox {
-        var context = UsageContext(bundleIdentifier: "com.apple.Safari", siteHost: nil)
+        var context = UsageContext(bundleIdentifier: "com.apple.Safari")
     }
 
     /// A clock the test can move.
@@ -261,21 +267,53 @@ struct UsageRecorderTests {
         }
     }
 
-    @Test("the site is normalized, and an IP address is dropped")
-    func siteNormalized() async throws {
+    @Test("removing the stored domains also runs while the statistics are off")
+    func removesStoredSitesWhileOff() async throws {
         try await Self.withTemporaryDirectory { root in
-            let timer = FakeFlushTimer()
-            let context = ContextBox()
-            let recorder = Self.makeRecorder(store: DirectoryUsageStore(directory: root), timer: timer, context: context)
+            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+            let file = root.appendingPathComponent("usage-2027.json")
+            try Data(#"{"format":1,"year":2027,"gestures":["l"],"actions":["builtIn:back"],"apps":[],"sites":["a.example"],"days":{"01-05":[[0,0,-1,0,2]]}}"#.utf8).write(to: file)
+            let recorder = Self.makeRecorder(store: DirectoryUsageStore(directory: root), timer: FakeFlushTimer(), context: ContextBox(), isEnabled: false)
 
-            context.context = UsageContext(bundleIdentifier: "com.apple.Safari", siteHost: "WWW.GitHub.com")
-            recorder.record(gesture: Gesture(.left), action: .builtIn(.back))
-            context.context = UsageContext(bundleIdentifier: "com.apple.Safari", siteHost: "192.168.0.1")
-            recorder.record(gesture: Gesture(.up), action: .builtIn(.undo))
+            recorder.removeStoredSites()
+            await recorder.flushAndWait()
 
-            let sites = Set(try await Self.counts(recorder).keys.map(\.site))
-            #expect(sites == [DisabledSites.normalized("WWW.GitHub.com")?.host, nil])
+            #expect(!String(decoding: try Data(contentsOf: file), as: UTF8.self).contains("a.example"))
         }
+    }
+
+    @Test("removing the stored domains waits for the pending writes, and later writes wait for it")
+    func removingStoredSitesKeepsTheOrder() async throws {
+        let store = OrderRecordingStore(mergeDuration: 0.05)
+        let recorder = Self.makeRecorder(store: store, timer: FakeFlushTimer(), context: ContextBox())
+        recorder.record(gesture: Gesture(.left), action: .builtIn(.back))
+        recorder.flush()
+        recorder.removeStoredSites()
+        recorder.record(gesture: Gesture(.right), action: .builtIn(.forward))
+        recorder.flush()
+        try await recorder.deleteAll()
+
+        let result = store.snapshot
+        #expect(result.calls == ["merge", "removeStoredSites", "merge", "deleteAll"])
+        #expect(result.maximumRunning == 1)
+        #expect(result.mergedTotal == 2)
+    }
+
+    @Test("a failed removal of the stored domains is reported once through onWriteError")
+    func removeStoredSitesErrorForwarded() async {
+        let recorder = Self.makeRecorder(store: FailingUsageStore(), timer: FakeFlushTimer(), context: ContextBox())
+        var reported: [String] = []
+        // Set after the call, as the app does: the controller starts the removal in its initializer.
+        recorder.removeStoredSites()
+        recorder.onWriteError = { error in reported.append(String(describing: error)) }
+
+        await recorder.flushAndWait()
+        await Self.settle { !reported.isEmpty }
+        // Give a wrongly repeated report a chance to show up too.
+        for _ in 0..<50 {
+            await Task.yield()
+        }
+        #expect(reported == ["malformed"])
     }
 
     @Test("a ring launch is keyed with the empty gesture and the ringLaunch action")
@@ -290,7 +328,6 @@ struct UsageRecorderTests {
             #expect(keys.count == 1)
             #expect(keys.first?.gesture == Gesture.empty)
             #expect(keys.first?.action == .ringLaunch(bundleIdentifier: "com.apple.Safari"))
-            #expect(keys.first?.site == nil)
         }
     }
 
@@ -452,7 +489,7 @@ struct UsageRecorderTests {
         let recorder = Self.makeRecorder(store: FailingUsageStore(), timer: FakeFlushTimer(), context: context)
         let limit = UsageRecorder.maximumPendingKeys
         for index in 0..<(limit + 100) {
-            context.context = UsageContext(bundleIdentifier: "com.example.app\(index)", siteHost: nil)
+            context.context = UsageContext(bundleIdentifier: "com.example.app\(index)")
             recorder.record(gesture: Gesture(.left), action: .builtIn(.back))
         }
         await recorder.flushAndWait()
@@ -555,133 +592,11 @@ struct UsageRecorderTests {
         }
     }
 
-    @Test("sites are normalized to literal values and an address is dropped")
-    func siteIsNormalizedToLiteralValues() async throws {
-        try await Self.withTemporaryDirectory { root in
-            let context = ContextBox()
-            let recorder = Self.makeRecorder(store: DirectoryUsageStore(directory: root), timer: FakeFlushTimer(), context: context)
-            let cases: [(host: String?, site: String?)] = [
-                ("github.com", "github.com"), ("GITHUB.COM", "github.com"), ("192.168.0.1", nil), ("::1", nil), ("", nil), (nil, nil),
-            ]
-            for (index, entry) in cases.enumerated() {
-                context.context = UsageContext(bundleIdentifier: "com.example.app\(index)", siteHost: entry.host)
-                recorder.record(gesture: Gesture(.left), action: .builtIn(.back))
-            }
-
-            let counts = try await Self.counts(recorder)
-            for (index, entry) in cases.enumerated() {
-                let key = counts.keys.first { $0.bundleIdentifier == "com.example.app\(index)" }
-                #expect(key != nil)
-                #expect(key?.site == entry.site, "host \(entry.host ?? "nil")")
-            }
-        }
-    }
-
     @Test("deleteAll throws the store error")
     func deleteAllThrowsStoreError() async {
         let recorder = Self.makeRecorder(store: FailingUsageStore(), timer: FakeFlushTimer(), context: ContextBox())
         await #expect(throws: UsageFileError.malformed) {
             try await recorder.deleteAll()
         }
-    }
-}
-
-@MainActor
-@Suite("RememberingSiteSource")
-struct RememberingSiteSourceTests {
-    /// Site source double with settable values.
-    @MainActor
-    final class FakeSiteSource: ActiveSiteSource {
-        var host: String?
-        var page: ActivePage?
-        private(set) var hostReads = 0
-
-        func currentHost() -> String? {
-            hostReads += 1
-            return host
-        }
-
-        func currentPage() -> ActivePage? { page }
-    }
-
-    @Test("currentHost is forwarded and remembered")
-    func remembersHostFromCurrentHost() {
-        let fake = FakeSiteSource()
-        fake.host = "github.com"
-        let memory = RememberingSiteSource(wrapping: fake)
-        #expect(memory.currentHost() == "github.com")
-        #expect(memory.lastHost == "github.com")
-    }
-
-    @Test("currentPage is forwarded and only its host is remembered")
-    func remembersHostFromCurrentPage() {
-        let fake = FakeSiteSource()
-        fake.page = ActivePage(host: "example.org", path: "/a/b")
-        let memory = RememberingSiteSource(wrapping: fake)
-        #expect(memory.currentPage() == ActivePage(host: "example.org", path: "/a/b"))
-        #expect(memory.lastHost == "example.org")
-    }
-
-    @Test("the host is remembered only when the block list gives the gate a reason to read it")
-    func hostIsRememberedOnlyWhenTheGateReads() {
-        let fake = FakeSiteSource()
-        fake.host = "github.com"
-        let memory = RememberingSiteSource(wrapping: fake)
-
-        // Nothing is blocked: the gate never reads the source, so no host is remembered and no read happens.
-        _ = ActiveSiteGate.gesturesAllowed(source: memory, disabledSites: [], disabledLinks: .none)
-        #expect(memory.lastHost == nil)
-        #expect(fake.hostReads == 0)
-
-        // A blocked site makes the gate read the page the gesture is used on, and the statistics reuse that read.
-        _ = ActiveSiteGate.gesturesAllowed(source: memory, disabledSites: ["example.org"], disabledLinks: .none)
-        #expect(memory.lastHost == "github.com")
-        #expect(fake.hostReads == 1)
-    }
-
-    @Test("a second press forgets the host of the first")
-    func secondPressForgetsHostOfFirst() {
-        let fake = FakeSiteSource()
-        fake.host = "github.com"
-        let memory = RememberingSiteSource(wrapping: fake)
-        _ = ActiveSiteGate.gesturesAllowed(source: memory, disabledSites: ["example.org"], disabledLinks: .none)
-        #expect(memory.lastHost == "github.com")
-
-        // The next press clears the memory, and the page can no longer be read.
-        memory.forget()
-        fake.host = nil
-        _ = ActiveSiteGate.gesturesAllowed(source: memory, disabledSites: ["example.org"], disabledLinks: .none)
-        #expect(memory.lastHost == nil)
-    }
-
-    @Test("a blocked link makes the gate read the page, and only its host is remembered")
-    func linkRuleRemembersOnlyTheHost() throws {
-        let fake = FakeSiteSource()
-        fake.page = ActivePage(host: "youtube.com", path: "/watch?v=abc")
-        let memory = RememberingSiteSource(wrapping: fake)
-        let links = BlockedLinks([try #require(BlockedSite(host: "example.org", path: "/x"))])
-        _ = ActiveSiteGate.gesturesAllowed(source: memory, disabledSites: [], disabledLinks: links)
-        #expect(memory.lastHost == "youtube.com")
-    }
-
-    @Test("forget clears the remembered host")
-    func forgetClears() {
-        let fake = FakeSiteSource()
-        fake.host = "github.com"
-        let memory = RememberingSiteSource(wrapping: fake)
-        _ = memory.currentHost()
-        memory.forget()
-        #expect(memory.lastHost == nil)
-    }
-
-    @Test("a nil host from the source is remembered as nil")
-    func nilHostRemembered() {
-        let fake = FakeSiteSource()
-        fake.host = "github.com"
-        let memory = RememberingSiteSource(wrapping: fake)
-        _ = memory.currentHost()
-        fake.host = nil
-        #expect(memory.currentHost() == nil)
-        #expect(memory.lastHost == nil)
     }
 }

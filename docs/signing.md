@@ -69,15 +69,15 @@ Geht das Zertifikat verloren, gilt der Abschnitt „Verlust oder Kompromittierun
 
 ## GitHub-Secrets
 
-Die Datei und das Passwort liegen nur als verschlüsselte Repository-Secrets auf GitHub:
+Die Datei und das Passwort liegen nur als verschlüsselte Secrets auf GitHub, und zwar im Environment `release`, nicht auf Repository-Ebene:
 
 ```bash
-base64 -i GestoReleaseSigning.p12 | gh secret set SIGNING_CERTIFICATE_P12_BASE64
-gh secret set SIGNING_CERTIFICATE_PASSWORD   # fragt interaktiv, nichts landet in der Shell-Historie
-gh secret list
+base64 -i GestoReleaseSigning.p12 | gh secret set SIGNING_CERTIFICATE_P12_BASE64 --env release
+gh secret set SIGNING_CERTIFICATE_PASSWORD --env release   # fragt interaktiv, nichts landet in der Shell-Historie
+gh secret list --env release
 ```
 
-Es gibt bewusst kein GitHub-Environment (bei privaten Repositories im Free-Plan nicht verfügbar). Stattdessen läuft der Build-Job nur auf Tags (`release.yml`, Schritt „Require a release tag“) und hat keine Schreibrechte.
+Das Environment `release` hat einen Pflicht-Prüfer und ist nur für Tags `v*.*.*` freigegeben. In ihm liegen auch die Secrets des Linux-Schlüssels (`LINUX_SIGNING_KEY`, `LINUX_SIGNING_KEY_PASSPHRASE`, siehe [releasing.md](../dev-docs/releasing.md)). Nur die Jobs `build` und `sign-linux` in `release.yml` nutzen das Environment; sie halten an, bis die Freigabe erteilt ist, brechen außerhalb eines Tags ab (Schritt „Require a release tag“) und haben keine Schreibrechte.
 
 ## Lokal signieren
 
@@ -148,11 +148,12 @@ Ergebnisse:
 
 `release.yml` läuft bei einem Tag `vX.Y.Z` oder manuell (`workflow_dispatch` auf einem Tag; auf einem Branch bricht er ab).
 
-1. Job `build` (macOS, nur Leserechte): Version und Build-Nummer aus dem Tag (`version.sh`), universalen Release-Build bauen (`build-app.sh`), Debug-Code ausschließen (`check-release-binary.sh`).
+1. Job `build` (macOS, nur Leserechte, Environment `release` mit Freigabe): Version und Build-Nummer aus dem Tag (`version.sh`), universalen Release-Build bauen (`build-app.sh`), Debug-Code ausschließen (`check-release-binary.sh`).
 2. Zertifikat aus den Secrets in einen **temporären Schlüsselbund** importieren (`import-certificate.sh`, Zufallspasswort); Pin und Ablauf werden geprüft.
 3. App signieren (`sign.sh`) und prüfen (`verify-signature.sh`), Update-Archiv `Gesto-X.Y.Z.zip` packen (`make-zip.sh`) und prüfen (`verify-zip.sh`), .dmg bauen (`make-dmg.sh`), signieren, Prüfsummen schreiben (`checksum.sh`).
 4. Den Schlüsselbund in jedem Fall wieder entfernen (`remove-keychain.sh`, Schritt mit `if: always()`).
-5. Job `release` (Ubuntu, `contents: write`, **ohne** Signier-Secrets): Release als **Entwurf** anlegen (`publish-draft.sh`). Veröffentlicht wird von Hand.
+5. Job `attest` (Ubuntu, ohne Environment und ohne Secrets): signierte Herkunftsnachweise für `.dmg`, `.zip`, `.deb` und das Linux-Archiv; ohne sie entsteht kein Entwurf.
+6. Job `release` (Ubuntu, `contents: write`, **ohne** Signier-Secrets): Release als **Entwurf** anlegen (`publish-draft.sh`). Veröffentlicht wird von Hand.
 
 `security import -P` zeigt das Passwort kurz in der Prozessliste der Einweg-VM des Runners. Das ist akzeptiert, weil die VM nach dem Lauf verworfen wird.
 
