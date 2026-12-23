@@ -61,75 +61,77 @@ final class GeneralPane {
             AutostartFile(path: $0, executablePath: daemon)
         }
 
-        root = gesto_box_new(1, 12)
-        gesto_widget_set_margins(root, 16)
+        // Scrollable: the tallest page sets the smallest height of the window, which would not fit a small screen.
+        let content = gesto_box_new(1, 12)!
+        root = gesto_scrolled_new(content)!
+        gesto_widget_set_margins(content, 16)
 
-        gesto_box_append(root, heading(LanguageSettingsTexts.sectionTitle))
+        gesto_box_append(content, heading(LanguageSettingsTexts.sectionTitle))
         languageDropdown = Self.makeLanguageDropdown(languageModel.optionTitles)
-        gesto_box_append(root, languageDropdown)
+        gesto_box_append(content, languageDropdown)
         languageHint = hint(LanguageSettingsTexts.restartHint)
-        gesto_box_append(root, languageHint)
+        gesto_box_append(content, languageHint)
         languageRestartButton = gesto_button_new(LanguageSettingsTexts.restartButton)
-        gesto_box_append(root, languageRestartButton)
+        gesto_box_append(content, languageRestartButton)
         languageFailedLabel = hint(LanguageSettingsTexts.restartFailed)
-        gesto_box_append(root, languageFailedLabel)
+        gesto_box_append(content, languageFailedLabel)
         gesto_widget_set_visible(languageFailedLabel, 0)
 
-        gesto_box_append(root, heading(Localization.text(de: "Gesten", en: "Gestures")))
+        gesto_box_append(content, heading(Localization.text(de: "Gesten", en: "Gestures")))
         gesturesSwitch = gesto_switch_new()
-        gesto_box_append(root, settingsRow(Localization.text(de: "Gesten aktiv", en: "Gestures active"), control: gesturesSwitch))
-        triggerSection = TriggerSection(controller: controller, surface: root, environment: environment)
-        gesto_box_append(root, triggerSection.root)
+        gesto_box_append(content, settingsRow(Localization.text(de: "Gesten aktiv", en: "Gestures active"), control: gesturesSwitch))
+        triggerSection = TriggerSection(controller: controller, surface: content, environment: environment)
+        gesto_box_append(content, triggerSection.root)
 
-        gesto_box_append(root, heading(Localization.text(de: "Hilfeleiste", en: "Help Bar")))
+        gesto_box_append(content, heading(Localization.text(de: "Hilfeleiste", en: "Help Bar")))
         helpBarSwitch = gesto_switch_new()
-        gesto_box_append(root, settingsRow(Localization.text(de: "Beim App-Wechsel anzeigen", en: "Show when switching apps"), control: helpBarSwitch))
+        gesto_box_append(content, settingsRow(Localization.text(de: "Beim App-Wechsel anzeigen", en: "Show when switching apps"), control: helpBarSwitch))
         helpBarDuration = gesto_spin_new(
             Int32(GestoSettings.helpBarDurationRange.lowerBound),
             Int32(GestoSettings.helpBarDurationRange.upperBound)
         )
-        gesto_box_append(root, settingsRow(Localization.text(de: "Dauer in Sekunden", en: "Duration in seconds"), control: helpBarDuration))
+        gesto_box_append(content, settingsRow(Localization.text(de: "Dauer in Sekunden", en: "Duration in seconds"), control: helpBarDuration))
 
-        gesto_box_append(root, heading("Start"))
+        gesto_box_append(content, heading("Start"))
         daemonStatusLabel = gesto_label_new("")
         startButton = gesto_button_new(DaemonStatusModel.startButtonTitle)
         let daemonRow = gesto_box_new(0, 12)
         gesto_box_append(daemonRow, daemonStatusLabel)
         gesto_box_append(daemonRow, startButton)
-        gesto_box_append(root, daemonRow)
+        gesto_box_append(content, daemonRow)
         daemonHint = hint("")
         gesto_widget_set_visible(daemonHint, 0)
-        gesto_box_append(root, daemonHint)
+        gesto_box_append(content, daemonHint)
         autostartSwitch = gesto_switch_new()
-        gesto_box_append(root, settingsRow(Localization.text(de: "Beim Anmelden starten", en: "Start at login"), control: autostartSwitch))
+        gesto_box_append(content, settingsRow(Localization.text(de: "Beim Anmelden starten", en: "Start at login"), control: autostartSwitch))
 
         updateSection = UpdateSection(controller: controller, socketPath: LinuxPaths.updateSocket(environment: environment))
-        gesto_box_append(root, updateSection.root)
+        gesto_box_append(content, updateSection.root)
 
-        gesto_box_append(root, heading(Localization.text(de: "Zugriff", en: "Access")))
+        gesto_box_append(content, heading(Localization.text(de: "Zugriff", en: "Access")))
         accessLabel = gesto_label_new("")
         gesto_label_set_wrap(accessLabel, 1)
-        gesto_box_append(root, accessLabel)
+        gesto_box_append(content, accessLabel)
         setupButton = gesto_button_new(Localization.text(de: "Einrichten…", en: "Set Up…"))
-        gesto_box_append(root, setupButton)
+        gesto_box_append(content, setupButton)
         setupHint = hint("")
         gesto_widget_set_visible(setupHint, 0)
-        gesto_box_append(root, setupHint)
+        gesto_box_append(content, setupHint)
         terminalCommand = gesto_label_new(LinuxAccessSetup.terminalCommand(executablePath: executablePath))
         gesto_label_set_selectable(terminalCommand, 1)
         gesto_label_set_wrap(terminalCommand, 1)
         terminalHint = hint(Localization.text(de: "Oder im Terminal:", en: "Or in a terminal:"))
-        gesto_box_append(root, terminalHint)
-        gesto_box_append(root, terminalCommand)
+        gesto_box_append(content, terminalHint)
+        gesto_box_append(content, terminalCommand)
 
         let session = LinuxSession(environment: environment)
         gnomeSection = session == .gnomeWayland
             ? GnomeSection(environment: environment, executablePath: executablePath) : nil
         if let gnomeSection {
-            gesto_box_append(root, gnomeSection.root)
+            gesto_box_append(content, gnomeSection.root)
         } else if session.isWayland {
-            gesto_box_append(root, heading(Localization.text(de: "Sitzung", en: "Session")))
-            gesto_box_append(root, hint(
+            gesto_box_append(content, heading(Localization.text(de: "Sitzung", en: "Session")))
+            gesto_box_append(content, hint(
                 Localization.text(
                     de: "Wayland: Gesten wirken in allen Apps gleich. App-Profile, HUD und Hilfeleiste gibt es nur unter X11 oder mit GNOME.",
                     en: "Wayland: gestures work the same in all apps. App profiles, HUD and help bar need X11 or GNOME."
