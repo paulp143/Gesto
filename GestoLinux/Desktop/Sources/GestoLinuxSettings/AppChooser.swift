@@ -33,7 +33,7 @@ final class AppChooser {
         self.bases = bases
         self.opened = opened
         choices = AppChoiceList.choices(
-            installed: Self.installedPrograms(), openWindowClasses: [], settings: controller.settings, bases: bases)
+            installed: Self.installedPrograms(), openWindowClasses: Self.openWindowClasses(), settings: controller.settings, bases: bases)
         window = gesto_dialog_window_new(parent, Localization.text(de: "App hinzufügen", en: "Add App"), 460, 620)
         list = gesto_box_new(1, 4)
         nameEntry = gesto_entry_new(Localization.text(de: "Name", en: "Name"))
@@ -88,6 +88,22 @@ final class AppChooser {
         return collector.programs
     }
 
+    /// Empty under Wayland, where Gesto reads no window list.
+    private static func openWindowClasses() -> [String] {
+        final class Collector {
+            var classes: [String] = []
+        }
+        let collector = Collector()
+        _ = gesto_x11_open_windows({ context, bytes, length in
+            guard let context, let bytes, length > 0,
+                  let identifier = WMClass.appIdentifier(
+                      fromProperty: Array(UnsafeBufferPointer(start: bytes, count: Int(length))))
+            else { return }
+            Unmanaged<Collector>.fromOpaque(context).takeUnretainedValue().classes.append(identifier)
+        }, Unmanaged.passUnretained(collector).toOpaque())
+        return collector.classes
+    }
+
     private func show(_ shown: [AppChoice]) {
         gesto_box_remove_all(list)
         if shown.isEmpty {
@@ -95,6 +111,7 @@ final class AppChooser {
         }
         for choice in shown {
             var title = "\(choice.name)  ·  \(choice.identifier)"
+            if choice.isOpen { title += Localization.text(de: "  (offen)", en: "  (open)") }
             if choice.hasProfile { title += Localization.text(de: "  (hat schon ein Profil)", en: "  (has a profile)") }
             let button = gesto_button_new(title)!
             onClicked(button) { [self] in choose(choice) }

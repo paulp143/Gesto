@@ -44,6 +44,14 @@ public enum AppChoiceList {
     ) -> [AppChoice] {
         let profileKeys = profileKeys(settings, bases)
         var byKey: [String: AppChoice] = [:]
+        var classes: [String: String] = [:]
+        for window in openWindowClasses {
+            let name = window.trimmingWhitespace()
+            guard name.lowercased() != LinuxAppIdentity.settingsAppIdentifier,
+                  LauncherApp(bundleIdentifier: name, name: name) != nil, classes[name.lowercased()] == nil else { continue }
+            classes[name.lowercased()] = name
+        }
+        var claimed: Set<String> = []
         for program in installed where program.isShown {
             let name = program.name.trimmingWhitespace()
             guard !name.isEmpty else { continue }
@@ -54,14 +62,30 @@ public enum AppChoiceList {
                 identifier = known
                 source = .declared
             }
+            // The class of an open window is the real one, better than anything the entry says.
+            var isOpen = false
+            if let window = matchingWindow(program, identifier: identifier, classes) {
+                identifier = window.value
+                source = .window
+                isOpen = true
+                claimed.insert(window.key)
+            }
             guard LauncherApp(bundleIdentifier: identifier, name: name) != nil else { continue }
             let key = identifier.lowercased()
-            if let existing = byKey[key], existing.source == .declared || source == .derived { continue }
+            if let existing = byKey[key], existing.isOpen || existing.source == .declared && !isOpen || source == .derived { continue }
             byKey[key] = AppChoice(
-                name: name, identifier: identifier, source: source, isOpen: false, hasProfile: profileKeys.contains(key)
+                name: name, identifier: identifier, source: source, isOpen: isOpen, hasProfile: profileKeys.contains(key)
             )
         }
-        return byKey.values.sorted { ($0.name.lowercased(), $0.identifier) < ($1.name.lowercased(), $1.identifier) }
+        // Open apps without a program entry.
+        for (key, window) in classes where !claimed.contains(key) && byKey[key] == nil {
+            byKey[key] = AppChoice(
+                name: window, identifier: window, source: .window, isOpen: true, hasProfile: profileKeys.contains(key)
+            )
+        }
+        return byKey.values.sorted {
+            ($0.isOpen ? 0 : 1, $0.name.lowercased(), $0.identifier) < ($1.isOpen ? 0 : 1, $1.name.lowercased(), $1.identifier)
+        }
     }
 
     /// Those whose name or identifier contains `text`, without regard to case; all for a blank text.
@@ -82,10 +106,25 @@ public enum AppChoiceList {
         return id
     }
 
+    /// The open window of this program: its class is the identifier, the entry id, the executable or the class the
+    /// entry states.
+    private static func matchingWindow(
+        _ program: InstalledProgram, identifier: String, _ classes: [String: String]
+    ) -> (key: String, value: String)? {
+        for name in [identifier, derived(program.desktopID), program.startupWMClass ?? "", executableName(program)] {
+            let key = name.lowercased()
+            if let window = classes[key] { return (key, window) }
+        }
+        return nil
+    }
+
+    private static func executableName(_ program: InstalledProgram) -> String {
+        program.executable?.split(separator: "/").last.map(String.init) ?? ""
+    }
+
     /// The identifier of a bundled profile this program belongs to, matched by class, entry id or executable name.
     private static func knownIdentifier(_ program: InstalledProgram, declared: String, _ bases: [BundledProfileBase]) -> String? {
-        let executable = program.executable?.split(separator: "/").last.map(String.init) ?? ""
-        let names = [declared, derived(program.desktopID), executable].map { $0.lowercased() }.filter { !$0.isEmpty }
+        let names = [declared, derived(program.desktopID), executableName(program)].map { $0.lowercased() }.filter { !$0.isEmpty }
         return names.lazy.compactMap { name in bases.first { $0.key == name }?.bundleIdentifier }.first
     }
 

@@ -165,6 +165,10 @@ typedef void (*gesto_app_cb)(void *context, const char *desktop_id, const char *
                              const char *executable, int shown);
 void gesto_installed_apps(gesto_app_cb cb, void *context);
 
+/* The WM_CLASS bytes of every open window (issue #348), no titles. 0 without X11. */
+typedef void (*gesto_window_class_cb)(void *context, const unsigned char *bytes, int length);
+int gesto_x11_open_windows(gesto_window_class_cb cb, void *context);
+
 /*
  * Overlay (X11 only): the HUD and the help bar, placed by the daemon's settings. Both windows
  * are override-redirect, never take the keyboard focus and let clicks pass through.
