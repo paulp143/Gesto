@@ -24,7 +24,7 @@ final class AppProfileView {
 
     /// `nil` if the profile does not exist (any more).
     init?(identifier: String, controller: SettingsController, bases: [BundledProfileBase],
-          parent: @escaping () -> Widget?, close: @escaping () -> Void) {
+          note: String? = nil, parent: @escaping () -> Widget?, close: @escaping () -> Void) {
         guard let scope = AppsPaneModel.scope(for: identifier, settings: controller.settings, bases: bases),
               let row = AppsPaneModel.rows(controller.settings, bases: bases).first(where: { $0.identifier == identifier })
         else { return nil }
@@ -44,6 +44,7 @@ final class AppProfileView {
         gesto_box_append(root, back)
         gesto_box_append(root, heading(row.name))
         gesto_box_append(root, hint(row.identifier))
+        if let note { gesto_box_append(root, hint(note)) }
         gesto_box_append(root, caption)
         if !row.isOwn {
             gesto_box_append(root, settingsRow(Localization.text(de: "Profil aktiv", en: "Profile enabled"), control: toggle))

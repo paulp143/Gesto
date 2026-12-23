@@ -42,6 +42,8 @@ final class AppsPane {
 
         gesto_box_append(overview, heading("Apps"))
         gesto_box_append(overview, hint(Localization.text(de: "Diese Apps haben eigene Gesten. Die Kennung ist der Fensterklassenname der App.", en: "These apps have their own gestures. The identifier is the window class name of the app.")))
+        let add = gesto_button_new(Localization.text(de: "App hinzufügen …", en: "Add App …"))!
+        gesto_box_append(overview, add)
         list = gesto_box_new(1, 10)
         gesto_box_append(overview, gesto_scrolled_new(list))
         let folder = userProfilesDirectory ?? "~/.config/gesto/profiles"
@@ -51,6 +53,12 @@ final class AppsPane {
         )))
 
         rebuild()
+        onClicked(add) { [unowned self] in
+            guard let parent = parentWindow else { return }
+            AppChooser.present(parent: parent, controller: controller, bases: bases) { [unowned self] identifier, note in
+                open(identifier, note: note)
+            }
+        }
         controller.onChange { [unowned self] settings in self.settingsChanged(settings) }
     }
 
@@ -129,11 +137,11 @@ final class AppsPane {
 
     // MARK: The editing page
 
-    /// Switches the tab to the page of `identifier`.
-    func open(_ identifier: String) {
+    /// Switches the tab to the page of `identifier`, with `note` at its top.
+    func open(_ identifier: String, note: String? = nil) {
         afterCurrentEvent { [unowned self] in
             guard let view = AppProfileView(
-                identifier: identifier, controller: controller, bases: bases,
+                identifier: identifier, controller: controller, bases: bases, note: note,
                 parent: { [unowned self] in parentWindow },
                 close: { [unowned self] in closeProfile() }
             ) else { return }
