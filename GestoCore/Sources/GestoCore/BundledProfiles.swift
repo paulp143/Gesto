@@ -37,6 +37,21 @@ extension GestoSettings {
         bundledDiff(base)?.isEnabled ?? true
     }
 
+    /// `true` if the user deleted the profile (issue #346).
+    public func isBundledProfileDeleted(_ base: BundledProfileBase) -> Bool {
+        bundledDiff(base)?.isDeleted ?? false
+    }
+
+    /// Deletes the bundled profile: it stays gone after a restart or an update, and its app uses the global
+    /// gestures. `resetBundledProfile` brings it back.
+    public mutating func deleteBundledProfile(_ base: BundledProfileBase) {
+        guard let profile = StoredAppProfile(
+            bundleIdentifier: base.bundleIdentifier, name: base.bundleIdentifier, isDeleted: true
+        ) else { return }
+        appProfiles.removeAll { $0.key == base.key }
+        appProfiles.append(profile)
+    }
+
     /// `true` if a diff entry is stored (any override or switched off).
     public func bundledProfileHasChanges(_ base: BundledProfileBase) -> Bool {
         bundledDiff(base) != nil
@@ -145,7 +160,7 @@ extension GestoSettings {
         for gesture: Gesture,
         base: BundledProfileBase
     ) -> Bool {
-        guard !gesture.isEmpty else { return false }
+        guard !gesture.isEmpty, !isBundledProfileDeleted(base) else { return false }
         if let reference {
             guard boundAction(for: reference, base: base) != nil else { return false }
         }
@@ -188,7 +203,7 @@ extension GestoSettings {
         to target: Gesture,
         base: BundledProfileBase
     ) -> Bool {
-        guard !target.isEmpty, source != target else { return false }
+        guard !target.isEmpty, source != target, !isBundledProfileDeleted(base) else { return false }
         guard let ref = bundledProfileReference(for: source, base: base),
               boundAction(for: ref, base: base) != nil else { return false }
         guard bundledProfileReference(for: target, base: base) == nil else { return false }
@@ -233,6 +248,11 @@ extension GestoSettings {
         }
 
         let index = appProfiles.firstIndex { $0.key == base.key }
+        if let index, appProfiles[index].isDeleted {
+            // Switching a deleted profile on restores it; anything else leaves it deleted.
+            if isEnabled { appProfiles.remove(at: index) }
+            return
+        }
         if normalized.isEmpty && isEnabled {
             if let index {
                 appProfiles.remove(at: index)
