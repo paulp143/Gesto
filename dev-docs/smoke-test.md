@@ -233,6 +233,15 @@ Auf dem Laptop (Zorin OS 18, GNOME 46.0, Brave), mit der `.deb` aus dem Release-
 - [ ] **[Nutzer]** Zurück unter Wayland die Erweiterung ausschalten, neu anmelden. — **Erwartet:** Rechtsklick-Gesten ohne Profile, mit Hinweis.
 - [ ] **[Agent]** `GestoLinux/scripts/measure-daemon.sh` nach Freigabe. — **Erwartet:** Daemon höchstens 25 MB.
 
+## Linux: Einstellungen bearbeiten, Pfeil und Leuchten (Phase 21, #341)
+
+Auf dem Laptop (Zorin OS 18), unter X11 und unter Wayland. Nicht nummeriert.
+
+- [ ] **[Nutzer]** Einstellungen öffnen. — **Erwartet:** Tabs Allgemein, Darstellung, Gesten, Apps, Such-Menü, Gesperrt, Über Gesto; das Fenster passt auf den Bildschirm, lange Seiten rollen.
+- [ ] **[Nutzer]** Gesten › „Geste hinzufügen“: mit linker und rechter Maustaste zeichnen, eine Aktion wählen, dann eine Tastenkombination aufnehmen. — **Erwartet:** Im Dialog löst nichts aus; die neue Geste wirkt sofort; eine belegte Geste wird gemeldet.
+- [ ] **[Nutzer]** Apps: ein Profil ändern, zurücksetzen, löschen, Gesto neu starten, wieder anlegen. — **Erwartet:** „Angepasst“ erscheint und verschwindet; ein gelöschtes Profil bleibt weg.
+- [ ] **[Nutzer]** Gesten zeichnen mit Pfeil und mit Leuchten, auch mit Kreuzung und Kehrtwende. — **Erwartet:** Pfeil an der Spitze, keine Reste nach der Geste.
+
 ## Sprache (Phase 16, #261)
 
 Prüft die zweisprachige Oberfläche und die Spracheinstellung. macOS auf dem Mac, Linux auf dem Laptop unter X11 (`echo $XDG_SESSION_TYPE` muss `x11` ausgeben).

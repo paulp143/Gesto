@@ -371,7 +371,7 @@ Gesten wie oben; „Vorlage“ heißt: nur über die Einstellungen aktivierbar, 
 
 ## Phase 18: Pfeil, Leuchten und Symbol der macOS-Spur (#302, #303–#306)
 
-Die Spur zeigt während des Zeichnens an ihrer Spitze die Richtung (Pfeil) und kann leuchten. Nur macOS; Linux bleibt unverändert.
+Die Spur zeigt während des Zeichnens an ihrer Spitze die Richtung (Pfeil) und kann leuchten. Diese Phase betraf nur macOS; unter Linux kamen Pfeil und Leuchten mit 1.5.0 (Phase 21).
 
 - **Daten (#302, Entscheidung 1):** Neuer Schlüssel `trailEffects` mit `glow`, `arrow` und `arrowSize` (Pfeilgröße in Prozent, 50–200, ganzzahlig). Geschrieben wird nur, was vom Standard abweicht; `trailStyle` und die Linux-Nachricht `overlay-style` bleiben unverändert. Fixture `settings-v1.1.0.json`.
 - **Pfeil (#303, Entscheidung 2):** Spitze am Zeiger, Richtung aus einer Sehne von mindestens 16 pt (höchstens 32 pt zurück). Gefüllt in Linienfarbe, die Linie endet an der Pfeilbasis. Geometrie in GestoCore (`TrailArrowHead`), mit aufgezeichneten Bahnen getestet.
@@ -438,3 +438,20 @@ Die Spur zeigt während des Zeichnens an ihrer Spitze die Richtung (Pfeil) und k
 - **Deinstallation:** Website-Sperre und GNOME-Erweiterung vorher in den Einstellungen ausschalten; `apt remove` setzt weder die Bedienungshilfen zurück noch löscht es die Kopie der Erweiterung im Home-Ordner.
 - **Tests:** `scripts/ci/test-linux.sh gnome` (gjs), `GestoLinux/GnomeExtension/tests/headless/run.sh` (unsichtbare Shell mit Testbed, Agent und Brave, nur auf einem Linux-Rechner).
 
+## Phase 21: Gesten und App-Profile in den Linux-Einstellungen, Pfeil und Leuchten (#341, Release 1.5.0)
+
+- **Tabs (#342):** Allgemein, Darstellung, Gesten, Apps, Such-Menü, Gesperrt, Über Gesto, wie auf macOS. App-Menü und Berechtigungen gibt es unter Linux nicht.
+- **Geste zeichnen (#343):** Im Gestendialog zeichnet jede Maustaste, mit demselben Erkenner wie im Betrieb. Solange ein Dialog der Einstellungen vorn ist, gibt der Daemon den Auslöser frei.
+- **Geste hinzufügen (#344) und Tastenkombination (#345):** Global und in jedem Profil. Eine im selben Bereich belegte Geste wird nicht überschrieben. Entfernte Standardgesten bleiben in der Liste. Gespeichert wird die Position der gedrückten Taste; Buchstaben, Tab, Leertaste und Rücktaste brauchen Strg; Super, AltGr, F-Tasten, Entf, Return und Ziffernblock werden abgelehnt. Kombinationen, die der Desktop selbst nutzt, kommen nicht an.
+- **App-Profile (#346–#348):** Bearbeiten, zurücksetzen, löschen; gelöschte mitgelieferte Profile bleiben weg (`deleted`). Neue Profile aus den installierten Programmen, unter X11 auch aus den offenen Fenstern (nur `WM_CLASS`). Eine aus dem Programmeintrag abgeleitete Kennung ist als solche markiert und änderbar.
+- **Pfeil und Leuchten (#350):** Wie auf macOS, unter X11 und in der GNOME-Erweiterung. Neue Nachricht `trail-effects`. Pfeil standardmäßig an, Leuchten aus.
+- **Messung (23.12.2026):** ThinkPad T460s (alte Hardware, kein stärkeres Linux-Gerät zum Vergleich), automatisch bewegte Maus auf gleicher Bahn, je 3 × 20 s. Werte in Prozentpunkten eines Kerns gegenüber „ohne Effekte“:
+
+  | Sitzung | Pfeil | Pfeil und Leuchten | Schwelle |
+  |---|---|---|---|
+  | Wayland, `gnome-shell` | +1,4 | +27,2 | +3 / +8 |
+  | X11, Xorg und `gnome-shell` | +5,8 | +15,7 | +3 / +8 |
+  | X11, `gesto-agent` | +1,5 | +3,4 | +1 / +3 |
+
+  Latenz p99 überall unter 1 ms. Ohne Effekte braucht `gnome-shell` unter Wayland beim Zeichnen schon rund 80 % eines Kerns. **Entscheidung:** Beide Effekte werden ausgeliefert, obwohl sie Schwellen überschreiten; das Leuchten bleibt aus, und die Release Notes nennen seine Kosten.
+- **Nicht geprüft:** Snap-Programme, zweiter Monitor, Neustart nach dem Löschen eines Profils unter Wayland, Update von 1.4.0 bei laufender Erweiterung.

@@ -1,5 +1,22 @@
 # What's New in Gesto
 
+## 1.5.0
+
+### New
+- (Linux only) You can now add gestures in the settings: in the Gestures tab and in every app profile with "Add Gesture", with an action or a key combination of your own
+- (Linux only) Gestures can be drawn with the mouse in the dialog, with any mouse button
+- (Linux only) Edit, reset and delete app profiles in the Apps tab. Create a new one with "Add App" from the installed programs, under X11 also from the open windows
+- (Linux only) The line shows an arrow at its tip and can glow. The arrow is on, the glow is off; both are under Appearance › Line › Advanced. The glow needs noticeably more processing power. With the GNOME extension, the arrow appears after you log out and back in once
+
+### Improved
+- (Linux only) The settings tabs are in the same order as on the Mac, and the Websites tab is now called Blocked
+- (Linux only) Removed default gestures stay in the list and can be restored
+- (Linux only) While a dialog of the settings is open, the trigger starts no gestures
+
+### Fixed
+- (Linux only) If you changed a default gesture and then reset the new row, the action was lost without showing up anywhere
+- (Linux only) On small screens the bottom of the settings window was cut off
+
 ## 1.4.0
 
 ### New
