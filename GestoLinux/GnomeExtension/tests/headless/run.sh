@@ -1100,6 +1100,27 @@ input_tests() {
     window_got "key 99" 2
     stop_testbed
 
+    echo "== Alt alone over an open window switcher"
+    start_testbed switcher '{"modifiers":["option"]}'
+    local first_window="$window_pid"
+    # A second window, so that Alt+Tab has something to switch to; it is focused, the first one comes back.
+    open_window org.gnome.TextEditor
+    sleep 1
+    move 600 300
+    press 56
+    # Alt+Tab opens the window switcher; while Alt is held its keys belong to the switcher.
+    tap 15
+    move 600 300
+    move 640 300
+    release 56
+    sleep 1
+    # No stroke started over the switcher, and the switch went back to the first window, which gets the key.
+    lines "$daemon_log" "testbed: trigger down" 0 || die "a stroke started over the window switcher"
+    tap 46
+    window_got "key 99" 1
+    stop_process "$first_window"
+    stop_testbed
+
     echo "== a single modifier"
     start_testbed single '{"modifiers":["control"]}'
     press 29
