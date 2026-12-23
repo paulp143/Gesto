@@ -187,3 +187,17 @@ function bar([fromX, fromY], [toX, toY], width) {
     };
 }
 
+/** Radius of the glow around a line of `width` logical pixels, as under X11. */
+export function glowRadius(width) {
+    return Math.max(6, 1.5 * width);
+}
+
+/** `piece` made `extra` wider and longer around the same line, for a layer of the glow. */
+export function widened(piece, extra) {
+    const length = piece.length + extra;
+    return {
+        ...piece, x: piece.x - extra / 2, y: piece.y - extra / 2, length, height: piece.height + extra,
+        pivotX: (piece.pivotX * piece.length + extra / 2) / length,
+    };
+}
+

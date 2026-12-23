@@ -1,6 +1,8 @@
 // Where the overlays of a stroke go, and the pieces of its line.
 
-import {ArrowTrail, MAXIMUM_SEGMENTS, TrailPath, arrowHead, monitorAt, overlayOrigin} from '../lib/logic/geometry.js';
+import {
+    ArrowTrail, MAXIMUM_SEGMENTS, TrailPath, arrowHead, glowRadius, monitorAt, overlayOrigin, widened,
+} from '../lib/logic/geometry.js';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import {assert, assertEqual, test} from './harness.js';
@@ -123,5 +125,20 @@ test('the arrow grows with the scale factor of the shell', () => {
     for (let x = 8; x <= 160; x += 8)
         step = trail.add(x, 0, 8, 1, 2) ?? step;
     assert(step.arrow.length === 28, 'twice the logical length');
+});
+
+test('a widened bar keeps its line and its pivot', () => {
+    const path = new TrailPath();
+    path.begin(100, 100);
+    const piece = path.add(160, 100, 4);
+    const glow = widened(piece, 12);
+    assertEqual([glow.height, glow.length], [16, piece.length + 12], 'size');
+    assertEqual([glow.x, glow.y], [piece.x - 6, piece.y - 6], 'corner');
+    assert(Math.abs(glow.x + glow.pivotX * glow.length - 100) < 1e-9, 'the pivot stays at the start');
+    assertEqual(glow.angle, piece.angle, 'angle');
+});
+
+test('the glow radius grows with the line, but is never small', () => {
+    assertEqual([glowRadius(2), glowRadius(4), glowRadius(12)], [6, 6, 18], 'radius');
 });
 

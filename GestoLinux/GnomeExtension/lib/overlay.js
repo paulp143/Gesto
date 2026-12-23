@@ -9,7 +9,7 @@ import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import {ArrowTrail, TrailPath, monitorAt, overlayOrigin} from './logic/geometry.js';
+import {ArrowTrail, TrailPath, glowRadius, monitorAt, overlayOrigin, widened} from './logic/geometry.js';
 import {Retirement} from './logic/retirement.js';
 import {UnredirectGuard} from './logic/unredirect.js';
 
@@ -18,6 +18,8 @@ const ACCENT = '3584E4';
 const TRAIL_OPACITY = 217;
 /** Half the base width of the arrow as a share of its length, as in the core. */
 const ARROW_HALF_WIDTH = 0.65;
+/** The glow: two faint layers under the line, wider by the radius (times these) and as opaque as under X11. */
+const GLOW_LAYERS = [{reach: 2, opacity: 31}, {reach: 1, opacity: 61}];
 /** The look of the agent's windows under X11. */
 const HUD_STYLE = 'background-color: rgba(30, 30, 30, 0.88); color: #ffffff; border-radius: 12px; padding: 10px 14px;';
 const ARROWS_STYLE = 'font-size: 22pt; font-weight: bold; text-align: center;';
@@ -40,10 +42,8 @@ export class Overlay {
         /** The effects of the running stroke. */
         this._strokeEffects = this._effects;
         this._trail = null;
-        this._segments = [];
-        /** The bars of the end that moves with the arrow. */
-        this._tail = [];
-        this._arrow = null;
+        /** The line itself and, under it, the layers of the glow: `{actor, extra, segments, tail, arrow}`. */
+        this._layers = [];
         /** Where the running stroke began, `null` without one. */
         this._start = null;
         this._hud = null;
@@ -136,14 +136,28 @@ export class Overlay {
     _showTrail() {
         if (this._start === null || this._trail !== null)
             return;
-        this._trail = new Clutter.Actor({
-            name: 'gesto-trail', opacity: TRAIL_OPACITY,
+        if (this._strokeEffects.glow) {
+            const radius = glowRadius(this._style.width);
+            for (const {reach, opacity} of GLOW_LAYERS)
+                this._layers.push(this._layer('gesto-glow', opacity, reach * radius));
+        }
+        // Added last, so it lies on top of the glow.
+        const line = this._layer('gesto-trail', TRAIL_OPACITY, 0);
+        this._layers.push(line);
+        this._trail = line.actor;
+        this._unredirect.set('trail', true);
+        this._addPoint();
+    }
+
+    /** A container whose bars are `extra` logical pixels wider than the line. */
+    _layer(name, opacity, extra) {
+        const actor = new Clutter.Actor({
+            name, opacity,
             // Painted as one picture, or the pieces would add up their transparency where they meet.
             offscreen_redirect: Clutter.OffscreenRedirect.AUTOMATIC_FOR_OPACITY,
         });
-        Main.uiGroup.add_child(this._trail);
-        this._unredirect.set('trail', true);
-        this._addPoint();
+        Main.uiGroup.add_child(actor);
+        return {actor, extra, segments: [], tail: [], arrow: null};
     }
 
     _addPoint() {
@@ -155,8 +169,10 @@ export class Overlay {
         }
         const scale = this._scale();
         const piece = this._path.add(...this._pointer(), this._style.width * scale);
-        if (piece !== null)
-            this._placeSegment(this._segments, piece.slot, piece);
+        if (piece === null)
+            return;
+        for (const layer of this._layers)
+            this._placeSegment(layer, layer.segments, piece.slot, piece);
     }
 
     /** The committed bars stay, the tail is drawn anew and the arrow moves to the pointer. */
@@ -166,53 +182,58 @@ export class Overlay {
         const step = this._arrowPath.add(x, y, this._style.width * scale, this._strokeEffects.arrowPercent / 100, scale);
         if (step === null)
             return;
-        for (const piece of step.pieces)
-            this._placeSegment(this._segments, piece.slot, piece);
-        step.tail.forEach((piece, index) => this._placeSegment(this._tail, index, piece));
-        for (let index = step.tail.length; index < this._tail.length; index += 1)
-            this._tail[index].hide();
-        this._placeArrow(step.arrow);
+        for (const layer of this._layers) {
+            for (const piece of step.pieces)
+                this._placeSegment(layer, layer.segments, piece.slot, piece);
+            step.tail.forEach((piece, index) => this._placeSegment(layer, layer.tail, index, piece));
+            for (let index = step.tail.length; index < layer.tail.length; index += 1)
+                layer.tail[index].hide();
+            this._placeArrow(layer, step.arrow);
+        }
     }
 
     /** Puts `piece` into the bar `slot` of `bars`, which is made if it is missing. */
-    _placeSegment(bars, slot, piece) {
+    _placeSegment(layer, bars, slot, piece) {
         let segment = bars[slot];
         if (segment === undefined) {
             segment = new St.Widget();
             bars[slot] = segment;
-            this._trail.add_child(segment);
+            layer.actor.add_child(segment);
         }
+        const shape = layer.extra === 0 ? piece : widened(piece, layer.extra * this._scale());
         // St scales the lengths of a style itself.
-        segment.set_style(`background-color: #${this._color()}; border-radius: ${this._style.width / 2}px;`);
-        segment.set_position(piece.x, piece.y);
-        segment.set_size(piece.length, piece.height);
-        segment.set_pivot_point(piece.pivotX, 0.5);
-        segment.rotation_angle_z = piece.angle;
+        segment.set_style(`background-color: #${this._color()}; border-radius: ${(this._style.width + layer.extra) / 2}px;`);
+        segment.set_position(shape.x, shape.y);
+        segment.set_size(shape.length, shape.height);
+        segment.set_pivot_point(shape.pivotX, 0.5);
+        segment.rotation_angle_z = shape.angle;
         segment.show();
     }
 
-    _placeArrow(arrow) {
+    _placeArrow(layer, arrow) {
         if (arrow === null) {
-            this._arrow?.hide();
+            layer.arrow?.hide();
             return;
         }
-        if (this._arrow === null) {
+        const grow = layer.extra / 2 * this._scale();
+        if (layer.arrow === null) {
             const color = this._color();
-            this._arrow = new St.DrawingArea();
-            this._arrow.connect('repaint', area => this._guard(() => paintArrow(area, color)));
-            this._trail.add_child(this._arrow);
+            layer.arrow = new St.DrawingArea();
+            layer.arrow.connect('repaint', area => this._guard(() => paintArrow(area, color, grow)));
+            layer.actor.add_child(layer.arrow);
         }
         const height = 2 * arrow.length * ARROW_HALF_WIDTH;
-        if (this._arrow.width !== arrow.length || this._arrow.height !== height) {
-            this._arrow.set_size(arrow.length, height);
-            this._arrow.queue_repaint();
+        const [width, total] = [arrow.length + 2 * grow, height + 2 * grow];
+        if (layer.arrow.width !== width || layer.arrow.height !== total) {
+            layer.arrow.set_size(width, total);
+            layer.arrow.queue_repaint();
         }
-        this._arrow.set_position(arrow.x - arrow.length, arrow.y - height / 2);
-        this._arrow.set_pivot_point(1, 0.5);
-        this._arrow.rotation_angle_z = arrow.angle;
+        layer.arrow.set_position(arrow.x - arrow.length - grow, arrow.y - height / 2 - grow);
+        layer.arrow.set_pivot_point((arrow.length + grow) / width, 0.5);
+        layer.arrow.rotation_angle_z = arrow.angle;
         // Above the bars that were added since.
-        this._trail.set_child_above_sibling(this._arrow, null);
-        this._arrow.show();
+        layer.actor.set_child_above_sibling(layer.arrow, null);
+        layer.arrow.show();
     }
 
     _color() {
@@ -312,14 +333,13 @@ export class Overlay {
     }
 
     _removeTrail() {
-        const trail = this._trail;
+        const layers = this._layers;
         this._trail = null;
-        this._segments = [];
-        this._tail = [];
-        this._arrow = null;
+        this._layers = [];
         try {
             // Takes its pieces with it.
-            this._retirement.retire(trail);
+            for (const layer of layers)
+                this._retirement.retire(layer.actor);
         } finally {
             this._unredirect.set('trail', false);
         }
@@ -371,16 +391,22 @@ export class Overlay {
     }
 }
 
-/** The arrow points right: its tip is the middle of the right edge. `color` is `RRGGBB`. */
-function paintArrow(area, color) {
+/** The arrow points right: its tip is `grow` left of the middle of the right edge. `color` is `RRGGBB`. */
+function paintArrow(area, color, grow) {
     const [width, height] = area.get_surface_size();
     const context = area.get_context();
     const channel = index => parseInt(color.slice(index, index + 2), 16) / 255;
     context.setSourceRGB(channel(0), channel(2), channel(4));
-    context.moveTo(width, height / 2);
-    context.lineTo(0, 0);
-    context.lineTo(0, height);
+    context.moveTo(width - grow, height / 2);
+    context.lineTo(grow, grow);
+    context.lineTo(grow, height - grow);
     context.closePath();
-    context.fill();
+    if (grow > 0) {
+        context.setLineWidth(2 * grow);
+        context.fillPreserve();
+        context.stroke();
+    } else {
+        context.fill();
+    }
     context.$dispose();
 }
