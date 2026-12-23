@@ -73,6 +73,23 @@ struct TrailArrowTests {
         #expect(arrow.tip == point(3, 4))
     }
 
+    /// Thinning keeps the newest points, so the arrow of a full trail does not move when it is thinned out.
+    @Test func thinningDoesNotTurnTheArrow() throws {
+        var trail = StrokeTrail(maximumPoints: 64)
+        for index in 0..<64 {
+            let angle = Double(index) * 0.1
+            trail.append(point(40 * Foundation.cos(angle), 40 * Foundation.sin(angle), at: index))
+        }
+        let full = trail.points
+        #expect(full.count == 64)
+        let next = point(40 * Foundation.cos(6.4), 40 * Foundation.sin(6.4), at: 64)
+        trail.append(next)
+        #expect(trail.points.count < 64)
+        let thinned = try #require(TrailArrow(points: trail.points, lineWidth: 4, scale: 1, previousHeading: nil))
+        let whole = try #require(TrailArrow(points: full + [next], lineWidth: 4, scale: 1, previousHeading: nil))
+        #expect(thinned == whole)
+    }
+
     /// A long line, then more tiny steps than the lookback: nothing to measure from within reach.
     @Test func theSearchBackIsBounded() {
         var points = line(from: (0, 0), to: (300, 0))

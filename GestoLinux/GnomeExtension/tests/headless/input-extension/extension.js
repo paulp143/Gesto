@@ -180,6 +180,8 @@ export default class GestoTestInput extends Extension {
         // The frames that had to place all bars again.
         const thinningTimes = [];
         let isThinned = false;
+        // What the overlay itself took for the points of the next frame: placing and thinning happen outside the paint.
+        let handling = 0;
         let isPending = false;
         let start = 0;
         let isFinished = true;
@@ -195,7 +197,8 @@ export default class GestoTestInput extends Extension {
             } catch (error) {
                 isFinished = false;
             }
-            const time = GLib.get_monotonic_time() - start;
+            const time = GLib.get_monotonic_time() - start + handling;
+            handling = 0;
             times.push(time);
             if (isThinned)
                 thinningTimes.push(time);
@@ -205,12 +208,14 @@ export default class GestoTestInput extends Extension {
         });
         const timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 17, () => {
             if (index < MEASURED_PIECES) {
+                const handlingStart = GLib.get_monotonic_time();
                 for (let piece = 0; piece < PIECES_PER_FRAME; piece++) {
                     index += 1;
                     const before = overlay._line.count;
                     overlay.handle({type: 'trail-point'});
                     isThinned ||= overlay._line.count < before;
                 }
+                handling += GLib.get_monotonic_time() - handlingStart;
                 isPending = true;
                 return GLib.SOURCE_CONTINUE;
             }

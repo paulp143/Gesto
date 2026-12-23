@@ -109,9 +109,10 @@ struct TrailPlannerTests {
     }
 
     /// The trail keeps a bounded number of points and thins them out; the picture must still match.
-    @Test func thinningOutAVeryLongStrokeRepaintsIt() throws {
+    @Test(arguments: [TrailPlannerTests.arrowOnly, TrailPlannerTests.glowing])
+    func thinningOutAVeryLongStrokeRepaintsIt(effects: TrailEffectsMessage) throws {
         let long = (0...(StrokeTrail.defaultMaximumPoints + 200)).map { (Double($0 % 60) * 4 + 20, Double($0 / 60) * 8 + Double($0 % 7) + 20) }
-        try checkRaster(long, effects: Self.arrowOnly)
+        try checkRaster(long, effects: effects)
     }
 
     @Test func aShortLineHasNoArrow() throws {
