@@ -98,4 +98,30 @@ struct AppearancePaneModelTests {
         #expect(AppearancePaneModel.previewWidth == 288)
         #expect(AppearancePaneModel.previewHeight == 180)
     }
+
+    // MARK: Advanced line settings (issue #350)
+
+    @Test func theAdvancedTextsEqualMacOS() {
+        Localization.$override.withValue(.german) {
+            #expect(AppearancePaneModel.advancedTitle == "Erweitert")
+            #expect(AppearancePaneModel.glowTitle == "Leuchten")
+            #expect(AppearancePaneModel.arrowTitle == "Pfeil an der Spitze")
+            #expect(AppearancePaneModel.arrowSizeTitle == "Pfeilgröße")
+            #expect(AppearancePaneModel.percentText(120) == "120 %")
+        }
+        Localization.$override.withValue(.english) {
+            #expect(AppearancePaneModel.glowTitle == "Glow")
+            #expect(AppearancePaneModel.percentText(120) == "120%")
+        }
+    }
+
+    @Test func theArrowSizeScaleGoesInStepsOfTenPercent() {
+        #expect(AppearancePaneModel.arrowScaleSteps == 5...20)
+        #expect(AppearancePaneModel.arrowPercent(forStep: 12) == 120)
+        #expect(AppearancePaneModel.arrowStep(forPercent: 120) == 12)
+        // A value stored in between is shown rounded; it is only written when the user moves the scale.
+        #expect(AppearancePaneModel.arrowStep(forPercent: 115) == 12)
+        #expect(AppearancePaneModel.arrowStep(forPercent: 50) == 5)
+        #expect(AppearancePaneModel.arrowStep(forPercent: 200) == 20)
+    }
 }

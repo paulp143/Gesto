@@ -78,6 +78,34 @@ public enum AppearancePaneModel {
         }
     }
 
+    // Advanced line settings (issue #350): the texts of macOS `TrailEffectsText`.
+    public static var advancedTitle: String { Localization.text(de: "Erweitert", en: "Advanced") }
+    public static var glowTitle: String { Localization.text(de: "Leuchten", en: "Glow") }
+    public static var glowSubtitle: String {
+        Localization.text(de: "Weicher Schein unter der Linie.", en: "Soft glow beneath the line.")
+    }
+    public static var arrowTitle: String { Localization.text(de: "Pfeil an der Spitze", en: "Arrow at the tip") }
+    public static var arrowSubtitle: String {
+        Localization.text(de: "Zeigt die Richtung der Bewegung.", en: "Shows the direction of movement.")
+    }
+    public static var arrowSizeTitle: String { Localization.text(de: "Pfeilgröße", en: "Arrow size") }
+
+    /// "120 %" (German, with a space) or "120%" (English).
+    public static func percentText(_ percent: Int) -> String {
+        Localization.text(de: "\(percent) %", en: "\(percent)%")
+    }
+
+    /// The arrow size scale counts in tens of percent.
+    public static let arrowScaleSteps =
+        TrailEffects.arrowScaleRange.lowerBound / TrailEffects.arrowScaleStep
+        ... TrailEffects.arrowScaleRange.upperBound / TrailEffects.arrowScaleStep
+
+    public static func arrowPercent(forStep step: Int) -> Int { step * TrailEffects.arrowScaleStep }
+
+    public static func arrowStep(forPercent percent: Int) -> Int {
+        Int((Double(percent) / Double(TrailEffects.arrowScaleStep)).rounded())
+    }
+
     /// "Linienbreite: 4 px".
     public static func trailWidthText(_ width: Int) -> String {
         Localization.text(de: "Linienbreite: \(width) px", en: "Line width: \(width) px")
