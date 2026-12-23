@@ -73,6 +73,15 @@ struct TrailArrowTests {
         #expect(arrow.tip == point(3, 4))
     }
 
+    /// A long line, then more tiny steps than the lookback: nothing to measure from within reach.
+    @Test func theSearchBackIsBounded() {
+        var points = line(from: (0, 0), to: (300, 0))
+        for index in 1...TrailArrow.maximumLookback {
+            points.append(point(300 + Double(index) * 0.1, 0, at: points.count))
+        }
+        #expect(TrailArrow(points: points, lineWidth: 4, scale: 1, previousHeading: nil) == nil)
+    }
+
     /// The first arrow needs a 9 pt chord, so hand jitter at the start shows none. Later 5 pt are enough.
     @Test func theFirstArrowNeedsALongerChordThanTheFollowingOnes() throws {
         // 12 pt along the line, 8.5 pt straight.

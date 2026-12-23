@@ -87,3 +87,24 @@ public struct TrailArrow: Equatable, Sendable {
         return nil
     }
 }
+
+/// Corners of an arrow head with its point at (tipX, tipY), pointing along the unit vector (ux, uy).
+/// Shared by the trail arrow and the HUD symbol (`GestureGlyph`).
+struct ArrowTriangle: Equatable, Sendable {
+    let baseX: Double
+    let baseY: Double
+    let leftX: Double
+    let leftY: Double
+    let rightX: Double
+    let rightY: Double
+
+    init(tipX: Double, tipY: Double, ux: Double, uy: Double, length: Double, halfWidth: Double) {
+        baseX = tipX - ux * length
+        baseY = tipY - uy * length
+        // Normal (-uy, ux).
+        leftX = baseX - uy * halfWidth
+        leftY = baseY + ux * halfWidth
+        rightX = baseX + uy * halfWidth
+        rightY = baseY - ux * halfWidth
+    }
+}

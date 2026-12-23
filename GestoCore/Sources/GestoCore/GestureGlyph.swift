@@ -26,7 +26,7 @@ public struct GestureGlyph: Equatable, Sendable {
     public init?(_ gesture: Gesture, side: Double, padding: Double, lineWidth: Double, headLength: Double) {
         let directions = gesture.directions
         guard !directions.isEmpty, directions.count <= Self.maximumDirections else { return nil }
-        let halfWidth = headLength * TrailArrowHead.halfWidthRatio
+        let halfWidth = headLength * TrailArrow.halfWidthRatio
         let inset = padding + halfWidth
         let available = side - 2 * inset
         guard available > headLength else { return nil }
