@@ -199,6 +199,8 @@ gesto
 
 If autostart is on, logging out and back in does the same. Only one `gesto` process runs at a time; if it does not restart, log out and back in.
 
+Under Wayland with GNOME 46 and the GNOME Shell extension, a later update of the extension takes effect only after you restart Gesto and then log out and back in: first quit and start Gesto, then log out and back in, because GNOME loads the extension only at login.
+
 ### Update hint (optional)
 
 In **Gesto Einstellungen → Allgemein → Updates**, **Nach Updates suchen** is off by default. When you turn it on, Gesto asks GitHub once at start and when you click **Jetzt prüfen** whether a newer version exists (GitHub sees your IP address; nothing else is sent). If there is one, the tray menu gets an entry at the top and the Updates section shows a link to the release page. For the Debian package it also shows the `apt` command above, and Gesto installs nothing itself. A home folder install (above) can install the update with **Jetzt installieren**, and downloads only after you click it. The check runs in the helper `gesto-update`, which starts only while the setting is on and a check runs; it needs `libcurl4`, which `apt` installs with the package. With the setting off, no network access happens at all.

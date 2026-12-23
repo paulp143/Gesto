@@ -148,7 +148,7 @@ assert_file_contains "$FAKE_GH_LOG" "$dist/gesto_1.0.0_amd64.deb"
 assert_file_contains "$FAKE_GH_LOG" "$dist/gesto_1.0.0_amd64.deb.sha256"
 deb_hash=$(cut -d' ' -f1 "$dist/gesto_1.0.0_amd64.deb.sha256")
 assert_file_contains "$FAKE_GH_NOTES" "$deb_hash"
-assert_file_contains "$FAKE_GH_NOTES" "Linux X11, amd64"
+assert_file_contains "$FAKE_GH_NOTES" "Linux, amd64"
 
 # Linux update archive (issue #209). Without --require-linux-update it is never uploaded, even if it is in the folder.
 archive_name="gesto-1.0.0-linux-amd64.tar.gz"

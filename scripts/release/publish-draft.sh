@@ -101,8 +101,8 @@ done
 if [ -e "$deb" ] || [ -L "$deb" ] || [ -e "$deb_sum" ] || [ -L "$deb_sum" ] || [ "$require_deb" -eq 1 ]; then
     deb_hash=$(verify_and_read_checksum "$dir" "$deb_name") || exit 1
     assets+=("$deb" "$deb_sum")
-    header="Gesto $version for macOS 14+ (universal: Apple silicon and Intel) and Linux (X11, amd64)."
-    deb_notes=$'\n'"SHA-256 of \`$deb_name\` (Linux X11, amd64): \`$deb_hash\`"
+    header="Gesto $version for macOS 14+ (universal: Apple silicon and Intel) and Linux (X11 and Wayland, amd64)."
+    deb_notes=$'\n'"SHA-256 of \`$deb_name\` (Linux, amd64): \`$deb_hash\`"
 fi
 
 # The Linux update archive (issue #209) and its signature. Files of another version in the folder are an error,

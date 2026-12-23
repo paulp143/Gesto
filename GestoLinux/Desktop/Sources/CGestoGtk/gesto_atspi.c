@@ -245,7 +245,7 @@ static void atspi_bus_ready(GObject *source, GAsyncResult *result, gpointer data
     }
     atspi->connection = connection;
     atspi->closed_handler = g_signal_connect(atspi->connection, "closed", G_CALLBACK(atspi_connection_closed), atspi);
-    /* The caller hears "connected" when the four registrations were answered (atspi_register_ready). */
+    /* The caller hears "connected" when the five registrations were answered (atspi_register_ready). */
     atspi_subscribe(atspi);
     atspi_unref(atspi);
 }
