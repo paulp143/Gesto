@@ -21,9 +21,9 @@ public struct TrailRepaint: Equatable, Sendable {
 /// Keeps the points of the running stroke and says what to paint for each new one (issues #177, #350). Pure, so it
 /// is tested without X11.
 ///
-/// Without arrow and glow each new point is one segment on top. With them the line ends at the base of the arrow,
-/// which moves with the pointer, so the area of the old and the new end is cleared and painted anew, including every
-/// part of the line that crosses it.
+/// Without arrow and glow each new point is one segment on top. With them the area of the old and the new arrow and
+/// of the new segment is cleared and painted anew, including every part of the line that crosses it. The line itself
+/// always runs through all points; the arrow lies on it.
 public struct TrailPlanner: Sendable {
     /// A box in logical pixels.
     private struct Box: Sendable {
@@ -55,8 +55,8 @@ public struct TrailPlanner: Sendable {
     private let lineWidth: Double
     private let effects: TrailEffectsMessage
     private var trail = StrokeTrail()
-    /// The end of the last picture: the index the line ends at and the box of the parts that move.
-    private var lineEndIndex = 0
+    /// The arrow of the last picture, which also keeps the heading of the stroke, and its box.
+    private var arrow: TrailArrow?
     private var headBox = Box()
     /// Everything painted so far, for the case that the points were thinned out.
     private var painted = Box()
@@ -75,7 +75,7 @@ public struct TrailPlanner: Sendable {
     public mutating func begin(x: Double, y: Double) {
         trail.reset()
         trail.append(GesturePoint(x: x, y: y, timestamp: 0))
-        lineEndIndex = 0
+        arrow = nil
         headBox = Box()
         painted = Box()
     }
@@ -96,25 +96,22 @@ public struct TrailPlanner: Sendable {
             )
         }
 
-        let points = trail.points
-        let head = arrowHead()
-        let end = head?.lineEndIndex ?? points.count - 1
+        arrow = nextArrow()
         var newHead = Box()
-        for point in points[min(end, points.count - 1)...] { newHead.add(point.x, point.y) }
-        if let head { for corner in [head.lineEnd, head.tip, head.baseLeft, head.baseRight] { newHead.add(corner.x, corner.y) } }
+        if let arrow { for corner in [arrow.tip, arrow.baseLeft, arrow.baseRight] { newHead.add(corner.x, corner.y) } }
 
         var box = newHead
-        if points.count <= count {
-            // The points were thinned out: anything may have moved.
+        box.add(x, y)
+        // Thinning moves the line anywhere, so everything painted so far is painted again.
+        if trail.points.count <= count {
             box.add(painted)
         } else {
             box.add(headBox)
-            for point in points[min(lineEndIndex, end, points.count - 2)...] { box.add(point.x, point.y) }
+            box.add(previous.x, previous.y)
         }
-        lineEndIndex = end
         headBox = newHead
         painted.add(box)
-        return repaint(box.rect(margin: margin), head: head)
+        return repaint(box.rect(margin: margin))
     }
 
     /// The whole current picture, as one repaint.
@@ -122,18 +119,20 @@ public struct TrailPlanner: Sendable {
         var box = Box()
         for point in trail.points { box.add(point.x, point.y) }
         box.add(painted)
-        return repaint(box.rect(margin: margin), head: arrowHead())
+        return repaint(box.rect(margin: margin))
     }
 
-    private func arrowHead() -> TrailArrowHead? {
+    private func nextArrow() -> TrailArrow? {
         guard effects.showsArrow else { return nil }
-        return TrailArrowHead(points: trail.points, lineWidth: lineWidth, scale: Double(effects.arrowPercent) / 100)
+        return TrailArrow(
+            points: trail.points, lineWidth: lineWidth, scale: Double(effects.arrowPercent) / 100,
+            previousHeading: arrow?.heading
+        )
     }
 
     /// The runs of the line that cross `area`, and the arrow.
-    private func repaint(_ area: DeviceRect, head: TrailArrowHead?) -> TrailRepaint {
-        var line = trail.points
-        if let head { line = Array(trail.points[0...head.lineEndIndex]) + [head.lineEnd] }
+    private func repaint(_ area: DeviceRect) -> TrailRepaint {
+        let line = trail.points
         var coordinates: [Double] = []
         var runLengths: [Int32] = []
         var isRunning = false
@@ -152,9 +151,9 @@ public struct TrailPlanner: Sendable {
                 isRunning = true
             }
         }
-        let arrow = head.map { [$0.tip.x, $0.tip.y, $0.baseLeft.x, $0.baseLeft.y, $0.baseRight.x, $0.baseRight.y] }
+        let corners = arrow.map { [$0.tip.x, $0.tip.y, $0.baseLeft.x, $0.baseLeft.y, $0.baseRight.x, $0.baseRight.y] }
         return TrailRepaint(
-            area: area, replacesArea: true, coordinates: coordinates, runLengths: runLengths, arrow: arrow,
+            area: area, replacesArea: true, coordinates: coordinates, runLengths: runLengths, arrow: corners,
             glowRadius: glowRadius
         )
     }
