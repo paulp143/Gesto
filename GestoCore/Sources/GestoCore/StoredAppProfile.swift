@@ -16,15 +16,20 @@ public struct StoredAppProfile: Sendable, Equatable {
     /// Only for bundled profiles (issue #74): `false` switches the profile off, its app then uses the
     /// global gestures. Ignored for user profiles. Default `true`; stored only when `false`.
     public internal(set) var isEnabled: Bool
+    /// Only for bundled profiles (issue #346): the user deleted the profile. A deleted profile is switched off and
+    /// has no bindings, so earlier versions, which ignore the marker, read it as switched off. Stored only when `true`.
+    public internal(set) var isDeleted: Bool
 
     /// `nil` if `bundleIdentifier` is invalid (same rules as `LauncherApp`). A name rejected by
     /// `normalizedName` becomes the bundle identifier. Empty gestures are dropped.
-    public init?(bundleIdentifier: String, name: String, bindingOverrides: [Gesture: BindingOverride] = [:], isEnabled: Bool = true) {
+    public init?(bundleIdentifier: String, name: String, bindingOverrides: [Gesture: BindingOverride] = [:], isEnabled: Bool = true,
+                 isDeleted: Bool = false) {
         guard let app = LauncherApp(bundleIdentifier: bundleIdentifier, name: name) else { return nil }
         self.bundleIdentifier = app.bundleIdentifier
         self.name = Self.normalizedName(name) ?? app.bundleIdentifier
-        self.bindingOverrides = bindingOverrides.filter { !$0.key.isEmpty }
-        self.isEnabled = isEnabled
+        self.bindingOverrides = isDeleted ? [:] : bindingOverrides.filter { !$0.key.isEmpty }
+        self.isEnabled = isDeleted ? false : isEnabled
+        self.isDeleted = isDeleted
     }
 
     /// Trimmed (whitespace and newlines) and truncated to `LauncherApp.maximumLength`.
@@ -50,6 +55,7 @@ struct LossyStoredAppProfile: Decodable {
     private enum CodingKeys: String, CodingKey {
         case bundleIdentifier
         case isEnabled
+        case deleted
         case name
         case bindingOverrides
     }
@@ -63,11 +69,13 @@ struct LossyStoredAppProfile: Decodable {
         let name = (try? container.decodeIfPresent(String.self, forKey: .name)) ?? ""
         let isEnabled = (try? container.decodeIfPresent(Bool.self, forKey: .isEnabled)) ?? true
         let entries = (try? container.decodeIfPresent([LossyBindingOverrideEntry].self, forKey: .bindingOverrides)) ?? []
+        let isDeleted = (try? container.decodeIfPresent(Bool.self, forKey: .deleted)) ?? false
         profile = StoredAppProfile(
             bundleIdentifier: identifier,
             name: name,
             bindingOverrides: BindingOverrideCoding.decode(entries),
-            isEnabled: isEnabled
+            isEnabled: isEnabled,
+            isDeleted: isDeleted
         )
     }
 }
@@ -76,13 +84,15 @@ struct LossyStoredAppProfile: Decodable {
 struct EncodedStoredAppProfile: Encodable, Equatable {
     let bundleIdentifier: String
     let isEnabled: Bool?
+    let deleted: Bool?
     let name: String
     let bindingOverrides: [EncodedOverrideEntry]
 
     init(_ profile: StoredAppProfile) {
         bundleIdentifier = profile.bundleIdentifier
-        isEnabled = profile.isEnabled ? nil : false
+        isEnabled = profile.isEnabled && !profile.isDeleted ? nil : false
+        deleted = profile.isDeleted ? true : nil
         name = profile.name
-        bindingOverrides = BindingOverrideCoding.encodedEntries(profile.bindingOverrides)
+        bindingOverrides = profile.isDeleted ? [] : BindingOverrideCoding.encodedEntries(profile.bindingOverrides)
     }
 }

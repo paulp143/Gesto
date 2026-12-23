@@ -41,6 +41,8 @@ public struct GestureEditorModel: Sendable {
     /// The directions of the stroke under way, `nil` while the user does not draw.
     private var stroke: Gesture?
     private let disabledActions: Set<GestureAction>
+    /// The settings the dialog opened with, for the notes.
+    private let settings: GestoSettings
 
     public let choices: [ActionChoice]
     public private(set) var gesture: Gesture
@@ -52,8 +54,9 @@ public struct GestureEditorModel: Sendable {
         self.scope = scope
         self.mode = mode
         disabledActions = settings.disabledActions
+        self.settings = settings
         drawing = GestureDrawing(configuration: settings.recognizerConfiguration)
-        choices = Self.choices(settings)
+        choices = Self.choices(scope, settings)
         switch mode {
         case .add:
             gesture = .empty
@@ -65,12 +68,14 @@ public struct GestureEditorModel: Sendable {
         }
     }
 
-    private static func choices(_ settings: GestoSettings) -> [ActionChoice] {
+    private static func choices(_ scope: GestureScope, _ settings: GestoSettings) -> [ActionChoice] {
         let builtIns = GestureAction.allCases.map { ActionReference.builtIn($0) }
         let system = SystemFunction.allCases.map { ActionReference.system($0) }
         let shortcuts = settings.userShortcuts.map { ActionReference.userShortcut(id: $0.id) }
-        return (builtIns + system + shortcuts).compactMap { reference in
-            guard let bound = settings.boundAction(for: reference), LinuxActionMap.isPerformable(bound) else { return nil }
+        return (builtIns + system + shortcuts + scope.ownShortcuts).compactMap { reference in
+            guard let bound = scope.boundAction(for: reference, in: settings), LinuxActionMap.isPerformable(bound) else {
+                return nil
+            }
             return ActionChoice(reference: reference, title: LinuxActionPresentation.title(for: bound))
         }
     }
@@ -87,11 +92,25 @@ public struct GestureEditorModel: Sendable {
 
     /// What saving does besides the obvious.
     public var note: String? {
-        guard let action = selectedBuiltIn, disabledActions.contains(action) else { return nil }
-        return Localization.text(
-            de: "Diese Aktion ist ausgeschaltet. Speichern schaltet sie ein.",
-            en: "This action is off. Saving turns it on."
-        )
+        var notes: [String] = []
+        if let replaced = replacedGlobalTitle {
+            notes.append(Localization.text(de: "ersetzt global: \(replaced)", en: "replaces global: \(replaced)"))
+        }
+        if let action = selectedBuiltIn, disabledActions.contains(action) {
+            notes.append(Localization.text(
+                de: "Diese Aktion ist ausgeschaltet. Speichern schaltet sie ein.",
+                en: "This action is off. Saving turns it on."
+            ))
+        }
+        return notes.isEmpty ? nil : notes.joined(separator: "\n")
+    }
+
+    /// In a profile, the global action this gesture hides in that app.
+    private var replacedGlobalTitle: String? {
+        guard scope != .global, !gesture.isEmpty,
+              let reference = GestureScope.global.performableReference(for: gesture, in: settings),
+              let bound = settings.boundAction(for: reference) else { return nil }
+        return LinuxActionPresentation.title(for: bound)
     }
 
     private var selectedBuiltIn: GestureAction? {
@@ -147,9 +166,13 @@ public struct GestureEditorModel: Sendable {
         guard canSave else {
             return .refused(message: Localization.text(de: "Wähle eine Geste und eine Aktion.", en: "Choose a gesture and an action."))
         }
+        guard scope.isStorable(in: settings) else {
+            return .refused(message: Localization.text(
+                de: "Dieses Profil kann nicht geändert werden.", en: "This profile cannot be changed."))
+        }
         let original: Gesture? = if case .change(let gesture) = mode { gesture } else { nil }
         if gesture != original, let taken = scope.performableReference(for: gesture, in: settings),
-           let bound = settings.boundAction(for: taken) {
+           let bound = scope.boundAction(for: taken, in: settings) {
             let arrows = LinuxActionPresentation.arrows(gesture)
             let title = LinuxActionPresentation.title(for: bound)
             return .refused(message: Localization.text(

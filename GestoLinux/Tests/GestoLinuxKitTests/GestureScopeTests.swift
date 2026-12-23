@@ -85,4 +85,68 @@ struct GestureScopeTests {
         scope.remove(Gesture(.left), in: &settings)
         #expect(settings.userShortcuts.map(\.id) == ["u"])
     }
+
+    // MARK: Profiles
+
+    private func firefox() throws -> BundledProfileBase {
+        try #require(
+            try ProfileCatalog.load(LinuxProfilesTests.files(), global: Self.defaults).catalog.profiles
+                .map(BundledProfileBase.init).first { $0.bundleIdentifier == "firefox" })
+    }
+
+    @Test func aBundledProfileListsItsGesturesWithoutSwitches() throws {
+        let scope = GestureScope.bundledProfile(try firefox())
+        let rows = scope.rows(.default)
+        let previous = try #require(rows.first { $0.gesture == Gesture(.up, .left) })
+        #expect(previous.title == "Previous Tab")
+        #expect(previous.action == nil)
+        #expect(previous.state == .active)
+        #expect(previous.canRemove)
+        #expect(!previous.canReset)
+    }
+
+    @Test func aTemplateCanBeActivated() throws {
+        let base = try firefox()
+        let scope = GestureScope.bundledProfile(base)
+        var settings = GestoSettings.default
+        let template = Gesture(.down, .left)
+        let before = try #require(scope.rows(settings).first { $0.gesture == template })
+        #expect(before.state == .template)
+        #expect(before.caption == "Vorlage: Stop Loading (aus)")
+        let activated = scope.activateTemplate(template, in: &settings)
+        #expect(activated)
+        #expect(scope.rows(settings).first { $0.gesture == template }?.state == .active)
+    }
+
+    @Test func removingAndRestoringABundledGesture() throws {
+        let scope = GestureScope.bundledProfile(try firefox())
+        var settings = GestoSettings.default
+        scope.remove(Gesture(.up, .left), in: &settings)
+        let removed = try #require(scope.rows(settings).first { $0.gesture == Gesture(.up, .left) })
+        #expect(removed.state == .removed)
+        #expect(removed.caption == "entfernt – Standard: Previous Tab")
+        scope.reset(Gesture(.up, .left), in: &settings)
+        #expect(settings.appProfiles.isEmpty)
+    }
+
+    @Test func anOwnProfileListsItsBindingsAndRemovesThem() {
+        var settings = GestoSettings.default
+        settings.createAppProfile(LauncherApp(bundleIdentifier: "org.example.a", name: "A")!, bundled: [])
+        let scope = GestureScope.ownProfile(bundleIdentifier: "org.example.a")
+        scope.bind(.builtIn(.copy), to: Gesture(.up, .up), in: &settings)
+        let rows = scope.rows(settings)
+        #expect(rows.map(\.gesture) == [Gesture(.up, .up)])
+        #expect(rows.first?.canReset == false)
+        scope.remove(Gesture(.up, .up), in: &settings)
+        #expect(scope.rows(settings).isEmpty)
+    }
+
+    /// The core cannot store a change for an identifier with a space, which only a hand-written JSON file can have.
+    @Test func aProfileTheCoreCannotStoreIsNotChangeable() {
+        let base = BundledProfileBase(ActionProfile(
+            bundleIdentifier: "my app", source: "a.json", bindings: ActionBindings([Gesture(.up): .builtIn(.copy)])))
+        let rows = GestureScope.bundledProfile(base).rows(.default)
+        #expect(rows.first?.state == .unavailable)
+        #expect(rows.first?.canRemove == false)
+    }
 }

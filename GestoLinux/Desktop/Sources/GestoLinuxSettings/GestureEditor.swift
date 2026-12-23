@@ -149,7 +149,10 @@ final class GestureEditor {
             recordedInput(kind: kind, code: code, modifiers: modifiers, label: label)
         }
         gesto_button_set_label(recordButton, Localization.text(de: "Aufnahme abbrechen", en: "Stop Recording"))
-        show(message: Localization.text(de: "Drücke die Kombination. Escape bricht ab.", en: "Press the combination. Escape cancels."))
+        show(message: Localization.text(
+            de: "Drücke die Kombination. Escape bricht ab. Kombinationen, die der Desktop selbst nutzt, kommen hier nicht an.",
+            en: "Press the combination. Escape cancels. Combinations the desktop uses itself do not arrive here."
+        ))
     }
 
     private func stopRecording() {

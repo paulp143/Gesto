@@ -182,4 +182,64 @@ struct GestureEditorModelTests {
         model.draw(.cancelled, x: 0, y: 0)
         #expect(model.displayedGesture == Gesture(.left))
     }
+
+    @Test func inAProfileTheGlobalGestureIsOnlyANote() throws {
+        var settings = GestoSettings.default
+        settings.createAppProfile(LauncherApp(bundleIdentifier: "org.example.a", name: "A")!, bundled: [])
+        var model = GestureEditorModel(
+            scope: .ownProfile(bundleIdentifier: "org.example.a"), mode: .add, settings: settings)
+        model.append(.left)
+        model.choose(try index(of: .builtIn(.copy), in: model))
+        #expect(model.note == "ersetzt global: Zurück")
+        #expect(model.save(shortcutTitle: "", in: &settings) == .saved)
+        #expect(settings.appProfileReference(for: Gesture(.left), bundleIdentifier: "org.example.a") == .builtIn(.copy))
+    }
+
+    @Test func aBundledProfileOffersItsOwnShortcuts() throws {
+        let base = try #require(
+            try ProfileCatalog.load(LinuxProfilesTests.files(), global: Self.defaults).catalog.profiles
+                .map(BundledProfileBase.init).first { $0.bundleIdentifier == "firefox" })
+        let model = GestureEditorModel(scope: .bundledProfile(base), mode: .change(Gesture(.up, .left)), settings: .default)
+        let previous = try index(of: .profileShortcut(title: "Previous Tab"), in: model)
+        #expect(model.selectedChoice == previous)
+    }
+
+    // MARK: Profiles that cannot be stored
+
+    private static let spaced = BundledProfileBase(ActionProfile(
+        bundleIdentifier: "my app", source: "a.json", bindings: ActionBindings([Gesture(.up): .builtIn(.copy)])))
+
+    private func refusedMessage(_ scope: GestureScope, _ settings: inout GestoSettings) throws -> Bool {
+        var model = GestureEditorModel(scope: scope, mode: .add, settings: settings)
+        model.append(.down)
+        model.record(try shortcut("k", title: "Strg+K"))
+        if case .refused = model.save(shortcutTitle: "", in: &settings) { return true }
+        return false
+    }
+
+    @Test func aProfileWithASpaceInItsIdentifierRefusesAndStoresNothing() throws {
+        var settings = GestoSettings.default
+        let refused = try refusedMessage(.bundledProfile(Self.spaced), &settings)
+        #expect(refused)
+        #expect(settings == .default)
+    }
+
+    @Test func aProfileDeletedWhileTheDialogWasOpenRefusesAndStoresNothing() throws {
+        var settings = GestoSettings.default
+        settings.deleteBundledProfile(Self.spaced)
+        let base = BundledProfileBase(ActionProfile(
+            bundleIdentifier: "com.example.a", source: "a.json", bindings: ActionBindings([Gesture(.up): .builtIn(.copy)])))
+        settings.deleteBundledProfile(base)
+        let before = settings
+        let refused = try refusedMessage(.bundledProfile(base), &settings)
+        #expect(refused)
+        #expect(settings == before)
+    }
+
+    @Test func anOwnProfileThatIsGoneRefuses() throws {
+        var settings = GestoSettings.default
+        let refused = try refusedMessage(.ownProfile(bundleIdentifier: "com.example.gone"), &settings)
+        #expect(refused)
+        #expect(settings == .default)
+    }
 }
