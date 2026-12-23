@@ -72,10 +72,11 @@ struct SettingsPaneModelsTests {
         #expect(Self.row(for: gesture, in: Self.rows(settings)) == nil)
     }
 
-    @Test func removedDefaultIsNotListed() {
+    /// A removed default stays listed so that it can be restored.
+    @Test func removedDefaultIsListedAsRemoved() {
         var settings = GestoSettings.default
         settings.setGlobalBinding(nil, for: Gesture(.left), defaults: Self.defaults)
-        #expect(Self.row(for: Gesture(.left), in: Self.rows(settings)) == nil)
+        #expect(Self.row(for: Gesture(.left), in: Self.rows(settings))?.state == .removed)
     }
 
     @Test func systemFunctionRowHasNoSwitchableAction() throws {

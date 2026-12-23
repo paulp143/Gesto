@@ -78,6 +78,8 @@ void gesto_widget_set_margins(void *widget, int margin);
 void gesto_widget_set_hexpand(void *widget, int expand);
 void gesto_widget_set_visible(void *widget, int visible);
 void gesto_widget_set_sensitive(void *widget, int sensitive);
+/* Also the accessible label, for buttons that show only a symbol. */
+void gesto_widget_set_tooltip(void *widget, const char *text);
 void *gesto_switch_new(void);
 void gesto_switch_set_active(void *gtk_switch, int active);
 void *gesto_spin_new(int minimum, int maximum);
@@ -131,7 +133,7 @@ void *gesto_entry_new(const char *placeholder);
 void gesto_window_set_default_button(void *window, void *button);
 
 /* The trigger recorder (issue #282). kind 0 button (code = GDK button), 1 key (code = X hardware keycode, label =
- * name of the key), 2 modifiers changed. modifiers: 1 shift, 2 control, 4 alt, 8 super. The recorder sees the
+ * name of the key), 2 modifiers changed. modifiers: 1 shift, 2 control, 4 alt, 8 super, 16 AltGr held. The recorder sees the
  * window's events in the capture phase; handled key events stop there, a plain left click is passed on. */
 typedef void (*gesto_trigger_cb)(void *context, int kind, unsigned code, unsigned modifiers, const char *label);
 void *gesto_trigger_capture_start(void *window, gesto_trigger_cb cb, void *context, gesto_release release);
@@ -151,6 +153,11 @@ void gesto_position_preview_connect_drop(void *preview, gesto_point_cb cb, void 
 typedef void (*gesto_stroke_cb)(void *context, int phase, double x, double y);
 void *gesto_stroke_area_new(int width, int height, int line_width, unsigned rgb);
 void gesto_stroke_area_connect(void *area, gesto_stroke_cb cb, void *ctx, gesto_release release);
+
+/* The keyboard layout for a recorded combination (issue #345): the length written, 0 if unknown. The first is the
+   bytes of _XKB_RULES_NAMES (X11), the second the active xkb input source of GNOME, such as "de+nodeadkeys". */
+int gesto_x11_layout_rules(unsigned char *buffer, int size);
+int gesto_gnome_input_source(char *buffer, int size);
 
 /*
  * Overlay (X11 only): the HUD and the help bar, placed by the daemon's settings. Both windows

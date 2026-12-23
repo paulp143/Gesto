@@ -46,13 +46,18 @@ public enum LinuxFunctionMenu {
     /// "Strg+Umschalt+R" / "Ctrl+Shift+R". Order Strg, Alt, Umschalt, as the trigger texts. `.command` reads as Strg
     /// too, because `LinuxKeyStroke` sends Ctrl for it: the menu must show what is really sent.
     public static func shortcutLabel(_ keys: KeyCombination) -> String {
+        shortcutLabel(keys, keyName: nil)
+    }
+
+    /// `name` replaces the name of the key, for a caller that knows the label of the pressed key (issue #345).
+    static func shortcutLabel(_ keys: KeyCombination, keyName name: String?) -> String {
         var parts: [String] = []
         if keys.modifiers.contains(.control) || keys.modifiers.contains(.command) {
             parts.append(Localization.text(de: "Strg", en: "Ctrl"))
         }
         if keys.modifiers.contains(.option) { parts.append("Alt") }
         if keys.modifiers.contains(.shift) { parts.append(Localization.text(de: "Umschalt", en: "Shift")) }
-        parts.append(keyName(keys.key))
+        parts.append(name ?? keyName(keys.key))
         return parts.joined(separator: "+")
     }
 
