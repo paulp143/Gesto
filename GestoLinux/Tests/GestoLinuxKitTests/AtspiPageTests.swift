@@ -185,6 +185,20 @@ struct AtspiPageTests {
         #expect(result.page == PageAddress(host: "127.0.0.1", path: "/page.html"))
     }
 
+    /// A broken app whose tree leads back to the window (and a node to itself) must not loop the read: the window is
+    /// placed once, and the page below it is still found.
+    @Test func aCycleInTheTreeDoesNotLoopTheRead() {
+        let backend = FakeBackend()
+        let window = backend.window()
+        let panel = backend.add("panel", under: window)
+        backend.entries[panel]?.children.append(window)
+        backend.entries[panel]?.children.append(panel)
+        backend.add("document web", under: panel, state: Self.shown, uri: "http://127.0.0.1:8123/cycle")
+        let result = Self.run(backend)
+        #expect(result.finished)
+        #expect(result.page == PageAddress(host: "127.0.0.1", path: "/cycle"))
+    }
+
     @Test func nothingBelowTheDocumentIsRead() throws {
         let backend = FakeBackend()
         let window = backend.window()

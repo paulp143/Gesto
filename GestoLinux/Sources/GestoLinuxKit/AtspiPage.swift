@@ -210,6 +210,9 @@ public final class AtspiPageQuery {
     /// was opened. Kept only while this read runs.
     private var parentOfNode: [AtspiNodeRef: AtspiNodeRef] = [:]
     private var childrenOfNode: [AtspiNodeRef: [AtspiNodeRef]] = [:]
+    /// The windows of the current walk and every node placed under them: a node is placed once, so a child that was
+    /// seen before (a cycle in the tree of a broken app) is not placed again and the walk cannot loop.
+    private var knownNodes: Set<AtspiNodeRef> = []
     /// Every document that is shown, a web page or not.
     private var shownDocuments: [AtspiNodeRef] = []
     /// The check by the way to the document, while it runs.
@@ -353,6 +356,7 @@ public final class AtspiPageQuery {
     /// one call after the other made a window of 100 nodes cost the whole deadline. First the children of `parents`,
     /// which are on `depth`, then the roles of those children.
     private func expandLevel(_ parents: [AtspiNodeRef], depth: Int) {
+        if depth == 0 { knownNodes = [] }
         var childrenOfParent = [[AtspiNodeRef]](repeating: [], count: parents.count)
         forEachConcurrently(parents.count, { index, done in
             self.backend.children(of: parents[index]) { result in
@@ -360,11 +364,17 @@ public final class AtspiPageQuery {
                 done()
             }
         }, then: {
+            self.knownNodes.formUnion(parents)
+            var placed: [AtspiNodeRef] = []
             for (parent, children) in zip(parents, childrenOfParent) {
                 self.childrenOfNode[parent] = children
-                for child in children { self.parentOfNode[child] = parent }
+                for child in children where !self.knownNodes.contains(child) {
+                    self.knownNodes.insert(child)
+                    self.parentOfNode[child] = parent
+                    placed.append(child)
+                }
             }
-            self.readLevel(Array(childrenOfParent.joined()), depth: depth + 1)
+            self.readLevel(placed, depth: depth + 1)
         })
     }
 
@@ -477,17 +487,20 @@ public final class AtspiPageQuery {
         finish(isSure ? pages[0] : nil, because: reason)
     }
 
+    /// The window above `node`. A node that was already passed ends the climb, so a cycle in the map cannot loop.
     private func window(of node: AtspiNodeRef) -> AtspiNodeRef {
         var current = node
-        while let parent = parentOfNode[current] { current = parent }
+        var passed: Set<AtspiNodeRef> = [node]
+        while let parent = parentOfNode[current], passed.insert(parent).inserted { current = parent }
         return current
     }
 
-    /// From the window down to the parent of `document`.
+    /// From the window down to the parent of `document`. Stops at a node that was already passed, as `window(of:)`.
     private func path(to document: AtspiNodeRef) -> [AtspiPathStep] {
         var steps: [AtspiPathStep] = []
         var current = document
-        while let parent = parentOfNode[current] {
+        var passed: Set<AtspiNodeRef> = [document]
+        while let parent = parentOfNode[current], passed.insert(parent).inserted {
             steps.append(AtspiPathStep(node: parent, children: childrenOfNode[parent] ?? []))
             current = parent
         }
