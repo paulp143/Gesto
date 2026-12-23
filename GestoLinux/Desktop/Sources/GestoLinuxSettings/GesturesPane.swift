@@ -122,7 +122,7 @@ final class GesturesPane {
         let change = gesto_button_new(Localization.text(de: "Ändern…", en: "Change…"))!
         onClicked(change) { [unowned self] in
             guard let parent = parentWindow else { return }
-            GestureEditor.present(parent: parent, actionTitle: row.title) { [unowned self] newGesture in
+            GestureEditor.present(parent: parent, actionTitle: row.title, settings: controller.settings) { [unowned self] newGesture in
                 var moved = false
                 controller.change { moved = $0.moveGlobalBinding(from: row.gesture, to: newGesture, defaults: LinuxActionMap.defaults) }
                 return moved

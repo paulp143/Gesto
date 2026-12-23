@@ -50,7 +50,9 @@ private final class RecordingDesktop: DesktopBackend {
 
     func start(_ events: DesktopEvents) { self.events = events }
     func stop() {}
-    func activeWindow() -> ActiveWindow? { nil }
+    /// The window the daemon reads again when it needs more than the change told (a settings dialog).
+    var frontWindow: ActiveWindow?
+    func activeWindow() -> ActiveWindow? { frontWindow }
     func keyboardLayout() -> DesktopKeyboardLayout? { nil }
     func modifiersHeld(_ completion: @escaping @MainActor (Bool) -> Void) { completion(false) }
     var triggerAvailability: TriggerAvailability = .available([])
@@ -251,6 +253,12 @@ private struct Daemon {
             desktop.events?.windowChanged(ActiveWindow(id: window, appIdentifier: app, isNormal: true))
         }
         desktop.events?.appChanged(app)
+    }
+
+    /// A window of the settings app in front; the change itself always reads as normal, as under X11.
+    func focusSettings(window: UInt32, isDialog: Bool) {
+        desktop.frontWindow = ActiveWindow(id: window, appIdentifier: "gesto-settings", isNormal: !isDialog)
+        focus("gesto-settings", window: window)
     }
 
     /// Writes the settings; the daemon notices through the file, so the caller waits for what it should do.
@@ -456,6 +464,51 @@ struct DaemonIOTests {
         daemon.focus(Self.brave, window: 2)
         #expect(agent.pageWatches.count > asked)
         #expect(agent.rechecks == 1)
+    }
+
+    @Test func aDialogOfTheSettingsGivesBackTheTriggerUntilItCloses() throws {
+        let daemon = try Daemon(blocking: nil)
+        defer { daemon.tearDown() }
+        daemon.focusSettings(window: 1, isDialog: false)
+        #expect(!daemon.source.gesturesBlocked)
+        daemon.focusSettings(window: 2, isDialog: true)
+        #expect(daemon.source.gesturesBlocked)
+        #expect(daemon.desktop.isTriggerSuspended)
+        daemon.focusSettings(window: 1, isDialog: false)
+        #expect(!daemon.source.gesturesBlocked)
+        #expect(!daemon.desktop.isTriggerSuspended)
+    }
+
+    /// Without an active window there is no window change, only the app change.
+    @Test func theDialogBlockEndsWhenNoWindowIsInFront() throws {
+        let daemon = try Daemon(blocking: nil)
+        defer { daemon.tearDown() }
+        daemon.focusSettings(window: 2, isDialog: true)
+        daemon.desktop.frontWindow = nil
+        daemon.focus(nil)
+        #expect(!daemon.source.gesturesBlocked)
+    }
+
+    @Test func aBlockedPageStaysBlockedAfterADialogOfTheSettings() throws {
+        let daemon = try Daemon(blocking: Self.blockingSettings())
+        defer { daemon.tearDown() }
+        let agent = try #require(daemon.agent)
+        daemon.focusSettings(window: 2, isDialog: true)
+        daemon.focus(Self.brave)
+        agent.reportPage("blocked.example", "/")
+        #expect(daemon.source.gesturesBlocked)
+    }
+
+    /// A dialog that opens during a stroke does not cancel it.
+    @Test func aDialogDuringAStrokeComesIntoForceAfterIt() throws {
+        let daemon = try Daemon(blocking: nil)
+        defer { daemon.tearDown() }
+        let arguments = try #require(daemon.source.arguments)
+        arguments.onStrokeProgress(.pressed)
+        daemon.focusSettings(window: 2, isDialog: true)
+        #expect(!daemon.source.gesturesBlocked)
+        arguments.onStrokeEnd(.gesture(Gesture(.left)))
+        #expect(daemon.source.gesturesBlocked)
     }
 
     @Test func theBlockSurvivesAPauseAndItsResume() throws {

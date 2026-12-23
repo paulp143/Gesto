@@ -124,17 +124,22 @@ final class SettingsApp {
         })
         aboutPane = about
 
-        // Tabs in this order; the window opens on "Allgemein" while the input rights are missing.
+        // Tabs in the order of macOS (`SettingsTab`); the window opens on "Allgemein", the first one.
+        let tabs = SettingsTab.visible(showsBlocked: sites != nil)
         let notebook = gesto_notebook_new()!
-        gesto_notebook_insert(notebook, gestures.root, Localization.text(de: "Gesten", en: "Gestures"), -1)
-        gesto_notebook_insert(notebook, apps.root, "Apps", -1)
-        if let sites { gesto_notebook_insert(notebook, sites.root, SitesPaneModel.tabTitle, -1) }
-        gesto_notebook_insert(notebook, searchMenu.root, SearchMenuPaneModel.tabTitle, -1)
-        gesto_notebook_insert(notebook, appearance.root, Localization.text(de: "Darstellung", en: "Appearance"), -1)
-        let generalIndex: Int32 = sites == nil ? 4 : 5
-        gesto_notebook_insert(notebook, general.root, Localization.text(de: "Allgemein", en: "General"), -1)
-        // Last, so generalIndex stays the position of "Allgemein".
-        gesto_notebook_insert(notebook, about.root, AboutPaneModel.tabTitle, -1)
+        for tab in tabs {
+            let page: Widget? = switch tab {
+            case .general: general.root
+            case .appearance: appearance.root
+            case .gestures: gestures.root
+            case .apps: apps.root
+            case .searchMenu: searchMenu.root
+            case .blocked: sites?.root
+            case .about: about.root
+            }
+            if let page { gesto_notebook_insert(notebook, page, tab.title, -1) }
+        }
+        let generalIndex = Int32(SettingsTab.index(of: .general, in: tabs) ?? 0)
         let window = gesto_window_new(application, Localization.text(de: "Gesto Einstellungen", en: "Gesto Settings"), 600, 680)!
         gesto_window_set_child(window, notebook)
         gestures.parentWindow = window

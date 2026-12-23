@@ -112,6 +112,22 @@ public struct ActiveWindow: Equatable, Sendable {
     }
 }
 
+/// While a dialog of the settings window is in front, the trigger belongs to the dialog (issue #343): the gesture
+/// is drawn there with any mouse button, and nothing may be performed. The main window of the settings keeps
+/// its gestures.
+public enum SettingsDialogRule {
+    /// `true` for the settings window and its dialogs; compared without regard to case, like the profiles.
+    public static func isSettingsApp(_ identifier: String?) -> Bool {
+        identifier?.lowercased() == LinuxAppIdentity.settingsAppIdentifier
+    }
+
+    /// `true` only for a dialog of the settings, which is not a normal window.
+    public static func blocksGestures(_ window: ActiveWindow?) -> Bool {
+        guard let window else { return false }
+        return isSettingsApp(window.appIdentifier) && !window.isNormal
+    }
+}
+
 /// Which window counts as the Files window that the search menu opened (issue #230).
 public enum FilesWindowRule {
     /// The `WM_CLASS` class of Nautilus (`org.gnome.Nautilus`), matched case-insensitively like the profiles.
