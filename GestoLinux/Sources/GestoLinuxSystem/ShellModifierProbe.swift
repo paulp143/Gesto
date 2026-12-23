@@ -46,6 +46,10 @@ package final class ShellModifierProbe: ModifierProbe {
         let deadline = MonotonicClock.nowMicroseconds() + timeout * 1000
         var buffer = [UInt8](repeating: 0, count: 256)
         while true {
+            // The deadline holds for every pass, also one that only read other lines: a peer that keeps sending must not
+            // hold the key press up.
+            let remaining = (deadline - MonotonicClock.nowMicroseconds() + 999) / 1000
+            guard remaining > 0 else { return nil }
             let count = buffer.withUnsafeMutableBytes { Glibc.read(descriptor, $0.baseAddress, $0.count) }
             if count > 0 {
                 let lines = buffer.withUnsafeBytes {
@@ -60,8 +64,6 @@ package final class ShellModifierProbe: ModifierProbe {
                 continue
             }
             if count == 0 || (errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR) { return nil }
-            let remaining = (deadline - MonotonicClock.nowMicroseconds() + 999) / 1000
-            guard remaining > 0 else { return nil }
             var waiting = pollfd(fd: descriptor, events: Int16(POLLIN), revents: 0)
             if poll(&waiting, 1, Int32(remaining)) < 0, errno != EINTR { return nil }
         }
