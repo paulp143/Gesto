@@ -29,8 +29,8 @@ const NOTHING = Object.freeze({kind: 'none', code: 0, mask: 0});
 export class TriggerState {
     /**
      * `effects`: `grab(isStroke)` (false if it did not work), `release()`, `startTimer(milliseconds)`, `stopTimer()`,
-     * `bind(code, mask)` (false if the key is taken), `unbind()`, `track()`, `untrack()`, `playKey(code)`,
-     * `startRebindTimer(milliseconds)`, `stopRebindTimer()`, `modifierState()` and `send(message)`.
+     * `bind(code, mask)` (false if the key is taken), `unbind()`, `track()`, `untrack()`, `playKey(code, missing)`,
+     * `startRebindTimer(milliseconds)`, `stopRebindTimer()`, `modifierState()`, `isModal()` and `send(message)`.
      */
     constructor(effects) {
         this._effects = effects;
@@ -62,9 +62,11 @@ export class TriggerState {
     replay() {
         if (this._watch.kind !== 'key' || this._grab !== null)
             return;
+        // The modifiers that came up before the key is played are pressed virtually around it.
+        const missing = this._watch.mask & ~fromState(this._effects.modifierState());
         this._effects.unbind();
         try {
-            this._effects.playKey(this._watch.code);
+            this._effects.playKey(this._watch.code, missing);
         } finally {
             // Bound again later: in the same tick the played key would fire its own binding.
             this._effects.startRebindTimer(REPLAY_MILLISECONDS);
@@ -109,6 +111,11 @@ export class TriggerState {
             this._isBlocked = false;
             return;
         }
+        // Over a modal of the shell (the window switcher, the overview, a menu) the held keys belong to it: a grab of
+        // our own would swallow their release. They have to come up once before a stroke starts, as for a key alone,
+        // whose binding only works in the normal mode.
+        if (this._effects.isModal())
+            this._isBlocked = true;
         if (buttonIsPressed(state) || this._isBlocked) {
             this._start = null;
             return;
@@ -178,7 +185,18 @@ export class TriggerState {
         this._end();
     }
 
-    /** No connection, disable() or an error: grab, binding and watch go, and nothing is reported. */
+    /**
+     * Something failed: grab, binding and watch go, and the daemon hears that the trigger does not work, so it falls
+     * back to the right button instead of waiting for a trigger that never comes.
+     */
+    failed() {
+        const wasWatching = this._watch.kind !== 'none';
+        this.reset();
+        if (wasWatching)
+            this._effects.send({type: 'trigger-unavailable'});
+    }
+
+    /** No connection or disable(): grab, binding and watch go, and nothing is reported. */
     reset() {
         this._stopWatching();
         this._end();

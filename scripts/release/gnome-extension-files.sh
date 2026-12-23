@@ -16,6 +16,7 @@ gnome_extension_files=(
     lib/logic/geometry.js
     lib/logic/menu-state.js
     lib/logic/modifiers.js
+    lib/logic/replay.js
     lib/logic/retirement.js
     lib/logic/selection-state.js
     lib/logic/trigger-state.js

@@ -53,7 +53,10 @@ function setup({grabs = true, failingTimer = false, taken = false} = {}) {
         untrack: () => {
             world.tracking = false;
         },
-        playKey: code => world.played.push(code),
+        playKey: (code, missing) => {
+            world.played.push(code);
+            world.missing = missing;
+        },
         startRebindTimer: milliseconds => {
             world.rebind = milliseconds;
         },
@@ -61,6 +64,7 @@ function setup({grabs = true, failingTimer = false, taken = false} = {}) {
             world.rebind = null;
         },
         modifierState: () => world.state,
+        isModal: () => world.modal === true,
         send: message => world.sent.push(message),
     });
     return world;
@@ -275,6 +279,64 @@ test('a tapped key is played back and bound again only later', () => {
     assertEqual(world.rebind, REPLAY_MILLISECONDS, 'timer');
     world.trigger.rebind();
     assertEqual(world.bound, {code: F9, mask: 0}, 'bound again');
+});
+
+test('a tap whose Control came up before the key is played with a virtual Control', () => {
+    const world = setup();
+    world.trigger.watch('key', F9, CONTROL);
+    world.state = 0;
+    world.trigger.replay();
+    assertEqual(world.played, [F9], 'played');
+    assertEqual(world.missing, CONTROL, 'Control is missing');
+});
+
+test('a tap whose key came up before Control presses nothing extra', () => {
+    const world = setup();
+    world.trigger.watch('key', F9, CONTROL);
+    world.state = CONTROL_HELD;
+    world.trigger.replay();
+    assertEqual(world.missing, 0, 'Control is still held');
+});
+
+test('of two modifiers only the released one is missing', () => {
+    const world = setup();
+    world.trigger.watch('key', F9, CONTROL_ALT);
+    world.state = CONTROL_HELD;
+    world.trigger.replay();
+    assertEqual(world.missing, ALT, 'only Alt');
+});
+
+test('a failure of the watch is reported so the daemon falls back to the right button', () => {
+    const world = setup();
+    world.trigger.watch('key', F9, 0);
+    world.trigger.failed();
+    assertEqual(world.sent, [{type: 'trigger-unavailable'}], 'reported');
+    assertEqual(world.bound, null, 'unbound');
+    world.trigger.failed();
+    assertEqual(world.sent.length, 1, 'once: nothing is watched any more');
+});
+
+test('modifiers alone: no stroke starts over a modal of the shell, and not before the keys were up once', () => {
+    const world = setup();
+    world.trigger.watch('modifiers', 0, ALT);
+    world.modal = true;
+    movingWith(world, HELD);
+    assertEqual(world.sent, [], 'nothing over the window switcher');
+    world.modal = false;
+    movingWith(world, HELD);
+    assertEqual(world.sent, [], 'the keys are still the ones of the switcher');
+    world.trigger.pointerMoved(100, 100, 0);
+    movingWith(world, HELD);
+    assertEqual(world.sent, [DOWN], 'after a release a stroke starts again');
+});
+
+test('modifiers alone: a modal that opens between the start and the distance discards the start', () => {
+    const world = setup();
+    world.trigger.watch('modifiers', 0, ALT);
+    world.trigger.pointerMoved(100, 100, HELD);
+    world.modal = true;
+    world.trigger.pointerMoved(140, 100, HELD);
+    assertEqual(world.grabbed, 0, 'no grab');
 });
 
 test('nothing is bound again after the watch ended during a replay', () => {

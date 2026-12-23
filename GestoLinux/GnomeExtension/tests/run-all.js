@@ -15,6 +15,7 @@ import './menu-state.test.js';
 import './utf8-cut.test.js';
 import './unredirect.test.js';
 import './retirement.test.js';
+import './replay.test.js';
 import './selection-state.test.js';
 import './uri.test.js';
 

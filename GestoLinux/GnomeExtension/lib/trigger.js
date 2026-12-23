@@ -13,6 +13,7 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {ALT, CONTROL, SHIFT, SUPER, matches} from './logic/modifiers.js';
+import {playWithModifiers} from './logic/replay.js';
 import {TriggerState, WAIT_ACTION_MODE, XKB_OFFSET} from './logic/trigger-state.js';
 
 const ACCELERATOR_NAMES = [[CONTROL, '<Control>'], [ALT, '<Alt>'], [SHIFT, '<Shift>'], [SUPER, '<Super>']];
@@ -41,7 +42,8 @@ export class TriggerControl {
             unbind: () => this._unbind(),
             track: () => this._track(),
             untrack: () => this._untrack(),
-            playKey: code => this._playKey(code),
+            playKey: (code, missing) => this._playKey(code, missing),
+            isModal: () => Main.actionMode !== Shell.ActionMode.NORMAL,
             startRebindTimer: milliseconds => this._startRebindTimer(milliseconds),
             stopRebindTimer: () => this._stopRebindTimer(),
             modifierState: () => this._modifierState(),
@@ -194,12 +196,14 @@ export class TriggerControl {
         global.display.ungrab_accelerator(action);
     }
 
-    _playKey(code) {
+    _playKey(code, missing) {
         this._keyboard ??= Clutter.get_default_backend().get_default_seat()
             .create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
-        const time = GLib.get_monotonic_time();
-        this._keyboard.notify_key(time, code, Clutter.KeyState.PRESSED);
-        this._keyboard.notify_key(time + 1000, code, Clutter.KeyState.RELEASED);
+        let time = GLib.get_monotonic_time();
+        playWithModifiers(code, missing, (key, isPressed) => {
+            time += 1000;
+            this._keyboard.notify_key(time, key, isPressed ? Clutter.KeyState.PRESSED : Clutter.KeyState.RELEASED);
+        });
     }
 
     _startRebindTimer(milliseconds) {
@@ -250,7 +254,7 @@ export class TriggerControl {
         } catch (error) {
             this._onError(error);
             try {
-                this._state.reset();
+                this._state.failed();
             } catch (secondError) {
                 this._onError(secondError);
             }
