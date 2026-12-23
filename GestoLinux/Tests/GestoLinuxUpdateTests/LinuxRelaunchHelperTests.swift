@@ -41,12 +41,16 @@ struct LinuxRelaunchHelperTests {
         func cleanUp() { try? FileManager.default.removeItem(at: root) }
     }
 
+    // Synchronous on purpose: this test holds the lock the script waits for. With `await Task.sleep` it only went on
+    // once a thread of the cooperative pool was free, and other tests block those threads in `waitUntilExit()`. In
+    // CI the script's 5 seconds were over before the lock was released.
     @Test("the script waits for the lock, removes the work folder and then starts Gesto")
-    func scriptWaitsForTheLockThenRemovesTheWorkDirectoryAndStartsGesto() async throws {
+    func scriptWaitsForTheLockThenRemovesTheWorkDirectoryAndStartsGesto() throws {
         let setup = try Setup()
         defer { setup.cleanUp() }
-        // The old Gesto holds the lock.
-        let descriptor = open(setup.lock.path, O_RDWR | O_CREAT, 0o600)
+        // The old Gesto holds the lock. Close-on-exec like the daemon's: a process that another test starts at this
+        // moment could otherwise inherit the descriptor and keep the lock after the `close` below.
+        let descriptor = open(setup.lock.path, O_RDWR | O_CREAT | O_CLOEXEC, 0o600)
         #expect(descriptor >= 0)
         #expect(flock(descriptor, LOCK_EX) == 0)
         let process = Process()
@@ -55,7 +59,7 @@ struct LinuxRelaunchHelperTests {
         process.standardInput = FileHandle.nullDevice
         try process.run()
         // While the lock is held, nothing has happened: the work folder is still there and Gesto has not started.
-        try await Task.sleep(for: .milliseconds(500))
+        Thread.sleep(forTimeInterval: 0.5)
         #expect(FileManager.default.fileExists(atPath: setup.work.path))
         #expect(!FileManager.default.fileExists(atPath: setup.marker.path))
         close(descriptor) // the old Gesto quits
