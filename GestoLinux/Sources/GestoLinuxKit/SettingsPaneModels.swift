@@ -11,8 +11,24 @@ public struct GestureRow: Equatable, Sendable {
     public let action: GestureAction?
     /// `false` if the user switched the action off. Always `true` without a switchable action.
     public let isEnabled: Bool
-    /// `true` if the binding differs from the Linux default (a changed or an added gesture).
+    /// `true` if the binding differs from the Linux default (a changed, added or removed gesture).
     public let isChanged: Bool
+    public let state: State
+    /// How the row differs from the default, e.g. "entfernt – Standard: Zurück"; `nil` for a default row.
+    public let caption: String?
+    /// The default comes back, or an added gesture disappears.
+    public let canReset: Bool
+    public let canRemove: Bool
+
+    public enum State: Equatable, Sendable {
+        case active
+        /// A default the user removed; the title is the one of the default.
+        case removed
+        /// Inactive template of a bundled profile.
+        case template
+        /// The settings file cannot store a change of this row.
+        case unavailable
+    }
 }
 
 /// The rows of the "Gesten" tab.
@@ -39,25 +55,11 @@ public enum GesturesPaneModel {
         return all.filter { query.matches(gesture: $0.gesture, actionTitle: $0.title) }
     }
 
-    /// Every effective global binding in hint order. Left out: a default the user removed (it has no
-    /// action to show) and bindings Linux cannot perform, for example one the settings file got from a
-    /// Mac, so the list never offers a gesture that does nothing.
+    /// Every global binding in hint order, a removed default included so that it can be restored. Left out:
+    /// bindings Linux cannot perform, for example one the settings file got from a Mac, so the list never offers
+    /// a gesture that does nothing.
     public static func rows(_ settings: GestoSettings, defaults: ActionMap) -> [GestureRow] {
-        settings.globalBindingEntries(defaults: defaults).compactMap { entry in
-            guard let reference = entry.reference,
-                  let bound = settings.boundAction(for: reference),
-                  LinuxActionMap.isPerformable(bound) else { return nil }
-            var action: GestureAction?
-            if case .builtIn(let builtIn) = bound { action = builtIn }
-            return GestureRow(
-                gesture: entry.gesture,
-                arrows: LinuxActionPresentation.arrows(entry.gesture),
-                title: LinuxActionPresentation.title(for: bound),
-                action: action,
-                isEnabled: action.map { !settings.disabledActions.contains($0) } ?? true,
-                isChanged: entry.origin != .standard
-            )
-        }
+        GestureScope.globalRows(settings, defaults: defaults)
     }
 }
 
