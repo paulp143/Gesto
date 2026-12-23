@@ -98,7 +98,13 @@ final class GestureListView {
                 controller.change { scope.reset(row.gesture, in: &$0) }
             }
             gesto_box_append(box, restore)
-        case .template, .unavailable:
+        case .template:
+            let activate = gesto_button_new(Localization.text(de: "Aktivieren", en: "Activate"))!
+            onClicked(activate) { [unowned self] in
+                controller.change { scope.activateTemplate(row.gesture, in: &$0) }
+            }
+            gesto_box_append(box, activate)
+        case .unavailable:
             break
         }
         return box

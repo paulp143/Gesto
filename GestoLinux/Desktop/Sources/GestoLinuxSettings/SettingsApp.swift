@@ -143,6 +143,7 @@ final class SettingsApp {
         let window = gesto_window_new(application, Localization.text(de: "Gesto Einstellungen", en: "Gesto Settings"), 600, 680)!
         gesto_window_set_child(window, notebook)
         gestures.parentWindow = window
+        apps.parentWindow = window
         searchMenu.parentWindow = window
         sites?.parentWindow = window
         self.window = window
