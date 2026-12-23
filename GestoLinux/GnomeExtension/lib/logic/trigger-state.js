@@ -187,13 +187,12 @@ export class TriggerState {
 
     /**
      * Something failed: grab, binding and watch go, and the daemon hears that the trigger does not work, so it falls
-     * back to the right button instead of waiting for a trigger that never comes.
+     * back to the right button instead of waiting for a trigger that never comes. Also when nothing was watched: a
+     * failed answer may have left a wait of the daemon open.
      */
     failed() {
-        const wasWatching = this._watch.kind !== 'none';
         this.reset();
-        if (wasWatching)
-            this._effects.send({type: 'trigger-unavailable'});
+        this._effects.send({type: 'trigger-unavailable'});
     }
 
     /** No connection or disable(): grab, binding and watch go, and nothing is reported. */

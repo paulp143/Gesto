@@ -312,8 +312,12 @@ test('a failure of the watch is reported so the daemon falls back to the right b
     world.trigger.failed();
     assertEqual(world.sent, [{type: 'trigger-unavailable'}], 'reported');
     assertEqual(world.bound, null, 'unbound');
+});
+
+test('a failure without any watch is reported too, as a failed answer may leave a wait of the daemon open', () => {
+    const world = setup();
     world.trigger.failed();
-    assertEqual(world.sent.length, 1, 'once: nothing is watched any more');
+    assertEqual(world.sent, [{type: 'trigger-unavailable'}], 'reported');
 });
 
 test('modifiers alone: no stroke starts over a modal of the shell, and not before the keys were up once', () => {
