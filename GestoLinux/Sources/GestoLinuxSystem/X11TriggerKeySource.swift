@@ -59,10 +59,9 @@ public final class X11TriggerKeySource {
     private var grabs: [Grab] = []
     private var trigger: GestureTrigger = .secondaryButtonDrag
     private var isSuspended = false
-    private var gate = ModifierReleaseGate()
-    /// The actions that wait for the modifiers to come up. After the time limit the wait ends with them.
-    private lazy var releases = ReleaseQueue(makeTimer: { TaskOneShotTimer() }, onTimeout: { [weak self] in
-        self?.endWait()
+    /// The actions that wait for the modifiers to come up. After the time limit the raw key events may go too.
+    lazy var releases = ModifierReleaseWait(makeTimer: { TaskOneShotTimer() }, onTimeout: { [weak self] in
+        self?.updateRawSelection()
     })
     /// Keycode of each modifier key to its X mask bit, from the server's modifier mapping (issue #282).
     private var modifierBits: [UInt32: UInt16] = [:]
@@ -146,8 +145,9 @@ public final class X11TriggerKeySource {
         applyGrabs()
     }
 
-    /// Releases every grab while a pause is active (issue #282): the trigger key then reaches the apps again. Waiting
-    /// actions are dropped: nothing is sent once gestures are paused or the page is blocked.
+    /// Releases every grab while a pause is active (issue #282): the trigger key then reaches the apps again. Actions
+    /// that wait are dropped; the gesture of a stroke that was under way when the page became blocked comes after
+    /// this and still runs.
     public func suspend() {
         isSuspended = true
         dropActions()
@@ -168,18 +168,14 @@ public final class X11TriggerKeySource {
             action()
             return
         }
-        releases.append(action)
-        if gate.begin(required: modifiers, held: heldModifiers()) == .runNow { releases.run() }
+        releases.wait(for: modifiers, held: heldModifiers(), then: action)
+        // While suspended the raw events are off until something waits.
+        updateRawSelection()
     }
 
-    private func dropActions() {
+    /// Nothing waits any more.
+    func dropActions() {
         releases.drop()
-        endWait()
-    }
-
-    /// Stops watching for the release.
-    private func endWait() {
-        _ = gate.flush()
         updateRawSelection()
     }
 
@@ -198,7 +194,6 @@ public final class X11TriggerKeySource {
         connection = nil
         isAvailable = false
         releases.drop()
-        _ = gate.flush()
     }
 
     // MARK: Grabs
@@ -314,10 +309,21 @@ public final class X11TriggerKeySource {
 
     // MARK: Modifiers (issue #282)
 
-    /// Selects the raw key events while a trigger with modifiers is set and the source is not paused, and drops them
-    /// otherwise. Raw events carry no grab, so they are read from every master device.
+    /// Raw key events are needed with modifiers in the trigger, while the source is not paused or an action still
+    /// waits for them to come up.
+    nonisolated static func needsRawKeys(
+        isAvailable: Bool, isSuspended: Bool, hasModifiers: Bool, isWaiting: Bool
+    ) -> Bool {
+        isAvailable && hasModifiers && (!isSuspended || isWaiting)
+    }
+
+    /// Selects or drops the raw key events (`needsRawKeys`). Raw events carry no grab, so they are read from every
+    /// master device.
     private func updateRawSelection() {
-        let wanted = isAvailable && !isSuspended && !trigger.modifiers.isEmpty
+        let wanted = Self.needsRawKeys(
+            isAvailable: isAvailable, isSuspended: isSuspended, hasModifiers: !trigger.modifiers.isEmpty,
+            isWaiting: releases.isWaiting
+        )
         if wanted, !rawSelected {
             loadModifierMap()
             heldMask = queryHeldMask()
@@ -379,11 +385,15 @@ public final class X11TriggerKeySource {
             } else {
                 heldMask &= ~bit
             }
-            if heldMask != before {
+            // While suspended the keys are only followed for a waiting action.
+            if heldMask != before, !isSuspended {
                 onInput(.modifiersChanged(heldPointerModifiers))
             }
-            if !isPress, gate.isWaiting, gate.modifiersChanged(held: heldPointerModifiers) { releases.run() }
-        } else if isPress, case .modifiers = trigger.input,
+            if !isPress, releases.isWaiting {
+                releases.modifiersChanged(held: heldPointerModifiers)
+                updateRawSelection()
+            }
+        } else if isPress, !isSuspended, case .modifiers = trigger.input,
                   heldMask == LinuxTriggerMapping.xMask(for: trigger.modifiers) {
             onInput(.keyDown(code: TriggerKeyInput.unidentifiedKeyCode, modifiers: heldPointerModifiers, isRepeat: false))
         }
@@ -424,8 +434,9 @@ public final class X11TriggerKeySource {
             onInput(.keyDown(code: code, modifiers: modifiers, isRepeat: key.flags & Self.keyRepeatFlag != 0))
         } else {
             onInput(.keyUp(code: code))
-            if gate.isWaiting, gate.modifiersChanged(held: rawSelected ? heldPointerModifiers : heldModifiers()) {
-                releases.run()
+            if releases.isWaiting {
+                releases.modifiersChanged(held: rawSelected ? heldPointerModifiers : heldModifiers())
+                updateRawSelection()
             }
         }
     }

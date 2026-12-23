@@ -13,7 +13,7 @@ final class X11Desktop: DesktopBackend {
     /// Follows the active window and the XKB layout (issues #169, #170). `nil` before `start` or without an X server.
     private var observer: X11DesktopObserver?
     /// Trigger keys (issue #282). `nil` before `start` or without XInput 2.2.
-    private var keys: X11TriggerKeySource?
+    var keys: X11TriggerKeySource?
 
     init(log: @escaping @Sendable (String) -> Void, dumpsWMClass: Bool) {
         self.log = log
@@ -36,7 +36,12 @@ final class X11Desktop: DesktopBackend {
     func wire(_ observer: X11DesktopObserver, to events: DesktopEvents) {
         let log = self.log
         observer.onKeyboardLayoutChange = { _ in events.layoutChanged() }
-        observer.onActiveWindowChange = events.windowChanged
+        observer.onActiveWindowChange = { [weak self] window in
+            // A waiting action was meant for the window before. An action that changes the window itself does not
+            // lose the ones after it: they all run in one go, before this report arrives.
+            self?.keys?.dropActions()
+            events.windowChanged(window)
+        }
         // The X session is over (logout or a crashed server): the agent and the windows are gone, and a
         // daemon left running would make the next login's autostart report "already running".
         observer.onConnectionLost = {

@@ -94,6 +94,37 @@ struct DesktopBackendTests {
         #expect(recorder.events == ["session ended"])
     }
 
+    /// A shortcut meant for one window must not arrive in another that got the focus while the modifiers were held.
+    @Test func anotherWindowDropsTheActionsThatWaitUnderX11() {
+        let recorder = Recorder()
+        let desktop = X11Desktop(log: { _ in }, dumpsWMClass: false)
+        let keys = X11TriggerKeySource(log: { _ in }, onInput: { _ in }, onUnavailable: {})
+        desktop.keys = keys
+        let observer = X11DesktopObserver(log: { _ in })
+        desktop.wire(observer, to: recorder.handlers)
+        var released = false
+        keys.releases.wait(for: [.option], held: [.option]) { released = true }
+        observer.onActiveWindowChange?(ActiveWindow(id: 7, appIdentifier: "gedit", isNormal: true))
+        keys.releases.modifiersChanged(held: [])
+        #expect(!released)
+        #expect(recorder.events == ["window:7"])
+    }
+
+    /// A block or pause ends the raw key events, but the gesture of a stroke under way then still has to see its
+    /// modifiers come up.
+    @Test func theRawKeyEventsStayWhileAnActionWaits() {
+        func needs(available: Bool = true, suspended: Bool, modifiers: Bool = true, waiting: Bool) -> Bool {
+            X11TriggerKeySource.needsRawKeys(
+                isAvailable: available, isSuspended: suspended, hasModifiers: modifiers, isWaiting: waiting
+            )
+        }
+        #expect(needs(suspended: false, waiting: false))
+        #expect(!needs(suspended: true, waiting: false))
+        #expect(needs(suspended: true, waiting: true))
+        #expect(!needs(available: false, suspended: false, waiting: true))
+        #expect(!needs(suspended: false, modifiers: false, waiting: false))
+    }
+
     @Test func onlyAnX11SessionGetsTheX11Desktop() {
         let log: @Sendable (String) -> Void = { _ in }
         #expect(DaemonApp.makeDesktop(for: .x11, log: log, dumpsWMClass: false) is X11Desktop)
