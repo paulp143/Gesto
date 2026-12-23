@@ -287,7 +287,7 @@
         UL: 'Undo',
         UR: 'Redo',
         DR: 'Search menu',
-        UD: 'Open Gesto settings',
+        UD: 'Open app settings',
         D: 'Open the app menu',
         UDUL: 'Quit the app (confirm with ↑ ↓ ↑ →)'
     };
