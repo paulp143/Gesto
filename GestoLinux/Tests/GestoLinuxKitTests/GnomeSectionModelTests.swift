@@ -160,9 +160,17 @@ struct GnomeSectionModelTests {
         #expect(content(facts()).status == "Aktiv. App-Profile wirken, solange Gesto läuft.")
         #expect(content(facts(answer: .extensionInfo(state: 3, version: "1.0.0"))).status
             == "GNOME konnte die Erweiterung nicht laden. Schalte sie aus und wieder ein und melde dich dann neu an.")
-        let unsupported = content(facts(version: "47.1"))
+        let unsupported = content(facts(version: "47.1", installed: false, enabled: false))
         #expect(unsupported.status == "Gesto unterstützt GNOME Shell 46. Hier läuft GNOME Shell 47.1.")
         #expect(!unsupported.isSwitchSensitive)
+    }
+
+    /// Under an unsupported shell the switch stays usable while it is on, so it can be turned off.
+    @Test func anUnsupportedShellKeepsTheSwitchUsableWhileItIsOn() {
+        let on = content(facts(version: "47.1"))
+        #expect(on.state == .unsupported(version: "47.1"))
+        #expect(on.isSwitchOn && on.isSwitchSensitive)
+        #expect(on.status == "Gesto unterstützt GNOME Shell 46. Hier läuft GNOME Shell 47.1.")
     }
 
     @Test func globallyDisabledExtensionsAreOnlyPointedOut() {

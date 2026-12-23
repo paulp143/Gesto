@@ -149,11 +149,14 @@ public enum GnomeSectionModel {
         }
         var state = GnomeExtensionState.resolve(facts)
         let isOn = facts.isInstalled && facts.isEnabled
-        var isSensitive = true
-        if case .unsupported = state { isSensitive = false }
+        // An unsupported shell locks the switch only while it is off: an installed copy stays switchable, so the user
+        // can turn it off again.
+        var isUnsupported = false
+        if case .unsupported = state { isUnsupported = true }
+        let isSensitive = !isUnsupported || isOn
         var status = statusText(state)
         var notice = failure.map(failureText)
-        if userExtensionsDisabled, isSensitive {
+        if userExtensionsDisabled, !isUnsupported {
             let text = Localization.text(
                 de: "In GNOME sind Erweiterungen insgesamt ausgeschaltet. Schalte sie in der App „Erweiterungen“ ein.",
                 en: "Extensions are turned off in GNOME. Turn them on in the “Extensions” app."
