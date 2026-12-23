@@ -29,6 +29,25 @@ public enum GestureScope: Equatable, Sendable {
         }
     }
 
+    /// What `gesture` does in this scope, `nil` if nothing or nothing Linux can perform (such a binding is not
+    /// shown, so it counts as free).
+    func performableReference(for gesture: Gesture, in settings: GestoSettings) -> ActionReference? {
+        switch self {
+        case .global:
+            guard let reference = settings.globalReference(for: gesture, defaults: LinuxActionMap.defaults),
+                  let bound = settings.boundAction(for: reference),
+                  LinuxActionMap.isPerformable(bound) else { return nil }
+            return reference
+        }
+    }
+
+    /// Binds `reference` to `gesture`, or takes the gesture away for `nil`.
+    func bind(_ reference: ActionReference?, to gesture: Gesture, in settings: inout GestoSettings) {
+        switch self {
+        case .global: settings.setGlobalBinding(reference, for: gesture, defaults: LinuxActionMap.defaults)
+        }
+    }
+
     static func globalRows(_ settings: GestoSettings, defaults: ActionMap) -> [GestureRow] {
         settings.globalBindingEntries(defaults: defaults).compactMap { entry in
             let isRemoved = entry.reference == nil
