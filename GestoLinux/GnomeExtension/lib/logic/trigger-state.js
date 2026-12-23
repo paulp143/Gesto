@@ -38,6 +38,10 @@ export class TriggerState {
         /** The user of the grab: `null`, `{id, mask}` of a wait, or `{isStroke: true}`. */
         this._grab = null;
         this._start = null;
+        /** From a replay until its rebind timer: the played key has not passed the compositor yet. */
+        this._isReplaying = false;
+        /** `{id, mask}` of a wait that came during a replay, or `null`. */
+        this._deferredWait = null;
         /** After the limit ran out: the modifiers must come up before they start another stroke. */
         this._isBlocked = false;
     }
@@ -69,13 +73,20 @@ export class TriggerState {
             this._effects.playKey(this._watch.code, missing);
         } finally {
             // Bound again later: in the same tick the played key would fire its own binding.
+            this._isReplaying = true;
             this._effects.startRebindTimer(REPLAY_MILLISECONDS);
         }
     }
 
+    /** The replay is through: the key is bound again, and a wait that came meanwhile starts now. */
     rebind() {
+        this._isReplaying = false;
         if (this._watch.kind === 'key')
             this._bind();
+        const deferred = this._deferredWait;
+        this._deferredWait = null;
+        if (deferred !== null)
+            this.wait(deferred.id, deferred.mask, this._effects.modifierState());
     }
 
     /** The bound key was pressed. */
@@ -139,6 +150,12 @@ export class TriggerState {
         if (this._grab?.isStroke)
             return;
         this._end();
+        // The played key is still on its way. A grab now would get it instead of the app, and its press would start
+        // the next stroke, which plays it back again, without an end.
+        if (this._isReplaying) {
+            this._deferredWait = {id, mask};
+            return;
+        }
         if (areReleased(state, mask)) {
             this._effects.send({type: 'modifiers-released', id});
             return;
@@ -147,6 +164,8 @@ export class TriggerState {
     }
 
     cancelWait(id) {
+        if (this._deferredWait?.id === id)
+            this._deferredWait = null;
         if (this._grab !== null && this._grab.id === id)
             this._end();
     }
@@ -188,7 +207,7 @@ export class TriggerState {
     /**
      * Something failed: grab, binding and watch go, and the daemon hears that the trigger does not work, so it falls
      * back to the right button instead of waiting for a trigger that never comes. Also when nothing was watched: a
-     * failed answer may have left a wait of the daemon open.
+     * failed answer may have left a wait of the daemon open, which the daemon then drops.
      */
     failed() {
         this.reset();
@@ -197,7 +216,11 @@ export class TriggerState {
 
     /** No connection or disable(): grab, binding and watch go, and nothing is reported. */
     reset() {
+        this._deferredWait = null;
         this._stopWatching();
+        // Also when the watch ended during a replay and its timer ran on for the deferred wait.
+        this._isReplaying = false;
+        this._effects.stopRebindTimer();
         this._end();
     }
 
@@ -220,7 +243,11 @@ export class TriggerState {
         if (this._grab?.isStroke)
             this._end();
         if (kind === 'key') {
-            this._effects.stopRebindTimer();
+            // With a deferred wait the timer runs on: it starts that wait once the played key is through.
+            if (this._deferredWait === null) {
+                this._isReplaying = false;
+                this._effects.stopRebindTimer();
+            }
             this._effects.unbind();
         } else if (kind === 'modifiers') {
             this._effects.untrack();

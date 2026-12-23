@@ -306,6 +306,83 @@ test('of two modifiers only the released one is missing', () => {
     assertEqual(world.missing, ALT, 'only Alt');
 });
 
+/** A tapped Ctrl+F9 with Control still held, played back but not yet through. */
+function replaying() {
+    const world = setup();
+    world.trigger.watch('key', F9, CONTROL);
+    world.state = CONTROL_HELD;
+    world.trigger.replay();
+    return world;
+}
+
+test('a wait during a replay takes the keyboard only after it, so the played key reaches the app', () => {
+    const world = replaying();
+    world.trigger.wait('1', CONTROL, CONTROL_HELD);
+    assertEqual(world.grabbed, 0, 'no grab while the key is played');
+    // The press of the played key arrives now: without a grab it starts nothing.
+    world.trigger.keyPressed(CONTROL_HELD, F9_KEYCODE);
+    assertEqual(world.sent, [], 'no stroke');
+    world.trigger.rebind();
+    assertEqual(world.bound, {code: F9, mask: CONTROL}, 'bound again');
+    assertEqual(world.grabbed, 1, 'now waiting');
+    world.state = 0;
+    world.trigger.movedInGrab(0);
+    assertEqual(world.sent, released('1'), 'one answer');
+});
+
+test('modifiers that came up during a replay answer the deferred wait at its end', () => {
+    const world = replaying();
+    world.trigger.wait('1', CONTROL, CONTROL_HELD);
+    world.state = 0;
+    world.trigger.rebind();
+    assertEqual(world.sent, released('1'), 'answered');
+    assertEqual(world.grabbed, 0, 'no grab');
+});
+
+for (const [name, end] of [
+    ['its cancel', world => world.trigger.cancelWait('1')],
+    ['the end of the connection, disable() or the lock screen', world => world.trigger.reset()],
+]) {
+    test(`${name} drops the deferred wait`, () => {
+        const world = replaying();
+        world.trigger.wait('1', CONTROL, CONTROL_HELD);
+        end(world);
+        world.trigger.rebind();
+        assertEqual(world.grabbed, 0, 'no grab');
+        assertEqual(world.sent, [], 'nothing reported');
+    });
+}
+
+test('a newer wait replaces the deferred one, and the cancel of the old one changes nothing', () => {
+    const world = replaying();
+    world.trigger.wait('1', CONTROL, CONTROL_HELD);
+    world.trigger.wait('2', CONTROL, CONTROL_HELD);
+    world.trigger.cancelWait('1');
+    world.trigger.rebind();
+    assertEqual(world.grabbed, 1, 'waiting');
+    world.trigger.movedInGrab(0);
+    assertEqual(world.sent, released('2'), 'the newer one');
+});
+
+test('a watch that ends during a replay keeps the deferred wait and binds nothing', () => {
+    const world = replaying();
+    world.trigger.wait('1', CONTROL, CONTROL_HELD);
+    world.trigger.watch('none', 0, 0);
+    assertEqual(world.rebind, REPLAY_MILLISECONDS, 'the wait still waits for the replay');
+    assertEqual(world.grabbed, 0, 'no grab yet');
+    world.trigger.rebind();
+    assertEqual(world.bound, null, 'not bound');
+    assertEqual(world.grabbed, 1, 'waiting');
+});
+
+test('the end of the connection after the watch ended during a replay leaves no timer', () => {
+    const world = replaying();
+    world.trigger.wait('1', CONTROL, CONTROL_HELD);
+    world.trigger.watch('none', 0, 0);
+    world.trigger.reset();
+    assertEqual(world.rebind, null, 'timer stopped');
+});
+
 test('a failure of the watch is reported so the daemon falls back to the right button', () => {
     const world = setup();
     world.trigger.watch('key', F9, 0);

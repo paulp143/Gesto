@@ -1051,6 +1051,26 @@ input_tests() {
     # No grab is left: the keys reach the app.
     tap 46
     window_got "key 99" 1
+
+    echo "== Ctrl+F9 tapped while an action waits for Ctrl"
+    press 29
+    echo "down up" >"$GESTO_HEADLESS_ROOT/strokes"
+    sleep 0.5
+    lines "$daemon_log" "$shortcut" 1 || die "the shortcut ran while Ctrl was held"
+    local downs keys
+    downs="$(count_of "$daemon_log" "testbed: trigger down")"
+    keys="$(count_of "$GESTO_HEADLESS_ROOT/window.log" "key 65478")"
+    # No movement: the key is played back, and the wait that follows must not catch it.
+    tap 67
+    window_got "key 65478" $((keys + 1))
+    sleep 1
+    lines "$daemon_log" "testbed: trigger down" $((downs + 1)) || die "the played key started strokes of its own"
+    window_still_has "key 65478" $((keys + 1))
+    lines "$daemon_log" "$shortcut" 1 || die "the waiting shortcut ran while Ctrl was held"
+    release 29
+    testbed_logged "$shortcut" 2
+    sleep 0.5
+    lines "$daemon_log" "$shortcut" 2 || die "the waiting shortcut ran more than once"
     stop_testbed
 
     echo "== Ctrl+Alt"
