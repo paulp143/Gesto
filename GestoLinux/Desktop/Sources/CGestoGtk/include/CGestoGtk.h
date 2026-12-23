@@ -173,24 +173,29 @@ void gesto_help_bar_show_at(int x, int y, int width, int height, unsigned second
 void gesto_help_bar_hide(void);
 
 /*
- * Trail (issue #177, gesto_trail.c): an override-redirect 32-bit ARGB window over one monitor with an empty
- * input shape, so clicks pass through. It is drawn incrementally with cairo-xlib, one segment per point;
- * there is no GTK frame clock, no animation and no timer. It needs a compositing manager; without one the
- * trail stays off. All coordinates are X11 device pixels.
+ * Trail (issues #177, #350, gesto_trail.c): an override-redirect 32-bit ARGB window over one monitor with an empty
+ * input shape, so clicks pass through. Swift keeps the points and says what to paint; there is no GTK frame clock,
+ * no animation and no timer. It needs a compositing manager; without one the trail stays off. Coordinates are
+ * logical pixels relative to the monitor of the stroke, unless said otherwise.
  */
 /* 1 if GDK uses X11 and the XShape extension and a 32-bit TrueColor visual exist, else 0. Call after
    gesto_init(). */
 int gesto_trail_init(void);
 /* Width in logical pixels (scaled per monitor), colour 0xRRGGBB, opacity in per mille. */
 void gesto_trail_set_style(int width, unsigned rgb, int alpha_permille);
-/* Prepares a stroke starting at (x, y): picks the monitor containing it by its geometry and checks for a
-   compositing manager (_NET_WM_CM_S<n>). Hides a trail that is still shown. Does not map the window. */
-void gesto_trail_begin(int x, int y);
-/* Maps the window above all others and draws from the start point to the current pointer. No-op without
-   a compositing manager. */
+/* Prepares a stroke starting at (x, y) in device pixels: picks the monitor containing it by its geometry and checks
+   for a compositing manager (_NET_WM_CM_S<n>). Gives the start in logical pixels. Hides a trail that is still shown.
+   Does not map the window. */
+void gesto_trail_begin(int x, int y, double *start_x, double *start_y);
+/* Maps the window above all others. No-op without a compositing manager. */
 void gesto_trail_show(void);
-/* Samples the pointer and draws the segment from the last point to it. No-op unless shown. */
-void gesto_trail_point(void);
+/* The pointer in logical pixels; 0 unless the window is shown. */
+int gesto_trail_pointer(double *x, double *y);
+/* Paints `runs` polylines in the given area, clearing it first if `replaces`. `xy` holds all points one after the
+   other, `run_lengths` the number of points of each run; `arrow_xy` is tip, left and right corner or NULL;
+   `glow_radius` 0 for none. No-op unless shown. */
+void gesto_trail_paint(int x, int y, int width, int height, int replaces, const double *xy, const int *run_lengths,
+                       int runs, const double *arrow_xy, double glow_radius);
 /* Clears what was drawn and unmaps the window. No-op unless shown. */
 void gesto_trail_hide(void);
 /* 1 if the last gesto_trail_begin found a compositing manager. */

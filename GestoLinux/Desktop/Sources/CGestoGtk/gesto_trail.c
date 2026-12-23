@@ -17,8 +17,8 @@
  *
  * One override-redirect window with a 32-bit ARGB visual covers the monitor on which the stroke started.
  * An empty ShapeInput region lets every click pass through, and the window manager never manages it.
- * Segments are drawn incrementally with cairo-xlib: one line from the last point to the current pointer per
- * call. CAIRO_OPERATOR_SOURCE replaces pixels instead of blending, so overlapping segments of one stroke do
+ * Swift (TrailPlanner) keeps the points and says which part of the window to paint; drawing is cairo-xlib.
+ * CAIRO_OPERATOR_SOURCE replaces pixels instead of blending, so overlapping segments of one stroke do
  * not add up their transparency. There is no GTK frame clock, no redraw of the whole monitor, no animation
  * and no timer: drawing happens only when the daemon sends a coalesced point.
  *
@@ -42,9 +42,6 @@ static int monitor_scale = 1;
 
 static gboolean trail_shown = FALSE;
 static gboolean trail_compositor = FALSE;
-/* Last drawn point, relative to the window. */
-static int last_x = 0;
-static int last_y = 0;
 /* Bounding box of everything drawn since the stroke began, relative to the window. */
 static gboolean box_valid = FALSE;
 static double box_x0 = 0;
@@ -171,7 +168,7 @@ void gesto_trail_set_style(int width, unsigned rgb, int alpha_permille) {
     style_alpha = alpha_permille / 1000.0;
 }
 
-void gesto_trail_begin(int x, int y) {
+void gesto_trail_begin(int x, int y, double *start_x, double *start_y) {
     if (!trail_ready) {
         return;
     }
@@ -192,28 +189,14 @@ void gesto_trail_begin(int x, int y) {
     monitor_height = monitor.height;
     monitor_scale = scale;
     trail_compositor = has_compositor();
-    last_x = x - monitor_x;
-    last_y = y - monitor_y;
+    *start_x = (double)(x - monitor_x) / monitor_scale;
+    *start_y = (double)(y - monitor_y) / monitor_scale;
     box_valid = FALSE;
 }
 
-static void draw_segment(int from_x, int from_y, int to_x, int to_y) {
-    double width = style_width * monitor_scale;
-    cairo_set_operator(trail_cr, CAIRO_OPERATOR_SOURCE);
-    cairo_set_line_width(trail_cr, width);
-    cairo_set_source_rgba(trail_cr, style_red, style_green, style_blue, style_alpha);
-    cairo_move_to(trail_cr, from_x, from_y);
-    cairo_line_to(trail_cr, to_x, to_y);
-    cairo_stroke(trail_cr);
-    extend_box(from_x, from_y, width / 2 + 2);
-    extend_box(to_x, to_y, width / 2 + 2);
-    cairo_surface_flush(trail_surface);
-    XFlush(trail_display);
-}
-
-void gesto_trail_point(void) {
+int gesto_trail_pointer(double *x, double *y) {
     if (!trail_shown) {
-        return;
+        return 0;
     }
     Window root_return;
     Window child_return;
@@ -224,16 +207,43 @@ void gesto_trail_point(void) {
     unsigned int mask;
     if (!XQueryPointer(trail_display, DefaultRootWindow(trail_display), &root_return, &child_return,
                        &root_x, &root_y, &window_x, &window_y, &mask)) {
+        return 0;
+    }
+    *x = (double)(root_x - monitor_x) / monitor_scale;
+    *y = (double)(root_y - monitor_y) / monitor_scale;
+    return 1;
+}
+
+/* Adds the runs to the path: x0, y0, x1, y1 … in logical pixels. */
+static void add_runs(const double *xy, const int *run_lengths, int runs) {
+    for (int run = 0; run < runs; run++) {
+        cairo_move_to(trail_cr, xy[0], xy[1]);
+        for (int point = 1; point < run_lengths[run]; point++) {
+            cairo_line_to(trail_cr, xy[2 * point], xy[2 * point + 1]);
+        }
+        xy += 2 * run_lengths[run];
+    }
+}
+
+void gesto_trail_paint(int x, int y, int width, int height, int replaces, const double *xy, const int *run_lengths,
+                       int runs, const double *arrow_xy, double glow_radius) {
+    if (!trail_shown) {
         return;
     }
-    int x = root_x - monitor_x;
-    int y = root_y - monitor_y;
-    if (x == last_x && y == last_y) {
-        return;
-    }
-    draw_segment(last_x, last_y, x, y);
-    last_x = x;
-    last_y = y;
+    cairo_save(trail_cr);
+    cairo_scale(trail_cr, monitor_scale, monitor_scale);
+    cairo_rectangle(trail_cr, x, y, width, height);
+    cairo_clip(trail_cr);
+    cairo_set_operator(trail_cr, CAIRO_OPERATOR_SOURCE);
+    cairo_set_line_width(trail_cr, style_width);
+    cairo_set_source_rgba(trail_cr, style_red, style_green, style_blue, style_alpha);
+    add_runs(xy, run_lengths, runs);
+    cairo_stroke(trail_cr);
+    cairo_restore(trail_cr);
+    extend_box(x * monitor_scale, y * monitor_scale, 0);
+    extend_box((x + width) * monitor_scale, (y + height) * monitor_scale, 0);
+    cairo_surface_flush(trail_surface);
+    XFlush(trail_display);
 }
 
 void gesto_trail_show(void) {
@@ -242,7 +252,6 @@ void gesto_trail_show(void) {
     }
     XMapRaised(trail_display, trail_window);
     trail_shown = TRUE;
-    gesto_trail_point();
 }
 
 void gesto_trail_hide(void) {

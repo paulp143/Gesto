@@ -23,6 +23,9 @@ final class AgentOverlay {
     /// `true` between a successful `strokeBegin` and the end of the stroke, so a trail is never shown without
     /// having been started.
     private var trailIsArmed = false
+    private var effects = TrailEffectsMessage.none
+    /// The points of the running stroke; `nil` without a trail.
+    private var planner: TrailPlanner?
 
     init(canDrawOverlay: Bool, canDrawTrail: Bool) {
         self.canDrawOverlay = canDrawOverlay
@@ -41,21 +44,29 @@ final class AgentOverlay {
                     Self.trailOpacityPermille
                 )
             }
-        case .trailEffects:
-            // The effects are not drawn yet (issue #350).
-            break
+        case .trailEffects(let next):
+            effects = next
         case .strokeBegin:
             guard canDrawOverlay else { return }
             strokePointer = currentPointer()
             trailIsArmed = false
+            planner = nil
             if canDrawTrail, let pointer = strokePointer {
-                gesto_trail_begin(Int32(pointer.x), Int32(pointer.y))
+                var x = 0.0
+                var y = 0.0
+                gesto_trail_begin(Int32(pointer.x), Int32(pointer.y), &x, &y)
+                var next = TrailPlanner(lineWidth: Double(style.trailWidth), effects: effects)
+                next.begin(x: x, y: y)
+                planner = next
                 trailIsArmed = true
             }
         case .hudShow:
             // Only the trail appears here. The HUD itself appears with its first content (`hudUpdate`), so it
             // never shows the text of the previous stroke, and it is mapped after the trail, so it lies on top.
-            if trailIsArmed { gesto_trail_show() }
+            if trailIsArmed {
+                gesto_trail_show()
+                drawToPointer()
+            }
         case .hudUpdate(let arrows, let label):
             guard canDrawOverlay else { return }
             var width: Int32 = 0
@@ -68,6 +79,7 @@ final class AgentOverlay {
             if canDrawTrail { gesto_trail_hide() }
             strokePointer = nil
             trailIsArmed = false
+            planner = nil
         case .hudText(let text, let milliseconds):
             guard canDrawOverlay else { return }
             var width: Int32 = 0
@@ -82,10 +94,27 @@ final class AgentOverlay {
         case .helpBarHide:
             if canDrawOverlay { gesto_help_bar_hide() }
         case .trailPoint:
-            if trailIsArmed { gesto_trail_point() }
+            if trailIsArmed { drawToPointer() }
         case .tray, .problem, .updateSetting, .searchMenuOpen, .searchMenuClose, .launchFiles, .functionMenuOpen, .functionMenuClose,
              .pageWatch, .pageRecheck:
             break
+        }
+    }
+
+    // MARK: Trail
+
+    private func drawToPointer() {
+        var x = 0.0
+        var y = 0.0
+        guard gesto_trail_pointer(&x, &y) == 1, let repaint = planner?.add(x: x, y: y) else { return }
+        let arrow = repaint.arrow ?? []
+        let area = repaint.area
+        arrow.withUnsafeBufferPointer { arrowPointer in
+            gesto_trail_paint(
+                Int32(area.x), Int32(area.y), Int32(area.width), Int32(area.height), repaint.replacesArea ? 1 : 0,
+                repaint.coordinates, repaint.runLengths, Int32(repaint.runLengths.count),
+                repaint.arrow == nil ? nil : arrowPointer.baseAddress, repaint.glowRadius
+            )
         }
     }
 
