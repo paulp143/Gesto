@@ -82,7 +82,7 @@
 # be asked for, and the memory (Pss_Anon and Pss) of the agent before and during the watch.
 # GESTO_HEADLESS_SCREENSHOTS=<existing folder> (needs GESTO_HEADLESS_INPUT) puts PNG pictures of the virtual monitor
 # with line and HUD, the help bar, the function menu and the search menu there, to be looked at: overlay-stroke.png,
-# overlay-reconnected.png, overlay-curve.png (a line of oblique and curved pieces), help-bar.png, function-menu.png,
+# overlay-reconnected.png, overlay-curve.png (a line of oblique and curved pieces), overlay-arrow-glow.png, help-bar.png, function-menu.png,
 # function-menu-corner.png and search-menu.png. A picture is written to a file of its own and renamed when complete. Nothing else
 # is written outside the temporary folder.
 #
@@ -728,7 +728,8 @@ draw_curve() {
 
 overlay_tests() {
     echo "== the line and the HUD"
-    start_testbed overlay '"secondaryButtonDrag"' ',"trailStyle":{"width":12,"color":"#E01B24"}'
+    # Without the arrow, so that the pieces of the line can be counted; the arrow has its own section below.
+    start_testbed overlay '"secondaryButtonDrag"' ',"trailStyle":{"width":12,"color":"#E01B24"},"trailEffects":{"arrow":false}'
     draw_stroke
     overlay_has "background-color: #E01B24" || die "the line does not have the set colour"
     picture overlay-stroke
@@ -760,6 +761,25 @@ overlay_tests() {
     picture overlay-curve
     stroke_step "end down right"
     wait_until "nothing left after the curve" overlay_has "pieces=0 hud=hidden"
+    stop_testbed
+
+    echo "== the arrow and the glow"
+    start_testbed effects '"secondaryButtonDrag"' ',"trailEffects":{"glow":true}'
+    move 300 200
+    stroke_step "begin"
+    stroke_step "show down"
+    move 300 500
+    stroke_step "point"
+    move 700 500
+    stroke_step "point"
+    wait_until "the line with its two layers of glow" overlay_has "glow=2"
+    picture overlay-arrow-glow
+    gnome-extensions disable "$uuid"
+    wait_until "no glow left after disable()" overlay_has "glow=0"
+    overlay_has "pieces=0 hud=none" || die "the line stayed after disable()"
+    stroke_step "end down right"
+    gnome-extensions enable "$uuid"
+    testbed_logged "testbed: probe ready" 2
     stop_testbed
 }
 

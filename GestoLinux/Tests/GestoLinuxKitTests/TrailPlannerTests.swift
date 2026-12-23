@@ -147,41 +147,53 @@ private struct Raster {
                 return x < area.x || x >= area.x + area.width || y < area.y || y >= area.y + area.height
             }
         }
-        for y in max(0, area.y)..<max(0, area.y + area.height) {
-            for x in max(0, area.x)..<max(0, area.x + area.width) where hits(repaint, Double(x) + 0.5, Double(y) + 0.5) {
-                covered.insert(y * 10_000 + x)
-            }
-        }
-    }
-
-    private func hits(_ repaint: TrailRepaint, _ x: Double, _ y: Double) -> Bool {
+        // Only the pixels near each part, or the test would take seconds and starve the other tests of the run.
+        let reach = width / 2 + repaint.glowRadius
         var start = 0
         for length in repaint.runLengths {
             for index in start..<(start + Int(length) - 1) {
                 let a = (repaint.coordinates[2 * index], repaint.coordinates[2 * index + 1])
                 let b = (repaint.coordinates[2 * index + 2], repaint.coordinates[2 * index + 3])
-                if distance((x, y), a, b) <= width / 2 + repaint.glowRadius { return true }
+                fill(area, [a, b], reach) { distance($0, a, b) <= reach }
             }
             start += Int(length)
         }
         if let arrow = repaint.arrow {
-            func side(_ i: Int, _ j: Int) -> Double {
-                (arrow[2 * j] - arrow[2 * i]) * (y - arrow[2 * i + 1]) - (arrow[2 * j + 1] - arrow[2 * i + 1]) * (x - arrow[2 * i])
-            }
-            let sides = [side(0, 1), side(1, 2), side(2, 0)]
-            if sides.allSatisfy({ $0 >= 0 }) || sides.allSatisfy({ $0 <= 0 }) { return true }
             let corners = (0..<3).map { (arrow[2 * $0], arrow[2 * $0 + 1]) }
-            for index in 0..<3 where distance((x, y), corners[index], corners[(index + 1) % 3]) <= repaint.glowRadius {
-                return true
+            fill(area, corners, repaint.glowRadius) { point in
+                let sides = (0..<3).map { index in
+                    let a = corners[index], b = corners[(index + 1) % 3]
+                    return (b.0 - a.0) * (point.1 - a.1) - (b.1 - a.1) * (point.0 - a.0)
+                }
+                if sides.allSatisfy({ $0 >= 0 }) || sides.allSatisfy({ $0 <= 0 }) { return true }
+                return (0..<3).contains {
+                    distance(point, corners[$0], corners[($0 + 1) % 3]) <= repaint.glowRadius
+                }
             }
         }
-        return false
     }
 
-    private func distance(_ p: (Double, Double), _ a: (Double, Double), _ b: (Double, Double)) -> Double {
-        let dx = b.0 - a.0, dy = b.1 - a.1
-        let length = dx * dx + dy * dy
-        let t = length == 0 ? 0 : min(1, max(0, ((p.0 - a.0) * dx + (p.1 - a.1) * dy) / length))
-        return ((p.0 - a.0 - t * dx) * (p.0 - a.0 - t * dx) + (p.1 - a.1 - t * dy) * (p.1 - a.1 - t * dy)).squareRoot()
+    /// Sets the pixels of `area` around `points` (widened by `reach`) that `hits` accepts.
+    private mutating func fill(
+        _ area: DeviceRect, _ points: [(Double, Double)], _ reach: Double, _ hits: ((Double, Double)) -> Bool
+    ) {
+        let xs = points.map(\.0), ys = points.map(\.1)
+        let fromX = max(0, area.x, Int((xs.min()! - reach).rounded(.down)))
+        let toX = min(area.x + area.width, Int((xs.max()! + reach).rounded(.up)))
+        let fromY = max(0, area.y, Int((ys.min()! - reach).rounded(.down)))
+        let toY = min(area.y + area.height, Int((ys.max()! + reach).rounded(.up)))
+        guard fromX < toX, fromY < toY else { return }
+        for y in fromY..<toY {
+            for x in fromX..<toX where hits((Double(x) + 0.5, Double(y) + 0.5)) {
+                covered.insert(y * 10_000 + x)
+            }
+        }
     }
+}
+
+private func distance(_ p: (Double, Double), _ a: (Double, Double), _ b: (Double, Double)) -> Double {
+    let dx = b.0 - a.0, dy = b.1 - a.1
+    let length = dx * dx + dy * dy
+    let t = length == 0 ? 0 : min(1, max(0, ((p.0 - a.0) * dx + (p.1 - a.1) * dy) / length))
+    return ((p.0 - a.0 - t * dx) * (p.0 - a.0 - t * dx) + (p.1 - a.1 - t * dy) * (p.1 - a.1 - t * dy)).squareRoot()
 }

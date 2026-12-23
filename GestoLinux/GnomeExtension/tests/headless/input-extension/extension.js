@@ -119,7 +119,8 @@ export default class GestoTestInput extends Extension {
         const menu = isShown('gesto-menu') ? 'open' : 'none';
         const help = isShown('gesto-help') ? 'visible' : 'none';
         return `pieces=${pieces.length} hud=${hud ? shown : 'none'} menu=${menu} help=${help} `
-            + `style=${pieces[0]?.style ?? 'none'}`;
+            + `style=${pieces[0]?.style ?? 'none'} `
+            + `glow=${Main.uiGroup.get_children().filter(child => child.name === 'gesto-glow').length}`;
     }
 
     /** The window in focus, by its class and kind only (never its title, which may hold an address). */
