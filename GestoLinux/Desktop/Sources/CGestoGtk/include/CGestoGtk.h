@@ -133,7 +133,7 @@ void *gesto_entry_new(const char *placeholder);
 void gesto_window_set_default_button(void *window, void *button);
 
 /* The trigger recorder (issue #282). kind 0 button (code = GDK button), 1 key (code = X hardware keycode, label =
- * name of the key), 2 modifiers changed. modifiers: 1 shift, 2 control, 4 alt, 8 super. The recorder sees the
+ * name of the key), 2 modifiers changed. modifiers: 1 shift, 2 control, 4 alt, 8 super, 16 AltGr held. The recorder sees the
  * window's events in the capture phase; handled key events stop there, a plain left click is passed on. */
 typedef void (*gesto_trigger_cb)(void *context, int kind, unsigned code, unsigned modifiers, const char *label);
 void *gesto_trigger_capture_start(void *window, gesto_trigger_cb cb, void *context, gesto_release release);

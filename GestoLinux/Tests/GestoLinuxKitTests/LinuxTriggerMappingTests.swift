@@ -55,6 +55,8 @@ struct LinuxTriggerMappingTests {
     @Test func gestoBitsMapToModifiers() {
         #expect(LinuxTriggerMapping.pointerModifiers(gestoBits: 1 | 8) == [.shift, .command])
         #expect(LinuxTriggerMapping.pointerModifiers(gestoBits: 2) == [.control])
+        // 16 is AltGr, which the trigger recorder does not use (issue #345).
+        #expect(LinuxTriggerMapping.pointerModifiers(gestoBits: 16 | 2) == [.control])
     }
 
     @Test func modifierKeyCodesIncludeBothSides() {
