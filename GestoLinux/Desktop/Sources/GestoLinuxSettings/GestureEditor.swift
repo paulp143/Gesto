@@ -1,49 +1,59 @@
 #if os(Linux)
 import CGestoGtk
+import Foundation
 import GestoCore
 import GestoLinuxKit
 
-/// The dialog that changes the gesture of a binding (issue #172, #343). The gesture is drawn with any mouse
-/// button, or built with the direction buttons. The stroke stays in the dialog.
+/// The dialog that adds a gesture or changes one (issues #172, #343, #344). The gesture is drawn with any mouse
+/// button, or built with the direction buttons; the stroke stays in the dialog. All decisions are
+/// `GestureEditorModel`'s; this class only shows them.
 ///
 /// The dialog owns itself: the button callbacks hold it, and GTK releases them when the window is gone.
 final class GestureEditor {
+    private let controller: SettingsController
+    private var model: GestureEditorModel
     private let window: Widget
     private let preview: Widget
+    private let dropdown: Widget
+    private let note: Widget
     private let message: Widget
     private let applyButton: Widget
-    private let apply: (Gesture) -> Bool
-    private var gesture = Gesture.empty
-    private var drawing: GestureDrawing
+    /// Set while the dropdown is updated from the model, so its signal does not write the value back.
+    private var isApplying = false
 
-    /// `apply` returns `false` if the new gesture is not allowed (already bound); the dialog then stays
-    /// open and says so.
-    static func present(parent: Widget, actionTitle: String, settings: GestoSettings, apply: @escaping (Gesture) -> Bool) {
-        _ = GestureEditor(parent: parent, actionTitle: actionTitle, settings: settings, apply: apply)
+    static func present(parent: Widget, scope: GestureScope, mode: GestureEditorModel.Mode, controller: SettingsController) {
+        _ = GestureEditor(parent: parent, scope: scope, mode: mode, controller: controller)
     }
 
-    private init(parent: Widget, actionTitle: String, settings: GestoSettings, apply: @escaping (Gesture) -> Bool) {
+    private init(parent: Widget, scope: GestureScope, mode: GestureEditorModel.Mode, controller: SettingsController) {
         // Every stored property first: the click handlers below capture `self`.
-        self.apply = apply
-        drawing = GestureDrawing(configuration: settings.recognizerConfiguration)
-        window = gesto_dialog_window_new(parent, Localization.text(de: "Geste ändern", en: "Change Gesture"), 400, 500)
+        self.controller = controller
+        model = GestureEditorModel(scope: scope, mode: mode, settings: controller.settings)
+        window = gesto_dialog_window_new(parent, model.windowTitle, 400, 600)
         preview = gesto_label_new("–")
+        dropdown = Self.makeDropdown([Localization.text(de: "Aktion wählen …", en: "Choose an action …")] + model.choices.map(\.title))
+        note = hint("")
         message = hint("")
         applyButton = gesto_button_new(Localization.text(de: "Übernehmen", en: "Apply"))
 
         let content = gesto_box_new(1, 12)!
         gesto_widget_set_margins(content, 16)
-        gesto_box_append(content, heading(Localization.text(de: "Neue Geste für „\(actionTitle)“", en: "New gesture for “\(actionTitle)”")))
+        gesto_box_append(content, heading(model.windowTitle))
         gesto_widget_add_class(preview, "title-1")
         gesto_box_append(content, preview)
 
+        let settings = controller.settings
         let color: UInt32 = if case .rgb(let value) = settings.trailStyle.color {
             value & 0xFFFFFF
         } else {
             AgentOverlayLayout.defaultTrailColor
         }
         let area = gesto_stroke_area_new(340, 200, Int32(settings.trailStyle.width), color)!
-        onStrokeDrawn(area) { [self] phase, x, y in stroke(phase, x, y) }
+        onStrokeDrawn(area) { [self] phase, x, y in
+            guard let phase = GestureDrawing.Phase(rawValue: phase) else { return }
+            model.draw(phase, x: x, y: y)
+            refresh()
+        }
         gesto_box_append(content, hint(Localization.text(de: "Mit gedrückter Maustaste zeichnen.", en: "Hold a mouse button and draw.")))
         gesto_box_append(content, area)
 
@@ -51,33 +61,33 @@ final class GestureEditor {
         for direction in [Direction.up, .down, .left, .right] {
             let button = gesto_button_new(String(direction.symbol))!
             onClicked(button) { [self] in
-                gesture = GestureEntry.appending(direction, to: gesture, maximum: RecognizerConfiguration.defaultMaximumDirections)
+                model.append(direction)
                 refresh()
             }
             gesto_box_append(directions, button)
         }
         let back = gesto_button_new(Localization.text(de: "Letzte entfernen", en: "Remove Last"))!
         onClicked(back) { [self] in
-            gesture = GestureEntry.removingLast(from: gesture)
+            model.removeLast()
             refresh()
         }
         gesto_box_append(directions, back)
         gesto_box_append(content, directions)
 
-        gesto_widget_set_visible(message, 0)
+        gesto_box_append(content, settingsRow(Localization.text(de: "Aktion", en: "Action"), control: dropdown))
+        onDropdownSelected(dropdown) { [self] index in
+            guard !isApplying else { return }
+            model.choose(index == 0 ? nil : index - 1)
+            refresh()
+        }
+
+        gesto_box_append(content, note)
         gesto_box_append(content, message)
 
         let actions = gesto_box_new(0, 6)!
         let cancel = gesto_button_new(Localization.text(de: "Abbrechen", en: "Cancel"))!
         onClicked(cancel) { [self] in gesto_window_close(window) }
-        onClicked(applyButton) { [self] in
-            if self.apply(gesture) {
-                gesto_window_close(window)
-            } else {
-                gesto_label_set_text(message, Localization.text(de: "Diese Geste ist schon belegt oder ungültig.", en: "This gesture is already taken or invalid."))
-                gesto_widget_set_visible(message, 1)
-            }
-        }
+        onClicked(applyButton) { [self] in save() }
         gesto_box_append(actions, cancel)
         gesto_box_append(actions, applyButton)
         gesto_box_append(content, actions)
@@ -87,27 +97,43 @@ final class GestureEditor {
         gesto_window_present(window)
     }
 
-    private func stroke(_ phase: Int32, _ x: Double, _ y: Double) {
-        guard let phase = GestureDrawing.Phase(rawValue: phase) else { return }
-        switch drawing.handle(phase, x: x, y: y) {
-        case .none:
-            if phase == .cancelled { refresh() }
-        case .directions(let next):
-            gesto_label_set_text(preview, next.description)
-        case .finished(.gesture(let next)):
-            gesture = next
-            refresh()
-        case .finished(.click), .finished(.overflow), .finished(.interrupted):
-            refresh()
-            gesto_label_set_text(message, Localization.text(de: "Nicht erkannt, bitte noch einmal zeichnen.", en: "Not recognized, please draw again."))
-            gesto_widget_set_visible(message, 1)
+    /// The dropdown texts are copied by GTK, so they are freed here.
+    private static func makeDropdown(_ items: [String]) -> Widget {
+        let copies: [UnsafeMutablePointer<CChar>?] = items.map { strdup($0) }
+        defer { copies.forEach { free($0) } }
+        let pointers: [UnsafePointer<CChar>?] = copies.map { $0.map { UnsafePointer($0) } }
+        return gesto_dropdown_new(pointers, Int32(pointers.count))!
+    }
+
+    private func save() {
+        var outcome = GestureSaveOutcome.saved
+        let written = controller.change { [self] settings in
+            outcome = model.save(shortcutTitle: "", in: &settings)
+        }
+        if !written {
+            show(message: Localization.text(de: "Konnte nicht gespeichert werden.", en: "Could not save."))
+        } else if case .refused(let text) = outcome {
+            show(message: text)
+        } else {
+            gesto_window_close(window)
         }
     }
 
+    private func show(message text: String?) {
+        gesto_label_set_text(message, text ?? "")
+        gesto_widget_set_visible(message, text == nil ? 0 : 1)
+    }
+
     private func refresh() {
+        let gesture = model.displayedGesture
         gesto_label_set_text(preview, gesture.isEmpty ? "–" : gesture.description)
-        gesto_widget_set_sensitive(applyButton, gesture.isEmpty ? 0 : 1)
-        gesto_widget_set_visible(message, 0)
+        isApplying = true
+        gesto_dropdown_set_selected(dropdown, Int32(model.selectedChoice.map { $0 + 1 } ?? 0))
+        isApplying = false
+        gesto_label_set_text(note, model.note ?? "")
+        gesto_widget_set_visible(note, model.note == nil ? 0 : 1)
+        show(message: model.message)
+        gesto_widget_set_sensitive(applyButton, model.canSave ? 1 : 0)
     }
 }
 #endif

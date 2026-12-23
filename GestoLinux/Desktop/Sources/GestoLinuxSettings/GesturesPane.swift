@@ -26,6 +26,8 @@ final class GesturesPane {
         gesto_box_append(root, heading(Localization.text(de: "Gesten", en: "Gestures")))
         triggerHint = hint(LinuxTriggerPresentation.gesturesHint(controller.settings.gestureTrigger))
         gesto_box_append(root, triggerHint)
+        let add = gesto_button_new(Localization.text(de: "Geste hinzufügen …", en: "Add Gesture …"))!
+        gesto_box_append(root, add)
         let search = gesto_search_entry_new(GesturesPaneModel.searchPlaceholder)!
         gesto_box_append(root, search)
         noResults = hint(GesturesPaneModel.noResultsText)
@@ -42,6 +44,8 @@ final class GesturesPane {
         list = GestureListView(scope: .global, controller: controller) { [unowned self] row in self.change(row) }
         gesto_box_append(listBox, list.root)
 
+        // After every stored property is set: the handler captures `self`.
+        onClicked(add) { [unowned self] in openEditor(.add) }
         onSearchChanged(search) { [unowned self] text in
             query = GestureSearchQuery(text)
             refresh()
@@ -64,12 +68,12 @@ final class GesturesPane {
     }
 
     private func change(_ row: GestureRow) {
+        openEditor(.change(row.gesture))
+    }
+
+    private func openEditor(_ mode: GestureEditorModel.Mode) {
         guard let parent = parentWindow else { return }
-        GestureEditor.present(parent: parent, actionTitle: row.title, settings: controller.settings) { [unowned self] newGesture in
-            var moved = false
-            controller.change { moved = $0.moveGlobalBinding(from: row.gesture, to: newGesture, defaults: LinuxActionMap.defaults) }
-            return moved
-        }
+        GestureEditor.present(parent: parent, scope: .global, mode: mode, controller: controller)
     }
 }
 #endif
