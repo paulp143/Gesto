@@ -13,11 +13,13 @@ struct AccessibilitySwitchTests {
         var refusesToSet = false
         /// The call times out, but the value is set all the same (the answer got lost).
         var setsButReportsFailure = false
+        /// The value cannot be read once a write was made (the bus stops answering after it).
+        var unreadableAfterWrite = false
         private(set) var writes: [Bool] = []
 
         init(enabled: Bool?) { self.enabled = enabled }
 
-        func isEnabled() -> Bool? { enabled }
+        func isEnabled() -> Bool? { unreadableAfterWrite && !writes.isEmpty ? nil : enabled }
 
         func isScreenReaderRunning() -> Bool? { screenReader }
 
@@ -106,6 +108,28 @@ struct AccessibilitySwitchTests {
         store.refusesToCreate = true
         #expect(AccessibilitySwitch.enable(bus: bus, store: store) == .failed)
         #expect(bus.writes.isEmpty)
+    }
+
+    /// A write that reports a failure but took effect (the answer got lost): the services are on, so they are treated as
+    /// on, and the file stays.
+    @Test func aWriteThatFailedButTookEffectCountsAsEnabledAndKeepsTheFile() {
+        let bus = FakeBus(enabled: false)
+        bus.setsButReportsFailure = true
+        let store = FakeStore()
+        #expect(AccessibilitySwitch.enable(bus: bus, store: store) == .enabled)
+        #expect(store.exists)
+        #expect(store.log == ["create"])
+    }
+
+    /// A failed write whose value cannot be read afterwards: unknown, so the file stays and the failure is reported.
+    @Test func aFailedWriteWithAnUnreadableValueKeepsTheFile() {
+        let bus = FakeBus(enabled: false)
+        bus.refusesToSet = true
+        bus.unreadableAfterWrite = true
+        let store = FakeStore()
+        #expect(AccessibilitySwitch.enable(bus: bus, store: store) == .failed)
+        #expect(store.exists)
+        #expect(store.log == ["create"])
     }
 
     /// The user said yes some time after the question: if the services came on meanwhile (by themselves or by

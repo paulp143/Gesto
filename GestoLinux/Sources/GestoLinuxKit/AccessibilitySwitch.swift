@@ -68,8 +68,15 @@ public enum AccessibilitySwitch {
         }
         guard store.create() else { return .failed }
         guard bus.setEnabled(true) else {
-            _ = store.remove()
-            return .failed
+            // The call may have failed although the value is set (it timed out): the bus says what is so. Only a value
+            // read as off takes the file back; one that cannot be read keeps it, as the switch cannot tell.
+            switch bus.isEnabled() {
+            case true?: return .enabled
+            case false?:
+                _ = store.remove()
+                return .failed
+            case nil: return .failed
+            }
         }
         return .enabled
     }
