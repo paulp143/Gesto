@@ -12,7 +12,7 @@ For macOS, see [README.md](README.md#macos).
 - Ubuntu 22.04 or later, or Zorin OS 17 or later (GTK 4.6+). Other distributions are not tested.
 - An **X11 session** (check with `echo $XDG_SESSION_TYPE`; it prints `x11`), or a **Wayland session with GNOME 46** (it prints `wayland`; see "Wayland with GNOME 46"). Other Wayland desktops (KDE, Sway and others) are not supported with their own features; there Gesto runs the right-button drag only.
 - Mouse gestures only: no touchpad gestures, no media keys.
-- Tested: X11 on Zorin OS 17, and Wayland with GNOME 46.0 only on Zorin OS 18, with the Brave browser. Everything else, including Ubuntu 24.04, other distributions and other browsers, is **not tested**.
+- Tested (1.4.0): Zorin OS 18 only, under X11 and under Wayland with GNOME 46.0, with the Brave browser. Everything else, including Ubuntu 24.04, other distributions and other browsers, is **not tested**.
 
 ## 1. Download and verify
 
