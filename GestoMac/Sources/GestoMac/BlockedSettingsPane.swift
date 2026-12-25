@@ -10,14 +10,13 @@ struct BlockedSettingsPane: View {
     @State private var isPresentingSiteSheet = false
     @Environment(\.isSettingsPaneActive) private var isPaneActive
 
-    /// Height of one list row, and the number of rows a list shows before it scrolls.
+    /// Height of one list row.
     static let rowHeight: CGFloat = 28
-    static let maximumVisibleRows = 6
 
-    /// Height of a list with `rowCount` rows: at least one row (room for the empty hint), at most
-    /// `maximumVisibleRows`. A fixed height keeps the grouped form from growing with the list.
+    /// Height of a list with `rowCount` rows: at least one row (room for the empty hint). Every row
+    /// shows, so only the page scrolls, never a list inside it.
     static func listHeight(rowCount: Int) -> CGFloat {
-        CGFloat(min(max(rowCount, 1), maximumVisibleRows)) * rowHeight + 6
+        CGFloat(max(rowCount, 1)) * rowHeight + 6
     }
 
     init(
@@ -100,6 +99,7 @@ struct BlockedSettingsPane: View {
             }
         }
         .listStyle(.bordered(alternatesRowBackgrounds: false))
+        .environment(\.defaultMinListRowHeight, Self.rowHeight)
         .frame(height: Self.listHeight(rowCount: model.appRows.count))
         .overlay {
             if model.appRows.isEmpty {
@@ -145,6 +145,7 @@ struct BlockedSettingsPane: View {
             }
         }
         .listStyle(.bordered(alternatesRowBackgrounds: false))
+        .environment(\.defaultMinListRowHeight, Self.rowHeight)
         .frame(height: Self.listHeight(rowCount: model.siteRows.count))
         .overlay {
             if model.siteRows.isEmpty {

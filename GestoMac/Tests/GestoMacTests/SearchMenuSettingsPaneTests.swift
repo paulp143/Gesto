@@ -11,8 +11,7 @@ struct SearchMenuSettingsPaneTests {
         #expect(SearchMenuSettingsPane.listHeight(rowCount: 3) == 3 * SearchMenuSettingsPane.rowHeight + 6)
     }
 
-    @Test func listHeightStopsAtTheMaximumVisibleRows() {
-        let maximum = CGFloat(SearchMenuSettingsPane.maximumVisibleRows) * SearchMenuSettingsPane.rowHeight + 6
-        #expect(SearchMenuSettingsPane.listHeight(rowCount: 16) == maximum)
+    @Test func listHeightHasRoomForTheMaximumNumberOfEntries() {
+        #expect(SearchMenuSettingsPane.listHeight(rowCount: 16) == 16 * SearchMenuSettingsPane.rowHeight + 6)
     }
 }

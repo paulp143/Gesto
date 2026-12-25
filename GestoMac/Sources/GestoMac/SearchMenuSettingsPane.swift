@@ -11,13 +11,13 @@ struct SearchMenuSettingsPane: View {
     @Environment(\.isSettingsPaneActive) private var isPaneActive
     private let introText: String
 
-    /// Height of one list row, and the number of rows a list shows before it scrolls.
-    static let rowHeight: CGFloat = 28
-    static let maximumVisibleRows = 8
+    /// Height of one list row: room for the name and the address below it.
+    static let rowHeight: CGFloat = 40
 
-    /// Height of a list with `rowCount` rows: at least one row, at most `maximumVisibleRows`.
+    /// Height of a list with `rowCount` rows, at least one. Every row shows (at most
+    /// `SearchMenuEntry.maximumCount`), so only the page scrolls, never a list inside it.
     static func listHeight(rowCount: Int) -> CGFloat {
-        CGFloat(min(max(rowCount, 1), maximumVisibleRows)) * rowHeight + 6
+        CGFloat(max(rowCount, 1)) * rowHeight + 6
     }
 
     init(settings: SettingsModel, defaults: ActionMap) {
@@ -85,6 +85,7 @@ struct SearchMenuSettingsPane: View {
             .onMove { model.move(fromOffsets: $0, toOffset: $1) }
         }
         .listStyle(.bordered(alternatesRowBackgrounds: false))
+        .environment(\.defaultMinListRowHeight, Self.rowHeight)
         .frame(height: Self.listHeight(rowCount: model.rows.count))
     }
 
