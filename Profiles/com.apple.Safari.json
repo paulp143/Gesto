@@ -1,0 +1,20 @@
+{
+  "formatVersion": 1,
+  "bundleIdentifier": "com.apple.Safari",
+  "comment": "Same gestures as the Brave profile. Back (left), Forward (right) and Close Tab (left, right) stay global. The tab switches use Control-Tab because it does not depend on the keyboard layout. See README.md (App profiles > Safari). Function menu (↓→↓) entries: see README.md (App profiles).",
+  "bindings": [
+    { "gesture": ["up", "left"], "title": "Previous Tab", "shortcut": { "key": "tab", "modifiers": ["shift", "control"] } },
+    { "gesture": ["up", "right"], "title": "Next Tab", "shortcut": { "key": "tab", "modifiers": ["control"] } },
+    { "gesture": ["left", "up"], "title": "Reload", "shortcut": { "key": "r", "modifiers": ["command"] } },
+    { "gesture": ["right", "left"], "title": "Reopen Closed Tab", "shortcut": { "key": "t", "modifiers": ["shift", "command"] } },
+    { "gesture": ["right", "up"], "title": "New Tab", "shortcut": { "key": "t", "modifiers": ["command"] } }
+  ],
+  "menu": [
+    { "title": "New Tab", "icon": "plus.square.on.square", "shortcut": { "key": "t", "modifiers": ["command"] } },
+    { "title": "Close Tab", "icon": "xmark", "shortcut": { "key": "w", "modifiers": ["command"] } },
+    { "title": "Reopen Closed Tab", "icon": "arrow.uturn.backward", "shortcut": { "key": "t", "modifiers": ["shift", "command"] } },
+    { "title": "Reload", "icon": "arrow.clockwise", "shortcut": { "key": "r", "modifiers": ["command"] } },
+    { "title": "Previous Tab", "icon": "chevron.left", "shortcut": { "key": "tab", "modifiers": ["shift", "control"] } },
+    { "title": "Next Tab", "icon": "chevron.right", "shortcut": { "key": "tab", "modifiers": ["control"] } }
+  ]
+}

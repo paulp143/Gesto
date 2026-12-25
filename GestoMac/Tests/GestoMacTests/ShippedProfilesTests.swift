@@ -69,10 +69,10 @@ struct ShippedProfilesTests {
         #expect(errors.isEmpty, "\(errors)")
     }
 
-    /// Mail, Finder, VS Code and Brave ship a function menu (issue #323).
-    @Test func mailFinderVSCodeBraveHaveMenus() {
+    /// Mail, Finder, VS Code, Brave (issue #323) and Safari (issue #364) ship a function menu.
+    @Test func mailFinderVSCodeBraveSafariHaveMenus() {
         let catalog = Self.loadCatalog()
-        for bundleIdentifier in ["com.apple.mail", "com.apple.finder", "com.microsoft.VSCode", "com.brave.Browser"] {
+        for bundleIdentifier in ["com.apple.mail", "com.apple.finder", "com.microsoft.VSCode", "com.brave.Browser", "com.apple.Safari"] {
             let profile = catalog.profile(forBundleIdentifier: bundleIdentifier)
             #expect((profile?.menu?.isEmpty == false), "\(bundleIdentifier) has no menu")
         }
@@ -81,7 +81,7 @@ struct ShippedProfilesTests {
     /// Each icon is an SF Symbol on this Mac; an unknown name would silently show no icon (issue #321).
     @Test func everyMenuIconIsAnSFSymbol() throws {
         let catalog = Self.loadCatalog()
-        for bundleIdentifier in ["com.apple.mail", "com.apple.finder", "com.microsoft.VSCode", "com.brave.Browser"] {
+        for bundleIdentifier in ["com.apple.mail", "com.apple.finder", "com.microsoft.VSCode", "com.brave.Browser", "com.apple.Safari"] {
             for entry in catalog.profile(forBundleIdentifier: bundleIdentifier)?.menu ?? [] {
                 let icon = try #require(entry.icon, "\(bundleIdentifier) \(entry.title) has no icon")
                 #expect(NSImage(systemSymbolName: icon, accessibilityDescription: nil) != nil, "\(icon) is not an SF Symbol")

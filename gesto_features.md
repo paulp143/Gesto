@@ -258,6 +258,16 @@ Die ältere Liste unter „Globale Gesten“ ist der Planungsstand. Verbindlich 
 
 Gesten wie oben; „Vorlage“ heißt: nur über die Einstellungen aktivierbar, nicht aktiv.
 
+**macOS: com.apple.Safari.json**
+
+| Geste | Titel / Aktion | Tasten | Status |
+|---|---|---|---|
+| ↑← | Previous Tab | shift + control + tab | aktiv |
+| ↑→ | Next Tab | control + tab | aktiv |
+| ←↑ | Reload | command + r | aktiv |
+| →↑ | New Tab | command + t | aktiv |
+| →← | Reopen Closed Tab | command + shift + t | aktiv |
+
 **macOS: com.apple.finder.json**
 
 | Geste | Titel / Aktion | Tasten | Status |
@@ -423,7 +433,7 @@ Die Spur zeigt während des Zeichnens an ihrer Spitze die Richtung (Pfeil) und k
 - **Fallback (#324):** Fehlt `menu`, zeigt das Menü die eigenen Tastenkürzel-Bindings des Profils, ohne Symbole. `"menu": []` schaltet das Menü bewusst ab, ohne Ersatz.
 - **Icons:** macOS zeigt SF Symbols. Linux bildet die Namen auf GTK-Symbolic-Icons ab; nicht zugeordnete Namen zeigen kein Symbol.
 - **Nur Tastenkürzel:** Das Menü sendet Kürzel an die vorderste App. Es drückt keine Menüleisteneinträge über die Bedienungshilfen.
-- **Mitgeliefert:** Mail, Finder, VS Code und Brave (macOS), VS Code, Brave, Chromium und Nautilus (Linux). Firefox hat kein `menu` und nutzt den Fallback.
+- **Mitgeliefert:** Mail, Finder, VS Code, Brave und Safari (macOS), VS Code, Brave, Chromium und Nautilus (Linux). Firefox hat kein `menu` und nutzt den Fallback.
 - **Statistik:** macOS zählt nur das Öffnen des Menüs, nie den gewählten Eintrag. Linux hat keine Statistik.
 - **Hilfeleiste:** ↓→↓ erscheint nur, wenn für die App ein Menü entsteht.
 - **Wrapped:** ↓→↓ wird nie als Tipp vorgeschlagen.

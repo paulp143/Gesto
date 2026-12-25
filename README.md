@@ -155,7 +155,7 @@ Available now:
 - Configurable global gestures: map any gesture to built-in actions, the app menu, system functions, or custom shortcuts. Multiple gestures can trigger the same action
 - Global core actions: back, forward, undo, redo, close tab, reopen tab, hide app (no default gesture), open settings, open app menu, search menu (each can be switched off individually); close window has no default gesture but can be bound
 - App menu: opens at the pointer (default: ↓, configurable); click an icon to start or activate that app. You choose the apps in the settings (see below)
-- Function menu: ↓→↓ opens a text menu at the pointer with the functions of the frontmost app (Mail, Finder, VS Code and Brave on macOS, with icons; other apps with a profile show their own shortcuts). You can switch it off under Gestures
+- Function menu: ↓→↓ opens a text menu at the pointer with the functions of the frontmost app (Mail, Finder, VS Code, Brave and Safari on macOS, with icons; other apps with a profile show their own shortcuts). You can switch it off under Gestures
 - Live feedback while drawing: a trail follows the pointer, and a small HUD (bottom center by default) shows the recognized directions as arrows plus the bound action, and below it up to three possible next gestures from the active profile (or global gestures) The trail has an arrow at its tip and can glow (macOS since 1.1.0, Linux since 1.5.0); on Linux the glow is off by default and needs noticeably more processing power
 - System functions: volume, mute, brightness and Mission Control can be bound to any gesture in the unified global gestures list
 - Blocked apps and websites: gestures stay off in chosen apps and on chosen websites (see below). Since 1.4.0, websites can be blocked on Linux too, in the Websites tab (off by default, needs the accessibility services of the desktop, restart the browser after turning it on; Chromium browsers are detected, only Brave is tested)
@@ -165,7 +165,7 @@ Available now:
 - Gesture search: filter the gesture list by directions (arrows or words such as "rechts") or by action name
 - Menu-bar app with a settings window (General, Appearance, Gestures, Apps, App menu, Search menu, Blocked, Permissions, About), launch at login, and a pause switch
 - Shortcuts resolved for the current keyboard layout (e.g. German QWERTZ)
-- App profiles as JSON files: the profile of the frontmost app adds or overrides gestures (VS Code, Finder, Brave and Apple Mail so far, see below)
+- App profiles as JSON files: the profile of the frontmost app adds or overrides gestures (VS Code, Finder, Brave, Safari and Apple Mail so far, see below)
 - Shortcut help bar (bottom center by default, position adjustable): shown whenever another app is activated and hidden when Gesto itself is activated (can be switched off in the General tab; duration 1–15 s, default 4 s)
 - First-launch tutorial: practise the trigger (right-button drag by default), the four directions, back and undo; pick the apps of the app menu; a short tour of the settings; shown once per installation, skippable, restartable from the General tab
 - Gesto Wrapped (macOS, English interface): a yearly review of your gestures, with top gestures, time saved, your most used apps, a month-by-month table, a gesture title, tips for gestures you never used, and a 1080×1920 PNG to share. It runs on your Mac only and is ready on 1 December; the first full year is 2027.
@@ -363,6 +363,20 @@ No setup is needed: all three are Finder's default shortcuts. The gestures act o
 - **↓← – Stop Loading** (`Esc`) — while off, ↓← sends the global „Neuer Ordner“ (`⇧⌘N`), which opens a private window in Brave.
 - **→↓←↑ – Brave Settings** (`⌘,`) — while off, →↓←↑ opens Gesto settings.
 
+### Safari
+
+`Profiles/com.apple.Safari.json` adds five active gestures in Safari (macOS only), the same as in Brave. ← (Back), → (Forward) and ←→ (Close Tab) stay global.
+
+- **Function menu (↓→↓):** New Tab, Close Tab, Reopen Closed Tab, Reload, Previous Tab, Next Tab.
+
+| Gesture | HUD title | Shortcut |
+|---|---|---|
+| ↑← | Previous Tab | ⌃⇧⇥ |
+| ↑→ | Next Tab | ⌃⇥ |
+| ←↑ | Reload | ⌘R |
+| →← | Reopen Closed Tab | ⇧⌘T |
+| →↑ | New Tab | ⌘T |
+
 ### Mail
 
 `Profiles/com.apple.mail.json` adds eight active gestures in Apple Mail (macOS only). ← (Back), → (Forward) and ←→ (Close Tab) stay global. In Mail, ←↑ replaces the global Rename and ↓← replaces the global New Folder.
@@ -404,7 +418,7 @@ Gesto ships no profile for Claude Desktop (`com.anthropic.claudefordesktop`). Yo
 
 ### Changing the bundled profiles
 
-Bundled profiles (VS Code, Finder, Brave, Apple Mail) can be customized or turned off in the **Apps** tab of the settings:
+Bundled profiles (VS Code, Finder, Brave, Safari, Apple Mail) can be customized or turned off in the **Apps** tab of the settings:
 
 - **Enable/disable switch:** Turning a bundled profile off keeps the profile in the list, but disables all of its app-specific gestures. While off, only global gestures apply in that app.
 - **Customizations:** Every gesture in a bundled profile can be changed, removed, supplemented with new gestures, or re-recorded just like global bindings. Changes are stored as an overlay diff over the bundled defaults, referencing profile shortcuts by their title. If you previously created a user profile for an app that later gains a bundled profile, your existing overrides automatically become customizations on top of the bundled defaults.

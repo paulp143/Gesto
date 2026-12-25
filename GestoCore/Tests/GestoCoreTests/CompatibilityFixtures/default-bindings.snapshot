@@ -39,6 +39,18 @@ right left up down	system	toggleMute
 up down up right
 [trigger]
 secondaryButtonDrag
+[profile macos com.apple.Safari.json]
+up left	shortcut	Previous Tab	shift+control+tab
+up right	shortcut	Next Tab	control+tab
+left up	shortcut	Reload	command+r
+right up	shortcut	New Tab	command+t
+right left	shortcut	Reopen Closed Tab	command+shift+t
+menu	New Tab	plus.square.on.square	command+t
+menu	Close Tab	xmark	command+w
+menu	Reopen Closed Tab	arrow.uturn.backward	command+shift+t
+menu	Reload	arrow.clockwise	command+r
+menu	Previous Tab	chevron.left	shift+control+tab
+menu	Next Tab	chevron.right	control+tab
 [profile macos com.apple.finder.json]
 down up	shortcut	Get Info	command+i
 left down	shortcut	Copy	command+c
