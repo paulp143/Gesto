@@ -1,7 +1,6 @@
 import Foundation
-import GestoCore
 import Testing
-@testable import GestoLinuxKit
+@testable import GestoCore
 
 @Suite("Gesture drawing")
 struct GestureDrawingTests {
@@ -9,17 +8,11 @@ struct GestureDrawingTests {
 
     /// The recorded strokes of the core (issue #27 format).
     private static let fixtureNames: [String] = {
-        (try? FileManager.default.contentsOfDirectory(atPath: fixtureDirectory))?
+        guard let directory = try? Fixtures.directory() else { return [] }
+        return (try? FileManager.default.contentsOfDirectory(atPath: directory.path))?
             .filter { $0.hasSuffix(".json") }
             .sorted() ?? []
     }()
-
-    private static var fixtureDirectory: String {
-        URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .appendingPathComponent("../../../GestoCore/Tests/GestoCoreTests/Fixtures")
-            .standardized.path
-    }
 
     private func draw(_ points: [(x: Double, y: Double)], into drawing: inout GestureDrawing) -> GestureDrawing.Update {
         guard let first = points.first else { return .none }
@@ -36,7 +29,7 @@ struct GestureDrawingTests {
 
     @Test(arguments: GestureDrawingTests.fixtureNames)
     func aRecordedStrokeGivesTheGestureOfTheRecognizer(name: String) throws {
-        let data = try #require(FileManager.default.contents(atPath: Self.fixtureDirectory + "/" + name))
+        let data = try Data(contentsOf: Fixtures.directory().appendingPathComponent(name))
         let fixture = try GestureFixture.decoded(from: data)
         let expected = GestureRecognizer.recognize(fixture.points, configuration: configuration)
         var drawing = GestureDrawing(configuration: configuration)
