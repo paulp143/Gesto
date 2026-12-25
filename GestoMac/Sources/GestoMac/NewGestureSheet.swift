@@ -1,0 +1,136 @@
+import GestoCore
+import SwiftUI
+
+/// The dialog that creates a gesture. Layout only; state and rules live in `NewGestureModel`.
+struct NewGestureSheet: View {
+    static let width: CGFloat = 420
+    static var removeLastTitle: String { Localization.text(de: "Letzte entfernen", en: "Remove Last") }
+
+    let model: NewGestureModel
+    @Bindable var settings: SettingsModel
+    let presence: GestureDialogPresence
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(GlobalBindingsSettingsModel.newCardTitle)
+                .font(.headline)
+            gestureInput
+            actionInput
+            remarks
+            buttons
+        }
+        .padding(20)
+        .frame(width: Self.width)
+        .onDisappear { model.end() }
+    }
+
+    @ViewBuilder
+    private var gestureInput: some View {
+        let gesture = model.displayedGesture
+        Text(gesture.isEmpty ? GesturePresentation.emptyGestureName : gesture.description)
+            .font(.title3.weight(.semibold))
+            .foregroundStyle(gesture.isEmpty ? .secondary : .primary)
+            .frame(maxWidth: .infinity)
+            .accessibilityLabel(GesturePresentation.accessibilityLabel(for: gesture))
+        StrokeDrawingArea(
+            presence: presence,
+            lineWidth: CGFloat(settings.trailWidth),
+            color: TrailColorConversion.cgColor(settings.trailColor)
+        ) { phase, x, y in
+            model.draw(phase, x: x, y: y)
+        }
+        .frame(width: StrokeDrawingArea.size.width, height: StrokeDrawingArea.size.height)
+        HStack(spacing: 6) {
+            ForEach([Direction.left, .up, .down, .right], id: \.self) { direction in
+                Button(Gesture(direction).description) {
+                    model.append(direction)
+                }
+                .accessibilityLabel(GesturePresentation.name(for: direction))
+            }
+            Spacer()
+            Button(Self.removeLastTitle) {
+                model.removeLast()
+            }
+            .disabled(model.gesture.isEmpty)
+        }
+        message(model.gestureMessage)
+    }
+
+    @ViewBuilder
+    private var actionInput: some View {
+        ActionPickerButton(
+            title: model.actionTitle ?? AppProfilesSettingsModel.chooseActionButton,
+            sections: {
+                var current: ActionPickerCurrent?
+                if case .existing(let reference) = model.action, case .activateApp = reference,
+                   let title = model.actionTitle {
+                    current = ActionPickerCurrent(reference: reference, title: title)
+                }
+                return ActionPickerLayout.sections(groups: model.choiceGroups, selection: selection, current: current)
+            },
+            footerActions: [
+                ActionPickerFooterAction(title: GlobalBindingsSettingsModel.activateAppMenuTitle) {
+                    model.pickApp()
+                },
+            ],
+            onSelect: { item in
+                if case .action(let reference) = item { model.choose(reference) }
+            }
+        )
+        message(model.actionMessage)
+    }
+
+    private var selection: GlobalBindingsSettingsModel.ActionMenuItem? {
+        guard case .existing(let reference) = model.action else { return nil }
+        return .action(reference)
+    }
+
+    @ViewBuilder
+    private var remarks: some View {
+        if let conflict = model.conflict {
+            HStack(alignment: .firstTextBaseline) {
+                Text(NewGestureModel.conflictText(gesture: model.gesture.description, title: conflict.title))
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer()
+                Toggle(NewGestureModel.replaceTitle, isOn: Bindable(model).isReplacing)
+                    .toggleStyle(.switch)
+                    .controlSize(.small)
+            }
+            .font(.callout)
+        }
+        if let locked = model.lockedMessage {
+            message(.init(text: locked, isError: true))
+        }
+        ForEach(model.notes, id: \.self) { note in
+            message(.init(text: note, isError: false))
+        }
+    }
+
+    @ViewBuilder
+    private func message(_ message: NewGestureModel.Message?) -> some View {
+        if let message {
+            Text(message.text)
+                .font(.callout)
+                .foregroundStyle(message.isError ? Color.red : Color.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var buttons: some View {
+        HStack {
+            Spacer()
+            Button(GlobalBindingsSettingsModel.cancelButton, role: .cancel) {
+                dismiss()
+            }
+            .keyboardShortcut(.cancelAction)
+            Button(SearchMenuSettingsModel.saveTitle) {
+                if model.save() {
+                    dismiss()
+                }
+            }
+            .keyboardShortcut(.defaultAction)
+            .disabled(!model.canSave)
+        }
+    }
+}
