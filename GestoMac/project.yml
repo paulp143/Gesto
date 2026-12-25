@@ -155,6 +155,7 @@ targets:
       - path: Sources/GestoMac/NewGestureRequest.swift
       - path: Sources/GestoMac/NewGestureModel.swift
       - path: Sources/GestoMac/NewGestureSheet.swift
+      - path: Sources/GestoMac/ShortcutKeyRecorder.swift
       - path: Sources/GestoMac/KeyTriggerStrokeTap.swift
       - path: Sources/GestoMac/GestureFeedbackPresenter.swift
       - path: Sources/GestoMac/OneShotTimer.swift

@@ -1,3 +1,4 @@
+import Foundation
 import GestoCore
 import Observation
 
@@ -19,6 +20,8 @@ final class NewGestureModel: Identifiable {
     private(set) var action: NewGestureAction?
     private(set) var gestureMessage: Message?
     private(set) var actionMessage: Message?
+    /// Name typed for a recorded shortcut.
+    var shortcutTitle = ""
     /// Directions of the running stroke, `nil` without one.
     private var liveGesture: GestoGesture?
     /// The binding the user agreed to replace.
@@ -29,6 +32,8 @@ final class NewGestureModel: Identifiable {
     @ObservationIgnored private let defaults: ActionMap
     @ObservationIgnored private let appPicker: any ApplicationPicker
     @ObservationIgnored private var drawing: GestureDrawing
+    @ObservationIgnored private let recorder: ShortcutKeyRecorder
+    @ObservationIgnored private let makeID: () -> String
     /// Increments with every choice, so a late answer of the app panel is ignored.
     @ObservationIgnored private var appRequest = 0
 
@@ -38,12 +43,16 @@ final class NewGestureModel: Identifiable {
         defaults: ActionMap,
         appPicker: any ApplicationPicker = OpenPanelApplicationPicker(
             message: GlobalBindingsSettingsModel.activateAppPickerMessage
-        )
+        ),
+        driver: ShortcutKeyDriver = .system,
+        makeID: @escaping () -> String = { UUID().uuidString }
     ) {
         self.scope = scope
         self.settings = settings
         self.defaults = defaults
         self.appPicker = appPicker
+        recorder = ShortcutKeyRecorder(driver: driver)
+        self.makeID = makeID
         drawing = GestureDrawing(configuration: settings.settings.recognizerConfiguration)
     }
 
@@ -101,21 +110,63 @@ final class NewGestureModel: Identifiable {
         )
     }
 
+    static func reusedNote(title: String) -> String {
+        Localization.text(de: "Das vorhandene Kürzel „\(title)“ wird verwendet.", en: "The existing shortcut “\(title)” is used.")
+    }
+
+    static var invalidNameMessage: String {
+        Localization.text(
+            de: "Dieser Name geht nicht. Er darf keine Steuerzeichen enthalten.",
+            en: "This name cannot be used. It must not contain control characters."
+        )
+    }
+
     // MARK: - Reading
 
     /// The running stroke while there is one, else the chosen gesture.
     var displayedGesture: GestoGesture { liveGesture ?? gesture }
 
+    /// The request `save()` sends for `action`.
+    private func request(for action: NewGestureAction) -> NewGestureRequest {
+        NewGestureRequest(
+            scope: scope, gesture: gesture, action: action, shortcutTitle: shortcutTitle, replacing: agreedReference
+        )
+    }
+
+    /// The reference saving would bind; `nil` without an action and for a shortcut that does not exist yet.
     private var reference: ActionReference? {
         switch action {
-        case .existing(let reference): reference
-        case nil: nil
+        case .existing(let reference):
+            return reference
+        case .recorded(let keys):
+            return request(for: .recorded(keys)).reusedShortcut(in: settings.settings)
+                .map { .userShortcut(id: $0.id) }
+        case nil:
+            return nil
         }
     }
 
     var actionTitle: String? {
         reference.map { ActionPresentation.title(for: $0, userShortcuts: settings.userShortcuts) }
     }
+
+    var recordedKeysText: String? {
+        guard case .recorded(let keys) = action else { return nil }
+        return UserShortcutsSettingsModel.keysText(keys)
+    }
+
+    /// The name a recorded shortcut gets if the field stays empty.
+    var suggestedTitle: String? {
+        guard case .recorded(let keys) = action else { return nil }
+        return settings.userShortcuts.first { $0.keys == keys }?.title ?? UserShortcutsSettingsModel.keysText(keys)
+    }
+
+    var nameMessage: Message? {
+        guard let action, case .recorded = action, !request(for: action).hasValidTitle else { return nil }
+        return Message(text: Self.invalidNameMessage, isError: true)
+    }
+
+    var isRecording: Bool { recorder.isRecording }
 
     var choiceGroups: [GlobalBindingsSettingsModel.ChoiceGroup] { scope.choiceGroups(in: settings.settings) }
 
@@ -155,14 +206,19 @@ final class NewGestureModel: Identifiable {
         if case .builtIn(let builtIn) = reference, !settings.isActionEnabled(builtIn) {
             notes.append(Self.actionOffNote)
         }
+        if case .recorded = action, case .userShortcut(let id) = reference,
+           let reused = settings.userShortcuts.first(where: { $0.id == id }) {
+            notes.append(Self.reusedNote(title: reused.title))
+        }
         return notes
     }
 
     var canSave: Bool {
-        guard !gesture.isEmpty, let reference, !isLocked else { return false }
-        return scope.canStore(in: settings.settings)
-            && scope.boundAction(for: reference, in: settings.settings) != nil
-            && (conflict == nil || isReplacing)
+        guard !gesture.isEmpty, action != nil, !isRecording, !isLocked, nameMessage == nil else { return false }
+        if case .existing(let chosen) = action, scope.boundAction(for: chosen, in: settings.settings) == nil {
+            return false
+        }
+        return scope.canStore(in: settings.settings) && (conflict == nil || isReplacing)
     }
 
     // MARK: - Gesture
@@ -208,12 +264,16 @@ final class NewGestureModel: Identifiable {
     // MARK: - Action
 
     func choose(_ reference: ActionReference) {
+        recorder.stop()
+        shortcutTitle = ""
         appRequest += 1
         action = .existing(reference)
         actionMessage = nil
     }
 
     func pickApp() {
+        // The key monitor would swallow what is typed in the panel.
+        stopRecording()
         appRequest += 1
         let current = appRequest
         appPicker.pickApplication { [weak self] result in
@@ -229,15 +289,49 @@ final class NewGestureModel: Identifiable {
         }
     }
 
+    // MARK: - Shortcut
+
+    /// Starts recording a shortcut, or cancels the running recording.
+    func toggleRecording() {
+        guard !isRecording else {
+            stopRecording()
+            return
+        }
+        actionMessage = Message(text: UserShortcutsSettingsModel.recordingPrompt, isError: false)
+        let started = recorder.start { [weak self] event in
+            self?.recorded(event)
+        }
+        if !started {
+            actionMessage = Message(text: UserShortcutsSettingsModel.recordingUnavailable, isError: true)
+        }
+    }
+
+    /// Ends a running recording; the action chosen before stays.
+    func stopRecording() {
+        guard isRecording else { return }
+        recorder.stop()
+        actionMessage = nil
+    }
+
+    private func recorded(_ event: ShortcutKeyRecorder.Event) {
+        switch event {
+        case .cancelled:
+            actionMessage = nil
+        case .rejected(let hint):
+            actionMessage = Message(text: hint, isError: true)
+        case .accepted(let keys):
+            appRequest += 1
+            action = .recorded(keys)
+            actionMessage = nil
+        }
+    }
+
     // MARK: - Ending
 
     /// Stores the gesture. `true`: the dialog is done. `false`: nothing was changed.
     func save() -> Bool {
-        guard !gesture.isEmpty, let action else { return false }
-        let request = NewGestureRequest(
-            scope: scope, gesture: gesture, action: action, replacing: agreedReference
-        )
-        switch settings.apply(request, defaults: defaults) {
+        guard !gesture.isEmpty, let action, !isRecording else { return false }
+        switch settings.apply(request(for: action), defaults: defaults, makeID: makeID) {
         case .saved:
             end()
             return true
@@ -247,15 +341,16 @@ final class NewGestureModel: Identifiable {
             actionMessage = Message(text: Self.actionMissingMessage, isError: true)
         case .refused(.scopeUnavailable):
             actionMessage = Message(text: Self.scopeUnavailableMessage, isError: true)
-        case .refused(.incomplete), .refused(.quitConfirmation):
+        case .refused(.incomplete), .refused(.quitConfirmation), .refused(.invalidName):
             // The dialog already says why.
             break
         }
         return false
     }
 
-    /// Stops a running stroke and ignores late answers. Idempotent.
+    /// Stops a running recording and stroke and ignores late answers. Idempotent.
     func end() {
+        recorder.stop()
         appRequest += 1
         _ = drawing.handle(.cancelled, x: 0, y: 0)
         liveGesture = nil

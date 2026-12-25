@@ -61,6 +61,7 @@
 		1CFA5C2B864128C505870B17 /* ActionPickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7AB6096F5B7F1DDADCC2BB9D /* ActionPickerView.swift */; };
 		1D167A4D0F882DBEDFF6E0A2 /* FeedbackAppearanceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E40D551CACCC3A02A6B3138B /* FeedbackAppearanceTests.swift */; };
 		1DC8E9B936A794C078C90C30 /* SettingsModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13370813D3CC197F69A371A9 /* SettingsModel.swift */; };
+		1DD3D4C2E588066ACE7AB1F9 /* ShortcutKeyRecorderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E615C857B789BCE248612F0 /* ShortcutKeyRecorderTests.swift */; };
 		1DD8FD69501F0CAF7A3CF3CA /* GestureDialogPresenceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2C1E5880332C611F8D306EF3 /* GestureDialogPresenceTests.swift */; };
 		1E2E9EC9B14F13BB100374BA /* AppsSettingsPaneTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED675CAA98C1894F74736778 /* AppsSettingsPaneTests.swift */; };
 		1EBE6A58CA61B4EDE30A40A4 /* GesturesSettingsPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0ACAA5F2E157596C50D4065 /* GesturesSettingsPane.swift */; };
@@ -125,6 +126,7 @@
 		402CB342E59B0A6D8DA497B9 /* SearchMenuNativeMenuTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A65F14F85DFF78B5D10AC753 /* SearchMenuNativeMenuTests.swift */; };
 		40EC13FB5324FC6AAFB53B85 /* ReleaseNotesController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66707CF54C56B85FA445DEDC /* ReleaseNotesController.swift */; };
 		40EC3CD67C5199FEE34F7F7D /* TrailEffectsSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61E7BFDB0AC51DEC29A7A5CD /* TrailEffectsSettings.swift */; };
+		4164492A7F878CB86E355F54 /* ShortcutKeyRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B47DEE3B2CCF1B113949DDE /* ShortcutKeyRecorder.swift */; };
 		41C4F28415080C3280F1CA3E /* HUDGestureSymbol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69CDADD2E3B23DF934A0E560 /* HUDGestureSymbol.swift */; };
 		43492B090CBBCC4BDF76C4A3 /* PermissionsSettingsPaneTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CCB6841D76C838EF9245D1C /* PermissionsSettingsPaneTests.swift */; };
 		437DE34EC4C37592BFB2B741 /* MacGestureEventTapKeyTriggerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1AA8A0144CC1859656E8907 /* MacGestureEventTapKeyTriggerTests.swift */; };
@@ -318,6 +320,7 @@
 		A342DD3BE29465ED8B37A6D4 /* SearchMenuSettingsPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3869207859EA69888990E69 /* SearchMenuSettingsPane.swift */; };
 		A3CCA2C00997411DE310BA34 /* WrappedPresentationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23696F1C723FC02C9828FC9C /* WrappedPresentationTests.swift */; };
 		A41CCDAD98D93984C89F3BCB /* SearchMenuNativeMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10910D08CD31017AEA84819 /* SearchMenuNativeMenu.swift */; };
+		A4D60AA9BA9E72F1A75A03D1 /* ShortcutKeyRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B47DEE3B2CCF1B113949DDE /* ShortcutKeyRecorder.swift */; };
 		A54452CEAE8D9E04B52AB497 /* OverlayBackground.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F6785028B2A7E1EF353E0D7 /* OverlayBackground.swift */; };
 		A6EFAAF0F3CA5DE136A42359 /* AppProfilesSettingsModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA8244B3C7C46ED50AFBF4B4 /* AppProfilesSettingsModel.swift */; };
 		A70409C4CB623072C6BF728F /* GestureOverview.swift in Sources */ = {isa = PBXBuildFile; fileRef = B59CA9F3BDD138C957DDFA52 /* GestureOverview.swift */; };
@@ -562,6 +565,7 @@
 		2DFAC8DE96B5820B083EF695 /* KeyboardLayoutResolver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardLayoutResolver.swift; sourceTree = "<group>"; };
 		2E4E545939811D15C57FC5D5 /* MacAccessibilityPermission.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacAccessibilityPermission.swift; sourceTree = "<group>"; };
 		2E589153BF5D1A47F6AF7FBD /* RoutingActionPerformer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoutingActionPerformer.swift; sourceTree = "<group>"; };
+		2E615C857B789BCE248612F0 /* ShortcutKeyRecorderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShortcutKeyRecorderTests.swift; sourceTree = "<group>"; };
 		2F5934B9A6BD244B12C3F852 /* SettingsWindowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsWindowTests.swift; sourceTree = "<group>"; };
 		2F7B237AF385FD3711C9DB96 /* OneShotTimer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OneShotTimer.swift; sourceTree = "<group>"; };
 		310F0C48AB679573B49060B2 /* GestureTriggerRecordingModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GestureTriggerRecordingModelTests.swift; sourceTree = "<group>"; };
@@ -579,6 +583,7 @@
 		39A65202ABB99E94B6134323 /* RunningAppSigningTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunningAppSigningTests.swift; sourceTree = "<group>"; };
 		3A3C87A75BEAC1402B7276F6 /* AppRelaunchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppRelaunchTests.swift; sourceTree = "<group>"; };
 		3B0C4B01113339D2909784F4 /* ReleaseNotesPresentationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReleaseNotesPresentationTests.swift; sourceTree = "<group>"; };
+		3B47DEE3B2CCF1B113949DDE /* ShortcutKeyRecorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShortcutKeyRecorder.swift; sourceTree = "<group>"; };
 		3B4E1DC454B0B9CDBD365001 /* AppRelaunch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppRelaunch.swift; sourceTree = "<group>"; };
 		3B99A591F141E594FB95E655 /* ForegroundAppTrackerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ForegroundAppTrackerTests.swift; sourceTree = "<group>"; };
 		3E91EDC981B47D5E64719348 /* SystemMouseDownMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemMouseDownMonitor.swift; sourceTree = "<group>"; };
@@ -1007,6 +1012,7 @@
 				943373EC42BF7B46481B04FD /* ShippedProfileConsistencyTests.swift */,
 				76091E6084E8959AC210FDC8 /* ShippedProfilesTests.swift */,
 				97A8767C7EC2094CCE999E87 /* ShortcutKeyMonitorTests.swift */,
+				2E615C857B789BCE248612F0 /* ShortcutKeyRecorderTests.swift */,
 				38918FE9D2DEC9E046918D05 /* SignedAppFixture.swift */,
 				9DD68187C2CFB22F895A6B06 /* SiteDetectionDiagnosticsTests.swift */,
 				E29FB772AE0E5A11689AF10E /* SiteTestDoubles.swift */,
@@ -1179,6 +1185,7 @@
 				BC36E41ED245135B0C498027 /* SettingsWindowController.swift */,
 				B0041FFCE8183E05C4AB10BA /* SettlingWriter.swift */,
 				A0859A995C7F2DBCFE5F40D2 /* ShortcutKeyMonitor.swift */,
+				3B47DEE3B2CCF1B113949DDE /* ShortcutKeyRecorder.swift */,
 				B33BA0629E7E585BE7396A2E /* SiteDetectionDiagnostics.swift */,
 				29A909FF48B2D9DF630B16D6 /* SpecialKeyCode.swift */,
 				7FF8B6EB37C328C5F7640D5E /* StatisticsLocation.swift */,
@@ -1607,6 +1614,8 @@
 				5C49A8E0723AEA92E02B4D6D /* ShippedProfilesTests.swift in Sources */,
 				6F9B9563620DD5FDEA0AF687 /* ShortcutKeyMonitor.swift in Sources */,
 				68DEEE488CE758B05659B8ED /* ShortcutKeyMonitorTests.swift in Sources */,
+				4164492A7F878CB86E355F54 /* ShortcutKeyRecorder.swift in Sources */,
+				1DD3D4C2E588066ACE7AB1F9 /* ShortcutKeyRecorderTests.swift in Sources */,
 				FD083F1BBCF0381921CEC568 /* SignedAppFixture.swift in Sources */,
 				D2083EE76BC86AB5CF8EF40F /* SiteDetectionDiagnostics.swift in Sources */,
 				D659BED074DA3D74FDDF67A9 /* SiteDetectionDiagnosticsTests.swift in Sources */,
@@ -1808,6 +1817,7 @@
 				850F84A18495CB3AD257537E /* SettingsWindowController.swift in Sources */,
 				330C1A91ECF48B657A3CA93B /* SettlingWriter.swift in Sources */,
 				7D0C70BF1DC35F9D288F73F1 /* ShortcutKeyMonitor.swift in Sources */,
+				A4D60AA9BA9E72F1A75A03D1 /* ShortcutKeyRecorder.swift in Sources */,
 				BBD7B7E398675FC5E33BFE6B /* SiteDetectionDiagnostics.swift in Sources */,
 				5EB956B5D880D65D4466CED1 /* SpecialKeyCode.swift in Sources */,
 				1862FFFCD8D10421EB3AFFA8 /* StatisticsLocation.swift in Sources */,

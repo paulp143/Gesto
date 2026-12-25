@@ -9,6 +9,7 @@ struct NewGestureSheet: View {
     let model: NewGestureModel
     @Bindable var settings: SettingsModel
     let presence: GestureDialogPresence
+    @FocusState private var isNameFocused: Bool
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -60,7 +61,7 @@ struct NewGestureSheet: View {
     @ViewBuilder
     private var actionInput: some View {
         ActionPickerButton(
-            title: model.actionTitle ?? AppProfilesSettingsModel.chooseActionButton,
+            title: selectedTitle ?? AppProfilesSettingsModel.chooseActionButton,
             sections: {
                 var current: ActionPickerCurrent?
                 if case .existing(let reference) = model.action, case .activateApp = reference,
@@ -78,7 +79,34 @@ struct NewGestureSheet: View {
                 if case .action(let reference) = item { model.choose(reference) }
             }
         )
+        // The key monitor of a recording would swallow the keys typed in the popover.
+        .disabled(model.isRecording)
+        Button(recordTitle) {
+            model.toggleRecording()
+        }
+        if model.recordedKeysText != nil {
+            TextField(UserShortcutsSettingsModel.namePlaceholder, text: Bindable(model).shortcutTitle,
+                      prompt: model.suggestedTitle.map { Text($0) })
+                .focused($isNameFocused)
+                .onChange(of: isNameFocused) { _, focused in
+                    // A recording swallows every key; a focused name field must receive typing.
+                    if focused { model.stopRecording() }
+                }
+        }
         message(model.actionMessage)
+        message(model.nameMessage)
+    }
+
+    /// The chosen existing action; `nil` while a recorded shortcut or nothing is chosen.
+    private var selectedTitle: String? {
+        if case .existing = model.action { model.actionTitle } else { nil }
+    }
+
+    private var recordTitle: String {
+        if model.isRecording {
+            return UserShortcutsSettingsModel.recordingTitle
+        }
+        return model.recordedKeysText ?? UserShortcutsSettingsModel.recordTitle
     }
 
     private var selection: GlobalBindingsSettingsModel.ActionMenuItem? {

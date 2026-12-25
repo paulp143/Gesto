@@ -214,9 +214,9 @@ final class SettingsModel {
     }
 
     /// Saves the gesture dialog: checks and changes happen in one write, and a refusal changes nothing.
-    func apply(_ request: NewGestureRequest, defaults: ActionMap) -> NewGestureOutcome {
+    func apply(_ request: NewGestureRequest, defaults: ActionMap, makeID: () -> String) -> NewGestureOutcome {
         var outcome = NewGestureOutcome.refused(.incomplete)
-        store.update { outcome = request.apply(to: &$0, defaults: defaults) }
+        store.update { outcome = request.apply(to: &$0, defaults: defaults, makeID: makeID) }
         return outcome
     }
 

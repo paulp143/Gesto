@@ -342,3 +342,227 @@ struct NewGestureModelTests {
         #expect(f.model.choiceGroups == GlobalBindingsSettingsModel.choiceGroups(userShortcuts: f.settings.userShortcuts))
     }
 }
+
+/// Recording a shortcut inside the dialog.
+@MainActor
+@Suite("New gesture model with a recorded shortcut")
+struct NewGestureRecordingModelTests {
+    @MainActor
+    private struct Fixture {
+        let settings: SettingsModel
+        let storage: InMemorySettingsStorage
+        let keys: FakeShortcutKeyDriver
+        let model: NewGestureModel
+
+        var shortcuts: [UserShortcut] { settings.userShortcuts }
+
+        func reference(_ gesture: GestoGesture) -> ActionReference? {
+            settings.settings.globalReference(for: gesture, defaults: .globalDefaults)
+        }
+
+        /// Records ⌘K.
+        func record() {
+            model.toggleRecording()
+            keys.send(.key(character: "k", modifiers: .command))
+        }
+    }
+
+    private let free = Gesture(.up)
+    private let commandK = KeyCombination(key: "k", modifiers: .command)!
+
+    private func makeFixture(
+        picker: FakeApplicationPicker = FakeApplicationPicker(),
+        prepare: (SettingsStore) -> Void = { _ in }
+    ) -> Fixture {
+        let storage = InMemorySettingsStorage()
+        let store = SettingsStore(storage: storage)
+        prepare(store)
+        let settings = SettingsModel(store: store)
+        let keys = FakeShortcutKeyDriver()
+        var ids = 0
+        let model = NewGestureModel(
+            scope: .global, settings: settings, defaults: .globalDefaults, appPicker: picker, driver: keys.driver,
+            makeID: {
+                ids += 1
+                return "new\(ids)"
+            }
+        )
+        return Fixture(settings: settings, storage: storage, keys: keys, model: model)
+    }
+
+    private func existing(_ title: String, id: String = "old") -> (SettingsStore) -> Void {
+        let keys = commandK
+        return { store in store.update { _ = $0.addUserShortcut(title: title, keys: keys, id: id) } }
+    }
+
+    @Test func anEmptyNameTakesTheKeysAsName() {
+        let f = makeFixture()
+        f.record()
+        #expect(!f.keys.isInstalled)
+        #expect(f.model.recordedKeysText == "⌘K")
+        #expect(f.model.suggestedTitle == "⌘K")
+        #expect(f.model.shortcutTitle.isEmpty)
+        #expect(f.model.actionMessage == nil)
+        #expect(!f.model.canSave)
+        f.model.append(.up)
+        #expect(f.model.save())
+        #expect(f.shortcuts == [UserShortcut(id: "new1", title: "⌘K", keys: commandK)!])
+        #expect(f.reference(free) == .userShortcut(id: "new1"))
+    }
+
+    @Test func theGestureMayComeFirstAndTheNameIsUsed() {
+        let f = makeFixture()
+        f.model.append(.up)
+        f.record()
+        f.model.shortcutTitle = "  Run  "
+        #expect(f.model.save())
+        #expect(f.shortcuts.map(\.title) == ["Run"])
+        #expect(f.reference(free) == .userShortcut(id: "new1"))
+    }
+
+    @Test func whitespaceCountsAsEmpty() {
+        let f = makeFixture()
+        f.model.append(.up)
+        f.record()
+        f.model.shortcutTitle = "   "
+        #expect(f.model.nameMessage == nil)
+        #expect(f.model.save())
+        #expect(f.shortcuts.map(\.title) == ["⌘K"])
+    }
+
+    @Test func aNameWithControlCharactersIsRefused() {
+        let f = makeFixture()
+        f.model.append(.up)
+        f.record()
+        f.model.shortcutTitle = "a\u{7}b"
+        #expect(f.model.nameMessage == .init(text: NewGestureModel.invalidNameMessage, isError: true))
+        #expect(!f.model.canSave)
+        #expect(!f.model.save())
+        #expect(f.shortcuts.isEmpty)
+        #expect(f.reference(free) == nil)
+    }
+
+    @Test(arguments: ["", "Mine", " Mine "])
+    func theSameKeysReuseTheExistingShortcut(name: String) {
+        let f = makeFixture(prepare: existing("Mine"))
+        f.model.append(.up)
+        f.record()
+        f.model.shortcutTitle = name
+        #expect(f.model.suggestedTitle == "Mine")
+        #expect(f.model.notes == [NewGestureModel.reusedNote(title: "Mine")])
+        #expect(f.model.save())
+        #expect(f.shortcuts.map(\.id) == ["old"])
+        #expect(f.reference(free) == .userShortcut(id: "old"))
+    }
+
+    @Test func anotherNameForTheSameKeysAddsASecondShortcut() {
+        let f = makeFixture(prepare: existing("Mine"))
+        f.model.append(.up)
+        f.record()
+        f.model.shortcutTitle = "Other"
+        #expect(f.model.notes.isEmpty)
+        #expect(f.model.save())
+        #expect(f.shortcuts.map(\.title) == ["Mine", "Other"])
+        #expect(f.reference(free) == .userShortcut(id: "new1"))
+    }
+
+    @Test func theReusedShortcutOnItsOwnGestureIsNoConflict() {
+        let keys = commandK
+        let f = makeFixture { store in
+            store.update {
+                _ = $0.addUserShortcut(title: "Mine", keys: keys, id: "old")
+                $0.setGlobalBinding(.userShortcut(id: "old"), for: Gesture(.up), defaults: .globalDefaults)
+            }
+        }
+        f.model.append(.up)
+        f.record()
+        #expect(f.model.conflict == nil)
+        #expect(f.model.canSave)
+    }
+
+    @Test func aRejectedKeyShowsItsHintAndKeepsRecording() {
+        let f = makeFixture()
+        f.model.append(.up)
+        f.model.toggleRecording()
+        #expect(f.model.actionMessage == .init(text: UserShortcutsSettingsModel.recordingPrompt, isError: false))
+        f.keys.send(.key(character: "k", modifiers: []))
+        #expect(f.model.actionMessage == .init(text: UserShortcutsSettingsModel.missingModifierHint, isError: true))
+        #expect(f.model.isRecording)
+        #expect(!f.model.canSave)
+        #expect(!f.model.save())
+        f.model.toggleRecording()
+        #expect(!f.model.isRecording)
+        #expect(f.model.actionMessage == nil)
+    }
+
+    @Test func escapeKeepsTheActionChosenBefore() {
+        let f = makeFixture()
+        f.model.choose(.builtIn(.copy))
+        f.model.toggleRecording()
+        f.keys.send(.escape)
+        #expect(!f.model.isRecording)
+        #expect(f.model.action == .existing(.builtIn(.copy)))
+        #expect(f.model.actionMessage == nil)
+    }
+
+    @Test func aChoiceAfterRecordingWinsAndDropsTheName() {
+        let f = makeFixture()
+        f.record()
+        f.model.shortcutTitle = "Run"
+        f.model.choose(.builtIn(.copy))
+        #expect(f.model.action == .existing(.builtIn(.copy)))
+        #expect(f.model.shortcutTitle.isEmpty)
+        #expect(f.model.recordedKeysText == nil)
+        f.model.toggleRecording()
+        f.model.choose(.builtIn(.paste))
+        #expect(!f.model.isRecording)
+        #expect(!f.keys.isInstalled)
+    }
+
+    @Test func aLateAppAnswerDoesNotReplaceARecordedShortcut() {
+        let picker = FakeApplicationPicker(result: .picked(.finder))
+        picker.defersCompletion = true
+        let f = makeFixture(picker: picker)
+        f.model.pickApp()
+        f.record()
+        picker.finish()
+        #expect(f.model.action == .recorded(commandK))
+    }
+
+    @Test func aRefusedSaveCreatesNoShortcut() {
+        let f = makeFixture()
+        f.model.append(.left)
+        f.record()
+        #expect(f.model.conflict != nil)
+        #expect(!f.model.save())
+        #expect(f.shortcuts.isEmpty)
+        f.model.isReplacing = true
+        #expect(f.model.save())
+        let added = f.shortcuts.first
+        #expect(f.shortcuts.count == 1)
+        #expect(f.reference(Gesture(.left)) == added.map { .userShortcut(id: $0.id) })
+    }
+
+    @Test func aFailingKeyMonitorIsReported() {
+        let f = makeFixture()
+        f.keys.failsToInstall = true
+        f.model.toggleRecording()
+        #expect(!f.model.isRecording)
+        #expect(f.model.actionMessage == .init(text: UserShortcutsSettingsModel.recordingUnavailable, isError: true))
+    }
+
+    @Test func endingStopsTheRecordingAndReleasesTheModel() {
+        let keys = FakeShortcutKeyDriver()
+        let settings = SettingsModel(store: SettingsStore(storage: InMemorySettingsStorage()))
+        var model: NewGestureModel? = NewGestureModel(
+            scope: .global, settings: settings, defaults: .globalDefaults,
+            appPicker: FakeApplicationPicker(), driver: keys.driver
+        )
+        weak let released = model
+        model?.toggleRecording()
+        model?.end()
+        #expect(!keys.isInstalled)
+        model = nil
+        #expect(released == nil)
+    }
+}

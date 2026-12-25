@@ -67,4 +67,21 @@ struct NewGestureSheetTests {
             expectFits(layOut(model, settings))
         }
     }
+
+    @Test(arguments: [Language.german, Language.english])
+    func aRecordedShortcutWithAConflictFits(language: Language) {
+        Localization.$override.withValue(language) {
+            let settings = makeSettings()
+            let keys = FakeShortcutKeyDriver()
+            let model = NewGestureModel(
+                scope: .global, settings: settings, defaults: .globalDefaults,
+                appPicker: FakeApplicationPicker(), driver: keys.driver
+            )
+            model.append(.right)
+            model.toggleRecording()
+            keys.send(.key(character: "k", modifiers: .command))
+            #expect(model.recordedKeysText != nil && model.conflict != nil)
+            expectFits(layOut(model, settings))
+        }
+    }
 }
