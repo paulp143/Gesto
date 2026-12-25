@@ -24,6 +24,8 @@ final class NewGestureModel: Identifiable {
     var shortcutTitle = ""
     /// Directions of the running stroke, `nil` without one.
     private var liveGesture: GestoGesture?
+    /// `true` from the start of a stroke to its end, also before it has a direction.
+    private var isDrawing = false
     /// The binding the user agreed to replace.
     private var agreedReference: ActionReference?
 
@@ -45,13 +47,14 @@ final class NewGestureModel: Identifiable {
             message: GlobalBindingsSettingsModel.activateAppPickerMessage
         ),
         driver: ShortcutKeyDriver = .system,
+        notificationCenter: NotificationCenter = .default,
         makeID: @escaping () -> String = { UUID().uuidString }
     ) {
         self.scope = scope
         self.settings = settings
         self.defaults = defaults
         self.appPicker = appPicker
-        recorder = ShortcutKeyRecorder(driver: driver)
+        recorder = ShortcutKeyRecorder(driver: driver, notificationCenter: notificationCenter)
         self.makeID = makeID
         drawing = GestureDrawing(configuration: settings.settings.recognizerConfiguration)
     }
@@ -72,6 +75,13 @@ final class NewGestureModel: Identifiable {
         Localization.text(
             de: "\(gesture) bestätigt „App beenden“ und lässt sich hier nicht belegen.",
             en: "\(gesture) confirms “Quit App” and cannot be assigned here."
+        )
+    }
+
+    static func lockedForQuitText(gesture: String) -> String {
+        Localization.text(
+            de: "„App beenden“ lässt sich nicht auf \(gesture) legen. Diese Geste ist für die Bestätigung reserviert.",
+            en: "“Quit App” cannot be assigned to \(gesture). This gesture is reserved for the confirmation."
         )
     }
 
@@ -168,6 +178,9 @@ final class NewGestureModel: Identifiable {
 
     var isRecording: Bool { recorder.isRecording }
 
+    /// The empty field asks for a stroke.
+    var showsDrawingHint: Bool { gesture.isEmpty && !isDrawing }
+
     var choiceGroups: [GlobalBindingsSettingsModel.ChoiceGroup] { scope.choiceGroups(in: settings.settings) }
 
     private var isLocked: Bool {
@@ -175,7 +188,13 @@ final class NewGestureModel: Identifiable {
             && NewGestureRequest.isLocked(gesture, for: reference, confirmation: settings.quitConfirmation)
     }
 
-    var lockedMessage: String? { isLocked ? Self.lockedText(gesture: gesture.description) : nil }
+    var lockedMessage: String? {
+        guard isLocked else { return nil }
+        // With confirmation off, only "quit app" is kept away from the gesture.
+        return settings.quitConfirmation.isEnabled
+            ? Self.lockedText(gesture: gesture.description)
+            : Self.lockedForQuitText(gesture: gesture.description)
+    }
 
     /// What the gesture is bound to, if saving would take that away.
     var conflict: Conflict? {
@@ -221,7 +240,9 @@ final class NewGestureModel: Identifiable {
     }
 
     var canSave: Bool {
-        guard !gesture.isEmpty, action != nil, !isRecording, !isLocked, nameMessage == nil else { return false }
+        guard !gesture.isEmpty, action != nil, !isDrawing, !isRecording, !isLocked, nameMessage == nil else {
+            return false
+        }
         if case .existing(let chosen) = action, scope.boundAction(for: chosen, in: settings.settings) == nil {
             return false
         }
@@ -231,6 +252,11 @@ final class NewGestureModel: Identifiable {
     // MARK: - Gesture
 
     func draw(_ phase: GestureDrawing.Phase, x: Double, y: Double) {
+        switch phase {
+        case .began: isDrawing = true
+        case .ended, .cancelled: isDrawing = false
+        case .moved: break
+        }
         switch drawing.handle(phase, x: x, y: y) {
         case .none:
             if phase == .cancelled || phase == .began {
@@ -304,6 +330,8 @@ final class NewGestureModel: Identifiable {
             stopRecording()
             return
         }
+        // The newest input wins: an app panel that is still open may no longer answer.
+        appRequest += 1
         actionMessage = Message(text: UserShortcutsSettingsModel.recordingPrompt, isError: false)
         let started = recorder.start { [weak self] event in
             self?.recorded(event)
@@ -337,7 +365,7 @@ final class NewGestureModel: Identifiable {
 
     /// Stores the gesture. `true`: the dialog is done. `false`: nothing was changed.
     func save() -> Bool {
-        guard !gesture.isEmpty, let action, !isRecording else { return false }
+        guard !gesture.isEmpty, let action, !isDrawing, !isRecording else { return false }
         switch settings.apply(request(for: action), defaults: defaults, makeID: makeID) {
         case .saved:
             end()
@@ -361,5 +389,6 @@ final class NewGestureModel: Identifiable {
         appRequest += 1
         _ = drawing.handle(.cancelled, x: 0, y: 0)
         liveGesture = nil
+        isDrawing = false
     }
 }

@@ -1,8 +1,10 @@
+import AppKit
 import GestoCore
 import Observation
 
 /// Records one key combination through the key monitor. Shared by the shortcut settings and the gesture
-/// dialog; the key monitor is installed only while a recording runs.
+/// dialog; the key monitor is installed only while a recording runs. A recording also ends, as cancelled,
+/// when Gesto stops being the active app.
 @MainActor
 @Observable
 final class ShortcutKeyRecorder {
@@ -20,9 +22,13 @@ final class ShortcutKeyRecorder {
     @ObservationIgnored private var report: (@MainActor (Event) -> Void)?
     /// Increments on every start and stop, so events of an earlier recording are ignored.
     @ObservationIgnored private var session = 0
+    @ObservationIgnored private let notificationCenter: NotificationCenter
+    /// Watches for Gesto resigning active, only while a recording runs.
+    @ObservationIgnored private var resignObserver: (any NSObjectProtocol)?
 
-    init(driver: ShortcutKeyDriver = .system) {
+    init(driver: ShortcutKeyDriver = .system, notificationCenter: NotificationCenter = .default) {
         self.driver = driver
+        self.notificationCenter = notificationCenter
     }
 
     /// Starts recording and replaces a running one without a report. `false` if the key monitor could not start.
@@ -36,6 +42,12 @@ final class ShortcutKeyRecorder {
         }
         guard monitorToken != nil else { return false }
         self.report = report
+        // AppKit posts this on the main thread, and without a queue the block runs right there.
+        resignObserver = notificationCenter.addObserver(
+            forName: NSApplication.didResignActiveNotification, object: nil, queue: nil
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.cancel(session: current) }
+        }
         isRecording = true
         return true
     }
@@ -47,10 +59,20 @@ final class ShortcutKeyRecorder {
             driver.remove(token)
         }
         monitorToken = nil
+        if let observer = resignObserver {
+            notificationCenter.removeObserver(observer)
+        }
+        resignObserver = nil
         report = nil
         if isRecording {
             isRecording = false
         }
+    }
+
+    private func cancel(session: Int) {
+        guard session == self.session, let report else { return }
+        stop()
+        report(.cancelled)
     }
 
     /// Always `true` while this recording is active, so the key does not reach Gesto's own menus or windows;
@@ -60,8 +82,7 @@ final class ShortcutKeyRecorder {
         let result: ShortcutRecordingResult
         switch event {
         case .escape:
-            stop()
-            report(.cancelled)
+            cancel(session: session)
             return true
         case .key(let character, let modifiers):
             result = ShortcutRecorder.evaluate(character: character, modifiers: modifiers)

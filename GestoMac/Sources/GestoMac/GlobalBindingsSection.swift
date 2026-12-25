@@ -8,7 +8,7 @@ struct GlobalBindingsSection: View {
     /// Search of the gesture list (issue #177). Empty shows every card and the "new gesture" card.
     var query = GestureSearchQuery("")
     /// The "new gesture" card was pressed.
-    var onNewGesture: @MainActor () -> Void = {}
+    let onNewGesture: @MainActor () -> Void
     @Environment(\.isSettingsPaneActive) private var isPaneActive
     @State private var showingResetAllConfirmation = false
 

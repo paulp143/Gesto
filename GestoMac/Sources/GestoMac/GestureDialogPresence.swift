@@ -16,7 +16,7 @@ final class GestureDialogPresence {
     private weak var surface: (any GestureDialogSurface)?
     private let isAppActive: @MainActor () -> Bool
     private let primaryScreenHeight: @MainActor () -> CGFloat
-    /// Called once when a drawing area appears.
+    /// Called once per registration of a drawing area.
     var onAttach: (@MainActor () -> Void)?
 
     init(

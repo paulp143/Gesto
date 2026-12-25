@@ -66,6 +66,7 @@ struct MacGestureEventTapKeyTriggerTests {
             trigger: trigger,
             strokeTapDriver: driver.driver,
             blockState: blockState,
+            isGestureDialogFrontmost: { _ in false },
             onTriggerPress: { log.presses += 1 },
             onGesture: { log.gestures.append($0) }
         )

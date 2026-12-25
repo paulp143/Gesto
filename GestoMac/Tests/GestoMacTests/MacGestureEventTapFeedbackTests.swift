@@ -25,7 +25,7 @@ private final class DeliveryLog {
 @Suite("Event tap feedback")
 struct MacGestureEventTapFeedbackTests {
     private func makeTap(presenter: RecordingFeedbackPresenter, log: DeliveryLog) -> MacGestureEventTap {
-        MacGestureEventTap(feedback: presenter) { gesture in log.gestures.append(gesture) }
+        MacGestureEventTap(feedback: presenter, isGestureDialogFrontmost: { _ in false }) { gesture in log.gestures.append(gesture) }
     }
 
     @Test func strokeSendsUpdatesThenRecognizedEnd() throws {
@@ -91,7 +91,7 @@ struct MacGestureEventTapFeedbackTests {
 
     @Test func tapWithoutPresenterStillDelivers() {
         let log = DeliveryLog()
-        let tap = MacGestureEventTap { gesture in log.gestures.append(gesture) }
+        let tap = MacGestureEventTap(isGestureDialogFrontmost: { _ in false }) { gesture in log.gestures.append(gesture) }
         for event in rightStroke() { _ = tap.process(event) }
         #expect(log.gestures == [Gesture(.right)])
     }

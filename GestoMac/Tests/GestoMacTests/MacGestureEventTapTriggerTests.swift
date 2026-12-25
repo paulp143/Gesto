@@ -33,14 +33,14 @@ private func downStroke(button: PointerButton, modifiers: PointerModifiers) -> [
 struct MacGestureEventTapTriggerTests {
     @Test("the default trigger is the right button")
     func defaultTrigger() {
-        let tap = MacGestureEventTap(onGesture: { _ in })
+        let tap = MacGestureEventTap(isGestureDialogFrontmost: { _ in false }, onGesture: { _ in })
         #expect(tap.trigger == .secondaryButtonDrag)
     }
 
     @Test("a modifier trigger delivers its stroke when the modifier is held")
     func modifierTriggerDelivers() {
         let log = TriggerGestureLog()
-        let tap = MacGestureEventTap(trigger: .optionPrimaryButtonDrag, onGesture: { log.gestures.append($0) })
+        let tap = MacGestureEventTap(trigger: .optionPrimaryButtonDrag, isGestureDialogFrontmost: { _ in false }, onGesture: { log.gestures.append($0) })
         for event in downStroke(button: .primary, modifiers: [.option]) {
             _ = tap.process(event)
         }
@@ -50,7 +50,7 @@ struct MacGestureEventTapTriggerTests {
     @Test("a modifier trigger ignores a left stroke without its modifier")
     func modifierTriggerIgnoresPlainLeftStroke() {
         let log = TriggerGestureLog()
-        let tap = MacGestureEventTap(trigger: .optionPrimaryButtonDrag, onGesture: { log.gestures.append($0) })
+        let tap = MacGestureEventTap(trigger: .optionPrimaryButtonDrag, isGestureDialogFrontmost: { _ in false }, onGesture: { log.gestures.append($0) })
         let decisions = downStroke(button: .primary, modifiers: []).map { tap.process($0) }
         #expect(decisions.allSatisfy { $0 == .passThrough })
         #expect(log.gestures.isEmpty)
@@ -59,7 +59,7 @@ struct MacGestureEventTapTriggerTests {
     @Test("the middle trigger delivers a middle-button stroke and ignores the right button")
     func middleTrigger() {
         let log = TriggerGestureLog()
-        let tap = MacGestureEventTap(trigger: .middleButtonDrag, onGesture: { log.gestures.append($0) })
+        let tap = MacGestureEventTap(trigger: .middleButtonDrag, isGestureDialogFrontmost: { _ in false }, onGesture: { log.gestures.append($0) })
         let rightDecisions = downStroke(button: .secondary, modifiers: []).map { tap.process($0) }
         #expect(rightDecisions.allSatisfy { $0 == .passThrough })
         for event in downStroke(button: .middle, modifiers: []) {
@@ -70,7 +70,7 @@ struct MacGestureEventTapTriggerTests {
 
     @Test("a plain modifier-click with no stroke is replayed with the trigger's modifier")
     func plainModifierClickIsReplayed() {
-        let tap = MacGestureEventTap(trigger: .shiftPrimaryButtonDrag, onGesture: { _ in })
+        let tap = MacGestureEventTap(trigger: .shiftPrimaryButtonDrag, isGestureDialogFrontmost: { _ in false }, onGesture: { _ in })
         #expect(tap.process(triggerEvent(.down, modifiers: [.shift], x: 40, y: 50)) == .suppress)
         let up = triggerEvent(.up, modifiers: [.shift], x: 41, y: 50, t: 0.1)
         #expect(tap.process(up) == .replayClick(at: GesturePoint(x: 40, y: 50, timestamp: 0)))
@@ -78,7 +78,7 @@ struct MacGestureEventTapTriggerTests {
 
     @Test("setTrigger changes the trigger when the tap is not running")
     func setTriggerWhileIdle() {
-        let tap = MacGestureEventTap(onGesture: { _ in })
+        let tap = MacGestureEventTap(isGestureDialogFrontmost: { _ in false }, onGesture: { _ in })
         #expect(tap.setTrigger(.controlPrimaryButtonDrag))
         #expect(tap.trigger == .controlPrimaryButtonDrag)
         #expect(tap.setTrigger(.controlPrimaryButtonDrag))
@@ -87,7 +87,7 @@ struct MacGestureEventTapTriggerTests {
 
     @Test("setTrigger drops an active stroke, so its release passes through")
     func setTriggerDropsActiveStroke() {
-        let tap = MacGestureEventTap(onGesture: { _ in })
+        let tap = MacGestureEventTap(isGestureDialogFrontmost: { _ in false }, onGesture: { _ in })
         #expect(tap.process(triggerEvent(.down, button: .secondary)) == .suppress)
         // Switch away and back: a stale stroke would now end as a click replay instead of passing through.
         tap.setTrigger(.middleButtonDrag)
@@ -99,7 +99,7 @@ struct MacGestureEventTapTriggerTests {
     func sideButtonTriggerDelivers() throws {
         let log = TriggerGestureLog()
         let trigger = try #require(GestureTrigger(button: .other(3)))
-        let tap = MacGestureEventTap(trigger: trigger, onGesture: { log.gestures.append($0) })
+        let tap = MacGestureEventTap(trigger: trigger, isGestureDialogFrontmost: { _ in false }, onGesture: { log.gestures.append($0) })
         let middle = downStroke(button: .middle, modifiers: []).map { tap.process($0) }
         #expect(middle.allSatisfy { $0 == .passThrough })
         for event in downStroke(button: .other(3), modifiers: []) {
@@ -112,7 +112,7 @@ struct MacGestureEventTapTriggerTests {
     func customModifierButtonTriggerNeedsExactSet() throws {
         let log = TriggerGestureLog()
         let trigger = try #require(GestureTrigger(button: .middle, modifiers: [.option, .command]))
-        let tap = MacGestureEventTap(trigger: trigger, onGesture: { log.gestures.append($0) })
+        let tap = MacGestureEventTap(trigger: trigger, isGestureDialogFrontmost: { _ in false }, onGesture: { log.gestures.append($0) })
         let partial = downStroke(button: .middle, modifiers: [.option]).map { tap.process($0) }
         #expect(partial.allSatisfy { $0 == .passThrough })
         for event in downStroke(button: .middle, modifiers: [.option, .command]) {

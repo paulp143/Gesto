@@ -47,6 +47,7 @@ struct MacGestureEventTapSiteTests {
             opensMenu: opensMenu,
             siteSource: source,
             blockState: state,
+            isGestureDialogFrontmost: { _ in false },
             onTriggerPress: { log.triggerPresses += 1 },
             onStrokeWithoutGesture: { log.strokesWithoutGesture += 1 },
             onGesture: { log.gestures.append($0) }
@@ -76,6 +77,7 @@ struct MacGestureEventTapSiteTests {
             feedback: feedback,
             siteSource: FakeActiveSiteSource(host: "example.com"),
             blockState: blockedSite,
+            isGestureDialogFrontmost: { _ in false },
             onGesture: { log.gestures.append($0) }
         )
         for event in rightStroke() {
@@ -174,6 +176,7 @@ struct MacGestureEventTapSiteTests {
         let tap = MacGestureEventTap(
             feedback: feedback,
             siteSource: FakeActiveSiteSource(host: "example.com"),
+            isGestureDialogFrontmost: { _ in false },
             onGesture: { log.gestures.append($0) }
         )
         // Down and two drags, the up is lost.
@@ -194,6 +197,7 @@ struct MacGestureEventTapSiteTests {
             feedback: feedback,
             siteSource: FakeActiveSiteSource(host: "example.com"),
             blockState: .unblocked,
+            isGestureDialogFrontmost: { _ in false },
             onGesture: { log.gestures.append($0) }
         )
         feed([event(.down, 100, 100)], into: tap)
@@ -285,6 +289,7 @@ struct MacGestureEventTapLinkTests {
         MacGestureEventTap(
             siteSource: source,
             blockState: state,
+            isGestureDialogFrontmost: { _ in false },
             onTriggerPress: { log.triggerPresses += 1 },
             onStrokeWithoutGesture: { log.strokesWithoutGesture += 1 },
             onGesture: { log.gestures.append($0) }

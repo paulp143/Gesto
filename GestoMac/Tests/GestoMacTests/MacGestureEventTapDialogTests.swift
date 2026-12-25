@@ -125,4 +125,22 @@ struct MacGestureEventTapDialogTests {
         #expect(log.presses == 1)
         #expect(tap.isStrokeTapEnabled)
     }
+
+    @Test func aBlockedKeyPressCancelsAPendingQuitConfirmationLikeAPointerPress() {
+        let log = DialogLog()
+        let tap = makeTap(log, trigger: GestureTrigger(key: TriggerKey(code: 105, label: "F13")!))
+        let down = tap.processKeyEvent(
+            type: .keyDown, keyCode: f13KeyCode, flags: [], isRepeat: false, location: .zero, timestamp: 0
+        )
+        #expect(!down.drop)
+        #expect(log.withoutGesture == 1)
+        let repeated = tap.processKeyEvent(
+            type: .keyDown, keyCode: f13KeyCode, flags: [], isRepeat: true, location: .zero, timestamp: 1
+        )
+        let up = tap.processKeyEvent(
+            type: .keyUp, keyCode: f13KeyCode, flags: [], isRepeat: false, location: .zero, timestamp: 2
+        )
+        #expect(!repeated.drop && !up.drop)
+        #expect(log.withoutGesture == 1)
+    }
 }

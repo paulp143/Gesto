@@ -177,7 +177,7 @@ final class MacGestureEventTap: GestureInputSource {
         onFunctionMenuRequest: @escaping @MainActor (Gesture, GesturePoint) -> Void = { _, _ in },
         siteSource: (any ActiveSiteSource)? = nil,
         blockState: GestureBlockState = .unblocked,
-        isGestureDialogFrontmost: @escaping @MainActor (GesturePoint) -> Bool = { _ in false },
+        isGestureDialogFrontmost: @escaping @MainActor (GesturePoint) -> Bool,
         onTriggerPress: @escaping @MainActor () -> Void = {},
         onStrokeWithoutGesture: @escaping @MainActor () -> Void = {},
         onGesture: @escaping @MainActor (Gesture) -> Void
@@ -233,6 +233,8 @@ final class MacGestureEventTap: GestureInputSource {
         if tracker.wouldBegin(input) {
             // Checked at the start only, as for the pointer trigger. Never while a capture waits (issue #111).
             if isPressBlocked(at: point) {
+                // As for a blocked pointer press: a quit waiting for its confirmation ends (issue #77).
+                onStrokeWithoutGesture()
                 return passThrough
             }
             onTriggerPress()

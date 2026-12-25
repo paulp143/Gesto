@@ -358,7 +358,7 @@ struct MeasuringSiteSourceTests {
             browser: { .safari },
             diagnostics: diagnostics
         )
-        let tap = MacGestureEventTap(siteSource: measuring, blockState: .unblocked, onGesture: { _ in })
+        let tap = MacGestureEventTap(siteSource: measuring, blockState: .unblocked, isGestureDialogFrontmost: { _ in false }, onGesture: { _ in })
         for event in rightStroke() { _ = tap.process(event) }
         #expect(diagnostics.statistics(for: .safari).count == 0)
     }
@@ -374,6 +374,7 @@ struct MeasuringSiteSourceTests {
         let tap = MacGestureEventTap(
             siteSource: measuring,
             blockState: GestureBlockState(sitesToCheck: ["example.com"]),
+            isGestureDialogFrontmost: { _ in false },
             onGesture: { _ in }
         )
         for event in rightStroke() { _ = tap.process(event) }
@@ -393,6 +394,7 @@ struct MeasuringSiteSourceTests {
         let tap = MacGestureEventTap(
             siteSource: measuring,
             blockState: GestureBlockState(isFrontmostAppDisabled: true, sitesToCheck: ["example.com"]),
+            isGestureDialogFrontmost: { _ in false },
             onGesture: { _ in }
         )
         for event in rightStroke() { _ = tap.process(event) }

@@ -54,6 +54,7 @@ struct MacGestureEventTapFunctionMenuRoutingTests {
         let tap = MacGestureEventTap(
             opensFunctionMenu: { $0 == Gesture(.down, .right, .down) },
             onFunctionMenuRequest: { record.request($0, $1) },
+            isGestureDialogFrontmost: { _ in false },
             onGesture: { record.gesture($0) }
         )
         draw(tap, legs: downRightDownLegs)
@@ -67,6 +68,7 @@ struct MacGestureEventTapFunctionMenuRoutingTests {
         let tap = MacGestureEventTap(
             opensFunctionMenu: { _ in false },
             onFunctionMenuRequest: { record.request($0, $1) },
+            isGestureDialogFrontmost: { _ in false },
             onGesture: { record.gesture($0) }
         )
         draw(tap, legs: downRightDownLegs)
@@ -81,6 +83,7 @@ struct MacGestureEventTapFunctionMenuRoutingTests {
             onSearchMenuRequest: { record.request($0, $1) },
             opensFunctionMenu: { $0 == Gesture(.down, .right, .down) },
             onFunctionMenuRequest: { record.request($0, $1) },
+            isGestureDialogFrontmost: { _ in false },
             onGesture: { record.gesture($0) }
         )
         draw(tap, legs: downRightLegs)

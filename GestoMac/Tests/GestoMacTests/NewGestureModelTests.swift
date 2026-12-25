@@ -341,6 +341,44 @@ struct NewGestureModelTests {
         let f = makeFixture { store in store.update { _ = $0.addUserShortcut(title: "Mine", keys: keys, id: "mine") } }
         #expect(f.model.choiceGroups == GlobalBindingsSettingsModel.choiceGroups(userShortcuts: f.settings.userShortcuts))
     }
+
+    @Test func savingIsBlockedFromTheStartOfAStrokeUntilItEnds() {
+        let f = makeFixture()
+        f.model.append(.up)
+        f.model.choose(.builtIn(.copy))
+        for end in [GestureDrawing.Phase.ended, .cancelled] {
+            f.model.draw(.began, x: 10, y: 10)
+            #expect(!f.model.canSave)
+            #expect(!f.model.save())
+            f.model.draw(end, x: 10, y: 10)
+            #expect(f.model.canSave)
+        }
+        #expect(f.storage.writes == 0)
+    }
+
+    @Test func theLockedTextSaysWhatIsLocked() {
+        let on = makeFixture()
+        draw(QuitConfirmation.defaultGesture, into: on.model)
+        #expect(on.model.lockedMessage == "↑↓↑→ bestätigt „App beenden“ und lässt sich hier nicht belegen.")
+        let off = makeFixture { store in store.update { $0.setQuitConfirmationEnabled(false) } }
+        draw(QuitConfirmation.defaultGesture, into: off.model)
+        off.model.choose(.builtIn(.quitApp))
+        #expect(off.model.lockedMessage
+            == "„App beenden“ lässt sich nicht auf ↑↓↑→ legen. Diese Geste ist für die Bestätigung reserviert.")
+    }
+
+    @Test func theDrawingHintShowsOnlyWithoutGestureAndStroke() {
+        let f = makeFixture()
+        #expect(f.model.showsDrawingHint)
+        f.model.draw(.began, x: 10, y: 10)
+        #expect(!f.model.showsDrawingHint)
+        f.model.draw(.cancelled, x: 10, y: 10)
+        #expect(f.model.showsDrawingHint)
+        f.model.append(.up)
+        #expect(!f.model.showsDrawingHint)
+        f.model.removeLast()
+        #expect(f.model.showsDrawingHint)
+    }
 }
 
 /// Recording a shortcut inside the dialog.
@@ -564,6 +602,19 @@ struct NewGestureRecordingModelTests {
         #expect(!keys.isInstalled)
         model = nil
         #expect(released == nil)
+    }
+
+    @Test(arguments: [true, false])
+    func startingARecordingDropsAnOpenAppPanelAnswer(valid: Bool) {
+        let picker = FakeApplicationPicker(result: valid ? .picked(.finder) : .invalid)
+        picker.defersCompletion = true
+        let f = makeFixture(picker: picker)
+        f.model.pickApp()
+        f.model.toggleRecording()
+        picker.finish()
+        #expect(f.model.action == nil)
+        #expect(f.model.actionMessage == .init(text: UserShortcutsSettingsModel.recordingPrompt, isError: false))
+        f.model.end()
     }
 }
 

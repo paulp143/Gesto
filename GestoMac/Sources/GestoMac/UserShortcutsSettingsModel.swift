@@ -137,11 +137,12 @@ final class UserShortcutsSettingsModel {
         settings: SettingsModel,
         bundledBundleIdentifiers: [String],
         driver: ShortcutKeyDriver = .system,
+        notificationCenter: NotificationCenter = .default,
         makeID: @escaping () -> String = { UUID().uuidString }
     ) {
         self.settings = settings
         self.bundledBundleIdentifiers = bundledBundleIdentifiers
-        recorder = ShortcutKeyRecorder(driver: driver)
+        recorder = ShortcutKeyRecorder(driver: driver, notificationCenter: notificationCenter)
         self.makeID = makeID
     }
 

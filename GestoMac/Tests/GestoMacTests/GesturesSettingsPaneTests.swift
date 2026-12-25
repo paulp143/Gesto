@@ -82,7 +82,7 @@ struct GesturesSettingsPaneTests {
         model.setAction(.builtIn(.forward), for: Gesture(.left))
         #expect(model.pendingDuplicate != nil)
 
-        let view = Form { GlobalBindingsSection(model: model, settings: settings) }.formStyle(.grouped)
+        let view = Form { GlobalBindingsSection(model: model, settings: settings, onNewGesture: {}) }.formStyle(.grouped)
         let hosting = NSHostingController(rootView: view)
         hosting.view.frame = CGRect(x: 0, y: 0, width: 560, height: 460)
         hosting.view.layoutSubtreeIfNeeded()
@@ -102,7 +102,7 @@ struct GesturesSettingsPaneTests {
         model.toggleRecording(for: .row(Gesture(.left)))
         #expect(model.recordingTarget == .row(Gesture(.left)))
 
-        let view = Form { GlobalBindingsSection(model: model, settings: settings) }.formStyle(.grouped)
+        let view = Form { GlobalBindingsSection(model: model, settings: settings, onNewGesture: {}) }.formStyle(.grouped)
         let hosting = NSHostingController(rootView: view)
         hosting.view.frame = CGRect(x: 0, y: 0, width: 560, height: 460)
         hosting.view.layoutSubtreeIfNeeded()
@@ -141,7 +141,7 @@ struct GesturesSettingsPaneTests {
     // MARK: Quit confirmation row (issue #77)
 
     private func layOutGlobalSection(settings: SettingsModel, model: GlobalBindingsSettingsModel) -> CGSize {
-        let view = Form { GlobalBindingsSection(model: model, settings: settings) }.formStyle(.grouped)
+        let view = Form { GlobalBindingsSection(model: model, settings: settings, onNewGesture: {}) }.formStyle(.grouped)
         let hosting = NSHostingController(rootView: view)
         hosting.view.frame = CGRect(x: 0, y: 0, width: 560, height: 460)
         hosting.view.layoutSubtreeIfNeeded()

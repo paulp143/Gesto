@@ -298,6 +298,23 @@ struct AppProfilesSettingsModelTests {
         f.model.pickAppToActivate(for: Gesture(.right))
         #expect(f.model.pendingDuplicate?.otherGestures == [Gesture(.left)])
     }
+
+    @Test("a refused name keeps its error until the next edit or commit")
+    func nameErrorLifetime() {
+        let f = makeFixture()
+        addSafari(f)
+        #expect(f.model.commitName("   ") == "Safari")
+        #expect(f.model.nameError == AppProfilesSettingsModel.emptyNameHint)
+        // The field shows the stored name again; that is not an edit of the user.
+        f.model.nameDraftChanged("Safari")
+        #expect(f.model.nameError == AppProfilesSettingsModel.emptyNameHint)
+        f.model.nameDraftChanged("Safar")
+        #expect(f.model.nameError == nil)
+
+        _ = f.model.commitName("")
+        #expect(f.model.commitName("Safari") == "Safari")
+        #expect(f.model.nameError == nil)
+    }
 }
 
 @MainActor

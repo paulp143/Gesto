@@ -233,6 +233,9 @@ struct AppsSettingsPane: View {
             TextField(AppProfilesSettingsModel.nameLabel, text: $draftName)
                 .focused($nameFocused)
                 .onSubmit { commitName() }
+                .onChange(of: draftName) { _, draft in
+                    model.nameDraftChanged(draft)
+                }
                 .disabled(model.isRecording)
             if let nameError = model.nameError {
                 Text(nameError)
@@ -306,11 +309,7 @@ struct AppsSettingsPane: View {
     /// Writes the name field's text when the user leaves the field. A refused name is replaced by
     /// the stored one.
     private func commitName() {
-        guard let profile = model.selectedProfile, !profile.isBundled else { return }
-        if draftName != profile.name {
-            model.renameSelectedProfile(to: draftName)
-        }
-        draftName = model.selectedProfile?.name ?? profile.name
+        draftName = model.commitName(draftName)
     }
 }
 

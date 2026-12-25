@@ -440,6 +440,25 @@ final class AppProfilesSettingsModel: BindingListModel {
         nameError = nil
     }
 
+    /// The name field was left or confirmed with `draft`. Returns the name the field shows afterwards.
+    func commitName(_ draft: String) -> String {
+        guard let profile = selectedProfile, !profile.isBundled else { return draft }
+        if draft != profile.name {
+            renameSelectedProfile(to: draft)
+        } else {
+            nameError = nil
+        }
+        return selectedProfile?.name ?? profile.name
+    }
+
+    /// The text of the name field changed. An edit ends the error of a refused name; showing the stored
+    /// name again, as after a refusal, is not an edit.
+    func nameDraftChanged(_ draft: String) {
+        if draft != selectedProfile?.name {
+            nameError = nil
+        }
+    }
+
     /// Deletes the selected user profile. The neighbour in the list gets the selection.
     func deleteSelectedProfile() {
         guard !isRecording, let id = selectedUserProfile?.key else { return }
