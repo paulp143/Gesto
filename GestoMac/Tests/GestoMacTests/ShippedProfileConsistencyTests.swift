@@ -139,6 +139,17 @@ struct ShippedProfileConsistencyTests {
         #expect(!section.contains("```"))
     }
 
+    /// Safari (issue #364): four active gestures, no templates, every README row matches the profile.
+    @Test func safariReadmeTableMatchesTheShippedProfile() throws {
+        let section = try Self.readmeSection(named: "Safari")
+        let profile = try #require(ShippedProfilesTests.loadCatalog().profile(forBundleIdentifier: SafariProfileTests.bundleIdentifier))
+        let rows = try Self.checkReadmeTable(section, against: profile.bindings)
+        #expect(rows == profile.bindings.actions.count, "README lists \(rows) rows for \(profile.bindings.actions.count) bindings")
+        #expect(rows == 4)
+        #expect(profile.templates.actions.isEmpty)
+        #expect(!section.contains("```"))
+    }
+
     /// Regression guard: a profile subsection must end at the next one.
     @Test func readmeProfileSectionsDoNotOverlap() throws {
         let vsCode = try Self.readmeSection(named: "VS Code")
