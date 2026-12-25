@@ -20,9 +20,8 @@ struct NewGestureSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(GlobalBindingsSettingsModel.newCardTitle)
-                .font(.headline)
+        VStack(alignment: .leading, spacing: 8) {
+            header
             gestureInput
             actionInput
             remarks
@@ -33,14 +32,22 @@ struct NewGestureSheet: View {
         .onDisappear { model.end() }
     }
 
+    /// Title and gesture share a row, so the dialog fits the settings window with every message.
+    private var header: some View {
+        let gesture = model.displayedGesture
+        return HStack(alignment: .firstTextBaseline) {
+            Text(GlobalBindingsSettingsModel.newCardTitle)
+                .font(.headline)
+            Spacer()
+            Text(gesture.isEmpty ? GesturePresentation.emptyGestureName : gesture.description)
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(gesture.isEmpty ? .secondary : .primary)
+                .accessibilityLabel(GesturePresentation.accessibilityLabel(for: gesture))
+        }
+    }
+
     @ViewBuilder
     private var gestureInput: some View {
-        let gesture = model.displayedGesture
-        Text(gesture.isEmpty ? GesturePresentation.emptyGestureName : gesture.description)
-            .font(.title3.weight(.semibold))
-            .foregroundStyle(gesture.isEmpty ? .secondary : .primary)
-            .frame(maxWidth: .infinity)
-            .accessibilityLabel(GesturePresentation.accessibilityLabel(for: gesture))
         StrokeDrawingArea(
             presence: presence,
             lineWidth: CGFloat(settings.trailWidth),
