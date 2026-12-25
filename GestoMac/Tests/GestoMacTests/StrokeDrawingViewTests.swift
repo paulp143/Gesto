@@ -25,6 +25,16 @@ private final class StrokeLog {
     }
 }
 
+/// Stands in for the window server's answer.
+@MainActor
+private final class TopmostWindow {
+    var number: Int
+
+    init(number: Int) {
+        self.number = number
+    }
+}
+
 /// A real window with the hosted drawing area, so events take the way of AppKit.
 @MainActor
 private struct Harness {
@@ -181,15 +191,15 @@ struct StrokeDrawingViewTests {
         let view = StrokeDrawingView(presence: GestureDialogPresence(isAppActive: { false }, primaryScreenHeight: { 0 }))
         view.frame = NSRect(origin: NSPoint(x: 50, y: 50), size: StrokeDrawingArea.size)
         window.contentView?.addSubview(view)
-        var topmost = window.windowNumber
-        view.windowNumber = { _ in topmost }
+        let topmost = TopmostWindow(number: window.windowNumber)
+        view.windowNumber = { _ in topmost.number }
         let inside = window.convertPoint(toScreen: NSPoint(x: 60, y: 60))
         let besideTheField = window.convertPoint(toScreen: NSPoint(x: 20, y: 20))
         let outsideTheWindow = NSPoint(x: window.frame.maxX + 20, y: window.frame.maxY + 20)
         #expect(view.isTopmost(at: inside))
         #expect(!view.isTopmost(at: besideTheField))
         #expect(!view.isTopmost(at: outsideTheWindow))
-        topmost = window.windowNumber + 1
+        topmost.number = window.windowNumber + 1
         #expect(!view.isTopmost(at: inside))
     }
 
