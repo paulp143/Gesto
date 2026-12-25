@@ -12,6 +12,8 @@ struct StrokeDrawingArea: NSViewRepresentable {
     let lineWidth: CGFloat
     /// `nil`: the accent colour.
     let color: CGColor?
+    /// Centred text of the empty field, `nil` for none.
+    let hint: String?
     /// Points of the stroke with the origin at the top left of the field.
     let onStroke: @MainActor (GestureDrawing.Phase, Double, Double) -> Void
 
@@ -32,6 +34,7 @@ struct StrokeDrawingArea: NSViewRepresentable {
     private func update(_ view: StrokeDrawingView) {
         view.lineWidth = lineWidth
         view.color = color
+        view.hint = hint
         view.onStroke = onStroke
     }
 }
@@ -40,6 +43,13 @@ struct StrokeDrawingArea: NSViewRepresentable {
 final class StrokeDrawingView: NSView, GestureDialogSurface {
     var lineWidth: CGFloat = 4
     var color: CGColor?
+    /// Drawn by the view itself, so it takes no mouse events and is no element of its own for VoiceOver.
+    var hint: String? {
+        didSet {
+            guard hint != oldValue else { return }
+            needsDisplay = true
+        }
+    }
     var onStroke: @MainActor (GestureDrawing.Phase, Double, Double) -> Void = { _, _, _ in }
 
     private let presence: GestureDialogPresence
@@ -136,6 +146,9 @@ final class StrokeDrawingView: NSView, GestureDialogSurface {
         frame.fill()
         NSColor.separatorColor.setStroke()
         frame.stroke()
+        if let hint, activeButton == nil {
+            drawHint(hint)
+        }
         guard points.count > 1 else { return }
         let path = NSBezierPath()
         path.lineWidth = lineWidth
@@ -147,5 +160,18 @@ final class StrokeDrawingView: NSView, GestureDialogSurface {
         }
         (color.flatMap(NSColor.init(cgColor:)) ?? .controlAccentColor).setStroke()
         path.stroke()
+    }
+
+    private func drawHint(_ hint: String) {
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.alignment = .center
+        let text = NSAttributedString(string: hint, attributes: [
+            .font: NSFont.systemFont(ofSize: NSFont.systemFontSize),
+            .foregroundColor: NSColor.secondaryLabelColor,
+            .paragraphStyle: paragraph,
+        ])
+        let area = bounds.insetBy(dx: 16, dy: 16)
+        let height = text.boundingRect(with: area.size, options: [.usesLineFragmentOrigin]).height
+        text.draw(in: NSRect(x: area.minX, y: bounds.midY - height / 2, width: area.width, height: height))
     }
 }

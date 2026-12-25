@@ -33,9 +33,9 @@ private struct Harness {
     let window: NSWindow
     let view: StrokeDrawingView
 
-    init() throws {
+    init(hint: String? = nil) throws {
         let log = log
-        let area = StrokeDrawingArea(presence: presence, lineWidth: 4, color: nil) { phase, x, y in
+        let area = StrokeDrawingArea(presence: presence, lineWidth: 4, color: nil, hint: hint) { phase, x, y in
             log.entries.append(StrokeLog.Entry(phase: phase, x: x, y: y))
         }
         let size = StrokeDrawingArea.size
@@ -178,5 +178,15 @@ struct StrokeDrawingViewTests {
         defer { harness.close() }
         #expect(harness.view.acceptsFirstMouse(for: nil))
         #expect(!harness.view.mouseDownCanMoveWindow)
+    }
+
+    @Test func theHintOfTheEmptyFieldTakesNoEventsAndIsNoElementOfItsOwn() throws {
+        let harness = try Harness(hint: "Draw here")
+        defer { harness.close() }
+        #expect(harness.view.hint == "Draw here")
+        #expect(harness.view.subviews.isEmpty)
+        #expect(harness.view.accessibilityChildren()?.isEmpty != false)
+        try harness.stroke(down: .leftMouseDown, dragged: .leftMouseDragged, up: .leftMouseUp)
+        #expect(harness.log.lastUpdate == downward)
     }
 }

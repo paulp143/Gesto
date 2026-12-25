@@ -84,4 +84,23 @@ struct NewGestureSheetTests {
             expectFits(layOut(model, settings))
         }
     }
+
+    @Test func theEmptyFieldCarriesTheHintAndAGestureRemovesIt() throws {
+        let settings = makeSettings()
+        let model = makeModel(settings)
+        func hint() throws -> String? {
+            let hosting = NSHostingView(rootView: NewGestureSheet(
+                model: model, settings: settings, presence: GestureDialogPresence()
+            ))
+            hosting.frame = NSRect(origin: .zero, size: hosting.fittingSize)
+            hosting.layoutSubtreeIfNeeded()
+            func find(_ view: NSView) -> StrokeDrawingView? {
+                (view as? StrokeDrawingView) ?? view.subviews.lazy.compactMap(find).first
+            }
+            return try #require(find(hosting)).hint
+        }
+        #expect(try hint() == NewGestureSheet.drawingHint)
+        model.append(.up)
+        #expect(try hint() == nil)
+    }
 }

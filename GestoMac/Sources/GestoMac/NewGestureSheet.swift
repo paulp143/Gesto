@@ -4,6 +4,13 @@ import SwiftUI
 /// The dialog that creates a gesture. Layout only; state and rules live in `NewGestureModel`.
 struct NewGestureSheet: View {
     static let width: CGFloat = 420
+    private static let padding: CGFloat = 20
+    private static let actionSpacing: CGFloat = 8
+    /// Both ways to an action get half of the row.
+    private static let actionWidth = (width - 2 * padding - actionSpacing) / 2
+    static var drawingHint: String {
+        Localization.text(de: "Hier mit gedrückter Maustaste zeichnen", en: "Hold a mouse button and draw here")
+    }
     static var removeLastTitle: String { Localization.text(de: "Letzte entfernen", en: "Remove Last") }
 
     let model: NewGestureModel
@@ -21,7 +28,7 @@ struct NewGestureSheet: View {
             remarks
             buttons
         }
-        .padding(20)
+        .padding(Self.padding)
         .frame(width: Self.width)
         .onDisappear { model.end() }
     }
@@ -37,7 +44,8 @@ struct NewGestureSheet: View {
         StrokeDrawingArea(
             presence: presence,
             lineWidth: CGFloat(settings.trailWidth),
-            color: TrailColorConversion.cgColor(settings.trailColor)
+            color: TrailColorConversion.cgColor(settings.trailColor),
+            hint: model.showsDrawingHint ? Self.drawingHint : nil
         ) { phase, x, y in
             model.draw(phase, x: x, y: y)
         }
@@ -60,6 +68,20 @@ struct NewGestureSheet: View {
 
     @ViewBuilder
     private var actionInput: some View {
+        HStack(spacing: Self.actionSpacing) {
+            actionPicker
+                .frame(width: Self.actionWidth)
+            recordButton
+                .frame(width: Self.actionWidth)
+        }
+        if model.recordedKeysText != nil {
+            nameField
+        }
+        message(model.actionMessage)
+        message(model.nameMessage)
+    }
+
+    private var actionPicker: some View {
         ActionPickerButton(
             title: selectedTitle ?? AppProfilesSettingsModel.chooseActionButton,
             sections: {
@@ -81,20 +103,36 @@ struct NewGestureSheet: View {
         )
         // The key monitor of a recording would swallow the keys typed in the popover.
         .disabled(model.isRecording)
-        Button(recordTitle) {
+    }
+
+    private var recordButton: some View {
+        Button {
             model.toggleRecording()
+        } label: {
+            Text(recordTitle)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .frame(maxWidth: .infinity)
         }
-        if model.recordedKeysText != nil {
+        .buttonStyle(.bordered)
+        .controlSize(.small)
+    }
+
+    private var nameField: some View {
+        HStack(spacing: Self.actionSpacing) {
+            Text(UserShortcutsSettingsModel.namePlaceholder)
+                // The field carries the label itself.
+                .accessibilityHidden(true)
             TextField(UserShortcutsSettingsModel.namePlaceholder, text: Bindable(model).shortcutTitle,
                       prompt: model.suggestedTitle.map { Text($0) })
+                .labelsHidden()
+                .textFieldStyle(.roundedBorder)
                 .focused($isNameFocused)
                 .onChange(of: isNameFocused) { _, focused in
                     // A recording swallows every key; a focused name field must receive typing.
                     if focused { model.stopRecording() }
                 }
         }
-        message(model.actionMessage)
-        message(model.nameMessage)
     }
 
     /// The chosen existing action; `nil` while a recorded shortcut or nothing is chosen.
