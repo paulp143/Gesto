@@ -51,6 +51,10 @@ final class StrokeDrawingView: NSView, GestureDialogSurface {
         }
     }
     var onStroke: @MainActor (GestureDrawing.Phase, Double, Double) -> Void = { _, _, _ in }
+    /// Number of the topmost window at a screen point. Replaced in tests.
+    var windowNumber: @MainActor (NSPoint) -> Int = {
+        NSWindow.windowNumber(at: $0, belowWindowWithWindowNumber: 0)
+    }
 
     private let presence: GestureDialogPresence
     /// Button of the running stroke, `nil` without one.
@@ -119,7 +123,7 @@ final class StrokeDrawingView: NSView, GestureDialogSurface {
         guard let window, bounds.contains(convert(window.convertPoint(fromScreen: screenPoint), from: nil)) else {
             return false
         }
-        return NSWindow.windowNumber(at: screenPoint, belowWindowWithWindowNumber: 0) == window.windowNumber
+        return windowNumber(screenPoint) == window.windowNumber
     }
 
     override func viewDidMoveToWindow() {

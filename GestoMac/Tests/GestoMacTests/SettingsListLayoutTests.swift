@@ -8,12 +8,20 @@ import Testing
 @MainActor
 @Suite("Settings list layout")
 struct SettingsListLayoutTests {
+    init() {
+        // The test bundle has no host app; AppKit views need an application object.
+        _ = NSApplication.shared
+    }
+
     private func descendants<T: NSView>(of view: NSView, as type: T.Type) -> [T] {
         view.subviews.flatMap { sub in (sub as? T).map { [$0] + descendants(of: sub, as: type) } ?? descendants(of: sub, as: type) }
     }
 
-    /// Lays the pane out in a window that is never shown and returns its tables.
-    private func tables(in pane: some View) -> (window: NSWindow, tables: [NSTableView]) {
+    /// Lays the pane out in a window that is never shown and returns its tables. SwiftUI fills them over
+    /// several turns of the run loop, so this waits until `isFilled` holds, at most five seconds.
+    private func tables(
+        in pane: some View, until isFilled: ([NSTableView]) -> Bool
+    ) -> (window: NSWindow, tables: [NSTableView]) {
         let host = NSHostingView(rootView: pane.environment(\.isSettingsPaneActive, true))
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: SettingsView.detailWidth, height: SettingsView.windowHeight),
@@ -22,7 +30,13 @@ struct SettingsListLayoutTests {
         window.isReleasedWhenClosed = false
         window.contentView = host
         host.layoutSubtreeIfNeeded()
-        for _ in 0..<5 { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.02)) }
+        let deadline = Date(timeIntervalSinceNow: 5)
+        while !isFilled(descendants(of: host, as: NSTableView.self)), Date() < deadline {
+            RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.02))
+            host.layoutSubtreeIfNeeded()
+        }
+        // One more turn: the row heights follow the rows.
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.02))
         host.layoutSubtreeIfNeeded()
         return (window, descendants(of: host, as: NSTableView.self))
     }
@@ -37,7 +51,10 @@ struct SettingsListLayoutTests {
 
     @Test func searchMenuShowsEveryEntry() throws {
         let settings = SettingsModel(store: SettingsStore(storage: InMemorySettingsStorage()))
-        let laidOut = tables(in: SearchMenuSettingsPane(settings: settings, defaults: .globalDefaults))
+        let laidOut = tables(
+            in: SearchMenuSettingsPane(settings: settings, defaults: .globalDefaults),
+            until: { $0.map(\.numberOfRows) == [8] }
+        )
         try expectEveryRowVisible(try #require(laidOut.tables.first), rows: 8)
     }
 
@@ -50,7 +67,7 @@ struct SettingsListLayoutTests {
         let laidOut = tables(in: BlockedSettingsPane(
             settings: settings, picker: FakeApplicationPicker(), currentHost: { nil }, ownBundleIdentifier: nil,
             icons: LauncherIconCache(loadIcon: { _ in nil }, fallbackIcon: { NSImage() })
-        ))
+        ), until: { $0.map(\.numberOfRows) == [12, 12] })
         #expect(laidOut.tables.count == 2)
         for table in laidOut.tables { try expectEveryRowVisible(table, rows: 12) }
     }
@@ -63,7 +80,7 @@ struct SettingsListLayoutTests {
         let laidOut = tables(in: BlockedSettingsPane(
             settings: settings, picker: FakeApplicationPicker(), currentHost: { nil }, ownBundleIdentifier: nil,
             icons: LauncherIconCache(loadIcon: { _ in nil }, fallbackIcon: { NSImage() })
-        ))
+        ), until: { $0.last?.numberOfRows == 30 })
         let list = try #require(laidOut.tables.last?.enclosingScrollView)
         let next = WheelSpy()
         let original = list.nextResponder

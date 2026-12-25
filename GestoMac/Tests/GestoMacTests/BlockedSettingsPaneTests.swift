@@ -91,7 +91,7 @@ struct BlockedSettingsPaneTests {
             }
             return layOutSize(makePane(settings: settings)).height
         }
-        #expect(height(entries: 10) >= height(entries: 6))
+        #expect(height(entries: 10) > height(entries: 6))
     }
 
     @Test("the list height grows with every row and an empty list is as tall as one row")

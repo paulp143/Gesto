@@ -78,8 +78,11 @@ struct AppProfilesBundledRecordingTests {
         f.source.deliver(.gesture(Gesture(.up, .down)))
         await settle()
 
-        #expect(f.model.hint?.isError == true)
-        #expect(f.model.hint?.target == .row(Gesture(.down, .up)))
+        #expect(f.model.hint == .init(
+            target: .row(Gesture(.down, .up)),
+            text: GlobalBindingsSettingsModel.conflictHint(gesture: "↑↓", actionTitle: "Toggle Terminal"),
+            isError: true
+        ))
 
         let sourceRow = f.model.rows.first { $0.gesture == Gesture(.down, .up) }
         #expect(sourceRow?.state == .standard)

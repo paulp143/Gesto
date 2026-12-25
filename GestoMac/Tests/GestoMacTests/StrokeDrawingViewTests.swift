@@ -83,6 +83,11 @@ private struct Harness {
 @MainActor
 @Suite("Stroke drawing area", .serialized)
 struct StrokeDrawingViewTests {
+    init() {
+        // The test bundle has no host app; AppKit views need an application object.
+        _ = NSApplication.shared
+    }
+
     private let downward = GestureDrawing.Update.finished(.gesture(Gesture(.down)))
 
     @Test func aLeftDragDrawsDownwardAsDown() throws {
@@ -166,11 +171,26 @@ struct StrokeDrawingViewTests {
         #expect(!harness.view.isOnScreen)
     }
 
-    @Test func onlyAPointInsideTheAreaIsTopmost() throws {
-        let harness = try Harness()
-        defer { harness.close() }
-        let outside = NSPoint(x: harness.window.frame.maxX + 20, y: harness.window.frame.maxY + 20)
-        #expect(!harness.view.isTopmost(at: outside))
+    @Test func aPointIsTopmostOnlyInsideTheFieldAndWithoutAForeignWindowAbove() {
+        let window = NSWindow(
+            contentRect: NSRect(x: 100, y: 100, width: 600, height: 400), styleMask: [.borderless],
+            backing: .buffered, defer: false
+        )
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        let view = StrokeDrawingView(presence: GestureDialogPresence(isAppActive: { false }, primaryScreenHeight: { 0 }))
+        view.frame = NSRect(origin: NSPoint(x: 50, y: 50), size: StrokeDrawingArea.size)
+        window.contentView?.addSubview(view)
+        var topmost = window.windowNumber
+        view.windowNumber = { _ in topmost }
+        let inside = window.convertPoint(toScreen: NSPoint(x: 60, y: 60))
+        let besideTheField = window.convertPoint(toScreen: NSPoint(x: 20, y: 20))
+        let outsideTheWindow = NSPoint(x: window.frame.maxX + 20, y: window.frame.maxY + 20)
+        #expect(view.isTopmost(at: inside))
+        #expect(!view.isTopmost(at: besideTheField))
+        #expect(!view.isTopmost(at: outsideTheWindow))
+        topmost = window.windowNumber + 1
+        #expect(!view.isTopmost(at: inside))
     }
 
     @Test func theFirstClickIntoAnInactiveWindowDraws() throws {

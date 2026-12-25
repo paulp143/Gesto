@@ -179,7 +179,7 @@ struct NewGestureModelTests {
         f.model.draw(.began, x: 10, y: 10)
         f.model.draw(.ended, x: 11, y: 10)
         #expect(f.model.gesture == free)
-        #expect(f.model.gestureMessage?.isError == true)
+        #expect(f.model.gestureMessage == .init(text: NewGestureModel.notRecognizedMessage, isError: true))
         f.model.append(.left)
         #expect(f.model.gestureMessage == nil)
     }
@@ -242,7 +242,7 @@ struct NewGestureModelTests {
         #expect(!f.model.save())
         #expect(f.reference(back) == .builtIn(.paste))
         #expect(f.storage.writes == writes)
-        #expect(f.model.gestureMessage?.isError == true)
+        #expect(f.model.gestureMessage == .init(text: NewGestureModel.changedMeanwhileMessage, isError: true))
     }
 
     @Test func aGestureOccupiedMeanwhileBlocksSaving() {
@@ -332,7 +332,7 @@ struct NewGestureModelTests {
         let writes = f.storage.writes
         #expect(!f.model.canSave)
         #expect(!f.model.save())
-        #expect(f.model.actionMessage?.isError == true)
+        #expect(f.model.actionMessage == .init(text: NewGestureModel.actionMissingMessage, isError: true))
         #expect(f.storage.writes == writes)
     }
 
@@ -379,6 +379,44 @@ struct NewGestureModelTests {
         f.model.removeLast()
         #expect(f.model.showsDrawingHint)
     }
+
+    @Test func anOverflowingStrokeKeepsTheGestureAndTheConsent() {
+        let f = makeFixture()
+        f.model.choose(.builtIn(.copy))
+        draw(back, into: f.model)
+        f.model.isReplacing = true
+        let directions: [Direction] = (0..<10).map { $0.isMultiple(of: 2) ? .right : .down }
+        draw(Gesture(directions), into: f.model)
+        #expect(f.model.gesture == back)
+        #expect(f.model.isReplacing)
+        #expect(f.model.gestureMessage == .init(text: GlobalBindingsSettingsModel.tooManyHint, isError: true))
+    }
+
+    @Test func endingInTheMiddleOfAStrokeDropsItAndChangesNothing() {
+        let f = makeFixture()
+        f.model.append(.up)
+        f.model.draw(.began, x: 10, y: 10)
+        f.model.draw(.moved, x: 90, y: 10)
+        f.model.end()
+        #expect(f.model.displayedGesture == free)
+        f.model.draw(.ended, x: 90, y: 10)
+        #expect(f.model.gesture == free)
+        #expect(f.storage.writes == 0)
+    }
+
+    @Test func aConfirmationGestureMovedOntoTheDrawnGestureLocksIt() {
+        let f = makeFixture()
+        f.model.append(.up)
+        f.model.choose(.builtIn(.copy))
+        #expect(f.model.canSave)
+        #expect(f.settings.setQuitConfirmationGesture(free, defaults: .globalDefaults) == nil)
+        let writes = f.storage.writes
+        #expect(!f.model.canSave)
+        #expect(!f.model.save())
+        #expect(f.model.lockedMessage == NewGestureModel.lockedText(gesture: "↑"))
+        #expect(f.storage.writes == writes)
+        #expect(f.reference(free) == nil)
+    }
 }
 
 /// Recording a shortcut inside the dialog.
@@ -388,7 +426,7 @@ struct NewGestureRecordingModelTests {
     @MainActor
     private struct Fixture {
         let settings: SettingsModel
-        let storage: InMemorySettingsStorage
+        let storage: CountingSettingsStorage
         let keys: FakeShortcutKeyDriver
         let model: NewGestureModel
 
@@ -412,7 +450,7 @@ struct NewGestureRecordingModelTests {
         picker: FakeApplicationPicker = FakeApplicationPicker(),
         prepare: (SettingsStore) -> Void = { _ in }
     ) -> Fixture {
-        let storage = InMemorySettingsStorage()
+        let storage = CountingSettingsStorage()
         let store = SettingsStore(storage: storage)
         prepare(store)
         let settings = SettingsModel(store: store)
@@ -616,6 +654,30 @@ struct NewGestureRecordingModelTests {
         #expect(f.model.actionMessage == .init(text: UserShortcutsSettingsModel.recordingPrompt, isError: false))
         f.model.end()
     }
+
+    @Test func aNewShortcutAndItsBindingAreOneWriteAndARefusalIsNone() {
+        let f = makeFixture()
+        f.model.append(.left)
+        f.record()
+        #expect(!f.model.save())
+        #expect(f.storage.writes == 0)
+        f.model.isReplacing = true
+        #expect(f.model.save())
+        #expect(f.storage.writes == 1)
+        #expect(f.shortcuts.count == 1)
+    }
+
+    @Test func aReusableShortcutDeletedBeforeSavingIsCreatedAnew() {
+        let f = makeFixture(prepare: existing("Mine"))
+        f.model.append(.up)
+        f.record()
+        #expect(f.model.suggestedTitle == "Mine")
+        f.settings.removeUserShortcut(id: "old", bundledBundleIdentifiers: [])
+        #expect(f.model.suggestedTitle == "⌘K")
+        #expect(f.model.save())
+        #expect(f.shortcuts.map(\.id) == ["new1"])
+        #expect(f.reference(free) == .userShortcut(id: "new1"))
+    }
 }
 
 /// The dialog in an app profile, the user's and a bundled one.
@@ -813,5 +875,80 @@ struct NewGestureProfileModelTests {
         f.model.choose(.builtIn(.copy))
         #expect(!f.model.canSave)
         #expect(!f.model.save())
+    }
+
+    @Test func anOccupiedBundledGestureIsReplacedOnlyWithConsent() {
+        let f = makeFixture(bundledScope)
+        enter(taken, into: f.model)
+        f.model.choose(.builtIn(.redo))
+        let before = f.settings.settings
+        #expect(!f.model.canSave)
+        #expect(!f.model.save())
+        #expect(f.settings.settings == before)
+        f.model.isReplacing = true
+        #expect(f.model.save())
+        #expect(reference(taken, in: f, bundledScope) == .builtIn(.redo))
+    }
+
+    private func bind(
+        _ reference: ActionReference, to gesture: GestoGesture, in f: Fixture, _ scope: GestureBindingScope
+    ) {
+        switch scope {
+        case .userProfile(let id):
+            f.settings.setAppProfileBinding(reference, for: gesture, bundleIdentifier: id)
+        case .bundledProfile(let base):
+            f.settings.setBundledProfileBinding(reference, for: gesture, base: base)
+        case .global:
+            f.settings.setGlobalBinding(reference, for: gesture, defaults: .globalDefaults)
+        }
+    }
+
+    @Test func consentInAProfileDoesNotCoverABindingThatChangedMeanwhile() {
+        for scope in [userScope, bundledScope] {
+            let f = makeFixture(scope)
+            bind(.builtIn(.undo), to: free, in: f, scope)
+            enter(free, into: f.model)
+            f.model.choose(.builtIn(.copy))
+            f.model.isReplacing = true
+            #expect(f.model.canSave)
+            bind(.builtIn(.paste), to: free, in: f, scope)
+            let before = f.settings.settings
+            #expect(!f.model.canSave)
+            #expect(!f.model.save())
+            #expect(f.settings.settings == before)
+            #expect(f.model.gestureMessage == .init(text: NewGestureModel.changedMeanwhileMessage, isError: true))
+        }
+    }
+
+    @Test func aProfileGestureOccupiedMeanwhileIsNotOverwritten() {
+        for scope in [userScope, bundledScope] {
+            let f = makeFixture(scope)
+            enter(free, into: f.model)
+            f.model.choose(.builtIn(.copy))
+            #expect(f.model.canSave)
+            bind(.builtIn(.paste), to: free, in: f, scope)
+            let before = f.settings.settings
+            #expect(!f.model.canSave)
+            #expect(!f.model.save())
+            #expect(f.settings.settings == before)
+        }
+    }
+
+    @Test func anAppPickedInAProfileIsStoredThereAndNotGlobally() {
+        for scope in [userScope, bundledScope] {
+            let store = SettingsStore(storage: InMemorySettingsStorage())
+            store.update { _ = $0.addAppProfile(safari, reservedBundleIdentifiers: []) }
+            let settings = SettingsModel(store: store)
+            let model = NewGestureModel(
+                scope: scope, settings: settings, defaults: .globalDefaults,
+                appPicker: FakeApplicationPicker(result: .picked(.finder))
+            )
+            enter(free, into: model)
+            model.pickApp()
+            #expect(model.save())
+            #expect(scope.reference(for: free, in: settings.settings, defaults: .globalDefaults)
+                == .activateApp(.finder))
+            #expect(settings.globalBindingOverrides.isEmpty)
+        }
     }
 }

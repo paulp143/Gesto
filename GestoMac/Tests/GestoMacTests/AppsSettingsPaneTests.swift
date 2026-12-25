@@ -151,11 +151,18 @@ struct AppsSettingsPaneTests {
         model.select("com.apple.safari")
         let picker = FakeApplicationPicker(result: .picked(.finder))
         picker.defersCompletion = true
+        let keys = FakeShortcutKeyDriver()
         let newGesture = NewGestureModel(
             scope: .userProfile(bundleIdentifier: "com.apple.safari"),
-            settings: settings, defaults: .globalDefaults, appPicker: picker
+            settings: settings, defaults: .globalDefaults, appPicker: picker, driver: keys.driver
         )
         newGesture.pickApp()
+        let recording = NewGestureModel(
+            scope: .global, settings: settings, defaults: .globalDefaults,
+            appPicker: FakeApplicationPicker(), driver: keys.driver
+        )
+        recording.toggleRecording()
+        #expect(keys.isInstalled)
 
         AppsSettingsPane.endInteractions(model: model, newGesture: newGesture)
         picker.finish()

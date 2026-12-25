@@ -83,7 +83,13 @@ struct AppProfilesRecordingTests {
         f.model.toggleRecording(for: .row(Gesture(.down, .up)))
         f.source.deliver(.gesture(Gesture(.left, .down)))
         await settle()
-        #expect(f.model.hint?.isError == true)
+        #expect(f.model.hint == .init(
+            target: .row(Gesture(.down, .up)),
+            text: GlobalBindingsSettingsModel.conflictHint(
+                gesture: "←↓", actionTitle: ActionPresentation.title(for: GestureAction.redo)
+            ),
+            isError: true
+        ))
         #expect(f.settings.appProfiles == before)
     }
 

@@ -465,4 +465,22 @@ struct AppProfilesBundledTests {
         #expect(row?.state == .changed)
         #expect(row?.actionTitle == "My Prev Tab")
     }
+
+    @Test("a new gesture has a scope only for a selected profile that can be changed")
+    func newGestureScope() {
+        let f = makeFixture(bundled: [vscodeProfile])
+        f.settings.addAppProfile(safari, reservedBundleIdentifiers: [])
+        let base = BundledProfileBase(vscodeProfile)
+        f.model.select("com.apple.safari")
+        #expect(f.model.newGestureScope == .userProfile(bundleIdentifier: "com.apple.safari"))
+        f.model.select("com.microsoft.vscode")
+        #expect(f.model.newGestureScope == .bundledProfile(base))
+        f.model.select(nil)
+        #expect(f.model.newGestureScope == nil)
+        f.model.select("com.microsoft.vscode")
+        f.model.setSelectedProfileEnabled(false)
+        #expect(f.model.newGestureScope == nil)
+        f.model.setSelectedProfileEnabled(true)
+        #expect(f.model.newGestureScope == .bundledProfile(base))
+    }
 }

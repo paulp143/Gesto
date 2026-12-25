@@ -103,4 +103,87 @@ struct NewGestureSheetTests {
         model.append(.up)
         #expect(try hint() == nil)
     }
+
+    /// Eight directions that are bound nowhere; `replaced` puts a long action on them.
+    private let longest = Gesture(.up, .right, .down, .left, .up, .right, .down, .left)
+
+    private enum Occupancy: CaseIterable {
+        /// The dialog shows the conflict.
+        case occupied
+        /// In a profile a global gesture is only announced.
+        case globalOnly
+        /// The confirmation gesture: locked.
+        case locked
+    }
+
+    private enum Action: CaseIterable {
+        case recorded, invalidName, builtInOff
+    }
+
+    /// The tallest the dialog gets: a message below the field, a conflict or a note about the gesture, every
+    /// note about the action, the name field and a two-line message of the recording.
+    private func tallest(_ occupancy: Occupancy, _ action: Action, profile: Bool) -> CGSize {
+        let settings = makeSettings()
+        settings.setAction(.back, enabled: false)
+        let keys = FakeShortcutKeyDriver()
+        let app = LauncherApp(bundleIdentifier: "com.apple.Safari", name: "Safari")!
+        settings.addAppProfile(app, reservedBundleIdentifiers: [])
+        let shortcut = KeyCombination(key: "k", modifiers: .command)!
+        settings.addUserShortcut(title: "A rather long shortcut name of forty chr", keys: shortcut, id: "long")
+        let scope: GestureBindingScope = profile ? .userProfile(bundleIdentifier: "com.apple.safari") : .global
+        let others = [Gesture(.right, .down, .right), Gesture(.right, .down, .left, .down),
+                      Gesture(.left, .down, .right, .up, .left)]
+        let reference: ActionReference = action == .builtInOff ? .builtIn(.back) : .userShortcut(id: "long")
+        for gesture in others + (occupancy == .occupied ? [longest] : []) {
+            let bound: ActionReference = gesture == longest ? .activateApp(app) : reference
+            if profile {
+                settings.setAppProfileBinding(bound, for: gesture, bundleIdentifier: "com.apple.safari")
+            } else {
+                settings.setGlobalBinding(bound, for: gesture, defaults: .globalDefaults)
+            }
+        }
+        var gesture = longest
+        if occupancy == .locked {
+            gesture = QuitConfirmation.defaultGesture
+        } else if occupancy == .globalOnly {
+            settings.setGlobalBinding(.activateApp(app), for: longest, defaults: .globalDefaults)
+        }
+        let model = NewGestureModel(
+            scope: scope, settings: settings, defaults: .globalDefaults,
+            appPicker: FakeApplicationPicker(), driver: keys.driver
+        )
+        for direction in gesture.directions {
+            model.append(direction)
+        }
+        if action == .builtInOff {
+            model.choose(.builtIn(.back))
+        } else {
+            model.toggleRecording()
+            keys.send(.key(character: "k", modifiers: .command))
+            if action == .invalidName {
+                model.shortcutTitle = "a\u{7}"
+            }
+        }
+        // A click in the field and a second recording with a refused key: both messages stay.
+        model.draw(.began, x: 1, y: 1)
+        model.draw(.ended, x: 1, y: 1)
+        model.toggleRecording()
+        keys.send(.key(character: nil, modifiers: .command))
+        return layOut(model, settings)
+    }
+
+    @Test(arguments: [Language.german, Language.english])
+    func theTallestDialogStillFitsIntoTheSettingsWindow(language: Language) {
+        Localization.$override.withValue(language) {
+            var tallestHeight: CGFloat = 0
+            for occupancy in Occupancy.allCases {
+                for action in Action.allCases {
+                    for profile in [false, true] {
+                        tallestHeight = max(tallestHeight, tallest(occupancy, action, profile: profile).height)
+                    }
+                }
+            }
+            #expect(tallestHeight <= SettingsView.windowHeight)
+        }
+    }
 }

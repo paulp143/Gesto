@@ -326,8 +326,15 @@ struct GesturesSettingsPaneTests {
         let settings = makeSettings()
         let picker = FakeApplicationPicker(result: .picked(.finder))
         picker.defersCompletion = true
-        let newGesture = NewGestureModel(scope: .global, settings: settings, defaults: .globalDefaults, appPicker: picker)
+        let keys = FakeShortcutKeyDriver()
+        let newGesture = NewGestureModel(scope: .global, settings: settings, defaults: .globalDefaults, appPicker: picker, driver: keys.driver)
         newGesture.pickApp()
+        let recording = NewGestureModel(
+            scope: .global, settings: settings, defaults: .globalDefaults,
+            appPicker: FakeApplicationPicker(), driver: keys.driver
+        )
+        recording.toggleRecording()
+        #expect(keys.isInstalled)
         GesturesSettingsPane.endInteractions(
             globalBindings: makeQuitModel(settings: settings),
             userShortcuts: UserShortcutsSettingsModel(settings: settings, bundledBundleIdentifiers: []),

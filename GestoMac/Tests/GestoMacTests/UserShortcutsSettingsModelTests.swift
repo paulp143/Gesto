@@ -1,4 +1,6 @@
+import AppKit
 import GestoCore
+import SwiftUI
 import Testing
 
 @MainActor
@@ -444,5 +446,22 @@ struct UserShortcutsSectionVisibilityTests {
         #expect(model.isSectionVisible)
         #expect(model.rows.map(\.title) == ["Mine"])
         #expect(model.rows.first?.usageText == nil)
+    }
+
+    @Test func aFormWithTheSectionIsTallerWithAShortcutThanWithout() {
+        _ = NSApplication.shared
+        func height(_ settings: SettingsModel) -> CGFloat {
+            let form = Form { UserShortcutsSection(model: makeModel(settings)) }
+                .formStyle(.grouped)
+                .frame(width: 500)
+                .fixedSize(horizontal: false, vertical: true)
+            let host = NSHostingView(rootView: form)
+            host.layoutSubtreeIfNeeded()
+            return host.fittingSize.height
+        }
+        let empty = makeSettings()
+        let one = makeSettings()
+        one.addUserShortcut(title: "Mine", keys: keys, id: "mine")
+        #expect(height(one) > height(empty))
     }
 }
