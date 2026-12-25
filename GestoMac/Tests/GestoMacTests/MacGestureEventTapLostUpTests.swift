@@ -39,7 +39,7 @@ private func upStroke() -> [PointerEvent] {
 @Suite("Event tap lost mouse-up")
 struct MacGestureEventTapLostUpTests {
     private func makeTap(_ log: GestureLog) -> MacGestureEventTap {
-        MacGestureEventTap { gesture in log.gestures.append(gesture) }
+        MacGestureEventTap(isGestureDialogFrontmost: { _ in false }) { gesture in log.gestures.append(gesture) }
     }
 
     @discardableResult

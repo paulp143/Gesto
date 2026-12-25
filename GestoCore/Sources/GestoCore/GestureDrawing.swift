@@ -1,9 +1,8 @@
-import GestoCore
-
-/// Turns a stroke drawn in a dialog of the settings window into a gesture (issue #343), with the recognizer of the
-/// daemon. The points are pixels of the drawing area and the tolerance is the one in pixels
-/// (`GestoSettings.recognizerConfiguration`). The daemon works on raw counts, four per pixel
-/// (`LinuxRecognizerSettings`), so the two are only roughly the same length. Pure, so it is tested without GTK.
+/// Turns a stroke drawn inside a settings dialog into a gesture (issue #343), with the same recognizer as the
+/// gestures drawn anywhere else. The points are in the units of the drawing area (pixels on Linux, points on macOS),
+/// with the origin at the top left, and the tolerance is the one of `GestoSettings.recognizerConfiguration`.
+/// The Linux daemon works on raw counts, four per pixel (`LinuxRecognizerSettings`), so the two are only roughly
+/// the same length there. Pure, so it is tested without a UI.
 public struct GestureDrawing: Sendable {
     /// The raw value is the phase of the C callback.
     public enum Phase: Int32, Sendable {

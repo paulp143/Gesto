@@ -172,62 +172,22 @@ struct GlobalBindingCardView: View {
     }
 }
 
-/// Dashed "+ Neue Geste" card at the end of the grid, same size as the gesture cards (issue #95).
+/// Dashed "+ Neue Geste" card at the end of the grid, same size as the gesture cards (issue #95). It opens
+/// the dialog that creates a gesture.
 struct NewBindingCardView: View {
-    @Bindable var model: GlobalBindingsSettingsModel
-    let choiceGroups: [GlobalBindingsSettingsModel.ChoiceGroup]
-
-    private var isRecordingNewBinding: Bool { model.recordingTarget == .newBinding }
+    let isDisabled: Bool
+    let action: @MainActor () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        Button(action: action) {
             Label(GlobalBindingsSettingsModel.newCardTitle, systemImage: GlobalBindingsSettingsModel.newCardSymbol)
                 .font(.callout.weight(.medium))
                 .lineLimit(1)
-            HStack(spacing: 6) {
-                ActionPickerButton(
-                    title: model.newBindingTitle,
-                    accessibilityLabel: GlobalBindingsSettingsModel.addLabel,
-                    sections: {
-                        var current: ActionPickerCurrent?
-                        if case .activateApp = model.newBindingAction {
-                            current = ActionPickerCurrent(reference: model.newBindingAction, title: model.newBindingTitle)
-                        }
-                        return ActionPickerLayout.sections(
-                            groups: choiceGroups,
-                            selection: .action(model.newBindingAction),
-                            current: current
-                        )
-                    },
-                    footerActions: [
-                        ActionPickerFooterAction(title: GlobalBindingsSettingsModel.activateAppMenuTitle) {
-                            model.pickAppForNewBinding()
-                        },
-                    ],
-                    onSelect: { item in
-                        if case .action(let reference) = item { model.newBindingAction = reference }
-                    }
-                )
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .disabled(model.isRecording)
-
-                if isRecordingNewBinding {
-                    Button(GlobalBindingsSettingsModel.cancelButton) {
-                        model.toggleRecording()
-                    }
-                    .controlSize(.small)
-                    .keyboardShortcut(.cancelAction)
-                } else {
-                    Button(GlobalBindingsSettingsModel.recordButton) {
-                        model.toggleRecording()
-                    }
-                    .controlSize(.small)
-                    .disabled(model.isRecording)
-                }
-            }
+                .frame(maxWidth: .infinity, minHeight: GlobalBindingCardView.height, maxHeight: GlobalBindingCardView.height)
+                .contentShape(RoundedRectangle(cornerRadius: 8))
         }
-        .padding(8)
-        .frame(maxWidth: .infinity, minHeight: GlobalBindingCardView.height, maxHeight: GlobalBindingCardView.height, alignment: .topLeading)
+        .buttonStyle(.plain)
+        .disabled(isDisabled)
         .overlay(
             RoundedRectangle(cornerRadius: 8)
                 .strokeBorder(.secondary, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))

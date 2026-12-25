@@ -46,7 +46,7 @@ struct MacGestureEventTapStrokeEndTests {
     @Test("a plain right click reports once")
     func plainClickReportsOnce() {
         let counter = StrokeEndCounter()
-        let tap = MacGestureEventTap(onStrokeWithoutGesture: { counter.count += 1 }, onGesture: { _ in })
+        let tap = MacGestureEventTap(isGestureDialogFrontmost: { _ in false }, onStrokeWithoutGesture: { counter.count += 1 }, onGesture: { _ in })
         _ = tap.process(pointerEvent(.down))
         _ = tap.process(pointerEvent(.up, t: 0.01))
         #expect(counter.count == 1)
@@ -57,6 +57,7 @@ struct MacGestureEventTapStrokeEndTests {
         let counter = StrokeEndCounter()
         let gestures = StrokeEndCounter()
         let tap = MacGestureEventTap(
+            isGestureDialogFrontmost: { _ in false },
             onStrokeWithoutGesture: { counter.count += 1 },
             onGesture: { _ in gestures.count += 1 }
         )
@@ -70,7 +71,7 @@ struct MacGestureEventTapStrokeEndTests {
     @Test("an overflowed stroke reports once")
     func overflowedStrokeReportsOnce() {
         let counter = StrokeEndCounter()
-        let tap = MacGestureEventTap(onStrokeWithoutGesture: { counter.count += 1 }, onGesture: { _ in })
+        let tap = MacGestureEventTap(isGestureDialogFrontmost: { _ in false }, onStrokeWithoutGesture: { counter.count += 1 }, onGesture: { _ in })
         for event in overflowingStroke() {
             _ = tap.process(event)
         }
@@ -80,7 +81,7 @@ struct MacGestureEventTapStrokeEndTests {
     @Test("a captured stroke reports once")
     func capturedStrokeReportsOnce() {
         let counter = StrokeEndCounter()
-        let tap = MacGestureEventTap(onStrokeWithoutGesture: { counter.count += 1 }, onGesture: { _ in })
+        let tap = MacGestureEventTap(isGestureDialogFrontmost: { _ in false }, onStrokeWithoutGesture: { counter.count += 1 }, onGesture: { _ in })
         tap.beginCapture { _ in }
         for event in downStroke() {
             _ = tap.process(event)
@@ -94,6 +95,7 @@ struct MacGestureEventTapStrokeEndTests {
         let gestures = StrokeEndCounter()
         let tap = MacGestureEventTap(
             opensMenu: { _ in true },
+            isGestureDialogFrontmost: { _ in false },
             onStrokeWithoutGesture: { counter.count += 1 },
             onGesture: { _ in gestures.count += 1 }
         )
@@ -107,7 +109,7 @@ struct MacGestureEventTapStrokeEndTests {
     @Test("drag and down do not report")
     func dragAndDownDoNotReport() {
         let counter = StrokeEndCounter()
-        let tap = MacGestureEventTap(onStrokeWithoutGesture: { counter.count += 1 }, onGesture: { _ in })
+        let tap = MacGestureEventTap(isGestureDialogFrontmost: { _ in false }, onStrokeWithoutGesture: { counter.count += 1 }, onGesture: { _ in })
         _ = tap.process(pointerEvent(.down))
         _ = tap.process(pointerEvent(.dragged, y: 140, t: 0.01))
         #expect(counter.count == 0)
@@ -116,7 +118,7 @@ struct MacGestureEventTapStrokeEndTests {
     @Test("recoverFromDisabledTap reports stroke end")
     func recoverFromDisabledTapReportsStrokeEnd() {
         let counter = StrokeEndCounter()
-        let tap = MacGestureEventTap(onStrokeWithoutGesture: { counter.count += 1 }, onGesture: { _ in })
+        let tap = MacGestureEventTap(isGestureDialogFrontmost: { _ in false }, onStrokeWithoutGesture: { counter.count += 1 }, onGesture: { _ in })
         _ = tap.process(pointerEvent(.down))
         _ = tap.process(pointerEvent(.dragged, y: 140, t: 0.01))
         tap.recoverFromDisabledTap(timedOut: false)
@@ -126,7 +128,7 @@ struct MacGestureEventTapStrokeEndTests {
     @Test("stop without an active tap is a no-op")
     func stopWithoutActiveTapDoesNotReport() {
         let counter = StrokeEndCounter()
-        let tap = MacGestureEventTap(onStrokeWithoutGesture: { counter.count += 1 }, onGesture: { _ in })
+        let tap = MacGestureEventTap(isGestureDialogFrontmost: { _ in false }, onStrokeWithoutGesture: { counter.count += 1 }, onGesture: { _ in })
         tap.stop()
         #expect(counter.count == 0)
     }
@@ -134,7 +136,7 @@ struct MacGestureEventTapStrokeEndTests {
     @Test("a captured plain click reports once")
     func capturedPlainClickReportsOnce() {
         let counter = StrokeEndCounter()
-        let tap = MacGestureEventTap(onStrokeWithoutGesture: { counter.count += 1 }, onGesture: { _ in })
+        let tap = MacGestureEventTap(isGestureDialogFrontmost: { _ in false }, onStrokeWithoutGesture: { counter.count += 1 }, onGesture: { _ in })
         tap.beginCapture { _ in }
         _ = tap.process(pointerEvent(.down))
         _ = tap.process(pointerEvent(.up, t: 0.01))

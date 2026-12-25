@@ -27,7 +27,7 @@ private func rightStroke() -> [PointerEvent] {
 @Suite("Event tap recording")
 struct MacGestureEventTapRecordingTests {
     private func makeTap(_ log: TapLog) -> MacGestureEventTap {
-        MacGestureEventTap { gesture in log.gestures.append(gesture) }
+        MacGestureEventTap(isGestureDialogFrontmost: { _ in false }) { gesture in log.gestures.append(gesture) }
     }
 
     @discardableResult

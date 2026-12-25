@@ -131,7 +131,12 @@ struct AppProfilesSettingsModelTests {
         #expect(f.settings.appProfiles.first?.name == "Browser")
         f.model.renameSelectedProfile(to: "   ")
         #expect(f.settings.appProfiles.first?.name == "Browser")
-        #expect(f.model.hint?.isError == true)
+        #expect(f.model.nameError == AppProfilesSettingsModel.emptyNameHint)
+        f.model.renameSelectedProfile(to: "Web")
+        #expect(f.model.nameError == nil)
+        f.model.renameSelectedProfile(to: "")
+        f.model.select(nil)
+        #expect(f.model.nameError == nil)
     }
 
     @Test("deleting selects the neighbour and persists")
@@ -223,21 +228,6 @@ struct AppProfilesSettingsModelTests {
         #expect(f.model.rows.first { $0.gesture == gesture }?.actionTitle == "App aktivieren: Notes")
     }
 
-    @Test("picking an app for a pending gesture commits the new binding")
-    func pickAppForPendingGestureCommits() async {
-        let notes = LauncherApp(bundleIdentifier: "com.apple.Notes", name: "Notes")!
-        let f = makeFixture(activateAppPicker: FakeApplicationPicker(result: .picked(notes)))
-        addSafari(f)
-        let gesture = Gesture(.up, .down)
-        f.model.toggleRecording(for: .newBinding)
-        f.source.deliver(.gesture(gesture))
-        for _ in 0..<5 { await Task.yield() }
-        #expect(f.model.pendingGesture == gesture)
-        f.model.pickAppForPendingGesture()
-        #expect(f.model.pendingGesture == nil)
-        #expect(f.settings.appProfiles.first?.bindingOverrides[gesture] == .bound(.activateApp(notes)))
-    }
-
     @Test("picking an app is ignored if the selected profile changed while the picker was open")
     func pickAppIgnoredAfterSelectionChange() {
         let deferred = DeferredApplicationPicker()
@@ -265,8 +255,8 @@ struct AppProfilesSettingsModelTests {
         #expect(row?.actionTitle == "App aktivieren: Notes")
     }
 
-    @Test("cancelled and invalid app picks behave safely on row and pending gesture")
-    func pickAppCancelledAndInvalid() async {
+    @Test("cancelled and invalid app picks behave safely on a row")
+    func pickAppCancelledAndInvalid() {
         let picker = FakeApplicationPicker(result: .cancelled)
         let f = makeFixture(activateAppPicker: picker)
         addSafari(f)
@@ -280,41 +270,6 @@ struct AppProfilesSettingsModelTests {
         picker.result = .invalid
         f.model.pickAppToActivate(for: gesture)
         #expect(f.model.hint == .init(target: .row(gesture), text: AppMenuSettingsModel.invalidAppMessage, isError: true))
-
-        let newGesture = Gesture(.up, .down)
-        f.model.toggleRecording(for: .newBinding)
-        f.source.deliver(.gesture(newGesture))
-        for _ in 0..<5 { await Task.yield() }
-        f.model.pickAppForPendingGesture()
-        #expect(f.model.hint == .init(target: .newBinding, text: AppMenuSettingsModel.invalidAppMessage, isError: true))
-        #expect(f.model.pendingGesture == newGesture)
-    }
-
-    @Test("pending gesture app pick is ignored if discarded or recording starts while picker is open")
-    func pickAppForPendingGestureRaceGuards() async {
-        let notes = LauncherApp(bundleIdentifier: "com.apple.Notes", name: "Notes")!
-        let picker = FakeApplicationPicker(result: .picked(notes))
-        picker.defersCompletion = true
-        let f = makeFixture(activateAppPicker: picker)
-        addSafari(f)
-        let gesture = Gesture(.up, .down)
-        f.model.toggleRecording(for: .newBinding)
-        f.source.deliver(.gesture(gesture))
-        for _ in 0..<5 { await Task.yield() }
-
-        f.model.pickAppForPendingGesture()
-        f.model.discardPendingGesture()
-        picker.finish()
-        #expect(f.settings.appProfiles.first?.bindingOverrides[gesture] == nil)
-
-        f.model.toggleRecording(for: .newBinding)
-        f.source.deliver(.gesture(gesture))
-        for _ in 0..<5 { await Task.yield() }
-        f.model.pickAppForPendingGesture()
-        f.model.toggleRecording(for: .newBinding)
-        picker.finish()
-        #expect(f.settings.appProfiles.first?.bindingOverrides[gesture] == nil)
-        f.model.cancelRecording()
     }
 
     @Test("picking an app is ignored when a bundled profile is switched off")
@@ -342,6 +297,23 @@ struct AppProfilesSettingsModelTests {
         picker.result = .picked(notesLower)
         f.model.pickAppToActivate(for: Gesture(.right))
         #expect(f.model.pendingDuplicate?.otherGestures == [Gesture(.left)])
+    }
+
+    @Test("a refused name keeps its error until the next edit or commit")
+    func nameErrorLifetime() {
+        let f = makeFixture()
+        addSafari(f)
+        #expect(f.model.commitName("   ") == "Safari")
+        #expect(f.model.nameError == AppProfilesSettingsModel.emptyNameHint)
+        // The field shows the stored name again; that is not an edit of the user.
+        f.model.nameDraftChanged("Safari")
+        #expect(f.model.nameError == AppProfilesSettingsModel.emptyNameHint)
+        f.model.nameDraftChanged("Safar")
+        #expect(f.model.nameError == nil)
+
+        _ = f.model.commitName("")
+        #expect(f.model.commitName("Safari") == "Safari")
+        #expect(f.model.nameError == nil)
     }
 }
 

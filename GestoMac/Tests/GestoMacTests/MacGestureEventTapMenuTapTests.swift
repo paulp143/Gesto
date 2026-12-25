@@ -44,6 +44,7 @@ struct MacGestureEventTapMenuTapTests {
             opensMenu: { $0 == Gesture(.down) },
             menuTapDriver: driver.driver,
             onMenuSelection: { selections.apps.append($0) },
+            isGestureDialogFrontmost: { _ in false },
             onGesture: { _ in }
         )
     }

@@ -129,7 +129,7 @@ Ausgabe für Claude Desktop (Version 5.11492.5): `com.anthropic.claudefordesktop
 
 Hinweis zu Claude Desktop: ⌘N ist ein Menüeintrag, dessen Name vom Modus der App abhängt. Beide Gesten senden dasselbe Kürzel. Welche Wirkung eintritt, bestimmt der Modus der App.
 
-**4. Für jede Aktion ein Kürzel anlegen.** Tab **Gesten** → Abschnitt **Eigene Tastenkürzel** → neues Kürzel: Tasten **drücken** (wie in den macOS-Tastatureinstellungen aufgenommen), Namen vergeben (höchstens 40 Zeichen, erscheint in HUD und Hilfeleiste). Zwei Kürzel mit denselben Tasten sind erlaubt. Lege `New Chat` und `New Code Session` an, beide mit ⌘N.
+**4. Für jede Aktion Kürzel und Namen festlegen.** Die Kürzel entstehen erst beim Anlegen der Geste (Schritt 8): Tasten **drücken** (wie in den macOS-Tastatureinstellungen aufgenommen), Namen vergeben (höchstens 40 Zeichen, erscheint in HUD und Hilfeleiste). Zwei Kürzel mit denselben Tasten und verschiedenen Namen sind erlaubt: `New Chat` und `New Code Session`, beide mit ⌘N.
 
 Abgelehnt werden Kombinationen ohne ⌘ oder ⌃ (außer bei Pfeilen, Esc, Bild auf/ab, Pos1, Ende), nicht unterstützte Tasten und die festen macOS-Systemkürzel (z. B. ⌘Q).
 
@@ -137,9 +137,9 @@ Abgelehnt werden Kombinationen ohne ⌘ oder ⌃ (außer bei Pfeilen, Esc, Bild 
 
 **7. Profilverzeichnis und Dateien anlegen.** Entfällt bei Weg A. Das Profil liegt in den Einstellungen, es gibt keine Datei und keinen Import oder Export.
 
-**8. Profil-Metadaten und Zuordnungen konfigurieren.** Tab **Apps** → **App hinzufügen …** → `Claude.app` wählen. Das Profil beginnt leer. Dann je Aktion: **Geste hinzufügen**, Geste mit der rechten Maustaste zeichnen, im Aktionsmenü unter **Eigene Kürzel** das passende Kürzel wählen.
+**8. Profil-Metadaten und Zuordnungen konfigurieren.** Tab **Apps** → **App hinzufügen …** → `Claude.app` wählen. Das Profil beginnt leer. Dann je Aktion: **Geste hinzufügen**, im Dialog die Geste zeichnen, **Kürzel aufnehmen**, Tasten drücken, Namen eintragen und **Sichern**.
 
-Die Profilgeste ersetzt die globale Geste nur in dieser App. Alle anderen globalen Gesten bleiben aktiv. Eine Geste, die das Profil bereits belegt, wird abgelehnt.
+Die Profilgeste ersetzt die globale Geste nur in dieser App. Alle anderen globalen Gesten bleiben aktiv. Ist die Geste im Profil schon belegt, zeigt der Dialog die Aktion und bietet **Ersetzen** an.
 
 **9. In die Auswahl aufnehmen.** Entfällt. Ein Profil wird mit der Bundle-ID automatisch zugeordnet. Es gibt keine separate Registrierung.
 

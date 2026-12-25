@@ -104,6 +104,7 @@ func makeTestSettingsDependencies(
         launcherIcons: LauncherIconCache(loadIcon: { _ in nil }, fallbackIcon: { NSImage() }),
         applicationPicker: FakeApplicationPicker(),
         gestureCapture: GestureCaptureController(),
+        gestureDialog: GestureDialogPresence(),
         profileApplicationPicker: profileApplicationPicker,
         bundledProfiles: bundledProfiles,
         startTutorial: startTutorial,

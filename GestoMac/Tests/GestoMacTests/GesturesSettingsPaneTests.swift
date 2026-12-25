@@ -28,7 +28,7 @@ struct GesturesSettingsPaneTests {
 
     @Test("lays out with the default bindings")
     func laysOutWithDefaultBindings() {
-        let pane = GesturesSettingsPane(settings: makeSettings(), actionMap: .globalDefaults, capture: GestureCaptureController())
+        let pane = GesturesSettingsPane(settings: makeSettings(), gestureDialog: GestureDialogPresence(), actionMap: .globalDefaults, capture: GestureCaptureController())
         let size = layOutSize(pane)
         #expect(size.height > 0)
         #expect(pane.plannedSection?.id == "planned")
@@ -36,7 +36,7 @@ struct GesturesSettingsPaneTests {
 
     @Test("lays out with an empty map and no planned actions")
     func laysOutWithEmptyMap() {
-        let pane = GesturesSettingsPane(settings: makeSettings(), actionMap: ActionMap(), capture: GestureCaptureController(), planned: [])
+        let pane = GesturesSettingsPane(settings: makeSettings(), gestureDialog: GestureDialogPresence(), actionMap: ActionMap(), capture: GestureCaptureController(), planned: [])
         let size = layOutSize(pane)
         #expect(size.height > 0)
         #expect(pane.plannedSection == nil)
@@ -46,7 +46,7 @@ struct GesturesSettingsPaneTests {
     func laysOutWhilePaused() {
         let settings = makeSettings()
         settings.gesturesEnabled = false
-        let pane = GesturesSettingsPane(settings: settings, actionMap: .globalDefaults, capture: GestureCaptureController())
+        let pane = GesturesSettingsPane(settings: settings, gestureDialog: GestureDialogPresence(), actionMap: .globalDefaults, capture: GestureCaptureController())
         let size = layOutSize(pane)
         #expect(size.height > 0)
         #expect(pane.showsPausedHint)
@@ -56,7 +56,7 @@ struct GesturesSettingsPaneTests {
 
     @Test("planned section comes from the given catalog")
     func plannedSectionMatchesCatalog() {
-        let pane = GesturesSettingsPane(settings: makeSettings(), actionMap: .globalDefaults, capture: GestureCaptureController())
+        let pane = GesturesSettingsPane(settings: makeSettings(), gestureDialog: GestureDialogPresence(), actionMap: .globalDefaults, capture: GestureCaptureController())
         #expect(pane.plannedSection == GestureOverview.plannedSection(PlannedAction.catalog))
     }
 
@@ -69,28 +69,9 @@ struct GesturesSettingsPaneTests {
         settings.setGlobalBinding(.builtIn(.redo), for: Gesture(.left), defaults: defaults) // changed
         settings.setGlobalBinding(nil, for: Gesture(.down), defaults: defaults) // removed
         settings.setGlobalBinding(.system(.volumeUp), for: Gesture(.down, .up), defaults: defaults) // added
-        let pane = GesturesSettingsPane(settings: settings, actionMap: defaults, capture: GestureCaptureController())
+        let pane = GesturesSettingsPane(settings: settings, gestureDialog: GestureDialogPresence(), actionMap: defaults, capture: GestureCaptureController())
         let size = layOutSize(pane)
         #expect(size.height > 0)
-    }
-
-    @Test("lays out while recording a new binding")
-    func laysOutWhileRecording() {
-        let source = FakeGestureCaptureSource()
-        let capture = GestureCaptureController()
-        capture.attach(source)
-        let settings = makeSettings()
-        let model = GlobalBindingsSettingsModel(settings: settings, defaults: .globalDefaults, capture: capture)
-        model.toggleRecording()
-        #expect(model.isRecording)
-        #expect(source.isCapturing)
-
-        let view = Form { GlobalBindingsSection(model: model, settings: settings) }.formStyle(.grouped)
-        let hosting = NSHostingController(rootView: view)
-        hosting.view.frame = CGRect(x: 0, y: 0, width: 560, height: 460)
-        hosting.view.layoutSubtreeIfNeeded()
-        #expect(hosting.view.fittingSize.height > 0)
-        model.cancelRecording()
     }
 
     @Test("lays out with pending duplicate confirmation")
@@ -101,7 +82,7 @@ struct GesturesSettingsPaneTests {
         model.setAction(.builtIn(.forward), for: Gesture(.left))
         #expect(model.pendingDuplicate != nil)
 
-        let view = Form { GlobalBindingsSection(model: model, settings: settings) }.formStyle(.grouped)
+        let view = Form { GlobalBindingsSection(model: model, settings: settings, onNewGesture: {}) }.formStyle(.grouped)
         let hosting = NSHostingController(rootView: view)
         hosting.view.frame = CGRect(x: 0, y: 0, width: 560, height: 460)
         hosting.view.layoutSubtreeIfNeeded()
@@ -121,7 +102,7 @@ struct GesturesSettingsPaneTests {
         model.toggleRecording(for: .row(Gesture(.left)))
         #expect(model.recordingTarget == .row(Gesture(.left)))
 
-        let view = Form { GlobalBindingsSection(model: model, settings: settings) }.formStyle(.grouped)
+        let view = Form { GlobalBindingsSection(model: model, settings: settings, onNewGesture: {}) }.formStyle(.grouped)
         let hosting = NSHostingController(rootView: view)
         hosting.view.frame = CGRect(x: 0, y: 0, width: 560, height: 460)
         hosting.view.layoutSubtreeIfNeeded()
@@ -134,7 +115,7 @@ struct GesturesSettingsPaneTests {
         let settings = makeSettings()
         let defaults = ActionMap.globalDefaults
         settings.moveGlobalBinding(from: Gesture(.left), to: Gesture(.left, .down), defaults: defaults)
-        let pane = GesturesSettingsPane(settings: settings, actionMap: defaults, capture: GestureCaptureController())
+        let pane = GesturesSettingsPane(settings: settings, gestureDialog: GestureDialogPresence(), actionMap: defaults, capture: GestureCaptureController())
         let size = layOutSize(pane)
         #expect(size.height > 0)
     }
@@ -147,20 +128,20 @@ struct GesturesSettingsPaneTests {
             keys: KeyCombination(key: "r", modifiers: [.command, .shift])!,
             id: "s1"
         )
-        let pane = GesturesSettingsPane(settings: settings, actionMap: .globalDefaults, capture: GestureCaptureController())
+        let pane = GesturesSettingsPane(settings: settings, gestureDialog: GestureDialogPresence(), actionMap: .globalDefaults, capture: GestureCaptureController())
         #expect(layOutSize(pane).height > 0)
     }
 
     @Test("lays out with an empty own shortcut list")
     func laysOutWithoutUserShortcuts() {
-        let pane = GesturesSettingsPane(settings: makeSettings(), actionMap: .globalDefaults, capture: GestureCaptureController())
+        let pane = GesturesSettingsPane(settings: makeSettings(), gestureDialog: GestureDialogPresence(), actionMap: .globalDefaults, capture: GestureCaptureController())
         #expect(layOutSize(pane).height > 0)
     }
 
     // MARK: Quit confirmation row (issue #77)
 
     private func layOutGlobalSection(settings: SettingsModel, model: GlobalBindingsSettingsModel) -> CGSize {
-        let view = Form { GlobalBindingsSection(model: model, settings: settings) }.formStyle(.grouped)
+        let view = Form { GlobalBindingsSection(model: model, settings: settings, onNewGesture: {}) }.formStyle(.grouped)
         let hosting = NSHostingController(rootView: view)
         hosting.view.frame = CGRect(x: 0, y: 0, width: 560, height: 460)
         hosting.view.layoutSubtreeIfNeeded()
@@ -229,7 +210,7 @@ struct GesturesSettingsPaneTests {
         capture.attach(source)
         let settings = makeSettings()
         let globalBindings = GlobalBindingsSettingsModel(settings: settings, defaults: .globalDefaults, capture: capture)
-        globalBindings.toggleRecording(for: .newBinding)
+        globalBindings.toggleRecording(for: .row(Gesture(.left)))
         #expect(globalBindings.isRecording)
         #expect(source.isCapturing)
 
@@ -340,11 +321,35 @@ struct GesturesSettingsPaneTests {
         #expect(!fakeDriver.isInstalled)
     }
 
+    @Test("ending the tab's interactions ends the new gesture dialog")
+    func endInteractionsEndsTheNewGestureDialog() {
+        let settings = makeSettings()
+        let picker = FakeApplicationPicker(result: .picked(.finder))
+        picker.defersCompletion = true
+        let keys = FakeShortcutKeyDriver()
+        let newGesture = NewGestureModel(scope: .global, settings: settings, defaults: .globalDefaults, appPicker: picker, driver: keys.driver)
+        newGesture.pickApp()
+        let recording = NewGestureModel(
+            scope: .global, settings: settings, defaults: .globalDefaults,
+            appPicker: FakeApplicationPicker(), driver: keys.driver
+        )
+        recording.toggleRecording()
+        #expect(keys.isInstalled)
+        GesturesSettingsPane.endInteractions(
+            globalBindings: makeQuitModel(settings: settings),
+            userShortcuts: UserShortcutsSettingsModel(settings: settings, bundledBundleIdentifiers: []),
+            newGesture: newGesture
+        )
+        picker.finish()
+        #expect(newGesture.action == nil)
+    }
+
     @Test("lays out while inactive")
     func laysOutWhileInactive() {
         let settings = makeSettings()
         let pane = GesturesSettingsPane(
             settings: settings,
+            gestureDialog: GestureDialogPresence(),
             actionMap: .globalDefaults,
             capture: GestureCaptureController(),
             bundledBundleIdentifiers: []
@@ -420,6 +425,7 @@ struct GesturesSettingsPaneTests {
         let model = GlobalBindingsSettingsModel(settings: settings, defaults: .globalDefaults, capture: capture)
         let pane = GesturesSettingsPane(
             settings: settings,
+            gestureDialog: GestureDialogPresence(),
             actionMap: .globalDefaults,
             capture: capture,
             globalBindings: model

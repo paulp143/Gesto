@@ -32,7 +32,7 @@ struct MacGestureEventTapTriggerPressTests {
     @Test("right down calls onTriggerPress once")
     func rightDownCallsOnTriggerPressOnce() {
         let counter = Counter()
-        let tap = MacGestureEventTap(onTriggerPress: { counter.count += 1 }, onGesture: { _ in })
+        let tap = MacGestureEventTap(isGestureDialogFrontmost: { _ in false }, onTriggerPress: { counter.count += 1 }, onGesture: { _ in })
         _ = tap.process(pointerEvent(.down, button: .secondary))
         #expect(counter.count == 1)
     }
@@ -40,7 +40,7 @@ struct MacGestureEventTapTriggerPressTests {
     @Test("right drag and up do not call")
     func rightDragAndUpDoNotCall() {
         let counter = Counter()
-        let tap = MacGestureEventTap(onTriggerPress: { counter.count += 1 }, onGesture: { _ in })
+        let tap = MacGestureEventTap(isGestureDialogFrontmost: { _ in false }, onTriggerPress: { counter.count += 1 }, onGesture: { _ in })
         _ = tap.process(pointerEvent(.dragged, button: .secondary))
         _ = tap.process(pointerEvent(.up, button: .secondary))
         #expect(counter.count == 0)
@@ -49,7 +49,7 @@ struct MacGestureEventTapTriggerPressTests {
     @Test("left and other down do not call")
     func leftAndOtherDownDoNotCall() {
         let counter = Counter()
-        let tap = MacGestureEventTap(onTriggerPress: { counter.count += 1 }, onGesture: { _ in })
+        let tap = MacGestureEventTap(isGestureDialogFrontmost: { _ in false }, onTriggerPress: { counter.count += 1 }, onGesture: { _ in })
         _ = tap.process(pointerEvent(.down, button: .primary))
         _ = tap.process(pointerEvent(.down, button: .other(3)))
         #expect(counter.count == 0)
@@ -62,6 +62,7 @@ struct MacGestureEventTapTriggerPressTests {
         let tap = MacGestureEventTap(
             menu: AppMenuTracker(apps: MenuSlots([.up: app])),
             opensMenu: { $0 == Gesture(.down) },
+            isGestureDialogFrontmost: { _ in false },
             onTriggerPress: { counter.count += 1 },
             onGesture: { _ in }
         )
@@ -74,7 +75,7 @@ struct MacGestureEventTapTriggerPressTests {
 
     @Test("default is a no-op")
     func defaultIsANoOp() {
-        let tap = MacGestureEventTap(onGesture: { _ in })
+        let tap = MacGestureEventTap(isGestureDialogFrontmost: { _ in false }, onGesture: { _ in })
         let decision = tap.process(pointerEvent(.down, button: .secondary))
         #expect(decision == .suppress)
     }

@@ -21,6 +21,8 @@ struct SettingsDependencies {
     let applicationPicker: any ApplicationPicker
     /// Records gestures in the gestures tab.
     let gestureCapture: GestureCaptureController
+    /// Tells the event tap about the drawing field of the gesture dialog.
+    let gestureDialog: GestureDialogPresence
     /// Asks the user for an app in the apps tab (issue #73).
     let profileApplicationPicker: any ApplicationPicker
     /// Profiles shipped in the app bundle, shown in the apps tab (issue #73).
@@ -207,6 +209,7 @@ struct SettingsPaneHost: View, Equatable {
         case .gestures:
             GesturesSettingsPane(
                 settings: dependencies.settings,
+                gestureDialog: dependencies.gestureDialog,
                 actionMap: dependencies.actionMap,
                 capture: dependencies.gestureCapture,
                 bundledBundleIdentifiers: dependencies.bundledProfiles().map(\.bundleIdentifier)
@@ -214,6 +217,7 @@ struct SettingsPaneHost: View, Equatable {
         case .apps:
             AppsSettingsPane(
                 settings: dependencies.settings,
+                gestureDialog: dependencies.gestureDialog,
                 actionMap: dependencies.actionMap,
                 capture: dependencies.gestureCapture,
                 picker: dependencies.profileApplicationPicker,

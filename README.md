@@ -401,10 +401,9 @@ No setup is needed: all three are Finder's default shortcuts. The gestures act o
 
 Gesto ships no profile for Claude Desktop (`com.anthropic.claudefordesktop`). You create it yourself in the settings, so it stays on your Mac and needs no file:
 
-1. In the **Gesten** tab, section **Eigene Tastenkürzel**, record ⌘N twice: once named `New Chat`, once named `New Code Session`. Two shortcuts with the same keys are allowed; the names are what the HUD and help bar show.
-2. In the **Apps** tab, click **App hinzufügen …** and choose `Claude.app`.
-3. Click **Geste hinzufügen**, draw →↑ and choose **New Chat** under **Eigene Kürzel** in the action picker.
-4. Click **Geste hinzufügen** again, draw →↓ and choose **New Code Session**.
+1. In the **Apps** tab, click **App hinzufügen …** and choose `Claude.app`.
+2. Click **Geste hinzufügen**, draw →↑ in the drawing field, click **Kürzel aufnehmen** and press ⌘N, name it `New Chat`, then **Sichern**.
+3. Click **Geste hinzufügen** again, draw →↓, record ⌘N once more, name it `New Code Session` and **Sichern**. Two shortcuts with the same keys are allowed; the names are what the HUD and help bar show.
 
 | Gesture | HUD title | Shortcut | Claude Desktop menu item |
 |---|---|---|---|
@@ -446,13 +445,21 @@ Clicks are matched against the same ring geometry (`AppMenuRing` in `GestoCore`)
 
 All global gestures are listed and configured in the **Gesten** tab of the settings.
 
+### Adding a gesture
+
+**+ Neue Geste** in the **Gesten** tab and **Geste hinzufügen** in an app profile open the same dialog. Gesture and action can be entered in either order, and nothing changes until you press **Sichern**.
+
+- **Gesture:** draw it in the field with any mouse button or the trackpad, or build it with the arrow buttons. You do not need your trigger there, and a stroke in the dialog performs no action.
+- **Action:** choose one in the action picker, activate an app, or record a keyboard shortcut with **Kürzel aufnehmen**. The name is optional; without one the key combination is the name. A shortcut with the same keys is reused unless you type a different name.
+- **Occupied gestures:** the dialog shows what the gesture does and offers **Ersetzen**. The confirmation gesture of Quit App cannot be replaced. In an app profile, a global gesture does not count as occupied; the dialog says that it is replaced in that app.
+
 ### Action per gesture
 
 Every row in the global gesture list has an action picker:
 - **Built-in actions:** Back, Forward, Undo, Redo, Close Tab, Reopen Tab, Close Window, Hide App, Open Settings, Open App Menu, and Quit App.
 - **System functions:** Volume Up, Volume Down, Mute, Brightness Up, Brightness Down, and Mission Control.
 - **Activate app („App aktivieren…”):** Opens a file dialog to choose any `.app` bundle. Stored as bundle identifier and display name, resolved at perform time so moved or updated apps still open. Launches the app if not running or brings it to the front if running, and shows a transient HUD notice („App nicht verfügbar: \<Name\>“) if the app is missing or cannot be opened. Has no disable toggle; by default **←→↑** activates Finder. Available in both global gestures and app profiles.
-- **User shortcuts:** Custom key combinations created in the **Eigene Tastenkürzel** section (see below).
+- **User shortcuts:** Custom key combinations, recorded when you add or change a gesture (see below).
 
 Multiple gestures can be mapped to the same action. When choosing an action that is already assigned to another gesture, a confirmation dialog appears: **Zusätzlich belegen** assigns the action to the new gesture as well, while **Abbrechen** reverts the picker.
 
@@ -475,12 +482,13 @@ Rows support context-specific actions:
 
 ### Own shortcuts
 
-The **Eigene Tastenkürzel** section below the global list creates custom key combinations:
+You record a custom key combination where you need it: in the dialog for a new gesture, or with **Eigenes Tastenkürzel aufnehmen…** in the action picker of an existing gesture. The **Eigene Tastenkürzel** section below the global list renames, re-records and deletes them; it appears once you have a shortcut.
 - **Record the keys by pressing them**, as in macOS keyboard settings. The key is read through your current keyboard layout, so the letter you see on the key is the one that is recorded. Press **Escape** to cancel. Escape with a modifier (for example ⇧⎋) can be recorded.
-- **Name the shortcut.** The name appears in the bottom help bar. Names may be up to 40 characters; an empty name is refused.
+- **Name the shortcut.** The name appears in the bottom help bar. Names longer than 40 characters are cut off. In the new gesture dialog the name is optional; renaming to an empty name is refused.
 - **Refused combinations:** a printable key needs ⌘ or ⌃, and so do Tab and Space; keypad keys, F-keys and Return are not supported yet; and the macOS system shortcuts ⌘Q, ⇧⌘Q, ⌥⇧⌘Q, ⌃⌘Q, ⇧⌘3, ⇧⌘4, ⇧⌘5, ⌃⇧⌘3, ⌃⇧⌘4 and ⌥⌘D are reserved. The hint explains the refusal and recording continues.
 - **⌘Tab and ⌘Space:** these are accepted, but macOS usually handles them before Gesto sees the key press, so they may not be recordable by pressing them.
 - **Duplicates are allowed:** two shortcuts may use the same keys or the same name.
+- **Unused shortcuts stay:** a shortcut that lost its gesture remains until you delete it.
 - **Deleting** a shortcut that is still used asks first and reports how many gestures use it. After confirmation, those bindings are removed; default gestures return to their default action.
 
 Shortcuts are saved in the settings and need no file. Assign one to a gesture in the action picker under **Eigene Kürzel**.

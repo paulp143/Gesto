@@ -10,6 +10,11 @@ struct AppsSettingsPane: View {
     /// Own cache: the menu's cache drops icons of apps that are not in a menu slot.
     let icons: LauncherIconCache
     @Environment(\.isSettingsPaneActive) private var isPaneActive
+    /// Lets the event tap tell presses in the drawing field apart.
+    private let gestureDialog: GestureDialogPresence
+    private let actionMap: ActionMap
+    /// The open "new gesture" dialog, `nil` while it is closed.
+    @State private var newGesture: NewGestureModel?
     /// Kept in `@State`: a recording must survive re-evaluations of the parent.
     @State private var model: AppProfilesSettingsModel
     @State private var draftName = ""
@@ -19,6 +24,7 @@ struct AppsSettingsPane: View {
 
     init(
         settings: SettingsModel,
+        gestureDialog: GestureDialogPresence,
         actionMap: ActionMap,
         capture: GestureCaptureController,
         picker: any ApplicationPicker,
@@ -26,6 +32,8 @@ struct AppsSettingsPane: View {
         icons: LauncherIconCache = LauncherIconCache()
     ) {
         self.settings = settings
+        self.gestureDialog = gestureDialog
+        self.actionMap = actionMap
         self.icons = icons
         _model = State(initialValue: AppProfilesSettingsModel(
             settings: settings,
@@ -40,8 +48,10 @@ struct AppsSettingsPane: View {
         model.selectedProfile.map { !$0.isBundled } ?? false
     }
 
-    /// Ends the recording and the duplicate dialog of the apps tab (tab switch or window close).
-    static func endInteractions(model: AppProfilesSettingsModel) {
+    /// Ends the recording, the duplicate dialog and the new gesture dialog of the apps tab (tab switch or
+    /// window close).
+    static func endInteractions(model: AppProfilesSettingsModel, newGesture: NewGestureModel? = nil) {
+        newGesture?.end()
         model.cancelRecording()
         model.cancelDuplicate()
     }
@@ -56,21 +66,29 @@ struct AppsSettingsPane: View {
             .frame(width: 170)
             detail
         }
+        .sheet(item: $newGesture) { dialog in
+            NewGestureSheet(model: dialog, settings: settings, presence: gestureDialog)
+        }
+        // The dialog belongs to one profile: it ends with a switch and when the profile is turned off.
+        .onChange(of: model.newGestureScope == nil) { _, unavailable in
+            if unavailable { endNewGesture() }
+        }
         .onChange(of: model.selectedID) { _, _ in
+            endNewGesture()
             draftName = model.selectedProfile?.name ?? ""
         }
         .onAppear {
             draftName = model.selectedProfile?.name ?? ""
         }
         .onDisappear {
-            Self.endInteractions(model: model)
+            endInteractions()
             commitName()
         }
         .onChange(of: isPaneActive) { _, active in
             if active {
                 if !nameFocused { draftName = model.selectedProfile?.name ?? "" }
             } else {
-                Self.endInteractions(model: model)
+                endInteractions()
                 commitName()
                 nameFocused = false
                 showingDeleteConfirmation = false
@@ -106,6 +124,27 @@ struct AppsSettingsPane: View {
         } message: {
             Text(AppProfilesSettingsModel.factoryResetConfirmMessage)
         }
+    }
+
+    // MARK: - New gesture
+
+    private func endInteractions() {
+        Self.endInteractions(model: model, newGesture: newGesture)
+        newGesture = nil
+    }
+
+    private func endNewGesture() {
+        newGesture?.end()
+        newGesture = nil
+    }
+
+    private func openNewGesture() {
+        // Running recordings, questions and the name field end first.
+        Self.endInteractions(model: model)
+        nameFocused = false
+        commitName()
+        guard let scope = model.newGestureScope else { return }
+        newGesture = NewGestureModel(scope: scope, settings: settings, defaults: actionMap)
     }
 
     // MARK: - List
@@ -194,7 +233,15 @@ struct AppsSettingsPane: View {
             TextField(AppProfilesSettingsModel.nameLabel, text: $draftName)
                 .focused($nameFocused)
                 .onSubmit { commitName() }
+                .onChange(of: draftName) { _, draft in
+                    model.nameDraftChanged(draft)
+                }
                 .disabled(model.isRecording)
+            if let nameError = model.nameError {
+                Text(nameError)
+                    .font(.caption)
+                    .foregroundStyle(.red)
+            }
         }
         Section {
             ForEach(model.rows) { row in
@@ -248,75 +295,21 @@ struct AppsSettingsPane: View {
         }
     }
 
-    /// "Geste hinzufügen": record a gesture, then choose its action from the same menu as the
-    /// global list. Shows the pending gesture and its hint.
+    /// "Geste hinzufügen": opens the dialog that creates a gesture.
     private var newGestureRow: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 10) {
-                if let gesture = model.pendingGesture {
-                    Text(gesture.description)
-                        .font(.body.weight(.semibold))
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(.quaternary, in: RoundedRectangle(cornerRadius: 5))
-                    if let globalTitle = model.overriddenGlobalTitle(for: gesture) {
-                        Text(AppProfilesSettingsModel.overridesCaption(globalTitle: globalTitle))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    ActionPickerButton(
-                        title: AppProfilesSettingsModel.chooseActionButton,
-                        sections: {
-                            ActionPickerLayout.sections(groups: model.choiceGroups, selection: nil)
-                        },
-                        footerActions: [
-                            ActionPickerFooterAction(title: GlobalBindingsSettingsModel.activateAppMenuTitle) {
-                                model.pickAppForPendingGesture()
-                            },
-                        ],
-                        onSelect: { item in
-                            if case .action(let reference) = item { model.choosePendingAction(reference) }
-                        }
-                    )
-                    .frame(maxWidth: 220)
-                    Button(AppProfilesSettingsModel.discardButton) {
-                        model.discardPendingGesture()
-                    }
-                } else if model.recordingTarget == .newBinding {
-                    Spacer()
-                    Button(GlobalBindingsSettingsModel.cancelButton) {
-                        model.cancelRecording()
-                    }
-                    .keyboardShortcut(.cancelAction)
-                } else {
-                    Spacer()
-                    Button(AppProfilesSettingsModel.addGestureButton) {
-                        model.startAddingGesture()
-                    }
-                    .disabled(model.isRecording)
-                }
+        HStack {
+            Spacer()
+            Button(AppProfilesSettingsModel.addGestureButton) {
+                openNewGesture()
             }
-            if model.recordingTarget == .newBinding {
-                Text(GlobalBindingsSettingsModel.recordingHint(for: settings.gestureTrigger))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            } else if let hint = model.hint, hint.target == .newBinding {
-                Text(hint.text)
-                    .font(.caption)
-                    .foregroundStyle(hint.isError ? .red : .secondary)
-            }
+            .disabled(model.isRecording)
         }
     }
 
     /// Writes the name field's text when the user leaves the field. A refused name is replaced by
     /// the stored one.
     private func commitName() {
-        guard let profile = model.selectedProfile, !profile.isBundled else { return }
-        if draftName != profile.name {
-            model.renameSelectedProfile(to: draftName)
-        }
-        draftName = model.selectedProfile?.name ?? profile.name
+        draftName = model.commitName(draftName)
     }
 }
 

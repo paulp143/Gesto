@@ -55,6 +55,7 @@ struct MacGestureEventTapMenuTests {
             menuCenter: { GesturePoint(x: $0.x + 50, y: $0.y, timestamp: $0.timestamp) },
             onMenuSelection: { log.selections.append($0) },
             onMenuOpen: { log.menuOpens.append($0) },
+            isGestureDialogFrontmost: { _ in false },
             onGesture: { log.gestures.append($0) }
         )
     }

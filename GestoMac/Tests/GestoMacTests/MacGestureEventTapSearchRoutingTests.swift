@@ -40,6 +40,7 @@ struct MacGestureEventTapSearchRoutingTests {
         let tap = MacGestureEventTap(
             opensSearchMenu: { $0 == Gesture(.down, .right) },
             onSearchMenuRequest: { record.request($0, $1) },
+            isGestureDialogFrontmost: { _ in false },
             onGesture: { record.gesture($0) }
         )
         drawDownRight(tap)
@@ -54,6 +55,7 @@ struct MacGestureEventTapSearchRoutingTests {
         let tap = MacGestureEventTap(
             opensSearchMenu: { _ in false },
             onSearchMenuRequest: { record.request($0, $1) },
+            isGestureDialogFrontmost: { _ in false },
             onGesture: { record.gesture($0) }
         )
         drawDownRight(tap)

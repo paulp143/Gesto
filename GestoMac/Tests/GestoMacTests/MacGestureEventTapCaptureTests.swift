@@ -22,6 +22,7 @@ struct MacGestureEventTapCaptureTests {
             menu: AppMenuTracker(apps: apps ?? MenuSlots([.up: safari])),
             menuPresenter: presenter,
             opensMenu: { $0 == Gesture(.down) },
+            isGestureDialogFrontmost: { _ in false },
             onGesture: { log.gestures.append($0) }
         )
     }

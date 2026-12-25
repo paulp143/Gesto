@@ -74,7 +74,7 @@ struct GestureCaptureControllerTests {
     @Test func theTapConformsToTheSource() {
         // The real tap is accepted wherever a source is expected.
         let controller = GestureCaptureController()
-        let tap = MacGestureEventTap(onGesture: { _ in })
+        let tap = MacGestureEventTap(isGestureDialogFrontmost: { _ in false }, onGesture: { _ in })
         controller.attach(tap)
         // Not started: it cannot capture.
         #expect(!controller.beginCapture { _ in })

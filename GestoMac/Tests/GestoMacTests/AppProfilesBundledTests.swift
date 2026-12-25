@@ -193,19 +193,18 @@ struct AppProfilesBundledTests {
         #expect(item?.hasChanges == true)
     }
 
-    @Test("setSelectedProfileEnabled(false) updates isSelectedProfileEnabled, canEditSelectedProfile, drops pending gesture and persists")
-    func setSelectedProfileEnabledFalse() async {
+    @Test("setSelectedProfileEnabled(false) updates isSelectedProfileEnabled, canEditSelectedProfile, drops a pending duplicate and persists")
+    func setSelectedProfileEnabledFalse() {
         let f = makeFixture(bundled: [vscodeProfile])
         f.model.select("com.microsoft.vscode")
-        f.model.startAddingGesture()
-        f.source.deliver(.gesture(Gesture(.right)))
-        for _ in 0..<5 { await Task.yield() }
-        #expect(f.model.pendingGesture == Gesture(.right))
+        f.model.setAction(.profileShortcut(title: "Reload Window"), for: Gesture(.up, .down))
+        #expect(f.model.pendingDuplicate != nil)
 
         f.model.setSelectedProfileEnabled(false)
         #expect(!f.model.isSelectedProfileEnabled)
         #expect(!f.model.canEditSelectedProfile)
-        #expect(f.model.pendingGesture == nil)
+        #expect(f.model.newGestureScope == nil)
+        #expect(f.model.pendingDuplicate == nil)
 
         // Persists to storage
         let reloaded = SettingsStore(storage: f.storage).settings
@@ -217,7 +216,7 @@ struct AppProfilesBundledTests {
     func setSelectedProfileEnabledRefusedWhileRecording() {
         let f = makeFixture(bundled: [vscodeProfile])
         f.model.select("com.microsoft.vscode")
-        f.model.startAddingGesture()
+        f.model.toggleRecording(for: .row(Gesture(.up, .down)))
         #expect(f.model.isRecording)
 
         f.model.setSelectedProfileEnabled(false)
@@ -252,7 +251,7 @@ struct AppProfilesBundledTests {
 
         // Start a recording on another profile or row
         f.model.setSelectedProfileEnabled(true)
-        f.model.startAddingGesture()
+        f.model.toggleRecording(for: .row(Gesture(.up, .down)))
         #expect(f.model.isRecording)
         let cancelBefore = f.source.cancelCount
 
@@ -465,5 +464,23 @@ struct AppProfilesBundledTests {
         let row = model.rows.first { $0.gesture == Gesture(.up, .left) }
         #expect(row?.state == .changed)
         #expect(row?.actionTitle == "My Prev Tab")
+    }
+
+    @Test("a new gesture has a scope only for a selected profile that can be changed")
+    func newGestureScope() {
+        let f = makeFixture(bundled: [vscodeProfile])
+        f.settings.addAppProfile(safari, reservedBundleIdentifiers: [])
+        let base = BundledProfileBase(vscodeProfile)
+        f.model.select("com.apple.safari")
+        #expect(f.model.newGestureScope == .userProfile(bundleIdentifier: "com.apple.safari"))
+        f.model.select("com.microsoft.vscode")
+        #expect(f.model.newGestureScope == .bundledProfile(base))
+        f.model.select(nil)
+        #expect(f.model.newGestureScope == nil)
+        f.model.select("com.microsoft.vscode")
+        f.model.setSelectedProfileEnabled(false)
+        #expect(f.model.newGestureScope == nil)
+        f.model.setSelectedProfileEnabled(true)
+        #expect(f.model.newGestureScope == .bundledProfile(base))
     }
 }

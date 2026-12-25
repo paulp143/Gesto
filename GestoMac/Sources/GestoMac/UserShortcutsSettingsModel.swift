@@ -2,8 +2,9 @@ import Foundation
 import GestoCore
 import Observation
 
-/// State of the "Eigene Tastenkürzel" section in the gestures tab (issue #75): list, draft row,
-/// key recording, hints and delete confirmation. Key capture runs only while recording.
+/// State of the "Eigene Tastenkürzel" section in the gestures tab (issue #75): list, renaming, key recording,
+/// hints and delete confirmation. Also holds the draft of the sheet that creates a shortcut for an existing
+/// gesture. Key capture runs only while recording.
 @MainActor
 @Observable
 final class UserShortcutsSettingsModel {
@@ -38,11 +39,10 @@ final class UserShortcutsSettingsModel {
     static var sectionTitle: String { Localization.text(de: "Eigene Tastenkürzel", en: "Custom Keyboard Shortcuts") }
     static var footer: String {
         Localization.text(
-            de: "Lege ein Kürzel an, indem du die Tasten drückst, und gib ihm einen Namen. Der Name erscheint in der Hilfeleiste. Wähle das Kürzel danach bei einer Geste unter „Eigene Kürzel“ aus.",
-            en: "Create a shortcut by pressing its keys and give it a name. The name appears in the help bar. Then choose the shortcut for a gesture under “Custom Shortcuts”."
+            de: "Hier änderst du Namen und Tasten deiner Kürzel oder löschst sie. Neue Kürzel nimmst du beim Anlegen oder Ändern einer Geste auf. Der Name erscheint in der Hilfeleiste.",
+            en: "Rename your shortcuts, record their keys again or delete them here. You record new shortcuts when you add or change a gesture. The name appears in the help bar."
         )
     }
-    static var emptyText: String { Localization.text(de: "Noch keine eigenen Kürzel.", en: "No custom shortcuts yet.") }
     static let namePlaceholder = "Name"
     static var recordTitle: String { Localization.text(de: "Kürzel aufnehmen", en: "Record Shortcut") }
     static var recordingTitle: String { Localization.text(de: "Tasten drücken …", en: "Press keys …") }
@@ -130,21 +130,19 @@ final class UserShortcutsSettingsModel {
 
     @ObservationIgnored private let settings: SettingsModel
     @ObservationIgnored private let bundledBundleIdentifiers: [String]
-    @ObservationIgnored private let driver: ShortcutKeyDriver
+    @ObservationIgnored private let recorder: ShortcutKeyRecorder
     @ObservationIgnored private let makeID: () -> String
-    @ObservationIgnored private var monitorToken: AnyObject?
-    /// Increments on every start and cancel, so events of an earlier recording are ignored.
-    @ObservationIgnored private var session = 0
 
     init(
         settings: SettingsModel,
         bundledBundleIdentifiers: [String],
         driver: ShortcutKeyDriver = .system,
+        notificationCenter: NotificationCenter = .default,
         makeID: @escaping () -> String = { UUID().uuidString }
     ) {
         self.settings = settings
         self.bundledBundleIdentifiers = bundledBundleIdentifiers
-        self.driver = driver
+        recorder = ShortcutKeyRecorder(driver: driver, notificationCenter: notificationCenter)
         self.makeID = makeID
     }
 
@@ -162,6 +160,9 @@ final class UserShortcutsSettingsModel {
         }
     }
 
+    /// Without a shortcut there is nothing to manage.
+    var isSectionVisible: Bool { !rows.isEmpty }
+
     var draftKeysText: String? { draftKeys.map(Self.keysText) }
 
     var canAddDraft: Bool {
@@ -175,15 +176,12 @@ final class UserShortcutsSettingsModel {
             return
         }
         cancelRecording()
-        session += 1
-        let current = session
         recordingTarget = target
         hint = Hint(target: target, text: Self.recordingPrompt, isError: false)
-        monitorToken = driver.install { [weak self] event in
-            guard let self else { return false }
-            return self.handle(event, session: current)
+        let started = recorder.start { [weak self] event in
+            self?.handle(event, target: target)
         }
-        if monitorToken == nil {
+        if !started {
             recordingTarget = nil
             hint = Hint(target: target, text: Self.recordingUnavailable, isError: true)
         }
@@ -191,8 +189,7 @@ final class UserShortcutsSettingsModel {
 
     /// Stops recording and removes the key monitor. Idempotent.
     func cancelRecording() {
-        session += 1
-        stopMonitor()
+        recorder.stop()
         if recordingTarget != nil {
             recordingTarget = nil
             hint = nil
@@ -256,40 +253,15 @@ final class UserShortcutsSettingsModel {
         pendingDeletion = nil
     }
 
-    private func stopMonitor() {
-        if let token = monitorToken {
-            driver.remove(token)
-        }
-        monitorToken = nil
-    }
-
-    /// Handles one key press. Always returns `true` while this recording is active, so the key
-    /// does not reach Gesto's own menus or windows; `false` for stale or inactive events.
-    private func handle(_ event: ShortcutKeyEvent, session: Int) -> Bool {
-        guard session == self.session, let target = recordingTarget else { return false }
-        switch event {
-        case .escape:
-            cancelRecording()
-        case .key(let character, let modifiers):
-            applyRecordingResult(ShortcutRecorder.evaluate(character: character, modifiers: modifiers), target: target)
-        case .special(let key, let modifiers):
-            applyRecordingResult(ShortcutRecorder.evaluate(special: key, modifiers: modifiers), target: target)
-        }
-        return true
-    }
-
     /// Shows the hint for a rejected press, or stores the accepted keys for `target`. Shared by
     /// printable keys and special keys (issue #76).
-    private func applyRecordingResult(_ result: ShortcutRecordingResult, target: Target) {
-        switch result {
-        case .rejected(.unsupportedKey):
-            hint = Hint(target: target, text: Self.unsupportedKeyHint, isError: true)
-        case .rejected(.missingCommandOrControl):
-            hint = Hint(target: target, text: Self.missingModifierHint, isError: true)
-        case .rejected(.reservedBySystem(let keys)):
-            hint = Hint(target: target, text: Self.reservedHint(Self.keysText(keys)), isError: true)
+    private func handle(_ event: ShortcutKeyRecorder.Event, target: Target) {
+        switch event {
+        case .cancelled:
+            cancelRecording()
+        case .rejected(let text):
+            hint = Hint(target: target, text: text, isError: true)
         case .accepted(let keys):
-            stopMonitor()
             recordingTarget = nil
             switch target {
             case .draft:
@@ -307,7 +279,7 @@ final class UserShortcutsSettingsModel {
         }
     }
 
-    private static func keysText(_ keys: KeyCombination) -> String {
+    nonisolated static func keysText(_ keys: KeyCombination) -> String {
         ActionShortcut(keys: keys)?.displayText ?? keys.key.jsonName.uppercased()
     }
 }
