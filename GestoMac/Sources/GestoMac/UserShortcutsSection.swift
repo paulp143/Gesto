@@ -1,24 +1,23 @@
 import GestoCore
 import SwiftUI
 
-/// "Eigene Tastenkürzel" (issue #75): create, rename, re-record and delete user shortcuts.
+/// "Eigene Tastenkürzel" (issue #75): rename, re-record and delete user shortcuts, shown only with shortcuts.
 /// Layout only; state lives in `UserShortcutsSettingsModel`. No animation, no timers.
 struct UserShortcutsSection: View {
     let model: UserShortcutsSettingsModel
     @Environment(\.isSettingsPaneActive) private var isPaneActive
-    @FocusState private var isDraftFocused: Bool
 
     var body: some View {
+        if model.isSectionVisible {
+            section
+        }
+    }
+
+    private var section: some View {
         Section {
-            if model.rows.isEmpty {
-                Text(UserShortcutsSettingsModel.emptyText)
-                    .foregroundStyle(.secondary)
-            } else {
-                ForEach(model.rows) { row in
-                    UserShortcutRowView(row: row, model: model)
-                }
+            ForEach(model.rows) { row in
+                UserShortcutRowView(row: row, model: model)
             }
-            draftRow
         } header: {
             SettingsSectionHeader(title: UserShortcutsSettingsModel.sectionTitle, systemImage: "keyboard")
         } footer: {
@@ -43,54 +42,6 @@ struct UserShortcutsSection: View {
             }
         } message: { pending in
             Text(UserShortcutsSettingsModel.deletionMessage(pending))
-        }
-        .onChange(of: isPaneActive) { _, active in
-            if !active {
-                isDraftFocused = false
-            }
-        }
-    }
-
-    /// New shortcut: name field, key recorder and the add button.
-    private var draftRow: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 10) {
-                TextField(UserShortcutsSettingsModel.namePlaceholder, text: Bindable(model).draftTitle)
-                    .focused($isDraftFocused)
-                    .onSubmit { model.addDraft() }
-                    .onChange(of: isDraftFocused) { _, focused in
-                        // A recording swallows every key; a focused name field must receive typing.
-                        if focused { model.cancelRecording() }
-                    }
-                recordButton(target: .draft, text: model.draftKeysText)
-                Button(UserShortcutsSettingsModel.addTitle) {
-                    model.addDraft()
-                }
-                .disabled(!model.canAddDraft)
-            }
-            hintText(for: .draft)
-        }
-    }
-
-    private func recordButton(target: UserShortcutsSettingsModel.Target, text: String?) -> some View {
-        let title: String
-        if model.recordingTarget == target {
-            title = UserShortcutsSettingsModel.recordingTitle
-        } else {
-            title = text ?? UserShortcutsSettingsModel.recordTitle
-        }
-        return Button(title) {
-            model.toggleRecording(for: target)
-        }
-        .disabled(model.isRecording && model.recordingTarget != target)
-    }
-
-    @ViewBuilder
-    private func hintText(for target: UserShortcutsSettingsModel.Target) -> some View {
-        if let hint = model.hint, hint.target == target {
-            Text(hint.text)
-                .font(.callout)
-                .foregroundStyle(hint.isError ? Color.red : Color.secondary)
         }
     }
 }

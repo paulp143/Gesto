@@ -405,3 +405,44 @@ struct UserShortcutsSettingsModelTests {
         }
     }
 }
+
+/// The section only manages shortcuts; new ones are made in the gesture dialog.
+@MainActor
+@Suite("User shortcuts section")
+struct UserShortcutsSectionVisibilityTests {
+    private let keys = KeyCombination(key: "k", modifiers: .command)!
+
+    private func makeSettings() -> SettingsModel {
+        SettingsModel(store: SettingsStore(storage: InMemorySettingsStorage()))
+    }
+
+    private func makeModel(_ settings: SettingsModel) -> UserShortcutsSettingsModel {
+        UserShortcutsSettingsModel(settings: settings, bundledBundleIdentifiers: [])
+    }
+
+    @Test func theSectionShowsOnlyWithShortcuts() {
+        let settings = makeSettings()
+        let model = makeModel(settings)
+        #expect(!model.isSectionVisible)
+        settings.addUserShortcut(title: "Mine", keys: keys, id: "mine")
+        #expect(model.isSectionVisible)
+        model.requestDelete(id: "mine")
+        #expect(!model.isSectionVisible)
+    }
+
+    @Test func aShortcutThatLostItsGestureStays() {
+        let settings = makeSettings()
+        settings.addUserShortcut(title: "Mine", keys: keys, id: "mine")
+        settings.setGlobalBinding(.userShortcut(id: "mine"), for: Gesture(.up), defaults: .globalDefaults)
+        let dialog = NewGestureModel(scope: .global, settings: settings, defaults: .globalDefaults)
+        dialog.append(.up)
+        dialog.choose(.builtIn(.copy))
+        dialog.isReplacing = true
+        #expect(dialog.save())
+
+        let model = makeModel(settings)
+        #expect(model.isSectionVisible)
+        #expect(model.rows.map(\.title) == ["Mine"])
+        #expect(model.rows.first?.usageText == nil)
+    }
+}

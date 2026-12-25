@@ -2,8 +2,9 @@ import Foundation
 import GestoCore
 import Observation
 
-/// State of the "Eigene Tastenkürzel" section in the gestures tab (issue #75): list, draft row,
-/// key recording, hints and delete confirmation. Key capture runs only while recording.
+/// State of the "Eigene Tastenkürzel" section in the gestures tab (issue #75): list, renaming, key recording,
+/// hints and delete confirmation. Also holds the draft of the sheet that creates a shortcut for an existing
+/// gesture. Key capture runs only while recording.
 @MainActor
 @Observable
 final class UserShortcutsSettingsModel {
@@ -38,11 +39,10 @@ final class UserShortcutsSettingsModel {
     static var sectionTitle: String { Localization.text(de: "Eigene Tastenkürzel", en: "Custom Keyboard Shortcuts") }
     static var footer: String {
         Localization.text(
-            de: "Lege ein Kürzel an, indem du die Tasten drückst, und gib ihm einen Namen. Der Name erscheint in der Hilfeleiste. Wähle das Kürzel danach bei einer Geste unter „Eigene Kürzel“ aus.",
-            en: "Create a shortcut by pressing its keys and give it a name. The name appears in the help bar. Then choose the shortcut for a gesture under “Custom Shortcuts”."
+            de: "Hier änderst du Namen und Tasten deiner Kürzel oder löschst sie. Neue Kürzel nimmst du beim Anlegen oder Ändern einer Geste auf. Der Name erscheint in der Hilfeleiste.",
+            en: "Rename your shortcuts, record their keys again or delete them here. You record new shortcuts when you add or change a gesture. The name appears in the help bar."
         )
     }
-    static var emptyText: String { Localization.text(de: "Noch keine eigenen Kürzel.", en: "No custom shortcuts yet.") }
     static let namePlaceholder = "Name"
     static var recordTitle: String { Localization.text(de: "Kürzel aufnehmen", en: "Record Shortcut") }
     static var recordingTitle: String { Localization.text(de: "Tasten drücken …", en: "Press keys …") }
@@ -158,6 +158,9 @@ final class UserShortcutsSettingsModel {
             )
         }
     }
+
+    /// Without a shortcut there is nothing to manage.
+    var isSectionVisible: Bool { !rows.isEmpty }
 
     var draftKeysText: String? { draftKeys.map(Self.keysText) }
 
