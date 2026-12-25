@@ -81,8 +81,8 @@ struct BlockedSettingsPaneTests {
         #expect(size.height > 0)
     }
 
-    @Test("ten entries are not taller than six: the lists scroll")
-    func listsAreCapped() {
+    @Test("ten entries are taller than six: every entry shows and the page scrolls")
+    func listsGrowWithTheirEntries() {
         func height(entries: Int) -> CGFloat {
             let settings = makeSettings()
             for index in 0..<entries {
@@ -91,16 +91,16 @@ struct BlockedSettingsPaneTests {
             }
             return layOutSize(makePane(settings: settings)).height
         }
-        #expect(height(entries: 10) <= height(entries: 6))
+        #expect(height(entries: 10) >= height(entries: 6))
     }
 
-    @Test("the list height grows with the rows up to six and an empty list is as tall as one row")
-    func listHeightIsCapped() {
+    @Test("the list height grows with every row and an empty list is as tall as one row")
+    func listHeightGrowsWithEveryRow() {
         #expect(BlockedSettingsPane.listHeight(rowCount: 0) == BlockedSettingsPane.listHeight(rowCount: 1))
         #expect(BlockedSettingsPane.listHeight(rowCount: 2) > BlockedSettingsPane.listHeight(rowCount: 1))
         #expect(BlockedSettingsPane.listHeight(rowCount: 6) > BlockedSettingsPane.listHeight(rowCount: 5))
-        #expect(BlockedSettingsPane.listHeight(rowCount: 7) == BlockedSettingsPane.listHeight(rowCount: 6))
-        #expect(BlockedSettingsPane.listHeight(rowCount: 100) == BlockedSettingsPane.listHeight(rowCount: 6))
+        #expect(BlockedSettingsPane.listHeight(rowCount: 7) > BlockedSettingsPane.listHeight(rowCount: 6))
+        #expect(BlockedSettingsPane.listHeight(rowCount: 100) == 100 * BlockedSettingsPane.rowHeight + 6)
     }
 
     @Test("layout does not read the current host")
