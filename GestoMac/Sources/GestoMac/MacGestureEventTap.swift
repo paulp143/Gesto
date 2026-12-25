@@ -70,6 +70,8 @@ final class MacGestureEventTap: GestureInputSource {
     /// Blocked app, sites and links for the frontmost app. Set by the app delegate on app activation and
     /// settings change (issue #112), never per event.
     var blockState: GestureBlockState
+    /// `true` if a press at this point belongs to the gesture dialog. Called per trigger press, never per move.
+    private let isGestureDialogFrontmost: @MainActor (GesturePoint) -> Bool
 
     /// Applies a new tolerance (issue #177). Takes effect at once when no stroke is active, else when the
     /// stroke ends. Called by the app delegate on settings changes, never per event.
@@ -153,6 +155,7 @@ final class MacGestureEventTap: GestureInputSource {
     ///   - onMenuSelection: Called for the app the user clicked in the menu.
     ///   - siteSource: Reads the host of the frontmost browser (issue #111). `nil` turns the site rule off.
     ///   - blockState: Blocked app and sites for the frontmost app. Defaults to nothing blocked.
+    ///   - isGestureDialogFrontmost: Lets a press that belongs to the gesture dialog pass through.
     ///   - onGesture: Called synchronously on the main actor for every recognized
     ///     gesture that does not open the menu. Must return quickly; it runs inside the
     ///     event-tap callback.
@@ -174,6 +177,7 @@ final class MacGestureEventTap: GestureInputSource {
         onFunctionMenuRequest: @escaping @MainActor (Gesture, GesturePoint) -> Void = { _, _ in },
         siteSource: (any ActiveSiteSource)? = nil,
         blockState: GestureBlockState = .unblocked,
+        isGestureDialogFrontmost: @escaping @MainActor (GesturePoint) -> Bool = { _ in false },
         onTriggerPress: @escaping @MainActor () -> Void = {},
         onStrokeWithoutGesture: @escaping @MainActor () -> Void = {},
         onGesture: @escaping @MainActor (Gesture) -> Void
@@ -194,6 +198,7 @@ final class MacGestureEventTap: GestureInputSource {
         self.onMenuSelection = onMenuSelection
         self.siteSource = siteSource
         self.blockState = blockState
+        self.isGestureDialogFrontmost = isGestureDialogFrontmost
         self.onTriggerPress = onTriggerPress
         self.onStrokeWithoutGesture = onStrokeWithoutGesture
         self.onGesture = onGesture
@@ -227,7 +232,7 @@ final class MacGestureEventTap: GestureInputSource {
         let point = CGEventBridge.gesturePoint(location: location, timestamp: timestamp)
         if tracker.wouldBegin(input) {
             // Checked at the start only, as for the pointer trigger. Never while a capture waits (issue #111).
-            if captureHandler == nil, !blockState.allowsGesture(siteSource: siteSource) {
+            if isPressBlocked(at: point) {
                 return passThrough
             }
             onTriggerPress()
@@ -376,12 +381,19 @@ final class MacGestureEventTap: GestureInputSource {
             }
         }
         // Only the down is checked. Without it the tracker stays idle, so drag and up pass through.
-        // Never while a capture waits: Gesto's own windows are frontmost then, and Gesto cannot be blocked.
-        if isTriggerDown, captureHandler == nil, !blockState.allowsGesture(siteSource: siteSource) {
+        if isTriggerDown, isPressBlocked(at: event.point) {
             return passThroughBlockedPress()
         }
         let outcome = tracker.handleWithFeedback(event)
         return finish(outcome, endsStroke: event.phase == .up, point: event.point, event: event)
+    }
+
+    /// `true` if a trigger press at `point` must reach the app: in the gesture dialog, a blocked app or on a
+    /// blocked website. Never while a capture waits: Gesto's own windows are frontmost then, and Gesto cannot
+    /// be blocked.
+    private func isPressBlocked(at point: GesturePoint) -> Bool {
+        captureHandler == nil
+            && (isGestureDialogFrontmost(point) || !blockState.allowsGesture(siteSource: siteSource))
     }
 
     /// The shared end of the stroke logic for pointer and key events: feedback, capture, delivery and the
