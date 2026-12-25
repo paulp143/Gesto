@@ -44,7 +44,6 @@ up left	shortcut	Previous Tab	shift+control+tab
 up right	shortcut	Next Tab	control+tab
 left up	shortcut	Reload	command+r
 right up	shortcut	New Tab	command+t
-right left	shortcut	Reopen Closed Tab	command+shift+t
 menu	New Tab	plus.square.on.square	command+t
 menu	Close Tab	xmark	command+w
 menu	Reopen Closed Tab	arrow.uturn.backward	command+shift+t

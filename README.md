@@ -365,7 +365,7 @@ No setup is needed: all three are Finder's default shortcuts. The gestures act o
 
 ### Safari
 
-`Profiles/com.apple.Safari.json` adds five active gestures in Safari (macOS only), the same as in Brave. ← (Back), → (Forward) and ←→ (Close Tab) stay global.
+`Profiles/com.apple.Safari.json` adds four active gestures in Safari (macOS only). ← (Back), → (Forward), ←→ (Close Tab) and →← (Reopen Closed Tab) stay global, so their switches in the settings work in Safari too. In Safari, ↑← and ↑→ replace the global Undo and Redo, and ←↑ replaces the global Rename.
 
 - **Function menu (↓→↓):** New Tab, Close Tab, Reopen Closed Tab, Reload, Previous Tab, Next Tab.
 
@@ -374,7 +374,6 @@ No setup is needed: all three are Finder's default shortcuts. The gestures act o
 | ↑← | Previous Tab | ⌃⇧⇥ |
 | ↑→ | Next Tab | ⌃⇥ |
 | ←↑ | Reload | ⌘R |
-| →← | Reopen Closed Tab | ⇧⌘T |
 | →↑ | New Tab | ⌘T |
 
 ### Mail

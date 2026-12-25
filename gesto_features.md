@@ -266,7 +266,6 @@ Gesten wie oben; „Vorlage“ heißt: nur über die Einstellungen aktivierbar, 
 | ↑→ | Next Tab | control + tab | aktiv |
 | ←↑ | Reload | command + r | aktiv |
 | →↑ | New Tab | command + t | aktiv |
-| →← | Reopen Closed Tab | command + shift + t | aktiv |
 
 **macOS: com.apple.finder.json**
 

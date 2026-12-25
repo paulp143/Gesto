@@ -26,12 +26,11 @@ struct SafariProfileTests {
         #expect(profile.bundleIdentifier == Self.bundleIdentifier)
     }
 
-    @Test func activeBindingsAreTheFive() throws {
+    @Test func activeBindingsAreTheFour() throws {
         let expected = try ActionBindings([
             Gesture(.up, .left): .custom(Self.customTab("Previous Tab", [.shift, .control])),
             Gesture(.up, .right): .custom(Self.customTab("Next Tab", [.control])),
             Gesture(.left, .up): .custom(Self.custom("Reload", "r", [.command])),
-            Gesture(.right, .left): .custom(Self.custom("Reopen Closed Tab", "t", [.shift, .command])),
             Gesture(.right, .up): .custom(Self.custom("New Tab", "t", [.command])),
         ])
         let profile = try Self.loadProfile()
@@ -39,10 +38,12 @@ struct SafariProfileTests {
         #expect(profile.templates.actions.isEmpty)
     }
 
-    /// ←→ has no profile entry: the global "Tab schließen" action applies, so its switch works in Safari.
-    @Test func closeTabBackAndForwardComeFromGlobals() {
+    /// ←→ and →← have no profile entry: the global "Tab schließen" and "Tab wieder öffnen" actions apply,
+    /// so their switches work in Safari.
+    @Test func tabCloseReopenBackAndForwardComeFromGlobals() {
         let bindings = ShippedProfilesTests.loadCatalog().bindings(forBundleIdentifier: Self.bundleIdentifier)
         #expect(bindings.action(for: Gesture(.left, .right)) == .builtIn(.closeTab))
+        #expect(bindings.action(for: Gesture(.right, .left)) == .builtIn(.reopenTab))
         #expect(bindings.action(for: Gesture(.left)) == .builtIn(.back))
         #expect(bindings.action(for: Gesture(.right)) == .builtIn(.forward))
     }
