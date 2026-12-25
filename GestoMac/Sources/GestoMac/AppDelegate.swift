@@ -33,6 +33,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Debug-only site detection measurements and the `AXManualAccessibility` switch (manual test #114).
     let siteDiagnostics = SiteDetectionDiagnostics()
     #endif
+    /// The drawing field of the gesture dialog; the event tap asks it on every trigger press.
+    private let gestureDialog = GestureDialogPresence()
     /// The Wrapped window, shared by the coordinator and the Debug preview (issue #217).
     private lazy var wrappedWindow: WrappedWindowController = {
         let controller = WrappedWindowController(factory: AppKitWrappedWindowFactory())
@@ -71,6 +73,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             launcherIcons: launcherIcons,
             applicationPicker: appMenuPicker,
             gestureCapture: gestureCapture,
+            gestureDialog: gestureDialog,
             profileApplicationPicker: OpenPanelApplicationPicker(message: AppProfilesSettingsModel.pickerMessage),
             bundledProfiles: { [weak self] in self?.bundledProfiles ?? [] },
             startTutorial: { [weak self] in self?.startTutorial() },
@@ -443,6 +446,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             onFunctionMenuRequest: { gesture, point in functionController.requestOpen(for: gesture, at: point) },
             siteSource: siteSource,
             blockState: gestureBlockState(for: settingsModel.settings),
+            isGestureDialogFrontmost: { [gestureDialog] point in gestureDialog.isFrontmost(at: point) },
             // Any press of the gesture trigger (gesture, capture, app menu, context menu) closes the help bar (issue #260).
             onTriggerPress: { [weak self] in
                 searchController.cancelPendingOpen()
@@ -460,6 +464,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         )
         eventTap = source
+        // A quit that waits for its confirmation ends when the gesture dialog opens: the stroke for it would
+        // only draw into the dialog.
+        gestureDialog.onAttach = { dispatcher.cancelPendingConfirmation() }
         gestureCapture.attach(source)
         #if DEBUG
         strokeRecording.attach(source)

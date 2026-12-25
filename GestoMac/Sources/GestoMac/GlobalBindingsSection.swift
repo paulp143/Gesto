@@ -7,6 +7,8 @@ struct GlobalBindingsSection: View {
     @Bindable var settings: SettingsModel
     /// Search of the gesture list (issue #177). Empty shows every card and the "new gesture" card.
     var query = GestureSearchQuery("")
+    /// The "new gesture" card was pressed.
+    var onNewGesture: @MainActor () -> Void = {}
     @Environment(\.isSettingsPaneActive) private var isPaneActive
     @State private var showingResetAllConfirmation = false
 
@@ -26,7 +28,7 @@ struct GlobalBindingsSection: View {
                     }
                     // While searching, the card for a new gesture would only be in the way.
                     if query.isEmpty {
-                        NewBindingCardView(model: model, choiceGroups: choiceGroups)
+                        NewBindingCardView(isDisabled: model.isRecording, action: onNewGesture)
                     }
                 }
                 if !query.isEmpty, cards.isEmpty {

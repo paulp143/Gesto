@@ -8,6 +8,11 @@ import SwiftUI
 struct GesturesSettingsPane: View {
     let settings: SettingsModel
     let plannedSection: GestureOverviewSection?
+    /// Lets the event tap tell presses in the drawing field apart.
+    private let gestureDialog: GestureDialogPresence
+    private let actionMap: ActionMap
+    /// The open "new gesture" dialog, `nil` while it is closed.
+    @State private var newGesture: NewGestureModel?
     @Environment(\.isSettingsPaneActive) private var isPaneActive
     /// Kept in `@State`: a recording must survive re-evaluations of the parent.
     @State private var globalBindings: GlobalBindingsSettingsModel
@@ -36,6 +41,7 @@ struct GesturesSettingsPane: View {
 
     init(
         settings: SettingsModel,
+        gestureDialog: GestureDialogPresence,
         actionMap: ActionMap,
         capture: GestureCaptureController,
         bundledBundleIdentifiers: [String] = [],
@@ -43,6 +49,8 @@ struct GesturesSettingsPane: View {
         globalBindings: GlobalBindingsSettingsModel? = nil
     ) {
         self.settings = settings
+        self.gestureDialog = gestureDialog
+        self.actionMap = actionMap
         self.plannedSection = GestureOverview.plannedSection(planned)
         _globalBindings = State(initialValue: globalBindings ?? GlobalBindingsSettingsModel(
             settings: settings,
@@ -56,7 +64,12 @@ struct GesturesSettingsPane: View {
     }
 
     /// Ends recordings and open dialogs of the gestures tab (tab switch or window close).
-    static func endInteractions(globalBindings: GlobalBindingsSettingsModel, userShortcuts: UserShortcutsSettingsModel) {
+    static func endInteractions(
+        globalBindings: GlobalBindingsSettingsModel,
+        userShortcuts: UserShortcutsSettingsModel,
+        newGesture: NewGestureModel? = nil
+    ) {
+        newGesture?.end()
         globalBindings.cancelRecording()
         globalBindings.cancelDuplicate()
         userShortcuts.cancelRecording()
@@ -97,21 +110,41 @@ struct GesturesSettingsPane: View {
                     }
                 }
             }
-            GlobalBindingsSection(model: globalBindings, settings: settings, query: GestureSearchQuery(searchText))
+            GlobalBindingsSection(
+                model: globalBindings,
+                settings: settings,
+                query: GestureSearchQuery(searchText),
+                onNewGesture: openNewGesture
+            )
             UserShortcutsSection(model: userShortcuts)
             if let plannedSection {
                 sectionView(plannedSection)
             }
         }
         .formStyle(.grouped)
+        // On the form, not on the section: modifiers of a `Group` apply to each of its children.
+        .sheet(item: $newGesture) { model in
+            NewGestureSheet(model: model, settings: settings, presence: gestureDialog)
+        }
         .onDisappear {
-            Self.endInteractions(globalBindings: globalBindings, userShortcuts: userShortcuts)
+            endInteractions()
         }
         .onChange(of: isPaneActive) { _, active in
             if !active {
-                Self.endInteractions(globalBindings: globalBindings, userShortcuts: userShortcuts)
+                endInteractions()
             }
         }
+    }
+
+    private func endInteractions() {
+        Self.endInteractions(globalBindings: globalBindings, userShortcuts: userShortcuts, newGesture: newGesture)
+        newGesture = nil
+    }
+
+    private func openNewGesture() {
+        // Running recordings and questions end first; the dialog is the only input from here on.
+        Self.endInteractions(globalBindings: globalBindings, userShortcuts: userShortcuts)
+        newGesture = NewGestureModel(scope: .global, settings: settings, defaults: actionMap)
     }
 
     @ViewBuilder

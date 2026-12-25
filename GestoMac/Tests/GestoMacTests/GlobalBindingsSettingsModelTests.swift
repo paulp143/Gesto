@@ -73,127 +73,6 @@ struct GlobalBindingsSettingsModelTests {
         #expect(f.model.cards(matching: GestureSearchQuery("xyzxyzxyz")).isEmpty)
     }
 
-    // MARK: - Ported Capture Tests
-
-    @Test func aFreeGestureIsStoredAndReported() async {
-        let f = makeFixture()
-        f.model.newBindingAction = .system(.missionControl)
-        f.model.toggleRecording()
-        #expect(f.model.isRecording)
-        #expect(f.model.recordingTarget == .newBinding)
-        f.source.deliver(.gesture(Gesture(.up)))
-        await settle()
-        #expect(!f.model.isRecording)
-        #expect(f.model.pendingDuplicate == nil)
-        #expect(f.settings.globalBindings(defaults: .globalDefaults).action(for: Gesture(.up)) == .system(.missionControl))
-        #expect(f.model.hint == .init(
-            target: .newBinding,
-            text: "Gespeichert: ↑ für „Mission Control“.",
-            isError: false
-        ))
-    }
-
-    @Test func recordingTheOwnGestureAgainIsAcceptedIdempotently() async {
-        let f = makeFixture()
-        f.model.newBindingAction = .system(.volumeUp)
-        f.settings.setGlobalBinding(.system(.volumeUp), for: Gesture(.up), defaults: .globalDefaults)
-        f.model.toggleRecording()
-        f.source.deliver(.gesture(Gesture(.up)))
-        await settle()
-        #expect(!f.model.isRecording)
-        #expect(f.model.hint?.isError == false)
-        #expect(f.model.hint?.text == "Gespeichert: ↑ für „Lautstärke erhöhen“.")
-    }
-
-    @Test func conflictWithDefaultActionReportsConflict() async {
-        let f = makeFixture()
-        f.model.newBindingAction = .system(.volumeUp)
-        f.model.toggleRecording()
-        f.source.deliver(.gesture(Gesture(.left))) // .left is .back
-        await settle()
-        #expect(!f.model.isRecording)
-        #expect(f.model.hint == .init(
-            target: .newBinding,
-            text: "← ist bereits belegt mit „Zurück“. Nichts wurde geändert.",
-            isError: true
-        ))
-    }
-
-    @Test func conflictWithAppMenuReportsConflict() async {
-        let f = makeFixture()
-        f.model.newBindingAction = .system(.volumeUp)
-        f.model.toggleRecording()
-        f.source.deliver(.gesture(Gesture(.down))) // .down is .openAppMenu
-        await settle()
-        #expect(!f.model.isRecording)
-        #expect(f.model.hint == .init(
-            target: .newBinding,
-            text: "↓ ist bereits belegt mit „App-Menü öffnen“. Nichts wurde geändert.",
-            isError: true
-        ))
-    }
-
-    @Test func clickReportsNoGesture() async {
-        let f = makeFixture()
-        f.model.toggleRecording()
-        f.source.deliver(.click)
-        await settle()
-        #expect(f.model.hint?.isError == true)
-        #expect(f.model.hint?.text == GlobalBindingsSettingsModel.noGestureHint(for: .secondaryButtonDrag))
-    }
-
-    @Test func overflowReportsTooManyDirections() async {
-        let f = makeFixture()
-        f.model.toggleRecording()
-        f.source.deliver(.overflow)
-        await settle()
-        #expect(f.model.hint?.isError == true)
-        #expect(f.model.hint?.text == GlobalBindingsSettingsModel.tooManyHint)
-    }
-
-    @Test func interruptedReportsInterrupted() async {
-        let f = makeFixture()
-        f.model.toggleRecording()
-        f.source.deliver(.interrupted)
-        await settle()
-        #expect(f.model.hint?.isError == true)
-        #expect(f.model.hint?.text == GlobalBindingsSettingsModel.interruptedHint)
-    }
-
-    @Test func unavailableReportsUnavailableHint() {
-        let f = makeFixture(canCapture: false)
-        f.model.toggleRecording()
-        #expect(!f.model.isRecording)
-        #expect(f.model.hint == .init(
-            target: .newBinding,
-            text: GlobalBindingsSettingsModel.unavailableHint,
-            isError: true
-        ))
-    }
-
-    @Test func cancellingDiscardsLateCallback() async {
-        let f = makeFixture()
-        f.model.toggleRecording()
-        f.model.cancelRecording()
-        #expect(!f.model.isRecording)
-        f.source.deliver(.gesture(Gesture(.up)))
-        await settle()
-        #expect(f.settings.globalBindingOverrides.isEmpty)
-        #expect(f.model.hint == nil)
-    }
-
-    @Test func secondStartReplacesFirstSession() async {
-        let f = makeFixture()
-        f.model.newBindingAction = .system(.missionControl)
-        f.model.toggleRecording()
-        f.model.toggleRecording() // cancels
-        f.model.toggleRecording() // restarts
-        #expect(f.model.isRecording)
-        f.source.deliver(.gesture(Gesture(.up)))
-        await settle()
-        #expect(f.settings.globalBindings(defaults: .globalDefaults).action(for: Gesture(.up)) == .system(.missionControl))
-    }
-
     @Test func cancelRecordingWithoutActiveRecordingIsNoOp() {
         let f = makeFixture()
         f.model.cancelRecording()
@@ -290,22 +169,10 @@ struct GlobalBindingsSettingsModelTests {
         #expect(restoredRow?.reference == .builtIn(.openAppMenu))
     }
 
-    @Test func recordingDuplicateActionFlowAndRemovingAddedRow() async {
+    @Test func removingAnAddedRowDropsIt() {
         let f = makeFixture()
-        f.model.newBindingAction = .builtIn(.back) // .back is on Gesture(.left)
-        f.model.toggleRecording()
         let gFree = Gesture(.left, .down)
-        f.source.deliver(.gesture(gFree))
-        await settle()
-
-        // Requires confirmation because .back already exists
-        #expect(f.model.pendingDuplicate != nil)
-        #expect(f.model.pendingDuplicate?.target == .newBinding)
-        #expect(f.settings.globalBindingOverrides[gFree] == nil)
-
-        f.model.confirmDuplicate()
-        #expect(f.model.pendingDuplicate == nil)
-        #expect(f.settings.globalBindingOverrides[gFree] == .bound(.builtIn(.back)))
+        f.settings.setGlobalBinding(.builtIn(.back), for: gFree, defaults: .globalDefaults)
 
         let addedRow = f.model.rows.first { $0.gesture == gFree }
         #expect(addedRow?.state == .added)
@@ -390,7 +257,7 @@ struct GlobalBindingsSettingsModelTests {
         #expect(f.model.pendingDuplicate != nil)
 
         // Starting recording clears pendingDuplicate
-        f.model.toggleRecording()
+        f.model.toggleRecording(for: .row(Gesture(.right)))
         #expect(f.model.isRecording)
         #expect(f.model.pendingDuplicate == nil)
 
@@ -404,15 +271,12 @@ struct GlobalBindingsSettingsModelTests {
         f.model.cancelRecording()
     }
 
-    @Test func cancelDuplicateOnNewBindingLeavesBindingsUnchanged() async {
+    @Test func cancellingADuplicateLeavesBindingsUnchanged() {
         let f = makeFixture()
-        f.model.newBindingAction = .builtIn(.undo)
-        f.model.toggleRecording()
         let gNew = Gesture(.right, .down, .right)
-        f.source.deliver(.gesture(gNew))
-        await settle()
+        f.model.setAction(.builtIn(.undo), for: gNew)
 
-        #expect(f.model.pendingDuplicate?.target == .newBinding)
+        #expect(f.model.pendingDuplicate?.target == .row(gNew))
         f.model.cancelDuplicate()
         #expect(f.model.pendingDuplicate == nil)
         #expect(f.settings.globalBindingOverrides[gNew] == nil)
@@ -474,7 +338,7 @@ struct GlobalBindingsSettingsModelTests {
         let safari = LauncherApp(bundleIdentifier: "com.apple.Safari", name: "Safari")!
         let picker = FakeApplicationPicker(result: .picked(safari))
         let f = makeFixture(appPicker: picker)
-        f.model.toggleRecording()
+        f.model.toggleRecording(for: .row(Gesture(.right)))
         f.model.pickAppToActivate(for: Gesture(.left))
         #expect(picker.requests == 0)
         #expect(f.settings.globalBindingOverrides.isEmpty)
@@ -487,19 +351,10 @@ struct GlobalBindingsSettingsModelTests {
         picker.defersCompletion = true
         let f = makeFixture(appPicker: picker)
         f.model.pickAppToActivate(for: Gesture(.left))
-        f.model.toggleRecording()
+        f.model.toggleRecording(for: .row(Gesture(.right)))
         picker.finish()
         #expect(f.settings.globalBindingOverrides.isEmpty)
         f.model.cancelRecording()
-    }
-
-    @Test func pickAppForNewBindingSetsActionAndTitle() {
-        let safari = LauncherApp(bundleIdentifier: "com.apple.Safari", name: "Safari")!
-        let picker = FakeApplicationPicker(result: .picked(safari))
-        let f = makeFixture(appPicker: picker)
-        f.model.pickAppForNewBinding()
-        #expect(f.model.newBindingAction == .activateApp(safari))
-        #expect(f.model.newBindingTitle == "App aktivieren: Safari")
     }
 
     @Test func pickSameAppWithDifferentCasingAsksDuplicate() {
