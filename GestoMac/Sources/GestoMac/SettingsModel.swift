@@ -213,6 +213,13 @@ final class SettingsModel {
         store.update { $0.setGlobalBinding(reference, for: gesture, defaults: defaults) }
     }
 
+    /// Saves the gesture dialog: checks and changes happen in one write, and a refusal changes nothing.
+    func apply(_ request: NewGestureRequest, defaults: ActionMap) -> NewGestureOutcome {
+        var outcome = NewGestureOutcome.refused(.incomplete)
+        store.update { outcome = request.apply(to: &$0, defaults: defaults) }
+        return outcome
+    }
+
     /// Drops the override of `gesture` (issue #72). Writing persists and reaches the profile switcher through `onChange`.
     func resetGlobalBinding(for gesture: GestoGesture) {
         store.update { $0.resetGlobalBinding(for: gesture) }
