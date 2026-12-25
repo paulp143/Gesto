@@ -22,19 +22,14 @@ final class AppProfilesSettingsModel: BindingListModel {
         var app: LauncherApp? { LauncherApp(bundleIdentifier: bundleIdentifier, name: name) }
     }
 
-    private enum Selection {
-        case user(String)
-        case bundled(BundledProfileBase)
-    }
-
     /// Lowercased bundle identifier of the selected profile.
     private(set) var selectedID: String?
     private(set) var recordingTarget: Target?
     var isRecording: Bool { recordingTarget != nil }
     private(set) var hint: GlobalBindingsSettingsModel.Hint?
     private(set) var pendingDuplicate: GlobalBindingsSettingsModel.PendingDuplicate?
-    /// A recorded gesture waiting for its action ("Geste hinzufügen"). Not stored.
-    private(set) var pendingGesture: GestoGesture?
+    /// Why the name field's text was not stored.
+    private(set) var nameError: String?
     /// Shown when the picked app cannot be used.
     private(set) var errorMessage: String?
     /// Shown when the picked app already has a profile, which is selected instead.
@@ -72,7 +67,6 @@ final class AppProfilesSettingsModel: BindingListModel {
     }
     static var addGestureButton: String { Localization.text(de: "Geste hinzufügen", en: "Add Gesture") }
     static var chooseActionButton: String { Localization.text(de: "Aktion wählen", en: "Choose Action") }
-    static var discardButton: String { Localization.text(de: "Verwerfen", en: "Discard") }
     static func overridesCaption(globalTitle: String) -> String { Localization.text(de: "ersetzt global: \(globalTitle)", en: "replaces global: \(globalTitle)") }
     static func existingProfileMessage(name: String) -> String {
         Localization.text(
@@ -158,29 +152,36 @@ final class AppProfilesSettingsModel: BindingListModel {
 
     // MARK: - Selection
 
-    private var selection: Selection? {
+    /// The scope of the selected profile; never `.global`.
+    private var selection: GestureBindingScope? {
         guard let id = selectedID else { return nil }
         if let base = bundledBases[id] {
-            return .bundled(base)
+            return .bundledProfile(base)
         }
         if settings.settings.appProfile(forBundleIdentifier: id) != nil {
-            return .user(id)
+            return .userProfile(bundleIdentifier: id)
         }
         return nil
     }
 
+    /// Where a new gesture of the selected profile goes, `nil` while the profile cannot be changed.
+    var newGestureScope: GestureBindingScope? {
+        guard let selection, selection.canStore(in: settings.settings) else { return nil }
+        return selection
+    }
+
     var isSelectedProfileBundled: Bool {
-        if case .bundled = selection { return true }
+        if case .bundledProfile = selection { return true }
         return false
     }
 
     var isSelectedProfileEnabled: Bool {
         switch selection {
-        case .user:
+        case .userProfile:
             return true
-        case .bundled(let base):
+        case .bundledProfile(let base):
             return settings.isBundledProfileEnabled(base)
-        case nil:
+        case .global, nil:
             return false
         }
     }
@@ -188,9 +189,9 @@ final class AppProfilesSettingsModel: BindingListModel {
     /// Bundled and has changes (overrides or switched off).
     var canResetSelectedProfile: Bool {
         switch selection {
-        case .user, nil:
+        case .userProfile, .global, nil:
             return false
-        case .bundled(let base):
+        case .bundledProfile(let base):
             return settings.bundledProfileHasChanges(base)
         }
     }
@@ -198,11 +199,11 @@ final class AppProfilesSettingsModel: BindingListModel {
     /// User profile, or bundled and switched on.
     var canEditSelectedProfile: Bool {
         switch selection {
-        case .user:
+        case .userProfile:
             return true
-        case .bundled(let base):
+        case .bundledProfile(let base):
             return settings.isBundledProfileEnabled(base)
-        case nil:
+        case .global, nil:
             return false
         }
     }
@@ -244,24 +245,24 @@ final class AppProfilesSettingsModel: BindingListModel {
 
     /// The selected user profile; `nil` for a bundled or no selection.
     private var selectedUserProfile: StoredAppProfile? {
-        guard case .user(let id) = selection else { return nil }
+        guard case .userProfile(let id) = selection else { return nil }
         return settings.settings.appProfile(forBundleIdentifier: id)
     }
 
     /// The selected bundled profile base; `nil` for a user or no selection.
     private var selectedBundledProfileBase: BundledProfileBase? {
-        guard case .bundled(let base) = selection else { return nil }
+        guard case .bundledProfile(let base) = selection else { return nil }
         return base
     }
 
     /// Editable rows of the selected profile in hint order; `[]` if none is selected.
     var rows: [GlobalBindingsSettingsModel.Row] {
         switch selection {
-        case .user(let id):
+        case .userProfile(let id):
             return userRows(bundleIdentifier: id)
-        case .bundled(let base):
+        case .bundledProfile(let base):
             return bundledRows(base)
-        case nil:
+        case .global, nil:
             return []
         }
     }
@@ -387,35 +388,20 @@ final class AppProfilesSettingsModel: BindingListModel {
     }
 
     var choiceGroups: [GlobalBindingsSettingsModel.ChoiceGroup] {
-        let globalGroups = GlobalBindingsSettingsModel.choiceGroups(userShortcuts: settings.userShortcuts)
-        if case .bundled(let base) = selection, !base.shortcutTitles.isEmpty {
-            let profileGroup = GlobalBindingsSettingsModel.ChoiceGroup(
-                id: "profileShortcuts",
-                title: Self.groupProfileShortcuts,
-                choices: base.shortcutTitles.map {
-                    GlobalBindingsSettingsModel.Choice(reference: .profileShortcut(title: $0), title: $0)
-                }
-            )
-            return [profileGroup] + globalGroups
-        }
-        return globalGroups
+        selection?.choiceGroups(in: settings.settings)
+            ?? GlobalBindingsSettingsModel.choiceGroups(userShortcuts: settings.userShortcuts)
     }
 
     /// Identifiers of the bundled profiles, which a new profile may not use.
     var reservedBundleIdentifiers: [String] { bundledProfiles.map(\.bundleIdentifier) }
 
-    /// Title of the global action that `gesture` overrides in the profile's app; `nil` if none.
-    func overriddenGlobalTitle(for gesture: GestoGesture) -> String? {
-        settings.globalBindings(defaults: defaults).action(for: gesture).map { ActionPresentation.title(for: $0) }
-    }
-
     // MARK: - Selection and profiles
 
     func select(_ id: String?) {
         cancelRecording()
-        pendingGesture = nil
         pendingDuplicate = nil
         hint = nil
+        nameError = nil
         errorMessage = nil
         infoMessage = nil
         selectedID = id
@@ -448,13 +434,10 @@ final class AppProfilesSettingsModel: BindingListModel {
     func renameSelectedProfile(to name: String) {
         guard !isRecording, let id = selectedUserProfile?.key else { return }
         guard settings.renameAppProfile(bundleIdentifier: id, to: name) else {
-            hint = GlobalBindingsSettingsModel.Hint(target: .newBinding, text: Self.emptyNameHint, isError: true)
+            nameError = Self.emptyNameHint
             return
         }
-        // Only the name field's own hint is cleared; a row hint stays.
-        if hint?.target == .newBinding {
-            hint = nil
-        }
+        nameError = nil
     }
 
     /// Deletes the selected user profile. The neighbour in the list gets the selection.
@@ -469,13 +452,12 @@ final class AppProfilesSettingsModel: BindingListModel {
 
     // MARK: - Bundled profile toggle and reset
 
-    /// Bundled only. Refused while recording. Switching off drops a pending gesture, duplicate and hint.
+    /// Bundled only. Refused while recording. Switching off drops a pending duplicate and hint.
     func setSelectedProfileEnabled(_ enabled: Bool) {
         guard !isRecording else { return }
-        guard case .bundled(let base) = selection else { return }
+        guard case .bundledProfile(let base) = selection else { return }
         settings.setBundledProfileEnabled(enabled, base: base)
         if !enabled {
-            pendingGesture = nil
             pendingDuplicate = nil
             hint = nil
         }
@@ -483,46 +465,14 @@ final class AppProfilesSettingsModel: BindingListModel {
 
     /// Bundled only. Cancels a recording, clears pending state, then `settings.resetBundledProfile`.
     func resetSelectedProfileToFactory() {
-        guard case .bundled(let base) = selection else { return }
+        guard case .bundledProfile(let base) = selection else { return }
         cancelRecording()
-        pendingGesture = nil
         pendingDuplicate = nil
         hint = nil
         settings.resetBundledProfile(base)
     }
 
     // MARK: - Gestures
-
-    /// "Geste hinzufügen": records a gesture that has no action yet.
-    func startAddingGesture() {
-        toggleRecording(for: .newBinding)
-    }
-
-    /// Gives the pending gesture its action. Asks first if the profile already uses the action.
-    func choosePendingAction(_ reference: ActionReference) {
-        guard let gesture = pendingGesture, canEditSelectedProfile, let selection else { return }
-        let assignment = GestureAssignment.evaluate(.gesture(gesture), freeIn: profileBindings(for: selection))
-        if case .accepted = assignment, profileReference(for: gesture, in: selection) == nil {
-            // Free: continue below.
-        } else {
-            pendingGesture = nil
-            hint = occupiedHint(for: gesture, target: .newBinding)
-            return
-        }
-        let others = profileGestures(for: reference, in: selection).filter { $0 != gesture }
-        if others.isEmpty {
-            commit(reference, gesture, target: .newBinding)
-        } else {
-            pendingDuplicate = GlobalBindingsSettingsModel.PendingDuplicate(
-                gesture: gesture, reference: reference, otherGestures: others, target: .newBinding
-            )
-        }
-    }
-
-    func discardPendingGesture() {
-        pendingGesture = nil
-        hint = nil
-    }
 
     func cancelRecording() {
         session += 1
@@ -548,26 +498,18 @@ final class AppProfilesSettingsModel: BindingListModel {
     }
 
     func pickAppToActivate(for gesture: GestoGesture) {
-        pickApp(target: .row(gesture), isStillValid: { true }) { [weak self] app in
+        pickApp(target: .row(gesture)) { [weak self] app in
             self?.setAction(.activateApp(app), for: gesture)
-        }
-    }
-
-    func pickAppForPendingGesture() {
-        guard let gesture = pendingGesture else { return }
-        pickApp(target: .newBinding, isStillValid: { [weak self] in self?.pendingGesture == gesture }) { [weak self] app in
-            self?.choosePendingAction(.activateApp(app))
         }
     }
 
     private func pickApp(
         target: Target,
-        isStillValid: @escaping @MainActor () -> Bool,
         onPicked: @escaping @MainActor (LauncherApp) -> Void
     ) {
         guard !isRecording, canEditSelectedProfile, let id = selectedID else { return }
         activateAppPicker.pickApplication { [weak self] result in
-            guard let self, !self.isRecording, self.selectedID == id, isStillValid() else { return }
+            guard let self, !self.isRecording, self.selectedID == id else { return }
             switch result {
             case .cancelled:
                 break
@@ -586,11 +528,11 @@ final class AppProfilesSettingsModel: BindingListModel {
     func removeBinding(for gesture: GestoGesture) {
         guard !isRecording, canEditSelectedProfile else { return }
         switch selection {
-        case .user(let id):
+        case .userProfile(let id):
             settings.setAppProfileBinding(nil, for: gesture, bundleIdentifier: id)
-        case .bundled(let base):
+        case .bundledProfile(let base):
             settings.setBundledProfileBinding(nil, for: gesture, base: base)
-        case nil:
+        case .global, nil:
             return
         }
         if hint?.target == .row(gesture) {
@@ -601,22 +543,22 @@ final class AppProfilesSettingsModel: BindingListModel {
     func resetBinding(for gesture: GestoGesture) {
         guard !isRecording, canEditSelectedProfile else { return }
         switch selection {
-        case .user:
+        case .userProfile:
             // User profile rows have no default to return to.
             break
-        case .bundled(let base):
+        case .bundledProfile(let base):
             settings.resetBundledProfileBinding(for: gesture, base: base)
             if hint?.target == .row(gesture) {
                 hint = nil
             }
-        case nil:
+        case .global, nil:
             break
         }
     }
 
     /// "Aktivieren" on a template row (issue #79). Bundled, switched on, not recording only.
     func activateTemplate(for gesture: GestoGesture) {
-        guard !isRecording, canEditSelectedProfile, case .bundled(let base) = selection else { return }
+        guard !isRecording, canEditSelectedProfile, case .bundledProfile(let base) = selection else { return }
         guard let template = base.templateReferences[gesture] else { return }
         if settings.activateBundledTemplate(for: gesture, base: base) {
             let title = ActionPresentation.title(for: template, userShortcuts: settings.userShortcuts)
@@ -641,8 +583,6 @@ final class AppProfilesSettingsModel: BindingListModel {
         let current = session
         hint = nil
         pendingDuplicate = nil
-        // A gesture waiting for its action belongs to the previous recording; it is no longer valid.
-        pendingGesture = nil
         // A capture this model started must not stay armed and swallow the next stroke.
         if recordingTarget != nil {
             capture.cancelCapture()
@@ -676,48 +616,39 @@ final class AppProfilesSettingsModel: BindingListModel {
 
     // MARK: - Private
 
-    private func profileBindings(for selection: Selection) -> ActionBindings {
+    private func profileBindings(for selection: GestureBindingScope) -> ActionBindings {
         switch selection {
-        case .user(let id):
+        case .userProfile(let id):
             settings.settings.appProfileBindings(bundleIdentifier: id)
-        case .bundled(let base):
+        case .bundledProfile(let base):
             settings.settings.bundledProfileBindings(base)
+        case .global:
+            ActionBindings()
         }
     }
 
-    private func profileReference(for gesture: GestoGesture, in selection: Selection) -> ActionReference? {
-        switch selection {
-        case .user(let id):
-            settings.settings.appProfileReference(for: gesture, bundleIdentifier: id)
-        case .bundled(let base):
-            settings.settings.bundledProfileReference(for: gesture, base: base)
-        }
+    private func profileReference(for gesture: GestoGesture, in selection: GestureBindingScope) -> ActionReference? {
+        selection.reference(for: gesture, in: settings.settings, defaults: defaults)
     }
 
-    private func profileGestures(for reference: ActionReference, in selection: Selection) -> [GestoGesture] {
-        switch selection {
-        case .user(let id):
-            settings.settings.appProfileGestures(for: reference, bundleIdentifier: id)
-        case .bundled(let base):
-            settings.settings.bundledProfileGestures(for: reference, base: base)
-        }
+    private func profileGestures(for reference: ActionReference, in selection: GestureBindingScope) -> [GestoGesture] {
+        selection.gestures(for: reference, in: settings.settings, defaults: defaults)
     }
 
-    private func boundAction(for reference: ActionReference, in selection: Selection) -> BoundAction? {
-        switch selection {
-        case .user:
-            settings.settings.boundAction(for: reference)
-        case .bundled(let base):
-            settings.settings.boundAction(for: reference, base: base)
-        }
+    private func boundAction(for reference: ActionReference, in selection: GestureBindingScope) -> BoundAction? {
+        selection.boundAction(for: reference, in: settings.settings)
     }
 
-    private func moveBinding(from source: GestoGesture, to target: GestoGesture, in selection: Selection) -> Bool {
+    private func moveBinding(
+        from source: GestoGesture, to target: GestoGesture, in selection: GestureBindingScope
+    ) -> Bool {
         switch selection {
-        case .user(let id):
+        case .userProfile(let id):
             settings.moveAppProfileBinding(from: source, to: target, bundleIdentifier: id)
-        case .bundled(let base):
+        case .bundledProfile(let base):
             settings.moveBundledProfileBinding(from: source, to: target, base: base)
+        case .global:
+            false
         }
     }
 
@@ -740,11 +671,11 @@ final class AppProfilesSettingsModel: BindingListModel {
     private func commit(_ reference: ActionReference, _ gesture: GestoGesture, target: Target) {
         let success: Bool
         switch selection {
-        case .user(let id):
+        case .userProfile(let id):
             success = settings.setAppProfileBinding(reference, for: gesture, bundleIdentifier: id)
-        case .bundled(let base):
+        case .bundledProfile(let base):
             success = settings.setBundledProfileBinding(reference, for: gesture, base: base)
-        case nil:
+        case .global, nil:
             return
         }
         guard success else { return }
@@ -754,9 +685,6 @@ final class AppProfilesSettingsModel: BindingListModel {
             text: GlobalBindingsSettingsModel.savedHint(gesture: gesture.description, actionTitle: actionTitle),
             isError: false
         )
-        if target == .newBinding {
-            pendingGesture = nil
-        }
         Self.logger.info("Set \(gesture.description, privacy: .private) in an app profile")
     }
 
@@ -764,38 +692,8 @@ final class AppProfilesSettingsModel: BindingListModel {
         guard current == session, recordingTarget == target else { return }
         recordingTarget = nil
         switch target {
-        case .newBinding:
-            finishNewBinding(result)
         case .row(let source):
             finishReRecording(result, source: source)
-        }
-    }
-
-    private func finishNewBinding(_ result: GestureCapture) {
-        guard let selection else {
-            hint = GlobalBindingsSettingsModel.Hint(
-                target: .newBinding, text: GlobalBindingsSettingsModel.interruptedHint, isError: true
-            )
-            return
-        }
-        let assignment = GestureAssignment.evaluate(result, freeIn: profileBindings(for: selection))
-        switch assignment {
-        case .accepted(let gesture):
-            if profileReference(for: gesture, in: selection) != nil {
-                hint = GlobalBindingsSettingsModel.Hint(
-                    target: .newBinding,
-                    text: GlobalBindingsSettingsModel.conflictHint(
-                        gesture: gesture.description,
-                        actionTitle: GlobalBindingsSettingsModel.missingShortcutCaption
-                    ),
-                    isError: true
-                )
-            } else {
-                pendingGesture = gesture
-                hint = nil
-            }
-        case .conflict, .noGesture, .tooManyDirections, .interrupted:
-            hint = GlobalBindingsSettingsModel.refusalHint(assignment, target: .newBinding, trigger: settings.gestureTrigger)
         }
     }
 

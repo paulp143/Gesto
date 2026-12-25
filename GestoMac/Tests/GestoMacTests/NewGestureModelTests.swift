@@ -566,3 +566,201 @@ struct NewGestureRecordingModelTests {
         #expect(released == nil)
     }
 }
+
+/// The dialog in an app profile, the user's and a bundled one.
+@MainActor
+@Suite("New gesture model in app profiles")
+struct NewGestureProfileModelTests {
+    @MainActor
+    private struct Fixture {
+        let settings: SettingsModel
+        let model: NewGestureModel
+    }
+
+    private let safari = LauncherApp(bundleIdentifier: "com.apple.Safari", name: "Safari")!
+    private let free = Gesture(.right, .down, .right)
+    private let taken = Gesture(.down, .up)
+    private let template = Gesture(.left, .down)
+
+    private var reloadWindow: CustomAction {
+        CustomAction(title: "Reload Window", keys: KeyCombination(key: "r", modifiers: [.command])!)
+    }
+
+    private var base: BundledProfileBase {
+        BundledProfileBase(ActionProfile(
+            bundleIdentifier: "com.microsoft.VSCode",
+            source: "com.microsoft.VSCode.json",
+            bindings: ActionBindings([Gesture(.down, .up): .custom(reloadWindow)]),
+            templates: ActionBindings([Gesture(.left, .down): .custom(CustomAction(
+                title: "Close All Tabs", keys: KeyCombination(key: "w", modifiers: [.command])!
+            ))])
+        ))
+    }
+
+    private var userScope: GestureBindingScope { .userProfile(bundleIdentifier: "com.apple.safari") }
+    private var bundledScope: GestureBindingScope { .bundledProfile(base) }
+
+    private func makeFixture(
+        _ scope: GestureBindingScope, prepare: (SettingsStore) -> Void = { _ in }
+    ) -> Fixture {
+        let store = SettingsStore(storage: InMemorySettingsStorage())
+        store.update { _ = $0.addAppProfile(safari, reservedBundleIdentifiers: []) }
+        prepare(store)
+        let settings = SettingsModel(store: store)
+        let model = NewGestureModel(
+            scope: scope, settings: settings, defaults: .globalDefaults, appPicker: FakeApplicationPicker()
+        )
+        return Fixture(settings: settings, model: model)
+    }
+
+    private func enter(_ gesture: GestoGesture, into model: NewGestureModel) {
+        for direction in gesture.directions {
+            model.append(direction)
+        }
+    }
+
+    private func reference(_ gesture: GestoGesture, in f: Fixture, _ scope: GestureBindingScope) -> ActionReference? {
+        scope.reference(for: gesture, in: f.settings.settings, defaults: .globalDefaults)
+    }
+
+    @Test func aUserProfileStoresTheBindingOnlyForItsApp() {
+        let f = makeFixture(userScope)
+        enter(free, into: f.model)
+        f.model.choose(.builtIn(.copy))
+        #expect(f.model.notes.isEmpty)
+        #expect(f.model.save())
+        #expect(f.settings.settings.appProfileReference(for: free, bundleIdentifier: "com.apple.Safari") == .builtIn(.copy))
+        #expect(f.settings.globalBindingOverrides.isEmpty)
+    }
+
+    @Test func aGlobalGestureIsNotOccupiedInAProfileAndOnlyAnnounced() {
+        for scope in [userScope, bundledScope] {
+            let f = makeFixture(scope)
+            enter(Gesture(.left), into: f.model)
+            let note = AppProfilesSettingsModel.overridesCaption(
+                globalTitle: ActionPresentation.title(for: GestureAction.back)
+            )
+            #expect(f.model.conflict == nil)
+            #expect(f.model.notes == [note])
+            f.model.choose(.builtIn(.copy))
+            #expect(f.model.notes == [note])
+            #expect(f.model.save())
+            #expect(reference(Gesture(.left), in: f, scope) == .builtIn(.copy))
+            #expect(f.settings.globalBindingOverrides.isEmpty)
+        }
+    }
+
+    @Test func anOccupiedUserProfileGestureIsReplacedAfterAgreeing() {
+        let gesture = taken
+        let f = makeFixture(userScope) { store in
+            store.update {
+                _ = $0.setAppProfileBinding(.builtIn(.undo), for: gesture, bundleIdentifier: "com.apple.Safari")
+            }
+        }
+        enter(taken, into: f.model)
+        f.model.choose(.builtIn(.redo))
+        #expect(f.model.conflict?.reference == .builtIn(.undo))
+        #expect(!f.model.save())
+        f.model.isReplacing = true
+        #expect(f.model.save())
+        #expect(reference(taken, in: f, userScope) == .builtIn(.redo))
+    }
+
+    @Test func aBundledProfileOffersItsShortcutsAndShowsItsOwnBindingAsOccupied() throws {
+        let f = makeFixture(bundledScope)
+        #expect(f.model.choiceGroups.first?.choices.map(\.title).contains("Reload Window") == true)
+        enter(taken, into: f.model)
+        #expect(f.model.conflict?.title == "Reload Window")
+        f.model.removeLast()
+        f.model.removeLast()
+        enter(free, into: f.model)
+        f.model.choose(.profileShortcut(title: "Reload Window"))
+        #expect(f.model.actionTitle == "Reload Window")
+        #expect(f.model.notes == [NewGestureModel.otherGesturesNote(title: "Reload Window", gestures: "↓↑")])
+        #expect(f.model.save())
+        #expect(reference(free, in: f, bundledScope) == .profileShortcut(title: "Reload Window"))
+    }
+
+    @Test func aTemplateAndARemovedDefaultAreFree() {
+        let base = base
+        let removed = taken
+        for (gesture, scope) in [(template, bundledScope), (removed, bundledScope)] {
+            let f = makeFixture(scope) { store in
+                store.update { _ = $0.setBundledProfileBinding(nil, for: removed, base: base) }
+            }
+            enter(gesture, into: f.model)
+            f.model.choose(.builtIn(.copy))
+            #expect(f.model.conflict == nil)
+            #expect(f.model.save())
+            #expect(reference(gesture, in: f, scope) == .builtIn(.copy))
+        }
+    }
+
+    @Test func aRecordedShortcutIsStoredInAProfile() {
+        for scope in [userScope, bundledScope] {
+            let store = SettingsStore(storage: InMemorySettingsStorage())
+            store.update { _ = $0.addAppProfile(safari, reservedBundleIdentifiers: []) }
+            let settings = SettingsModel(store: store)
+            let keys = FakeShortcutKeyDriver()
+            let model = NewGestureModel(
+                scope: scope, settings: settings, defaults: .globalDefaults,
+                appPicker: FakeApplicationPicker(), driver: keys.driver, makeID: { "new" }
+            )
+            enter(free, into: model)
+            model.toggleRecording()
+            keys.send(.key(character: "k", modifiers: .command))
+            #expect(model.save())
+            #expect(scope.reference(for: free, in: settings.settings, defaults: .globalDefaults) == .userShortcut(id: "new"))
+        }
+    }
+
+    @Test func aSwitchedOffActionIsAnnouncedAndSwitchedOnBySaving() {
+        for scope in [userScope, bundledScope] {
+            let f = makeFixture(scope) { store in store.update { $0.setAction(.copy, enabled: false) } }
+            enter(free, into: f.model)
+            f.model.choose(.builtIn(.copy))
+            #expect(f.model.notes == [NewGestureModel.actionOffNote])
+            #expect(f.model.save())
+            #expect(f.settings.isActionEnabled(.copy))
+        }
+    }
+
+    @Test func theConfirmationGestureIsLockedInProfilesToo() {
+        for scope in [userScope, bundledScope] {
+            let f = makeFixture(scope)
+            enter(QuitConfirmation.defaultGesture, into: f.model)
+            f.model.choose(.builtIn(.copy))
+            #expect(f.model.lockedMessage != nil)
+            #expect(!f.model.save())
+        }
+    }
+
+    @Test func aProfileThatIsGoneMeanwhileCannotBeSaved() {
+        let base = base
+        let changes: [(GestureBindingScope, @MainActor (SettingsModel) -> Void)] = [
+            (userScope, { $0.removeAppProfile(bundleIdentifier: "com.apple.Safari") }),
+            (bundledScope, { $0.setBundledProfileEnabled(false, base: base) }),
+        ]
+        for (scope, change) in changes {
+            let f = makeFixture(scope)
+            enter(free, into: f.model)
+            f.model.choose(.builtIn(.copy))
+            #expect(f.model.canSave)
+            change(f.settings)
+            let before = f.settings.settings
+            #expect(!f.model.canSave)
+            #expect(!f.model.save())
+            #expect(f.settings.settings == before)
+            #expect(f.model.actionMessage == .init(text: NewGestureModel.scopeUnavailableMessage, isError: true))
+        }
+    }
+
+    @Test func aDeletedBundledProfileCannotBeSaved() {
+        let base = base
+        let f = makeFixture(bundledScope) { store in store.update { $0.deleteBundledProfile(base) } }
+        enter(free, into: f.model)
+        f.model.choose(.builtIn(.copy))
+        #expect(!f.model.canSave)
+        #expect(!f.model.save())
+    }
+}

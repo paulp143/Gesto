@@ -101,45 +101,6 @@ struct AppProfilesBundledRecordingTests {
         #expect(targetRow?.actionTitle == "Reload Window")
     }
 
-    @Test("adding gesture waits then choosing profile shortcut stores and shows saved hint")
-    func addGestureStoresProfileShortcut() async {
-        let f = makeFixture()
-        // Remove Gesture(.down, .up) so Reload Window is not currently bound elsewhere.
-        f.model.removeBinding(for: Gesture(.down, .up))
-
-        f.model.startAddingGesture()
-        #expect(f.source.beginCount == 1)
-
-        f.source.deliver(.gesture(Gesture(.right)))
-        await settle()
-        #expect(f.model.pendingGesture == Gesture(.right))
-
-        f.model.choosePendingAction(.profileShortcut(title: "Reload Window"))
-        #expect(f.model.pendingGesture == nil)
-        #expect(f.model.hint?.isError == false)
-        #expect(f.model.hint?.target == .newBinding)
-        #expect(f.model.hint?.text == GlobalBindingsSettingsModel.savedHint(
-            gesture: Gesture(.right).description,
-            actionTitle: "Reload Window"
-        ))
-
-        let row = f.model.rows.first { $0.gesture == Gesture(.right) }
-        #expect(row?.state == .added)
-        #expect(row?.actionTitle == "Reload Window")
-    }
-
-    @Test("adding gesture on occupied profile gesture gives conflict")
-    func addGestureOccupiedProfileGesture() async {
-        let f = makeFixture()
-        f.model.startAddingGesture()
-        f.source.deliver(.gesture(Gesture(.down, .up)))
-        await settle()
-
-        #expect(f.model.pendingGesture == nil)
-        #expect(f.model.hint?.isError == true)
-        #expect(f.model.hint?.target == .newBinding)
-    }
-
     @Test("recording does not start when profile is disabled")
     func disabledProfileStopsRecording() {
         let f = makeFixture()
@@ -147,10 +108,7 @@ struct AppProfilesBundledRecordingTests {
 
         let initialBeginCount = f.source.beginCount
 
-        f.model.startAddingGesture()
-        #expect(f.source.beginCount == initialBeginCount)
-        #expect(!f.model.isRecording)
-
+        #expect(f.model.newGestureScope == nil)
         f.model.toggleRecording(for: .row(Gesture(.down, .up)))
         #expect(f.source.beginCount == initialBeginCount)
         #expect(!f.model.isRecording)
@@ -159,7 +117,7 @@ struct AppProfilesBundledRecordingTests {
     @Test("without a capture source recording does not start and shows unavailable hint")
     func unavailableCapture() {
         let f = makeFixture(canCapture: false)
-        f.model.startAddingGesture()
+        f.model.toggleRecording(for: .row(Gesture(.down, .up)))
         #expect(f.model.recordingTarget == nil)
         #expect(f.model.hint?.text == GlobalBindingsSettingsModel.unavailableHint)
         #expect(f.model.hint?.isError == true)
@@ -168,17 +126,17 @@ struct AppProfilesBundledRecordingTests {
     @Test("click, overflow and interruption give their refusal hints")
     func refusalHints() async {
         let f = makeFixture()
-        f.model.startAddingGesture()
+        f.model.toggleRecording(for: .row(Gesture(.down, .up)))
         f.source.deliver(.click)
         await settle()
         #expect(f.model.hint?.text == GlobalBindingsSettingsModel.noGestureHint(for: .secondaryButtonDrag))
 
-        f.model.startAddingGesture()
+        f.model.toggleRecording(for: .row(Gesture(.down, .up)))
         f.source.deliver(.overflow)
         await settle()
         #expect(f.model.hint?.text == GlobalBindingsSettingsModel.tooManyHint)
 
-        f.model.startAddingGesture()
+        f.model.toggleRecording(for: .row(Gesture(.down, .up)))
         f.source.deliver(.interrupted)
         await settle()
         #expect(f.model.hint?.text == GlobalBindingsSettingsModel.interruptedHint)

@@ -42,6 +42,7 @@ struct AppsSettingsPaneTests {
         controller.attach(FakeGestureCaptureSource())
         return AppsSettingsPane(
             settings: settings,
+            gestureDialog: GestureDialogPresence(),
             actionMap: .globalDefaults,
             capture: controller,
             picker: FakeApplicationPicker(),
@@ -118,8 +119,9 @@ struct AppsSettingsPaneTests {
             picker: FakeApplicationPicker(),
             bundledProfiles: []
         )
+        settings.setAppProfileBinding(.builtIn(.undo), for: Gesture(.down), bundleIdentifier: "com.apple.Safari")
         model.select("com.apple.safari")
-        model.startAddingGesture()
+        model.toggleRecording(for: .row(Gesture(.down)))
         #expect(model.isRecording)
         #expect(source.isCapturing)
 
@@ -128,13 +130,36 @@ struct AppsSettingsPaneTests {
         #expect(source.cancelCount == 1)
         #expect(!source.isCapturing)
 
-        settings.setAppProfileBinding(.builtIn(.undo), for: Gesture(.down), bundleIdentifier: "com.apple.Safari")
         settings.setAppProfileBinding(.builtIn(.redo), for: Gesture(.up), bundleIdentifier: "com.apple.Safari")
         model.setAction(.builtIn(.undo), for: Gesture(.up))
         #expect(model.pendingDuplicate != nil)
 
         AppsSettingsPane.endInteractions(model: model)
         #expect(model.pendingDuplicate == nil)
+    }
+
+    @Test func endInteractionsEndsTheNewGestureDialog() {
+        let settings = makeSettings()
+        settings.addAppProfile(safari, reservedBundleIdentifiers: [])
+        let model = AppProfilesSettingsModel(
+            settings: settings,
+            defaults: .globalDefaults,
+            capture: GestureCaptureController(),
+            picker: FakeApplicationPicker(),
+            bundledProfiles: []
+        )
+        model.select("com.apple.safari")
+        let picker = FakeApplicationPicker(result: .picked(.finder))
+        picker.defersCompletion = true
+        let newGesture = NewGestureModel(
+            scope: .userProfile(bundleIdentifier: "com.apple.safari"),
+            settings: settings, defaults: .globalDefaults, appPicker: picker
+        )
+        newGesture.pickApp()
+
+        AppsSettingsPane.endInteractions(model: model, newGesture: newGesture)
+        picker.finish()
+        #expect(newGesture.action == nil)
     }
 
     @Test func endInteractionsDoesNotCancelForeignCapture() {

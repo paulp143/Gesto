@@ -49,7 +49,7 @@ final class GlobalBindingsSettingsModel {
     }
 
     struct Hint: Equatable {
-        enum Target: Hashable { case row(GestoGesture), newBinding }
+        enum Target: Hashable { case row(GestoGesture) }
         let target: Target
         let text: String
         let isError: Bool
@@ -63,8 +63,7 @@ final class GlobalBindingsSettingsModel {
         let target: Hint.Target
     }
 
-    /// What the running recording assigns its result to: a row's gesture (issue #71), or in the app
-    /// profiles the gesture to add. `nil` if no recording runs.
+    /// The row whose gesture the running recording replaces (issue #71). `nil` if no recording runs.
     private(set) var recordingTarget: Hint.Target?
     /// `true` while a recording runs. Every edit control is disabled meanwhile.
     /// `true` while the confirmation gesture is being recorded (issue #77). Part of `isRecording`.
@@ -721,8 +720,10 @@ final class GlobalBindingsSettingsModel {
         if isRecordingQuitConfirmation {
             cancelRecording()
         }
-        // New gestures are created in the dialog; only a row can be recorded here.
-        guard case .row(let g) = target, canRecord(g) else { return }
+        switch target {
+        case .row(let gesture):
+            guard canRecord(gesture) else { return }
+        }
         session += 1
         let current = session
         hint = nil
@@ -846,8 +847,10 @@ final class GlobalBindingsSettingsModel {
     private func finish(_ result: GestureCapture, target: Hint.Target, session current: Int) {
         guard current == session, recordingTarget == target else { return }
         recordingTarget = nil
-        guard case .row(let source) = target else { return }
-        finishReRecording(result, source: source)
+        switch target {
+        case .row(let source):
+            finishReRecording(result, source: source)
+        }
     }
 
     private func finishReRecording(_ result: GestureCapture, source: GestoGesture) {

@@ -194,10 +194,17 @@ final class NewGestureModel: Identifiable {
         set { agreedReference = newValue ? conflict?.reference : nil }
     }
 
+    /// The global action the new gesture hides in the profile's app.
+    private var replacedGlobalNote: String? {
+        guard scope != .global, !gesture.isEmpty, !isLocked, conflict == nil,
+              let global = settings.globalBindings(defaults: defaults).action(for: gesture) else { return nil }
+        return AppProfilesSettingsModel.overridesCaption(globalTitle: ActionPresentation.title(for: global))
+    }
+
     /// What saving does besides adding the gesture.
     var notes: [String] {
-        guard let reference else { return [] }
-        var notes: [String] = []
+        var notes = replacedGlobalNote.map { [$0] } ?? []
+        guard let reference else { return notes }
         let others = scope.gestures(for: reference, in: settings.settings, defaults: defaults)
             .filter { $0 != gesture }
         if !others.isEmpty, let title = actionTitle {

@@ -217,6 +217,7 @@ struct SettingsPaneHost: View, Equatable {
         case .apps:
             AppsSettingsPane(
                 settings: dependencies.settings,
+                gestureDialog: dependencies.gestureDialog,
                 actionMap: dependencies.actionMap,
                 capture: dependencies.gestureCapture,
                 picker: dependencies.profileApplicationPicker,
