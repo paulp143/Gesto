@@ -12,7 +12,6 @@ enum OverlaySettingsText {
     static let recognitionSectionSymbol = "ruler"
     static let positionTitle = "Position"
     static var customPositionTitle: String { Localization.text(de: "Eigene Position", en: "Custom Position") }
-    static var accentToggleTitle: String { Localization.text(de: "Akzentfarbe verwenden", en: "Use accent color") }
     static var colorTitle: String { Localization.text(de: "Farbe", en: "Color") }
     static var toleranceTitle: String { Localization.text(de: "Toleranz", en: "Tolerance") }
     static var toleranceSubtitle: String {
@@ -21,8 +20,6 @@ enum OverlaySettingsText {
             en: "Distance the mouse has to travel before a new direction counts. Shorter movements count as a click."
         )
     }
-    /// Colour a custom line starts with when the user turns "Akzentfarbe verwenden" off.
-    static let customColorStart: UInt32 = 0x3584E4
 
     static func presetTitle(_ preset: OverlayPreset) -> String {
         switch preset {
@@ -128,23 +125,27 @@ struct TrailSettingsSection: View {
     /// The colour wheel reports every step of a drag; the colour is written once it rests.
     @State private var colorWriter = SettlingWriter<TrailColor>()
 
-    private var usesAccent: Binding<Bool> {
-        Binding(
-            get: { (colorWriter.pending ?? settings.trailColor) == .accent },
-            set: { usesAccent in
-                // The switch decides now; a colour still waiting from the wheel must not override it.
-                colorWriter.cancel()
-                settings.trailColor = usesAccent ? .accent : .rgb(OverlaySettingsText.customColorStart)
-            }
-        )
+    /// The ↺ of the colour row: back to the accent colour.
+    static func colorReset(settings: SettingsModel, writer: SettlingWriter<TrailColor>) -> (@MainActor () -> Void)? {
+        guard let reset = settings.resetAction(for: .trailColor) else { return nil }
+        return {
+            // A colour still waiting from the wheel must not override the reset.
+            writer.cancel()
+            reset()
+        }
+    }
+
+    /// Takes a colour the picker reported; it is written once it rests.
+    static func pick(_ newColor: Color, settings: SettingsModel, writer: SettlingWriter<TrailColor>) {
+        let current = writer.pending ?? settings.trailColor
+        guard let picked = TrailColorConversion.pickedColor(newColor, current: current) else { return }
+        writer.propose(picked) { settings.trailColor = $0 }
     }
 
     private var color: Binding<Color> {
         Binding(
             get: { TrailColorConversion.color(colorWriter.pending ?? settings.trailColor) },
-            set: { newColor in
-                colorWriter.propose(TrailColorConversion.trailColor(from: newColor)) { settings.trailColor = $0 }
-            }
+            set: { Self.pick($0, settings: settings, writer: colorWriter) }
         )
     }
 
@@ -152,7 +153,7 @@ struct TrailSettingsSection: View {
         Section {
             SettingsRow(
                 OverlaySettingsText.trailWidthText(settings.trailWidth),
-                reset: settings.resetAction(for: .trail)
+                reset: settings.resetAction(for: .trailWidth)
             ) {
                 Stepper(
                     OverlaySettingsText.trailWidthText(settings.trailWidth),
@@ -160,13 +161,8 @@ struct TrailSettingsSection: View {
                     in: TrailStyle.widthRange
                 )
             }
-            SettingsRow(OverlaySettingsText.accentToggleTitle) {
-                Toggle(OverlaySettingsText.accentToggleTitle, isOn: usesAccent)
-                    .toggleStyle(.switch)
-            }
-            SettingsRow(OverlaySettingsText.colorTitle) {
+            SettingsRow(OverlaySettingsText.colorTitle, reset: Self.colorReset(settings: settings, writer: colorWriter)) {
                 ColorPicker(OverlaySettingsText.colorTitle, selection: color, supportsOpacity: false)
-                    .disabled(settings.trailColor == .accent)
             }
             TrailEffectsDisclosure(settings: settings)
         } header: {

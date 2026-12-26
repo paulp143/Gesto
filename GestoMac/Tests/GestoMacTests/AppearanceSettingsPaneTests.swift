@@ -93,7 +93,6 @@ struct AppearanceSettingsPaneTests {
         #expect(OverlaySettingsText.trailSectionTitle == "Linie")
         #expect(OverlaySettingsText.recognitionSectionTitle == "Erkennung")
         #expect(OverlaySettingsText.positionTitle == "Position")
-        #expect(OverlaySettingsText.accentToggleTitle == "Akzentfarbe verwenden")
         #expect(OverlaySettingsText.colorTitle == "Farbe")
         #expect(OverlaySettingsText.toleranceTitle == "Toleranz")
         #expect(OverlaySettingsText.toleranceSubtitle
@@ -137,6 +136,55 @@ struct AppearanceSettingsPaneTests {
         #expect(dependencies.settings.hudPosition == .bottomCenter)
     }
 
+    @Test("the colour resets to the accent colour and leaves the width alone")
+    func colorResetsOnItsOwn() {
+        let dependencies = makeTestSettingsDependencies()
+        dependencies.settings.trailWidth = 9
+        #expect(dependencies.settings.resetAction(for: .trailColor) == nil)
+        dependencies.settings.trailColor = .rgb(0xFF8800)
+        let action = dependencies.settings.resetAction(for: .trailColor)
+        #expect(action != nil)
+        action?()
+        #expect(dependencies.settings.trailColor == .accent)
+        #expect(dependencies.settings.trailWidth == 9)
+    }
+
+    @Test("a colour still waiting from the wheel does not override the reset")
+    func resetDropsThePendingColor() throws {
+        let settings = makeTestSettingsDependencies().settings
+        let timer = ManualOneShotTimer()
+        let writer = SettlingWriter<TrailColor>(timer: timer)
+        settings.trailColor = .rgb(0xFF8800)
+        TrailSettingsSection.pick(Color(.sRGB, red: 0, green: 1, blue: 0), settings: settings, writer: writer)
+        #expect(writer.pending == .rgb(0x00FF00))
+
+        let reset = try #require(TrailSettingsSection.colorReset(settings: settings, writer: writer))
+        reset()
+        timer.fire()
+        writer.flush() // The pane closes.
+        #expect(settings.trailColor == .accent)
+        #expect(writer.pending == nil)
+        #expect(TrailSettingsSection.colorReset(settings: settings, writer: writer) == nil)
+    }
+
+    @Test("a picked colour is written once it rests, and the last one counts")
+    func pickedColorIsWrittenOnceItRests() {
+        let settings = makeTestSettingsDependencies().settings
+        let timer = ManualOneShotTimer()
+        let writer = SettlingWriter<TrailColor>(timer: timer)
+        // The accent colour reported back is no choice, so nothing waits to be written.
+        TrailSettingsSection.pick(.accentColor, settings: settings, writer: writer)
+        #expect(timer.pendingDelay == nil)
+
+        TrailSettingsSection.pick(Color(.sRGB, red: 1, green: 0, blue: 0), settings: settings, writer: writer)
+        #expect(settings.trailColor == .accent)
+        // Dragged on to the accent colour before the first step was written: the last step counts.
+        TrailSettingsSection.pick(.accentColor, settings: settings, writer: writer)
+        timer.fire()
+        #expect(settings.trailColor == TrailColorConversion.trailColor(from: .accentColor))
+        #expect(settings.trailColor != .accent)
+    }
+
     @Test("the pane lays out with every overlay value, also a custom position and a custom colour")
     func laysOutWithOverlayValues() {
         let dependencies = makeTestSettingsDependencies()
@@ -163,7 +211,6 @@ struct AppearanceSettingsPaneTests {
             #expect(OverlaySettingsText.trailSectionTitle == "Line")
             #expect(OverlaySettingsText.recognitionSectionTitle == "Recognition")
             #expect(OverlaySettingsText.customPositionTitle == "Custom Position")
-            #expect(OverlaySettingsText.accentToggleTitle == "Use accent color")
             #expect(OverlaySettingsText.colorTitle == "Color")
             #expect(OverlaySettingsText.toleranceTitle == "Tolerance")
             #expect(OverlaySettingsText.toleranceSubtitle.hasPrefix("Distance the mouse has to travel"))

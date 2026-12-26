@@ -71,7 +71,6 @@ struct EnglishTextsTests {
         Localization.$override.withValue(.english) {
             #expect(AppearancePaneModel.previewHint == "Drag the area to the position you want.")
             #expect(AppearancePaneModel.customPositionTitle == "Custom Position")
-            #expect(AppearancePaneModel.accentToggleTitle == "Use accent color")
             #expect(AppearancePaneModel.toleranceSubtitle
                 == "Distance the mouse has to travel before a new direction counts. Shorter movements count as a click.")
             #expect(AppearancePaneModel.waylandHint

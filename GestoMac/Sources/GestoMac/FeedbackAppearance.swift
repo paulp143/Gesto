@@ -43,6 +43,15 @@ enum TrailColorConversion {
         return .rgb(masking: byte(srgb.redComponent) << 16 | byte(srgb.greenComponent) << 8 | byte(srgb.blueComponent))
     }
 
+    /// What a colour reported by the picker changes `current` to, or `nil` for nothing. While the line follows
+    /// the accent colour, the picker shows it and may report it back (open colour panel); that is no choice and
+    /// must not turn it into a fixed colour.
+    static func pickedColor(_ color: Color, current: TrailColor) -> TrailColor? {
+        let picked = trailColor(from: color)
+        if current == .accent, picked == trailColor(from: self.color(.accent)) { return nil }
+        return picked
+    }
+
     /// SwiftUI colour for pickers: `.accent` becomes the system accent colour.
     static func color(_ color: TrailColor) -> Color {
         guard case .rgb(let value) = color else { return .accentColor }

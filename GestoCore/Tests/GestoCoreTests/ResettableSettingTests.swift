@@ -120,7 +120,7 @@ struct ResettableSettingTests {
         // issue #229 appended the search menu; issue #260 appended the gesture trigger; issue #306 the trail effects.
         #expect(ResettableSetting.allCases == [
             .gesturesEnabled, .helpBar, .liquidGlass, .updateCheck, .statistics,
-            .hudPosition, .helpBarPosition, .trail, .directionTolerance, .searchMenu, .gestureTrigger,
+            .hudPosition, .helpBarPosition, .trailWidth, .trailColor, .directionTolerance, .searchMenu, .gestureTrigger,
             .trailEffects,
         ])
     }
@@ -182,9 +182,10 @@ struct ResettableSettingTests {
         var tolerance = GestoSettings.default
         tolerance.setDirectionTolerance(40)
 
-        let overlay: [ResettableSetting] = [.hudPosition, .helpBarPosition, .trail, .directionTolerance]
+        let overlay: [ResettableSetting] = [.hudPosition, .helpBarPosition, .trailWidth, .trailColor, .directionTolerance]
         let expectations: [(GestoSettings, [ResettableSetting])] = [
-            (hud, [.hudPosition]), (bar, [.helpBarPosition]), (width, [.trail]), (color, [.trail]), (tolerance, [.directionTolerance]),
+            (hud, [.hudPosition]), (bar, [.helpBarPosition]), (width, [.trailWidth]), (color, [.trailColor]),
+            (tolerance, [.directionTolerance]),
         ]
         for (settings, modified) in expectations {
             for setting in overlay {
@@ -197,7 +198,11 @@ struct ResettableSettingTests {
     @Test("resetting an overlay case restores only its own fields")
     func overlayResetRestoresOnlyItsFields() {
         var settings = allOverlayFieldsChanged()
-        ResettableSetting.trail.reset(in: &settings)
+        ResettableSetting.trailColor.reset(in: &settings)
+        #expect(settings.trailStyle.color == .accent)
+        #expect(settings.trailStyle.width == 9)
+
+        ResettableSetting.trailWidth.reset(in: &settings)
         #expect(settings.trailStyle == .default)
         #expect(settings.hudPosition == .pointer)
         #expect(settings.helpBarPosition == .pointer)
@@ -215,9 +220,17 @@ struct ResettableSettingTests {
         #expect(settings == .default)
     }
 
+    @Test("resetting the trail width keeps the colour")
+    func trailWidthResetKeepsTheColor() {
+        var settings = allOverlayFieldsChanged()
+        ResettableSetting.trailWidth.reset(in: &settings)
+        #expect(settings.trailStyle.width == TrailStyle.defaultWidth)
+        #expect(settings.trailStyle.color == .rgb(0xFF0000))
+    }
+
     @Test("resetting an overlay case is idempotent")
     func overlayResetIsIdempotent() {
-        for setting in [ResettableSetting.hudPosition, .helpBarPosition, .trail, .directionTolerance] {
+        for setting in [ResettableSetting.hudPosition, .helpBarPosition, .trailWidth, .trailColor, .directionTolerance] {
             var settings = allOverlayFieldsChanged()
             setting.reset(in: &settings)
             let once = settings

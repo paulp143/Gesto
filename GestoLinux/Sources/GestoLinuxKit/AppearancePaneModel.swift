@@ -15,12 +15,6 @@ public enum AppearancePaneModel {
         )
     }
     public static var customPositionTitle: String { Localization.text(de: "Eigene Position", en: "Custom Position") }
-    public static var accentToggleTitle: String {
-        Localization.text(
-            de: "Akzentfarbe verwenden",
-            en: "Use accent color"
-        )
-    }
     public static var colorTitle: String { Localization.text(de: "Farbe", en: "Color") }
     public static var toleranceTitle: String { Localization.text(de: "Toleranz", en: "Tolerance") }
     public static var toleranceSubtitle: String {
@@ -104,6 +98,14 @@ public enum AppearancePaneModel {
 
     public static func arrowStep(forPercent percent: Int) -> Int {
         Int((Double(percent) / Double(TrailEffects.arrowScaleStep)).rounded())
+    }
+
+    /// What a colour reported by the colour button changes `current` to, or `nil` for nothing. While the line
+    /// follows the accent colour, the button shows it; confirming the dialog unchanged must not store it.
+    public static func pickedColor(_ rgb: UInt32, current: TrailColor) -> TrailColor? {
+        let picked = TrailColor.rgb(masking: rgb)
+        if current == .accent, picked == .rgb(AgentOverlayLayout.defaultTrailColor) { return nil }
+        return picked
     }
 
     /// "Linienbreite: 4 px".

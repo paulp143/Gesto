@@ -25,8 +25,8 @@ final class AppearancePane {
     private let helpBarDropdown: Widget
     private let trailWidthLabel: Widget
     private let trailWidthSpin: Widget
-    private let accentSwitch: Widget
     private let colorButton: Widget
+    private let colorReset: Widget
     private let glowSwitch: Widget
     private let arrowSwitch: Widget
     private let arrowSizeRow: Widget
@@ -74,10 +74,13 @@ final class AppearancePane {
         gesto_box_append(widthRow, trailWidthLabel)
         gesto_box_append(widthRow, trailWidthSpin)
         gesto_box_append(trailSection, widthRow)
-        accentSwitch = gesto_switch_new()
-        gesto_box_append(trailSection, settingsRow(AppearancePaneModel.accentToggleTitle, control: accentSwitch))
+        colorReset = gesto_button_new("↺")
+        gesto_widget_set_tooltip(colorReset, Localization.text(de: "Auf Standard zurücksetzen", en: "Reset to Default"))
         colorButton = gesto_color_button_new()
-        gesto_box_append(trailSection, settingsRow(AppearancePaneModel.colorTitle, control: colorButton))
+        let colorControls = gesto_box_new(0, 8)!
+        gesto_box_append(colorControls, colorReset)
+        gesto_box_append(colorControls, colorButton)
+        gesto_box_append(trailSection, settingsRow(AppearancePaneModel.colorTitle, control: colorControls))
 
         let advanced = gesto_box_new(1, 8)!
         glowSwitch = gesto_switch_new()
@@ -200,9 +203,8 @@ final class AppearancePane {
             guard !isApplying else { return }
             controller.change { $0.setTrailWidth(width) }
         }
-        onSwitchChanged(accentSwitch) { [unowned self] usesAccent in
-            guard !isApplying else { return }
-            controller.change { $0.setTrailColor(usesAccent ? .accent : .rgb(AgentOverlayLayout.defaultTrailColor)) }
+        onClicked(colorReset) { [unowned self] in
+            controller.change { ResettableSetting.trailColor.reset(in: &$0) }
         }
         onSwitchChanged(glowSwitch) { [unowned self] isOn in
             guard !isApplying else { return }
@@ -226,8 +228,10 @@ final class AppearancePane {
             controller.change { $0.trailEffects = .default }
         }
         onColorChanged(colorButton) { [unowned self] rgb in
-            guard !isApplying else { return }
-            controller.change { $0.setTrailColor(.rgb(masking: rgb)) }
+            guard !isApplying,
+                  let picked = AppearancePaneModel.pickedColor(rgb, current: controller.settings.trailStyle.color)
+            else { return }
+            controller.change { $0.setTrailColor(picked) }
         }
         // While the scale moves only the text follows; the setting is written once it rests, so a drag does
         // not rewrite the settings file (and wake the daemon) for every step.
@@ -257,9 +261,7 @@ final class AppearancePane {
         let style = settings.trailStyle
         gesto_label_set_text(trailWidthLabel, AppearancePaneModel.trailWidthText(style.width))
         gesto_spin_set_value(trailWidthSpin, Int32(style.width))
-        let usesAccent = style.color == .accent
-        gesto_switch_set_active(accentSwitch, usesAccent ? 1 : 0)
-        gesto_widget_set_sensitive(colorButton, usesAccent ? 0 : 1)
+        gesto_widget_set_sensitive(colorReset, ResettableSetting.trailColor.isModified(in: settings) ? 1 : 0)
         if case .rgb(let value) = style.color {
             gesto_color_button_set_rgb(colorButton, value)
         } else {

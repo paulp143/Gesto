@@ -14,8 +14,10 @@ public enum ResettableSetting: CaseIterable, Hashable, Sendable {
     case hudPosition
     /// `GestoSettings.helpBarPosition` (issue #177).
     case helpBarPosition
-    /// `GestoSettings.trailStyle`, width and colour as one group (issue #177).
-    case trail
+    /// The width in `GestoSettings.trailStyle` (issue #177).
+    case trailWidth
+    /// The colour in `GestoSettings.trailStyle`; the default follows the platform accent colour (issue #177).
+    case trailColor
     /// `GestoSettings.directionTolerance` (issue #177).
     case directionTolerance
     /// `GestoSettings.searchMenuEntries` (issue #229).
@@ -44,8 +46,10 @@ public enum ResettableSetting: CaseIterable, Hashable, Sendable {
             return settings.hudPosition != defaults.hudPosition
         case .helpBarPosition:
             return settings.helpBarPosition != defaults.helpBarPosition
-        case .trail:
-            return settings.trailStyle != defaults.trailStyle
+        case .trailWidth:
+            return settings.trailStyle.width != defaults.trailStyle.width
+        case .trailColor:
+            return settings.trailStyle.color != defaults.trailStyle.color
         case .directionTolerance:
             return settings.directionTolerance != defaults.directionTolerance
         case .searchMenu:
@@ -76,8 +80,9 @@ public enum ResettableSetting: CaseIterable, Hashable, Sendable {
             settings.hudPosition = defaults.hudPosition
         case .helpBarPosition:
             settings.helpBarPosition = defaults.helpBarPosition
-        case .trail:
+        case .trailWidth:
             settings.setTrailWidth(defaults.trailStyle.width)
+        case .trailColor:
             settings.setTrailColor(defaults.trailStyle.color)
         case .directionTolerance:
             settings.setDirectionTolerance(defaults.directionTolerance)
