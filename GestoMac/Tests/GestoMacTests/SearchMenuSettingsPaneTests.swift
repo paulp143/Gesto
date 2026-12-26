@@ -1,6 +1,7 @@
 import CoreGraphics
 import Testing
 
+@MainActor
 @Suite("Search menu settings pane")
 struct SearchMenuSettingsPaneTests {
     @Test func listHeightHasRoomForAtLeastOneRow() {

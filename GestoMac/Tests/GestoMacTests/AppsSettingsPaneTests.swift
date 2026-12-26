@@ -183,7 +183,7 @@ struct AppsSettingsPaneTests {
             bundledProfiles: []
         )
 
-        capture.beginCapture { _ in }
+        #expect(capture.beginCapture { _ in })
         #expect(source.isCapturing)
 
         AppsSettingsPane.endInteractions(model: model)
