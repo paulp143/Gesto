@@ -114,7 +114,7 @@ Systemweite Mausgesten-App für macOS und Linux (X11). Zeichne eine Geste mit de
 - Position und Aussehen (Issue #177), im Bereich „Darstellung“ auf macOS und Linux gleich:
   - HUD und Hilfeleiste haben je eine Position: Voreinstellungen (Unten Mitte als Standard, Mitte, Oben Mitte, die vier Ecken), „Am Zeiger“ oder eine eigene Stelle, die man in einer verkleinerten Bildschirmvorschau zieht. Gespeichert wird sie relativ zum sichtbaren Bereich des Bildschirms (Promille), mit 24 pt Abstand zum Rand.
   - „Am Zeiger“: Das HUD erscheint am Startpunkt der Geste und bleibt dort; die Hilfeleiste erscheint dort, wo der Zeiger beim Einblenden steht. Beides wird an den Bildschirmrand geklemmt.
-  - Linie während der Geste: Breite 1–12 px (Standard 4), Akzentfarbe (macOS-Akzent, auf Linux #3584E4) oder eine eigene Farbe; Deckkraft fest 0,85.
+  - Linie während der Geste: Breite 1–12 px (Standard 4), Akzentfarbe (macOS-Akzent, auf Linux #3584E4) oder eine eigene Farbe; Deckkraft fest 0,85. Die Farbe ist direkt wählbar, ohne Schalter für die Akzentfarbe; ↺ an der Farbe stellt die Akzentfarbe wieder her, unabhängig von der Breite.
   - Farbrad und Toleranzregler schreiben erst, wenn der Wert zur Ruhe kommt, nicht bei jedem Schritt.
   - Linux: Die Linie zeichnet ein eigenes, klickdurchlässiges X11-Fenster, gedrosselt auf höchstens einen Punkt pro 16 ms, ohne Timer. Ohne Compositor bleibt sie aus. Unter Wayland sind HUD, Linie und Hilfeleiste ausgegraut, mit Hinweis; die Toleranz bleibt einstellbar.
 - Suche in der Gestenliste (Issue #177): Ein Suchfeld filtert nach Richtung (Pfeile wie „↓→“ oder Wörter wie „runter, rechts“) und nach dem Namen der Aktion, ohne Groß-/Kleinschreibung und Akzente. Auf macOS und Linux gleich.

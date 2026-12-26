@@ -74,4 +74,23 @@ struct FeedbackAppearanceTests {
     @Test func accentMapsToTheSystemAccentColor() {
         #expect(TrailColorConversion.color(.accent) == Color.accentColor)
     }
+
+    @Test func pickingAColorReplacesTheAccentColor() {
+        let red = Color(.sRGB, red: 1, green: 0, blue: 0)
+        #expect(TrailColorConversion.pickedColor(red, current: .accent) == .rgb(0xFF0000))
+        #expect(TrailColorConversion.pickedColor(red, current: .rgb(0x00FF00)) == .rgb(0xFF0000))
+    }
+
+    @Test func theAccentColorReportedBackIsNoChoice() throws {
+        #expect(TrailColorConversion.pickedColor(.accentColor, current: .accent) == nil)
+        // A colour panel reports plain components, possibly in the colour space of the display.
+        for space in [NSColorSpace.sRGB, .displayP3, .deviceRGB] {
+            let resolved = try #require(NSColor.controlAccentColor.usingColorSpace(space))
+            #expect(TrailColorConversion.pickedColor(Color(nsColor: resolved), current: .accent) == nil, "\(space)")
+        }
+        // Coming from another colour it is one.
+        #expect(TrailColorConversion.pickedColor(.accentColor, current: .rgb(0x123456))
+            == TrailColorConversion.trailColor(from: .accentColor))
+        #expect(TrailColorConversion.trailColor(from: .accentColor) != .accent)
+    }
 }

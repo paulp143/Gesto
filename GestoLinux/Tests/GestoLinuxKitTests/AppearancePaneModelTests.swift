@@ -13,7 +13,6 @@ struct AppearancePaneModelTests {
         #expect(AppearancePaneModel.positionTitle == "Position")
         #expect(AppearancePaneModel.previewHint == "Ziehe die Fläche an die gewünschte Stelle.")
         #expect(AppearancePaneModel.customPositionTitle == "Eigene Position")
-        #expect(AppearancePaneModel.accentToggleTitle == "Akzentfarbe verwenden")
         #expect(AppearancePaneModel.colorTitle == "Farbe")
         #expect(AppearancePaneModel.toleranceTitle == "Toleranz")
         #expect(AppearancePaneModel.toleranceSubtitle
@@ -113,6 +112,14 @@ struct AppearancePaneModelTests {
             #expect(AppearancePaneModel.glowTitle == "Glow")
             #expect(AppearancePaneModel.percentText(120) == "120%")
         }
+    }
+
+    @Test func confirmingTheShownAccentColorIsNoChoice() {
+        let accent = AgentOverlayLayout.defaultTrailColor
+        #expect(AppearancePaneModel.pickedColor(accent, current: .accent) == nil)
+        #expect(AppearancePaneModel.pickedColor(0xFF0000, current: .accent) == .rgb(0xFF0000))
+        // Coming from another colour it is one.
+        #expect(AppearancePaneModel.pickedColor(accent, current: .rgb(0xFF0000)) == .rgb(accent))
     }
 
     @Test func theArrowSizeScaleGoesInStepsOfTenPercent() {
