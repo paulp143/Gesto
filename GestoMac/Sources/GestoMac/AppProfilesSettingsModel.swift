@@ -42,8 +42,10 @@ final class AppProfilesSettingsModel: BindingListModel {
     @ObservationIgnored private let activateAppPicker: any ApplicationPicker
     @ObservationIgnored private let bundledProfiles: [ActionProfile]
     @ObservationIgnored private let bundledBases: [String: BundledProfileBase]
-    /// Display names of the bundled profiles, resolved once in `init`. Key: lowercased identifier.
-    @ObservationIgnored private let bundledNames: [String: String]
+    /// Display names of the bundled profiles whose app is installed, resolved in `init` and extended by
+    /// `addProfile`. Key: lowercased identifier. A bundled profile without a name is listed only when it
+    /// has changes or is selected.
+    private var bundledNames: [String: String]
     @ObservationIgnored private var session = 0
     nonisolated private static let logger = Logger(subsystem: "com.gesto.app", category: "gesture")
 
@@ -142,12 +144,20 @@ final class AppProfilesSettingsModel: BindingListModel {
             let base = BundledProfileBase(profile)
             let key = base.key
             bases[key] = base
-            names[key] = appName(profile.bundleIdentifier) ?? profile.bundleIdentifier
+            if let name = appName(profile.bundleIdentifier) {
+                names[key] = name
+            }
         }
         self.bundledBases = bases
         self.bundledNames = names
-        self.selectedID = (bundledProfiles.map { $0.bundleIdentifier.lowercased() } +
-            settings.settings.appProfiles.map(\.key)).first
+        self.selectedID = nil
+        self.selectedID = profiles.first?.id
+    }
+
+    /// A bundled profile is listed when its app is installed, the profile has changes (also switched off),
+    /// or it is the selected one, so a reset profile of a missing app stays visible until the selection changes.
+    private func isListed(_ base: BundledProfileBase) -> Bool {
+        bundledNames[base.key] != nil || settings.bundledProfileHasChanges(base) || base.key == selectedID
     }
 
     // MARK: - Selection
@@ -216,10 +226,10 @@ final class AppProfilesSettingsModel: BindingListModel {
         let bundledKeys = Set(bundledBases.keys)
         let bundled = bundledProfiles.compactMap { profile -> ProfileItem? in
             let id = profile.bundleIdentifier.lowercased()
-            guard let base = bundledBases[id] else { return nil }
+            guard let base = bundledBases[id], isListed(base) else { return nil }
             return ProfileItem(
                 bundleIdentifier: profile.bundleIdentifier,
-                name: bundledNames[id] ?? profile.bundleIdentifier,
+                name: bundledNames[id] ?? settings.settings.appProfile(forBundleIdentifier: id)?.name ?? profile.bundleIdentifier,
                 isBundled: true,
                 isEnabled: settings.isBundledProfileEnabled(base),
                 hasChanges: settings.bundledProfileHasChanges(base)
@@ -423,6 +433,11 @@ final class AppProfilesSettingsModel: BindingListModel {
                 if let existing = self.profiles.first(where: { $0.id == id }) {
                     self.select(id)
                     self.infoMessage = Self.existingProfileMessage(name: existing.name)
+                } else if self.bundledBases[id] != nil {
+                    // A bundled profile that is hidden because its app was not installed: show it now.
+                    self.bundledNames[id] = app.name
+                    self.select(id)
+                    self.infoMessage = Self.existingProfileMessage(name: app.name)
                 } else if self.settings.addAppProfile(app, reservedBundleIdentifiers: self.reservedBundleIdentifiers) {
                     self.select(id)
                 }
