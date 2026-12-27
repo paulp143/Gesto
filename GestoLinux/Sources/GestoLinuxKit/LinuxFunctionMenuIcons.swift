@@ -20,6 +20,8 @@ public enum LinuxFunctionMenuIcons {
         "sidebar.left": "sidebar-show-symbolic",
         "arrow.right.to.line": "go-jump-symbolic",
         "xmark": "window-close-symbolic",
+        "chevron.left": "go-previous-symbolic",
+        "chevron.right": "go-next-symbolic",
         "folder.badge.plus": "folder-new-symbolic",
         "info.circle": "dialog-information-symbolic",
         "eye": "view-reveal-symbolic",

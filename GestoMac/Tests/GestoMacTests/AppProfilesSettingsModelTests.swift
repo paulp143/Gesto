@@ -56,11 +56,57 @@ struct AppProfilesSettingsModelTests {
         f.model.select("com.apple.safari")
     }
 
+    @Test("a bundled profile whose app is not installed is hidden")
+    func notInstalledHidden() {
+        let f = makeFixture(bundled: [finderProfile, vscodeProfile])
+        #expect(f.model.profiles.map(\.name) == ["Finder"])
+    }
+
     @Test("bundled profiles are listed with their names, the identifier as fallback")
     func bundledListed() {
         let f = makeFixture(bundled: [finderProfile, vscodeProfile])
+        // VS Code is not installed, but switched off: it stays listed, with its identifier as name.
+        f.settings.setBundledProfileEnabled(false, base: BundledProfileBase(vscodeProfile))
         #expect(f.model.profiles.allSatisfy { $0.isBundled })
         #expect(Set(f.model.profiles.map(\.name)) == ["Finder", "com.microsoft.VSCode"])
+    }
+
+    @Test("the first visible profile is selected at the start")
+    func startSelectionIsFirstVisible() {
+        let f = makeFixture(bundled: [vscodeProfile, finderProfile])
+        #expect(f.model.selectedID == "com.apple.finder")
+    }
+
+    @Test("without a visible profile nothing is selected")
+    func noVisibleProfileNoSelection() {
+        let f = makeFixture(bundled: [vscodeProfile])
+        #expect(f.model.profiles.isEmpty)
+        #expect(f.model.selectedID == nil)
+    }
+
+    @Test("a reset profile of a missing app stays listed until the selection changes")
+    func resetStaysListedWhileSelected() {
+        let f = makeFixture(bundled: [finderProfile, vscodeProfile])
+        let base = BundledProfileBase(vscodeProfile)
+        f.settings.setBundledProfileEnabled(false, base: base)
+        f.model.select("com.microsoft.vscode")
+        f.settings.resetBundledProfile(base)
+        #expect(f.model.profiles.map(\.id).contains("com.microsoft.vscode"))
+        f.model.select("com.apple.finder")
+        #expect(!f.model.profiles.map(\.id).contains("com.microsoft.vscode"))
+    }
+
+    @Test("adding a hidden app reveals its profile, selects it and shows the hint")
+    func addingHiddenAppReveals() {
+        let vscodeApp = LauncherApp(bundleIdentifier: "com.microsoft.VSCode", name: "Visual Studio Code")!
+        let picker = FakeApplicationPicker(result: .picked(vscodeApp))
+        let f = makeFixture(bundled: [vscodeProfile], picker: picker)
+        #expect(f.model.profiles.isEmpty)
+        f.model.addProfile()
+        #expect(f.model.profiles.map(\.id) == ["com.microsoft.vscode"])
+        #expect(f.model.profiles.first?.name == "Visual Studio Code")
+        #expect(f.model.selectedID == "com.microsoft.vscode")
+        #expect(f.model.infoMessage != nil)
     }
 
     @Test("a stored entry with a bundled identifier is hidden")

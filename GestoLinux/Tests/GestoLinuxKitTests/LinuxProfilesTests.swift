@@ -33,7 +33,7 @@ struct LinuxProfilesTests {
     @Test func allProfilesLoadWithoutErrors() throws {
         let result = ProfileCatalog.load(try Self.files(), global: LinuxActionMap.defaults)
         #expect(result.errors.isEmpty, "\(result.errors)")
-        #expect(result.catalog.profiles.count == 7)
+        #expect(result.catalog.profiles.count == 8)
     }
 
     @Test func identifierIsFileStem() throws {
@@ -77,15 +77,28 @@ struct LinuxProfilesTests {
     @Test func chromiumVariantsAreIdentical() throws {
         let profiles = try Self.profiles()
         let chromium = try #require(profiles.first { $0.bundleIdentifier == "chromium" })
-        for name in ["chromium-browser", "brave-browser", "firefox"] {
+        for name in ["chromium-browser", "brave-browser", "google-chrome"] {
             let variant = try #require(profiles.first { $0.bundleIdentifier == name })
             #expect(chromium.bindings == variant.bindings, "\(name)")
             #expect(chromium.templates == variant.templates, "\(name)")
-            // Firefox has no menu section on purpose: it uses the bindings fallback (issue #324).
-            if name != "firefox" {
-                #expect(chromium.menu == variant.menu, "\(name)")
-            }
+            #expect(chromium.menu == variant.menu, "\(name)")
         }
+    }
+
+    /// Firefox (1.7.0) has the Chromium menu with the same titles and icons; only private window and
+    /// downloads use Firefox's own keys.
+    @Test func firefoxMenuFollowsChromiumWithOwnKeys() throws {
+        let profiles = try Self.profiles()
+        let chromium = try #require(profiles.first { $0.bundleIdentifier == "chromium" })
+        let firefox = try #require(profiles.first { $0.bundleIdentifier == "firefox" })
+        let chromiumMenu = try #require(chromium.menu)
+        let firefoxMenu = try #require(firefox.menu)
+        #expect(firefoxMenu.map(\.title) == chromiumMenu.map(\.title))
+        #expect(firefoxMenu.map(\.icon) == chromiumMenu.map(\.icon))
+        let differing = zip(firefoxMenu, chromiumMenu).filter { $0.0.keys != $0.1.keys }.map { $0.0.title }
+        #expect(differing == ["New Private Window", "Downloads"])
+        #expect(firefox.bindings == chromium.bindings)
+        #expect(firefox.templates == chromium.templates)
     }
 
     @Test func vsCodeFlatpakMatchesTheDebProfile() throws {
@@ -106,10 +119,39 @@ struct LinuxProfilesTests {
         }
     }
 
+    /// Every icon of the Linux browser template has a GTK name, so marked browsers show their menu icons (1.7.0).
+    @Test func everyBrowserTemplateIconMapsToGtk() throws {
+        for entry in BrowserTemplate.linux.menu {
+            let icon = try #require(entry.icon, "browser template: \(entry.title) has no icon")
+            #expect(LinuxFunctionMenuIcons.gtkIconName(forSymbol: icon) != nil, "browser template: \(icon)")
+        }
+    }
+
     /// The recorded Zorin classes select their profile through the catalog (case-insensitive).
     @Test(arguments: [("Brave-browser", "brave-browser"), ("com.microsoft.VSCode", "com.microsoft.VSCode"), ("Firefox", "firefox")])
     func recordedClassesSelectTheirProfile(identifier: String, expected: String) throws {
         let catalog = try ProfileCatalog.load(Self.files(), global: LinuxActionMap.defaults).catalog
         #expect(catalog.profile(forBundleIdentifier: identifier)?.bundleIdentifier == expected)
+    }
+
+    /// Chrome and Firefox on Linux (1.7.0) use the titles of the Linux browser template, bindings and menu.
+    @Test func linuxBrowserProfilesMatchTheTemplate() throws {
+        let profiles = try Self.profiles()
+        let template = BrowserTemplate.linux
+        for name in ["google-chrome", "firefox"] {
+            let profile = try #require(profiles.first { $0.bundleIdentifier == name })
+            var titles: [Gesture: String] = [:]
+            for (gesture, action) in profile.bindings.actions {
+                if case .custom(let custom) = action { titles[gesture] = custom.title }
+            }
+            var templateTitles: [Gesture: String] = [:]
+            for (gesture, action) in template.bindings.actions {
+                if case .custom(let custom) = action { templateTitles[gesture] = custom.title }
+            }
+            #expect(titles == templateTitles, "\(name) bindings")
+            // The menu is the Chromium menu with ten entries, not the six of the template.
+            let chromium = try #require(profiles.first { $0.bundleIdentifier == "chromium" })
+            #expect(profile.menu?.map(\.title) == chromium.menu?.map(\.title), "\(name) menu")
+        }
     }
 }

@@ -89,7 +89,7 @@ struct BundledProfileTemplateTests {
             origin: .added
         ))
 
-        let catalog = settings.profileCatalog(global: ActionBindings(.globalDefaults), bundled: [base])
+        let catalog = settings.profileCatalog(global: ActionBindings(.globalDefaults), bundled: [base], browserTemplate: .macOS)
         let closeAllKeys = try #require(KeyCombination(key: "w", modifiers: [.option, .command]))
         #expect(catalog.bindings(forBundleIdentifier: "com.example.browser").action(for: templateGesture) == .custom(CustomAction(title: "Close All Tabs", keys: closeAllKeys)))
 

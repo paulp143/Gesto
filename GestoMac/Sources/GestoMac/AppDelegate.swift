@@ -634,7 +634,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// which overlays every profile on the globals. Settings changes only, never per event.
     private func applyProfiles(_ settings: GestoSettings) {
         guard let switcher = profileSwitcher else { return }
-        let catalog = settings.profileCatalog(global: settings.globalBindings(defaults: actionMap), bundled: bundledBases)
+        let catalog = settings.profileCatalog(global: settings.globalBindings(defaults: actionMap), bundled: bundledBases, browserTemplate: .macOS)
         guard catalog != switcher.catalog else { return }
         switcher.replaceCatalog(catalog)
     }
@@ -650,8 +650,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // The user's global bindings are what every profile is overlaid on; user profiles come from
         // the settings (issue #73) and are applied in the same catalog.
         bundledProfiles = result.catalog.profiles
-        bundledBases = bundledProfiles.map(BundledProfileBase.init)
-        let catalog = settingsModel.settings.profileCatalog(global: settingsModel.settings.globalBindings(defaults: actionMap), bundled: bundledBases)
+        bundledBases = bundledProfiles.map { BundledProfileBase($0) }
+        let catalog = settingsModel.settings.profileCatalog(global: settingsModel.settings.globalBindings(defaults: actionMap), bundled: bundledBases, browserTemplate: .macOS)
         let switcher = ProfileSwitcher(catalog: catalog, dispatcher: dispatcher)
         switcher.activate(bundleIdentifier: NSWorkspace.shared.frontmostApplication?.bundleIdentifier)
         profileSwitcher = switcher

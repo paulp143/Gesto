@@ -155,12 +155,34 @@ struct AppsSettingsPane: View {
             set: { newID in
                 // Write the name of the profile being left before the selection changes.
                 commitName()
-                model.select(newID)
+                model.listSelectionChanged(newID)
             }
         )) {
-            ForEach(model.profiles) { item in
+            ForEach(model.otherProfiles) { item in
                 ProfileListRow(item: item, icons: icons)
                     .tag(item.id)
+            }
+            if !model.browserProfiles.isEmpty {
+                DisclosureGroup(isExpanded: Binding(
+                    get: { model.isBrowserGroupExpanded },
+                    set: { model.setBrowserGroupExpanded($0) }
+                )) {
+                    ForEach(model.browserProfiles) { item in
+                        ProfileListRow(item: item, icons: icons)
+                            .tag(item.id)
+                    }
+                } label: {
+                    // The whole header row opens the group, not only the disclosure triangle.
+                    Text(AppProfilesSettingsModel.browserGroupTitle)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                        .onTapGesture {
+                            // The triangle animates on its own; a tap on the header needs the same animation.
+                            withAnimation {
+                                model.setBrowserGroupExpanded(!model.isBrowserGroupExpanded)
+                            }
+                        }
+                }
             }
         }
         .disabled(model.isRecording)
@@ -242,6 +264,17 @@ struct AppsSettingsPane: View {
                     .font(.caption)
                     .foregroundStyle(.red)
             }
+            Toggle(
+                AppProfilesSettingsModel.browserToggle,
+                isOn: Binding(
+                    get: { model.isSelectedProfileBrowser },
+                    set: { model.setSelectedProfileIsBrowser($0) }
+                )
+            )
+            .disabled(model.isRecording)
+            Text(AppProfilesSettingsModel.browserToggleNote)
+                .font(.caption)
+                .foregroundStyle(.secondary)
         }
         Section {
             ForEach(model.rows) { row in

@@ -197,7 +197,7 @@ Detected are Chromium browsers (Brave, Chrome, Chromium, Edge, Vivaldi and Opera
 
 ## Profiles
 
-Bundled app profiles are in `/usr/share/gesto/profiles` (for example Brave and VS Code). Your own profiles go into `~/.config/gesto/profiles` as JSON files. Profiles are plain JSON; the window class of an application selects its profile.
+Bundled app profiles are in `/usr/share/gesto/profiles` (for example Brave, Chrome and VS Code). Your own profiles go into `~/.config/gesto/profiles` as JSON files. Profiles are plain JSON; the window class of an application selects its profile.
 
 Since 1.5.0 you do not have to write JSON: in the settings, the **Apps** tab edits the bundled profiles and creates new ones from the installed programs (under X11 also from the open windows), and **Gestures** adds gestures with an action or a key combination. Changes apply at once. JSON files you put into the folder are read when Gesto starts; the settings never change them. A profile created from a program entry may need another identifier: if the help bar shows “Gestures · identifier” when you switch to the app, it is right.
 

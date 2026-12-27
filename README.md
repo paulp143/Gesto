@@ -155,7 +155,7 @@ Available now:
 - Configurable global gestures: map any gesture to built-in actions, the app menu, system functions, or custom shortcuts. Multiple gestures can trigger the same action
 - Global core actions: back, forward, undo, redo, close tab, reopen tab, hide app (no default gesture), open settings, open app menu, search menu (each can be switched off individually); close window has no default gesture but can be bound
 - App menu: opens at the pointer (default: ↓, configurable); click an icon to start or activate that app. You choose the apps in the settings (see below)
-- Function menu: ↓→↓ opens a text menu at the pointer with the functions of the frontmost app (Mail, Finder, VS Code, Brave and Safari on macOS, with icons; other apps with a profile show their own shortcuts). You can switch it off under Gestures
+- Function menu: ↓→↓ opens a text menu at the pointer with the functions of the frontmost app (Mail, Finder, VS Code, Brave, Safari, Chrome and Firefox on macOS, with icons; other apps with a profile show their own shortcuts). You can switch it off under Gestures
 - Live feedback while drawing: a trail follows the pointer, and a small HUD (bottom center by default) shows the recognized directions as arrows plus the bound action, and below it up to three possible next gestures from the active profile (or global gestures) The trail has an arrow at its tip and can glow (macOS since 1.1.0, Linux since 1.5.0); on Linux the glow is off by default and needs noticeably more processing power
 - System functions: volume, mute, brightness and Mission Control can be bound to any gesture in the unified global gestures list
 - Blocked apps and websites: gestures stay off in chosen apps and on chosen websites (see below). Since 1.4.0, websites can be blocked on Linux too, in the Websites tab (off by default, needs the accessibility services of the desktop, restart the browser after turning it on; Chromium browsers are detected, only Brave is tested)
@@ -165,7 +165,7 @@ Available now:
 - Gesture search: filter the gesture list by directions (arrows or words such as "rechts") or by action name
 - Menu-bar app with a settings window (General, Appearance, Gestures, Apps, App menu, Search menu, Blocked, Permissions, About), launch at login, and a pause switch
 - Shortcuts resolved for the current keyboard layout (e.g. German QWERTZ)
-- App profiles as JSON files: the profile of the frontmost app adds or overrides gestures (VS Code, Finder, Brave, Safari and Apple Mail so far, see below)
+- App profiles as JSON files: the profile of the frontmost app adds or overrides gestures (VS Code, Finder, Brave, Safari, Chrome, Firefox and Apple Mail so far, see below)
 - Shortcut help bar (bottom center by default, position adjustable): shown whenever another app is activated and hidden when Gesto itself is activated (can be switched off in the General tab; duration 1–15 s, default 4 s)
 - First-launch tutorial: practise the trigger (right-button drag by default), the four directions, back and undo; pick the apps of the app menu; a short tour of the settings; shown once per installation, skippable, restartable from the General tab
 - Gesto Wrapped (macOS, English interface): a yearly review of your gestures, with top gestures, time saved, your most used apps, a month-by-month table, a gesture title, tips for gestures you never used, and a 1080×1920 PNG to share. It runs on your Mac only and is ready on 1 December; the first full year is 2027.
@@ -414,13 +414,49 @@ Gesto ships no profile for Claude Desktop (`com.anthropic.claudefordesktop`). Yo
 - Neither gesture replaces a global gesture; all global gestures keep working in Claude.
 - New Project and voice mode are not included, because Claude Desktop has no keyboard shortcut for them.
 
+### Chrome
+
+`Profiles/com.google.Chrome.json` adds four active gestures in Chrome on macOS. ← (Back), → (Forward), ←→ (Close Tab) and →← (Reopen Closed Tab) stay global, so their switches in the settings work in Chrome too. The tab switches use ⌥⌘← and ⌥⌘→, as in Chrome's help.
+
+- **Function menu (↓→↓):** New Tab, New Window, New Private Window, Reopen Closed Tab, Reload, Bookmark This Tab, Bookmark Manager, History, Downloads, Developer Tools.
+- **Not tested on a Mac:** Chrome follows Google's keyboard shortcut help and the shortcuts of the Brave profile. Only Brave and Safari have been checked on a Mac. On Linux, the Chrome profile (`google-chrome`) has the same gestures and menu as the Chromium profile and is not tested.
+
+| Gesture | HUD title | Shortcut |
+|---|---|---|
+| ↑← | Previous Tab | ⌥⌘← |
+| ↑→ | Next Tab | ⌥⌘→ |
+| ←↑ | Reload | ⌘R |
+| →↑ | New Tab | ⌘T |
+
+**Template (off by default):** Listed in the **Apps** tab as dimmed „Vorlage: … (aus)“ row with an „Aktivieren“ button:
+- **↓← – Stop Loading** (`Esc`) — while off, ↓← does what the global gesture does.
+
+### Firefox
+
+`Profiles/org.mozilla.firefox.json` adds four active gestures in Firefox on macOS. On Linux, Firefox gets the function menu (since 1.7.0, not tested) with its own keys for private window and downloads. ← (Back), → (Forward), ←→ (Close Tab) and →← (Reopen Closed Tab) stay global, so their switches in the settings work in Firefox too. The tab switches use ⌥⌘← and ⌥⌘→.
+
+- **Function menu (↓→↓):** New Tab, New Window, New Private Window, Reopen Closed Tab, Reload, Bookmark This Tab, Bookmark Manager, History, Downloads, Developer Tools.
+- **Not tested on a Mac:** Firefox follows Mozilla's shortcut documentation. Only Brave and Safari have been checked on a Mac.
+
+| Gesture | HUD title | Shortcut |
+|---|---|---|
+| ↑← | Previous Tab | ⌥⌘← |
+| ↑→ | Next Tab | ⌥⌘→ |
+| ←↑ | Reload | ⌘R |
+| →↑ | New Tab | ⌘T |
+
+**Template (off by default):** Listed in the **Apps** tab as dimmed „Vorlage: … (aus)“ row with an „Aktivieren“ button:
+- **↓← – Stop Loading** (`Esc`) — while off, ↓← does what the global gesture does.
+
 ### Changing the bundled profiles
 
-Bundled profiles (VS Code, Finder, Brave, Safari, Apple Mail) can be customized or turned off in the **Apps** tab of the settings:
+Bundled profiles (VS Code, Finder, Brave, Safari, Chrome, Firefox, Apple Mail) can be customized or turned off in the **Apps** tab of the settings:
 
 - **Enable/disable switch:** Turning a bundled profile off keeps the profile in the list, but disables all of its app-specific gestures. While off, only global gestures apply in that app.
 - **Customizations:** Every gesture in a bundled profile can be changed, removed, supplemented with new gestures, or re-recorded just like global bindings. Changes are stored as an overlay diff over the bundled defaults, referencing profile shortcuts by their title. If you previously created a user profile for an app that later gains a bundled profile, your existing overrides automatically become customizations on top of the bundled defaults.
 - **Templates:** Inactive bundled templates appear as „Vorlage: <Titel> (aus)“ with an „Aktivieren“ button. Activating a template stores it in your profile diff; removing it returns it to a template.
+- **Browser group (1.7.0):** The browsers with a bundled profile are listed in a "Browser" group below the other apps, closed when the settings open. On the Mac, a bundled profile is listed only when its app is installed or the profile has changes.
+- **Treat as Browser (1.7.0):** A profile you created yourself has a switch "Treat as Browser". It gets the browser gestures (switch tabs, reload, new tab) and the function menu, while your own gestures take precedence. Switching off removes the browser gestures; your own gestures stay, and the profile can still be renamed and deleted.
 - **Factory reset:** The "Auf Werkseinstellung zurücksetzen …" button restores the profile to its bundled defaults (turning templates back off) and turns it back on after confirmation.
 - **Updates:** App updates preserve your customizations. New default gestures added in an update appear automatically alongside your existing modifications. If an update changes key combinations for a shortcut title, your modified gestures using that title automatically use the updated keys. Titles in shipped profiles are identifiers: renaming one detaches user changes that use it.
 

@@ -91,7 +91,7 @@ struct GestureScopeTests {
     private func firefox() throws -> BundledProfileBase {
         try #require(
             try ProfileCatalog.load(LinuxProfilesTests.files(), global: Self.defaults).catalog.profiles
-                .map(BundledProfileBase.init).first { $0.bundleIdentifier == "firefox" })
+                .map { BundledProfileBase($0) }.first { $0.bundleIdentifier == "firefox" })
     }
 
     @Test func aBundledProfileListsItsGesturesWithoutSwitches() throws {

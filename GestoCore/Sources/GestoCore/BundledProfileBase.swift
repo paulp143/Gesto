@@ -13,12 +13,16 @@ public struct BundledProfileBase: Sendable, Equatable {
     public let shortcuts: [String: CustomAction]
     /// Distinct shortcut titles in hint order of their first gesture (active first, then templates; action picker).
     public let shortcutTitles: [String]
+    /// An own profile marked as a browser (1.7.0): its base is the browser template, and its stored entry holds
+    /// only the user's own gestures. Such a base is never a factory default: reset, delete and switch-off skip it.
+    public let isOwnProfile: Bool
     public var bundleIdentifier: String { profile.bundleIdentifier }
     /// Lowercased bundle identifier.
     public var key: String { profile.bundleIdentifier.lowercased() }
 
-    public init(_ profile: ActionProfile) {
+    public init(_ profile: ActionProfile, isOwnProfile: Bool = false) {
         self.profile = profile
+        self.isOwnProfile = isOwnProfile
         let sortedGestures = profile.bindings.actions.keys.sorted { Gesture.precedesInHints($0, $1) }
         var refs: [Gesture: ActionReference] = [:]
         var templateRefs: [Gesture: ActionReference] = [:]

@@ -11,12 +11,15 @@ final class AppProfileView {
 
     private let controller: SettingsController
     private let bases: [BundledProfileBase]
-    private let scope: GestureScope
+    private var scope: GestureScope
     private let parent: () -> Widget?
     /// The profile is gone: deleted here or elsewhere.
     private let close: () -> Void
+    /// Builds the page again: its scope changed, e.g. the profile was marked as a browser.
+    private let reload: () -> Void
     private let caption: Widget
     private let toggle: Widget
+    private let browserToggle: Widget
     private let resetButton: Widget
     private var list: GestureListView!
     private var row: AppProfileRow
@@ -24,7 +27,8 @@ final class AppProfileView {
 
     /// `nil` if the profile does not exist (any more).
     init?(identifier: String, controller: SettingsController, bases: [BundledProfileBase],
-          note: String? = nil, parent: @escaping () -> Widget?, close: @escaping () -> Void) {
+          note: String? = nil, parent: @escaping () -> Widget?, close: @escaping () -> Void,
+          reload: @escaping () -> Void) {
         guard let scope = AppsPaneModel.scope(for: identifier, settings: controller.settings, bases: bases),
               let row = AppsPaneModel.rows(controller.settings, bases: bases).first(where: { $0.identifier == identifier })
         else { return nil }
@@ -34,10 +38,12 @@ final class AppProfileView {
         self.scope = scope
         self.parent = parent
         self.close = close
+        self.reload = reload
         self.row = row
         root = gesto_box_new(1, 8)
         caption = hint("")
         toggle = gesto_switch_new()
+        browserToggle = gesto_switch_new()
         resetButton = gesto_button_new(Localization.text(de: "Auf Standard zurücksetzen", en: "Reset to Default"))
 
         let back = gesto_button_new(Localization.text(de: "‹ Alle Apps", en: "‹ All Apps"))!
@@ -48,6 +54,12 @@ final class AppProfileView {
         gesto_box_append(root, caption)
         if !row.isOwn {
             gesto_box_append(root, settingsRow(Localization.text(de: "Profil aktiv", en: "Profile enabled"), control: toggle))
+        } else {
+            gesto_box_append(root, settingsRow(Localization.text(de: "Als Browser behandeln", en: "Treat as Browser"), control: browserToggle))
+            gesto_box_append(root, hint(Localization.text(
+                de: "Die Browser-Gesten gelten auch in dieser App. Eigene Gesten haben Vorrang.",
+                en: "The browser gestures apply in this app too. Your own gestures take precedence."
+            )))
         }
         let add = gesto_button_new(Localization.text(de: "Geste hinzufügen …", en: "Add Gesture …"))!
         gesto_box_append(root, add)
@@ -62,7 +74,7 @@ final class AppProfileView {
 
         if !row.isStorable {
             gesto_box_append(root, hint(GestureScope.notStorableMessage))
-            for control in [add, delete, resetButton, toggle] { gesto_widget_set_sensitive(control, 0) }
+            for control in [add, delete, resetButton, toggle, browserToggle] { gesto_widget_set_sensitive(control, 0) }
         }
 
         list = GestureListView(scope: scope, controller: controller) { [unowned self] gestureRow in
@@ -79,6 +91,12 @@ final class AppProfileView {
             guard !isApplying, let base = bases.first(where: { $0.bundleIdentifier == identifier }) else { return }
             controller.change { $0.setBundledProfileEnabled(isOn, base: base) }
         }
+        onSwitchChanged(browserToggle) { [unowned self] isOn in
+            guard !isApplying else { return }
+            // A refused save leaves the stored mark as it was: the switch then returns to it below.
+            _ = controller.change { _ = AppsPaneModel.setIsBrowser(isOn, identifier, in: &$0) }
+            update()
+        }
         update()
     }
 
@@ -86,9 +104,13 @@ final class AppProfileView {
     func update() {
         guard let next = AppsPaneModel.rows(controller.settings, bases: bases).first(where: { $0.identifier == identifier })
         else { return self.close() }
+        if let nextScope = AppsPaneModel.scope(for: identifier, settings: controller.settings, bases: bases), nextScope != scope {
+            return reload()
+        }
         row = next
         isApplying = true
         gesto_switch_set_active(toggle, next.isEnabled ? 1 : 0)
+        gesto_switch_set_active(browserToggle, next.isBrowser ? 1 : 0)
         isApplying = false
         let differs = next.isCustomized
         gesto_label_set_text(caption, differs

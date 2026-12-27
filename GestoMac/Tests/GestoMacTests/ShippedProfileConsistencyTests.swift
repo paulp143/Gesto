@@ -69,6 +69,22 @@ struct ShippedProfileConsistencyTests {
         #expect(rows == 6)
     }
 
+    @Test func readmeChromeTableMatchesTheShippedProfile() throws {
+        let section = try Self.readmeSection(named: "Chrome")
+        let bindings = try Self.shippedBindings(for: "com.google.Chrome")
+        let rows = try Self.checkReadmeTable(section, against: bindings)
+        #expect(rows == bindings.actions.count, "README lists \(rows) rows for \(bindings.actions.count) bindings")
+        #expect(rows == 4)
+    }
+
+    @Test func readmeFirefoxTableMatchesTheShippedProfile() throws {
+        let section = try Self.readmeSection(named: "Firefox")
+        let bindings = try Self.shippedBindings(for: "org.mozilla.firefox")
+        let rows = try Self.checkReadmeTable(section, against: bindings)
+        #expect(rows == bindings.actions.count, "README lists \(rows) rows for \(bindings.actions.count) bindings")
+        #expect(rows == 4)
+    }
+
     @Test func readmeKeybindingsSnippetCoversTheCustomChords() throws {
         let section = try Self.readmeSection(named: "VS Code")
         let fenceStart = try #require(section.range(of: "```json\n"))

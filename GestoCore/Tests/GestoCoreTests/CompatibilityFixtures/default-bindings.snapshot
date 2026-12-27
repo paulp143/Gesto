@@ -101,6 +101,22 @@ menu	Bookmark Manager	book	command+option+b
 menu	History	clock	command+y
 menu	Downloads	arrow.down.circle	command+option+l
 menu	Developer Tools	hammer	command+option+i
+[profile macos com.google.Chrome.json]
+up left	shortcut	Previous Tab	command+option+leftArrow
+up right	shortcut	Next Tab	command+option+rightArrow
+left up	shortcut	Reload	command+r
+right up	shortcut	New Tab	command+t
+down left	template	shortcut	Stop Loading	escape
+menu	New Tab	plus.square.on.square	command+t
+menu	New Window	macwindow.badge.plus	command+n
+menu	New Private Window	eye.slash	command+shift+n
+menu	Reopen Closed Tab	arrow.uturn.backward	command+shift+t
+menu	Reload	arrow.clockwise	command+r
+menu	Bookmark This Tab	star	command+d
+menu	Bookmark Manager	book	command+option+b
+menu	History	clock	command+y
+menu	Downloads	arrow.down.circle	command+shift+j
+menu	Developer Tools	hammer	command+option+i
 [profile macos com.microsoft.VSCode.json]
 left	shortcut	Go Back	control+-
 right	shortcut	Go Forward	shift+control+-
@@ -116,6 +132,22 @@ menu	Toggle Panel	rectangle.bottomthird.inset.filled	command+j
 menu	Toggle Sidebar	sidebar.left	command+b
 menu	Go to Line	arrow.right.to.line	control+g
 menu	Close Editor	xmark	command+w
+[profile macos org.mozilla.firefox.json]
+up left	shortcut	Previous Tab	command+option+leftArrow
+up right	shortcut	Next Tab	command+option+rightArrow
+left up	shortcut	Reload	command+r
+right up	shortcut	New Tab	command+t
+down left	template	shortcut	Stop Loading	escape
+menu	New Tab	plus.square.on.square	command+t
+menu	New Window	macwindow.badge.plus	command+n
+menu	New Private Window	eye.slash	command+shift+p
+menu	Reopen Closed Tab	arrow.uturn.backward	command+shift+t
+menu	Reload	arrow.clockwise	command+r
+menu	Bookmark This Tab	star	command+d
+menu	Bookmark Manager	book	command+shift+o
+menu	History	clock	command+y
+menu	Downloads	arrow.down.circle	command+j
+menu	Developer Tools	hammer	command+option+i
 [profile linux brave-browser.json]
 up left	shortcut	Previous Tab	control+pageUp
 up right	shortcut	Next Tab	control+pageDown
@@ -196,6 +228,32 @@ up right	shortcut	Next Tab	control+pageDown
 left up	shortcut	Reload	control+r
 right up	shortcut	New Tab	control+t
 down left	template	shortcut	Stop Loading	escape
+menu	New Tab	plus.square.on.square	control+t
+menu	New Window	macwindow.badge.plus	control+n
+menu	New Private Window	eye.slash	shift+control+p
+menu	Reopen Closed Tab	arrow.uturn.backward	shift+control+t
+menu	Reload	arrow.clockwise	control+r
+menu	Bookmark This Tab	star	control+d
+menu	Bookmark Manager	book	shift+control+o
+menu	History	clock	control+h
+menu	Downloads	arrow.down.circle	shift+control+y
+menu	Developer Tools	hammer	shift+control+i
+[profile linux google-chrome.json]
+up left	shortcut	Previous Tab	control+pageUp
+up right	shortcut	Next Tab	control+pageDown
+left up	shortcut	Reload	control+r
+right up	shortcut	New Tab	control+t
+down left	template	shortcut	Stop Loading	escape
+menu	New Tab	plus.square.on.square	control+t
+menu	New Window	macwindow.badge.plus	control+n
+menu	New Private Window	eye.slash	shift+control+n
+menu	Reopen Closed Tab	arrow.uturn.backward	shift+control+t
+menu	Reload	arrow.clockwise	control+r
+menu	Bookmark This Tab	star	control+d
+menu	Bookmark Manager	book	shift+control+o
+menu	History	clock	control+h
+menu	Downloads	arrow.down.circle	control+j
+menu	Developer Tools	hammer	shift+control+i
 [profile linux org.gnome.nautilus.json]
 down up	shortcut	Properties	control+i
 left down	shortcut	Copy	control+c

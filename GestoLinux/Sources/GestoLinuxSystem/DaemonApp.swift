@@ -335,7 +335,7 @@ public final class DaemonApp {
         let result = ProfileCatalog.load(storage.loadProfileFiles(), global: LinuxActionMap.defaults)
         for error in result.errors { log("profile: \(error.description)") }
         log("Loaded \(result.catalog.profiles.count) profiles")
-        profileBases = result.catalog.profiles.map(BundledProfileBase.init)
+        profileBases = result.catalog.profiles.map { BundledProfileBase($0) }
 
         let settings = sync.settings
         let switcher = ProfileSwitcher(catalog: catalog(for: settings), dispatcher: dispatcher)
@@ -724,7 +724,7 @@ public final class DaemonApp {
     }
 
     private func catalog(for settings: GestoSettings) -> ProfileCatalog {
-        settings.profileCatalog(global: settings.globalBindings(defaults: LinuxActionMap.defaults), bundled: profileBases)
+        settings.profileCatalog(global: settings.globalBindings(defaults: LinuxActionMap.defaults), bundled: profileBases, browserTemplate: .linux)
     }
 
     /// Applies the settings at launch and on every change of the file. Cheap and never per gesture.

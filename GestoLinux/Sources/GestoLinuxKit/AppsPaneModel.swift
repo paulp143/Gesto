@@ -7,6 +7,8 @@ public struct AppProfileRow: Equatable, Sendable {
     public let name: String
     /// Created in the settings, not one that comes with Gesto or from a JSON file.
     public let isOwn: Bool
+    /// A browser of the "Browser" group (1.7.0): a shipped or user profile of a browser identifier.
+    public let isBrowser: Bool
     public let isEnabled: Bool
     /// The gestures differ from the default.
     public let isCustomized: Bool
@@ -30,11 +32,17 @@ public enum AppsPaneModel {
         "code": "Visual Studio Code",
         "com.microsoft.vscode": "Visual Studio Code",
         "firefox": "Firefox",
+        "google-chrome": "Chrome",
     ]
 
     private static func name(of base: BundledProfileBase) -> String {
         if base.key == "org.gnome.nautilus" { return Localization.text(de: "Dateien", en: "Files") }
         return names[base.key] ?? base.bundleIdentifier
+    }
+
+    /// The rows of the "Browser" group and of the other apps, each in the order of `rows`.
+    public static func groups(_ rows: [AppProfileRow]) -> (browsers: [AppProfileRow], others: [AppProfileRow]) {
+        (rows.filter(\.isBrowser), rows.filter { !$0.isBrowser })
     }
 
     /// The profiles that come with Gesto or from a JSON file, in the order of `bases`, then the own ones.
@@ -46,6 +54,7 @@ public enum AppsPaneModel {
                 identifier: base.bundleIdentifier,
                 name: name(of: base),
                 isOwn: false,
+                isBrowser: BrowserTemplate.linux.isBundledBrowser(base.bundleIdentifier),
                 isEnabled: isEnabled,
                 isCustomized: isCustomized,
                 canReset: settings.bundledProfileHasChanges(base),
@@ -56,15 +65,23 @@ public enum AppsPaneModel {
         }
         let taken = Set(bases.map(\.key))
         let own = settings.appProfiles.filter { !taken.contains($0.key) && !$0.isDeleted }.map { profile in
-            AppProfileRow(
+            // A profile marked as a browser shows the browser template's gestures with its own ones on top (1.7.0).
+            let scope: GestureScope
+            if let marked = settings.ownBrowserBase(forBundleIdentifier: profile.bundleIdentifier, template: .linux) {
+                scope = .bundledProfile(marked)
+            } else {
+                scope = .ownProfile(bundleIdentifier: profile.bundleIdentifier)
+            }
+            return AppProfileRow(
                 identifier: profile.bundleIdentifier,
                 name: profile.name,
                 isOwn: true,
+                isBrowser: profile.isBrowser,
                 isEnabled: true,
                 isCustomized: false,
                 canReset: false,
                 caption: "",
-                entries: entries(.ownProfile(bundleIdentifier: profile.bundleIdentifier), settings),
+                entries: entries(scope, settings),
                 isStorable: true
             )
         }
@@ -92,7 +109,16 @@ public enum AppsPaneModel {
             return settings.isBundledProfileDeleted(base) ? nil : .bundledProfile(base)
         }
         guard let profile = settings.appProfile(forBundleIdentifier: identifier), !profile.isDeleted else { return nil }
+        if let marked = settings.ownBrowserBase(forBundleIdentifier: identifier, template: .linux) {
+            return .bundledProfile(marked)
+        }
         return .ownProfile(bundleIdentifier: profile.bundleIdentifier)
+    }
+
+    /// Marks or unmarks an own profile as a browser (1.7.0). `false` for an unknown or deleted profile.
+    @discardableResult
+    public static func setIsBrowser(_ isBrowser: Bool, _ identifier: String, in settings: inout GestoSettings) -> Bool {
+        settings.setAppProfileIsBrowser(isBrowser, bundleIdentifier: identifier)
     }
 
     /// A bundled profile stays gone (see `deleteBundledProfile`), an own one is removed.

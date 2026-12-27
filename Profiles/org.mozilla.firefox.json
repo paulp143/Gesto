@@ -1,0 +1,24 @@
+{
+  "formatVersion": 1,
+  "bundleIdentifier": "org.mozilla.firefox",
+  "comment": "Firefox shortcuts. Back (left), Forward (right), Close Tab (left, right) and Reopen Closed Tab (right, left) stay global. Entries with \"enabled\": false are templates: listed in the Apps tab, off until activated. Function menu (↓→↓) entries: see README.md (App profiles > Firefox).",
+  "bindings": [
+    { "gesture": ["up", "left"], "title": "Previous Tab", "shortcut": { "key": "leftArrow", "modifiers": ["option", "command"] } },
+    { "gesture": ["up", "right"], "title": "Next Tab", "shortcut": { "key": "rightArrow", "modifiers": ["option", "command"] } },
+    { "gesture": ["left", "up"], "title": "Reload", "shortcut": { "key": "r", "modifiers": ["command"] } },
+    { "gesture": ["right", "up"], "title": "New Tab", "shortcut": { "key": "t", "modifiers": ["command"] } },
+    { "gesture": ["down", "left"], "title": "Stop Loading", "shortcut": { "key": "escape", "modifiers": [] }, "enabled": false }
+  ],
+  "menu": [
+    { "title": "New Tab", "icon": "plus.square.on.square", "shortcut": { "key": "t", "modifiers": ["command"] } },
+    { "title": "New Window", "icon": "macwindow.badge.plus", "shortcut": { "key": "n", "modifiers": ["command"] } },
+    { "title": "New Private Window", "icon": "eye.slash", "shortcut": { "key": "p", "modifiers": ["shift", "command"] } },
+    { "title": "Reopen Closed Tab", "icon": "arrow.uturn.backward", "shortcut": { "key": "t", "modifiers": ["shift", "command"] } },
+    { "title": "Reload", "icon": "arrow.clockwise", "shortcut": { "key": "r", "modifiers": ["command"] } },
+    { "title": "Bookmark This Tab", "icon": "star", "shortcut": { "key": "d", "modifiers": ["command"] } },
+    { "title": "Bookmark Manager", "icon": "book", "shortcut": { "key": "o", "modifiers": ["shift", "command"] } },
+    { "title": "History", "icon": "clock", "shortcut": { "key": "y", "modifiers": ["command"] } },
+    { "title": "Downloads", "icon": "arrow.down.circle", "shortcut": { "key": "j", "modifiers": ["command"] } },
+    { "title": "Developer Tools", "icon": "hammer", "shortcut": { "key": "i", "modifiers": ["option", "command"] } }
+  ]
+}

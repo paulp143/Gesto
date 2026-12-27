@@ -342,6 +342,42 @@ Gesten wie oben; „Vorlage“ heißt: nur über die Einstellungen aktivierbar, 
 | →↑ | New Tab | control + t | aktiv |
 | ↓← | Stop Loading | escape | Vorlage |
 
+**macOS: com.google.Chrome.json**
+
+| Geste | Titel / Aktion | Tasten | Status |
+|---|---|---|---|
+| ↑← | Previous Tab | option + command + ← | aktiv |
+| ↑→ | Next Tab | option + command + → | aktiv |
+| ←↑ | Reload | command + r | aktiv |
+| →↑ | New Tab | command + t | aktiv |
+| ↓← | Stop Loading | escape | Vorlage |
+
+Funktionsmenü (↓→↓): zehn Einträge wie bei Brave, mit Chrome-Tasten (z. B. Downloads ⇧⌘J).
+
+**macOS: org.mozilla.firefox.json**
+
+| Geste | Titel / Aktion | Tasten | Status |
+|---|---|---|---|
+| ↑← | Previous Tab | option + command + ← | aktiv |
+| ↑→ | Next Tab | option + command + → | aktiv |
+| ←↑ | Reload | command + r | aktiv |
+| →↑ | New Tab | command + t | aktiv |
+| ↓← | Stop Loading | escape | Vorlage |
+
+Funktionsmenü (↓→↓): zehn Einträge wie bei Brave, mit Firefox-Tasten (privates Fenster ⇧⌘P, Lesezeichen verwalten ⇧⌘O, Downloads ⌘J). Nicht auf dem Mac getestet.
+
+**Linux: google-chrome.json**
+
+| Geste | Titel / Aktion | Tasten | Status |
+|---|---|---|---|
+| ↑← | Previous Tab | control + pageUp | aktiv |
+| ↑→ | Next Tab | control + pageDown | aktiv |
+| ←↑ | Reload | control + r | aktiv |
+| →↑ | New Tab | control + t | aktiv |
+| ↓← | Stop Loading | escape | Vorlage |
+
+Funktionsmenü: wie das Chromium-Profil. Nicht unter Linux getestet.
+
 **Linux: code.json**
 
 | Geste | Titel / Aktion | Tasten | Status |
@@ -369,6 +405,8 @@ Gesten wie oben; „Vorlage“ heißt: nur über die Einstellungen aktivierbar, 
 | ←↑ | Reload | control + r | aktiv |
 | →↑ | New Tab | control + t | aktiv |
 | ↓← | Stop Loading | escape | Vorlage |
+
+Funktionsmenü (ab 1.7.0): wie das Chromium-Profil, mit Strg+Umschalt+P für das private Fenster und Strg+Umschalt+Y für Downloads.
 
 **Linux: org.gnome.nautilus.json**
 
@@ -432,7 +470,8 @@ Die Spur zeigt während des Zeichnens an ihrer Spitze die Richtung (Pfeil) und k
 - **Fallback (#324):** Fehlt `menu`, zeigt das Menü die eigenen Tastenkürzel-Bindings des Profils, ohne Symbole. `"menu": []` schaltet das Menü bewusst ab, ohne Ersatz.
 - **Icons:** macOS zeigt SF Symbols. Linux bildet die Namen auf GTK-Symbolic-Icons ab; nicht zugeordnete Namen zeigen kein Symbol.
 - **Nur Tastenkürzel:** Das Menü sendet Kürzel an die vorderste App. Es drückt keine Menüleisteneinträge über die Bedienungshilfen.
-- **Mitgeliefert:** Mail, Finder, VS Code, Brave und Safari (macOS), VS Code, Brave, Chromium und Nautilus (Linux). Firefox hat kein `menu` und nutzt den Fallback.
+- **Mitgeliefert:** Mail, Finder, VS Code, Brave, Safari, Chrome und Firefox (macOS), VS Code, Brave, Chromium, Chrome, Firefox und Nautilus (Linux). Chrome und Firefox haben das Menü von Brave (macOS) bzw. Chromium (Linux) mit den Tasten des jeweiligen Browsers (1.7.0).
+- **Browser-Gruppe (1.7.0):** Im Tab Apps stehen Browser in einer eingeklappten Gruppe „Browser“ (macOS und Linux). Auf dem Mac erscheinen mitgelieferte Profile nur, wenn die App installiert ist oder das Profil geändert wurde. Eigene Profile lassen sich mit „Als Browser behandeln“ markieren; sie wirken dann über die Browser-Vorlage, eigene Gesten haben Vorrang.
 - **Statistik:** macOS zählt nur das Öffnen des Menüs, nie den gewählten Eintrag. Linux hat keine Statistik.
 - **Hilfeleiste:** ↓→↓ erscheint nur, wenn für die App ein Menü entsteht.
 - **Wrapped:** ↓→↓ wird nie als Tipp vorgeschlagen.
