@@ -133,4 +133,25 @@ struct LinuxProfilesTests {
         let catalog = try ProfileCatalog.load(Self.files(), global: LinuxActionMap.defaults).catalog
         #expect(catalog.profile(forBundleIdentifier: identifier)?.bundleIdentifier == expected)
     }
+
+    /// Chrome and Firefox on Linux (1.7.0) use the titles of the Linux browser template, bindings and menu.
+    @Test func linuxBrowserProfilesMatchTheTemplate() throws {
+        let profiles = try Self.profiles()
+        let template = BrowserTemplate.linux
+        for name in ["google-chrome", "firefox"] {
+            let profile = try #require(profiles.first { $0.bundleIdentifier == name })
+            var titles: [Gesture: String] = [:]
+            for (gesture, action) in profile.bindings.actions {
+                if case .custom(let custom) = action { titles[gesture] = custom.title }
+            }
+            var templateTitles: [Gesture: String] = [:]
+            for (gesture, action) in template.bindings.actions {
+                if case .custom(let custom) = action { templateTitles[gesture] = custom.title }
+            }
+            #expect(titles == templateTitles, "\(name) bindings")
+            // The menu is the Chromium menu with ten entries, not the six of the template.
+            let chromium = try #require(profiles.first { $0.bundleIdentifier == "chromium" })
+            #expect(profile.menu?.map(\.title) == chromium.menu?.map(\.title), "\(name) menu")
+        }
+    }
 }

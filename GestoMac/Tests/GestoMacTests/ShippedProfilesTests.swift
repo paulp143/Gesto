@@ -130,4 +130,65 @@ struct ShippedProfilesTests {
             #expect(BrowserTemplate.macOS.isBundledBrowser(bundleIdentifier), "\(bundleIdentifier) is not a template browser")
         }
     }
+
+    /// Keys of Chrome and Firefox on the Mac, as in the key table of plan 1.7.0 (Spec "Tasten").
+    @Test func chromeAndFirefoxKeysFollowTheTable() throws {
+        let catalog = Self.loadCatalog()
+        let tabKeys = KeyCombination(special: .leftArrow, modifiers: [.option, .command])
+        let tabNextKeys = KeyCombination(special: .rightArrow, modifiers: [.option, .command])
+        let expectedBindings: [Gesture: KeyCombination?] = [
+            Gesture(.up, .left): tabKeys,
+            Gesture(.up, .right): tabNextKeys,
+            Gesture(.left, .up): KeyCombination(key: "r", modifiers: [.command]),
+            Gesture(.right, .up): KeyCombination(key: "t", modifiers: [.command]),
+        ]
+        let chromeMenu: [String: KeyCombination?] = [
+            "New Tab": KeyCombination(key: "t", modifiers: [.command]),
+            "New Window": KeyCombination(key: "n", modifiers: [.command]),
+            "New Private Window": KeyCombination(key: "n", modifiers: [.shift, .command]),
+            "Reopen Closed Tab": KeyCombination(key: "t", modifiers: [.shift, .command]),
+            "Reload": KeyCombination(key: "r", modifiers: [.command]),
+            "Bookmark This Tab": KeyCombination(key: "d", modifiers: [.command]),
+            "Bookmark Manager": KeyCombination(key: "b", modifiers: [.option, .command]),
+            "History": KeyCombination(key: "y", modifiers: [.command]),
+            "Downloads": KeyCombination(key: "j", modifiers: [.shift, .command]),
+            "Developer Tools": KeyCombination(key: "i", modifiers: [.option, .command]),
+        ]
+        var firefoxMenu = chromeMenu
+        firefoxMenu["New Private Window"] = KeyCombination(key: "p", modifiers: [.shift, .command])
+        firefoxMenu["Bookmark Manager"] = KeyCombination(key: "o", modifiers: [.shift, .command])
+        firefoxMenu["Downloads"] = KeyCombination(key: "j", modifiers: [.command])
+
+        let expectations: [(String, [String: KeyCombination?])] = [
+            ("com.google.Chrome", chromeMenu),
+            ("org.mozilla.firefox", firefoxMenu),
+        ]
+        for (bundleIdentifier, menu) in expectations {
+            let profile = try #require(catalog.profile(forBundleIdentifier: bundleIdentifier))
+            for (gesture, keys) in expectedBindings {
+                guard case .custom(let action)? = profile.bindings.action(for: gesture) else {
+                    Issue.record("\(bundleIdentifier) has no binding for \(gesture)")
+                    continue
+                }
+                #expect(action.keys == keys, "\(bundleIdentifier) \(gesture)")
+            }
+            for entry in profile.menu ?? [] {
+                #expect(entry.keys == menu[entry.title] ?? nil, "\(bundleIdentifier) menu \(entry.title)")
+            }
+            #expect(profile.menu?.count == menu.count)
+        }
+    }
+
+    /// Brave adds Close All Tabs and Brave Settings as templates and Reopen Closed Tab as a binding; Safari
+    /// has no template at all (1.7.0 exception list).
+    @Test func browserExceptionsAreTheOnesListed() throws {
+        let catalog = Self.loadCatalog()
+        let brave = try #require(catalog.profile(forBundleIdentifier: "com.brave.Browser"))
+        let braveTemplates = Set(Self.titles(brave.templates).values)
+        #expect(braveTemplates == ["Stop Loading", "Close All Tabs", "Brave Settings"])
+        let template = BrowserTemplate.macOS
+        #expect(Set(Self.titles(brave.bindings).values) == Set(Self.titles(template.bindings).values).union(["Reopen Closed Tab"]))
+        let safari = try #require(catalog.profile(forBundleIdentifier: "com.apple.Safari"))
+        #expect(safari.templates.actions.isEmpty)
+    }
 }

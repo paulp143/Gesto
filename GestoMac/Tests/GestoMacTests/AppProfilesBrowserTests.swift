@@ -9,6 +9,7 @@ import Testing
 struct AppProfilesBrowserTests {
     private struct Fixture {
         let settings: SettingsModel
+        let source: FakeGestureCaptureSource
         let model: AppProfilesSettingsModel
     }
 
@@ -33,8 +34,9 @@ struct AppProfilesBrowserTests {
     private func makeFixture(bundled: [ActionProfile]) -> Fixture {
         let storage = InMemorySettingsStorage(data: nil)
         let settings = SettingsModel(store: SettingsStore(storage: storage))
+        let source = FakeGestureCaptureSource()
         let controller = GestureCaptureController()
-        controller.attach(FakeGestureCaptureSource())
+        controller.attach(source)
         let model = AppProfilesSettingsModel(
             settings: settings,
             defaults: .globalDefaults,
@@ -43,7 +45,7 @@ struct AppProfilesBrowserTests {
             bundledProfiles: bundled,
             appName: { Self.names[$0.lowercased()] }
         )
-        return Fixture(settings: settings, model: model)
+        return Fixture(settings: settings, source: source, model: model)
     }
 
     @Test("browsers are separated from the other apps and sorted by name")
@@ -152,5 +154,26 @@ struct AppProfilesBrowserTests {
         #expect(f.model.selectedProfile?.name == "Renamed")
         f.model.deleteSelectedProfile()
         #expect(f.model.profiles.contains { $0.id == "org.example.browser" } == false)
+    }
+
+    @Test("the switch is locked while a gesture is being recorded")
+    func switchLockedWhileRecording() {
+        let f = makeFixture(bundled: [finderProfile])
+        ownProfile(f)
+        f.model.setAction(.builtIn(.paste), for: Gesture(.down))
+        f.model.toggleRecording(for: .row(Gesture(.down)))
+        #expect(f.source.beginCount == 1)
+        #expect(f.model.isRecording)
+        f.model.setSelectedProfileIsBrowser(true)
+        #expect(f.model.isSelectedProfileBrowser == false)
+    }
+
+    @Test("marking shows the template gestures in the rows")
+    func rowsFollowTheSwitch() {
+        let f = makeFixture(bundled: [finderProfile])
+        ownProfile(f)
+        #expect(f.model.rows.contains { $0.actionTitle == "Previous Tab" } == false)
+        f.model.setSelectedProfileIsBrowser(true)
+        #expect(f.model.rows.contains { $0.actionTitle == "Previous Tab" })
     }
 }
