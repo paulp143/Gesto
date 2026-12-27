@@ -98,4 +98,28 @@ struct AppsPaneModelTests {
         let unstorable = AppsPaneModel.rows(.default, bases: Self.bases).filter { !$0.isStorable }
         #expect(unstorable.isEmpty)
     }
+
+    /// Browsers of the shipped Linux profiles (1.7.0), which the "Browser" group lists.
+    private static let browserIdentifiers: Set<String> = ["brave-browser", "chromium-browser", "chromium", "firefox", "google-chrome"]
+
+    @Test func browsersAreMarkedFromTheShippedProfiles() throws {
+        let rows = AppsPaneModel.rows(GestoSettings.default, bases: Self.bases)
+        #expect(Set(rows.filter(\.isBrowser).map(\.identifier)) == Self.browserIdentifiers)
+        #expect(try #require(row("code", GestoSettings.default)).isBrowser == false)
+    }
+
+    @Test func groupsSplitBrowsersAndKeepTheFlatOrder() {
+        let rows = AppsPaneModel.rows(GestoSettings.default, bases: Self.bases)
+        let groups = AppsPaneModel.groups(rows)
+        #expect(groups.browsers.map(\.identifier) == rows.map(\.identifier).filter { Self.browserIdentifiers.contains($0) })
+        #expect(groups.others.map(\.identifier) == rows.map(\.identifier).filter { !Self.browserIdentifiers.contains($0) })
+        #expect(groups.browsers.count + groups.others.count == rows.count)
+    }
+
+    @Test func noBrowserMeansAnEmptyGroup() {
+        let rows = AppsPaneModel.rows(GestoSettings.default, bases: Self.bases).filter { !$0.isBrowser }
+        let groups = AppsPaneModel.groups(rows)
+        #expect(groups.browsers.isEmpty)
+        #expect(groups.others.count == rows.count)
+    }
 }

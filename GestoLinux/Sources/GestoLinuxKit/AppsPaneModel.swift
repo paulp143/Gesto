@@ -7,6 +7,8 @@ public struct AppProfileRow: Equatable, Sendable {
     public let name: String
     /// Created in the settings, not one that comes with Gesto or from a JSON file.
     public let isOwn: Bool
+    /// A browser of the "Browser" group (1.7.0): a shipped or user profile of a browser identifier.
+    public let isBrowser: Bool
     public let isEnabled: Bool
     /// The gestures differ from the default.
     public let isCustomized: Bool
@@ -38,6 +40,11 @@ public enum AppsPaneModel {
         return names[base.key] ?? base.bundleIdentifier
     }
 
+    /// The rows of the "Browser" group and of the other apps, each in the order of `rows`.
+    public static func groups(_ rows: [AppProfileRow]) -> (browsers: [AppProfileRow], others: [AppProfileRow]) {
+        (rows.filter(\.isBrowser), rows.filter { !$0.isBrowser })
+    }
+
     /// The profiles that come with Gesto or from a JSON file, in the order of `bases`, then the own ones.
     public static func rows(_ settings: GestoSettings, bases: [BundledProfileBase]) -> [AppProfileRow] {
         let bundled = bases.filter { !settings.isBundledProfileDeleted($0) }.map { base in
@@ -47,6 +54,7 @@ public enum AppsPaneModel {
                 identifier: base.bundleIdentifier,
                 name: name(of: base),
                 isOwn: false,
+                isBrowser: BrowserTemplate.linux.isBundledBrowser(base.bundleIdentifier),
                 isEnabled: isEnabled,
                 isCustomized: isCustomized,
                 canReset: settings.bundledProfileHasChanges(base),
@@ -61,6 +69,7 @@ public enum AppsPaneModel {
                 identifier: profile.bundleIdentifier,
                 name: profile.name,
                 isOwn: true,
+                isBrowser: false,
                 isEnabled: true,
                 isCustomized: false,
                 canReset: false,

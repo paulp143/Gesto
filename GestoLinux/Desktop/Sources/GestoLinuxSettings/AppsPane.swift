@@ -17,6 +17,11 @@ final class AppsPane {
     private let overview: Widget
     private let detail: Widget
     private let list: Widget
+    /// Rows of the other apps, and the "Browser" group with its rows. Created once: a rebuild only refills them,
+    /// so the group keeps its open state.
+    private let otherBox: Widget
+    private let browserBox: Widget
+    private let browserExpander: Widget
     private var rows: [AppProfileRow] = []
     private var switches: [String: Widget] = [:]
     private var openProfile: AppProfileView?
@@ -45,6 +50,12 @@ final class AppsPane {
         let add = gesto_button_new(Localization.text(de: "App hinzufügen …", en: "Add App …"))!
         gesto_box_append(overview, add)
         list = gesto_box_new(1, 10)
+        otherBox = gesto_box_new(1, 10)
+        browserBox = gesto_box_new(1, 10)
+        browserExpander = gesto_expander_new(Localization.text(de: "Browser", en: "Browsers"), browserBox)
+        gesto_widget_set_visible(browserExpander, 0)
+        gesto_box_append(list, otherBox)
+        gesto_box_append(list, browserExpander)
         gesto_box_append(overview, gesto_scrolled_new(list))
         let folder = userProfilesDirectory ?? "~/.config/gesto/profiles"
         gesto_box_append(overview, hint(Localization.text(
@@ -91,20 +102,27 @@ final class AppsPane {
     private static func sameStructure(_ a: [AppProfileRow], _ b: [AppProfileRow]) -> Bool {
         a.count == b.count && zip(a, b).allSatisfy {
             $0.identifier == $1.identifier && $0.name == $1.name && $0.caption == $1.caption && $0.entries == $1.entries
+                && $0.isBrowser == $1.isBrowser
         }
     }
 
     private func rebuild() {
         isRebuildScheduled = false
         rows = currentRows(controller.settings)
-        gesto_box_remove_all(list)
+        gesto_box_remove_all(otherBox)
+        gesto_box_remove_all(browserBox)
         switches = [:]
+        let groups = AppsPaneModel.groups(rows)
         if rows.isEmpty {
-            gesto_box_append(list, hint(Localization.text(de: "Es wurden keine Profile gefunden.", en: "No profiles were found.")))
+            gesto_box_append(otherBox, hint(Localization.text(de: "Es wurden keine Profile gefunden.", en: "No profiles were found.")))
         }
-        for row in rows {
-            gesto_box_append(list, makeRow(row))
+        for row in groups.others {
+            gesto_box_append(otherBox, makeRow(row))
         }
+        for row in groups.browsers {
+            gesto_box_append(browserBox, makeRow(row))
+        }
+        gesto_widget_set_visible(browserExpander, groups.browsers.isEmpty ? 0 : 1)
     }
 
     private func makeRow(_ row: AppProfileRow) -> Widget {
