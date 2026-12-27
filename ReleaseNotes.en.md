@@ -12,6 +12,7 @@
 - (macOS only) In the Apps tab, bundled profiles appear only if their app is installed or the profile was changed
 - In Chrome and Firefox, ↑← and ↑→ now switch tabs instead of undo and redo
 - A profile of your own for Chrome or Firefox that you created before is kept: your gestures come first, and the bundled profile fills the free gestures
+- (macOS only) The expandable sections in the Apps tab, under Appearance › Line › Advanced and under Details in About, also open when you click the heading, not only the arrow
 - Chrome and Firefox have not been tested yet, neither on the Mac nor on Linux. Brave and Safari have been checked on the Mac
 
 ## 1.6.0
