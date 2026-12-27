@@ -33,7 +33,7 @@ struct LinuxProfilesTests {
     @Test func allProfilesLoadWithoutErrors() throws {
         let result = ProfileCatalog.load(try Self.files(), global: LinuxActionMap.defaults)
         #expect(result.errors.isEmpty, "\(result.errors)")
-        #expect(result.catalog.profiles.count == 7)
+        #expect(result.catalog.profiles.count == 8)
     }
 
     @Test func identifierIsFileStem() throws {
@@ -77,15 +77,28 @@ struct LinuxProfilesTests {
     @Test func chromiumVariantsAreIdentical() throws {
         let profiles = try Self.profiles()
         let chromium = try #require(profiles.first { $0.bundleIdentifier == "chromium" })
-        for name in ["chromium-browser", "brave-browser", "firefox"] {
+        for name in ["chromium-browser", "brave-browser", "google-chrome"] {
             let variant = try #require(profiles.first { $0.bundleIdentifier == name })
             #expect(chromium.bindings == variant.bindings, "\(name)")
             #expect(chromium.templates == variant.templates, "\(name)")
-            // Firefox has no menu section on purpose: it uses the bindings fallback (issue #324).
-            if name != "firefox" {
-                #expect(chromium.menu == variant.menu, "\(name)")
-            }
+            #expect(chromium.menu == variant.menu, "\(name)")
         }
+    }
+
+    /// Firefox (1.7.0) has the Chromium menu with the same titles and icons; only private window and
+    /// downloads use Firefox's own keys.
+    @Test func firefoxMenuFollowsChromiumWithOwnKeys() throws {
+        let profiles = try Self.profiles()
+        let chromium = try #require(profiles.first { $0.bundleIdentifier == "chromium" })
+        let firefox = try #require(profiles.first { $0.bundleIdentifier == "firefox" })
+        let chromiumMenu = try #require(chromium.menu)
+        let firefoxMenu = try #require(firefox.menu)
+        #expect(firefoxMenu.map(\.title) == chromiumMenu.map(\.title))
+        #expect(firefoxMenu.map(\.icon) == chromiumMenu.map(\.icon))
+        let differing = zip(firefoxMenu, chromiumMenu).filter { $0.0.keys != $0.1.keys }.map { $0.0.title }
+        #expect(differing == ["New Private Window", "Downloads"])
+        #expect(firefox.bindings == chromium.bindings)
+        #expect(firefox.templates == chromium.templates)
     }
 
     @Test func vsCodeFlatpakMatchesTheDebProfile() throws {

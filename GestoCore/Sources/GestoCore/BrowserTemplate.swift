@@ -75,7 +75,7 @@ public struct BrowserTemplate: Sendable, Equatable {
             menuEntry("Previous Tab", "chevron.left", special: .pageUp, [.control]),
             menuEntry("Next Tab", "chevron.right", special: .pageDown, [.control]),
         ],
-        browserIdentifiers: ["brave-browser", "chromium", "chromium-browser", "firefox"]
+        browserIdentifiers: ["brave-browser", "chromium", "chromium-browser", "firefox", "google-chrome"]
     )
 
     // The keys below are constants of this file; `preconditionFailure` only guards typos here, and the

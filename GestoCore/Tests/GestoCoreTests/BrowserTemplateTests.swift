@@ -64,6 +64,8 @@ struct BrowserTemplateTests {
         #expect(template.isBundledBrowser("Chromium"))
         #expect(template.isBundledBrowser("chromium-browser"))
         #expect(template.isBundledBrowser("firefox"))
+        #expect(template.isBundledBrowser("google-chrome"))
+        #expect(template.isBundledBrowser("Google-Chrome"))
         #expect(template.isBundledBrowser("com.apple.Safari") == false)
     }
 }

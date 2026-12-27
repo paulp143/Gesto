@@ -30,6 +30,7 @@ public enum AppsPaneModel {
         "code": "Visual Studio Code",
         "com.microsoft.vscode": "Visual Studio Code",
         "firefox": "Firefox",
+        "google-chrome": "Chrome",
     ]
 
     private static func name(of base: BundledProfileBase) -> String {
