@@ -19,17 +19,21 @@ public struct StoredAppProfile: Sendable, Equatable {
     /// Only for bundled profiles (issue #346): the user deleted the profile. A deleted profile is switched off and
     /// has no bindings, so earlier versions, which ignore the marker, read it as switched off. Stored only when `true`.
     public internal(set) var isDeleted: Bool
+    /// Marked as a browser (1.7.0, "Als Browser behandeln"): the app gets the browser template's gestures and
+    /// lists in the "Browser" group. Stored only when `true`; ignored for deleted profiles.
+    public internal(set) var isBrowser: Bool
 
     /// `nil` if `bundleIdentifier` is invalid (same rules as `LauncherApp`). A name rejected by
     /// `normalizedName` becomes the bundle identifier. Empty gestures are dropped.
     public init?(bundleIdentifier: String, name: String, bindingOverrides: [Gesture: BindingOverride] = [:], isEnabled: Bool = true,
-                 isDeleted: Bool = false) {
+                 isDeleted: Bool = false, isBrowser: Bool = false) {
         guard let app = LauncherApp(bundleIdentifier: bundleIdentifier, name: name) else { return nil }
         self.bundleIdentifier = app.bundleIdentifier
         self.name = Self.normalizedName(name) ?? app.bundleIdentifier
         self.bindingOverrides = isDeleted ? [:] : bindingOverrides.filter { !$0.key.isEmpty }
         self.isEnabled = isDeleted ? false : isEnabled
         self.isDeleted = isDeleted
+        self.isBrowser = isDeleted ? false : isBrowser
     }
 
     /// Trimmed (whitespace and newlines) and truncated to `LauncherApp.maximumLength`.
@@ -56,6 +60,7 @@ struct LossyStoredAppProfile: Decodable {
         case bundleIdentifier
         case isEnabled
         case deleted
+        case browser
         case name
         case bindingOverrides
     }
@@ -70,12 +75,15 @@ struct LossyStoredAppProfile: Decodable {
         let isEnabled = (try? container.decodeIfPresent(Bool.self, forKey: .isEnabled)) ?? true
         let entries = (try? container.decodeIfPresent([LossyBindingOverrideEntry].self, forKey: .bindingOverrides)) ?? []
         let isDeleted = (try? container.decodeIfPresent(Bool.self, forKey: .deleted)) ?? false
+        // An invalid value (not a boolean) reads as "not a browser", like the other optional markers.
+        let isBrowser = (try? container.decodeIfPresent(Bool.self, forKey: .browser)) ?? false
         profile = StoredAppProfile(
             bundleIdentifier: identifier,
             name: name,
             bindingOverrides: BindingOverrideCoding.decode(entries),
             isEnabled: isEnabled,
-            isDeleted: isDeleted
+            isDeleted: isDeleted,
+            isBrowser: isBrowser
         )
     }
 }
@@ -85,6 +93,7 @@ struct EncodedStoredAppProfile: Encodable, Equatable {
     let bundleIdentifier: String
     let isEnabled: Bool?
     let deleted: Bool?
+    let browser: Bool?
     let name: String
     let bindingOverrides: [EncodedOverrideEntry]
 
@@ -92,6 +101,7 @@ struct EncodedStoredAppProfile: Encodable, Equatable {
         bundleIdentifier = profile.bundleIdentifier
         isEnabled = profile.isEnabled && !profile.isDeleted ? nil : false
         deleted = profile.isDeleted ? true : nil
+        browser = profile.isBrowser && !profile.isDeleted ? true : nil
         name = profile.name
         bindingOverrides = profile.isDeleted ? [] : BindingOverrideCoding.encodedEntries(profile.bindingOverrides)
     }

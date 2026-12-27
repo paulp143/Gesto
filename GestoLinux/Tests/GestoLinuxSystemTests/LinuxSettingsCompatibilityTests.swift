@@ -21,6 +21,7 @@ struct LinuxSettingsCompatibilityTests {
         "settings-v1.1.0.json",
         "settings-v1.4.0.json",
         "settings-v1.5.0.json",
+        "settings-v1.7.0.json",
     ]
 
     /// `GestoLinux/Tests/GestoLinuxSystemTests/<file>` → repository root → `GestoCore/…/settings`.

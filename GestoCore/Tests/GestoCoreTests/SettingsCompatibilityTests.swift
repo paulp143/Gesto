@@ -17,6 +17,7 @@ struct SettingsCompatibilityTests {
         case v1_1_0 = "v1.1.0"
         case v1_4_0 = "v1.4.0"
         case v1_5_0 = "v1.5.0"
+        case v1_7_0 = "v1.7.0"
 
         var fixturePath: String { "settings/settings-\(rawValue).json" }
 
@@ -31,7 +32,7 @@ struct SettingsCompatibilityTests {
     }
 
     /// The newest writer generation; its file must equal the current encoder output byte for byte.
-    static let latestWriterFixture = "settings/settings-v1.5.0.json"
+    static let latestWriterFixture = "settings/settings-v1.7.0.json"
 
     /// Files written with default values; they must decode to `GestoSettings.default`.
     static let defaultsFixtures = ["settings/settings-v0.0.4-defaults.json", "settings/settings-v0.7.0-defaults.json"]
@@ -104,6 +105,8 @@ struct SettingsCompatibilityTests {
                 )!,
             ] + (generation.isAtLeast(.v1_5_0)
                 ? [StoredAppProfile(bundleIdentifier: "com.brave.Browser", name: "Brave", isDeleted: true)!]
+                : []) + (generation.isAtLeast(.v1_7_0)
+                ? [StoredAppProfile(bundleIdentifier: "com.example.browser", name: "Example Browser", isBrowser: true)!]
                 : []),
             quitConfirmation: QuitConfirmation(isEnabled: false, gesture: Gesture(.down, .up, .down, .right)),
             liquidGlassEnabled: false,
@@ -174,7 +177,7 @@ struct SettingsCompatibilityTests {
 
     @Test func latestWriterIsReproducedByteForByte() throws {
         let stored = try CompatibilityFixtureFiles.data(Self.latestWriterFixture)
-        let current = try Self.expected(for: .v1_5_0).encodedData()
+        let current = try Self.expected(for: .v1_7_0).encodedData()
         #expect(
             current == stored,
             Comment(rawValue: "The settings writer changed: add settings-vNEXT.json and move latestWriterFixture (dev-docs/public-interface.md §2). Current output: \(String(decoding: current, as: UTF8.self))")
