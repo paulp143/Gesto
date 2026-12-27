@@ -155,12 +155,25 @@ struct AppsSettingsPane: View {
             set: { newID in
                 // Write the name of the profile being left before the selection changes.
                 commitName()
-                model.select(newID)
+                model.listSelectionChanged(newID)
             }
         )) {
-            ForEach(model.profiles) { item in
+            ForEach(model.otherProfiles) { item in
                 ProfileListRow(item: item, icons: icons)
                     .tag(item.id)
+            }
+            if !model.browserProfiles.isEmpty {
+                DisclosureGroup(isExpanded: Binding(
+                    get: { model.isBrowserGroupExpanded },
+                    set: { model.setBrowserGroupExpanded($0) }
+                )) {
+                    ForEach(model.browserProfiles) { item in
+                        ProfileListRow(item: item, icons: icons)
+                            .tag(item.id)
+                    }
+                } label: {
+                    Text(AppProfilesSettingsModel.browserGroupTitle)
+                }
             }
         }
         .disabled(model.isRecording)

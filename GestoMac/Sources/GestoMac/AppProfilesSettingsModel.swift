@@ -16,6 +16,8 @@ final class AppProfilesSettingsModel: BindingListModel {
         let isBundled: Bool
         let isEnabled: Bool
         let hasChanges: Bool
+        /// Listed in the "Browser" group (1.7.0).
+        let isBrowser: Bool
         /// Lowercased bundle identifier, the key for selection and comparison.
         var id: String { bundleIdentifier.lowercased() }
         /// For the icon cache.
@@ -34,6 +36,8 @@ final class AppProfilesSettingsModel: BindingListModel {
     private(set) var errorMessage: String?
     /// Shown when the picked app already has a profile, which is selected instead.
     private(set) var infoMessage: String?
+    /// The "Browser" group is closed when the settings open; selecting a browser opens it (1.7.0).
+    private(set) var isBrowserGroupExpanded = false
 
     @ObservationIgnored private let settings: SettingsModel
     @ObservationIgnored private let defaults: ActionMap
@@ -151,7 +155,9 @@ final class AppProfilesSettingsModel: BindingListModel {
         self.bundledBases = bases
         self.bundledNames = names
         self.selectedID = nil
-        self.selectedID = profiles.first?.id
+        // Start with the first app outside the browser group; without one, the first browser, group open.
+        self.selectedID = (otherProfiles.first ?? browserProfiles.first)?.id
+        self.isBrowserGroupExpanded = selectedProfile?.isBrowser == true
     }
 
     /// A bundled profile is listed when its app is installed, the profile has changes (also switched off),
@@ -232,7 +238,8 @@ final class AppProfilesSettingsModel: BindingListModel {
                 name: bundledNames[id] ?? settings.settings.appProfile(forBundleIdentifier: id)?.name ?? profile.bundleIdentifier,
                 isBundled: true,
                 isEnabled: settings.isBundledProfileEnabled(base),
-                hasChanges: settings.bundledProfileHasChanges(base)
+                hasChanges: settings.bundledProfileHasChanges(base),
+                isBrowser: BrowserTemplate.macOS.isBundledBrowser(profile.bundleIdentifier)
             )
         }
         let user = settings.settings.appProfiles
@@ -243,7 +250,8 @@ final class AppProfilesSettingsModel: BindingListModel {
                     name: $0.name,
                     isBundled: false,
                     isEnabled: true,
-                    hasChanges: false
+                    hasChanges: false,
+                    isBrowser: false
                 )
             }
         return (bundled + user).sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
@@ -251,6 +259,31 @@ final class AppProfilesSettingsModel: BindingListModel {
 
     var selectedProfile: ProfileItem? {
         profiles.first { $0.id == selectedID }
+    }
+
+    /// Profiles of browsers, shown in the "Browser" group; empty when there are none, so no group.
+    var browserProfiles: [ProfileItem] {
+        profiles.filter(\.isBrowser)
+    }
+
+    /// Profiles of all other apps, shown above the group.
+    var otherProfiles: [ProfileItem] {
+        profiles.filter { !$0.isBrowser }
+    }
+
+    static var browserGroupTitle: String { Localization.text(de: "Browser", en: "Browsers") }
+
+    func setBrowserGroupExpanded(_ expanded: Bool) {
+        isBrowserGroupExpanded = expanded
+    }
+
+    /// The selection of the List changed. Collapsing the group makes the List drop a selection inside it;
+    /// that deselection is ignored, so the browser profile stays selected.
+    func listSelectionChanged(_ id: String?) {
+        if id == nil, !isBrowserGroupExpanded, selectedProfile?.isBrowser == true {
+            return
+        }
+        select(id)
     }
 
     /// The selected user profile; `nil` for a bundled or no selection.
@@ -415,6 +448,9 @@ final class AppProfilesSettingsModel: BindingListModel {
         errorMessage = nil
         infoMessage = nil
         selectedID = id
+        if selectedProfile?.isBrowser == true {
+            isBrowserGroupExpanded = true
+        }
     }
 
     /// Asks for an app. An app with a profile, bundled or the user's, is selected instead of
