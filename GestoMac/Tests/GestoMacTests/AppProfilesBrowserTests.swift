@@ -107,4 +107,50 @@ struct AppProfilesBrowserTests {
         #expect(f.model.isBrowserGroupExpanded)
         #expect(f.model.browserProfiles.map(\.id) == ["com.brave.browser"])
     }
+
+    // MARK: - "Als Browser behandeln" (own profiles)
+
+    private let ownApp = LauncherApp(bundleIdentifier: "org.example.browser", name: "Example Browser")!
+
+    /// Creates an own profile and selects it.
+    private func ownProfile(_ f: Fixture) {
+        #expect(f.settings.addAppProfile(ownApp, reservedBundleIdentifiers: []))
+        f.model.select("org.example.browser")
+    }
+
+    @Test("a marked own profile moves into the group and stays an own profile")
+    func markedOwnProfileIsOwn() throws {
+        let f = makeFixture(bundled: [finderProfile])
+        ownProfile(f)
+        f.model.setSelectedProfileIsBrowser(true)
+        let item = try #require(f.model.browserProfiles.first { $0.id == "org.example.browser" })
+        #expect(item.isBundled == false)
+        #expect(item.name == "Example Browser")
+        #expect(f.model.isSelectedProfileBundled == false)
+        #expect(f.model.canResetSelectedProfile == false)
+    }
+
+    @Test("switching a profile on opens the group, switching it off keeps it selected")
+    func switchOpensGroup() {
+        let f = makeFixture(bundled: [finderProfile])
+        ownProfile(f)
+        f.model.setBrowserGroupExpanded(false)
+        f.model.setSelectedProfileIsBrowser(true)
+        #expect(f.model.isBrowserGroupExpanded)
+        f.model.setSelectedProfileIsBrowser(false)
+        #expect(f.model.selectedID == "org.example.browser")
+        #expect(f.model.browserProfiles.isEmpty)
+        #expect(f.model.otherProfiles.map(\.id).contains("org.example.browser"))
+    }
+
+    @Test("a marked profile can be renamed and deleted like any own profile")
+    func markedRenamesAndDeletes() {
+        let f = makeFixture(bundled: [finderProfile])
+        ownProfile(f)
+        f.model.setSelectedProfileIsBrowser(true)
+        f.model.renameSelectedProfile(to: "Renamed")
+        #expect(f.model.selectedProfile?.name == "Renamed")
+        f.model.deleteSelectedProfile()
+        #expect(f.model.profiles.contains { $0.id == "org.example.browser" } == false)
+    }
 }

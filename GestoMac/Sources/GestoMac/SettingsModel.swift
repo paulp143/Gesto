@@ -347,6 +347,14 @@ final class SettingsModel {
         store.update { $0.resetBundledProfileBinding(for: gesture, base: base) }
     }
 
+    /// Marks or unmarks the own profile of `bundleIdentifier` as a browser (1.7.0). `false` for an unknown or deleted profile.
+    @discardableResult
+    func setAppProfileIsBrowser(_ isBrowser: Bool, bundleIdentifier: String) -> Bool {
+        var success = false
+        store.update { success = $0.setAppProfileIsBrowser(isBrowser, bundleIdentifier: bundleIdentifier) }
+        return success
+    }
+
     @discardableResult
     func moveBundledProfileBinding(from source: GestoGesture, to target: GestoGesture, base: BundledProfileBase) -> Bool {
         var success = false

@@ -255,6 +255,17 @@ struct AppsSettingsPane: View {
                     .font(.caption)
                     .foregroundStyle(.red)
             }
+            Toggle(
+                AppProfilesSettingsModel.browserToggle,
+                isOn: Binding(
+                    get: { model.isSelectedProfileBrowser },
+                    set: { model.setSelectedProfileIsBrowser($0) }
+                )
+            )
+            .disabled(model.isRecording)
+            Text(AppProfilesSettingsModel.browserToggleNote)
+                .font(.caption)
+                .foregroundStyle(.secondary)
         }
         Section {
             ForEach(model.rows) { row in

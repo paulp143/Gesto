@@ -174,6 +174,9 @@ final class AppProfilesSettingsModel: BindingListModel {
         if let base = bundledBases[id] {
             return .bundledProfile(base)
         }
+        if let base = settings.settings.ownBrowserBase(forBundleIdentifier: id, template: .macOS) {
+            return .bundledProfile(base)
+        }
         if settings.settings.appProfile(forBundleIdentifier: id) != nil {
             return .userProfile(bundleIdentifier: id)
         }
@@ -186,8 +189,9 @@ final class AppProfilesSettingsModel: BindingListModel {
         return selection
     }
 
+    /// A shipped profile. An own profile marked as a browser is not shipped, even though its base is a bundled one.
     var isSelectedProfileBundled: Bool {
-        if case .bundledProfile = selection { return true }
+        if case .bundledProfile(let base) = selection { return !base.isOwnProfile }
         return false
     }
 
@@ -202,13 +206,13 @@ final class AppProfilesSettingsModel: BindingListModel {
         }
     }
 
-    /// Bundled and has changes (overrides or switched off).
+    /// Bundled and has changes (overrides or switched off). Own profiles marked as browsers have no factory state.
     var canResetSelectedProfile: Bool {
         switch selection {
         case .userProfile, .global, nil:
             return false
         case .bundledProfile(let base):
-            return settings.bundledProfileHasChanges(base)
+            return !base.isOwnProfile && settings.bundledProfileHasChanges(base)
         }
     }
 
@@ -251,7 +255,7 @@ final class AppProfilesSettingsModel: BindingListModel {
                     isBundled: false,
                     isEnabled: true,
                     hasChanges: false,
-                    isBrowser: false
+                    isBrowser: $0.isBrowser
                 )
             }
         return (bundled + user).sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
@@ -286,10 +290,16 @@ final class AppProfilesSettingsModel: BindingListModel {
         select(id)
     }
 
-    /// The selected user profile; `nil` for a bundled or no selection.
+    /// The selected user profile, including an own profile marked as a browser; `nil` for a shipped or no selection.
     private var selectedUserProfile: StoredAppProfile? {
-        guard case .userProfile(let id) = selection else { return nil }
-        return settings.settings.appProfile(forBundleIdentifier: id)
+        switch selection {
+        case .userProfile(let id):
+            return settings.settings.appProfile(forBundleIdentifier: id)
+        case .bundledProfile(let base) where base.isOwnProfile:
+            return settings.settings.appProfile(forBundleIdentifier: base.bundleIdentifier)
+        case .bundledProfile, .global, nil:
+            return nil
+        }
     }
 
     /// The selected bundled profile base; `nil` for a user or no selection.
@@ -525,7 +535,7 @@ final class AppProfilesSettingsModel: BindingListModel {
     /// Bundled only. Refused while recording. Switching off drops a pending duplicate and hint.
     func setSelectedProfileEnabled(_ enabled: Bool) {
         guard !isRecording else { return }
-        guard case .bundledProfile(let base) = selection else { return }
+        guard case .bundledProfile(let base) = selection, !base.isOwnProfile else { return }
         settings.setBundledProfileEnabled(enabled, base: base)
         if !enabled {
             pendingDuplicate = nil
@@ -535,11 +545,38 @@ final class AppProfilesSettingsModel: BindingListModel {
 
     /// Bundled only. Cancels a recording, clears pending state, then `settings.resetBundledProfile`.
     func resetSelectedProfileToFactory() {
-        guard case .bundledProfile(let base) = selection else { return }
+        guard case .bundledProfile(let base) = selection, !base.isOwnProfile else { return }
         cancelRecording()
         pendingDuplicate = nil
         hint = nil
         settings.resetBundledProfile(base)
+    }
+
+    // MARK: - "Als Browser behandeln"
+
+    static var browserToggle: String { Localization.text(de: "Als Browser behandeln", en: "Treat as Browser") }
+    static var browserToggleNote: String {
+        Localization.text(
+            de: "Die Browser-Gesten gelten auch in dieser App. Eigene Gesten haben Vorrang.",
+            en: "The browser gestures apply in this app too. Your own gestures take precedence."
+        )
+    }
+
+    /// The selected own profile is marked as a browser.
+    var isSelectedProfileBrowser: Bool {
+        selectedProfile?.isBrowser == true
+    }
+
+    /// Marks or unmarks the selected own profile. Refused while recording; switching clears a pending
+    /// duplicate and hint, and switching on opens the "Browser" group. Shipped profiles have no mark.
+    func setSelectedProfileIsBrowser(_ isBrowser: Bool) {
+        guard !isRecording, let id = selectedUserProfile?.key else { return }
+        settings.setAppProfileIsBrowser(isBrowser, bundleIdentifier: id)
+        pendingDuplicate = nil
+        hint = nil
+        if isBrowser {
+            isBrowserGroupExpanded = true
+        }
     }
 
     // MARK: - Gestures
