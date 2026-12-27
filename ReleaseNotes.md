@@ -3,17 +3,23 @@
 ## 1.7.0
 
 ### Neu
-- (nur macOS) Chrome und Firefox haben jetzt Browser-Gesten und ein Funktionsmenü wie Brave und Safari
+- (nur macOS) Safari, Chrome und Firefox haben jetzt Browser-Gesten und ein Funktionsmenü, wie bisher schon Brave
 - (nur Linux) Chrome hat jetzt Browser-Gesten und ein Funktionsmenü, Firefox hat ein Funktionsmenü
 - Im Tab Apps stehen die Browser in einer eigenen Gruppe „Browser“. Sie ist zu, bis Sie sie öffnen oder einen Browser auswählen
 - Eigene App-Profile lassen sich mit dem Schalter „Als Browser behandeln“ wie ein Browser einrichten. Ihre eigenen Gesten haben Vorrang, und das Profil bleibt umbenennbar und löschbar
+- (nur macOS) Neue Gesten legen Sie in einem einzigen Dialog an: Geste zeichnen oder mit Pfeilknöpfen bauen, dann eine Aktion wählen oder ein Tastenkürzel aufnehmen. Eine belegte Geste lässt sich dort ersetzen
 
 ### Verbessert
 - (nur macOS) Im Tab Apps erscheinen mitgelieferte Profile nur, wenn die App installiert ist oder das Profil geändert wurde
-- In Chrome und Firefox wechseln ↑← und ↑→ jetzt den Tab, statt Rückgängig und Wiederholen auszuführen
-- Ein eigenes Profil für Chrome oder Firefox, das Sie vorher angelegt haben, bleibt erhalten: Ihre Gesten gelten zuerst, freie Gesten füllt das mitgelieferte Profil
+- In Safari, Chrome und Firefox wechseln ↑← und ↑→ jetzt den Tab, statt Rückgängig und Wiederholen auszuführen. In Safari lädt ←↑ außerdem die Seite neu, statt umzubenennen
+- Ein eigenes Profil für Safari, Chrome oder Firefox, das Sie vorher angelegt haben, bleibt erhalten: Ihre Gesten gelten zuerst, freie Gesten füllt das mitgelieferte Profil
+- Die Farbe der Linie wählen Sie jetzt direkt, ohne vorher die Akzentfarbe abzuschalten. Breite und Farbe lassen sich getrennt zurücksetzen
+- (nur macOS) Solange die Bestätigung beim Beenden eingeschaltet ist, lässt sich ihre Geste mit keiner anderen Aktion belegen, auch nicht in App-Profilen
 - (nur macOS) Die aufklappbaren Bereiche im Tab Apps, unter „Darstellung › Linie › Erweitert“ und unter „Details“ im Tab Über Gesto öffnen sich auch, wenn Sie auf die Überschrift klicken, nicht nur auf den Pfeil
 - Chrome und Firefox sind noch nicht getestet, weder auf dem Mac noch unter Linux. Brave und Safari sind auf dem Mac geprüft
+
+### Behoben
+- (nur macOS) Im Tab Such-Menü war der letzte Eintrag abgeschnitten, ebenso Einträge langer Listen im Tab Gesperrt
 
 ## 1.6.0
 

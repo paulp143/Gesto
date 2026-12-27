@@ -3,17 +3,23 @@
 ## 1.7.0
 
 ### New
-- (macOS only) Chrome and Firefox now have browser gestures and a function menu, like Brave and Safari
+- (macOS only) Safari, Chrome and Firefox now have browser gestures and a function menu, as Brave already did
 - (Linux only) Chrome now has browser gestures and a function menu, and Firefox has a function menu
 - In the Apps tab, the browsers sit in their own group "Browser". It stays closed until you open it or select a browser
 - Own app profiles can be set up like a browser with the switch "Treat as Browser". Your own gestures take precedence, and the profile can still be renamed and deleted
+- (macOS only) You create a new gesture in a single dialog: draw it or build it with arrow buttons, then choose an action or record a keyboard shortcut. A gesture that is already in use can be replaced there
 
 ### Improved
 - (macOS only) In the Apps tab, bundled profiles appear only if their app is installed or the profile was changed
-- In Chrome and Firefox, ↑← and ↑→ now switch tabs instead of undo and redo
-- A profile of your own for Chrome or Firefox that you created before is kept: your gestures come first, and the bundled profile fills the free gestures
+- In Safari, Chrome and Firefox, ↑← and ↑→ now switch tabs instead of undo and redo. In Safari, ←↑ also reloads the page instead of renaming
+- A profile of your own for Safari, Chrome or Firefox that you created before is kept: your gestures come first, and the bundled profile fills the free gestures
+- You now pick the line color directly, without turning off the accent color first. Width and color can be reset separately
+- (macOS only) While the quit confirmation is on, its gesture cannot be assigned to any other action, not even in app profiles
 - (macOS only) The expandable sections in the Apps tab, under Appearance › Line › Advanced and under Details in About, also open when you click the heading, not only the arrow
 - Chrome and Firefox have not been tested yet, neither on the Mac nor on Linux. Brave and Safari have been checked on the Mac
+
+### Fixed
+- (macOS only) The last entry in the Search Menu tab was cut off, as were entries of long lists in the Blocked tab
 
 ## 1.6.0
 
