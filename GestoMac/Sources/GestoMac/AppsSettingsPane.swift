@@ -172,7 +172,11 @@ struct AppsSettingsPane: View {
                             .tag(item.id)
                     }
                 } label: {
+                    // The whole header row opens the group, not only the disclosure triangle.
                     Text(AppProfilesSettingsModel.browserGroupTitle)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                        .onTapGesture { model.setBrowserGroupExpanded(!model.isBrowserGroupExpanded) }
                 }
             }
         }

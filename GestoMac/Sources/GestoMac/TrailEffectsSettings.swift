@@ -77,9 +77,12 @@ struct TrailEffectsDisclosure: View {
                 }
             }
         } label: {
+            // The whole header row opens the section; the reset button keeps its own tap.
             SettingsRow(TrailEffectsText.advancedTitle, reset: settings.resetAction(for: .trailEffects)) {
                 EmptyView()
             }
+            .contentShape(Rectangle())
+            .onTapGesture { isExpanded.toggle() }
         }
         .onDisappear { sizeWriter.flush() }
     }

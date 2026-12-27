@@ -120,7 +120,7 @@ struct AboutSettingsPane: View {
                 VStack(alignment: .leading, spacing: 8) {
                     SettingsSectionHeader(title: Self.privacySectionTitle, systemImage: Self.privacySectionSymbol)
                     Text(Self.privacyText)
-                    DisclosureGroup(Self.detailsTitle, isExpanded: $showsDetails) {
+                    DisclosureGroup(isExpanded: $showsDetails) {
                         VStack(alignment: .leading, spacing: 8) {
                             Text(Self.updateExceptionText)
                             Text(Self.searchMenuText)
@@ -129,6 +129,12 @@ struct AboutSettingsPane: View {
                         .font(.callout)
                         .foregroundStyle(.secondary)
                         .padding(.top, 4)
+                    } label: {
+                        // The whole header row opens the details, not only the disclosure triangle.
+                        Text(Self.detailsTitle)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
+                            .onTapGesture { showsDetails.toggle() }
                     }
                 }
                 .frame(maxWidth: 440, alignment: .leading)
