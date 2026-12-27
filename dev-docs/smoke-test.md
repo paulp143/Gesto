@@ -267,6 +267,17 @@ Prüft die zweisprachige Oberfläche und die Spracheinstellung. macOS auf dem Ma
 - [ ] **[Nutzer]** `pkill -x gesto; LANG=de_DE.UTF-8 gesto-settings`, Sprache „English“, „Jetzt neu starten“. — **Erwartet:** Nur das Fenster startet englisch neu. **[Agent]** `pgrep -x gesto || echo "läuft nicht"` — **Erwartet:** `läuft nicht`.
 - [ ] **[Nutzer]** Zurück auf „System Language“ stellen und `pkill -x gesto`; Gesto danach normal über das Menü starten.
 
+## Browser-Profile (1.7.0)
+
+Handtest von Task 10 des Plans `plan-browser-profil.md`: nur installierte Browser. README und Neuerungen nennen die nicht getesteten Browser.
+
+- [Nutzer] Tab Apps: Die Gruppe „Browser“ ist zu; auf dem Mac erscheint VS Code nur, wenn die App installiert ist. — **Erwartet:** So wie beschrieben.
+- [Nutzer] Gruppe öffnen, Brave aus- und wieder einschalten. — **Erwartet:** Die Gruppe bleibt offen.
+- [Nutzer] Eine beliebige App hinzufügen und als Browser behandeln. — **Erwartet:** Sie steht in der Gruppe, ↑→ wechselt den Tab. Danach wieder ausschalten: Die eigenen Gesten bleiben.
+- [Nutzer] Brave und Safari: alle vier Browser-Gesten und das Funktionsmenü. — **Erwartet:** Wie bisher.
+- [Nutzer] Chrome und Firefox, jeweils installiert: alle vier Gesten, jeder Menüeintrag, in Chrome ⌘R. — **Erwartet:** Jede Aktion tut, was der Eintrag nennt.
+- [Nutzer, Linux] Bei Chrome vorher `gesto --print-active-app` ausführen, dann das Firefox-Menü prüfen. — **Erwartet:** `google-chrome` wird gemeldet; das Menü von Firefox hat die Tasten Strg+Umschalt+P und Strg+Umschalt+Y.
+
 ## Betriebssysteme
 
 | macOS | getestet | nicht getestet | Bemerkung |
