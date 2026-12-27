@@ -342,6 +342,42 @@ Gesten wie oben; „Vorlage“ heißt: nur über die Einstellungen aktivierbar, 
 | →↑ | New Tab | control + t | aktiv |
 | ↓← | Stop Loading | escape | Vorlage |
 
+**macOS: com.google.Chrome.json**
+
+| Geste | Titel / Aktion | Tasten | Status |
+|---|---|---|---|
+| ↑← | Previous Tab | option + command + ← | aktiv |
+| ↑→ | Next Tab | option + command + → | aktiv |
+| ←↑ | Reload | command + r | aktiv |
+| →↑ | New Tab | command + t | aktiv |
+| ↓← | Stop Loading | escape | Vorlage |
+
+Funktionsmenü (↓→↓): zehn Einträge wie bei Brave, mit Chrome-Tasten (z. B. Downloads ⇧⌘J).
+
+**macOS: org.mozilla.firefox.json**
+
+| Geste | Titel / Aktion | Tasten | Status |
+|---|---|---|---|
+| ↑← | Previous Tab | option + command + ← | aktiv |
+| ↑→ | Next Tab | option + command + → | aktiv |
+| ←↑ | Reload | command + r | aktiv |
+| →↑ | New Tab | command + t | aktiv |
+| ↓← | Stop Loading | escape | Vorlage |
+
+Funktionsmenü (↓→↓): zehn Einträge wie bei Brave, mit Firefox-Tasten (privates Fenster ⇧⌘P, Lesezeichen verwalten ⇧⌘O, Downloads ⌘J). Nicht auf dem Mac getestet.
+
+**Linux: google-chrome.json**
+
+| Geste | Titel / Aktion | Tasten | Status |
+|---|---|---|---|
+| ↑← | Previous Tab | control + pageUp | aktiv |
+| ↑→ | Next Tab | control + pageDown | aktiv |
+| ←↑ | Reload | control + r | aktiv |
+| →↑ | New Tab | control + t | aktiv |
+| ↓← | Stop Loading | escape | Vorlage |
+
+Funktionsmenü: wie das Chromium-Profil. Nicht unter Linux getestet.
+
 **Linux: code.json**
 
 | Geste | Titel / Aktion | Tasten | Status |
@@ -369,6 +405,8 @@ Gesten wie oben; „Vorlage“ heißt: nur über die Einstellungen aktivierbar, 
 | ←↑ | Reload | control + r | aktiv |
 | →↑ | New Tab | control + t | aktiv |
 | ↓← | Stop Loading | escape | Vorlage |
+
+Funktionsmenü (ab 1.7.0): wie das Chromium-Profil, mit Strg+Umschalt+P für das private Fenster und Strg+Umschalt+Y für Downloads.
 
 **Linux: org.gnome.nautilus.json**
 

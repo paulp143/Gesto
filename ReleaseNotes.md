@@ -5,14 +5,14 @@
 ### Neu
 - (nur macOS) Chrome und Firefox haben jetzt Browser-Gesten und ein Funktionsmenü wie Brave und Safari
 - (nur Linux) Chrome hat jetzt Browser-Gesten und ein Funktionsmenü, Firefox hat ein Funktionsmenü
-- Im Tab Apps stehen die Browser in einer eigenen Gruppe „Browser“. Sie ist zu, bis Sie einen Browser auswählen
+- Im Tab Apps stehen die Browser in einer eigenen Gruppe „Browser“. Sie ist zu, bis Sie sie öffnen oder einen Browser auswählen
 - Eigene App-Profile lassen sich mit dem Schalter „Als Browser behandeln“ wie ein Browser einrichten. Ihre eigenen Gesten haben Vorrang, und das Profil bleibt umbenennbar und löschbar
 
 ### Verbessert
 - (nur macOS) Im Tab Apps erscheinen mitgelieferte Profile nur, wenn die App installiert ist oder das Profil geändert wurde
 - In Chrome und Firefox wechseln ↑← und ↑→ jetzt den Tab, statt Rückgängig und Wiederholen auszuführen
 - Ein eigenes Profil für Chrome oder Firefox, das Sie vorher angelegt haben, bleibt erhalten: Ihre Gesten gelten zuerst, freie Gesten füllt das mitgelieferte Profil
-- Chrome und Firefox sind auf dem Mac noch nicht getestet. Brave und Safari sind geprüft
+- Chrome und Firefox sind noch nicht getestet, weder auf dem Mac noch unter Linux. Brave und Safari sind auf dem Mac geprüft
 
 ## 1.6.0
 

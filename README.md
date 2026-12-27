@@ -416,10 +416,10 @@ Gesto ships no profile for Claude Desktop (`com.anthropic.claudefordesktop`). Yo
 
 ### Chrome
 
-`Profiles/com.google.Chrome.json` adds four active gestures in Chrome (macOS only). ← (Back), → (Forward), ←→ (Close Tab) and →← (Reopen Closed Tab) stay global, so their switches in the settings work in Chrome too. The tab switches use ⌥⌘← and ⌥⌘→, as in Chrome's help.
+`Profiles/com.google.Chrome.json` adds four active gestures in Chrome on macOS. ← (Back), → (Forward), ←→ (Close Tab) and →← (Reopen Closed Tab) stay global, so their switches in the settings work in Chrome too. The tab switches use ⌥⌘← and ⌥⌘→, as in Chrome's help.
 
 - **Function menu (↓→↓):** New Tab, New Window, New Private Window, Reopen Closed Tab, Reload, Bookmark This Tab, Bookmark Manager, History, Downloads, Developer Tools.
-- **Not tested on a Mac:** Chrome follows Google's keyboard shortcut help and the shortcuts of the Brave profile. Only Brave and Safari have been checked on a Mac.
+- **Not tested on a Mac:** Chrome follows Google's keyboard shortcut help and the shortcuts of the Brave profile. Only Brave and Safari have been checked on a Mac. On Linux, the Chrome profile (`google-chrome`) has the same gestures and menu as the Chromium profile and is not tested.
 
 | Gesture | HUD title | Shortcut |
 |---|---|---|
@@ -433,7 +433,7 @@ Gesto ships no profile for Claude Desktop (`com.anthropic.claudefordesktop`). Yo
 
 ### Firefox
 
-`Profiles/org.mozilla.firefox.json` adds four active gestures in Firefox (macOS only). ← (Back), → (Forward), ←→ (Close Tab) and →← (Reopen Closed Tab) stay global, so their switches in the settings work in Firefox too. The tab switches use ⌥⌘← and ⌥⌘→.
+`Profiles/org.mozilla.firefox.json` adds four active gestures in Firefox on macOS. On Linux, Firefox gets the function menu (since 1.7.0, not tested) with its own keys for private window and downloads. ← (Back), → (Forward), ←→ (Close Tab) and →← (Reopen Closed Tab) stay global, so their switches in the settings work in Firefox too. The tab switches use ⌥⌘← and ⌥⌘→.
 
 - **Function menu (↓→↓):** New Tab, New Window, New Private Window, Reopen Closed Tab, Reload, Bookmark This Tab, Bookmark Manager, History, Downloads, Developer Tools.
 - **Not tested on a Mac:** Firefox follows Mozilla's shortcut documentation. Only Brave and Safari have been checked on a Mac.
