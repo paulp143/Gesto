@@ -82,7 +82,10 @@ struct TrailEffectsDisclosure: View {
                 EmptyView()
             }
             .contentShape(Rectangle())
-            .onTapGesture { isExpanded.toggle() }
+            .onTapGesture {
+                // The triangle animates on its own; a tap on the header needs the same animation.
+                withAnimation { isExpanded.toggle() }
+            }
         }
         .onDisappear { sizeWriter.flush() }
     }

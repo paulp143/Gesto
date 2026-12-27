@@ -176,7 +176,12 @@ struct AppsSettingsPane: View {
                     Text(AppProfilesSettingsModel.browserGroupTitle)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .contentShape(Rectangle())
-                        .onTapGesture { model.setBrowserGroupExpanded(!model.isBrowserGroupExpanded) }
+                        .onTapGesture {
+                            // The triangle animates on its own; a tap on the header needs the same animation.
+                            withAnimation {
+                                model.setBrowserGroupExpanded(!model.isBrowserGroupExpanded)
+                            }
+                        }
                 }
             }
         }

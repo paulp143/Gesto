@@ -134,7 +134,10 @@ struct AboutSettingsPane: View {
                         Text(Self.detailsTitle)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .contentShape(Rectangle())
-                            .onTapGesture { showsDetails.toggle() }
+                            .onTapGesture {
+                                // The triangle animates on its own; a tap on the header needs the same animation.
+                                withAnimation { showsDetails.toggle() }
+                            }
                     }
                 }
                 .frame(maxWidth: 440, alignment: .leading)
