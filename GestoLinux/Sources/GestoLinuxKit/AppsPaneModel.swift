@@ -65,16 +65,23 @@ public enum AppsPaneModel {
         }
         let taken = Set(bases.map(\.key))
         let own = settings.appProfiles.filter { !taken.contains($0.key) && !$0.isDeleted }.map { profile in
-            AppProfileRow(
+            // A profile marked as a browser shows the browser template's gestures with its own ones on top (1.7.0).
+            let scope: GestureScope
+            if let marked = settings.ownBrowserBase(forBundleIdentifier: profile.bundleIdentifier, template: .linux) {
+                scope = .bundledProfile(marked)
+            } else {
+                scope = .ownProfile(bundleIdentifier: profile.bundleIdentifier)
+            }
+            return AppProfileRow(
                 identifier: profile.bundleIdentifier,
                 name: profile.name,
                 isOwn: true,
-                isBrowser: false,
+                isBrowser: profile.isBrowser,
                 isEnabled: true,
                 isCustomized: false,
                 canReset: false,
                 caption: "",
-                entries: entries(.ownProfile(bundleIdentifier: profile.bundleIdentifier), settings),
+                entries: entries(scope, settings),
                 isStorable: true
             )
         }
@@ -102,7 +109,16 @@ public enum AppsPaneModel {
             return settings.isBundledProfileDeleted(base) ? nil : .bundledProfile(base)
         }
         guard let profile = settings.appProfile(forBundleIdentifier: identifier), !profile.isDeleted else { return nil }
+        if let marked = settings.ownBrowserBase(forBundleIdentifier: identifier, template: .linux) {
+            return .bundledProfile(marked)
+        }
         return .ownProfile(bundleIdentifier: profile.bundleIdentifier)
+    }
+
+    /// Marks or unmarks an own profile as a browser (1.7.0). `false` for an unknown or deleted profile.
+    @discardableResult
+    public static func setIsBrowser(_ isBrowser: Bool, _ identifier: String, in settings: inout GestoSettings) -> Bool {
+        settings.setAppProfileIsBrowser(isBrowser, bundleIdentifier: identifier)
     }
 
     /// A bundled profile stays gone (see `deleteBundledProfile`), an own one is removed.

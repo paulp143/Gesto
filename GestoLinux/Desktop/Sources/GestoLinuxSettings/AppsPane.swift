@@ -162,7 +162,8 @@ final class AppsPane {
             guard let view = AppProfileView(
                 identifier: identifier, controller: controller, bases: bases, note: note,
                 parent: { [unowned self] in parentWindow },
-                close: { [unowned self] in closeProfile() }
+                close: { [unowned self] in closeProfile() },
+                reload: { [unowned self] in open(identifier) }
             ) else { return }
             openProfile = view
             gesto_box_remove_all(detail)

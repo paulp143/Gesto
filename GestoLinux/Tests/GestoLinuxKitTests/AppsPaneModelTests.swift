@@ -122,4 +122,55 @@ struct AppsPaneModelTests {
         #expect(groups.browsers.isEmpty)
         #expect(groups.others.count == rows.count)
     }
+
+    // MARK: - "Als Browser behandeln" on Linux (1.7.0)
+
+    private let ownIdentifier = "org.example.editor"
+
+    @Test func markingAnOwnProfileKeepsItsRowAndAddsTheTemplate() throws {
+        var settings = GestoSettings.default
+        settings.createAppProfile(editor, bundled: Self.bases)
+        #expect(AppsPaneModel.setIsBrowser(true, ownIdentifier, in: &settings))
+        let marked = try #require(row(ownIdentifier, settings))
+        #expect(marked.isOwn)
+        #expect(marked.isBrowser)
+        #expect(marked.canReset == false)
+        #expect(marked.isCustomized == false)
+        #expect(marked.entries.contains { $0.label == "Previous Tab" })
+    }
+
+    @Test func markingChangesTheScopeToTheBrowserTemplate() throws {
+        var settings = GestoSettings.default
+        settings.createAppProfile(editor, bundled: Self.bases)
+        #expect(AppsPaneModel.scope(for: ownIdentifier, settings: settings, bases: Self.bases) == .ownProfile(bundleIdentifier: ownIdentifier))
+        _ = AppsPaneModel.setIsBrowser(true, ownIdentifier, in: &settings)
+        guard case .bundledProfile(let base)? = AppsPaneModel.scope(for: ownIdentifier, settings: settings, bases: Self.bases) else {
+            Issue.record("a marked profile has no browser scope")
+            return
+        }
+        #expect(base.isOwnProfile)
+        #expect(base.bundleIdentifier == ownIdentifier)
+    }
+
+    @Test func unmarkingReturnsTheOwnScope() throws {
+        var settings = GestoSettings.default
+        settings.createAppProfile(editor, bundled: Self.bases)
+        _ = AppsPaneModel.setIsBrowser(true, ownIdentifier, in: &settings)
+        #expect(AppsPaneModel.setIsBrowser(false, ownIdentifier, in: &settings))
+        #expect(try #require(row(ownIdentifier, settings)).isBrowser == false)
+        #expect(AppsPaneModel.scope(for: ownIdentifier, settings: settings, bases: Self.bases) == .ownProfile(bundleIdentifier: ownIdentifier))
+    }
+
+    @Test func deletingAMarkedProfileRemovesIt() {
+        var settings = GestoSettings.default
+        settings.createAppProfile(editor, bundled: Self.bases)
+        _ = AppsPaneModel.setIsBrowser(true, ownIdentifier, in: &settings)
+        AppsPaneModel.delete(ownIdentifier, bases: Self.bases, in: &settings)
+        #expect(row(ownIdentifier, settings) == nil)
+    }
+
+    @Test func markingAnUnknownProfileIsRefused() {
+        var settings = GestoSettings.default
+        #expect(AppsPaneModel.setIsBrowser(true, "org.example.none", in: &settings) == false)
+    }
 }
