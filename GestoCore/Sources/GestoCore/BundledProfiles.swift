@@ -52,9 +52,11 @@ extension GestoSettings {
         appProfiles.append(profile)
     }
 
-    /// `true` if a diff entry is stored (any override or switched off).
+    /// `true` if the profile is deleted, switched off or has at least one override. A stored entry with
+    /// no override and switched on (e.g. an own profile for the same app that is still empty) is no change.
     public func bundledProfileHasChanges(_ base: BundledProfileBase) -> Bool {
-        bundledDiff(base) != nil
+        guard let diff = bundledDiff(base) else { return false }
+        return diff.isDeleted || !diff.isEnabled || !diff.bindingOverrides.isEmpty
     }
 
     /// Override, else base; `nil` if removed or unbound.

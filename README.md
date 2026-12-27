@@ -414,9 +414,43 @@ Gesto ships no profile for Claude Desktop (`com.anthropic.claudefordesktop`). Yo
 - Neither gesture replaces a global gesture; all global gestures keep working in Claude.
 - New Project and voice mode are not included, because Claude Desktop has no keyboard shortcut for them.
 
+### Chrome
+
+`Profiles/com.google.Chrome.json` adds four active gestures in Chrome (macOS only). ← (Back), → (Forward), ←→ (Close Tab) and →← (Reopen Closed Tab) stay global, so their switches in the settings work in Chrome too. The tab switches use ⌥⌘← and ⌥⌘→, as in Chrome's help.
+
+- **Function menu (↓→↓):** New Tab, New Window, New Private Window, Reopen Closed Tab, Reload, Bookmark This Tab, Bookmark Manager, History, Downloads, Developer Tools.
+- **Not tested on a Mac:** Chrome follows Google's keyboard shortcut help and the shortcuts of the Brave profile. Only Brave and Safari have been checked on a Mac.
+
+| Gesture | HUD title | Shortcut |
+|---|---|---|
+| ↑← | Previous Tab | ⌥⌘← |
+| ↑→ | Next Tab | ⌥⌘→ |
+| ←↑ | Reload | ⌘R |
+| →↑ | New Tab | ⌘T |
+
+**Template (off by default):** Listed in the **Apps** tab as dimmed „Vorlage: … (aus)“ row with an „Aktivieren“ button:
+- **↓← – Stop Loading** (`Esc`) — while off, ↓← does what the global gesture does.
+
+### Firefox
+
+`Profiles/org.mozilla.firefox.json` adds four active gestures in Firefox (macOS only). ← (Back), → (Forward), ←→ (Close Tab) and →← (Reopen Closed Tab) stay global, so their switches in the settings work in Firefox too. The tab switches use ⌥⌘← and ⌥⌘→.
+
+- **Function menu (↓→↓):** New Tab, New Window, New Private Window, Reopen Closed Tab, Reload, Bookmark This Tab, Bookmark Manager, History, Downloads, Developer Tools.
+- **Not tested on a Mac:** Firefox follows Mozilla's shortcut documentation. Only Brave and Safari have been checked on a Mac.
+
+| Gesture | HUD title | Shortcut |
+|---|---|---|
+| ↑← | Previous Tab | ⌥⌘← |
+| ↑→ | Next Tab | ⌥⌘→ |
+| ←↑ | Reload | ⌘R |
+| →↑ | New Tab | ⌘T |
+
+**Template (off by default):** Listed in the **Apps** tab as dimmed „Vorlage: … (aus)“ row with an „Aktivieren“ button:
+- **↓← – Stop Loading** (`Esc`) — while off, ↓← does what the global gesture does.
+
 ### Changing the bundled profiles
 
-Bundled profiles (VS Code, Finder, Brave, Safari, Apple Mail) can be customized or turned off in the **Apps** tab of the settings:
+Bundled profiles (VS Code, Finder, Brave, Safari, Chrome, Firefox, Apple Mail) can be customized or turned off in the **Apps** tab of the settings:
 
 - **Enable/disable switch:** Turning a bundled profile off keeps the profile in the list, but disables all of its app-specific gestures. While off, only global gestures apply in that app.
 - **Customizations:** Every gesture in a bundled profile can be changed, removed, supplemented with new gestures, or re-recorded just like global bindings. Changes are stored as an overlay diff over the bundled defaults, referencing profile shortcuts by their title. If you previously created a user profile for an app that later gains a bundled profile, your existing overrides automatically become customizations on top of the bundled defaults.
