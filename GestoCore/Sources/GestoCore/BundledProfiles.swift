@@ -32,9 +32,11 @@ extension GestoSettings {
         return boundAction(for: reference)
     }
 
-    /// `false` only if a stored entry for `base` has `isEnabled == false`.
+    /// `false` only if a stored entry for `base` has `isEnabled == false`. An own profile marked as a browser
+    /// has no switch and is always on.
     public func isBundledProfileEnabled(_ base: BundledProfileBase) -> Bool {
-        bundledDiff(base)?.isEnabled ?? true
+        if base.isOwnProfile { return true }
+        return bundledDiff(base)?.isEnabled ?? true
     }
 
     /// `true` if the user deleted the profile (issue #346).
@@ -45,6 +47,7 @@ extension GestoSettings {
     /// Deletes the bundled profile: it stays gone after a restart or an update, and its app uses the global
     /// gestures. `resetBundledProfile` brings it back.
     public mutating func deleteBundledProfile(_ base: BundledProfileBase) {
+        guard !base.isOwnProfile else { return }
         guard let profile = StoredAppProfile(
             bundleIdentifier: base.bundleIdentifier, name: base.bundleIdentifier, isDeleted: true
         ) else { return }
@@ -145,13 +148,66 @@ extension GestoSettings {
     }
 
     /// Effective bundled profiles (diff applied, switched-off ones absent), then user profiles
-    /// without bundled ids (issue #74). Settings changes only, never per gesture.
-    public func profileCatalog(global: ActionBindings, bundled: [BundledProfileBase]) -> ProfileCatalog {
-        ProfileCatalog(
+    /// without bundled ids (issue #74). Own profiles marked as browsers (1.7.0) count as bundled profiles over
+    /// `browserTemplate`, unless a shipped profile of the same app exists. Settings changes only, never per gesture.
+    public func profileCatalog(global: ActionBindings, bundled: [BundledProfileBase], browserTemplate: BrowserTemplate) -> ProfileCatalog {
+        let shippedKeys = Set(bundled.map(\.key))
+        let markedBases = appProfiles.compactMap { profile -> BundledProfileBase? in
+            guard !shippedKeys.contains(profile.key) else { return nil }
+            return ownBrowserBase(forBundleIdentifier: profile.bundleIdentifier, template: browserTemplate)
+        }
+        let bases = bundled + markedBases
+        return ProfileCatalog(
             global: global,
-            bundled: bundled.compactMap { bundledActionProfile($0) },
-            user: appProfileActionProfiles(excludingBundleIdentifiers: bundled.map(\.bundleIdentifier))
+            bundled: bases.compactMap { bundledActionProfile($0) },
+            user: appProfileActionProfiles(excludingBundleIdentifiers: bases.map(\.bundleIdentifier))
         )
+    }
+
+    /// The base of the own profile of `bundleIdentifier` if it is marked as a browser: the template's gestures,
+    /// with the profile's own gestures as diff. `nil` if there is no such profile, it is deleted or not marked.
+    /// A shipped profile of the same app takes precedence; callers check that first.
+    public func ownBrowserBase(forBundleIdentifier bundleIdentifier: String, template: BrowserTemplate) -> BundledProfileBase? {
+        guard let stored = appProfile(forBundleIdentifier: bundleIdentifier), stored.isBrowser, !stored.isDeleted else {
+            return nil
+        }
+        return BundledProfileBase(
+            ActionProfile(
+                bundleIdentifier: stored.bundleIdentifier,
+                source: StoredAppProfile.source,
+                bindings: template.bindings,
+                templates: template.templates,
+                menu: template.menu
+            ),
+            isOwnProfile: true
+        )
+    }
+
+    /// Marks or unmarks the own profile of `bundleIdentifier` as a browser (1.7.0). Switching removes the
+    /// removed gestures and the template's shortcut references, in both directions, so no dead reference stays
+    /// that only the template could resolve. Own gestures stay. `false` for an unknown or deleted profile.
+    @discardableResult
+    public mutating func setAppProfileIsBrowser(_ isBrowser: Bool, bundleIdentifier: String) -> Bool {
+        guard let index = appProfiles.firstIndex(where: { $0.key == bundleIdentifier.lowercased() }),
+              !appProfiles[index].isDeleted else { return false }
+        guard appProfiles[index].isBrowser != isBrowser else { return true }
+        appProfiles[index].isBrowser = isBrowser
+        appProfiles[index].bindingOverrides = appProfiles[index].bindingOverrides.filter { entry in
+            switch entry.value {
+            case .removed: false
+            case .bound(.profileShortcut): false
+            case .bound: true
+            }
+        }
+        return true
+    }
+
+    /// `false` for an own base whose profile was deleted or unmarked after the base was read, so a stale
+    /// base cannot write into a profile it no longer describes.
+    private func isCurrentBase(_ base: BundledProfileBase) -> Bool {
+        guard base.isOwnProfile else { return true }
+        guard let stored = appProfile(forBundleIdentifier: base.bundleIdentifier) else { return false }
+        return stored.isBrowser && !stored.isDeleted
     }
 
     /// Binds/removes like `setGlobalBinding`, normalized against `base`. `false` and no change for an
@@ -162,7 +218,7 @@ extension GestoSettings {
         for gesture: Gesture,
         base: BundledProfileBase
     ) -> Bool {
-        guard !gesture.isEmpty, !isBundledProfileDeleted(base) else { return false }
+        guard !gesture.isEmpty, !isBundledProfileDeleted(base), isCurrentBase(base) else { return false }
         if let reference {
             guard boundAction(for: reference, base: base) != nil else { return false }
         }
@@ -191,6 +247,7 @@ extension GestoSettings {
 
     /// Drops the override of `gesture`: a default returns, an added gesture disappears.
     public mutating func resetBundledProfileBinding(for gesture: Gesture, base: BundledProfileBase) {
+        guard isCurrentBase(base) else { return }
         var overrides = bundledDiff(base)?.bindingOverrides ?? [:]
         overrides[gesture] = nil
         writeBundledDiff(overrides, isEnabled: isBundledProfileEnabled(base), base: base)
@@ -205,7 +262,7 @@ extension GestoSettings {
         to target: Gesture,
         base: BundledProfileBase
     ) -> Bool {
-        guard !target.isEmpty, source != target, !isBundledProfileDeleted(base) else { return false }
+        guard !target.isEmpty, source != target, !isBundledProfileDeleted(base), isCurrentBase(base) else { return false }
         guard let ref = bundledProfileReference(for: source, base: base),
               boundAction(for: ref, base: base) != nil else { return false }
         guard bundledProfileReference(for: target, base: base) == nil else { return false }
@@ -217,12 +274,14 @@ extension GestoSettings {
 
     /// Switches the bundled profile on or off; overrides stay.
     public mutating func setBundledProfileEnabled(_ enabled: Bool, base: BundledProfileBase) {
+        guard !base.isOwnProfile else { return }
         let current = bundledDiff(base)?.bindingOverrides ?? [:]
         writeBundledDiff(current, isEnabled: enabled, base: base)
     }
 
     /// Factory reset: removes the stored entry (all gesture changes gone, switched on).
     public mutating func resetBundledProfile(_ base: BundledProfileBase) {
+        guard !base.isOwnProfile else { return }
         appProfiles.removeAll { $0.key == base.key }
     }
 
@@ -250,6 +309,11 @@ extension GestoSettings {
         }
 
         let index = appProfiles.firstIndex { $0.key == base.key }
+        if base.isOwnProfile {
+            // The stored entry is the user's own profile: its gestures change, but it is never created or removed here.
+            if let index { appProfiles[index].bindingOverrides = normalized }
+            return
+        }
         if let index, appProfiles[index].isDeleted {
             // Switching a deleted profile on restores it; anything else leaves it deleted.
             if isEnabled { appProfiles.remove(at: index) }

@@ -35,7 +35,7 @@ final class AppsPane {
         if let userProfilesDirectory { directories.append(userProfilesDirectory) }
         directories.append(dataDirectory + "/profiles")
         let files = DirectoryProfileStorage(directories: directories).loadProfileFiles()
-        bases = ProfileCatalog.load(files, global: LinuxActionMap.defaults).catalog.profiles.map(BundledProfileBase.init)
+        bases = ProfileCatalog.load(files, global: LinuxActionMap.defaults).catalog.profiles.map { BundledProfileBase($0) }
 
         root = gesto_box_new(1, 8)
         gesto_widget_set_margins(root, 16)

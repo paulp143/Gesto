@@ -169,7 +169,7 @@ struct BundledProfileUpdateTests {
         #expect(entry?.origin == .added)
         #expect(entry?.reference == .profileShortcut(title: "Reload Window"))
         let global = ActionBindings([gTarget: .builtIn(.back)])
-        let catalog = s.profileCatalog(global: global, bundled: [base2])
+        let catalog = s.profileCatalog(global: global, bundled: [base2], browserTemplate: .macOS)
         #expect(catalog.bindings(forBundleIdentifier: "com.microsoft.VSCode").action(for: gTarget) == nil)
 
         s.resetBundledProfileBinding(for: gTarget, base: base2)
@@ -185,7 +185,7 @@ struct BundledProfileUpdateTests {
         s.setBundledProfileBinding(.builtIn(.undo), for: gDownUp, base: base)
 
         let global = ActionBindings([Gesture(.left): .builtIn(.back), Gesture(.right): .builtIn(.forward)])
-        let catalog = s.profileCatalog(global: global, bundled: [base])
+        let catalog = s.profileCatalog(global: global, bundled: [base], browserTemplate: .macOS)
 
         let vsCodeBindings = catalog.bindings(forBundleIdentifier: "com.microsoft.VSCode")
         #expect(vsCodeBindings.action(for: gDownUp) == .builtIn(.undo))
@@ -200,7 +200,7 @@ struct BundledProfileUpdateTests {
         s.setBundledProfileEnabled(false, base: base)
 
         let global = ActionBindings([Gesture(.left): .builtIn(.back)])
-        let catalog = s.profileCatalog(global: global, bundled: [base])
+        let catalog = s.profileCatalog(global: global, bundled: [base], browserTemplate: .macOS)
 
         #expect(catalog.profile(forBundleIdentifier: "com.microsoft.VSCode") == nil)
         #expect(catalog.bindings(forBundleIdentifier: "com.microsoft.VSCode").action(for: Gesture(.left)) == .builtIn(.back))
@@ -224,7 +224,7 @@ struct BundledProfileUpdateTests {
         s.addAppProfile(safari, reservedBundleIdentifiers: ["com.microsoft.VSCode"])
 
         let global = ActionBindings(.globalDefaults)
-        let catalog = s.profileCatalog(global: global, bundled: [base])
+        let catalog = s.profileCatalog(global: global, bundled: [base], browserTemplate: .macOS)
 
         #expect(catalog.profiles.map(\.bundleIdentifier) == ["com.microsoft.VSCode", "com.apple.Safari"])
     }
@@ -237,7 +237,7 @@ struct BundledProfileUpdateTests {
 
         // If bundled bases does not include VS Code:
         let global = ActionBindings(.globalDefaults)
-        let catalog = s.profileCatalog(global: global, bundled: [])
+        let catalog = s.profileCatalog(global: global, bundled: [], browserTemplate: .macOS)
 
         #expect(catalog.profile(forBundleIdentifier: "com.microsoft.VSCode")?.source == StoredAppProfile.source)
     }

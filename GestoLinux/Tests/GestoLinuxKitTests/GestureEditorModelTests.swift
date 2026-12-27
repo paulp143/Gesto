@@ -198,7 +198,7 @@ struct GestureEditorModelTests {
     @Test func aBundledProfileOffersItsOwnShortcuts() throws {
         let base = try #require(
             try ProfileCatalog.load(LinuxProfilesTests.files(), global: Self.defaults).catalog.profiles
-                .map(BundledProfileBase.init).first { $0.bundleIdentifier == "firefox" })
+                .map { BundledProfileBase($0) }.first { $0.bundleIdentifier == "firefox" })
         let model = GestureEditorModel(scope: .bundledProfile(base), mode: .change(Gesture(.up, .left)), settings: .default)
         let previous = try index(of: .profileShortcut(title: "Previous Tab"), in: model)
         #expect(model.selectedChoice == previous)

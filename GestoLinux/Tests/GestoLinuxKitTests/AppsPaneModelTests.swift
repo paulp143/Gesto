@@ -6,7 +6,7 @@ import Testing
 struct AppsPaneModelTests {
     private static let bases: [BundledProfileBase] =
         (try? LinuxProfilesTests.files()).map {
-            ProfileCatalog.load($0, global: LinuxActionMap.defaults).catalog.profiles.map(BundledProfileBase.init)
+            ProfileCatalog.load($0, global: LinuxActionMap.defaults).catalog.profiles.map { BundledProfileBase($0) }
         } ?? []
 
     private let editor = LauncherApp(bundleIdentifier: "org.example.editor", name: "Editor")!
@@ -63,7 +63,7 @@ struct AppsPaneModelTests {
         AppsPaneModel.delete("firefox", bases: Self.bases, in: &settings)
         #expect(row("firefox", settings) == nil)
         let catalog = settings.profileCatalog(
-            global: settings.globalBindings(defaults: LinuxActionMap.defaults), bundled: [firefox])
+            global: settings.globalBindings(defaults: LinuxActionMap.defaults), bundled: [firefox], browserTemplate: .linux)
         #expect(catalog.profile(forBundleIdentifier: "firefox") == nil)
     }
 

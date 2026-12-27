@@ -119,6 +119,14 @@ struct LinuxProfilesTests {
         }
     }
 
+    /// Every icon of the Linux browser template has a GTK name, so marked browsers show their menu icons (1.7.0).
+    @Test func everyBrowserTemplateIconMapsToGtk() throws {
+        for entry in BrowserTemplate.linux.menu {
+            let icon = try #require(entry.icon, "browser template: \(entry.title) has no icon")
+            #expect(LinuxFunctionMenuIcons.gtkIconName(forSymbol: icon) != nil, "browser template: \(icon)")
+        }
+    }
+
     /// The recorded Zorin classes select their profile through the catalog (case-insensitive).
     @Test(arguments: [("Brave-browser", "brave-browser"), ("com.microsoft.VSCode", "com.microsoft.VSCode"), ("Firefox", "firefox")])
     func recordedClassesSelectTheirProfile(identifier: String, expected: String) throws {

@@ -16,7 +16,7 @@ struct SettingsPaneModelsTests {
     }
 
     private static func bases() throws -> [BundledProfileBase] {
-        try ProfileCatalog.load(LinuxProfilesTests.files(), global: defaults).catalog.profiles.map(BundledProfileBase.init)
+        try ProfileCatalog.load(LinuxProfilesTests.files(), global: defaults).catalog.profiles.map { BundledProfileBase($0) }
     }
 
     // MARK: Gestures
