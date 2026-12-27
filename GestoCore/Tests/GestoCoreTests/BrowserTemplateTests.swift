@@ -123,3 +123,27 @@ struct BundledProfileChangesTests {
         #expect(settingsWith(overridden).bundledProfileHasChanges(chromeBase()) == true)
     }
 }
+
+/// A Chrome profile the user created before 1.7.0 keeps its own gestures when the shipped Chrome profile arrives.
+@Suite("Chrome profile created before the update")
+struct ChromeProfileBeforeUpdateTests {
+    @Test("own gestures win over the shipped Chrome gestures, free ones are filled by the shipped profile")
+    func ownGesturesWin() throws {
+        var settings = GestoSettings()
+        settings.appProfiles = [try #require(StoredAppProfile(
+            bundleIdentifier: "com.google.Chrome",
+            name: "Chrome",
+            bindingOverrides: [Gesture(.up, .left): .bound(.builtIn(.paste))]
+        ))]
+        let shipped = BundledProfileBase(ActionProfile(
+            bundleIdentifier: "com.google.Chrome",
+            source: "com.google.Chrome.json",
+            bindings: BrowserTemplate.macOS.bindings,
+            templates: BrowserTemplate.macOS.templates,
+            menu: BrowserTemplate.macOS.menu
+        ))
+        #expect(settings.bundledProfileReference(for: Gesture(.up, .left), base: shipped) == .builtIn(.paste))
+        #expect(settings.bundledProfileReference(for: Gesture(.up, .right), base: shipped) == .profileShortcut(title: "Next Tab"))
+        #expect(settings.bundledProfileHasChanges(shipped))
+    }
+}
