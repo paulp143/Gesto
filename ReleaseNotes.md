@@ -12,6 +12,7 @@
 - (nur macOS) Im Tab Apps erscheinen mitgelieferte Profile nur, wenn die App installiert ist oder das Profil geändert wurde
 - In Chrome und Firefox wechseln ↑← und ↑→ jetzt den Tab, statt Rückgängig und Wiederholen auszuführen
 - Ein eigenes Profil für Chrome oder Firefox, das Sie vorher angelegt haben, bleibt erhalten: Ihre Gesten gelten zuerst, freie Gesten füllt das mitgelieferte Profil
+- (nur macOS) Die aufklappbaren Bereiche im Tab Apps, unter „Darstellung › Linie › Erweitert“ und unter „Details“ im Tab Über Gesto öffnen sich auch, wenn Sie auf die Überschrift klicken, nicht nur auf den Pfeil
 - Chrome und Firefox sind noch nicht getestet, weder auf dem Mac noch unter Linux. Brave und Safari sind auf dem Mac geprüft
 
 ## 1.6.0
