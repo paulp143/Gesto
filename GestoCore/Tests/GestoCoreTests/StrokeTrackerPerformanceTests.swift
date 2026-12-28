@@ -119,4 +119,20 @@ final class StrokeTrackerPerformanceTests: XCTestCase {
             }
         }
     }
+
+    /// Two triggers (issue #376): the same stroke through the arbitrating tracker.
+    func testTwoTriggerStrokePerformance() throws {
+        let events = Self.typicalStroke()
+        let hold = try XCTUnwrap(GestureTrigger(holding: [.control, .option]))
+        var tracker = GestureTriggerTracker(triggers: GestureTriggers(.secondaryButtonDrag, second: hold))
+        var last = StrokeDecision.passThrough
+        measure {
+            for _ in 0..<1_000 {
+                for event in events {
+                    last = tracker.handleWithFeedback(event).decision
+                }
+            }
+        }
+        XCTAssertEqual(last, .deliver(Gesture(.right, .down)))
+    }
 }
