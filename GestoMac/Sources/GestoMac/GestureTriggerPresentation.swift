@@ -3,6 +3,9 @@ import GestoCore
 /// German and English labels of the gesture triggers in the General tab (issue #260). Kept out of GestoCore,
 /// which has no user-facing text.
 extension GestureTrigger {
+    /// The presets of the macOS picker, in its order (issue #375).
+    static let macPresets: [GestureTrigger] = presets + [controlOptionHold]
+
     /// Name of the trigger in the picker.
     var displayName: String {
         switch self {
@@ -42,6 +45,11 @@ extension GestureTrigger {
             Localization.text(
                 de: "Halte ⇧ beim Drücken der linken Maustaste. Ein Klick ohne Strich wird mit ⇧ nachgespielt. Mit ⇧ wählt Finder sonst Bereiche aus.",
                 en: "Hold ⇧ while pressing the left mouse button. A click without a stroke is replayed with ⇧. Otherwise ⇧ selects ranges in Finder."
+            )
+        case .controlOptionHold:
+            Localization.text(
+                de: "Halte ⌃⌥ und bewege die Maus oder einen Finger auf dem Trackpad. Die Geste gilt, wenn du beide Tasten loslässt; ein Klick oder eine andere Taste bricht ab.",
+                en: "Hold ⌃⌥ and move the mouse or one finger on the trackpad. The gesture applies when you release both keys; a click or another key cancels."
             )
         default:
             customDetail

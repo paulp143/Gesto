@@ -7,12 +7,23 @@ import Testing
 struct GestureTriggerSettingsModelTests {
     @Test("every trigger has its own non-empty name and description")
     func namesAndDetailsAreUniqueAndFilled() {
-        let names = GestureTrigger.presets.map(\.displayName)
-        let details = GestureTrigger.presets.map(\.detail)
+        let names = GestureTrigger.macPresets.map(\.displayName)
+        let details = GestureTrigger.macPresets.map(\.detail)
         #expect(names.allSatisfy { !$0.isEmpty })
         #expect(details.allSatisfy { !$0.isEmpty })
-        #expect(Set(names).count == GestureTrigger.presets.count)
-        #expect(Set(details).count == GestureTrigger.presets.count)
+        #expect(Set(names).count == GestureTrigger.macPresets.count)
+        #expect(Set(details).count == GestureTrigger.macPresets.count)
+    }
+
+    @Test("⌃⌥ is a preset with its own description in both languages")
+    func controlOptionPresetTexts() {
+        #expect(GestureTrigger.macPresets == GestureTrigger.presets + [.controlOptionHold])
+        #expect(GestureTrigger.controlOptionHold.displayName == "⌃⌥ halten")
+        #expect(GestureTrigger.controlOptionHold.detail.contains("Trackpad"))
+        Localization.$override.withValue(.english) {
+            #expect(GestureTrigger.controlOptionHold.displayName == "Hold ⌃⌥")
+            #expect(GestureTrigger.controlOptionHold.detail.contains("one finger on the trackpad"))
+        }
     }
 
     @Test("the right-button drag keeps its name")
