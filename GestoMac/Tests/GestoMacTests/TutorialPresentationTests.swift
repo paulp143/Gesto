@@ -168,4 +168,22 @@ struct TutorialPresentationTests {
             #expect(TutorialPresentation.settingsTour[0].text.hasPrefix("Choose which gesture"))
         }
     }
+
+    @MainActor
+    @Test func tutorialNamesBothTriggers() {
+        let second = GestureTrigger.controlOptionHold
+        #expect(TutorialPresentation.explanation(for: .basicGestures, second: second)
+            == GestureTriggers(.secondaryButtonDrag, second: second).howTo)
+        #expect(TutorialPresentation.instruction(for: .anyGesture, second: second)
+            == "Zeichne eine beliebige Geste mit einem der beiden Auslöser.")
+        #expect(TutorialPresentation.hint(for: .noGesture, expected: .anyGesture, second: second)
+            == "Kein Strich erkannt. Halte den Auslöser beim Bewegen gedrückt.")
+        #expect(TutorialPresentation.instruction(for: .direction(.right), second: second)
+            == TutorialPresentation.instruction(for: .direction(.right)))
+        Localization.$override.withValue(.english) {
+            #expect(TutorialPresentation.instruction(for: .anyGesture, second: second) == "Draw any gesture with either trigger.")
+            #expect(TutorialPresentation.hint(for: .noGesture, expected: .anyGesture, second: second)
+                == "No stroke recognized. Keep holding the trigger while you move.")
+        }
+    }
 }

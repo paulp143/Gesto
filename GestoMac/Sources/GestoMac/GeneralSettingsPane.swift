@@ -11,12 +11,14 @@ struct GeneralSettingsPane: View {
     @Bindable var updateCheck: UpdateCheckModel
     /// Delete action and status of the statistics section (issues #214, #215).
     @Bindable var statistics: StatisticsSettingsModel
-    /// The trigger section: preset picker and recorder for a custom trigger (issue #281).
-    let gestureTrigger: GestureTriggerSettingsModel
+    /// The two trigger rows (issues #281, #377).
+    let gestureTrigger: GestureTriggerRows
     /// The language section: the choice and the restart it needs (issue #262).
     let language: LanguageSettingsModel
     /// Opens the onboarding tutorial at step 1 (issue #103). Changes no setting.
     let startTutorial: @MainActor () -> Void
+
+    @Environment(\.isSettingsPaneActive) private var isPaneActive
 
     static let languageSectionSymbol = "globe"
     static var gesturesSectionTitle: String { Localization.text(de: "Gesten", en: "Gestures") }
@@ -31,6 +33,10 @@ struct GeneralSettingsPane: View {
         )
     }
     static var gestureTriggerTitle: String { Localization.text(de: "Auslöser", en: "Trigger") }
+    static var secondTriggerTitle: String { Localization.text(de: "Zweiter Auslöser", en: "Second trigger") }
+    static var secondTriggerSubtitle: String {
+        Localization.text(de: "Zusätzlich aktiv, zum Beispiel fürs Trackpad", en: "Also active, for example for the trackpad")
+    }
     static var loginSectionTitle: String { Localization.text(de: "Anmeldung", en: "Login") }
     static let loginSectionSymbol = "power"
     static var launchAtLoginTitle: String { Localization.text(de: "Bei Anmeldung starten", en: "Launch at login") }
@@ -87,41 +93,18 @@ struct GeneralSettingsPane: View {
                     Toggle(Self.gesturesToggleTitle, isOn: $settings.gesturesEnabled)
                         .toggleStyle(.switch)
                 }
-                SettingsRow(
+                triggerRows(
                     Self.gestureTriggerTitle,
                     subtitle: settings.gestureTrigger.detail,
+                    model: gestureTrigger.first,
                     reset: settings.isModified(.gestureTrigger) ? resetGestureTrigger : nil
-                ) {
-                    Picker(Self.gestureTriggerTitle, selection: triggerChoice) {
-                        ForEach(GestureTrigger.presets, id: \.self) { trigger in
-                            Text(trigger.displayName).tag(GestureTriggerSettingsModel.Choice.preset(trigger))
-                        }
-                        Text(GestureTrigger.customChoiceTitle).tag(GestureTriggerSettingsModel.Choice.custom)
-                    }
-                    .labelsHidden()
-                }
-                if gestureTrigger.choice == .custom {
-                    SettingsRow(gestureTrigger.trigger.displayName) {
-                        Button(gestureTrigger.isRecording ? Self.cancelRecordingTitle : Self.recordTitle) {
-                            if gestureTrigger.isRecording {
-                                gestureTrigger.cancelRecording()
-                            } else {
-                                gestureTrigger.startRecording()
-                            }
-                        }
-                    }
-                    .onDisappear { gestureTrigger.cancelRecording() }
-                    if let hint = gestureTrigger.hint {
-                        Text(hint)
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
-                    }
-                    ForEach(gestureTrigger.warnings, id: \.self) { warning in
-                        Text(warning)
-                            .font(.callout)
-                            .foregroundStyle(.orange)
-                    }
-                }
+                )
+                triggerRows(
+                    Self.secondTriggerTitle,
+                    subtitle: Self.secondTriggerSubtitle,
+                    model: gestureTrigger.second,
+                    reset: settings.isModified(.secondGestureTrigger) ? resetSecondTrigger : nil
+                )
             } header: {
                 SettingsSectionHeader(title: Self.gesturesSectionTitle, systemImage: Self.gesturesSectionSymbol)
             }
@@ -187,6 +170,72 @@ struct GeneralSettingsPane: View {
             }
         }
         .formStyle(.grouped)
+        // The pane stays mounted behind other tabs, so leaving the tab ends a recording and removes old hints.
+        .onChange(of: isPaneActive) { _, active in
+            if !active { endTriggerInteraction() }
+        }
+        .onDisappear { endTriggerInteraction() }
+    }
+
+    /// One trigger: its menu, the recorder of a custom trigger, and hints and warnings (issues #281, #377).
+    @ViewBuilder
+    private func triggerRows(
+        _ title: String,
+        subtitle: String,
+        model: GestureTriggerSettingsModel,
+        reset: (@MainActor () -> Void)?
+    ) -> some View {
+        SettingsRow(title, subtitle: subtitle, reset: reset) {
+            triggerPicker(title, model: model)
+        }
+        if model.choice == .custom {
+            SettingsRow(model.trigger?.displayName ?? GestureTrigger.customChoiceTitle) {
+                Button(model.isRecording ? Self.cancelRecordingTitle : Self.recordTitle) {
+                    if model.isRecording {
+                        model.cancelRecording()
+                    } else {
+                        model.startRecording()
+                    }
+                }
+            }
+            .onDisappear { model.cancelRecording() }
+        }
+        // Outside the custom block: a refused recording falls back to the preset or "off" and must still explain itself.
+        if let hint = model.hint {
+            Text(hint)
+                .font(.callout)
+                .foregroundStyle(.secondary)
+        }
+        if model.choice == .custom {
+            ForEach(model.warnings, id: \.self) { warning in
+                Text(warning)
+                    .font(.callout)
+                    .foregroundStyle(.orange)
+            }
+        }
+        if let warning = model.overlapWarning {
+            Text(warning)
+                .font(.callout)
+                .foregroundStyle(.orange)
+        }
+    }
+
+    /// The trigger menu. The entry the other trigger uses cannot be selected.
+    private func triggerPicker(_ title: String, model: GestureTriggerSettingsModel) -> some View {
+        Picker(title, selection: Binding(get: { model.choice }, set: { model.choice = $0 })) {
+            ForEach(model.options, id: \.self) { option in
+                Text(GestureTriggerSettingsModel.title(for: option))
+                    .tag(option)
+                    .selectionDisabled(model.isUnavailable(option))
+            }
+        }
+        .labelsHidden()
+    }
+
+    /// Ends a recording and removes old hints of both rows.
+    private func endTriggerInteraction() {
+        gestureTrigger.first.endInteraction()
+        gestureTrigger.second.endInteraction()
     }
 
     /// The install part of the Updates section (issue #196): the buttons, or the progress of a running install.
@@ -234,16 +283,22 @@ struct GeneralSettingsPane: View {
 
     /// Resets "Auslöser" to the right-button drag (issue #260).
     private var resetGestureTrigger: @MainActor () -> Void {
-        { settings.reset(.gestureTrigger) }
+        {
+            endTriggerInteraction()
+            settings.reset(.gestureTrigger)
+        }
+    }
+
+    /// Turns the second trigger off, its default (issue #377).
+    private var resetSecondTrigger: @MainActor () -> Void {
+        {
+            endTriggerInteraction()
+            settings.reset(.secondGestureTrigger)
+        }
     }
 
     /// The language picker's selection, read from and written to the language model (issue #262).
     private var languageChoice: Binding<LanguagePreference> {
         Binding(get: { language.preference }, set: { language.select($0) })
-    }
-
-    /// The picker's selection, read from and written to the trigger model (issue #281).
-    private var triggerChoice: Binding<GestureTriggerSettingsModel.Choice> {
-        Binding(get: { gestureTrigger.choice }, set: { gestureTrigger.choice = $0 })
     }
 }

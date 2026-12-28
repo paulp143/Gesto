@@ -65,7 +65,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         dependencies: SettingsDependencies(
             status: statusModel,
             settings: settingsModel,
-            gestureTrigger: gestureTriggerModel,
+            gestureTrigger: gestureTriggerRows,
             language: languageSettings,
             launchAtLogin: launchAtLogin,
             actionMap: actionMap,
@@ -187,7 +187,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let self else { return TutorialExercise.basicGestures(back: nil, undo: nil) }
             return self.settingsModel.settings.tutorialBasicExercises(defaults: self.actionMap)
         },
-        trigger: { [weak self] in self?.settingsModel.gestureTrigger ?? .secondaryButtonDrag }
+        triggers: { [weak self] in self?.settingsModel.gestureTriggers ?? GestureTriggers(.secondaryButtonDrag) }
     )
     /// Material of the help bar and the app menu (issues #38, #39). Read on every show, never per event.
     private var overlayMaterial: OverlayMaterial {
@@ -252,8 +252,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     )
     /// Mouse-down watch of the help bar; follows the gesture trigger (issue #279).
     private let helpBarMouseDownMonitor = SystemMouseDownMonitor()
-    /// The General tab's trigger section: preset picker and recorder (issue #281).
-    private lazy var gestureTriggerModel = GestureTriggerSettingsModel(settings: settingsModel)
+    /// The General tab's two trigger rows (issues #281, #377).
+    private lazy var gestureTriggerRows = GestureTriggerRows(settings: settingsModel)
     /// Starts or activates the app the user clicked in the menu.
     private let appLauncher = WorkspaceAppLauncher()
     /// Launcher for "App aktivieren" gestures (issue #80): a HUD hint instead of a beep when the app is missing.
@@ -421,6 +421,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let functionController = functionMenuController
         let source = MacGestureEventTap(
             trigger: settingsModel.settings.gestureTrigger,
+            secondTrigger: settingsModel.settings.secondGestureTrigger,
             configuration: settingsModel.settings.recognizerConfiguration,
             feedback: gestureFeedback,
             menu: AppMenuTracker(apps: appliedLauncherApps),
@@ -598,9 +599,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Hands a changed gesture trigger to the event tap (issue #260). Called on settings changes only. If the tap
     /// cannot be started again, the input controller reports it through its usual status.
     private func applyGestureTrigger(_ settings: GestoSettings) {
-        helpBarMouseDownMonitor.setTrigger(settings.gestureTrigger)
-        guard let eventTap, eventTap.trigger != settings.gestureTrigger else { return }
-        if !eventTap.setTrigger(settings.gestureTrigger) {
+        helpBarMouseDownMonitor.setTriggers(settings.gestureTriggers)
+        guard let eventTap, eventTap.triggers != settings.gestureTriggers else { return }
+        if !eventTap.setTrigger(settings.gestureTrigger, second: settings.secondGestureTrigger) {
             inputController?.refresh()
         }
     }

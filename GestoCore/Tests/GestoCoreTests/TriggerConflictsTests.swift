@@ -72,4 +72,34 @@ struct TriggerConflictsTests {
         #expect(!conflicts(GestureTrigger.controlPrimaryButtonDrag, .linux).contains(.controlClickIsSecondaryClick))
         #expect(conflicts(GestureTrigger.controlPrimaryButtonDrag, .linux) == [.selectionModifier])
     }
+
+    private func overlap(_ first: GestureTrigger, _ second: GestureTrigger) -> [TriggerOverlap?] {
+        [
+            TriggerConflicts.overlap(GestureTriggers(first, second: second)),
+            TriggerConflicts.overlap(GestureTriggers(second, second: first)),
+        ]
+    }
+
+    @Test func aPlainButtonAlreadyCoversItsModifierForms() throws {
+        #expect(overlap(.secondaryButtonDrag, try button(.secondary, [.option])) == [.alreadyCovered, .alreadyCovered])
+    }
+
+    @Test func heldModifiersStartBeforeTriggersThatNeedThem() throws {
+        let hold = try #require(GestureTrigger(holding: [.control, .option]))
+        let key = GestureTrigger(key: try #require(TriggerKey(code: 105, label: "F13")), modifiers: [.control, .option])
+        #expect(overlap(hold, try button(.primary, [.control, .option])) == [.startsEarly, .startsEarly])
+        #expect(overlap(hold, key) == [.startsEarly, .startsEarly])
+        #expect(overlap(hold, try #require(GestureTrigger(holding: [.control]))) == [.startsEarly, .startsEarly])
+    }
+
+    @Test func independentTriggersDoNotOverlap() throws {
+        let hold = try #require(GestureTrigger(holding: [.control, .option]))
+        let f13 = GestureTrigger(key: try #require(TriggerKey(code: 105, label: "F13")))
+        let controlF13 = GestureTrigger(key: try #require(TriggerKey(code: 105, label: "F13")), modifiers: [.control])
+        #expect(overlap(.secondaryButtonDrag, hold) == [nil, nil])
+        #expect(overlap(hold, .controlPrimaryButtonDrag) == [nil, nil])
+        #expect(overlap(f13, controlF13) == [nil, nil])
+        #expect(overlap(.optionPrimaryButtonDrag, .controlPrimaryButtonDrag) == [nil, nil])
+        #expect(TriggerConflicts.overlap(GestureTriggers(.secondaryButtonDrag)) == nil)
+    }
 }

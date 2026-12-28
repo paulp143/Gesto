@@ -201,10 +201,25 @@ Zeile 1 ist der Standard und steht oben (Schritte 7 bis 12). Die Schritte nutzen
 63. [Nutzer] Aufnehmen → ⌃⌥ halten und loslassen, dann ⌃⌥ halten und bewegen. — **Erwartet:** Anzeige „⌃⌥ halten“. Geste beim Loslassen. ⌃⌥ + Pfeil in einer App ohne Bewegung wirkt normal, ohne Geste.
 64. [Nutzer] Aufnehmen → einfacher Linksklick. — **Erwartet:** Hinweis „Linksklick ohne Zusatztaste geht nicht …“. Die Einstellung bleibt unverändert.
 65. [Nutzer] Aufnehmen → ⌃ + Linksklick. — **Erwartet:** Aufgenommen, orange Warnung „⌃ + Linksklick ist unter macOS ein Rechtsklick …“.
-66. [Nutzer] Mit dem Auslöser aus Schritt 62 auf dem Trackpad ziehen (Zwei-Finger-Bewegung bei gehaltenem ⌃⌥). — **Erwartet:** Eine Geste wird gezeichnet und ausgeführt.
-67. [Nutzer] Auslöser aus Schritt 61: TextEdit in Einstellungen → Gesperrt eintragen, in TextEdit F13 tippen. — **Erwartet:** F13 kommt normal an, keine Geste.
-68. [Nutzer] Auslöser aus Schritt 61, Statusmenü → „Gesten erkennen“ aus. Taste tippen. — **Erwartet:** Die Taste kommt normal an.
+66. [Nutzer] Mit dem Auslöser aus Schritt 63 auf dem Trackpad zeichnen (einen Finger bewegen bei gehaltenem ⌃⌥). — **Erwartet:** Eine Geste wird gezeichnet und ausgeführt.
+67. [Nutzer] Auslöser aus Schritt 62: TextEdit in Einstellungen → Gesperrt eintragen, in TextEdit F13 tippen. — **Erwartet:** F13 kommt normal an, keine Geste.
+68. [Nutzer] Auslöser aus Schritt 62, Statusmenü → „Gesten erkennen“ aus. Taste tippen. — **Erwartet:** Die Taste kommt normal an.
 69. [Nutzer] Systemeinstellungen → Datenschutz & Sicherheit → Eingabeüberwachung ansehen, dann Auslöser aus Schritt 62 eine Minute nutzen, dabei normal tippen. — **Erwartet:** Gesto steht nicht in der Liste, und es erschien keine Abfrage. Die CPU in der Aktivitätsanzeige bleibt nahe 0 %.
+
+## macOS: Zweiter Auslöser (Phase 22, #374)
+
+Mit Maus und Trackpad. Auslöser: „Rechtsklick ziehen“.
+
+- [ ] **[Nutzer]** Einstellungen › Allgemein › Zweiter Auslöser öffnen. — **Erwartet:** „Aus“ ist gewählt, „Rechtsklick ziehen“ ist ausgegraut.
+- [ ] **[Nutzer]** „⌃⌥ halten“ wählen, das Menü „Auslöser“ öffnen. — **Erwartet:** Dort ist „⌃⌥ halten“ ausgegraut.
+- [ ] **[Nutzer]** Abwechselnd mit der Maus (Rechtsklick ziehen) und dem Trackpad (⌃⌥ halten, ein Finger) ←, ↓ (App-Menü), das Such-Menü und das Funktionsmenü zeichnen. — **Erwartet:** Beides wirkt gleich, ohne Umstellen.
+- [ ] **[Nutzer]** Rechtsklick ohne Bewegung. — **Erwartet:** Das Kontextmenü erscheint.
+- [ ] **[Nutzer]** ⌃⌥ mit einer Pfeiltaste drücken und dabei die Maus bewegen. — **Erwartet:** Das Kürzel erreicht die App, keine Geste.
+- [ ] **[Nutzer]** ⌃⌥ halten, zeichnen und dabei rechts klicken und ziehen. — **Erwartet:** Die erste Linie verschwindet, der Rechtsklick zeichnet eine neue Geste. Nach dem Loslassen startet nichts von selbst.
+- [ ] **[Nutzer]** „Eigener Auslöser …“ beim zweiten Auslöser, dann rechts klicken. — **Erwartet:** „Wird schon als Auslöser verwendet“, die Einstellung bleibt.
+- [ ] **[Nutzer]** Auslöser „⌃⌥ halten“, zweiter „Rechtsklick ziehen“, dann den ersten zurücksetzen. — **Erwartet:** Erster „Rechtsklick ziehen“, zweiter „Aus“.
+- [ ] **[Nutzer]** Tutorial erneut starten, zweiter Auslöser an. — **Erwartet:** Der Kopftext nennt beide und ist nicht abgeschnitten.
+- [ ] **[Nutzer]** Eine App sperren und dort beide Auslöser nutzen. — **Erwartet:** Keine Geste, Klick und Tasten kommen normal an.
 
 ## Linux: Auslöser (#282)
 
@@ -296,6 +311,7 @@ Funktionen aus [gesto_features.md](../gesto_features.md), die Event-Tap oder Ber
 | Bedienungshilfen-Berechtigung erteilen, entziehen, Statusanzeige | 4, 7, 8, 38 |
 | Gestenmodus per Auslöser (Standard Rechts-Ziehen), Kontextmenü beim Loslassen (#5, #9) | 9, 10, 12 |
 | Trackpad: Zwei-Finger-Klick und ziehen | 11 |
+| Zweiter Auslöser (#374) | Abschnitt „macOS: Zweiter Auslöser“ |
 | Gesto Wrapped: Menüeintrag, Mitteilung, Erlaubnis, Fenster, PNG (#217, #219) | 54–58 |
 | Spur und Anzeige mit Hinweiszeilen (#27) | 9, 19 |
 | Globale Kernaktionen (#7), deutsche Tastatur (#43) | 13–18 |

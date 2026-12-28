@@ -125,6 +125,11 @@ public struct StrokeTracker: Sendable {
         }
     }
 
+    /// Records the held modifiers without starting a stroke, while another trigger owns the input (issue #376).
+    mutating func noteModifiers(_ now: PointerModifiers) {
+        lastModifiers = now
+    }
+
     /// `true` from the swallowed trigger key down (or the modifier start) until its up or `cancel()`.
     public var isTriggerKeyHeld: Bool { keyHeld }
 

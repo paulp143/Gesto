@@ -117,10 +117,11 @@ struct ResettableSettingTests {
     @Test("all cases in display order")
     func allCasesOrder() {
         // Issue #177 appended the overlay settings; issue #214 added statistics after the update check;
-        // issue #229 appended the search menu; issue #260 appended the gesture trigger; issue #306 the trail effects.
+        // issue #229 appended the search menu; issue #260 appended the gesture trigger; issue #306 the trail effects;
+        // issue #376 the second trigger after the first.
         #expect(ResettableSetting.allCases == [
             .gesturesEnabled, .helpBar, .liquidGlass, .updateCheck, .statistics,
-            .hudPosition, .helpBarPosition, .trailWidth, .trailColor, .directionTolerance, .searchMenu, .gestureTrigger,
+            .hudPosition, .helpBarPosition, .trailWidth, .trailColor, .directionTolerance, .searchMenu, .gestureTrigger, .secondGestureTrigger,
             .trailEffects,
         ])
     }

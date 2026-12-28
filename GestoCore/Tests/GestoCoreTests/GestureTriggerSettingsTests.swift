@@ -146,4 +146,16 @@ struct GestureTriggerSettingsTests {
         let identifier = try #require(trigger.presetIdentifier)
         #expect(try decode(#"{"gestureTrigger":"\#(identifier)"}"#).gestureTrigger == trigger)
     }
+
+    @Test func controlOptionHoldIsStoredAsAnObjectAndNotListedForLinux() throws {
+        #expect(GestureTrigger.controlOptionHold == GestureTrigger(holding: [.control, .option]))
+        #expect(GestureTrigger.controlOptionHold.presetIdentifier == nil)
+        // The Linux picker shows `presets` by index, so the list must stay as it is.
+        #expect(!GestureTrigger.presets.contains(.controlOptionHold))
+        var settings = GestoSettings.default
+        settings.setGestureTrigger(.controlOptionHold)
+        let json = try encodedJSON(settings)
+        #expect(json.contains(#""gestureTrigger":{"modifiers":["control","option"]}"#))
+        #expect(try decode(json).gestureTrigger == .controlOptionHold)
+    }
 }

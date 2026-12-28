@@ -96,7 +96,9 @@ func makeTestSettingsDependencies(
     return SettingsDependencies(
         status: GestureStatusModel(),
         settings: settings,
-        gestureTrigger: GestureTriggerSettingsModel(settings: settings),
+        gestureTrigger: GestureTriggerRows(
+            settings: settings, driver: TriggerRecorderDriver(install: { _ in NSObject() }, remove: { _ in })
+        ),
         language: LanguageSettingsModel(settings: settings, launchPreference: .system, restart: {}),
         launchAtLogin: LaunchAtLoginModel(service: FakeLoginItemService()),
         actionMap: .globalDefaults,

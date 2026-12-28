@@ -3,6 +3,9 @@ import GestoCore
 /// German and English labels of the gesture triggers in the General tab (issue #260). Kept out of GestoCore,
 /// which has no user-facing text.
 extension GestureTrigger {
+    /// The presets of the macOS picker, in its order (issue #375).
+    static let macPresets: [GestureTrigger] = presets + [controlOptionHold]
+
     /// Name of the trigger in the picker.
     var displayName: String {
         switch self {
@@ -42,6 +45,11 @@ extension GestureTrigger {
             Localization.text(
                 de: "Halte ⇧ beim Drücken der linken Maustaste. Ein Klick ohne Strich wird mit ⇧ nachgespielt. Mit ⇧ wählt Finder sonst Bereiche aus.",
                 en: "Hold ⇧ while pressing the left mouse button. A click without a stroke is replayed with ⇧. Otherwise ⇧ selects ranges in Finder."
+            )
+        case .controlOptionHold:
+            Localization.text(
+                de: "Halte ⌃⌥ und bewege die Maus oder einen Finger auf dem Trackpad. Die Geste gilt, wenn du beide Tasten loslässt; ein Klick oder eine andere Taste bricht ab.",
+                en: "Hold ⌃⌥ and move the mouse or one finger on the trackpad. The gesture applies when you release both keys; a click or another key cancels."
             )
         default:
             customDetail
@@ -223,5 +231,34 @@ extension TriggerConflict {
         case .windowManagerDrag, .desktopOverviewKey:
             ""
         }
+    }
+}
+
+extension TriggerOverlap {
+    /// Warning below the second trigger (issue #377).
+    var macMessage: String {
+        switch self {
+        case .alreadyCovered:
+            Localization.text(
+                de: "Die Auslöser überschneiden sich: Einer gilt schon mit jeder Zusatztaste, der andere bringt nichts Zusätzliches.",
+                en: "The triggers overlap: one already works with any modifier key, so the other adds nothing."
+            )
+        case .startsEarly:
+            Localization.text(
+                de: "Die Auslöser überschneiden sich: Schon beim Halten der Zusatztasten beginnt ein Strich.",
+                en: "The triggers overlap: holding the modifier keys already starts a stroke."
+            )
+        }
+    }
+}
+
+extension GestureTriggers {
+    /// How to perform the trigger, and the second one if it is on (issue #378).
+    var howTo: String {
+        guard let second else { return first.howTo }
+        return Localization.text(
+            de: "\(first.howTo) Oder: \(second.howTo)",
+            en: "\(first.howTo) Or: \(second.howTo)"
+        )
     }
 }

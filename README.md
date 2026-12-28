@@ -128,6 +128,8 @@ The only exception is the optional update check. It is off by default (General �
 
 The function menu (↓→↓) counts only that the menu was opened on macOS, never the entry you chose.
 
+On macOS, Gesto sees keyboard events only while one of your triggers is a key or a set of modifiers. The one exception: while the app menu is open, Gesto checks key presses for Escape, which closes it. With a key as trigger or second trigger, every key press is compared with that key and not kept. With modifiers only, Gesto sees modifier changes and, while you draw, only that another key was pressed, not which one. Nothing typed is stored, logged, counted or transmitted.
+
 On Linux under Wayland with GNOME (since 1.4.0), the optional extension runs inside GNOME Shell and talks only to Gesto, through a local socket that only your account can open; the socket separates users, not programs of the same user. It reads selected text (the primary selection, never the clipboard) only for the search menu. The text stays in memory of the Gesto daemon only while the menu is open, also for a web search, and is never stored, logged or counted; a web search passes the search address to your default browser as an argument, and Gesto itself makes no request. Key triggers see only the key codes of the trigger; nothing typed is stored, logged or transmitted. Website blocking (Linux, since 1.4.0, off by default) reads the host and path of the page in front over the accessibility services of the desktop, and nothing else of the page: no title, no text, no query and no fragment of the address. Host and path are never stored or logged. While blocking is on and a Chromium browser is in front, the change notices of other elements and apps on the accessibility bus (a tab or selection changed, a title changed, a page loaded, a window became active) also reach the Gesto agent; it drops them unread, without looking at what they carry, and only the notices of the browser in front trigger a new read. If Gesto has to turn the accessibility services on for it, it asks first, remembers that in a small file in `~/.config/gesto`, and turns them off again only when you turn the blocking off and no screen reader runs (it only reads that value, never sets it). Linux has no statistics.
 
 ## Updating
@@ -181,7 +183,7 @@ Hold the **trigger** and drag to draw a gesture, then release. By default the tr
 
 ### Triggers
 
-Choose the trigger in **General › Gesten › Auslöser**. The five presets are the right button (default), the middle button, and **⌥**, **⌃** or **⇧** with the left button. **Eigener Auslöser …** records your own: a mouse button (including side buttons), a button with modifiers, a single key such as F13, or a set of modifiers alone. Both platforms offer the same kinds.
+Choose the trigger in **General › Gesten › Auslöser**. The five presets are the right button (default), the middle button, and **⌥**, **⌃** or **⇧** with the left button. macOS also offers **hold ⌃⌥** (since 1.8.0): hold both keys and move the mouse or one finger on the trackpad, without a click. **Eigener Auslöser …** records your own: a mouse button (including side buttons), a button with modifiers, a single key such as F13, or a set of modifiers alone. Both platforms offer the same kinds.
 
 | Kind | Example | Notes |
 |---|---|---|
@@ -191,6 +193,8 @@ Choose the trigger in **General › Gesten › Auslöser**. The five presets are
 | Modifiers only | ⌃⌥ | Hold the modifiers and draw. Typing shortcuts with them does not start a stroke. |
 
 A plain left click cannot be a trigger, because every normal click would be delayed. Warnings explain clashes with system gestures (for example ⌃ + left click on macOS, or Alt + left drag on Linux), and they never block a choice.
+
+On macOS you can add a **second trigger** (since 1.8.0) in **General › Gesten › Zweiter Auslöser**. It is off by default. Both triggers are active at the same time and perform the same gestures, for example the right button for the mouse and ⌃⌥ for the trackpad. Gesto does not tell the devices apart: both triggers work with either. The same trigger cannot be chosen twice, and a warning explains pairs that overlap.
 
 Limits: on macOS some function keys belong to the system and may never reach Gesto. On Linux, key and modifier triggers need X11 with XInput 2.2, or (since 1.4.0) Wayland with GNOME 46 and its extension turned on; under any other Wayland, or without XInput 2.2, Gesto runs the right-button drag and says so. Under Wayland there is no Super trigger, a single modifier key costs its other uses while held (Alt+click, for example), other keys and clicks do not reach the app while a gesture with a key or modifier trigger is drawn, and apps that take over shortcuts themselves (virtual machines, remote desktop) do not pass a single-key trigger on. On Linux, a key trigger with modifiers (for example Control + F13) does not end its stroke when you press another key during it. A downgrade to an older version turns a custom trigger into the right-button drag.
 

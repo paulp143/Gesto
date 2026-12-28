@@ -187,7 +187,7 @@ struct BindingRowView<Model: BindingListModel>: View {
             }
 
             if isRecordingThisRow {
-                Text(GlobalBindingsSettingsModel.recordingHint(for: settings.gestureTrigger))
+                Text(GlobalBindingsSettingsModel.recordingHint(for: settings.gestureTrigger, second: settings.secondGestureTrigger))
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }

@@ -181,4 +181,34 @@ struct GeneralSettingsPaneTests {
             #expect(GeneralSettingsPane.restartTutorialButton == "Start")
         }
     }
+
+    @Test("second trigger texts in both languages")
+    func secondTriggerTexts() {
+        #expect(GeneralSettingsPane.secondTriggerTitle == "Zweiter Auslöser")
+        #expect(GeneralSettingsPane.secondTriggerSubtitle == "Zusätzlich aktiv, zum Beispiel fürs Trackpad")
+        Localization.$override.withValue(.english) {
+            #expect(GeneralSettingsPane.secondTriggerTitle == "Second trigger")
+            #expect(GeneralSettingsPane.secondTriggerSubtitle == "Also active, for example for the trackpad")
+        }
+    }
+
+    @Test("lays out with a second trigger, an overlap warning and a recording")
+    func laysOutWithSecondTrigger() {
+        let dependencies = makeTestSettingsDependencies()
+        dependencies.settings.gestureTrigger = .controlOptionHold
+        dependencies.settings.secondGestureTrigger = GestureTrigger(button: .primary, modifiers: [.control, .option])
+        #expect(dependencies.gestureTrigger.second.overlapWarning != nil)
+        dependencies.gestureTrigger.second.startRecording()
+        defer { dependencies.gestureTrigger.second.cancelRecording() }
+        let host = NSHostingController(rootView: GeneralSettingsPane(
+            settings: dependencies.settings,
+            launchAtLogin: dependencies.launchAtLogin,
+            updateCheck: dependencies.updateCheck,
+            statistics: dependencies.statistics,
+            gestureTrigger: dependencies.gestureTrigger,
+            language: dependencies.language,
+            startTutorial: {}
+        ))
+        #expect(host.view.fittingSize.height > 0)
+    }
 }
