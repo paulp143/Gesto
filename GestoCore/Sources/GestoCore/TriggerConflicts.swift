@@ -20,6 +20,14 @@ public enum TriggerConflict: Sendable, Equatable {
     case singleModifier
 }
 
+/// How two triggers get in each other's way (issue #377). A warning only, like `TriggerConflict`.
+public enum TriggerOverlap: Sendable, Equatable {
+    /// One is a button without modifiers, so it already works with any modifier and the other adds nothing.
+    case alreadyCovered
+    /// Holding the modifiers of one already starts a stroke on the way to the other.
+    case startsEarly
+}
+
 public enum TriggerConflicts {
     /// The warnings for `trigger` on `platform`, in the order of the rules above. `isTypingKey` tells whether a
     /// key code is needed for typing (the platform decides this from its keyboard layout).
@@ -52,5 +60,22 @@ public enum TriggerConflicts {
             result.append(.singleModifier)
         }
         return result
+    }
+
+    /// The overlap of the two triggers, whichever is first; `nil` without a second trigger or an overlap.
+    public static func overlap(_ triggers: GestureTriggers) -> TriggerOverlap? {
+        guard let second = triggers.second else { return nil }
+        return overlap(of: triggers.first, with: second) ?? overlap(of: second, with: triggers.first)
+    }
+
+    private static func overlap(of broader: GestureTrigger, with narrower: GestureTrigger) -> TriggerOverlap? {
+        switch (broader.input, narrower.input) {
+        case (.button(let mine), .button(let theirs)) where mine == theirs && broader.modifiers.isEmpty:
+            return .alreadyCovered
+        case (.modifiers, _) where broader.modifiers.isSubset(of: narrower.modifiers):
+            return .startsEarly
+        default:
+            return nil
+        }
     }
 }
