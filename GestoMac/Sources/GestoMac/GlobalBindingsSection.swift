@@ -46,7 +46,7 @@ struct GlobalBindingsSection: View {
                         .font(.callout)
                         .foregroundStyle(.secondary)
                     if model.isRecording, model.hint == nil {
-                        Text(GlobalBindingsSettingsModel.recordingHint(for: settings.gestureTrigger))
+                        Text(GlobalBindingsSettingsModel.recordingHint(for: settings.gestureTrigger, second: settings.secondGestureTrigger))
                             .font(.callout)
                             .foregroundStyle(.secondary)
                     }

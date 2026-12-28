@@ -233,3 +233,32 @@ extension TriggerConflict {
         }
     }
 }
+
+extension TriggerOverlap {
+    /// Warning below the second trigger (issue #377).
+    var macMessage: String {
+        switch self {
+        case .alreadyCovered:
+            Localization.text(
+                de: "Die Auslöser überschneiden sich: Einer gilt schon mit jeder Zusatztaste, der andere bringt nichts Zusätzliches.",
+                en: "The triggers overlap: one already works with any modifier key, so the other adds nothing."
+            )
+        case .startsEarly:
+            Localization.text(
+                de: "Die Auslöser überschneiden sich: Schon beim Halten der Zusatztasten beginnt ein Strich.",
+                en: "The triggers overlap: holding the modifier keys already starts a stroke."
+            )
+        }
+    }
+}
+
+extension GestureTriggers {
+    /// How to perform the trigger, and the second one if it is on (issue #378).
+    var howTo: String {
+        guard let second else { return first.howTo }
+        return Localization.text(
+            de: "\(first.howTo) Oder: \(second.howTo)",
+            en: "\(first.howTo) Or: \(second.howTo)"
+        )
+    }
+}

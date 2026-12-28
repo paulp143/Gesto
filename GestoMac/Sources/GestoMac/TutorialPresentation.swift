@@ -32,8 +32,8 @@ enum TutorialPresentation {
     }
     /// Intro of the basic-gestures step: how to perform the trigger the user chose (issue #279). The default is
     /// the right-button drag, the trigger the tutorial taught before triggers became a setting.
-    static func basicGesturesIntro(for trigger: GestureTrigger = .secondaryButtonDrag) -> String {
-        trigger.howTo
+    static func basicGesturesIntro(for trigger: GestureTrigger = .secondaryButtonDrag, second: GestureTrigger? = nil) -> String {
+        GestureTriggers(trigger, second: second).howTo
     }
     /// Headline of the first step; the later steps use their own title.
     static var welcomeTitle: String { Localization.text(de: "Willkommen bei Gesto", en: "Welcome to Gesto") }
@@ -112,10 +112,10 @@ enum TutorialPresentation {
     }
 
     /// Intro of the step, shown in the header above the practice area.
-    static func explanation(for step: TutorialStep, trigger: GestureTrigger = .secondaryButtonDrag) -> String {
+    static func explanation(for step: TutorialStep, trigger: GestureTrigger = .secondaryButtonDrag, second: GestureTrigger? = nil) -> String {
         switch step {
         case .basicGestures:
-            basicGesturesIntro(for: trigger)
+            basicGesturesIntro(for: trigger, second: second)
         case .appMenu:
             Localization.text(
                 de: "Mit ↓ öffnest du das App-Menü am Mauszeiger. Klicke auf ein Feld, um eine App hineinzulegen; × leert es.",
@@ -160,8 +160,16 @@ enum TutorialPresentation {
     }
 
     /// What to do now.
-    static func instruction(for exercise: TutorialExercise, trigger: GestureTrigger = .secondaryButtonDrag) -> String {
+    static func instruction(
+        for exercise: TutorialExercise, trigger: GestureTrigger = .secondaryButtonDrag, second: GestureTrigger? = nil
+    ) -> String {
         switch exercise {
+        case .anyGesture where second != nil:
+            // Two lines at most; the header explains both triggers.
+            Localization.text(
+                de: "Zeichne eine beliebige Geste mit einem der beiden Auslöser.",
+                en: "Draw any gesture with either trigger."
+            )
         case .anyGesture:
             Localization.text(
                 de: "Zeichne eine beliebige Geste: \(trigger.howTo)",
@@ -193,11 +201,21 @@ enum TutorialPresentation {
     }
 
     /// Hint after a failed attempt; `nil` for success, interruption and ignored captures.
-    static func hint(for attempt: TutorialAttempt, expected: TutorialExercise?, trigger: GestureTrigger = .secondaryButtonDrag) -> String? {
+    static func hint(
+        for attempt: TutorialAttempt,
+        expected: TutorialExercise?,
+        trigger: GestureTrigger = .secondaryButtonDrag,
+        second: GestureTrigger? = nil
+    ) -> String? {
         switch attempt {
         case .wrongGesture(let gesture):
             guard let expected else { return nil }
             return Localization.text(de: "Das war \(gesture). Gesucht: \(symbol(for: expected, trigger: trigger)).", en: "That was \(gesture). Expected: \(symbol(for: expected, trigger: trigger)).")
+        case .noGesture where second != nil:
+            return Localization.text(
+                de: "Kein Strich erkannt. Halte den Auslöser beim Bewegen gedrückt.",
+                en: "No stroke recognized. Keep holding the trigger while you move."
+            )
         case .noGesture:
             return trigger.noStrokeHint
         case .tooManyDirections:

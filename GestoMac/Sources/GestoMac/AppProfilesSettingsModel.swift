@@ -839,7 +839,7 @@ final class AppProfilesSettingsModel: BindingListModel {
                 hint = GlobalBindingsSettingsModel.Hint(target: .row(source), text: GlobalBindingsSettingsModel.interruptedHint, isError: true)
             }
         case .conflict, .noGesture, .tooManyDirections, .interrupted:
-            hint = GlobalBindingsSettingsModel.refusalHint(assignment, target: .row(source), trigger: settings.gestureTrigger)
+            hint = GlobalBindingsSettingsModel.refusalHint(assignment, target: .row(source), trigger: settings.gestureTrigger, second: settings.secondGestureTrigger)
         }
     }
 }

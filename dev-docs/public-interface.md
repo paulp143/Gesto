@@ -129,6 +129,7 @@ Eine Aktion, die Gesto nicht kennt, ist ein Fehler dieses Eintrags. Systemfunkti
 | `trailEffects` | `{"glow"?, "arrow"?: Wahrheitswert, "arrowSize"?: Ganzzahl 50–200 (Prozent)}`, Schlüssel und jedes Feld nur geschrieben, wenn abweichend; macOS, ab 1.5.0 auch Linux | Leuchten aus, Pfeil an, `100` | 1.1.0 |
 | `directionTolerance` | Ganzzahl, begrenzt auf den zulässigen Bereich | `20` | 0.0.4 |
 | `gestureTrigger` | 0.5.0: Vorgabename als Text (z. B. `"middleButtonDrag"`); ab 0.6.0: Objekt, für eine Taste `{"key", "label", "modifiers"}` (Beispiel in `settings-v0.6.0.json`) | Rechtsklick ziehen | 0.5.0 |
+| `secondGestureTrigger` | wie `gestureTrigger`, nur geschrieben, wenn gesetzt; ungültig oder gleich `gestureTrigger` gilt als aus; nur macOS nutzt ihn, Linux behält ihn beim Speichern (Beispiel in `settings-v1.8.0.json`) | aus | 1.8.0 |
 | `searchMenuEntries` | Liste `{"id", "kind": "web"/"spotlight"/"finder", "name", "url"?, "enabled"}`, nur geschrieben, wenn abweichend | Standardliste | 0.0.9 |
 | `language` | `"system"`, `"de"` oder `"en"`, nur geschrieben, wenn nicht `system` | `system` | 0.7.0 |
 | `linuxSiteBlockingEnabled` | Wahrheitswert, nur geschrieben, wenn `true`; nur Linux nutzt ihn | `false` | 1.4.0 |

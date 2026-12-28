@@ -504,3 +504,12 @@ Die Spur zeigt während des Zeichnens an ihrer Spitze die Richtung (Pfeil) und k
 
   Latenz p99 überall unter 1 ms. Ohne Effekte braucht `gnome-shell` unter Wayland beim Zeichnen schon rund 80 % eines Kerns. **Entscheidung:** Beide Effekte werden ausgeliefert, obwohl sie Schwellen überschreiten; das Leuchten bleibt aus, und die Release Notes nennen seine Kosten.
 - **Nicht geprüft:** Snap-Programme, zweiter Monitor, Neustart nach dem Löschen eines Profils unter Wayland, Update von 1.4.0 bei laufender Erweiterung.
+
+## Phase 22: Zweiter Auslöser unter macOS (#374, Release 1.8.0)
+
+- **Zweiter Auslöser (#376, #377):** Optional, standardmäßig aus, in Allgemein › Gesten. Beide Auslöser sind gleichzeitig aktiv, gelten mit jedem Gerät und lösen dieselben Gesten aus. Derselbe Auslöser lässt sich nicht zweimal wählen; Überschneidungen zeigen nur eine Warnung.
+- **Vorgabe „⌃⌥ halten“ (#375):** Für das Trackpad: Tasten halten, einen Finger bewegen, loslassen. Nur in der Auswahl auf dem Mac.
+- **Immer nur ein Strich:** Ein Auslöser-Klick ersetzt einen laufenden Tasten-Strich, jeder andere Klick bricht ihn ab. Tasten und Zusatztasten ändern nichts an einem laufenden Maus-Strich.
+- **Behoben:** Eine andere Taste (z. B. ⌃⌥←) bricht einen Zusatztasten-Strich jetzt auch auf dem Mac ab.
+- **Hinweise (#378):** Einführung und Aufnahme nennen den zweiten Auslöser nur, wenn er an ist.
+- **Nicht enthalten:** Geräte-Erkennung, eigene Belegungen pro Auslöser, mehr als zwei Auslöser, Linux.

@@ -121,8 +121,15 @@ final class SettingsModel {
         set { store.update { $0.setGestureTrigger(newValue) } }
     }
 
-    /// Both gesture triggers (issue #376). Read-only for now; the second trigger's setter follows with its settings.
+    /// Both gesture triggers (issue #376). Read-only; the rows of the General tab write through the two accessors.
     var gestureTriggers: GestureTriggers { settings.gestureTriggers }
+
+    /// Optional second trigger (issue #377); `nil` turns it off. Writing persists; the app delegate hands it to
+    /// the event tap.
+    var secondGestureTrigger: GestureTrigger? {
+        get { settings.secondGestureTrigger }
+        set { store.update { $0.setSecondGestureTrigger(newValue) } }
+    }
 
     /// UI language chosen in the General tab (issue #262). Writing persists; it takes effect at the next start.
     var languagePreference: LanguagePreference {
