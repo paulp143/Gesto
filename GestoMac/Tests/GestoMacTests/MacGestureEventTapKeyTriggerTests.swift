@@ -212,4 +212,29 @@ struct MacGestureEventTapKeyTriggerTests {
         #expect(up.drop)
         #expect(log.gestures.isEmpty)
     }
+
+    @Test func anotherKeyCancelsAModifierStroke() throws {
+        let driver = FakeStrokeTapDriver()
+        let log = KeyTriggerLog()
+        let tap = makeTap(try #require(GestureTrigger(holding: [.control, .option])), driver: driver, log: log)
+        _ = tap.processKeyEvent(
+            type: .flagsChanged, keyCode: 0, flags: [.maskControl, .maskAlternate], isRepeat: false,
+            location: CGPoint(x: 100, y: 100), timestamp: time(0)
+        )
+        #expect(tap.isStrokeTapEnabled)
+        for index in 1..<5 {
+            tap.processStrokeTapEvent(type: .mouseMoved, location: CGPoint(x: 100, y: 100 + Double(index) * 20), timestamp: time(index))
+        }
+        tap.processStrokeTapEvent(type: .keyDown, location: CGPoint(x: 100, y: 180), timestamp: time(5))
+        #expect(!tap.isStrokeTapEnabled)
+        for index in 6..<10 {
+            tap.processStrokeTapEvent(type: .mouseMoved, location: CGPoint(x: 100, y: 100 + Double(index) * 20), timestamp: time(index))
+        }
+        let release = tap.processKeyEvent(
+            type: .flagsChanged, keyCode: 0, flags: [], isRepeat: false, location: CGPoint(x: 100, y: 300), timestamp: time(10)
+        )
+        #expect(!release.drop)
+        #expect(release.replayPoint == nil)
+        #expect(log.gestures.isEmpty)
+    }
 }
