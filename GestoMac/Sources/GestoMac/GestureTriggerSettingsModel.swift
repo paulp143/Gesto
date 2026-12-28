@@ -42,7 +42,7 @@ final class GestureTriggerSettingsModel {
     var choice: Choice {
         get {
             if isRecording { return .custom }
-            return GestureTrigger.presets.contains(trigger) ? .preset(trigger) : .custom
+            return GestureTrigger.macPresets.contains(trigger) ? .preset(trigger) : .custom
         }
         set {
             switch newValue {

@@ -262,8 +262,9 @@ final class MacGestureEventTap: GestureInputSource {
         }
     }
 
-    /// Pointer moves and button downs while a key or modifier trigger is held (issue #281). The stroke tap
-    /// never swallows an event, so this only feeds the stroke. A button down interrupts a key stroke.
+    /// Pointer moves, button downs and (for modifier triggers) key downs while a key or modifier trigger is held
+    /// (issue #281). The stroke tap never swallows an event, so this only feeds the stroke. A button down or
+    /// another key interrupts it.
     func processStrokeTapEvent(type: CGEventType, location: CGPoint, timestamp: CGEventTimestamp) {
         let point = CGEventBridge.gesturePoint(location: location, timestamp: timestamp)
         switch type {
@@ -273,6 +274,16 @@ final class MacGestureEventTap: GestureInputSource {
             // For key triggers every button down cancels the stroke, so the button value does not matter here.
             let outcome = tracker.handleWithFeedback(PointerEvent(.down, button: .primary, at: point))
             _ = finish(outcome, endsStroke: false, point: point, event: nil)
+        case .keyDown:
+            // Only modifier triggers listen to this: a shortcut such as ⌃⌥← cancels the stroke and reaches the app.
+            // The key itself is not read.
+            let input = TriggerKeyInput.keyDown(code: TriggerKeyInput.unidentifiedKeyCode, modifiers: [], isRepeat: false)
+            let wasActive = tracker.isStrokeActive
+            _ = finish(tracker.handleKey(input, at: point), endsStroke: false, point: point, event: nil)
+            // The interruption passes the key on and delivers nothing, so report the end of the stroke here (issue #77).
+            if wasActive, !tracker.isStrokeActive {
+                onStrokeWithoutGesture()
+            }
         default:
             break
         }

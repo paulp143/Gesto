@@ -100,4 +100,13 @@ struct GestureTriggerRecordingModelTests {
         #expect(fake.send(.pointerDown(.middle, modifiers: [])))
         #expect(model.choice == .preset(.middleButtonDrag))
     }
+
+    @Test func recordedControlOptionSelectsThePreset() {
+        let (model, settings, fake) = makeModel()
+        model.choice = .custom
+        #expect(fake.send(.modifiersChanged([.control, .option])))
+        #expect(fake.send(.modifiersChanged([])))
+        #expect(settings.gestureTrigger == .controlOptionHold)
+        #expect(model.choice == .preset(.controlOptionHold))
+    }
 }

@@ -45,11 +45,20 @@ public struct GestureTrigger: Sendable, Hashable {
         self.modifiers = modifiers
     }
 
+    private init(uncheckedHolding modifiers: PointerModifiers) {
+        input = .modifiers
+        self.modifiers = modifiers
+    }
+
     public static let secondaryButtonDrag = GestureTrigger(uncheckedButton: .secondary, modifiers: [])
     public static let middleButtonDrag = GestureTrigger(uncheckedButton: .middle, modifiers: [])
     public static let optionPrimaryButtonDrag = GestureTrigger(uncheckedButton: .primary, modifiers: [.option])
     public static let controlPrimaryButtonDrag = GestureTrigger(uncheckedButton: .primary, modifiers: [.control])
     public static let shiftPrimaryButtonDrag = GestureTrigger(uncheckedButton: .primary, modifiers: [.shift])
+
+    /// Hold ⌃⌥ and move the pointer: a preset of the macOS picker (issue #375). Not in `presets`, which the Linux
+    /// picker shows by index, and without an identifier, so the settings store it as an object as before.
+    public static let controlOptionHold = GestureTrigger(uncheckedHolding: [.control, .option])
 
     /// The five presets in the order of the picker.
     public static let presets: [GestureTrigger] = [
