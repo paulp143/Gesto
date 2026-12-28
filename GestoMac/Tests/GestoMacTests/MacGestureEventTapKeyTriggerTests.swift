@@ -26,6 +26,7 @@ private final class KeyTriggerLog {
     var gestures: [Gesture] = []
     var captures: [GestureCapture] = []
     var presses = 0
+    var strokesWithoutGesture = 0
 }
 
 private let f13KeyCode: Int64 = 105
@@ -68,6 +69,7 @@ struct MacGestureEventTapKeyTriggerTests {
             blockState: blockState,
             isGestureDialogFrontmost: { _ in false },
             onTriggerPress: { log.presses += 1 },
+            onStrokeWithoutGesture: { log.strokesWithoutGesture += 1 },
             onGesture: { log.gestures.append($0) }
         )
     }
@@ -235,6 +237,39 @@ struct MacGestureEventTapKeyTriggerTests {
         )
         #expect(!release.drop)
         #expect(release.replayPoint == nil)
+        #expect(log.gestures.isEmpty)
+    }
+
+    @Test func anotherKeyCancelReportsOneStrokeWithoutGesture() throws {
+        let driver = FakeStrokeTapDriver()
+        let log = KeyTriggerLog()
+        let tap = makeTap(try #require(GestureTrigger(holding: [.control, .option])), driver: driver, log: log)
+        _ = tap.processKeyEvent(
+            type: .flagsChanged, keyCode: 0, flags: [.maskControl, .maskAlternate], isRepeat: false,
+            location: CGPoint(x: 100, y: 100), timestamp: time(0)
+        )
+        for index in 1..<5 {
+            tap.processStrokeTapEvent(type: .mouseMoved, location: CGPoint(x: 100, y: 100 + Double(index) * 20), timestamp: time(index))
+        }
+        tap.processStrokeTapEvent(type: .keyDown, location: CGPoint(x: 100, y: 180), timestamp: time(5))
+        #expect(log.strokesWithoutGesture == 1)
+        _ = tap.processKeyEvent(
+            type: .flagsChanged, keyCode: 0, flags: [], isRepeat: false, location: CGPoint(x: 100, y: 180), timestamp: time(6)
+        )
+        #expect(log.strokesWithoutGesture == 1)
+    }
+
+    @Test func anotherKeyBeforeAnyMoveReportsOneStrokeWithoutGesture() throws {
+        let driver = FakeStrokeTapDriver()
+        let log = KeyTriggerLog()
+        let tap = makeTap(try #require(GestureTrigger(holding: [.control, .option])), driver: driver, log: log)
+        _ = tap.processKeyEvent(
+            type: .flagsChanged, keyCode: 0, flags: [.maskControl, .maskAlternate], isRepeat: false,
+            location: CGPoint(x: 100, y: 100), timestamp: time(0)
+        )
+        tap.processStrokeTapEvent(type: .keyDown, location: CGPoint(x: 100, y: 100), timestamp: time(1))
+        #expect(!tap.isStrokeTapEnabled)
+        #expect(log.strokesWithoutGesture == 1)
         #expect(log.gestures.isEmpty)
     }
 }

@@ -278,7 +278,12 @@ final class MacGestureEventTap: GestureInputSource {
             // Only modifier triggers listen to this: a shortcut such as ⌃⌥← cancels the stroke and reaches the app.
             // The key itself is not read.
             let input = TriggerKeyInput.keyDown(code: TriggerKeyInput.unidentifiedKeyCode, modifiers: [], isRepeat: false)
+            let wasActive = tracker.isStrokeActive
             _ = finish(tracker.handleKey(input, at: point), endsStroke: false, point: point, event: nil)
+            // The interruption passes the key on and delivers nothing, so report the end of the stroke here (issue #77).
+            if wasActive, !tracker.isStrokeActive {
+                onStrokeWithoutGesture()
+            }
         default:
             break
         }
