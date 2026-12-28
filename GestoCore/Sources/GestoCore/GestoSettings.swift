@@ -138,7 +138,15 @@ public struct GestoSettings: Codable, Sendable, Equatable {
     /// `GestureTriggerCoding.swift`). Written only when it differs from the default. A missing, `null`, or
     /// invalid value takes the default. Older versions read an object as the default. Change it through
     /// `setGestureTrigger(_:)`.
-    public private(set) var gestureTrigger: GestureTrigger
+    public var gestureTrigger: GestureTrigger { gestureTriggers.first }
+
+    /// Optional second trigger, active at the same time (issue #376). Default `nil` (off). Stored under
+    /// "secondGestureTrigger" in the same forms as `gestureTrigger`, only when set. A missing, `null` or invalid
+    /// value, or the same input as `gestureTrigger`, means off. Only macOS uses it; Linux keeps it when saving.
+    public var secondGestureTrigger: GestureTrigger? { gestureTriggers.second }
+
+    /// Both triggers. Change them through `setGestureTrigger(_:)` and `setSecondGestureTrigger(_:)`.
+    public private(set) var gestureTriggers: GestureTriggers
 
     /// Entries of the search menu (issue #229), always normalized (see `SearchMenuEntry.normalized`).
     /// Default: `SearchMenuEntry.defaults`. Stored under "searchMenuEntries" only when the list differs
@@ -180,6 +188,7 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         trailEffects: TrailEffects = .default,
         directionTolerance: Int = DirectionTolerance.defaultPoints,
         gestureTrigger: GestureTrigger = .secondaryButtonDrag,
+        secondGestureTrigger: GestureTrigger? = nil,
         searchMenuEntries: [SearchMenuEntry] = SearchMenuEntry.defaults,
         languagePreference: LanguagePreference = .system,
         linuxSiteBlockingEnabled: Bool = false
@@ -206,7 +215,7 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         self.trailStyle = trailStyle
         self.trailEffects = trailEffects
         self.directionTolerance = DirectionTolerance.clamped(directionTolerance)
-        self.gestureTrigger = gestureTrigger
+        self.gestureTriggers = GestureTriggers(gestureTrigger, second: secondGestureTrigger)
         self.searchMenuEntries = SearchMenuEntry.normalized(searchMenuEntries)
         self.languagePreference = languagePreference
         self.linuxSiteBlockingEnabled = linuxSiteBlockingEnabled
@@ -280,9 +289,14 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         directionTolerance = DirectionTolerance.clamped(points)
     }
 
-    /// Sets the button and modifiers that start gesture mode (issue #260).
+    /// Sets the input that starts gesture mode (issue #260). Turns the second trigger off if both would be equal.
     public mutating func setGestureTrigger(_ trigger: GestureTrigger) {
-        gestureTrigger = trigger
+        gestureTriggers = GestureTriggers(trigger, second: gestureTriggers.second)
+    }
+
+    /// Sets the second trigger; `nil` or the same input as the first turns it off (issue #376).
+    public mutating func setSecondGestureTrigger(_ trigger: GestureTrigger?) {
+        gestureTriggers = GestureTriggers(gestureTriggers.first, second: trigger)
     }
 
     /// Sets the trail line width, clamped to `TrailStyle.widthRange` (issue #177).
@@ -366,6 +380,7 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         case trailEffects
         case directionTolerance
         case gestureTrigger
+        case secondGestureTrigger
         case searchMenuEntries
         case languagePreference = "language"
         case linuxSiteBlockingEnabled
@@ -482,9 +497,13 @@ public struct GestoSettings: Codable, Sendable, Equatable {
             .map(DirectionTolerance.clamped)
             ?? defaults.directionTolerance
         // Issue #260. Lossy: a missing, `null`, non-string or unknown value takes the default.
-        gestureTrigger = ((try? container.decodeIfPresent(LossyGestureTrigger.self, forKey: .gestureTrigger)) ?? nil)?
+        let firstTrigger = ((try? container.decodeIfPresent(LossyGestureTrigger.self, forKey: .gestureTrigger)) ?? nil)?
             .value
             ?? defaults.gestureTrigger
+        // Issue #376. Lossy: anything but a valid trigger that differs from the first means off.
+        let secondTrigger = ((try? container.decodeIfPresent(LossyGestureTrigger.self, forKey: .secondGestureTrigger)) ?? nil)?
+            .value
+        gestureTriggers = GestureTriggers(firstTrigger, second: secondTrigger)
 
         // Legacy field (issue #25), folded into `globalBindingOverrides` on decode and never written again (issue #72).
         if let entries = try? container.decodeIfPresent([String: LossyGesture].self, forKey: .systemFunctionGestures) {
@@ -537,6 +556,10 @@ public struct GestoSettings: Codable, Sendable, Equatable {
         // Written only when changed (issue #260), so unchanged settings keep the defaults of future versions.
         if gestureTrigger != .secondaryButtonDrag {
             try container.encode(EncodedGestureTrigger(gestureTrigger), forKey: .gestureTrigger)
+        }
+        // Written only when set (issue #376).
+        if let secondGestureTrigger {
+            try container.encode(EncodedGestureTrigger(secondGestureTrigger), forKey: .secondGestureTrigger)
         }
         // Written only when changed, so unchanged settings keep the defaults of future versions.
         try container.encodeIfPresent(

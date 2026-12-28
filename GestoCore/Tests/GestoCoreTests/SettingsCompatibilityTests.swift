@@ -18,6 +18,7 @@ struct SettingsCompatibilityTests {
         case v1_4_0 = "v1.4.0"
         case v1_5_0 = "v1.5.0"
         case v1_7_0 = "v1.7.0"
+        case v1_8_0 = "v1.8.0"
 
         var fixturePath: String { "settings/settings-\(rawValue).json" }
 
@@ -32,7 +33,7 @@ struct SettingsCompatibilityTests {
     }
 
     /// The newest writer generation; its file must equal the current encoder output byte for byte.
-    static let latestWriterFixture = "settings/settings-v1.7.0.json"
+    static let latestWriterFixture = "settings/settings-v1.8.0.json"
 
     /// Files written with default values; they must decode to `GestoSettings.default`.
     static let defaultsFixtures = ["settings/settings-v0.0.4-defaults.json", "settings/settings-v0.7.0-defaults.json"]
@@ -130,6 +131,7 @@ struct SettingsCompatibilityTests {
                 : .default,
             directionTolerance: 35,
             gestureTrigger: trigger,
+            secondGestureTrigger: generation.isAtLeast(.v1_8_0) ? GestureTrigger(holding: [.control, .option])! : nil,
             searchMenuEntries: searchEntries,
             languagePreference: generation.isAtLeast(.v0_7_0) ? .english : .system,
             linuxSiteBlockingEnabled: generation.isAtLeast(.v1_4_0)
@@ -177,7 +179,7 @@ struct SettingsCompatibilityTests {
 
     @Test func latestWriterIsReproducedByteForByte() throws {
         let stored = try CompatibilityFixtureFiles.data(Self.latestWriterFixture)
-        let current = try Self.expected(for: .v1_7_0).encodedData()
+        let current = try Self.expected(for: .v1_8_0).encodedData()
         #expect(
             current == stored,
             Comment(rawValue: "The settings writer changed: add settings-vNEXT.json and move latestWriterFixture (dev-docs/public-interface.md §2). Current output: \(String(decoding: current, as: UTF8.self))")

@@ -24,6 +24,8 @@ public enum ResettableSetting: CaseIterable, Hashable, Sendable {
     case searchMenu
     /// `GestoSettings.gestureTrigger` (issue #260).
     case gestureTrigger
+    /// `GestoSettings.secondGestureTrigger` (issue #376).
+    case secondGestureTrigger
     /// `GestoSettings.trailEffects`: glow, arrow and arrow size as one group (issue #306).
     case trailEffects
 
@@ -56,6 +58,8 @@ public enum ResettableSetting: CaseIterable, Hashable, Sendable {
             return settings.searchMenuEntries != defaults.searchMenuEntries
         case .gestureTrigger:
             return settings.gestureTrigger != defaults.gestureTrigger
+        case .secondGestureTrigger:
+            return settings.secondGestureTrigger != defaults.secondGestureTrigger
         case .trailEffects:
             return settings.trailEffects != defaults.trailEffects
         }
@@ -90,6 +94,8 @@ public enum ResettableSetting: CaseIterable, Hashable, Sendable {
             settings.searchMenuEntries = defaults.searchMenuEntries
         case .gestureTrigger:
             settings.setGestureTrigger(defaults.gestureTrigger)
+        case .secondGestureTrigger:
+            settings.setSecondGestureTrigger(defaults.secondGestureTrigger)
         case .trailEffects:
             settings.trailEffects = defaults.trailEffects
         }
