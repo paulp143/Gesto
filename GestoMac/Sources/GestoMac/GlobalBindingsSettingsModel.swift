@@ -122,21 +122,23 @@ final class GlobalBindingsSettingsModel {
     }
     static var resetAllConfirmButton: String { Localization.text(de: "Zurücksetzen", en: "Reset") }
 
-    /// Shown while a binding's gesture is recorded; names the trigger the user chose (issue #279).
-    static func recordingHint(for trigger: GestureTrigger) -> String {
-        Localization.text(
-            de: "Zeichne jetzt die Geste: \(trigger.howTo) Escape bricht ab.",
-            en: "Now draw the gesture: \(trigger.howTo) Escape cancels."
+    /// Shown while a binding's gesture is recorded; names the triggers the user chose (issues #279, #378).
+    static func recordingHint(for trigger: GestureTrigger, second: GestureTrigger? = nil) -> String {
+        let howTo = GestureTriggers(trigger, second: second).howTo
+        return Localization.text(
+            de: "Zeichne jetzt die Geste: \(howTo) Escape bricht ab.",
+            en: "Now draw the gesture: \(howTo) Escape cancels."
         )
     }
 
-    /// Shown when the recorded stroke had no gesture; names the trigger the user chose (issue #279).
-    static func noGestureHint(for trigger: GestureTrigger) -> String {
-        Localization.text(de: "Keine Geste erkannt. \(trigger.howTo)", en: "No gesture recognized. \(trigger.howTo)")
+    /// Shown when the recorded stroke had no gesture; names the triggers the user chose (issues #279, #378).
+    static func noGestureHint(for trigger: GestureTrigger, second: GestureTrigger? = nil) -> String {
+        let howTo = GestureTriggers(trigger, second: second).howTo
+        return Localization.text(de: "Keine Geste erkannt. \(howTo)", en: "No gesture recognized. \(howTo)")
     }
 
-    /// The recording hint for the trigger in use (issue #279).
-    var recordingPrompt: String { Self.recordingHint(for: settings.gestureTrigger) }
+    /// The recording hint for the triggers in use (issues #279, #378).
+    var recordingPrompt: String { Self.recordingHint(for: settings.gestureTrigger, second: settings.secondGestureTrigger) }
     static var tooManyHint: String {
         Localization.text(
             de: "Zu viele Richtungen (höchstens 8).",
@@ -223,12 +225,12 @@ final class GlobalBindingsSettingsModel {
 
     /// The hint for a refused or interrupted assignment; `nil` for `.accepted`. Shared by the global
     /// list and the app profiles (issue #73), so both explain a refusal the same way.
-    static func refusalHint(_ assignment: GestureAssignment, target: Hint.Target, trigger: GestureTrigger) -> Hint? {
+    static func refusalHint(_ assignment: GestureAssignment, target: Hint.Target, trigger: GestureTrigger, second: GestureTrigger? = nil) -> Hint? {
         switch assignment {
         case .accepted:
             nil
         case .noGesture:
-            Hint(target: target, text: Self.noGestureHint(for: trigger), isError: true)
+            Hint(target: target, text: Self.noGestureHint(for: trigger, second: second), isError: true)
         case .tooManyDirections:
             Hint(target: target, text: tooManyHint, isError: true)
         case .interrupted:
@@ -809,7 +811,7 @@ final class GlobalBindingsSettingsModel {
         isRecordingQuitConfirmation = false
         switch result {
         case .click:
-            quitConfirmationHint = QuitConfirmationHint(text: Self.noGestureHint(for: settings.gestureTrigger), isError: true)
+            quitConfirmationHint = QuitConfirmationHint(text: Self.noGestureHint(for: settings.gestureTrigger, second: settings.secondGestureTrigger), isError: true)
         case .overflow:
             quitConfirmationHint = QuitConfirmationHint(text: Self.tooManyHint, isError: true)
         case .interrupted:
@@ -822,7 +824,7 @@ final class GlobalBindingsSettingsModel {
                     isError: false
                 )
             case .emptyGesture:
-                quitConfirmationHint = QuitConfirmationHint(text: Self.noGestureHint(for: settings.gestureTrigger), isError: true)
+                quitConfirmationHint = QuitConfirmationHint(text: Self.noGestureHint(for: settings.gestureTrigger, second: settings.secondGestureTrigger), isError: true)
             case .tooManyDirections:
                 quitConfirmationHint = QuitConfirmationHint(text: Self.tooManyHint, isError: true)
             case .sameAsQuitGesture(let quitGesture):
@@ -885,7 +887,7 @@ final class GlobalBindingsSettingsModel {
         case .conflict(let g, let existing):
             hint = Hint(target: .row(source), text: Self.conflictHint(gesture: g.description, actionTitle: ActionPresentation.title(for: existing)), isError: true)
         case .noGesture:
-            hint = Hint(target: .row(source), text: Self.noGestureHint(for: settings.gestureTrigger), isError: true)
+            hint = Hint(target: .row(source), text: Self.noGestureHint(for: settings.gestureTrigger, second: settings.secondGestureTrigger), isError: true)
         case .tooManyDirections:
             hint = Hint(target: .row(source), text: Self.tooManyHint, isError: true)
         case .interrupted:

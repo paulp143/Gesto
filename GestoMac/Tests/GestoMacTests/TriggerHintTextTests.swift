@@ -43,4 +43,20 @@ struct TriggerHintTextTests {
             #expect(TriggerRejection.unsupportedKey.message == "Gesto cannot replay this key.")
         }
     }
+
+    @Test func hintsNameTheSecondTriggerOnlyWhenItIsOn() throws {
+        let side = try #require(GestureTrigger(button: .other(3)))
+        #expect(GlobalBindingsSettingsModel.recordingHint(for: side, second: .controlOptionHold)
+            == "Zeichne jetzt die Geste: Maustaste 4 halten, ziehen, loslassen. Oder: ⌃⌥ halten, die Maus bewegen, loslassen. Escape bricht ab.")
+        #expect(GlobalBindingsSettingsModel.noGestureHint(for: side, second: .controlOptionHold)
+            == "Keine Geste erkannt. Maustaste 4 halten, ziehen, loslassen. Oder: ⌃⌥ halten, die Maus bewegen, loslassen.")
+        #expect(GlobalBindingsSettingsModel.refusalHint(
+            .noGesture, target: .row(Gesture(.up)), trigger: side, second: .controlOptionHold
+        )?.text == GlobalBindingsSettingsModel.noGestureHint(for: side, second: .controlOptionHold))
+        #expect(!GlobalBindingsSettingsModel.recordingHint(for: side).contains("Oder"))
+        Localization.$override.withValue(.english) {
+            #expect(GestureTriggers(side, second: .controlOptionHold).howTo
+                == "Hold mouse button 4, drag, release. Or: Hold ⌃⌥, move the mouse, release.")
+        }
+    }
 }

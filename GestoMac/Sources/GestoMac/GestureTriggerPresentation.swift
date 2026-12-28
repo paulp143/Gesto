@@ -251,3 +251,14 @@ extension TriggerOverlap {
         }
     }
 }
+
+extension GestureTriggers {
+    /// How to perform the trigger, and the second one if it is on (issue #378).
+    var howTo: String {
+        guard let second else { return first.howTo }
+        return Localization.text(
+            de: "\(first.howTo) Oder: \(second.howTo)",
+            en: "\(first.howTo) Or: \(second.howTo)"
+        )
+    }
+}
