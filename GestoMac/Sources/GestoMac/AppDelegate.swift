@@ -65,7 +65,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         dependencies: SettingsDependencies(
             status: statusModel,
             settings: settingsModel,
-            gestureTrigger: gestureTriggerModel,
+            gestureTrigger: gestureTriggerRows,
             language: languageSettings,
             launchAtLogin: launchAtLogin,
             actionMap: actionMap,
@@ -252,8 +252,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     )
     /// Mouse-down watch of the help bar; follows the gesture trigger (issue #279).
     private let helpBarMouseDownMonitor = SystemMouseDownMonitor()
-    /// The General tab's trigger section: preset picker and recorder (issue #281).
-    private lazy var gestureTriggerModel = GestureTriggerSettingsModel(settings: settingsModel)
+    /// The General tab's two trigger rows (issues #281, #377).
+    private lazy var gestureTriggerRows = GestureTriggerRows(settings: settingsModel)
     /// Starts or activates the app the user clicked in the menu.
     private let appLauncher = WorkspaceAppLauncher()
     /// Launcher for "App aktivieren" gestures (issue #80): a HUD hint instead of a beep when the app is missing.

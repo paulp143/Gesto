@@ -7,8 +7,8 @@ import SwiftUI
 struct SettingsDependencies {
     let status: GestureStatusModel
     let settings: SettingsModel
-    /// The trigger section of the General tab: preset picker and recorder (issue #281).
-    let gestureTrigger: GestureTriggerSettingsModel
+    /// The two trigger rows of the General tab (issues #281, #377).
+    let gestureTrigger: GestureTriggerRows
     /// The language section of the General tab (issue #262).
     let language: LanguageSettingsModel
     let launchAtLogin: LaunchAtLoginModel
