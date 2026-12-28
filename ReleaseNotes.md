@@ -1,5 +1,14 @@
 # Neuerungen in Gesto
 
+## 1.8.0
+
+### Neu
+- (nur macOS) Sie können einen zweiten Auslöser festlegen, zum Beispiel für das Trackpad. Beide Auslöser sind gleichzeitig aktiv und lösen dieselben Gesten aus. Er ist standardmäßig aus und steht unter Allgemein › Gesten
+- (nur macOS) Neuer Auslöser „⌃⌥ halten“: Tasten halten, einen Finger oder die Maus bewegen, loslassen. Ein Klick ist nicht nötig
+
+### Behoben
+- (nur macOS) Ein Tastenkürzel wie ⌃⌥← bricht den Strich eines Zusatztasten-Auslösers jetzt ab und erreicht die App, statt eine Geste auszulösen
+
 ## 1.7.0
 
 ### Neu

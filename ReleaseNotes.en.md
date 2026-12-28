@@ -1,5 +1,14 @@
 # What's New in Gesto
 
+## 1.8.0
+
+### New
+- (macOS only) You can set a second trigger, for example for the trackpad. Both triggers are active at the same time and perform the same gestures. It is off by default and is found in General › Gestures
+- (macOS only) New trigger “hold ⌃⌥”: hold the keys, move one finger or the mouse, release. No click needed
+
+### Fixed
+- (macOS only) A shortcut such as ⌃⌥← now cancels the stroke of a modifier trigger and reaches the app instead of performing a gesture
+
 ## 1.7.0
 
 ### New
