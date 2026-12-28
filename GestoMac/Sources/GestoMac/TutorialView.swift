@@ -25,6 +25,8 @@ struct TutorialView: View {
     let dependencies: TutorialDependencies
     /// The trigger the user chose; the texts name it (issue #279).
     private var gestureTrigger: GestureTrigger { dependencies.settings.gestureTrigger }
+    /// The optional second trigger (issue #378).
+    private var secondTrigger: GestureTrigger? { dependencies.settings.secondGestureTrigger }
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// `false` until the view appeared; flipping it starts the start sequence. Stays `true`, so
@@ -59,7 +61,7 @@ struct TutorialView: View {
                 Text(TutorialPresentation.headerTitle(for: step))
                     .font(.system(size: 26, weight: .bold))
                     .introReveal(isRevealed, reduceMotion: reduceMotion, delay: 0.25)
-                Text(TutorialPresentation.explanation(for: step, trigger: gestureTrigger))
+                Text(TutorialPresentation.explanation(for: step, trigger: gestureTrigger, second: secondTrigger))
                     .font(.body)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
@@ -100,7 +102,7 @@ struct TutorialView: View {
         GestureTrail(isDrawn: isRevealed, reduceMotion: reduceMotion, delay: 0.9)
         if let exercise = progress.currentExercise {
             exerciseSymbol(exercise)
-            Text(TutorialPresentation.instruction(for: exercise, trigger: gestureTrigger))
+            Text(TutorialPresentation.instruction(for: exercise, trigger: gestureTrigger, second: secondTrigger))
                 .font(.headline)
                 .multilineTextAlignment(.center)
                 .lineLimit(2)
