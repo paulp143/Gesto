@@ -11,7 +11,7 @@ import os
 final class MacGestureEventTap: GestureInputSource {
     private static let logger = Logger(subsystem: "com.gesto.app", category: "eventTap")
 
-    private var tracker: StrokeTracker
+    private var tracker: GestureTriggerTracker
     private let onGesture: @MainActor (Gesture) -> Void
     /// App-menu state machine (issues #21, #24). While it is engaged, pointer events go to it first.
     private var menu: AppMenuTracker
@@ -79,18 +79,26 @@ final class MacGestureEventTap: GestureInputSource {
         tracker.setConfiguration(configuration)
     }
 
-    /// The trigger that starts gesture mode (issue #260).
-    var trigger: GestureTrigger { tracker.trigger }
+    /// The triggers that start gesture mode (issues #260, #376).
+    var triggers: GestureTriggers { tracker.triggers }
 
-    /// Switches the trigger (issue #260). Called on settings changes only. A running tap is stopped and
-    /// started again, because the event mask depends on the trigger; an active stroke ends with the
+    /// The trigger of the current or last stroke; a swallowed press is replayed with it.
+    var strokeTrigger: GestureTrigger { tracker.strokeTrigger }
+
+    /// Switches the triggers (issues #260, #376). Called on settings changes only. A running tap is stopped and
+    /// started again, because the event mask depends on the triggers; an active stroke ends with the
     /// switch. Returns `false` if the tap was running and could not be started again.
     @discardableResult
-    func setTrigger(_ trigger: GestureTrigger) -> Bool {
-        guard trigger != tracker.trigger else { return true }
+    func setTrigger(_ trigger: GestureTrigger, second: GestureTrigger? = nil) -> Bool {
+        let newTriggers = GestureTriggers(trigger, second: second)
+        guard newTriggers != tracker.triggers else { return true }
         let wasRunning = isRunning
         if wasRunning { stop() }
-        tracker = StrokeTracker(trigger: trigger, configuration: tracker.configuration)
+        // Its mask belongs to the old triggers; the next key press installs a new one.
+        removeStrokeTap()
+        // Applies a tolerance that waited for the end of the stroke, so the new tracker gets it.
+        tracker.cancel()
+        tracker = GestureTriggerTracker(triggers: newTriggers, configuration: tracker.configuration)
         guard wasRunning else { return true }
         do {
             try start()
@@ -161,6 +169,7 @@ final class MacGestureEventTap: GestureInputSource {
     ///     event-tap callback.
     init(
         trigger: GestureTrigger = .secondaryButtonDrag,
+        secondTrigger: GestureTrigger? = nil,
         configuration: RecognizerConfiguration = .default,
         feedback: (any GestureFeedbackPresenter)? = nil,
         menu: AppMenuTracker = AppMenuTracker(),
@@ -182,7 +191,7 @@ final class MacGestureEventTap: GestureInputSource {
         onStrokeWithoutGesture: @escaping @MainActor () -> Void = {},
         onGesture: @escaping @MainActor (Gesture) -> Void
     ) {
-        self.tracker = StrokeTracker(trigger: trigger, configuration: configuration)
+        self.tracker = GestureTriggerTracker(triggers: GestureTriggers(trigger, second: secondTrigger), configuration: configuration)
         self.strokeTapDriver = strokeTapDriver
         self.feedback = feedback
         self.menu = menu
@@ -233,6 +242,7 @@ final class MacGestureEventTap: GestureInputSource {
         if tracker.wouldBegin(input) {
             // Checked at the start only, as for the pointer trigger. Never while a capture waits (issue #111).
             if isPressBlocked(at: point) {
+                discardStrokeReplacedByBlockedPress()
                 // As for a blocked pointer press: a quit waiting for its confirmation ends (issue #77).
                 onStrokeWithoutGesture()
                 return passThrough
@@ -248,7 +258,7 @@ final class MacGestureEventTap: GestureInputSource {
             endsStroke = true
         }
         let decision = finish(tracker.handleKey(input, at: point), endsStroke: endsStroke, point: point, event: nil)
-        syncStrokeTap(enabled: tracker.isStrokeActive)
+        syncStrokeTap(enabled: tracker.isKeyStrokeActive)
         if case .modifiersChanged = input {
             return passThrough
         }
@@ -271,7 +281,7 @@ final class MacGestureEventTap: GestureInputSource {
         case .mouseMoved:
             _ = finish(tracker.handleMove(to: point), endsStroke: false, point: point, event: nil)
         case .leftMouseDown, .rightMouseDown, .otherMouseDown:
-            // For key triggers every button down cancels the stroke, so the button value does not matter here.
+            // Only buttons that are no trigger arrive here (the main tap gets the others), so the value does not matter.
             let outcome = tracker.handleWithFeedback(PointerEvent(.down, button: .primary, at: point))
             _ = finish(outcome, endsStroke: false, point: point, event: nil)
         case .keyDown:
@@ -287,25 +297,28 @@ final class MacGestureEventTap: GestureInputSource {
         default:
             break
         }
-        syncStrokeTap(enabled: tracker.isStrokeActive)
+        syncStrokeTap(enabled: tracker.isKeyStrokeActive)
     }
 
-    /// The system disabled the stroke tap: the stroke is lost, so it is cancelled. The tap stays off until the
-    /// next key-trigger press starts a stroke again (issue #281).
+    /// The system disabled the stroke tap: a key stroke is lost, so it is cancelled. The tap stays off until the
+    /// next key-trigger press starts a stroke again (issue #281). A button stroke does not need the tap and goes on.
     func recoverFromDisabledStrokeTap(timedOut: Bool) {
-        tracker.cancel()
+        Self.logger.warning("Stroke tap was disabled (\(timedOut ? "timeout" : "user input", privacy: .public))")
+        let lostKeyStroke = tracker.isKeyStrokeActive
         syncStrokeTap(enabled: false)
+        guard lostKeyStroke else { return }
+        tracker.cancel()
         feedback?.present(.end(.discarded))
         onStrokeWithoutGesture()
-        Self.logger.warning("Stroke tap was disabled (\(timedOut ? "timeout" : "user input", privacy: .public))")
     }
 
     /// Creates the stroke tap on the first key-trigger press. Created disabled; a failed creation is retried at the
     /// next press. Pointer triggers never create it.
     private func installStrokeTapIfNeeded() {
-        guard strokeTap == nil, tracker.trigger.isKeyTrigger else { return }
+        let triggers = tracker.triggers
+        guard strokeTap == nil, triggers.first.isKeyTrigger || triggers.second?.isKeyTrigger == true else { return }
         let userInfo = Unmanaged.passUnretained(self).toOpaque()
-        strokeTap = (strokeTapDriver ?? .system).install(CGEventBridge.strokeEventMask(for: tracker.trigger), userInfo)
+        strokeTap = (strokeTapDriver ?? .system).install(CGEventBridge.strokeEventMask(for: triggers), userInfo)
     }
 
     /// Enables the stroke tap while a key stroke is active, disables it otherwise. Only calls the driver on a change.
@@ -329,7 +342,7 @@ final class MacGestureEventTap: GestureInputSource {
             tap: .cgSessionEventTap,
             place: .headInsertEventTap,
             options: .defaultTap,
-            eventsOfInterest: CGEventBridge.gestureEventMask(for: tracker.trigger),
+            eventsOfInterest: CGEventBridge.gestureEventMask(for: tracker.triggers),
             callback: gestureEventTapCallback,
             userInfo: retained.toOpaque()
         ) else {
@@ -381,7 +394,7 @@ final class MacGestureEventTap: GestureInputSource {
     /// fixture recording runs. In Debug builds, delivery is skipped while a fixture recording runs.
     /// A trigger down in a blocked app or on a blocked website passes through (issue #111).
     func process(_ event: PointerEvent) -> StrokeDecision {
-        let isTriggerDown = event.phase == .down && tracker.trigger.matches(event)
+        let isTriggerDown = tracker.wouldBegin(event)
         if isTriggerDown {
             onTriggerPress()
         }
@@ -390,6 +403,8 @@ final class MacGestureEventTap: GestureInputSource {
         if menu.isEngaged {
             let outcome = menu.handle(event)
             if outcome.disposition != .notHandled {
+                // The tracker does not see this press, so a key stroke that it interrupts ends here.
+                if event.phase == .down, tracker.isKeyStrokeActive { discardActiveStroke() }
                 return apply(outcome)
             }
         }
@@ -398,7 +413,10 @@ final class MacGestureEventTap: GestureInputSource {
             return passThroughBlockedPress()
         }
         let outcome = tracker.handleWithFeedback(event)
-        return finish(outcome, endsStroke: event.phase == .up, point: event.point, event: event)
+        let decision = finish(outcome, endsStroke: event.phase == .up, point: event.point, event: event)
+        // A press can end a key stroke, which is the only one that needs the stroke tap.
+        if event.phase == .down { syncStrokeTap(enabled: tracker.isKeyStrokeActive) }
+        return decision
     }
 
     /// `true` if a trigger press at `point` must reach the app: in the gesture dialog, a blocked app or on a
@@ -470,16 +488,28 @@ final class MacGestureEventTap: GestureInputSource {
         return decision
     }
 
+    /// Ends the active stroke without a gesture. Feedback only for a stroke the user has seen; an invisible click
+    /// radius stays silent.
+    private func discardActiveStroke() {
+        let wasVisible = tracker.isStrokeVisible
+        tracker.cancel()
+        syncStrokeTap(enabled: false)
+        if wasVisible {
+            feedback?.present(.end(.discarded))
+        }
+    }
+
+    /// A blocked key press never reaches the tracker, so the other trigger's stroke ends here (issue #376).
+    private func discardStrokeReplacedByBlockedPress() {
+        guard tracker.triggers.second != nil, tracker.isStrokeActive else { return }
+        discardActiveStroke()
+    }
+
     /// Ends a stale stroke (lost up, issue #9) so the blocked press's drags cannot extend it, and
     /// reports the press as a stroke without gesture (cancels a pending quit confirmation, issue #77).
     private func passThroughBlockedPress() -> StrokeDecision {
         if tracker.isStrokeActive {
-            // Feedback only for a stroke the user has seen; an invisible click radius stays silent.
-            let wasVisible = tracker.isStrokeVisible
-            tracker.cancel()
-            if wasVisible {
-                feedback?.present(.end(.discarded))
-            }
+            discardActiveStroke()
         }
         #if DEBUG
         recorder?.cancelStroke()
@@ -619,7 +649,7 @@ final class MacGestureEventTap: GestureInputSource {
             return true
         }
         // `retainedSelf` keeps `self` alive from `start()` to `stop()`, which removes this tap first.
-        menuTap = driver.install(CGEventBridge.menuEventMask(for: tracker.trigger), Unmanaged.passUnretained(self).toOpaque())
+        menuTap = driver.install(CGEventBridge.menuEventMask(for: tracker.triggers), Unmanaged.passUnretained(self).toOpaque())
         return menuTap != nil
     }
 
@@ -737,7 +767,7 @@ private func gestureEventTapCallback(
                 isRepeat: isRepeat,
                 location: location,
                 timestamp: timestamp
-            ), tap.trigger)
+            ), tap.strokeTrigger)
         }
         if let replayPoint = outcome.replayPoint {
             CGEventBridge.postReplay(for: trigger, at: replayPoint)
@@ -758,7 +788,7 @@ private func gestureEventTapCallback(
         return Unmanaged.passUnretained(event)
     }
     // Plain values cross out of the main actor; the replay uses the trigger that produced the stroke.
-    let (decision, trigger) = MainActor.assumeIsolated { (tap.process(input), tap.trigger) }
+    let (decision, trigger) = MainActor.assumeIsolated { (tap.process(input), tap.strokeTrigger) }
     switch decision {
     case .passThrough:
         return Unmanaged.passUnretained(event)

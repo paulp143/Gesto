@@ -34,7 +34,7 @@ struct MacGestureEventTapTriggerTests {
     @Test("the default trigger is the right button")
     func defaultTrigger() {
         let tap = MacGestureEventTap(isGestureDialogFrontmost: { _ in false }, onGesture: { _ in })
-        #expect(tap.trigger == .secondaryButtonDrag)
+        #expect(tap.triggers.first == .secondaryButtonDrag)
     }
 
     @Test("a modifier trigger delivers its stroke when the modifier is held")
@@ -80,9 +80,9 @@ struct MacGestureEventTapTriggerTests {
     func setTriggerWhileIdle() {
         let tap = MacGestureEventTap(isGestureDialogFrontmost: { _ in false }, onGesture: { _ in })
         #expect(tap.setTrigger(.controlPrimaryButtonDrag))
-        #expect(tap.trigger == .controlPrimaryButtonDrag)
+        #expect(tap.triggers.first == .controlPrimaryButtonDrag)
         #expect(tap.setTrigger(.controlPrimaryButtonDrag))
-        #expect(tap.trigger == .controlPrimaryButtonDrag)
+        #expect(tap.triggers.first == .controlPrimaryButtonDrag)
     }
 
     @Test("setTrigger drops an active stroke, so its release passes through")

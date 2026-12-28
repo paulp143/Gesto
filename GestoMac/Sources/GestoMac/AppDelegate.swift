@@ -421,6 +421,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let functionController = functionMenuController
         let source = MacGestureEventTap(
             trigger: settingsModel.settings.gestureTrigger,
+            secondTrigger: settingsModel.settings.secondGestureTrigger,
             configuration: settingsModel.settings.recognizerConfiguration,
             feedback: gestureFeedback,
             menu: AppMenuTracker(apps: appliedLauncherApps),
@@ -599,8 +600,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// cannot be started again, the input controller reports it through its usual status.
     private func applyGestureTrigger(_ settings: GestoSettings) {
         helpBarMouseDownMonitor.setTriggers(settings.gestureTriggers)
-        guard let eventTap, eventTap.trigger != settings.gestureTrigger else { return }
-        if !eventTap.setTrigger(settings.gestureTrigger) {
+        guard let eventTap, eventTap.triggers != settings.gestureTriggers else { return }
+        if !eventTap.setTrigger(settings.gestureTrigger, second: settings.secondGestureTrigger) {
             inputController?.refresh()
         }
     }
