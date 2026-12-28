@@ -174,6 +174,29 @@ enum CGEventBridge {
         return mask(types)
     }
 
+    // MARK: Two triggers (issue #376)
+
+    /// The main tap reports what either trigger needs.
+    static func gestureEventMask(for triggers: GestureTriggers) -> CGEventMask {
+        gestureEventMask(for: triggers.first) | (triggers.second.map { gestureEventMask(for: $0) } ?? 0)
+    }
+
+    /// The stroke tap reports only what the main tap does not, so every event arrives once.
+    static func strokeEventMask(for triggers: GestureTriggers) -> CGEventMask {
+        let needed = strokeEventMask(for: triggers.first) | (triggers.second.map { strokeEventMask(for: $0) } ?? 0)
+        return needed & ~gestureEventMask(for: triggers)
+    }
+
+    /// Without the right button as soon as one trigger is the right button: the main tap reports it then.
+    static func menuEventMask(for triggers: GestureTriggers) -> CGEventMask {
+        menuEventMask(for: triggers.first) & (triggers.second.map { menuEventMask(for: $0) } ?? .max)
+    }
+
+    /// Without the right button as soon as one trigger is the right button, like `menuEventMask(for:)`.
+    static func helpBarDismissEventMask(for triggers: GestureTriggers) -> CGEventMask {
+        helpBarDismissEventMask(for: triggers.first) & (triggers.second.map { helpBarDismissEventMask(for: $0) } ?? .max)
+    }
+
     /// Maps a key or modifier event to the input of the trigger (issue #281). `keyCode` is clamped to the
     /// 16-bit range, so an out-of-range code never matches a trigger. `nil` for every other event type.
     static func triggerKeyInput(type: CGEventType, keyCode: Int64, flags: CGEventFlags, isRepeat: Bool) -> TriggerKeyInput? {

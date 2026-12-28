@@ -105,4 +105,45 @@ struct CGEventBridgeTriggerTests {
         #expect(CGEventBridge.triggerKeyInput(type: .leftMouseDown, keyCode: 105, flags: [], isRepeat: false) == nil)
         #expect(CGEventBridge.triggerKeyInput(type: .mouseMoved, keyCode: 0, flags: [], isRepeat: false) == nil)
     }
+
+    private var maskTriggers: [GestureTrigger] {
+        [
+            .secondaryButtonDrag, .middleButtonDrag, .optionPrimaryButtonDrag,
+            GestureTrigger(key: TriggerKey(code: 105, label: "F13")!), GestureTrigger(holding: [.control, .option])!,
+        ]
+    }
+
+    @Test func masksWithoutASecondTriggerAreUnchanged() {
+        for trigger in maskTriggers {
+            let single = GestureTriggers(trigger)
+            #expect(CGEventBridge.gestureEventMask(for: single) == CGEventBridge.gestureEventMask(for: trigger))
+            #expect(CGEventBridge.strokeEventMask(for: single) == CGEventBridge.strokeEventMask(for: trigger))
+            #expect(CGEventBridge.menuEventMask(for: single) == CGEventBridge.menuEventMask(for: trigger))
+            #expect(CGEventBridge.helpBarDismissEventMask(for: single) == CGEventBridge.helpBarDismissEventMask(for: trigger))
+        }
+    }
+
+    @Test func twoTriggersReportEveryEventToOneTapOnly() {
+        for first in maskTriggers {
+            for second in maskTriggers where second != first {
+                let pair = GestureTriggers(first, second: second)
+                let main = CGEventBridge.gestureEventMask(for: pair)
+                let stroke = CGEventBridge.strokeEventMask(for: pair)
+                #expect(main == CGEventBridge.gestureEventMask(for: first) | CGEventBridge.gestureEventMask(for: second))
+                #expect(main & stroke == 0)
+                let needed = CGEventBridge.strokeEventMask(for: first) | CGEventBridge.strokeEventMask(for: second)
+                #expect(needed & ~(main | stroke) == 0)
+            }
+        }
+    }
+
+    @Test func menuAndHelpBarLeaveTheRightButtonToTheMainTap() {
+        let rightDown = CGEventMask(1) << CGEventType.rightMouseDown.rawValue
+        let withRight = GestureTriggers(.middleButtonDrag, second: .secondaryButtonDrag)
+        let withoutRight = GestureTriggers(.middleButtonDrag, second: .optionPrimaryButtonDrag)
+        #expect(CGEventBridge.menuEventMask(for: withRight) & rightDown == 0)
+        #expect(CGEventBridge.menuEventMask(for: withoutRight) & rightDown != 0)
+        #expect(CGEventBridge.helpBarDismissEventMask(for: withRight) & rightDown == 0)
+        #expect(CGEventBridge.helpBarDismissEventMask(for: withoutRight) & rightDown != 0)
+    }
 }

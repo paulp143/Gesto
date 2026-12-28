@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import GestoCore
 import Testing
 
 @MainActor
@@ -136,5 +137,18 @@ struct SystemMouseDownMonitorTests {
         await Task { @MainActor in }.value
         #expect(fake.removes == 0)
         #expect(fake.installs == 1)
+    }
+
+    @Test("changed triggers reinstall an installed tap once")
+    func changedTriggersReinstall() {
+        let fake = FakeMouseDownTapDriver()
+        let monitor = SystemMouseDownMonitor(driver: fake.driver)
+        _ = monitor.start {}
+        monitor.setTriggers(GestureTriggers(.secondaryButtonDrag))
+        #expect(fake.installs == 1)
+        monitor.setTriggers(GestureTriggers(.secondaryButtonDrag, second: .middleButtonDrag))
+        #expect(fake.removes == 1)
+        #expect(fake.installs == 2)
+        #expect(monitor.isInstalled)
     }
 }
