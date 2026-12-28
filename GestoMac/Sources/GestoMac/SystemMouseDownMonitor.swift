@@ -68,28 +68,28 @@ final class SystemMouseDownMonitor: MouseDownMonitor {
     private static let logger = Logger(subsystem: "com.gesto.app", category: "helpBar")
 
     private let driver: MouseDownTapDriver
-    /// Decides the mask of the tap: the right button is watched unless it is the trigger (issue #279).
-    private var trigger: GestureTrigger
+    /// Decide the mask of the tap: the right button is watched unless it is a trigger (issues #279, #376).
+    private var triggers: GestureTriggers
     private var tap: AnyObject?
     private var handler: (@MainActor () -> Void)?
     private var retainedSelf: Unmanaged<SystemMouseDownMonitor>?
     private var isInCallback = false
 
-    init(trigger: GestureTrigger = .secondaryButtonDrag, driver: MouseDownTapDriver = .system) {
-        self.trigger = trigger
+    init(triggers: GestureTriggers = GestureTriggers(.secondaryButtonDrag), driver: MouseDownTapDriver = .system) {
+        self.triggers = triggers
         self.driver = driver
     }
 
-    /// Changes the trigger the mask follows (issue #279). An installed tap is reinstalled with the new mask and the
+    /// Changes the triggers the mask follows (issue #279). An installed tap is reinstalled with the new mask and the
     /// same handler. During a callback the new mask applies at the next start.
-    func setTrigger(_ newTrigger: GestureTrigger) {
-        guard newTrigger != trigger else { return }
+    func setTriggers(_ newTriggers: GestureTriggers) {
+        guard newTriggers != triggers else { return }
         guard let current = handler, tap != nil, !isInCallback else {
-            trigger = newTrigger
+            triggers = newTriggers
             return
         }
         removeTap()
-        trigger = newTrigger
+        triggers = newTriggers
         _ = start(current)
     }
 
@@ -100,7 +100,7 @@ final class SystemMouseDownMonitor: MouseDownMonitor {
         handler = onMouseDown
         if tap != nil { return true }
         let retained = Unmanaged.passRetained(self)
-        guard let newTap = driver.install(CGEventBridge.helpBarDismissEventMask(for: trigger), retained.toOpaque()) else {
+        guard let newTap = driver.install(CGEventBridge.helpBarDismissEventMask(for: triggers), retained.toOpaque()) else {
             retained.release()
             handler = nil
             Self.logger.error("Help bar event tap could not be created")

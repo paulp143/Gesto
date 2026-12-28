@@ -598,7 +598,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Hands a changed gesture trigger to the event tap (issue #260). Called on settings changes only. If the tap
     /// cannot be started again, the input controller reports it through its usual status.
     private func applyGestureTrigger(_ settings: GestoSettings) {
-        helpBarMouseDownMonitor.setTrigger(settings.gestureTrigger)
+        helpBarMouseDownMonitor.setTriggers(settings.gestureTriggers)
         guard let eventTap, eventTap.trigger != settings.gestureTrigger else { return }
         if !eventTap.setTrigger(settings.gestureTrigger) {
             inputController?.refresh()

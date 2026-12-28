@@ -121,6 +121,9 @@ final class SettingsModel {
         set { store.update { $0.setGestureTrigger(newValue) } }
     }
 
+    /// Both gesture triggers (issue #376). Read-only for now; the second trigger's setter follows with its settings.
+    var gestureTriggers: GestureTriggers { settings.gestureTriggers }
+
     /// UI language chosen in the General tab (issue #262). Writing persists; it takes effect at the next start.
     var languagePreference: LanguagePreference {
         get { settings.languagePreference }
