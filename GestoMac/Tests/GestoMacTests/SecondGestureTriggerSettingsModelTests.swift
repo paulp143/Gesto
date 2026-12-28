@@ -112,13 +112,32 @@ struct SecondGestureTriggerSettingsModelTests {
         #expect(!rows.second.isRecording)
     }
 
-    @Test func anOverlapWarnsOnceAndBlocksNothing() throws {
+    @Test func anOverlapWarnsOnceAndBlocksNothing() {
         let (rows, settings, _) = makeRows()
         settings.gestureTrigger = .controlOptionHold
         settings.secondGestureTrigger = GestureTrigger(button: .primary, modifiers: [.control, .option])!
         #expect(settings.secondGestureTrigger != nil)
         #expect(rows.second.overlapWarning == TriggerOverlap.startsEarly.macMessage)
         #expect(rows.first.overlapWarning == nil)
+    }
+
+    @Test func escapeKeepsTheOldSecondTrigger() {
+        let (rows, settings, input) = makeRows()
+        rows.second.choice = .preset(.controlOptionHold)
+        rows.second.choice = .custom
+        #expect(input.send(.keyDown(nil, modifiers: [], isCancelKey: true)))
+        #expect(!rows.second.isRecording)
+        #expect(settings.secondGestureTrigger == .controlOptionHold)
+    }
+
+    @Test func startingARecordingInTheOtherRowClearsItsOldHint() {
+        let (rows, _, input) = makeRows()
+        rows.second.choice = .custom
+        #expect(input.send(.pointerDown(.secondary, modifiers: [])))
+        #expect(rows.second.hint == GestureTriggerSettingsModel.duplicateHint)
+        rows.first.choice = .custom
+        #expect(rows.second.hint == nil)
+        #expect(rows.first.isRecording)
     }
 
     @Test func resettingTheFirstRowTurnsAnEqualSecondOff() {

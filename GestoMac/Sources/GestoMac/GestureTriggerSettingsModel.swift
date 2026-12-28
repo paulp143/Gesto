@@ -44,7 +44,7 @@ final class GestureTriggerSettingsModel {
     @ObservationIgnored private let slot: Slot
     @ObservationIgnored private var recorder = TriggerRecorder()
     @ObservationIgnored private var monitor: AnyObject?
-    /// Called when a recording starts, so the other row can end its own.
+    /// Called when a recording starts, so the other row ends its recording and drops its hint.
     @ObservationIgnored var onRecordingStart: (@MainActor () -> Void)?
 
     /// `true` while the recorder waits for a press.
@@ -196,8 +196,8 @@ struct GestureTriggerRows {
     init(settings: SettingsModel, driver: TriggerRecorderDriver = .system) {
         let first = GestureTriggerSettingsModel(settings: settings, driver: driver, slot: .first)
         let second = GestureTriggerSettingsModel(settings: settings, driver: driver, slot: .second)
-        first.onRecordingStart = { [weak second] in second?.cancelRecording() }
-        second.onRecordingStart = { [weak first] in first?.cancelRecording() }
+        first.onRecordingStart = { [weak second] in second?.endInteraction() }
+        second.onRecordingStart = { [weak first] in first?.endInteraction() }
         self.first = first
         self.second = second
     }
