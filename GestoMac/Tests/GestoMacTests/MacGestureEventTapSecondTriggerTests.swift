@@ -10,6 +10,7 @@ private final class SecondTriggerLog {
     var searchMenus = 0
     var functionMenus = 0
     var presses = 0
+    var strokesWithoutGesture = 0
     var strokeTapEnabled: [Bool] = []
 
     var strokeTapDriver: StrokeTapDriver {
@@ -52,6 +53,7 @@ struct MacGestureEventTapSecondTriggerTests {
             blockState: GestureBlockState(isFrontmostAppDisabled: blocked),
             isGestureDialogFrontmost: { _ in dialog },
             onTriggerPress: { log.presses += 1 },
+            onStrokeWithoutGesture: { log.strokesWithoutGesture += 1 },
             onGesture: { log.gestures.append($0) }
         )
     }
@@ -226,5 +228,22 @@ struct MacGestureEventTapSecondTriggerTests {
         for step in 1..<10 { _ = tap.process(pointer(.dragged, .secondary, step)) }
         _ = tap.process(pointer(.up, .secondary, 10))
         #expect(log.gestures == [Gesture(.down)])
+    }
+
+    @Test("a shortcut of the key trigger's modifiers that cancels a ⌃⌥ stroke reports it once")
+    func shortcutCancelReportsOnce() {
+        let log = SecondTriggerLog()
+        let tap = makeTap(hold, f13, log)
+        key(tap, .flagsChanged, 0, flags: holdFlags)
+        move(tap, 1..<5)
+        // ⌃⌥← (key code 123) reaches the main tap, because F13 listens to key downs.
+        let outcome = tap.processKeyEvent(
+            type: .keyDown, keyCode: 123, flags: holdFlags, isRepeat: false, location: location(5), timestamp: time(5)
+        )
+        #expect(!outcome.drop)
+        #expect(log.strokesWithoutGesture == 1)
+        #expect(log.gestures.isEmpty)
+        key(tap, .flagsChanged, 6)
+        #expect(log.strokesWithoutGesture == 1)
     }
 }

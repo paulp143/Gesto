@@ -257,8 +257,14 @@ final class MacGestureEventTap: GestureInputSource {
         case .keyUp, .modifiersChanged:
             endsStroke = true
         }
+        let wasActive = tracker.isStrokeActive
         let decision = finish(tracker.handleKey(input, at: point), endsStroke: endsStroke, point: point, event: nil)
         syncStrokeTap(enabled: tracker.isKeyStrokeActive)
+        // A key down that cancels a stroke delivers nothing, so report the end of the stroke here (issue #77).
+        // Only key downs: a modifier release may end a stroke with a gesture, which `finish` already reports.
+        if case .keyDown = input, wasActive, !tracker.isStrokeActive {
+            onStrokeWithoutGesture()
+        }
         if case .modifiersChanged = input {
             return passThrough
         }
