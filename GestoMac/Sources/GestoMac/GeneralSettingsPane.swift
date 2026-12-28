@@ -101,7 +101,7 @@ struct GeneralSettingsPane: View {
                     .labelsHidden()
                 }
                 if gestureTrigger.choice == .custom {
-                    SettingsRow(gestureTrigger.trigger.displayName) {
+                    SettingsRow(gestureTrigger.trigger?.displayName ?? GestureTrigger.customChoiceTitle) {
                         Button(gestureTrigger.isRecording ? Self.cancelRecordingTitle : Self.recordTitle) {
                             if gestureTrigger.isRecording {
                                 gestureTrigger.cancelRecording()
