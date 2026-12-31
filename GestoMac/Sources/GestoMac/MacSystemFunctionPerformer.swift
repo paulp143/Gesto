@@ -13,7 +13,7 @@ protocol SystemFunctionPerformer: AnyObject {
 /// macOS implementation. Volume and brightness are simulated media keys (the system shows its own
 /// HUD); Mission Control is started by opening its app. The two media-key groups do not share an
 /// API: volume keys act on the default output device, brightness keys only reach the built-in
-/// display and Apple displays (see README, "System functions").
+/// display and Apple displays (see MANUAL.md, "System functions").
 @MainActor
 final class MacSystemFunctionPerformer: SystemFunctionPerformer {
     nonisolated private static let logger = Logger(subsystem: "com.gesto.app", category: "action")

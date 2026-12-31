@@ -18,7 +18,7 @@ CODE_SIGN_STYLE = Automatic
 // longer share the Accessibility entry with an installed release. Debug copies with different
 // signatures (Xcode with this identity vs. unsigned command-line builds) still share
 // com.gesto.app.debug, and System Settings hides the entry for the one that asked second
-// (issue #141). See README, "Debug builds and the Accessibility permission".
+// (issue #141). See MANUAL.md, "Debug builds and the Accessibility permission".
 //
 // For an Apple Development team instead:
 //

@@ -160,7 +160,7 @@ struct FinderProfileBehaviorTests {
     }
 
     /// Issue #19: Get Info is a plain ⌘I. The selection check was left out on purpose
-    /// (without a selection Finder shows the info of the current folder, see README).
+    /// (without a selection Finder shows the info of the current folder, see MANUAL.md).
     @Test func getInfoIsAPlainShortcutWithoutSelectionCheck() throws {
         let (switcher, dispatcher, performer) = makeSwitcher()
         let getInfo = try expected(Gesture(.down, .up))

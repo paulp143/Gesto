@@ -1,9 +1,9 @@
 #!/bin/bash
-# Checks that the first-launch guide in README.md and docs/index.html says the same (issue #131).
+# Checks that the first-launch guide in MANUAL.md and docs/index.html says the same (issue #131).
 # shellcheck source=lib.sh
 source "$(dirname "$0")/lib.sh"
 
-readme="$scripts_dir/../README.md"
+readme="$scripts_dir/../MANUAL.md"
 site="$scripts_dir/../docs/index.html"
 
 # block <file>: the lines between the first-launch markers, markers included.
@@ -61,7 +61,7 @@ if [ "$failures" -eq 0 ]; then
     block "$site" | sed -E 's#^[[:space:]]*<pre><code>(.*)</code></pre>[[:space:]]*$#\1#' | normalize_html >"$TEST_TMP/site.txt"
 
     if ! diff -u "$TEST_TMP/readme.txt" "$TEST_TMP/site.txt" >"$TEST_TMP/diff.txt"; then
-        echo "FAIL: the first-launch guide differs between README.md and docs/index.html"
+        echo "FAIL: the first-launch guide differs between MANUAL.md and docs/index.html"
         sed 's/^/    /' "$TEST_TMP/diff.txt"
         failures=$((failures + 1))
     fi
@@ -70,7 +70,7 @@ if [ "$failures" -eq 0 ]; then
     block "$readme" | grep -o 'images/first-launch/[^) "]*\.png' | sed 's#.*/##' | sort >"$TEST_TMP/readme-images.txt"
     block "$site" | grep -o 'images/first-launch/[^) "]*\.png' | sed 's#.*/##' | sort >"$TEST_TMP/site-images.txt"
     if ! diff -u "$TEST_TMP/readme-images.txt" "$TEST_TMP/site-images.txt" >/dev/null; then
-        echo "FAIL: README.md and docs/index.html show different first-launch screenshots"
+        echo "FAIL: MANUAL.md and docs/index.html show different first-launch screenshots"
         failures=$((failures + 1))
     fi
 
@@ -83,7 +83,7 @@ Why is Gesto not notarized?
 Advanced: Terminal"
     actual=$(block "$readme" | grep '^### ' | sed 's/^### //')
     if [ "$actual" != "$expected" ]; then
-        echo "FAIL: the README guide does not have the six parts in order"
+        echo "FAIL: the MANUAL guide does not have the six parts in order"
         printf '%s\n' "$actual" | sed 's/^/    /'
         failures=$((failures + 1))
     fi
