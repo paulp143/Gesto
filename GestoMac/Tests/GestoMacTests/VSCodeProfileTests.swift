@@ -20,7 +20,7 @@ struct VSCodeProfileTests {
         return .custom(CustomAction(title: title, keys: keys))
     }
 
-    /// The six VS Code gestures exactly as documented in README.md (App profiles > VS Code).
+    /// The six VS Code gestures exactly as documented in MANUAL.md (App profiles > VS Code).
     static func expectedBindings() throws -> ActionBindings {
         let hyper: ShortcutModifiers = [.control, .option, .command]
         return try ActionBindings([

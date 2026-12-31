@@ -19,7 +19,7 @@ struct FinderProfileTests {
         return .custom(CustomAction(title: title, keys: keys))
     }
 
-    /// The three Finder gestures exactly as documented in README.md (App profiles > Finder).
+    /// The three Finder gestures exactly as documented in MANUAL.md (App profiles > Finder).
     static func expectedBindings() throws -> ActionBindings {
         try ActionBindings([
             Gesture(.down, .up): custom("Get Info", "i", [.command]),

@@ -21,7 +21,7 @@ xcodebuild -project Gesto.xcodeproj -scheme Gesto -configuration Debug \
   -destination 'platform=macOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build test
 ```
 
-The README describes the project structure and how to build the app from source.
+The MANUAL describes the project structure and how to build the app from source.
 
 ## Code rules
 
